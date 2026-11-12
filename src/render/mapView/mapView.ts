@@ -1,0 +1,233 @@
+import { Container, Graphics, Text } from 'pixi.js';
+import type { Vec2 } from '../../sim/math/vec2';
+import { asymptoteTrueAnomaly } from '../../sim/orbit/anomaly';
+import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements';
+
+const MIN_ZOOM = 8e-6;
+const MAX_ZOOM = 4e-3;
+const ORBIT_COLOR = 0x6fb3ff;
+const BODY_ORBIT_COLOR = 0x3a4a66;
+const LABEL_STYLE = { fontFamily: 'system-ui, -apple-system, sans-serif', fontSize: 12, fill: 0xd7dde8 } as const;
+
+export interface MapBody {
+  readonly id: string;
+  readonly name: string;
+  /** Centre, relative to the root body. */
+  readonly position: Vec2;
+  readonly radiusM: number;
+  readonly color: number;
+  /** Top of the atmosphere above the surface, or 0. */
+  readonly atmosphereM: number;
+  readonly skyColor: number;
+  /** Sphere of influence, or Infinity for the root body. */
+  readonly soiRadiusM: number;
+  /** The body's own orbit, drawn around `orbitCentre`. */
+  readonly orbit: ConicShape | null;
+  readonly orbitCentre: Vec2;
+}
+
+export interface MapVessel {
+  readonly id: string;
+  readonly name: string;
+  readonly position: Vec2;
+  readonly angleRad: number;
+  readonly active: boolean;
+  readonly debris: boolean;
+}
+
+/** A conic drawn around a body, with optional apoapsis and periapsis markers. */
+export interface MapOrbit {
+  readonly shape: ConicShape;
+  readonly centre: Vec2;
+  /** Draw no farther from the centre than this (the body's sphere of influence). */
+  readonly maxRadiusM: number;
+  readonly apoapsis: { readonly label: string } | null;
+  readonly periapsis: { readonly label: string } | null;
+}
+
+export interface MapFrame {
+  readonly screenWidth: number;
+  readonly screenHeight: number;
+  readonly bodies: readonly MapBody[];
+  readonly vessels: readonly MapVessel[];
+  readonly orbits: readonly MapOrbit[];
+}
+
+export type MapFocus = { readonly kind: 'body' | 'vessel'; readonly id: string };
+
+/**
+ * The map: bodies, their orbits, vessels and the active vessel's orbit. All
+ * positions arrive as float64 metres relative to the root body; they are
+ * turned into screen pixels relative to the camera before anything reaches
+ * PixiJS, and everything is drawn in pixels, so lines and icons keep the
+ * same size on screen at any zoom.
+ */
+export class MapView {
+  readonly container = new Container();
+  private readonly lines = new Graphics();
+  private readonly icons = new Graphics();
+  private readonly labelLayer = new Container();
+  private readonly labels: Text[] = [];
+  private usedLabels = 0;
+  private zoom = 6e-5;
+  private focus: MapFocus | null = null;
+  /** Offset of the view centre from the focus, in metres. */
+  private pan: Vec2 = { x: 0, y: 0 };
+  private centre: Vec2 = { x: 0, y: 0 };
+  private size = { width: 1, height: 1 };
+
+  constructor() {
+    this.container.addChild(this.lines, this.icons, this.labelLayer);
+  }
+
+  setFocus(focus: MapFocus): void {
+    this.focus = focus;
+    this.pan = { x: 0, y: 0 };
+  }
+
+  zoomBy(wheelDeltaY: number): void {
+    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * Math.exp(-wheelDeltaY * 0.0015)));
+  }
+
+  /** Chooses a zoom at which a circle of this radius fills most of the screen. */
+  frameRadius(radiusM: number, screenWidth: number, screenHeight: number): void {
+    const fit = (0.42 * Math.min(screenWidth, screenHeight)) / radiusM;
+    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, fit));
+  }
+
+  panBy(dxPx: number, dyPx: number): void {
+    this.pan = { x: this.pan.x - dxPx / this.zoom, y: this.pan.y + dyPx / this.zoom };
+  }
+
+  /** The body or vessel under a screen point, for click-to-focus. Vessels win over bodies. */
+  pick(frame: MapFrame, screenX: number, screenY: number): MapFocus | null {
+    for (const vessel of frame.vessels) {
+      const at = this.toScreen(vessel.position);
+      if (Math.hypot(at.x - screenX, at.y - screenY) <= 14) return { kind: 'vessel', id: vessel.id };
+    }
+    for (const body of frame.bodies) {
+      const at = this.toScreen(body.position);
+      if (Math.hypot(at.x - screenX, at.y - screenY) <= Math.max(12, body.radiusM * this.zoom)) {
+        return { kind: 'body', id: body.id };
+      }
+    }
+    return null;
+  }
+
+  update(frame: MapFrame): void {
+    this.size = { width: frame.screenWidth, height: frame.screenHeight };
+    const focusPosition =
+      (this.focus?.kind === 'vessel'
+        ? frame.vessels.find((vessel) => vessel.id === this.focus?.id)?.position
+        : frame.bodies.find((body) => body.id === this.focus?.id)?.position) ??
+      frame.vessels.find((vessel) => vessel.active)?.position ??
+      frame.bodies[0]?.position ?? { x: 0, y: 0 };
+    this.centre = { x: focusPosition.x + this.pan.x, y: focusPosition.y + this.pan.y };
+
+    this.lines.clear();
+    this.icons.clear();
+    this.usedLabels = 0;
+
+    for (const body of frame.bodies) {
+      if (body.orbit) this.drawConic(body.orbit, body.orbitCentre, Infinity, BODY_ORBIT_COLOR, 1);
+      if (Number.isFinite(body.soiRadiusM)) {
+        const at = this.toScreen(body.position);
+        this.lines.circle(at.x, at.y, body.soiRadiusM * this.zoom).stroke({ width: 1, color: BODY_ORBIT_COLOR, alpha: 0.6 });
+      }
+    }
+    for (const orbit of frame.orbits) this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, ORBIT_COLOR, 2);
+
+    for (const body of frame.bodies) {
+      const at = this.toScreen(body.position);
+      const radiusPx = Math.max(3, body.radiusM * this.zoom);
+      if (body.atmosphereM > 0) {
+        this.icons.circle(at.x, at.y, radiusPx + body.atmosphereM * this.zoom).fill({ color: body.skyColor, alpha: 0.35 });
+      }
+      this.icons.circle(at.x, at.y, radiusPx).fill(body.color);
+      this.label(body.name, at.x, at.y + radiusPx + 6, 0.5);
+    }
+
+    for (const orbit of frame.orbits) {
+      if (orbit.periapsis) this.apsis(orbit, 0, orbit.periapsis.label, false);
+      if (orbit.apoapsis) this.apsis(orbit, Math.PI, orbit.apoapsis.label, true);
+    }
+
+    for (const vessel of frame.vessels) {
+      const at = this.toScreen(vessel.position);
+      if (vessel.debris) {
+        // Debris: a small grey diamond.
+        this.icons.poly([at.x, at.y - 4, at.x + 4, at.y, at.x, at.y + 4, at.x - 4, at.y]).fill(0x8a94a6);
+        continue;
+      }
+      // A vessel: a chevron pointing along its nose (the screen's y runs down).
+      const c = Math.cos(vessel.angleRad);
+      const s = -Math.sin(vessel.angleRad);
+      const point = (along: number, across: number): [number, number] => [
+        at.x + c * along - s * across,
+        at.y + s * along + c * across,
+      ];
+      this.icons
+        .poly([...point(10, 0), ...point(-7, 6), ...point(-3, 0), ...point(-7, -6)])
+        .fill(vessel.active ? 0xf4f6fa : 0xaab2bf)
+        .stroke({ width: 1.5, color: 0x0b0f17 });
+      this.label(vessel.name, at.x + 12, at.y - 16, 0);
+    }
+
+    for (let i = this.usedLabels; i < this.labels.length; i += 1) this.labels[i]!.visible = false;
+  }
+
+  private toScreen(point: Vec2): Vec2 {
+    return {
+      x: this.size.width / 2 + (point.x - this.centre.x) * this.zoom,
+      y: this.size.height / 2 - (point.y - this.centre.y) * this.zoom,
+    };
+  }
+
+  private drawConic(shape: ConicShape, centre: Vec2, maxRadiusM: number, color: number, width: number): void {
+    const open = shape.eccentricity >= 1;
+    // An open orbit runs between its asymptotes; a closed one all the way round.
+    let limit = open ? asymptoteTrueAnomaly(shape.eccentricity) - 1e-3 : Math.PI;
+    if (Number.isFinite(maxRadiusM)) {
+      // Stop where the conic leaves the sphere of influence.
+      const cos = (shape.semiLatusRectumM / maxRadiusM - 1) / shape.eccentricity;
+      if (shape.eccentricity > 0 && cos > -1 && cos < 1) limit = Math.min(limit, Math.acos(cos));
+    }
+    const steps = 360;
+    let started = false;
+    for (let i = 0; i <= steps; i += 1) {
+      const nu = -limit + (2 * limit * i) / steps;
+      const local = positionAtTrueAnomaly(shape, nu);
+      const at = this.toScreen({ x: centre.x + local.x, y: centre.y + local.y });
+      if (started) this.lines.lineTo(at.x, at.y);
+      else this.lines.moveTo(at.x, at.y);
+      started = true;
+    }
+    this.lines.stroke({ width, color });
+  }
+
+  /** Apoapsis is a triangle pointing up, periapsis one pointing down: different shapes, not just colours. */
+  private apsis(orbit: MapOrbit, nu: number, text: string, up: boolean): void {
+    const local = positionAtTrueAnomaly(orbit.shape, nu);
+    const at = this.toScreen({ x: orbit.centre.x + local.x, y: orbit.centre.y + local.y });
+    const d = up ? -1 : 1;
+    this.icons
+      .poly([at.x, at.y + 7 * d, at.x - 6, at.y - 5 * d, at.x + 6, at.y - 5 * d])
+      .fill(up ? 0x9be36a : 0xffb347)
+      .stroke({ width: 1, color: 0x0b0f17 });
+    this.label(text, at.x + 10, at.y - 7, 0);
+  }
+
+  private label(text: string, x: number, y: number, anchorX: number): void {
+    let label = this.labels[this.usedLabels];
+    if (!label) {
+      label = new Text({ text: '', style: LABEL_STYLE });
+      this.labels.push(label);
+      this.labelLayer.addChild(label);
+    }
+    if (label.text !== text) label.text = text;
+    label.anchor.set(anchorX, 0);
+    label.position.set(Math.round(x), Math.round(y));
+    label.visible = true;
+    this.usedLabels += 1;
+  }
+}

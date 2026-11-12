@@ -23,7 +23,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 6. Flight view
 - [x] 7. Staging, parachute, landing and SAS
 - [x] 8. Builder, engineer's panel and design library
-- [ ] 9. Map view
+- [x] 9. Map view
 - [ ] 10. Rails and timewarp
 - [ ] 11. Sphere of influence and trajectory patches
 - [ ] 12. Maneuver nodes and the Lumen landing

@@ -207,6 +207,56 @@ describe('flightReadouts', () => {
   });
 });
 
+describe('orbit readouts', () => {
+  it('are absent on the pad', () => {
+    const world = spawnOnPad(emptyWorld(), starterRocket(), 'cradle', sim).world;
+    const readouts = flightReadouts(activeVessel(world)!, world.timeS, sim);
+    expect(readouts.apoapsisAltitudeM).toBeNull();
+    expect(readouts.periapsisAltitudeM).toBeNull();
+    expect(readouts.timeToApoapsisS).toBeNull();
+    expect(readouts.timeToPeriapsisS).toBeNull();
+  });
+
+  it('give both ends of a circular low orbit as about 80 km', () => {
+    const world = findScenario('low-orbit').build(sim, starterRocket());
+    const readouts = flightReadouts(activeVessel(world)!, 0, sim);
+    expect(readouts.apoapsisAltitudeM!).toBeCloseTo(80_000, -1);
+    expect(readouts.periapsisAltitudeM!).toBeCloseTo(80_000, -1);
+  });
+
+  it('give apoapsis, periapsis and the time to each for an ellipse', () => {
+    // From 80 km at 2,600 m/s, flying east: this point is the periapsis.
+    const radius = cradle.radiusM + 80_000;
+    const world = spawnInFlight(emptyWorld(), capsuleOnly(), 'cradle', { r: { x: 0, y: radius }, v: { x: 2600, y: 0 } }, 0, sim).world;
+    const readouts = flightReadouts(activeVessel(world)!, 0, sim);
+    const semiMajor = 1 / (2 / radius - 2600 ** 2 / cradle.mu);
+    const period = 2 * Math.PI * Math.sqrt(semiMajor ** 3 / cradle.mu);
+    expect(readouts.periapsisAltitudeM!).toBeCloseTo(80_000, 3);
+    expect(readouts.apoapsisAltitudeM!).toBeCloseTo(2 * semiMajor - radius - cradle.radiusM, 3);
+    expect(readouts.timeToPeriapsisS!).toBeCloseTo(0, 3);
+    expect(readouts.timeToApoapsisS!).toBeCloseTo(period / 2, 3);
+  });
+
+  it('show a periapsis below the surface as a negative altitude during ascent', () => {
+    let world = spawnOnPad(emptyWorld(), starterRocket(), 'cradle', sim).world;
+    world = stepWorld(world, [{ type: 'stage' }, { type: 'setThrottle', value: 1 }], sim).world;
+    for (let step = 0; step < 600; step += 1) world = stepWorld(world, [], sim).world;
+    const readouts = flightReadouts(activeVessel(world)!, world.timeS, sim);
+    expect(readouts.periapsisAltitudeM!).toBeLessThan(0);
+    expect(readouts.apoapsisAltitudeM!).toBeGreaterThan(readouts.altitudeM);
+    expect(readouts.timeToApoapsisS!).toBeGreaterThan(0);
+  });
+
+  it('have no apoapsis on an escape path', () => {
+    const radius = cradle.radiusM + 80_000;
+    const world = spawnInFlight(emptyWorld(), capsuleOnly(), 'cradle', { r: { x: 0, y: radius }, v: { x: 4000, y: 0 } }, 0, sim).world;
+    const readouts = flightReadouts(activeVessel(world)!, 0, sim);
+    expect(readouts.apoapsisAltitudeM).toBeNull();
+    expect(readouts.timeToApoapsisS).toBeNull();
+    expect(readouts.periapsisAltitudeM!).toBeCloseTo(80_000, 3);
+  });
+});
+
 describe('scenarios', () => {
   it('each builds a world with an active vessel that steps without error', () => {
     for (const scenario of SCENARIOS) {

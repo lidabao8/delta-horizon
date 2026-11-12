@@ -1,8 +1,12 @@
 import { VerticalAlignment, DEFAULT_ZOOM, zoomByWheel, type Camera } from '../render/camera';
 import type { FlightFrame, FlightView, FrameVessel } from '../render/flightView/flightView';
+import type { MapBody, MapFrame, MapOrbit, MapVessel } from '../render/mapView/mapView';
+import { hexToNumber } from '../render/palette';
+import { elementsFromState } from '../sim/orbit/elements';
+import { formatDistance } from '../ui/format';
 import { airAt } from '../sim/bodies/atmosphere';
 import { bodyRotationAt, surfaceStateAt } from '../sim/bodies/rotation';
-import { getBody, type Body } from '../sim/bodies/system';
+import { bodyRootStateAt, getBody, type Body } from '../sim/bodies/system';
 import { FIXED_DT_S } from '../sim/constants';
 import { TWO_PI, angleDelta } from '../sim/math/angles';
 import { vlerp, type Vec2 } from '../sim/math/vec2';
@@ -212,6 +216,58 @@ export class FlightScene {
       vessels,
     };
     this.view.update(frame);
+  }
+
+  /** Everything the map should show right now. */
+  mapFrame(screenWidth: number, screenHeight: number): MapFrame {
+    const timeS = this.world.timeS;
+    const bodies: MapBody[] = this.sim.bodies.list.map((body) => {
+      const appearance = this.sim.catalog.bodies[body.id]!.appearance;
+      const parentPosition = body.parentId ? bodyRootStateAt(this.sim.bodies, body.parentId, timeS).r : { x: 0, y: 0 };
+      return {
+        id: body.id,
+        name: body.name,
+        position: bodyRootStateAt(this.sim.bodies, body.id, timeS).r,
+        radiusM: body.radiusM,
+        color: hexToNumber(appearance.groundColor),
+        atmosphereM: body.atmosphere?.topAltitudeM ?? 0,
+        skyColor: hexToNumber(appearance.skyLowColor ?? appearance.groundColor),
+        soiRadiusM: body.soiRadiusM,
+        orbit: body.orbit ? elementsFromState(body.orbit.epochState, body.orbit.parentMu) : null,
+        orbitCentre: parentPosition,
+      };
+    });
+
+    const vessels: MapVessel[] = [];
+    const orbits: MapOrbit[] = [];
+    for (const vessel of this.world.vessels) {
+      const body = getBody(this.sim.bodies, vessel.bodyId);
+      const centre = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
+      const { r, v, angleRad } = vesselKinematics(vessel, timeS, this.sim);
+      const active = vessel.id === this.world.activeVesselId;
+      vessels.push({
+        id: vessel.id,
+        name: vessel.name,
+        position: { x: centre.x + r.x, y: centre.y + r.y },
+        angleRad,
+        active,
+        debris: vessel.isDebris,
+      });
+      if (!active || vessel.motion.kind === 'landed') continue;
+      const elements = elementsFromState({ r, v }, body.mu);
+      const closed = Number.isFinite(elements.apoapsisRadiusM);
+      orbits.push({
+        shape: elements,
+        centre,
+        maxRadiusM: body.soiRadiusM,
+        apoapsis:
+          closed && elements.apoapsisRadiusM < body.soiRadiusM
+            ? { label: `Ap ${formatDistance(elements.apoapsisRadiusM - body.radiusM)}` }
+            : null,
+        periapsis: { label: `Pe ${formatDistance(elements.periapsisRadiusM - body.radiusM)}` },
+      });
+    }
+    return { screenWidth, screenHeight, bodies, vessels, orbits };
   }
 
   /** What the HUD should show right now. */

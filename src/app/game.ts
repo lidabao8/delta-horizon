@@ -4,6 +4,7 @@ import starterRocketJson from '../../data/starter-rocket.json';
 import tuningJson from '../../data/tuning.json';
 import { BuilderView } from '../render/builderView/builderView';
 import { FlightView } from '../render/flightView/flightView';
+import { MapView, type MapFrame } from '../render/mapView/mapView';
 import { createPixiApp } from '../render/pixiApp';
 import { getBody } from '../sim/bodies/system';
 import { loadCatalog } from '../sim/data/catalog';
@@ -11,7 +12,7 @@ import { parseDesign } from '../sim/vessel/blueprint';
 import { createSimContext } from '../sim/world/context';
 import { findScenario } from '../sim/world/scenarios';
 import { spawnOnPad } from '../sim/world/spawn';
-import { emptyWorld } from '../sim/world/state';
+import { activeVessel, emptyWorld } from '../sim/world/state';
 import type { Blueprint } from '../sim/data/blueprintSchema';
 import { BuilderPanel } from '../ui/builderPanel';
 import { showLibrary } from '../ui/libraryDialog';
@@ -51,7 +52,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const pixi = await createPixiApp(root);
   const view = new FlightView(catalog);
   const builderView = new BuilderView();
-  pixi.stage.addChild(view.container, builderView.container);
+  const mapView = new MapView();
+  pixi.stage.addChild(view.container, mapView.container, builderView.container);
 
   const library = new DesignLibrary(catalog, rocket);
   void requestPersistentStorage();
@@ -65,6 +67,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
   root.append(ui);
 
   let mode: 'builder' | 'flight' = 'builder';
+  /** Whether the map is showing in place of the flight view. The sim runs either way. */
+  let mapOpen = false;
+  let lastMapFrame: MapFrame | null = null;
   let pauseMenuOpen = false;
   let devMenu: DevMenu | null = null;
 
@@ -131,10 +136,45 @@ export async function startGame(root: HTMLElement): Promise<void> {
     'wheel',
     (event) => {
       event.preventDefault();
-      if (mode === 'flight') scene.zoomBy(event.deltaY);
+      if (mode !== 'flight') return;
+      if (mapOpen) mapView.zoomBy(event.deltaY);
+      else scene.zoomBy(event.deltaY);
     },
     { passive: false },
   );
+
+  // Map: drag to pan, click a body or vessel to centre on it.
+  let mapDrag: { x: number; y: number; moved: boolean } | null = null;
+  pixi.canvas.addEventListener('pointerdown', (event) => {
+    if (mode === 'flight' && mapOpen && event.button === 0) mapDrag = { x: event.clientX, y: event.clientY, moved: false };
+  });
+  window.addEventListener('pointermove', (event) => {
+    if (!mapDrag) return;
+    const dx = event.clientX - mapDrag.x;
+    const dy = event.clientY - mapDrag.y;
+    if (!mapDrag.moved && Math.hypot(dx, dy) < 4) return;
+    mapView.panBy(dx, dy);
+    mapDrag = { x: event.clientX, y: event.clientY, moved: true };
+  });
+  window.addEventListener('pointerup', (event) => {
+    if (mapDrag && !mapDrag.moved && lastMapFrame) {
+      const picked = mapView.pick(lastMapFrame, event.clientX, event.clientY);
+      if (picked) mapView.setFocus(picked);
+    }
+    mapDrag = null;
+  });
+  const setMapOpen = (open: boolean): void => {
+    mapOpen = open;
+    view.container.visible = mode === 'flight' && !open;
+    mapView.container.visible = mode === 'flight' && open;
+    if (open) {
+      // Open on the body being flown around, framed to show the vessel's surroundings.
+      const vessel = activeVessel(scene.state);
+      const bodyId = vessel?.bodyId ?? sim.bodies.rootId;
+      mapView.setFocus({ kind: 'body', id: bodyId });
+      mapView.frameRadius(getBody(sim.bodies, bodyId).radiusM * 2.2, pixi.screen.width, pixi.screen.height);
+    }
+  };
 
   // The builder. Every change to the design is saved, so it survives a reload.
   let saveTimer = 0;
@@ -179,8 +219,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const setMode = (next: 'builder' | 'flight'): void => {
     mode = next;
     const building = next === 'builder';
-    view.container.visible = !building;
     builderView.container.visible = building;
+    setMapOpen(false);
     hud.element.hidden = building;
     builderPanel.element.hidden = !building;
     if (!building) builderPanel.engineer.element.hidden = true;
@@ -224,6 +264,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
         if (action === 'pause') {
           if (pauseMenuOpen) closeOverlay();
           else if (!overlay.open) openPauseMenu();
+        } else if (action === 'toggleMap') {
+          if (!overlay.open) setMapOpen(!mapOpen);
         } else if (!overlay.open) {
           pressedForStep.push(action);
         }
@@ -239,7 +281,12 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (mode === 'builder') {
         builder.frame(pixi.screen.width, pixi.screen.height);
       } else {
-        scene.frame(pauseMenuOpen ? 1 : alpha, pixi.screen.width, pixi.screen.height);
+        if (mapOpen) {
+          lastMapFrame = scene.mapFrame(pixi.screen.width, pixi.screen.height);
+          mapView.update(lastMapFrame);
+        } else {
+          scene.frame(pauseMenuOpen ? 1 : alpha, pixi.screen.width, pixi.screen.height);
+        }
         hud.update(scene.hudState());
       }
       devMenu?.recordFrame(frameS);

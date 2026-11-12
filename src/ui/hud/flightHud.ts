@@ -1,6 +1,7 @@
 import type { FlightReadouts } from '../../sim/world/readouts';
 import { TextCell, el } from '../dom';
 import {
+  formatClock,
   formatDistance,
   formatGameDate,
   formatMass,
@@ -18,6 +19,12 @@ export interface HudState {
   readonly gameTimeS: number;
   readonly dayLengthS: number;
   readonly warpLabel: string;
+}
+
+/** An apoapsis or periapsis: its altitude and how long until the vessel is there. */
+export function apsisText(altitudeM: number | null, timeToS: number | null): string {
+  if (altitudeM === null) return '—';
+  return timeToS === null ? formatDistance(altitudeM) : `${formatDistance(altitudeM)} · ${formatClock(timeToS)}`;
 }
 
 interface Readout {
@@ -72,6 +79,8 @@ export class FlightHud {
   private readonly vertical = readout('Vertical');
   private readonly horizontal = readout('Horizontal');
   private readonly mass = readout('Mass');
+  private readonly apoapsis = readout('Apoapsis');
+  private readonly periapsis = readout('Periapsis');
   private readonly attitude = new AttitudeIndicator();
   private readonly reference: TextCell;
   private readonly throttle = gauge('Throttle');
@@ -90,7 +99,14 @@ export class FlightHud {
     this.body = new TextCell(body);
 
     const left = el('div', 'hud-panel hud-column');
-    left.append(this.altitude.row, this.vertical.row, this.horizontal.row, this.mass.row);
+    left.append(
+      this.altitude.row,
+      this.vertical.row,
+      this.horizontal.row,
+      this.apoapsis.row,
+      this.periapsis.row,
+      this.mass.row,
+    );
 
     const centre = el('div', 'hud-panel hud-attitude');
     const reference = el('div', 'hud-reference');
@@ -113,7 +129,9 @@ export class FlightHud {
     if (!readouts) {
       this.missionTime.set('No vessel');
       this.body.set('');
-      for (const cell of [this.altitude, this.vertical, this.horizontal, this.mass, this.sas]) cell.value.set('—');
+      for (const cell of [this.altitude, this.vertical, this.horizontal, this.mass, this.sas, this.apoapsis, this.periapsis]) {
+        cell.value.set('—');
+      }
       this.reference.set('');
       this.attitude.update(0, null);
       setGauge(this.throttle, 0, '—');
@@ -127,6 +145,8 @@ export class FlightHud {
     this.vertical.value.set(formatSpeed(readouts.verticalSpeedMS));
     this.horizontal.value.set(formatSpeed(readouts.horizontalSpeedMS));
     this.mass.value.set(formatMass(readouts.massKg));
+    this.apoapsis.value.set(apsisText(readouts.apoapsisAltitudeM, readouts.timeToApoapsisS));
+    this.periapsis.value.set(apsisText(readouts.periapsisAltitudeM, readouts.timeToPeriapsisS));
 
     this.sas.value.set(SAS_LABELS[readouts.sasMode]);
     this.attitude.update(readouts.noseFromVerticalRad, readouts.progradeFromVerticalRad);

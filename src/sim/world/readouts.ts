@@ -5,6 +5,7 @@ import { lowestCornerAltitude } from '../flight/contact';
 import { parachuteOpenFraction, type ParachuteState } from '../flight/parachute';
 import type { SasMode, VelocityReference } from '../flight/sas';
 import { angleDelta } from '../math/angles';
+import { elementsFromState, timeToApoapsis, timeToPeriapsis } from '../orbit/elements';
 import { assemble } from '../vessel/assemble';
 import { thrustAt } from '../vessel/engine';
 import { boundsAbout, massProps } from '../vessel/massProps';
@@ -56,6 +57,15 @@ export interface FlightReadouts {
   readonly parachute: ParachuteState['status'];
   /** How far open the parachute is, 0–1. */
   readonly parachuteOpenFraction: number;
+  /**
+   * The orbit's highest and lowest points as altitudes above the surface, and
+   * the time until each. All null while landed. Apoapsis is null on an escape
+   * path; a time is null when that point will not be reached again.
+   */
+  readonly apoapsisAltitudeM: number | null;
+  readonly periapsisAltitudeM: number | null;
+  readonly timeToApoapsisS: number | null;
+  readonly timeToPeriapsisS: number | null;
   /** Seconds since first lift-off, or null before it. */
   readonly missionTimeS: number | null;
   readonly airDensityKgM3: number;
@@ -82,6 +92,8 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
   const orbitalSpeedMS = Math.hypot(v.x, v.y);
 
   const landed = vessel.motion.kind === 'landed';
+  const elements = landed ? null : elementsFromState({ r, v }, body.mu);
+  const closed = elements !== null && Number.isFinite(elements.apoapsisRadiusM);
   const air = airAt(body, radiusM - body.radiusM);
 
   return {
@@ -118,6 +130,10 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
           : null,
     parachute: vessel.parachute.status,
     parachuteOpenFraction: parachuteOpenFraction(vessel.parachute, timeS, sim.catalog.tuning.parachuteOpeningTimeS),
+    apoapsisAltitudeM: elements && closed ? elements.apoapsisRadiusM - body.radiusM : null,
+    periapsisAltitudeM: elements ? elements.periapsisRadiusM - body.radiusM : null,
+    timeToApoapsisS: elements ? timeToApoapsis(elements) : null,
+    timeToPeriapsisS: elements ? timeToPeriapsis(elements) : null,
     missionTimeS: vessel.launchedAtS === null ? null : timeS - vessel.launchedAtS,
     airDensityKgM3: air.densityKgM3,
     dynamicPressurePa: 0.5 * air.densityKgM3 * surfaceSpeedMS * surfaceSpeedMS,
