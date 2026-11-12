@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import {
+  formatClock,
+  formatDistance,
+  formatGameDate,
+  formatMass,
+  formatMissionTime,
+  formatPercent,
+  formatSpeed,
+} from './format';
+
+describe('readout formatting', () => {
+  it('formats distances with a sensible unit and precision', () => {
+    expect(formatDistance(0)).toBe('0.0 m');
+    expect(formatDistance(12.44)).toBe('12.4 m');
+    expect(formatDistance(850.6)).toBe('851 m');
+    expect(formatDistance(12_345)).toBe('12.35 km');
+    expect(formatDistance(1_234_560)).toBe('1,234.6 km');
+    expect(formatDistance(11_500_000)).toBe('11,500 km');
+    expect(formatDistance(-42)).toBe('-42.0 m');
+  });
+
+  it('formats speeds, never showing a negative zero', () => {
+    expect(formatSpeed(0)).toBe('0.0 m/s');
+    expect(formatSpeed(-0.01)).toBe('0.0 m/s');
+    expect(formatSpeed(186.24)).toBe('186.2 m/s');
+    expect(formatSpeed(-12.5)).toBe('-12.5 m/s');
+    expect(formatSpeed(2362.4)).toBe('2,362 m/s');
+  });
+
+  it('formats masses and percentages', () => {
+    expect(formatMass(845.3)).toBe('845 kg');
+    expect(formatMass(25_022.9)).toBe('25.02 t');
+    expect(formatPercent(0.694)).toBe('69%');
+    expect(formatPercent(1)).toBe('100%');
+  });
+
+  it('formats clocks and mission time', () => {
+    expect(formatClock(0)).toBe('00:00:00');
+    expect(formatClock(83.9)).toBe('00:01:23');
+    expect(formatClock(450_007)).toBe('125:00:07');
+    expect(formatMissionTime(null)).toBe('T− --:--:--');
+    expect(formatMissionTime(61)).toBe('T+ 00:01:01');
+  });
+
+  it('formats the game date with a six-hour day starting at day 1', () => {
+    expect(formatGameDate(0, 21_600)).toBe('Day 1  00:00:00');
+    expect(formatGameDate(21_599, 21_600)).toBe('Day 1  05:59:59');
+    expect(formatGameDate(21_600, 21_600)).toBe('Day 2  00:00:00');
+    expect(formatGameDate(21_600 * 1500 + 3661, 21_600)).toBe('Day 1,501  01:01:01');
+  });
+});

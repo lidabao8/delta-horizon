@@ -6,7 +6,8 @@ const BACKGROUND_COLOR = 0x05070d;
  * Creates the PixiJS application and puts its canvas in `container`.
  * The canvas fills the window, follows resizes and renders at the device
  * pixel ratio, including when that ratio changes (browser zoom, or the
- * window moving to another display).
+ * window moving to another display). Nothing is drawn until the caller
+ * calls `app.render()`.
  */
 export async function createPixiApp(container: HTMLElement): Promise<Application> {
   const app = new Application();
@@ -16,6 +17,8 @@ export async function createPixiApp(container: HTMLElement): Promise<Application
     resolution: window.devicePixelRatio,
     autoDensity: true,
     antialias: true,
+    // The game's own loop decides when to draw.
+    autoStart: false,
   });
   container.appendChild(app.canvas);
   followDevicePixelRatio(app);

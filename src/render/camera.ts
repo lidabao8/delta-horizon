@@ -1,0 +1,80 @@
+import { wrapPi } from '../sim/math/angles';
+import type { Vec2 } from '../sim/math/vec2';
+
+/**
+ * The flight camera. All positions are float64 and relative to the centre of
+ * the body being flown around; only differences from `focus` (small numbers)
+ * are ever handed to PixiJS. This file has no PixiJS in it.
+ */
+export interface Camera {
+  /** The world point at the centre of the screen. */
+  readonly focus: Vec2;
+  /** Pixels per metre. */
+  readonly zoom: number;
+  /**
+   * How far the view is turned: the world direction π/2 + rotationRad points
+   * up on screen. Zero means world +y is up.
+   */
+  readonly rotationRad: number;
+  readonly screenWidth: number;
+  readonly screenHeight: number;
+}
+
+/** Screen position (pixels, y down) of a world point. */
+export function worldToScreen(camera: Camera, point: Vec2): Vec2 {
+  const dx = point.x - camera.focus.x;
+  const dy = point.y - camera.focus.y;
+  const c = Math.cos(camera.rotationRad);
+  const s = Math.sin(camera.rotationRad);
+  // Turn the world by −rotation, then flip y for the screen.
+  return {
+    x: camera.screenWidth / 2 + (dx * c + dy * s) * camera.zoom,
+    y: camera.screenHeight / 2 - (-dx * s + dy * c) * camera.zoom,
+  };
+}
+
+/** Distance in metres from the focus to the farthest corner of the screen. */
+export const viewRadiusM = (camera: Camera): number =>
+  Math.hypot(camera.screenWidth, camera.screenHeight) / 2 / camera.zoom;
+
+export const MIN_ZOOM = 0.004;
+export const MAX_ZOOM = 60;
+export const DEFAULT_ZOOM = 14;
+
+/** Zooms by a mouse-wheel delta, keeping within the allowed range. */
+export const zoomByWheel = (zoom: number, wheelDeltaY: number): number =>
+  Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * Math.exp(-wheelDeltaY * 0.0015)));
+
+/**
+ * Keeps the camera turned toward local vertical near a surface. Below
+ * `fullBelowM` the view is fully aligned (the ground is level and "up" is
+ * up); the alignment blends out by `noneAboveM`, above which the view holds
+ * its orientation in non-rotating space.
+ */
+export class VerticalAlignment {
+  /** How far local vertical has turned from world +y, tracked without wrapping so it never jumps. */
+  private turnRad = 0;
+  private previousVerticalRad: number | null = null;
+
+  /** Returns the camera rotation for a vessel whose local vertical points at `verticalRad`. */
+  update(verticalRad: number, altitudeM: number, fullBelowM: number, noneAboveM: number): number {
+    if (this.previousVerticalRad === null) {
+      this.turnRad = wrapPi(verticalRad - Math.PI / 2);
+    } else {
+      this.turnRad += wrapPi(verticalRad - this.previousVerticalRad);
+    }
+    this.previousVerticalRad = verticalRad;
+
+    const t = Math.min(1, Math.max(0, (altitudeM - fullBelowM) / (noneAboveM - fullBelowM)));
+    const weight = 1 - t * t * (3 - 2 * t); // smoothstep from 1 down to 0
+    // While unaligned nothing is visible of the turn, so drop whole revolutions
+    // and re-entry never has to unwind several orbits' worth.
+    if (weight === 0) this.turnRad = wrapPi(this.turnRad);
+    return weight * this.turnRad;
+  }
+
+  reset(): void {
+    this.previousVerticalRad = null;
+    this.turnRad = 0;
+  }
+}

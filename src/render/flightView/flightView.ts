@@ -1,0 +1,178 @@
+import { Container, Graphics } from 'pixi.js';
+import type { Body } from '../../sim/bodies/system';
+import type { BodyAppearance } from '../../sim/data/bodySchema';
+import type { Blueprint } from '../../sim/data/blueprintSchema';
+import type { Catalog } from '../../sim/data/catalog';
+import type { Vec2 } from '../../sim/math/vec2';
+import { assemble } from '../../sim/vessel/assemble';
+import { viewRadiusM, type Camera } from '../camera';
+import { hexToNumber } from '../palette';
+import type { ArcView } from './arc';
+import { GroundLayer } from './ground';
+import { drawPlume } from './plume';
+import { SkyLayer } from './sky';
+import { StarLayer } from './stars';
+import { drawVessel, nozzleWidthM } from './vesselGraphic';
+
+/** One vessel as it should appear this frame. */
+export interface FrameVessel {
+  readonly id: string;
+  readonly blueprint: Blueprint;
+  /** Centre of mass, relative to the body's centre. */
+  readonly r: Vec2;
+  readonly angleRad: number;
+  /** Height of the centre of mass above the base of the stack. */
+  readonly comM: number;
+  /** Engine output (throttle × thrust limit) while burning, otherwise 0. */
+  readonly engineOutput: number;
+  /** Air pressure around the vessel as a fraction of the body's sea-level pressure. */
+  readonly pressureFraction: number;
+}
+
+/** Everything the flight view needs to draw one frame. */
+export interface FlightFrame {
+  readonly camera: Camera;
+  readonly body: Body;
+  /** The body's rotation angle at the moment being drawn. */
+  readonly bodyRotationRad: number;
+  readonly timeS: number;
+  readonly vessels: readonly FrameVessel[];
+}
+
+/** Distance from the nozzle to the ground along the direction the plume points. */
+function nozzleClearanceM(vessel: FrameVessel, bodyRadiusM: number): number {
+  const nozzleX = vessel.r.x - Math.cos(vessel.angleRad) * vessel.comM;
+  const nozzleY = vessel.r.y - Math.sin(vessel.angleRad) * vessel.comM;
+  const altitudeM = Math.hypot(nozzleX, nozzleY) - bodyRadiusM;
+  // How directly the plume points at the ground: 1 straight down, 0 sideways.
+  const downward =
+    (Math.cos(vessel.angleRad) * nozzleX + Math.sin(vessel.angleRad) * nozzleY) / Math.hypot(nozzleX, nozzleY);
+  return downward > 0.1 ? Math.max(0, altitudeM) / downward : Infinity;
+}
+
+/** A vessel shorter than this on screen is shown as a marker instead. */
+const MARKER_BELOW_PX = 14;
+
+/** A chevron pointing along the nose, drawn in pixels. */
+function drawMarker(g: Graphics): void {
+  g.poly([0, 10, 7, -8, 0, -3, -7, -8]).fill(0xf4f6fa).stroke({ width: 1.5, color: 0x0b0f17 });
+}
+
+interface VesselSprite {
+  readonly container: Container;
+  readonly hull: Graphics;
+  readonly plume: Graphics;
+  /** Stands in for the hull when the vessel is too small to see. Always the same size on screen. */
+  readonly marker: Graphics;
+  blueprint: Blueprint | null;
+  nozzleWidthM: number;
+  heightM: number;
+}
+
+/**
+ * The flight view. Layers, back to front: stars, sky, ground and pad,
+ * vessels. Everything in `world` is positioned in metres relative to the
+ * camera focus; the container itself applies zoom, rotation and the y flip.
+ */
+export class FlightView {
+  readonly container = new Container();
+  private readonly stars = new StarLayer();
+  private readonly world = new Container();
+  private readonly sky = new SkyLayer();
+  private readonly ground = new GroundLayer();
+  private readonly vesselLayer = new Container();
+  private readonly sprites = new Map<string, VesselSprite>();
+
+  constructor(private readonly catalog: Catalog) {
+    this.world.addChild(this.sky.mesh, this.ground.container, this.vesselLayer);
+    this.container.addChild(this.stars.container, this.world);
+  }
+
+  update(frame: FlightFrame): void {
+    const { camera, body } = frame;
+    this.stars.update(camera.screenWidth, camera.screenHeight, camera.rotationRad);
+
+    this.world.position.set(camera.screenWidth / 2, camera.screenHeight / 2);
+    this.world.scale.set(camera.zoom, -camera.zoom);
+    this.world.rotation = camera.rotationRad;
+
+    const view: ArcView = {
+      centreX: -camera.focus.x,
+      centreY: -camera.focus.y,
+      focusAngleRad: Math.atan2(camera.focus.y, camera.focus.x),
+      focusDistanceM: Math.hypot(camera.focus.x, camera.focus.y),
+      viewRadiusM: viewRadiusM(camera) * 1.05,
+      zoom: camera.zoom,
+    };
+    const appearance: BodyAppearance = this.catalog.bodies[body.id]!.appearance;
+    const groundColor = hexToNumber(appearance.groundColor);
+    this.sky.update(
+      view,
+      body.radiusM,
+      body.atmosphere,
+      hexToNumber(appearance.skyLowColor ?? appearance.groundColor),
+      hexToNumber(appearance.skyHighColor ?? appearance.skyLowColor ?? appearance.groundColor),
+    );
+    this.ground.update(
+      view,
+      body.radiusM,
+      frame.bodyRotationRad,
+      { groundColor, soilColor: hexToNumber(appearance.soilColor) },
+      body.launchSite ? { longitudeRad: body.launchSite.longitudeRad } : null,
+    );
+
+    this.updateVessels(frame);
+  }
+
+  private updateVessels(frame: FlightFrame): void {
+    const seen = new Set<string>();
+    for (const vessel of frame.vessels) {
+      seen.add(vessel.id);
+      let sprite = this.sprites.get(vessel.id);
+      if (!sprite) {
+        const container = new Container();
+        const hull = new Graphics();
+        const plume = new Graphics();
+        const marker = new Graphics();
+        drawMarker(marker);
+        container.addChild(plume, hull, marker);
+        this.vesselLayer.addChild(container);
+        sprite = { container, hull, plume, marker, blueprint: null, nozzleWidthM: 0, heightM: 0 };
+        this.sprites.set(vessel.id, sprite);
+      }
+      if (sprite.blueprint !== vessel.blueprint) {
+        const assembly = assemble(vessel.blueprint, this.catalog);
+        drawVessel(sprite.hull, assembly);
+        sprite.nozzleWidthM = nozzleWidthM(assembly);
+        sprite.heightM = assembly.heightM;
+        sprite.blueprint = vessel.blueprint;
+      }
+
+      const tiny = sprite.heightM * frame.camera.zoom < MARKER_BELOW_PX;
+      sprite.hull.visible = !tiny;
+      sprite.plume.visible = !tiny;
+      sprite.marker.visible = tiny;
+      sprite.marker.scale.set(1 / frame.camera.zoom);
+
+      sprite.container.position.set(vessel.r.x - frame.camera.focus.x, vessel.r.y - frame.camera.focus.y);
+      // The drawing's +y is the nose; the nose points along angleRad.
+      sprite.container.rotation = vessel.angleRad - Math.PI / 2;
+      // The drawing's origin is the base of the stack; the vessel's position is its centre of mass.
+      sprite.hull.position.set(0, -vessel.comM);
+      sprite.plume.position.set(0, -vessel.comM);
+      drawPlume(sprite.plume, {
+        output: vessel.engineOutput,
+        vacuum: 1 - Math.min(1, vessel.pressureFraction),
+        nozzleWidthM: sprite.nozzleWidthM,
+        timeS: frame.timeS,
+        clearanceM: nozzleClearanceM(vessel, frame.body.radiusM),
+      });
+    }
+
+    for (const [id, sprite] of this.sprites) {
+      if (seen.has(id)) continue;
+      sprite.container.destroy({ children: true });
+      this.sprites.delete(id);
+    }
+  }
+}

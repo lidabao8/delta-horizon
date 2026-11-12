@@ -1,0 +1,34 @@
+/** Colours used by the renderer, as 0xRRGGBB numbers. */
+export const PALETTE = {
+  space: 0x05070d,
+  star: 0xdfe6f5,
+
+  capsule: 0xd9dee6,
+  capsuleShade: 0xaab2bf,
+  window: 0x1c2a3d,
+  tank: 0xe9ebee,
+  tankBand: 0x8d96a3,
+  engineBlock: 0x5b626e,
+  engineBell: 0x3a3f48,
+  decoupler: 0x2d3139,
+  decouplerStripe: 0xe0b23a,
+  parachutePack: 0xd9662f,
+
+  plumeOuter: 0xff9a3c,
+  plumeCore: 0xfff2c4,
+
+  padSlab: 0x8f949c,
+  padEdge: 0x5d626b,
+  padTower: 0x6c727c,
+  padLight: 0xf2c14e,
+} as const;
+
+/** Converts "#rrggbb" from a data file to a 0xRRGGBB number. */
+export const hexToNumber = (hex: string): number => Number.parseInt(hex.slice(1), 16);
+
+/** Multiplies each channel of a colour by `factor`, to darken (below 1) or lighten it. */
+export function shade(color: number, factor: number): number {
+  const channel = (shift: number): number =>
+    Math.min(255, Math.max(0, Math.round(((color >> shift) & 0xff) * factor)));
+  return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+}

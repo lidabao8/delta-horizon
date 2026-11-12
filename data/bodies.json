@@ -17,6 +17,12 @@
       "launchSite": {
         "name": "Cradle Launch Site",
         "longitudeRad": 1.5707963267948966
+      },
+      "appearance": {
+        "groundColor": "#4f7d43",
+        "soilColor": "#4a3d2e",
+        "skyLowColor": "#8fc3ec",
+        "skyHighColor": "#23467c"
       }
     },
     {
@@ -32,6 +38,10 @@
         "argPeriapsisRad": 0,
         "meanAnomalyAtEpochRad": 0,
         "direction": "cw"
+      },
+      "appearance": {
+        "groundColor": "#a9a7a0",
+        "soilColor": "#6f6d68"
       }
     }
   ]

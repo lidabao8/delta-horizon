@@ -25,6 +25,19 @@ const OrbitSchema = z.strictObject({
   direction: DirectionSchema,
 });
 
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a colour like "#3fa9f5"');
+
+/** How the body is drawn. The sim never reads this. */
+const AppearanceSchema = z.strictObject({
+  /** The surface layer. */
+  groundColor: hexColor,
+  /** Everything beneath it. */
+  soilColor: hexColor,
+  /** Air colour near the surface and near the top of the atmosphere. Only used with an atmosphere. */
+  skyLowColor: hexColor.optional(),
+  skyHighColor: hexColor.optional(),
+});
+
 const LaunchSiteSchema = z.strictObject({
   name: z.string().min(1),
   /** Body-fixed longitude, counter-clockwise from the body's +x axis at time zero. */
@@ -46,6 +59,7 @@ export const BodySchema = z
     atmosphere: AtmosphereSchema.optional(),
     orbit: OrbitSchema.optional(),
     launchSite: LaunchSiteSchema.optional(),
+    appearance: AppearanceSchema,
   })
   .superRefine((body, ctx) => {
     const hasSpin = body.rotationPeriodS !== undefined || body.rotationDirection !== undefined;
@@ -140,3 +154,4 @@ export const BodiesFileSchema = z
 export type BodyDef = z.infer<typeof BodySchema>;
 export type AtmosphereDef = z.infer<typeof AtmosphereSchema>;
 export type OrbitDef = z.infer<typeof OrbitSchema>;
+export type BodyAppearance = z.infer<typeof AppearanceSchema>;

@@ -1,0 +1,160 @@
+/**
+ * The bindings table. Every control is a named action; keys map to actions
+ * here and nowhere else, so any of them can be rebound.
+ */
+
+export const ACTION_LABELS = {
+  rotateLeft: 'Rotate left',
+  rotateRight: 'Rotate right',
+  throttleUp: 'Throttle up',
+  throttleDown: 'Throttle down',
+  throttleFull: 'Full throttle',
+  throttleCut: 'Cut throttle',
+  stage: 'Activate next stage',
+  cycleSas: 'Cycle SAS mode',
+  toggleVelocityReference: 'Switch velocity reference (orbit / surface)',
+  toggleMap: 'Toggle map view',
+  warpDown: 'Timewarp down',
+  warpUp: 'Timewarp up',
+  warpStop: 'Stop timewarp',
+  toggleEngineerPanel: "Toggle the engineer's panel",
+  previousVessel: 'Switch to previous vessel in range',
+  nextVessel: 'Switch to next vessel in range',
+  pause: 'Pause menu',
+  quicksave: 'Quicksave',
+  quickload: 'Quickload',
+  deleteSelected: 'Delete the selected part or node',
+  undo: 'Undo (builder)',
+  redo: 'Redo (builder)',
+} as const;
+
+export type Action = keyof typeof ACTION_LABELS;
+
+export const ACTIONS = Object.keys(ACTION_LABELS) as Action[];
+
+/** One key, or one key with modifiers, identified by its physical position (`KeyboardEvent.code`). */
+export interface KeyBinding {
+  readonly code: string;
+  readonly shift?: boolean;
+  readonly alt?: boolean;
+  /** Command on a Mac. */
+  readonly meta?: boolean;
+}
+
+export type Bindings = Readonly<Record<Action, readonly KeyBinding[]>>;
+
+export const DEFAULT_BINDINGS: Bindings = {
+  rotateLeft: [{ code: 'KeyA' }],
+  rotateRight: [{ code: 'KeyD' }],
+  throttleUp: [{ code: 'ShiftLeft' }, { code: 'ShiftRight' }],
+  throttleDown: [{ code: 'ControlLeft' }, { code: 'ControlRight' }],
+  throttleFull: [{ code: 'KeyZ' }],
+  throttleCut: [{ code: 'KeyX' }],
+  stage: [{ code: 'Space' }],
+  cycleSas: [{ code: 'KeyT' }],
+  toggleVelocityReference: [{ code: 'KeyV' }],
+  toggleMap: [{ code: 'KeyM' }],
+  warpDown: [{ code: 'Comma' }],
+  warpUp: [{ code: 'Period' }],
+  warpStop: [{ code: 'Slash' }],
+  toggleEngineerPanel: [{ code: 'Tab' }],
+  previousVessel: [{ code: 'BracketLeft' }],
+  nextVessel: [{ code: 'BracketRight' }],
+  pause: [{ code: 'Escape' }],
+  quicksave: [{ code: 'F5' }],
+  quickload: [{ code: 'F9' }],
+  deleteSelected: [{ code: 'Delete' }, { code: 'Backspace' }],
+  undo: [{ code: 'KeyZ', meta: true }],
+  redo: [{ code: 'KeyZ', meta: true, shift: true }],
+};
+
+/** The parts of a keyboard event that bindings look at. */
+export interface KeyEventLike {
+  readonly code: string;
+  readonly shiftKey: boolean;
+  readonly altKey: boolean;
+  readonly metaKey: boolean;
+}
+
+const modifierCount = (binding: KeyBinding): number =>
+  (binding.shift ? 1 : 0) + (binding.alt ? 1 : 0) + (binding.meta ? 1 : 0);
+
+/**
+ * The actions a key event triggers. Command and Option must match exactly,
+ * so Cmd+R still reloads the page. Shift is itself a game key (throttle up),
+ * so a binding without Shift still fires while Shift is held; when a binding
+ * with Shift also matches, the more specific one wins.
+ */
+export function actionsForKey(bindings: Bindings, event: KeyEventLike): Action[] {
+  let best = -1;
+  let matches: Action[] = [];
+  for (const action of ACTIONS) {
+    for (const binding of bindings[action]) {
+      if (binding.code !== event.code) continue;
+      if (Boolean(binding.meta) !== event.metaKey || Boolean(binding.alt) !== event.altKey) continue;
+      if (binding.shift && !event.shiftKey) continue;
+      const specificity = modifierCount(binding);
+      if (specificity > best) {
+        best = specificity;
+        matches = [action];
+      } else if (specificity === best && !matches.includes(action)) {
+        matches.push(action);
+      }
+    }
+  }
+  return matches;
+}
+
+const KEY_NAMES: Readonly<Record<string, string>> = {
+  ShiftLeft: 'Shift',
+  ShiftRight: 'Shift',
+  ControlLeft: 'Ctrl',
+  ControlRight: 'Ctrl',
+  AltLeft: 'Option',
+  AltRight: 'Option',
+  MetaLeft: 'Cmd',
+  MetaRight: 'Cmd',
+  Space: 'Space',
+  Escape: 'Esc',
+  Tab: 'Tab',
+  Enter: 'Enter',
+  Backspace: 'Backspace',
+  Delete: 'Delete',
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+  Semicolon: ';',
+  Quote: "'",
+  BracketLeft: '[',
+  BracketRight: ']',
+  Backslash: '\\',
+  Minus: '-',
+  Equal: '=',
+  Backquote: '`',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+};
+
+/** A readable name for a key code: "A", "7", "F5", "Shift", ",". */
+export function keyName(code: string): string {
+  const named = KEY_NAMES[code];
+  if (named) return named;
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  if (code.startsWith('Numpad')) return `Num ${code.slice(6)}`;
+  return code;
+}
+
+/** A readable name for one binding: "Z", "Cmd+Z", "Shift+Cmd+Z". */
+export const describeBinding = (binding: KeyBinding): string =>
+  [binding.shift ? 'Shift' : '', binding.alt ? 'Option' : '', binding.meta ? 'Cmd' : '', keyName(binding.code)]
+    .filter(Boolean)
+    .join('+');
+
+/** All the keys bound to an action, for the controls reference: "Shift", "Delete / Backspace". */
+export function describeAction(bindings: Bindings, action: Action): string {
+  const names = [...new Set(bindings[action].map(describeBinding))];
+  return names.length > 0 ? names.join(' / ') : 'Not bound';
+}

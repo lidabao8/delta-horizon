@@ -1,0 +1,60 @@
+import type { Graphics } from 'pixi.js';
+import { PALETTE } from '../palette';
+
+export interface PlumeState {
+  /** Throttle times thrust limit, 0–1. */
+  readonly output: number;
+  /** 0 at sea-level pressure, 1 in vacuum. The plume spreads as the air thins. */
+  readonly vacuum: number;
+  /** Width of the nozzle exit (m). */
+  readonly nozzleWidthM: number;
+  /** Seconds, for the flicker. */
+  readonly timeS: number;
+  /** Distance from the nozzle to the ground along the plume (m). Infinity when the ground is far away. */
+  readonly clearanceM: number;
+}
+
+/**
+ * Draws the exhaust plume below the nozzle, which is at the origin with the
+ * flame running down −y. It grows with engine output and widens in thin air.
+ */
+export function drawPlume(g: Graphics, plume: PlumeState): void {
+  g.clear();
+  if (plume.output <= 0 || plume.nozzleWidthM <= 0) return;
+
+  const flicker =
+    1 + 0.05 * Math.sin(plume.timeS * 71) + 0.04 * Math.sin(plume.timeS * 113 + 1.3) + 0.03 * Math.sin(plume.timeS * 37 + 4);
+  const w = plume.nozzleWidthM;
+  const fullLengthM = w * (1.4 + 6.5 * Math.sqrt(plume.output)) * (1 + 0.5 * plume.vacuum) * flicker;
+  // The flame stops at the ground and spreads out along it instead.
+  const lengthM = Math.min(fullLengthM, Math.max(0.15, plume.clearanceM));
+  const blocked = 1 - lengthM / fullLengthM;
+  const bulgeM = w * (1 + 1.4 * plume.vacuum) * (1 + 1.2 * blocked);
+
+  const flame = (length: number, exit: number, bulge: number): number[] => [
+    -exit / 2,
+    0,
+    -bulge / 2,
+    -length * 0.22,
+    -bulge * 0.28,
+    -length * 0.62,
+    0,
+    -length,
+    bulge * 0.28,
+    -length * 0.62,
+    bulge / 2,
+    -length * 0.22,
+    exit / 2,
+    0,
+  ];
+
+  g.poly(flame(lengthM, w, bulgeM)).fill({ color: PALETTE.plumeOuter, alpha: 0.5 - 0.2 * plume.vacuum });
+  g.poly(flame(lengthM * 0.62, w * 0.7, bulgeM * 0.55)).fill({ color: PALETTE.plumeOuter, alpha: 0.75 });
+  g.poly(flame(lengthM * 0.34, w * 0.45, bulgeM * 0.3)).fill({ color: PALETTE.plumeCore, alpha: 0.95 });
+
+  if (blocked > 0) {
+    const spreadM = w * (1.2 + 5 * blocked) * flicker;
+    g.ellipse(0, -lengthM, spreadM, w * 0.3).fill({ color: PALETTE.plumeOuter, alpha: 0.45 });
+    g.ellipse(0, -lengthM, spreadM * 0.5, w * 0.16).fill({ color: PALETTE.plumeCore, alpha: 0.7 });
+  }
+}

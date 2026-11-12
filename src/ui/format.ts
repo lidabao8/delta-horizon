@@ -1,0 +1,51 @@
+/**
+ * Number formatting for readouts. Every value is shown with its unit, and
+ * digits are grouped with thin commas so long numbers stay readable.
+ */
+
+const grouped = (value: number, decimals: number): string =>
+  value.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+
+/** A distance in metres: "12.4 m", "850 m", "12.35 km", "1,234.5 km", "11,500 km". */
+export function formatDistance(meters: number): string {
+  const size = Math.abs(meters);
+  if (size < 100) return `${grouped(meters, 1)} m`;
+  if (size < 1000) return `${grouped(meters, 0)} m`;
+  if (size < 100_000) return `${grouped(meters / 1000, 2)} km`;
+  if (size < 10_000_000) return `${grouped(meters / 1000, 1)} km`;
+  return `${grouped(meters / 1000, 0)} km`;
+}
+
+/** A speed in m/s: "0.0 m/s", "186.2 m/s", "2,362 m/s". */
+export function formatSpeed(metersPerSecond: number): string {
+  const decimals = Math.abs(metersPerSecond) < 1000 ? 1 : 0;
+  // Avoid showing "-0.0".
+  const value = Math.abs(metersPerSecond) < 0.05 ? 0 : metersPerSecond;
+  return `${grouped(value, decimals)} m/s`;
+}
+
+/** A mass in kilograms: "845 kg", "25.02 t". */
+export function formatMass(kilograms: number): string {
+  return Math.abs(kilograms) < 1000 ? `${grouped(kilograms, 0)} kg` : `${grouped(kilograms / 1000, 2)} t`;
+}
+
+/** A fraction as a whole percentage: "69%". */
+export const formatPercent = (fraction: number): string => `${Math.round(fraction * 100)}%`;
+
+const two = (value: number): string => String(value).padStart(2, '0');
+
+/** A duration as h:mm:ss, with hours growing as large as needed: "00:01:23", "125:00:07". */
+export function formatClock(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  return `${two(Math.floor(whole / 3600))}:${two(Math.floor(whole / 60) % 60)}:${two(whole % 60)}`;
+}
+
+/** Mission time since lift-off: "T+ 00:01:23", or "T− --:--:--" before launch. */
+export const formatMissionTime = (seconds: number | null): string =>
+  seconds === null ? 'T− --:--:--' : `T+ ${formatClock(seconds)}`;
+
+/** The game date: a day number, counting from 1, and the time of day. */
+export function formatGameDate(timeS: number, dayLengthS: number): string {
+  const day = Math.floor(timeS / dayLengthS);
+  return `Day ${grouped(day + 1, 0)}  ${formatClock(timeS - day * dayLengthS)}`;
+}

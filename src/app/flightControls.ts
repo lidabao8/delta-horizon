@@ -1,0 +1,43 @@
+import type { Command } from '../sim/world/commands';
+import type { Action } from './bindings';
+
+/** How fast the throttle keys move the throttle: empty to full in two seconds. */
+export const THROTTLE_RATE_PER_S = 0.5;
+
+/** The control state the commands are worked out against. */
+export interface ControlState {
+  readonly throttle: number;
+  readonly steer: number;
+}
+
+/**
+ * Turns the keys held and pressed during one fixed step into sim commands.
+ * A command is only sent when it changes something, so an idle step sends none.
+ */
+export function flightCommands(
+  held: ReadonlySet<Action>,
+  pressed: readonly Action[],
+  vessel: ControlState | undefined,
+  dtS: number,
+): Command[] {
+  if (!vessel) return [];
+  const commands: Command[] = [];
+
+  const steer = (held.has('rotateLeft') ? 1 : 0) - (held.has('rotateRight') ? 1 : 0);
+  if (steer !== vessel.steer) commands.push({ type: 'setSteer', value: steer });
+
+  let throttle = vessel.throttle;
+  if (held.has('throttleUp')) throttle += THROTTLE_RATE_PER_S * dtS;
+  if (held.has('throttleDown')) throttle -= THROTTLE_RATE_PER_S * dtS;
+  for (const action of pressed) {
+    if (action === 'throttleFull') throttle = 1;
+    if (action === 'throttleCut') throttle = 0;
+  }
+  throttle = Math.min(1, Math.max(0, throttle));
+  if (throttle !== vessel.throttle) commands.push({ type: 'setThrottle', value: throttle });
+
+  for (const action of pressed) {
+    if (action === 'stage') commands.push({ type: 'stage' });
+  }
+  return commands;
+}

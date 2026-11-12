@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { ACTIONS, DEFAULT_BINDINGS, actionsForKey, describeAction, describeBinding, keyName } from './bindings';
+
+const key = (code: string, mods: Partial<{ shiftKey: boolean; altKey: boolean; metaKey: boolean }> = {}) => ({
+  code,
+  shiftKey: false,
+  altKey: false,
+  metaKey: false,
+  ...mods,
+});
+
+describe('default bindings', () => {
+  it('binds every action', () => {
+    for (const action of ACTIONS) expect(DEFAULT_BINDINGS[action].length, action).toBeGreaterThan(0);
+  });
+
+  it('match the controls table in the plan', () => {
+    const expected: Record<string, string> = {
+      rotateLeft: 'A',
+      rotateRight: 'D',
+      throttleUp: 'Shift',
+      throttleDown: 'Ctrl',
+      throttleFull: 'Z',
+      throttleCut: 'X',
+      stage: 'Space',
+      cycleSas: 'T',
+      toggleVelocityReference: 'V',
+      toggleMap: 'M',
+      warpDown: ',',
+      warpUp: '.',
+      warpStop: '/',
+      toggleEngineerPanel: 'Tab',
+      previousVessel: '[',
+      nextVessel: ']',
+      pause: 'Esc',
+      quicksave: 'F5',
+      quickload: 'F9',
+      deleteSelected: 'Delete / Backspace',
+      undo: 'Cmd+Z',
+      redo: 'Shift+Cmd+Z',
+    };
+    for (const action of ACTIONS) expect(describeAction(DEFAULT_BINDINGS, action), action).toBe(expected[action]);
+  });
+});
+
+describe('actionsForKey', () => {
+  it('maps a plain key to its action', () => {
+    expect(actionsForKey(DEFAULT_BINDINGS, key('KeyA'))).toEqual(['rotateLeft']);
+    expect(actionsForKey(DEFAULT_BINDINGS, key('Space'))).toEqual(['stage']);
+    expect(actionsForKey(DEFAULT_BINDINGS, key('ShiftRight', { shiftKey: true }))).toEqual(['throttleUp']);
+    expect(actionsForKey(DEFAULT_BINDINGS, key('KeyQ'))).toEqual([]);
+  });
+
+  it('still steers while Shift is held for throttle', () => {
+    expect(actionsForKey(DEFAULT_BINDINGS, key('KeyD', { shiftKey: true }))).toEqual(['rotateRight']);
+    expect(actionsForKey(DEFAULT_BINDINGS, key('KeyZ', { shiftKey: true }))).toEqual(['throttleFull']);
+  });
+
+  it('tells Z, Cmd+Z and Shift+Cmd+Z apart', () => {
+    expect(actionsForKey(DEFAULT_BINDINGS, key('KeyZ'))).toEqual(['throttleFull']);
+    expect(actionsForKey(DEFAULT_BINDINGS, key('KeyZ', { metaKey: true }))).toEqual(['undo']);
+    expect(actionsForKey(DEFAULT_BINDINGS, key('KeyZ', { metaKey: true, shiftKey: true }))).toEqual(['redo']);
+  });
+
+  it('leaves browser shortcuts alone', () => {
+    expect(actionsForKey(DEFAULT_BINDINGS, key('KeyA', { metaKey: true }))).toEqual([]);
+    expect(actionsForKey(DEFAULT_BINDINGS, key('KeyM', { altKey: true }))).toEqual([]);
+  });
+
+  it('returns every action bound to the same key', () => {
+    const doubled = { ...DEFAULT_BINDINGS, throttleCut: [{ code: 'KeyZ' }] };
+    expect(actionsForKey(doubled, key('KeyZ'))).toEqual(['throttleFull', 'throttleCut']);
+  });
+});
+
+describe('key names', () => {
+  it('are readable', () => {
+    expect(keyName('KeyW')).toBe('W');
+    expect(keyName('Digit7')).toBe('7');
+    expect(keyName('F5')).toBe('F5');
+    expect(keyName('BracketLeft')).toBe('[');
+    expect(describeBinding({ code: 'KeyZ', meta: true, shift: true })).toBe('Shift+Cmd+Z');
+    expect(describeAction({ ...DEFAULT_BINDINGS, stage: [] }, 'stage')).toBe('Not bound');
+  });
+});
