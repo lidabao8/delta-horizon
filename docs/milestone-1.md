@@ -80,6 +80,8 @@ Not in the milestone: career (funds, science, reputation, contracts), the tech t
 | Decoupler | 1.25 m × 0.2 m | 50 kg | Eject impulse 2,500 N·s |
 | Parachute | 0.6 m × 0.4 m | 100 kg | Deployed drag area (Cd·A) 800 m², safe deploy speed 350 m/s |
 
+Every part also has `drag: { topCd, bottomCd }`: capsule 0.25 / 1.0, tank 0.6 / 0.8, engine 0.6 / 1.0, decoupler 0.6 / 0.8, parachute 0.35 / 0.8.
+
 The parachute values were raised in step 7 from the first estimate (500 m², 250 m/s). The empty lander falls at about 270 m/s near the ground, so 250 m/s could only be met by deploying near the top of the arc, and 500 m² brought it down at 7.7 m/s against an engine crash tolerance of 8 m/s. With 800 m² the empty lander lands at about 6 m/s.
 
 The game has one engine type, so a lander's engine is far too strong for Lumen's gravity (a thrust-to-weight ratio above 50). Each engine therefore has a **thrust limit** (1–100%), set in the builder and stored in the blueprint. The engineer's panel and the sim both apply it.
@@ -102,7 +104,7 @@ Gameplay constants live in `data/tuning.json`, validated like the other data fil
 
 | Constant | Value |
 |---|---|
-| Drag coefficient | 0.3 |
+| Side drag coefficient | 1.0 |
 | Touchdown: max horizontal speed | 3 m/s |
 | Touchdown: max tilt | 0.35 rad (20°) |
 | Physics range around the active vessel | 5,000 m |
@@ -126,7 +128,8 @@ Constants: g₀ = 9.80665 m/s². The fixed step is 1/60 s.
 - **Gravity:** a = −μ r / |r|³, from the parent body only.
 - **Atmosphere:** altitude h = |r| − R. Below the top, ρ = ρ₀ e^(−h/H) and p = p₀ e^(−h/H). At or above the top, both are zero.
 - **Thrust:** full-throttle mass flow is ṁ = thrustVac / (IspVac · g₀). Isp at pressure p is IspVac + (IspSl − IspVac) · clamp(p / 101,325 Pa, 0, 1). Thrust is throttle · thrustLimit · ṁ · g₀ · Isp(p), along the vessel's axis (cos θ, sin θ), where θ is the direction of the nose.
-- **Drag:** the atmosphere moves with the body: v_atm = ω × r, with ω = ±2π / rotation period. With v_rel = v − v_atm, drag is −½ ρ |v_rel| v_rel · CdA. CdA is the drag coefficient times π(d_max/2)², where d_max is the widest part, plus the parachute's drag area while deployed. The parachute's area ramps up linearly over its opening time.
+- **Drag:** the atmosphere moves with the body: v_atm = ω × r, with ω = ±2π / rotation period. With v_rel = v − v_atm, drag is −½ ρ |v_rel| v_rel · CdA. It is drag only: the force is always straight against v_rel, with no lift and no torque.
+- **Drag area depends on shape and attitude.** With φ the angle between the nose and v_rel, CdA = end-on · cos²φ + side · sin²φ + parachute. End-on is the nose-first value when cos φ ≥ 0 and the tail-first value otherwise. Nose-first: walking down the stack from the top, each part contributes its `drag.topCd` times the ring of its face that sticks out beyond everything above it (π/4 · (d² − widest so far²)). Tail-first is the same walk from the bottom with `drag.bottomCd`. Side is the side drag coefficient times Σ diameter × height. The parachute's drag area ramps up linearly over its opening time and does not depend on attitude.
 - **Only the lowest part can fire.** An engine runs only when nothing is attached below it. It drains every tank between itself and the next decoupler above, each by the same fraction.
 
 ### Rotation
@@ -506,7 +509,7 @@ Things noticed while building that this step should settle:
 - A capsule on its own has 5,000 N·m of torque against about 170 kg·m² of inertia, so it spins up far too fast to steer by hand. Consider a limit on angular acceleration.
 - The full starter rocket turns slowly on the same torque (about 1°/s²).
 - A parachute descent from high altitude is slow at 1× (many minutes).
-- A lander that has been above roughly 15 km falls back through 2 km at over 400 m/s, faster than the parachute's safe speed, because drag depends only on the widest part (Cd·A of 0.37 m² for a 1.7 t lander). A hop has to stay low, or the parachute has to open near the top of the arc. Return from orbit is not survivable. One fix is drag that depends on attitude: low nose-first, high tail-first or broadside. A test records the current behaviour.
+- Drag now depends on shape and attitude (changed in step 7 at the user's request). A lander falling tail-first from high altitude is slow enough for the parachute; nose-first it is not. The parachute's 350 m/s and 800 m² could now be revisited.
 
 - Tune the parts, the starter rocket and the tuning constants so the mission is achievable with margin by a new player, and landing on Lumen is controllable.
 - Fly the whole mission by hand in the browser, from a new game to standing on Lumen, using only what the game teaches.

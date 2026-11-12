@@ -3,12 +3,13 @@ import { longitudeAt, rotatingFrameVelocity } from '../bodies/rotation';
 import { getBody, type Body } from '../bodies/system';
 import { sasRestAngle } from '../flight/attitude';
 import { assessTouchdown, landedPose, liftsOff, lowestCornerAltitude } from '../flight/contact';
-import type { FlightParams, FlightVars } from '../flight/forces';
+import type { DragAreas, FlightParams, FlightVars } from '../flight/forces';
 import { integrateStep } from '../flight/integrator';
 import { parachuteDragAreaM2, safeParachuteSpeedMS, type ParachuteState } from '../flight/parachute';
 import { attitudeControl, type VelocityReference } from '../flight/sas';
 import type { Vec2 } from '../math/vec2';
 import { assemble, type Assembly, type PropellantState, type StackPart } from '../vessel/assemble';
+import { dragProfile } from '../vessel/drag';
 import { fullMassFlowKgS, thrustAt } from '../vessel/engine';
 import { boundsAbout, massProps } from '../vessel/massProps';
 import { activeEngine, feedingTanks } from '../vessel/staging';
@@ -57,6 +58,23 @@ export function referenceVelocity(body: Body, r: Vec2, v: Vec2, reference: Veloc
   if (reference === 'orbit') return v;
   const ground = rotatingFrameVelocity(body, r);
   return { x: v.x - ground.x, y: v.y - ground.y };
+}
+
+/** A vessel's drag areas right now: its shape from each direction, plus its parachute as far as it has opened. */
+export function vesselDragAreas(
+  assembly: Assembly,
+  sideDragCoefficient: number,
+  parachute: ParachuteState,
+  timeS: number,
+  parachuteOpeningTimeS: number,
+): DragAreas {
+  const profile = dragProfile(assembly);
+  return {
+    noseFirstM2: profile.noseFirstM2,
+    tailFirstM2: profile.tailFirstM2,
+    sideM2: sideDragCoefficient * profile.sideAreaM2,
+    fixedM2: parachuteDragAreaM2(assembly, parachute, timeS, parachuteOpeningTimeS),
+  };
 }
 
 /** Every feeding tank drains by the same fraction. */
@@ -111,9 +129,7 @@ function advanceFlying(
     body,
     fixedMassKg: props.massKg - status.feedPropellantKg,
     inertiaKgM2: props.inertiaKgM2,
-    dragAreaM2:
-      tuning.dragCoefficient * Math.PI * (assembly.maxDiameterM / 2) ** 2 +
-      parachuteDragAreaM2(assembly, parachute, timeS, tuning.parachuteOpeningTimeS),
+    drag: vesselDragAreas(assembly, tuning.sideDragCoefficient, parachute, timeS, tuning.parachuteOpeningTimeS),
     engine: status.burning ? status.engine!.def.engine! : null,
     engineOutput: status.output,
     control: attitudeControl(vessel.steer, torqueNm, tuning.sasNaturalFrequencyRadS, {

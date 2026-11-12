@@ -127,7 +127,7 @@ Goal: build a rocket, reach orbit around Cradle, transfer to Lumen, and land, in
 
 1. **Builder:** side-view grid, five parts (capsule, procedural tank, one engine, decoupler, parachute), stacking only, with undo and redo, a starter rocket and a per-engine thrust limit.
 2. **Engineer's panel (togglable):** Δv and TWR per stage, for vacuum and sea level, plus burn time and total mass.
-3. **Flight:** thrust with pressure-dependent Isp, gravity, simple drag, staging, and basic SAS (hold, prograde, retrograde, following orbital or surface velocity).
+3. **Flight:** thrust with pressure-dependent Isp, gravity, drag that depends on the vessel's shape and attitude, staging, and basic SAS (hold, prograde, retrograde, following orbital or surface velocity).
 4. **Orbits:** Cradle and Lumen only, both rotating, patched conics, rails timewarp.
 5. **Map view:** maneuver nodes with prograde/retrograde and radial handles, the Lumen encounter patch, and a closest-approach marker.
 6. **Several flights at once:** vessels persist; you can switch between them, recover them or end them.
@@ -215,3 +215,5 @@ All agreed on 2026-11-11.
 - 2026-11-12: Propellant mass is part of the RK4 state, so mass changes within a step; inertia and centre of mass are recomputed once per step.
 - 2026-11-12: Test scenarios are builder functions, not stored JSON, until the save format is versioned in step 14.
 - 2026-11-12: The app draws only when its own loop says so (`autoStart: false`), and the dev build exposes `window.__dh` for checking the game from the console.
+- 2026-11-12: Drag depends on the vessel's shape and attitude (user decision): end-on drag from each part's `drag.topCd` / `bottomCd` and the rings that stick out, side-on drag from diameter × height, blended by cos² and sin² of the angle to the airflow. Still drag only, with no lift or torque.
+- 2026-11-12: Parachute retuned to 800 m² and 350 m/s, and it is torn away whenever it moves through air faster than its safe speed. SAS has a braking limit and new vessels start in hold mode.

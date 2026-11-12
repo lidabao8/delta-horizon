@@ -7,6 +7,7 @@
       "diameterM": 1.25,
       "heightM": 1.2,
       "crashToleranceMS": 12,
+      "drag": { "topCd": 0.25, "bottomCd": 1.0 },
       "command": { "torqueNm": 5000 }
     },
     {
@@ -16,6 +17,7 @@
       "diameterM": 1.25,
       "heightM": 2,
       "crashToleranceMS": 8,
+      "drag": { "topCd": 0.6, "bottomCd": 0.8 },
       "tank": {
         "minDiameterM": 0.6,
         "maxDiameterM": 2.5,
@@ -32,6 +34,7 @@
       "diameterM": 1.25,
       "heightM": 1.5,
       "crashToleranceMS": 8,
+      "drag": { "topCd": 0.6, "bottomCd": 1.0 },
       "engine": { "thrustVacN": 400000, "ispVacS": 320, "ispSlS": 280 }
     },
     {
@@ -41,6 +44,7 @@
       "diameterM": 1.25,
       "heightM": 0.2,
       "crashToleranceMS": 8,
+      "drag": { "topCd": 0.6, "bottomCd": 0.8 },
       "decoupler": { "ejectImpulseNs": 2500 }
     },
     {
@@ -50,6 +54,7 @@
       "diameterM": 0.6,
       "heightM": 0.4,
       "crashToleranceMS": 8,
+      "drag": { "topCd": 0.35, "bottomCd": 0.8 },
       "parachute": { "deployedDragAreaM2": 800, "maxSafeDeploySpeedMS": 350 }
     }
   ]

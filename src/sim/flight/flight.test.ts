@@ -6,7 +6,7 @@ import { testCatalog } from '../testing/catalog';
 import { relativeError } from '../testing/orbits';
 import { testSim } from '../testing/sim';
 import { NO_CONTROL, steeringControl } from './attitude';
-import { flightDerivative, type FlightParams, type FlightVars } from './forces';
+import { dragAreaAt, flightDerivative, uniformDrag, type DragAreas, type FlightParams, type FlightVars } from './forces';
 import { integrateStep, rk4Step } from './integrator';
 
 const sim = testSim();
@@ -17,7 +17,7 @@ const coasting = (body: Body, overrides: Partial<FlightParams> = {}): FlightPara
   body,
   fixedMassKg: 1000,
   inertiaKgM2: 500,
-  dragAreaM2: 0,
+  drag: uniformDrag(0),
   engine: null,
   engineOutput: 0,
   control: NO_CONTROL,
@@ -75,7 +75,7 @@ describe('forces', () => {
 
   it('drag opposes velocity relative to the rotating air', () => {
     const body: Body = { ...cradle, mu: 0 };
-    const params = coasting(body, { dragAreaM2: 2, fixedMassKg: 1000 });
+    const params = coasting(body, { drag: uniformDrag(2), fixedMassKg: 1000 });
     const r = cradle.radiusM;
 
     // Moving with the air (the surface speed at this point): no drag.
@@ -94,10 +94,68 @@ describe('forces', () => {
     expect(rising.vx).toBeCloseTo(0, 9);
   });
 
+  describe('drag and attitude', () => {
+    const shape: DragAreas = { noseFirstM2: 0.4, tailFirstM2: 1.2, sideM2: 6, fixedM2: 0 };
+
+    it('uses the nose-first, tail-first or side-on area for air from that direction', () => {
+      expect(dragAreaAt(shape, 1)).toBeCloseTo(0.4, 12);
+      expect(dragAreaAt(shape, -1)).toBeCloseTo(1.2, 12);
+      expect(dragAreaAt(shape, 0)).toBeCloseTo(6, 12);
+    });
+
+    it('blends with cos² and sin² in between, without a jump at side-on', () => {
+      const cos = Math.cos(Math.PI / 4);
+      expect(dragAreaAt(shape, cos)).toBeCloseTo(0.5 * 0.4 + 0.5 * 6, 12);
+      expect(dragAreaAt(shape, -cos)).toBeCloseTo(0.5 * 1.2 + 0.5 * 6, 12);
+      expect(dragAreaAt(shape, 1e-9)).toBeCloseTo(dragAreaAt(shape, -1e-9), 9);
+      // A small angle off the nose costs a little drag, not none.
+      expect(dragAreaAt(shape, Math.cos(0.1))).toBeGreaterThan(0.4);
+      expect(dragAreaAt(shape, Math.cos(0.1))).toBeLessThan(0.5);
+    });
+
+    it('adds the attitude-independent part (an open parachute) whichever way it points', () => {
+      const withChute = { ...shape, fixedM2: 800 };
+      for (const cos of [1, 0.3, 0, -1]) {
+        expect(dragAreaAt(withChute, cos) - dragAreaAt(shape, cos)).toBeCloseTo(800, 9);
+      }
+    });
+
+    it('slows a vessel most side-on, less tail-first and least nose-first', () => {
+      const body: Body = { ...cradle, mu: 0, rotationRateRadS: 0 };
+      const params = coasting(body, { drag: shape, fixedMassKg: 1000 });
+      // Moving in +x at 100 m/s through sea-level air, pointing different ways.
+      const deceleration = (angleRad: number): number =>
+        -flightDerivative(at(0, cradle.radiusM, 100, 0, { angleRad }), params).vx;
+      const dynamicPressure = 0.5 * 1.225 * 100 * 100;
+      expect(deceleration(0)).toBeCloseTo((dynamicPressure * 0.4) / 1000, 9);
+      expect(deceleration(Math.PI)).toBeCloseTo((dynamicPressure * 1.2) / 1000, 9);
+      expect(deceleration(Math.PI / 2)).toBeCloseTo((dynamicPressure * 6) / 1000, 9);
+      expect(deceleration(-Math.PI / 2)).toBeCloseTo((dynamicPressure * 6) / 1000, 9);
+    });
+
+    it('is drag only: the force is straight against the motion, with no lift', () => {
+      const body: Body = { ...cradle, mu: 0, rotationRateRadS: 0 };
+      const params = coasting(body, { drag: shape, fixedMassKg: 1000 });
+      for (const angleRad of [0.2, 0.8, 1.3, 2.5, -1]) {
+        const d = flightDerivative(at(0, cradle.radiusM, 60, 80, { angleRad }), params);
+        // Parallel to the velocity (zero cross product) and opposed to it.
+        expect(d.vx * 80 - d.vy * 60).toBeCloseTo(0, 9);
+        expect(d.vx * 60 + d.vy * 80).toBeLessThan(0);
+      }
+    });
+
+    it('makes none for a vessel at rest in the air', () => {
+      const body: Body = { ...cradle, mu: 0, rotationRateRadS: 0 };
+      const d = flightDerivative(at(0, cradle.radiusM), coasting(body, { drag: shape }));
+      expect(Math.abs(d.vx)).toBe(0);
+      expect(Math.abs(d.vy)).toBe(0);
+    });
+  });
+
   it('there is no drag above the atmosphere', () => {
     const d = flightDerivative(
       at(0, cradle.radiusM + 70_000, 2000, 0),
-      coasting({ ...cradle, mu: 0 }, { dragAreaM2: 5 }),
+      coasting({ ...cradle, mu: 0 }, { drag: uniformDrag(5) }),
     );
     expect(Math.abs(d.vx)).toBe(0);
     expect(Math.abs(d.vy)).toBe(0);
@@ -156,7 +214,7 @@ describe('RK4 integration', () => {
     const massKg = 800;
     const dragAreaM2 = 0.3 * Math.PI * 0.625 ** 2;
     const terminal = Math.sqrt((2 * massKg * gravity) / (1.225 * dragAreaM2));
-    const params = coasting(body, { fixedMassKg: massKg, dragAreaM2 });
+    const params = coasting(body, { fixedMassKg: massKg, drag: uniformDrag(dragAreaM2) });
 
     let y = at(0, radius + 100_000);
     for (let second = 1; second <= 180; second += 1) {

@@ -288,7 +288,8 @@ describe('the parachute', () => {
     const deployed = run(descending(3000, 100), sim, 1, () => [{ type: 'stage' }]).world;
     const { world } = run(deployed, sim, 60 * 40);
     const readouts = flightReadouts(activeVessel(world)!, world.timeS, sim);
-    const dragArea = chute.deployedDragAreaM2 + 0.3 * Math.PI * 0.625 ** 2;
+    // The parachute, plus the capsule falling base-first (a flat face, coefficient 1).
+    const dragArea = chute.deployedDragAreaM2 + 1 * Math.PI * 0.625 ** 2;
     const terminal = Math.sqrt((2 * 900 * 9.81) / (readouts.airDensityKgM3 * dragArea));
     expect(-readouts.verticalSpeedMS).toBeGreaterThan(3);
     expect(relativeError(-readouts.verticalSpeedMS, terminal)).toBeLessThan(0.02);
@@ -366,12 +367,13 @@ describe('a suborbital hop', () => {
     expect(findVessel(landing.world, 'vessel-1')).toBeDefined();
   });
 
-  it('comes down too fast for the parachute after a long burn to high altitude', () => {
-    // Recorded as a known balance problem for step 18: the lander is too
-    // slippery to slow down in Cradle's shallow atmosphere on its own.
+  /** Burns the hopper's whole tank, then reports how fast it is falling as it passes 2 km on the way down. */
+  const fallSpeedAfterHighHop = (descentCommands: Command[]): number => {
     let { world } = run(spawnOnPad(emptyWorld(), hopper(), 'cradle', sim).world, sim, 60 * 35, (step) =>
       step === 0 ? [{ type: 'stage' }, { type: 'setThrottle', value: 1 }] : [],
     );
+    // Above the air, choose how to come down.
+    world = stepWorld(world, descentCommands, sim).world;
     let fallSpeedMS = 0;
     for (let step = 0; step < 60 * 900; step += 1) {
       const readouts = flightReadouts(activeVessel(world)!, world.timeS, sim);
@@ -379,6 +381,18 @@ describe('a suborbital hop', () => {
       if (readouts.verticalSpeedMS < 0 && readouts.altitudeM < 2000) break;
       world = stepWorld(world, [], sim).world;
     }
-    expect(fallSpeedMS).toBeGreaterThan(SAFE);
+    return fallSpeedMS;
+  };
+
+  it('after a climb to high altitude, falling tail-first is slow enough for the parachute', () => {
+    // SAS hold keeps the nose up, so it falls engine-first: a blunt shape.
+    const tailFirst = fallSpeedAfterHighHop([]);
+    expect(tailFirst).toBeGreaterThan(100);
+    expect(tailFirst).toBeLessThan(SAFE - 50);
+  }, 30_000);
+
+  it('but falling nose-first is not: the streamlined end keeps it fast', () => {
+    const noseFirst = fallSpeedAfterHighHop([{ type: 'setSasMode', mode: 'prograde' }]);
+    expect(noseFirst).toBeGreaterThan(SAFE);
   }, 30_000);
 });

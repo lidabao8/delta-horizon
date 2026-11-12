@@ -8,7 +8,8 @@ const ascending = (levels: readonly number[]): boolean =>
 /** Gameplay constants. Starting values and their meaning are in docs/milestone-1.md. */
 export const TuningSchema = z
   .strictObject({
-    dragCoefficient: positive,
+    /** Drag coefficient for air meeting a vessel side-on, applied to its side area. */
+    sideDragCoefficient: positive,
     touchdown: z.strictObject({
       maxHorizontalSpeedMS: positive,
       maxTiltRad: positive,

@@ -19,14 +19,45 @@ export interface FlightVars {
   readonly feedPropellantKg: number;
 }
 
+/**
+ * A vessel's drag areas (Cd·A, in m²) for air arriving from each direction,
+ * plus drag that does not depend on attitude (an open parachute).
+ */
+export interface DragAreas {
+  readonly noseFirstM2: number;
+  readonly tailFirstM2: number;
+  readonly sideM2: number;
+  readonly fixedM2: number;
+}
+
+/** The same drag area whichever way the vessel points. */
+export const uniformDrag = (areaM2: number): DragAreas => ({
+  noseFirstM2: areaM2,
+  tailFirstM2: areaM2,
+  sideM2: areaM2,
+  fixedM2: 0,
+});
+
+/**
+ * Drag area for air meeting the vessel at an angle. `cosAttack` is the
+ * cosine of the angle between the nose and the direction of travel through
+ * the air: 1 nose-first, −1 tail-first, 0 side-on. The end-on and side-on
+ * areas blend with cos² and sin², so the result changes smoothly as the
+ * vessel turns.
+ */
+export function dragAreaAt(drag: DragAreas, cosAttack: number): number {
+  const along = cosAttack * cosAttack;
+  const endOn = cosAttack >= 0 ? drag.noseFirstM2 : drag.tailFirstM2;
+  return drag.fixedM2 + endOn * along + drag.sideM2 * (1 - along);
+}
+
 /** Everything about a vessel that is held fixed while one step is integrated. */
 export interface FlightParams {
   readonly body: Body;
   /** All mass except the propellant the engine is drawing on. */
   readonly fixedMassKg: number;
   readonly inertiaKgM2: number;
-  /** Drag coefficient times reference area (m²). */
-  readonly dragAreaM2: number;
+  readonly drag: DragAreas;
   /** The running engine, or null when nothing is burning. */
   readonly engine: EngineDef | null;
   /** Throttle times thrust limit, 0–1. */
@@ -60,14 +91,19 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
     propellantRate = -propellantFlowKgS(params);
   }
 
-  if (air.densityKgM3 > 0 && params.dragAreaM2 > 0) {
+  if (air.densityKgM3 > 0) {
     // The air turns with the body, so drag uses velocity relative to ω × r.
     const relX = vars.vx + body.rotationRateRadS * vars.ry;
     const relY = vars.vy - body.rotationRateRadS * vars.rx;
     const speed = Math.hypot(relX, relY);
-    const factor = (-0.5 * air.densityKgM3 * speed * params.dragAreaM2) / massKg;
-    ax += factor * relX;
-    ay += factor * relY;
+    if (speed > 0) {
+      // How squarely the nose faces the oncoming air decides how much drag there is.
+      const cosAttack = (relX * Math.cos(vars.angleRad) + relY * Math.sin(vars.angleRad)) / speed;
+      const factor = (-0.5 * air.densityKgM3 * speed * dragAreaAt(params.drag, cosAttack)) / massKg;
+      // Drag only: the force is straight against the motion through the air. There is no lift.
+      ax += factor * relX;
+      ay += factor * relY;
+    }
   }
 
   return {

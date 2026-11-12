@@ -39,6 +39,16 @@ const EngineSchema = z
     }
   });
 
+/**
+ * How blunt each end of the part is: the drag coefficient of its top face
+ * when it leads into the airflow, and of its bottom face when that leads.
+ * About 0.25 for a cone, 0.6 for a rounded shoulder, 1 for a flat face.
+ */
+const DragSchema = z.strictObject({
+  topCd: positive,
+  bottomCd: positive,
+});
+
 const DecouplerSchema = z.strictObject({
   /** Impulse shared between the two halves at separation (N·s). */
   ejectImpulseNs: nonNegative,
@@ -62,6 +72,7 @@ export const PartSchema = z.strictObject({
   diameterM: positive,
   heightM: positive,
   crashToleranceMS: positive,
+  drag: DragSchema,
   command: CommandSchema.optional(),
   tank: TankSchema.optional(),
   engine: EngineSchema.optional(),

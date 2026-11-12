@@ -1,5 +1,5 @@
 {
-  "dragCoefficient": 0.3,
+  "sideDragCoefficient": 1,
   "touchdown": {
     "maxHorizontalSpeedMS": 3,
     "maxTiltRad": 0.35

@@ -47,7 +47,7 @@ describe('loadCatalog with the real data files', () => {
   });
 
   it('loads the tuning constants', () => {
-    expect(catalog.tuning.dragCoefficient).toBe(0.3);
+    expect(catalog.tuning.sideDragCoefficient).toBe(1);
     expect(catalog.tuning.physicsWarpLevels).toEqual([1, 2, 3, 4]);
     expect(catalog.tuning.railsWarpLevels).toEqual([10, 100, 1000, 10000, 100000]);
   });
@@ -89,12 +89,12 @@ describe('loadCatalog rejects bad data with a readable message', () => {
 
   it('a wrong type and a misspelt key, reporting every problem at once', () => {
     const raw = readRawCatalog();
-    raw.tuning.dragCoefficient = '0.3';
+    raw.tuning.sideDragCoefficient = '1';
     raw.tuning.physicsRangeMetres = 5000;
     const error = dataErrorFrom(() => loadCatalog(raw));
     expect(error.source).toBe('data/tuning.json');
     expect(error.issues).toHaveLength(2);
-    expect(error.issues.join('\n')).toMatch(/dragCoefficient: .*expected number/);
+    expect(error.issues.join('\n')).toMatch(/sideDragCoefficient: .*expected number/);
     expect(error.issues.join('\n')).toMatch(/physicsRangeMetres/);
   });
 
