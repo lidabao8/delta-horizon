@@ -4,9 +4,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The sim must stay pure: no PixiJS, no DOM, and no imports that reach out of
- * `src/sim/`. This test reads every source file under `src/sim/` and fails
- * with the file and reason if one breaks the rule.
+ * The sim must stay pure: no PixiJS, no DOM, no Node built-ins, and no imports
+ * that reach out of `src/sim/`. This test reads every source file under
+ * `src/sim/` and fails with the file and reason if one breaks the rule.
+ *
+ * Test files (`*.test.ts`) and the helpers in `src/sim/testing/` may read
+ * fixtures and the real data files from disk. Sim code may not, and may not
+ * import those helpers.
  */
 
 const SIM_DIR = dirname(fileURLToPath(import.meta.url));
@@ -115,16 +119,22 @@ function importSpecifiers(source: string): string[] {
 /** Returns the reasons a sim source file breaks the boundary; empty when it is clean. */
 function violations(source: string, filePath: string, simDir: string): string[] {
   const found: string[] = [];
-  const isTest = filePath.endsWith('.test.ts');
+  const testingDir = join(simDir, 'testing');
+  const isTestSupport = filePath.endsWith('.test.ts') || filePath.startsWith(testingDir + sep);
 
   for (const specifier of importSpecifiers(source)) {
     if (specifier === 'pixi.js' || specifier.startsWith('pixi.js/') || specifier.startsWith('@pixi/')) {
       found.push(`imports PixiJS ("${specifier}")`);
-    } else if (specifier.startsWith('.') && !isTest) {
-      // Tests may read fixtures and the real data files; sim code may not.
+    } else if (isTestSupport) {
+      // Tests may use Node and read files outside src/sim.
+    } else if (specifier.startsWith('node:')) {
+      found.push(`imports a Node built-in ("${specifier}")`);
+    } else if (specifier.startsWith('.')) {
       const target = resolve(dirname(filePath), specifier);
       if (target !== simDir && !target.startsWith(simDir + sep)) {
         found.push(`imports from outside src/sim ("${specifier}")`);
+      } else if (target === testingDir || target.startsWith(testingDir + sep)) {
+        found.push(`imports test support ("${specifier}")`);
       }
     }
   }
@@ -148,7 +158,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('sim boundary', () => {
-  it('nothing under src/sim imports PixiJS, leaves src/sim or touches the DOM', () => {
+  it('nothing under src/sim imports PixiJS, leaves src/sim, uses Node or touches the DOM', () => {
     const files = sourceFiles(SIM_DIR);
     expect(files.length).toBeGreaterThan(0);
 
@@ -191,6 +201,16 @@ describe('sim boundary detector', () => {
     ]);
     expect(check(`import bodies from '../../../data/bodies.json';`)).toHaveLength(1);
     expect(check(`import bodies from '../../../data/bodies.json';`, 'data/catalog.test.ts')).toEqual([]);
+  });
+
+  it('flags Node built-ins and test support, except from tests and test support', () => {
+    expect(check(`import { readFileSync } from 'node:fs';`)).toEqual(['imports a Node built-in ("node:fs")']);
+    expect(check(`import { testCatalog } from '../testing/catalog';`)).toEqual([
+      'imports test support ("../testing/catalog")',
+    ]);
+    expect(check(`import { readFileSync } from 'node:fs';`, 'testing/catalog.ts')).toEqual([]);
+    expect(check(`import { testCatalog } from '../testing/catalog';`, 'orbit/kepler.test.ts')).toEqual([]);
+    expect(check(`document.title = 'x';`, 'testing/catalog.ts')).toEqual(['references \`document\`']);
   });
 
   it('allows ordinary sim code', () => {

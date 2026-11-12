@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import { readRawCatalog, testCatalog } from '../testing/catalog';
+import { loadCatalog } from './catalog';
+import { DataError } from './errors';
+
+/** Runs `load` and returns the DataError it throws, failing the test if it does not throw one. */
+function dataErrorFrom(load: () => unknown): DataError {
+  try {
+    load();
+  } catch (error) {
+    if (error instanceof DataError) return error;
+    throw error;
+  }
+  throw new Error('expected a DataError, but the data loaded');
+}
+
+describe('loadCatalog with the real data files', () => {
+  const catalog = testCatalog();
+
+  it('loads the five Milestone 1 parts', () => {
+    expect(catalog.partList.map((part) => part.id)).toEqual([
+      'capsule',
+      'tank',
+      'engine-a',
+      'decoupler',
+      'parachute',
+    ]);
+    expect(catalog.parts['engine-a']?.engine).toEqual({ thrustVacN: 400000, ispVacS: 320, ispSlS: 280 });
+    expect(catalog.parts['capsule']?.command?.torqueNm).toBe(5000);
+  });
+
+  it('loads Cradle and Lumen, parent first', () => {
+    expect(catalog.bodyList.map((body) => body.id)).toEqual(['cradle', 'lumen']);
+    expect(catalog.rootBodyId).toBe('cradle');
+    expect(catalog.bodies['lumen']?.parent).toBe('cradle');
+    expect(catalog.bodies['cradle']?.atmosphere?.topAltitudeM).toBe(70000);
+    expect(catalog.bodies['cradle']?.launchSite?.longitudeRad).toBeCloseTo(Math.PI / 2, 15);
+  });
+
+  it('has the surface gravities the design asks for', () => {
+    const gravity = (id: string): number => {
+      const body = catalog.bodies[id]!;
+      return body.gravParamM3S2 / body.radiusM ** 2;
+    };
+    expect(gravity('cradle')).toBeCloseTo(9.81, 2);
+    expect(gravity('lumen')).toBeCloseTo(1.6, 3);
+  });
+
+  it('loads the tuning constants', () => {
+    expect(catalog.tuning.dragCoefficient).toBe(0.3);
+    expect(catalog.tuning.physicsWarpLevels).toEqual([1, 2, 3, 4]);
+    expect(catalog.tuning.railsWarpLevels).toEqual([10, 100, 1000, 10000, 100000]);
+  });
+
+  it('orders bodies parent first whatever the file order', () => {
+    const raw = readRawCatalog();
+    raw.bodies.bodies.reverse();
+    expect(loadCatalog(raw).bodyList.map((body) => body.id)).toEqual(['cradle', 'lumen']);
+  });
+});
+
+describe('loadCatalog rejects bad data with a readable message', () => {
+  it('a missing field', () => {
+    const raw = readRawCatalog();
+    delete raw.parts.parts[2].engine.ispVacS;
+    const error = dataErrorFrom(() => loadCatalog(raw));
+    expect(error.source).toBe('data/parts.json');
+    expect(error.issues).toEqual(['parts[2] (engine-a).engine.ispVacS: is missing (expected number)']);
+    expect(error.message).toBe(
+      'data/parts.json is not valid:\n  - parts[2] (engine-a).engine.ispVacS: is missing (expected number)',
+    );
+  });
+
+  it('a negative mass', () => {
+    const raw = readRawCatalog();
+    raw.parts.parts[0].dryMassKg = -800;
+    const error = dataErrorFrom(() => loadCatalog(raw));
+    expect(error.issues).toHaveLength(1);
+    expect(error.issues[0]).toMatch(/^parts\[0\] \(capsule\)\.dryMassKg: .*>=\s*0/);
+  });
+
+  it('an unknown parent body', () => {
+    const raw = readRawCatalog();
+    raw.bodies.bodies[1].parent = 'cradel';
+    const error = dataErrorFrom(() => loadCatalog(raw));
+    expect(error.source).toBe('data/bodies.json');
+    expect(error.issues).toEqual(['bodies[1] (lumen).parent: unknown parent body "cradel"']);
+  });
+
+  it('a wrong type and a misspelt key, reporting every problem at once', () => {
+    const raw = readRawCatalog();
+    raw.tuning.dragCoefficient = '0.3';
+    raw.tuning.physicsRangeMetres = 5000;
+    const error = dataErrorFrom(() => loadCatalog(raw));
+    expect(error.source).toBe('data/tuning.json');
+    expect(error.issues).toHaveLength(2);
+    expect(error.issues.join('\n')).toMatch(/dragCoefficient: .*expected number/);
+    expect(error.issues.join('\n')).toMatch(/physicsRangeMetres/);
+  });
+
+  it('duplicate ids', () => {
+    const raw = readRawCatalog();
+    raw.parts.parts[3].id = 'tank';
+    expect(dataErrorFrom(() => loadCatalog(raw)).issues).toEqual([
+      'parts[3] (tank).id: duplicate part id "tank"',
+    ]);
+  });
+
+  it('a body with neither a rotation nor a tidal lock', () => {
+    const raw = readRawCatalog();
+    delete raw.bodies.bodies[1].tidallyLocked;
+    const issues = dataErrorFrom(() => loadCatalog(raw)).issues.join('\n');
+    expect(issues).toMatch(/bodies\[1\] \(lumen\)\.rotationPeriodS: is missing/);
+  });
+
+  it('a body with both a rotation and a tidal lock', () => {
+    const raw = readRawCatalog();
+    raw.bodies.bodies[1].rotationPeriodS = 1000;
+    raw.bodies.bodies[1].rotationDirection = 'cw';
+    expect(dataErrorFrom(() => loadCatalog(raw)).issues.join('\n')).toMatch(/not both/);
+  });
+
+  it('two root bodies, a root with an orbit, and a child without one', () => {
+    const twoRoots = readRawCatalog();
+    twoRoots.bodies.bodies[1].parent = null;
+    expect(dataErrorFrom(() => loadCatalog(twoRoots)).issues.join('\n')).toMatch(/cannot have an orbit/);
+
+    const noOrbit = readRawCatalog();
+    delete noOrbit.bodies.bodies[1].orbit;
+    expect(dataErrorFrom(() => loadCatalog(noOrbit)).issues.join('\n')).toMatch(/needs an orbit/);
+  });
+
+  it('bodies whose parents form a loop', () => {
+    const raw = readRawCatalog();
+    raw.bodies.bodies.push({ ...raw.bodies.bodies[1], id: 'a', name: 'A', parent: 'b' });
+    raw.bodies.bodies.push({ ...raw.bodies.bodies[1], id: 'b', name: 'B', parent: 'a' });
+    expect(dataErrorFrom(() => loadCatalog(raw)).issues.join('\n')).toMatch(/loops back on itself/);
+  });
+
+  it('warp levels out of order', () => {
+    const raw = readRawCatalog();
+    raw.tuning.railsWarpLevels = [10, 1000, 100];
+    expect(dataErrorFrom(() => loadCatalog(raw)).issues).toEqual([
+      'railsWarpLevels: must be in ascending order',
+    ]);
+  });
+
+  it('a tank whose default size is outside its own range', () => {
+    const raw = readRawCatalog();
+    raw.parts.parts[1].diameterM = 5;
+    expect(dataErrorFrom(() => loadCatalog(raw)).issues.join('\n')).toMatch(
+      /parts\[1\] \(tank\)\.diameterM: default diameter must be within/,
+    );
+  });
+
+  it('a file that is not even an object', () => {
+    const raw = readRawCatalog();
+    raw.parts = [];
+    const error = dataErrorFrom(() => loadCatalog(raw));
+    expect(error.message).toMatch(/^data\/parts\.json is not valid:\n {2}- /);
+  });
+});

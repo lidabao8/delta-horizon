@@ -1,0 +1,56 @@
+{
+  "parts": [
+    {
+      "id": "capsule",
+      "name": "Capsule",
+      "dryMassKg": 800,
+      "diameterM": 1.25,
+      "heightM": 1.2,
+      "crashToleranceMS": 12,
+      "command": { "torqueNm": 5000 }
+    },
+    {
+      "id": "tank",
+      "name": "Propellant Tank",
+      "dryMassKg": 0,
+      "diameterM": 1.25,
+      "heightM": 2,
+      "crashToleranceMS": 8,
+      "tank": {
+        "minDiameterM": 0.6,
+        "maxDiameterM": 2.5,
+        "minLengthM": 0.5,
+        "maxLengthM": 12,
+        "propellantDensityKgM3": 1000,
+        "dryMassFraction": 0.1
+      }
+    },
+    {
+      "id": "engine-a",
+      "name": "Engine A",
+      "dryMassKg": 700,
+      "diameterM": 1.25,
+      "heightM": 1.5,
+      "crashToleranceMS": 8,
+      "engine": { "thrustVacN": 400000, "ispVacS": 320, "ispSlS": 280 }
+    },
+    {
+      "id": "decoupler",
+      "name": "Decoupler",
+      "dryMassKg": 50,
+      "diameterM": 1.25,
+      "heightM": 0.2,
+      "crashToleranceMS": 8,
+      "decoupler": { "ejectImpulseNs": 2500 }
+    },
+    {
+      "id": "parachute",
+      "name": "Parachute",
+      "dryMassKg": 100,
+      "diameterM": 0.6,
+      "heightM": 0.4,
+      "crashToleranceMS": 8,
+      "parachute": { "deployedDragAreaM2": 500, "maxSafeDeploySpeedMS": 250 }
+    }
+  ]
+}

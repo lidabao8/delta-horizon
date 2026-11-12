@@ -1,0 +1,63 @@
+import { z } from 'zod';
+
+const positive = z.number().positive();
+
+const ascending = (levels: readonly number[]): boolean =>
+  levels.every((level, index) => index === 0 || level > levels[index - 1]!);
+
+/** Gameplay constants. Starting values and their meaning are in docs/milestone-1.md. */
+export const TuningSchema = z
+  .strictObject({
+    dragCoefficient: positive,
+    touchdown: z.strictObject({
+      maxHorizontalSpeedMS: positive,
+      maxTiltRad: positive,
+    }),
+    /** Vessels within this distance of the active vessel run in physics mode. */
+    physicsRangeM: positive,
+    sasNaturalFrequencyRadS: positive,
+    /** Whole numbers of fixed steps per frame. The first must be 1 (normal speed). */
+    physicsWarpLevels: z.array(z.number().int().positive()).min(1),
+    railsWarpLevels: z.array(positive).min(1),
+    maxPredictedPatches: z.number().int().positive(),
+    /** The encounter search looks this many vessel orbits ahead. */
+    encounterSearchOrbits: positive,
+    warpStopBeforeBurnS: z.number().nonnegative(),
+    parachuteOpeningTimeS: positive,
+    autosaveIntervalS: positive,
+    camera: z.strictObject({
+      /** Below this altitude the camera is fully aligned to local vertical. */
+      alignToVerticalBelowM: z.number().nonnegative(),
+      /** By this altitude the alignment has blended out completely. */
+      alignBlendOutByM: positive,
+    }),
+  })
+  .superRefine((tuning, ctx) => {
+    if (tuning.physicsWarpLevels[0] !== 1) {
+      ctx.addIssue({ code: 'custom', path: ['physicsWarpLevels'], message: 'must start at 1 (normal speed)' });
+    }
+    if (!ascending(tuning.physicsWarpLevels)) {
+      ctx.addIssue({ code: 'custom', path: ['physicsWarpLevels'], message: 'must be in ascending order' });
+    }
+    if (!ascending(tuning.railsWarpLevels)) {
+      ctx.addIssue({ code: 'custom', path: ['railsWarpLevels'], message: 'must be in ascending order' });
+    }
+    const topPhysics = tuning.physicsWarpLevels.at(-1);
+    const firstRails = tuning.railsWarpLevels[0];
+    if (topPhysics !== undefined && firstRails !== undefined && firstRails <= topPhysics) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['railsWarpLevels'],
+        message: 'must all be faster than the top physics warp level',
+      });
+    }
+    if (tuning.camera.alignBlendOutByM <= tuning.camera.alignToVerticalBelowM) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['camera', 'alignBlendOutByM'],
+        message: 'must be higher than alignToVerticalBelowM',
+      });
+    }
+  });
+
+export type Tuning = z.infer<typeof TuningSchema>;

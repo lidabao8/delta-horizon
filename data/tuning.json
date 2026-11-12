@@ -1,0 +1,20 @@
+{
+  "dragCoefficient": 0.3,
+  "touchdown": {
+    "maxHorizontalSpeedMS": 3,
+    "maxTiltRad": 0.35
+  },
+  "physicsRangeM": 5000,
+  "sasNaturalFrequencyRadS": 2,
+  "physicsWarpLevels": [1, 2, 3, 4],
+  "railsWarpLevels": [10, 100, 1000, 10000, 100000],
+  "maxPredictedPatches": 3,
+  "encounterSearchOrbits": 3,
+  "warpStopBeforeBurnS": 10,
+  "parachuteOpeningTimeS": 2,
+  "autosaveIntervalS": 180,
+  "camera": {
+    "alignToVerticalBelowM": 30000,
+    "alignBlendOutByM": 60000
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "bodies": [
+    {
+      "id": "cradle",
+      "name": "Cradle",
+      "parent": null,
+      "radiusM": 640000,
+      "gravParamM3S2": 4.0182e12,
+      "rotationPeriodS": 21600,
+      "rotationDirection": "cw",
+      "atmosphere": {
+        "seaLevelDensityKgM3": 1.225,
+        "seaLevelPressurePa": 101325,
+        "scaleHeightM": 5600,
+        "topAltitudeM": 70000
+      },
+      "launchSite": {
+        "name": "Cradle Launch Site",
+        "longitudeRad": 1.5707963267948966
+      }
+    },
+    {
+      "id": "lumen",
+      "name": "Lumen",
+      "parent": "cradle",
+      "radiusM": 180000,
+      "gravParamM3S2": 5.184e10,
+      "tidallyLocked": true,
+      "orbit": {
+        "semiMajorAxisM": 11500000,
+        "eccentricity": 0,
+        "argPeriapsisRad": 0,
+        "meanAnomalyAtEpochRad": 0,
+        "direction": "cw"
+      }
+    }
+  ]
+}

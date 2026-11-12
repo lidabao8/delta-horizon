@@ -1,0 +1,142 @@
+import { z } from 'zod';
+
+const positive = z.number().positive();
+
+/** Which way something turns as seen on screen. Counter-clockwise is the positive angle direction. */
+export const DirectionSchema = z.enum(['cw', 'ccw']);
+export type Direction = z.infer<typeof DirectionSchema>;
+
+/** +1 for counter-clockwise, −1 for clockwise: the sign the sim's angles use. */
+export const directionSign = (direction: Direction): 1 | -1 => (direction === 'ccw' ? 1 : -1);
+
+const AtmosphereSchema = z.strictObject({
+  seaLevelDensityKgM3: positive,
+  seaLevelPressurePa: positive,
+  scaleHeightM: positive,
+  /** The atmosphere ends abruptly here: density and pressure are zero at and above it. */
+  topAltitudeM: positive,
+});
+
+const OrbitSchema = z.strictObject({
+  semiMajorAxisM: positive,
+  eccentricity: z.number().min(0).lt(1),
+  argPeriapsisRad: z.number(),
+  meanAnomalyAtEpochRad: z.number(),
+  direction: DirectionSchema,
+});
+
+const LaunchSiteSchema = z.strictObject({
+  name: z.string().min(1),
+  /** Body-fixed longitude, counter-clockwise from the body's +x axis at time zero. */
+  longitudeRad: z.number(),
+});
+
+export const BodySchema = z
+  .strictObject({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    /** The id of the body this one orbits, or null for the root body. */
+    parent: z.string().min(1).nullable(),
+    radiusM: positive,
+    gravParamM3S2: positive,
+    rotationPeriodS: positive.optional(),
+    rotationDirection: DirectionSchema.optional(),
+    /** Rotates once per orbit, in the direction of the orbit. */
+    tidallyLocked: z.literal(true).optional(),
+    atmosphere: AtmosphereSchema.optional(),
+    orbit: OrbitSchema.optional(),
+    launchSite: LaunchSiteSchema.optional(),
+  })
+  .superRefine((body, ctx) => {
+    const hasSpin = body.rotationPeriodS !== undefined || body.rotationDirection !== undefined;
+    if (body.tidallyLocked && hasSpin) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'give either rotationPeriodS with rotationDirection, or tidallyLocked, not both',
+      });
+    } else if (!body.tidallyLocked) {
+      if (body.rotationPeriodS === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['rotationPeriodS'],
+          message: 'is missing (a body needs rotationPeriodS and rotationDirection, or tidallyLocked: true)',
+        });
+      }
+      if (body.rotationDirection === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['rotationDirection'],
+          message: 'is missing (expected "cw" or "ccw")',
+        });
+      }
+    }
+    if (body.parent === null && body.orbit) {
+      ctx.addIssue({ code: 'custom', path: ['orbit'], message: 'the root body (parent: null) cannot have an orbit' });
+    }
+    if (body.parent !== null && !body.orbit) {
+      ctx.addIssue({ code: 'custom', path: ['orbit'], message: 'is missing (a body with a parent needs an orbit)' });
+    }
+    if (body.tidallyLocked && !body.orbit) {
+      ctx.addIssue({ code: 'custom', path: ['tidallyLocked'], message: 'only a body with an orbit can be tidally locked' });
+    }
+    if (body.orbit) {
+      const periapsisM = body.orbit.semiMajorAxisM * (1 - body.orbit.eccentricity);
+      if (periapsisM <= body.radiusM) {
+        ctx.addIssue({ code: 'custom', path: ['orbit'], message: 'periapsis must be larger than the body itself' });
+      }
+    }
+  });
+
+export const BodiesFileSchema = z
+  .strictObject({
+    bodies: z.array(BodySchema).min(1),
+  })
+  .superRefine((file, ctx) => {
+    const byId = new Map<string, z.infer<typeof BodySchema>>();
+    file.bodies.forEach((body, index) => {
+      if (byId.has(body.id)) {
+        ctx.addIssue({ code: 'custom', path: ['bodies', index, 'id'], message: `duplicate body id "${body.id}"` });
+      }
+      byId.set(body.id, body);
+    });
+
+    const roots = file.bodies.filter((body) => body.parent === null);
+    if (roots.length !== 1) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['bodies'],
+        message: `exactly one body must be the root (parent: null), found ${roots.length}`,
+      });
+    }
+
+    file.bodies.forEach((body, index) => {
+      if (body.parent === null) return;
+      if (!byId.has(body.parent)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['bodies', index, 'parent'],
+          message: `unknown parent body "${body.parent}"`,
+        });
+        return;
+      }
+      // Walk up to the root; revisiting a body means the parents form a loop.
+      const visited = new Set<string>([body.id]);
+      let current = byId.get(body.parent);
+      while (current && current.parent !== null) {
+        if (visited.has(current.id)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['bodies', index, 'parent'],
+            message: `the parent chain of "${body.id}" loops back on itself`,
+          });
+          return;
+        }
+        visited.add(current.id);
+        current = byId.get(current.parent);
+      }
+    });
+  });
+
+export type BodyDef = z.infer<typeof BodySchema>;
+export type AtmosphereDef = z.infer<typeof AtmosphereSchema>;
+export type OrbitDef = z.infer<typeof OrbitSchema>;

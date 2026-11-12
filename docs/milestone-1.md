@@ -16,7 +16,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 ## Status
 
 - [x] 1. Project skeleton
-- [ ] 2. Math and data
+- [x] 2. Math and data
 - [ ] 3. Orbit core
 - [ ] 4. Vessel model
 - [ ] 5. Flight physics, headless
