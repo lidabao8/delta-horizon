@@ -6,6 +6,7 @@ import { applyCommand, type Command } from './commands';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
+import { toPhysics, toRails } from './rails';
 import type { VesselState, WorldState } from './state';
 
 export interface StepResult {
@@ -16,18 +17,24 @@ export interface StepResult {
 /**
  * Advances the world by one fixed step. Commands apply first, then every
  * vessel moves, then the clock advances. The input world is not changed; a
- * new one is returned along with everything that happened.
+ * new one is returned along with everything that happened. The warp level
+ * is ignored: this is always exactly one step of physics.
  */
 export function stepWorld(world: WorldState, commands: readonly Command[], sim: SimContext): StepResult {
   const events: SimEvent[] = [];
-
   let current = world;
   for (const command of commands) {
     const result = applyCommand(current, command, sim);
     current = result.world;
     events.push(...result.events);
   }
+  const stepped = stepPhysics(current, sim);
+  return { world: stepped.world, events: [...events, ...stepped.events] };
+}
 
+/** One fixed step of physics, with no commands. */
+export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
+  const events: SimEvent[] = [];
   const vessels: VesselState[] = [];
   let activeVesselId = current.activeVesselId;
   for (const vessel of current.vessels) {
@@ -39,18 +46,20 @@ export function stepWorld(world: WorldState, commands: readonly Command[], sim: 
 
   const timeS = current.timeS + FIXED_DT_S;
   return {
-    world: { ...current, vessels: dropFarDebris(vessels, activeVesselId, timeS, sim, events), activeVesselId, timeS },
+    world: { ...current, vessels: manageRange(vessels, activeVesselId, timeS, sim, events), activeVesselId, timeS },
     events,
   };
 }
 
 /**
- * Debris is only simulated near the active vessel. Once it is beyond the
- * physics range it is removed if it is inside an atmosphere, where it would
- * only fall and break up unseen. (Above the atmosphere it will go on rails;
- * until step 10 adds them, it stays in physics mode.)
+ * Only vessels near the active one are simulated with physics. Beyond the
+ * physics range a flying vessel goes on rails if it is above any atmosphere;
+ * inside one it would only fall and break up unseen, so it is removed
+ * (debris) or reported lost. A vessel on rails comes back into physics when
+ * it is in range again, and is lost if its orbit takes it into an
+ * atmosphere or the ground.
  */
-function dropFarDebris(
+function manageRange(
   vessels: VesselState[],
   activeVesselId: string | null,
   timeS: number,
@@ -62,13 +71,34 @@ function dropFarDebris(
   const activeR = vesselKinematics(active, timeS, sim).r;
   const rangeM = sim.catalog.tuning.physicsRangeM;
 
-  return vessels.filter((vessel) => {
-    if (!vessel.isDebris || vessel.motion.kind !== 'physics' || vessel.bodyId !== active.bodyId) return true;
-    const { r } = vessel.motion;
-    if (Math.hypot(r.x - activeR.x, r.y - activeR.y) <= rangeM) return true;
+  const kept: VesselState[] = [];
+  for (const vessel of vessels) {
+    if (vessel.id === activeVesselId || vessel.motion.kind === 'landed') {
+      kept.push(vessel);
+      continue;
+    }
     const body = getBody(sim.bodies, vessel.bodyId);
-    if (!inAtmosphere(body, Math.hypot(r.x, r.y) - body.radiusM)) return true;
-    events.push({ type: 'debrisRemoved', timeS, vesselId: vessel.id });
-    return false;
-  });
+    const { r } = vesselKinematics(vessel, timeS, sim);
+    const altitudeM = Math.hypot(r.x, r.y) - body.radiusM;
+    const inRange = vessel.bodyId === active.bodyId && Math.hypot(r.x - activeR.x, r.y - activeR.y) <= rangeM;
+    const inAir = inAtmosphere(body, altitudeM);
+
+    if (vessel.motion.kind === 'physics') {
+      if (inRange) kept.push(vessel);
+      else if (!inAir) kept.push(toRails(vessel, timeS));
+      else events.push(lostEvent(vessel, timeS, 'atmosphere'));
+    } else if (inRange) {
+      kept.push(toPhysics(vessel, timeS, sim));
+    } else if (inAir || altitudeM <= 0) {
+      events.push(lostEvent(vessel, timeS, inAir ? 'atmosphere' : 'impact'));
+    } else {
+      kept.push(vessel);
+    }
+  }
+  return kept;
 }
+
+const lostEvent = (vessel: VesselState, timeS: number, cause: 'atmosphere' | 'impact'): SimEvent =>
+  vessel.isDebris
+    ? { type: 'debrisRemoved', timeS, vesselId: vessel.id }
+    : { type: 'lostUnattended', timeS, vesselId: vessel.id, vesselName: vessel.name, bodyId: vessel.bodyId, cause };

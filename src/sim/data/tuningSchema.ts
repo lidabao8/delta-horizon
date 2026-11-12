@@ -26,6 +26,8 @@ export const TuningSchema = z
     /** The encounter search looks this many vessel orbits ahead. */
     encounterSearchOrbits: positive,
     warpStopBeforeBurnS: z.number().nonnegative(),
+    /** Rails warp drops to normal speed this long before the active vessel would hit the ground. */
+    warpStopBeforeImpactS: z.number().nonnegative(),
     parachuteOpeningTimeS: positive,
     autosaveIntervalS: positive,
     camera: z.strictObject({

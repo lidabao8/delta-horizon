@@ -12,6 +12,7 @@ import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
 import { separateStage } from './separation';
+import { isRailsWarp, setWarp } from './warp';
 import { activeVessel, withVessel, type VesselState, type WorldState } from './state';
 
 /**
@@ -24,7 +25,9 @@ export type Command =
   | { readonly type: 'setSteer'; readonly value: number }
   | { readonly type: 'stage' }
   | { readonly type: 'setSasMode'; readonly mode: SasMode }
-  | { readonly type: 'setVelocityReference'; readonly reference: VelocityReference };
+  | { readonly type: 'setVelocityReference'; readonly reference: VelocityReference }
+  /** Chooses a warp level by its position in the list of levels (0 is normal speed). */
+  | { readonly type: 'setWarp'; readonly index: number };
 
 export interface CommandResult {
   readonly world: WorldState;
@@ -38,6 +41,16 @@ const updated = (world: WorldState, vessel: VesselState, events: readonly SimEve
 });
 
 export function applyCommand(world: WorldState, command: Command, sim: SimContext): CommandResult {
+  if (command.type === 'setWarp') return setWarp(world, command.index, sim);
+
+  // Lighting an engine or staging needs physics, so either one ends rails warp first.
+  const needsPhysics = command.type === 'stage' || (command.type === 'setThrottle' && command.value > 0);
+  if (needsPhysics && isRailsWarp(world, sim.catalog.tuning)) {
+    const dropped = setWarp(world, 0, sim);
+    const result = applyCommand(dropped.world, command, sim);
+    return { world: result.world, events: [...dropped.events, ...result.events] };
+  }
+
   const vessel = activeVessel(world);
   if (!vessel) return unchanged(world);
 
@@ -71,6 +84,7 @@ export function applyCommand(world: WorldState, command: Command, sim: SimContex
     case 'stage':
       return stage(world, vessel, sim);
   }
+  return unchanged(world);
 }
 
 function stage(world: WorldState, vessel: VesselState, sim: SimContext): CommandResult {

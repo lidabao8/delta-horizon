@@ -90,6 +90,8 @@ function drainTanks(propellant: PropellantState, status: EngineStatus, remaining
 export function advanceVessel(vessel: VesselState, timeS: number, dtS: number, sim: SimContext): VesselAdvance {
   const assembly = assemble(vessel.blueprint, sim.catalog);
   const status = engineStatus(vessel, assembly);
+  // A vessel on rails needs no stepping: its position is a function of time.
+  if (vessel.motion.kind === 'rails') return { vessel, events: [] };
   return vessel.motion.kind === 'landed'
     ? advanceLanded(vessel, vessel.motion.longitudeRad, assembly, status, timeS, dtS, sim)
     : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true);

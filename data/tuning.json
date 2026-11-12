@@ -12,6 +12,7 @@
   "maxPredictedPatches": 3,
   "encounterSearchOrbits": 3,
   "warpStopBeforeBurnS": 10,
+  "warpStopBeforeImpactS": 30,
   "parachuteOpeningTimeS": 2,
   "autosaveIntervalS": 180,
   "camera": {

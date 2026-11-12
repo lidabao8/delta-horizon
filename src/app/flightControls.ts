@@ -11,6 +11,8 @@ export interface ControlState {
   readonly steer: number;
   readonly sasMode: SasMode;
   readonly velocityReference: VelocityReference;
+  /** The world's current warp level, as a position in the list of levels. */
+  readonly warpIndex: number;
 }
 
 /**
@@ -38,6 +40,14 @@ export function flightCommands(
   }
   throttle = Math.min(1, Math.max(0, throttle));
   if (throttle !== vessel.throttle) commands.push({ type: 'setThrottle', value: throttle });
+
+  let warpIndex = vessel.warpIndex;
+  for (const action of pressed) {
+    if (action !== 'warpUp' && action !== 'warpDown' && action !== 'warpStop') continue;
+    // The sim clamps the level to the list and refuses rails warp when it is not allowed.
+    warpIndex = action === 'warpStop' ? 0 : Math.max(0, warpIndex + (action === 'warpUp' ? 1 : -1));
+    commands.push({ type: 'setWarp', index: warpIndex });
+  }
 
   let sasMode = vessel.sasMode;
   let reference = vessel.velocityReference;

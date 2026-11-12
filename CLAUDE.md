@@ -219,3 +219,5 @@ All agreed on 2026-11-11.
 - 2026-11-12: Parachute retuned to 800 m² and 350 m/s, and it is torn away whenever it moves through air faster than its safe speed. SAS has a braking limit and new vessels start in hold mode.
 - 2026-11-12: The game opens in the builder (until the space centre arrives in step 13). The design open in the builder is saved to browser storage on every change; named designs live in the same IndexedDB store.
 - 2026-11-12: Builder operations treat the stack as a list, top first, and always rebuild the blueprint with the top part as the root.
+- 2026-11-12: The warp level is one index over the physics levels followed by the rails levels, held in the world state. `tickWorld` runs one loop tick at the current warp; `stepWorld` is always exactly one physics step.
+- 2026-11-12: Rails warp stops for the active vessel at the top of an atmosphere, or 30 s before it would hit an airless body. Unattended vessels that reach either are lost.

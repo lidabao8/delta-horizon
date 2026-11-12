@@ -3,7 +3,7 @@ import type { Action } from './bindings';
 import { THROTTLE_RATE_PER_S, flightCommands } from './flightControls';
 
 const held = (...actions: Action[]): ReadonlySet<Action> => new Set(actions);
-const base = { sasMode: 'hold', velocityReference: 'surface' } as const;
+const base = { sasMode: 'hold', velocityReference: 'surface', warpIndex: 0 } as const;
 const idle = { ...base, throttle: 0, steer: 0 };
 const DT = 1 / 60;
 
@@ -74,6 +74,17 @@ describe('flightCommands', () => {
     expect(flightCommands(held(), ['toggleVelocityReference'], { ...idle, velocityReference: 'orbit' }, DT)).toEqual([
       { type: 'setVelocityReference', reference: 'surface' },
     ]);
+  });
+
+  it('steps timewarp up and down and stops it', () => {
+    expect(flightCommands(held(), ['warpUp'], idle, DT)).toEqual([{ type: 'setWarp', index: 1 }]);
+    expect(flightCommands(held(), ['warpUp', 'warpUp'], { ...idle, warpIndex: 3 }, DT)).toEqual([
+      { type: 'setWarp', index: 4 },
+      { type: 'setWarp', index: 5 },
+    ]);
+    expect(flightCommands(held(), ['warpDown'], { ...idle, warpIndex: 5 }, DT)).toEqual([{ type: 'setWarp', index: 4 }]);
+    expect(flightCommands(held(), ['warpDown'], idle, DT)).toEqual([{ type: 'setWarp', index: 0 }]);
+    expect(flightCommands(held(), ['warpStop'], { ...idle, warpIndex: 7 }, DT)).toEqual([{ type: 'setWarp', index: 0 }]);
   });
 
   it('ignores actions that are not flight controls', () => {

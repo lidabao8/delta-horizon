@@ -13,7 +13,7 @@ export class KeyboardInput {
   constructor(private bindings: Bindings) {
     const options = { signal: this.abort.signal };
     window.addEventListener('keydown', (event) => this.onKeyDown(event), options);
-    window.addEventListener('keyup', (event) => this.heldByCode.delete(event.code), options);
+    window.addEventListener('keyup', (event) => this.heldByCode.delete(event.code || codeFromKey(event.key)), options);
     // Keys released while the window is elsewhere never send keyup.
     window.addEventListener('blur', () => this.releaseAll(), options);
     document.addEventListener('visibilitychange', () => this.releaseAll(), options);
@@ -51,11 +51,37 @@ export class KeyboardInput {
     const target = event.target;
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
 
-    const actions = actionsForKey(this.bindings, event);
+    const actions = actionsForKey(this.bindings, {
+      code: event.code || codeFromKey(event.key),
+      shiftKey: event.shiftKey,
+      altKey: event.altKey,
+      metaKey: event.metaKey,
+    });
     if (actions.length === 0) return;
     event.preventDefault();
     if (event.repeat) return;
-    this.heldByCode.set(event.code, actions);
+    this.heldByCode.set(event.code || codeFromKey(event.key), actions);
     this.pressedQueue.push(...actions);
   }
+}
+
+const PUNCTUATION_CODES: Readonly<Record<string, string>> = {
+  ',': 'Comma',
+  '.': 'Period',
+  '/': 'Slash',
+  '[': 'BracketLeft',
+  ']': 'BracketRight',
+  ' ': 'Space',
+};
+
+/**
+ * Some virtual keyboards and automation tools send key events without a
+ * physical key code. This recovers the code from the character typed, for
+ * the keys the default bindings use.
+ */
+function codeFromKey(key: string): string {
+  if (PUNCTUATION_CODES[key]) return PUNCTUATION_CODES[key];
+  if (/^[a-zA-Z]$/.test(key)) return `Key${key.toUpperCase()}`;
+  if (/^[0-9]$/.test(key)) return `Digit${key}`;
+  return key;
 }

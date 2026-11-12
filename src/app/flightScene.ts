@@ -20,7 +20,7 @@ import type { SimEvent } from '../sim/world/events';
 import { vesselKinematics } from '../sim/world/kinematics';
 import { flightReadouts } from '../sim/world/readouts';
 import { activeVessel, findVessel, type WorldState } from '../sim/world/state';
-import { stepWorld } from '../sim/world/step';
+import { isRailsWarp, tickWorld, warpFactor } from '../sim/world/warp';
 import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
 import type { Action } from './bindings';
@@ -120,11 +120,13 @@ export class FlightScene {
 
   /** Advances the world by one fixed step, with the keys held and pressed during it. */
   step(held: ReadonlySet<Action>, pressed: readonly Action[]): void {
-    const commands = [...this.queued, ...flightCommands(held, pressed, activeVessel(this.world), FIXED_DT_S)];
+    const flown0 = activeVessel(this.world);
+    const controls = flown0 ? { ...flown0, warpIndex: this.world.warpIndex } : undefined;
+    const commands = [...this.queued, ...flightCommands(held, pressed, controls, FIXED_DT_S)];
     this.queued = [];
 
     const before = this.world;
-    const result = stepWorld(before, commands, this.sim);
+    const result = tickWorld(before, commands, this.sim);
     this.previous = before;
     this.world = result.world;
 
@@ -278,7 +280,9 @@ export class FlightScene {
       readouts: vessel ? flightReadouts(vessel, this.world.timeS, this.sim) : null,
       gameTimeS: this.world.timeS,
       dayLengthS: TWO_PI / Math.abs(root.rotationRateRadS),
-      warpLabel: '1×',
+      warpLabel: `${warpFactor(this.world, this.sim.catalog.tuning).toLocaleString('en-US')}×${
+        isRailsWarp(this.world, this.sim.catalog.tuning) ? ' rails' : ''
+      }`,
     };
   }
 

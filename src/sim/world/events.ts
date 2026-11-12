@@ -24,6 +24,28 @@ export type SimEvent =
     }
   | { readonly type: 'debrisRemoved'; readonly timeS: number; readonly vesselId: string }
   | {
+      /** An unattended vessel's path took it into an atmosphere or the ground. */
+      readonly type: 'lostUnattended';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly vesselName: string;
+      readonly bodyId: string;
+      readonly cause: 'atmosphere' | 'impact';
+    }
+  | {
+      readonly type: 'warpRefused';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly reason: 'thrusting' | 'atmosphere';
+    }
+  | {
+      /** Rails warp ended by itself. */
+      readonly type: 'warpStopped';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly reason: 'atmosphere' | 'impact';
+    }
+  | {
       readonly type: 'landed';
       readonly timeS: number;
       readonly vesselId: string;

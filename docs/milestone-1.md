@@ -24,7 +24,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 7. Staging, parachute, landing and SAS
 - [x] 8. Builder, engineer's panel and design library
 - [x] 9. Map view
-- [ ] 10. Rails and timewarp
+- [x] 10. Rails and timewarp
 - [ ] 11. Sphere of influence and trajectory patches
 - [ ] 12. Maneuver nodes and the Lumen landing
 - [ ] 13. Several flights, space centre and tracking station
@@ -115,6 +115,7 @@ Gameplay constants live in `data/tuning.json`, validated like the other data fil
 | Maximum predicted patches | 3 |
 | Encounter search window | 3 vessel orbits |
 | Warp stops before a burn starts | 10 s |
+| Warp stops before an impact | 30 s |
 | Parachute opening time | 2 s |
 | Autosave interval | 180 s |
 | Camera aligns to local vertical below | 30 km (blending out by 60 km) |
@@ -227,7 +228,8 @@ One function returns the next event for a vessel on a conic. Rails warp and map 
 
 - **Physics warp (1–4×):** run that many fixed steps per frame.
 - **Rails warp (10× and up):** each frame advances by warp × frame time, shortened to land exactly on the next event across all vessels.
-- Rails warp is refused while the active vessel is thrusting or inside an atmosphere. Landed vessels may warp.
+- Rails warp is refused while the active vessel is thrusting or inside an atmosphere; the warp level then stops at the fastest physics level. Landed vessels may warp.
+- Opening the throttle or pressing the stage key during rails warp ends the warp first.
 - Warp drops to 1× at atmosphere entry, at a node's lead time and when an impact is next. It continues across SOI changes.
 
 ## Data formats
@@ -385,7 +387,7 @@ The game must stop the browser's own action for bound keys (for example F5 reloa
 - The stage command: decoupling splits off a debris vessel and applies the eject impulse to both halves.
 - Debris runs in physics mode within the physics range. Outside it, debris goes on rails if it is above the atmosphere and is removed otherwise.
 - Parachute: deploying raises drag area over the opening time; deploying above the safe speed destroys it. The same limit applies for as long as it is out: a parachute moving through air faster than its safe speed is torn away. In vacuum it can be deployed at any speed, but it will not survive re-entry.
-- Until rails arrive in step 10, debris outside the physics range and above the atmosphere simply stays in physics mode.
+- Debris outside the physics range and above the atmosphere goes on rails (from step 10).
 - `contact.ts`: pad hold, the touchdown check, lift-off and the landed state.
 - `sas.ts`: hold, prograde and retrograde, with the velocity reference.
 - On-screen messages for events, and a simple explosion on a crash.

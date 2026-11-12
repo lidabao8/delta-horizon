@@ -58,5 +58,26 @@ export function eventMessage(
       return { text: describeLoss(event, bodyName(event.bodyId)), tone: concernsActive ? 'bad' : 'info' };
     case 'debrisRemoved':
       return null;
+    case 'lostUnattended':
+      return {
+        text:
+          event.cause === 'atmosphere'
+            ? `${event.vesselName} was lost: it entered the atmosphere of ${bodyName(event.bodyId)} unattended`
+            : `${event.vesselName} was lost: it hit ${bodyName(event.bodyId)} unattended`,
+        tone: 'bad',
+      };
+    case 'warpRefused':
+      return {
+        text:
+          event.reason === 'thrusting'
+            ? 'Faster timewarp is not possible while the engine is running'
+            : 'Faster timewarp is not possible inside an atmosphere',
+        tone: 'info',
+      };
+    case 'warpStopped':
+      return {
+        text: event.reason === 'atmosphere' ? 'Timewarp stopped: entering the atmosphere' : 'Timewarp stopped: the ground is close',
+        tone: 'info',
+      };
   }
 }

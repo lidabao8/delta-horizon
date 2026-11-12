@@ -8,11 +8,13 @@ import type { PropellantState } from '../vessel/assemble';
  * How a vessel's position is tracked.
  * - physics: integrated with RK4 at the fixed step. `r` and `v` are the
  *   centre of mass relative to the parent body's centre, non-rotating axes.
+ * - rails: coasting on a Kepler orbit, stored as the state (`r0`, `v0`) it had
+ *   at time `t0`. Used for vessels far from the active one and during rails warp.
  * - landed: standing on the surface at a body-fixed longitude.
- * (Rails, for vessels coasting unattended and during rails warp, is added in step 10.)
  */
 export type Motion =
   | { readonly kind: 'physics'; readonly r: Vec2; readonly v: Vec2 }
+  | { readonly kind: 'rails'; readonly r0: Vec2; readonly v0: Vec2; readonly t0: number }
   | { readonly kind: 'landed'; readonly longitudeRad: number };
 
 /** One vessel or piece of debris. Plain data: everything here is saved. */
@@ -56,6 +58,8 @@ export interface WorldState {
   readonly activeVesselId: string | null;
   /** Used to give each new vessel a unique id. */
   readonly nextVesselNumber: number;
+  /** Position in the list of warp levels (physics levels, then rails levels). 0 is normal speed. */
+  readonly warpIndex: number;
 }
 
 export const emptyWorld = (): WorldState => ({
@@ -63,6 +67,7 @@ export const emptyWorld = (): WorldState => ({
   vessels: [],
   activeVesselId: null,
   nextVesselNumber: 1,
+  warpIndex: 0,
 });
 
 export const findVessel = (world: WorldState, id: string | null): VesselState | undefined =>

@@ -1,0 +1,259 @@
+import { describe, expect, it } from 'vitest';
+import { surfaceStateAt } from '../bodies/rotation';
+import { vlen } from '../math/vec2';
+import { elementsFromState } from '../orbit/elements';
+import { propagateKepler } from '../orbit/kepler';
+import { starterRocket } from '../testing/catalog';
+import { relativeError } from '../testing/orbits';
+import { capsuleOnly, singleStageRocket, testSim } from '../testing/sim';
+import type { Command } from './commands';
+import type { SimEvent } from './events';
+import { vesselKinematics } from './kinematics';
+import { toPhysics, toRails } from './rails';
+import { findScenario } from './scenarios';
+import { spawnInFlight, spawnOnPad } from './spawn';
+import { activeVessel, emptyWorld, findVessel, type WorldState } from './state';
+import { stepWorld } from './step';
+import { isRailsWarp, tickWorld, warpFactor, warpLevels } from './warp';
+
+const sim = testSim();
+const tuning = sim.catalog.tuning;
+const cradle = sim.bodies.bodies['cradle']!;
+const lumen = sim.bodies.bodies['lumen']!;
+const TOP = warpLevels(tuning).length - 1;
+const FIRST_RAILS = tuning.physicsWarpLevels.length;
+
+function ticks(world: WorldState, count: number, script: (tick: number) => Command[] = () => []) {
+  const events: SimEvent[] = [];
+  let current = world;
+  for (let tick = 0; tick < count; tick += 1) {
+    const result = tickWorld(current, script(tick), sim);
+    current = result.world;
+    events.push(...result.events);
+  }
+  return { world: current, events };
+}
+
+const lowOrbit = (): WorldState => findScenario('low-orbit').build(sim, starterRocket());
+const warpTo = (index: number) => (tick: number): Command[] => (tick === 0 ? [{ type: 'setWarp', index }] : []);
+
+/** A capsule coasting around a body from a given state. */
+const coasting = (bodyId: string, r: { x: number; y: number }, v: { x: number; y: number }): WorldState =>
+  spawnInFlight(emptyWorld(), capsuleOnly(), bodyId, { r, v }, 0, sim).world;
+
+describe('warp levels', () => {
+  it('are the physics levels followed by the rails levels', () => {
+    expect(warpLevels(tuning)).toEqual([1, 2, 3, 4, 10, 100, 1000, 10000, 100000]);
+    expect(warpFactor(lowOrbit(), tuning)).toBe(1);
+    expect(isRailsWarp(lowOrbit(), tuning)).toBe(false);
+  });
+
+  it('are clamped to the list', () => {
+    expect(ticks(lowOrbit(), 1, warpTo(99)).world.warpIndex).toBe(TOP);
+    expect(ticks(lowOrbit(), 1, warpTo(-5)).world.warpIndex).toBe(0);
+  });
+});
+
+describe('physics warp', () => {
+  it('runs that many fixed steps per tick and gives the same world as stepping', () => {
+    const warped = ticks(lowOrbit(), 50, warpTo(3)).world;
+    let stepped = stepWorld(lowOrbit(), [{ type: 'setWarp', index: 3 }], sim).world;
+    for (let step = 1; step < 200; step += 1) stepped = stepWorld(stepped, [], sim).world;
+    expect(warped.timeS).toBeCloseTo(200 / 60, 9);
+    expect(warped).toEqual(stepped);
+  });
+
+  it('is allowed while thrusting and in the atmosphere', () => {
+    const world = spawnOnPad(emptyWorld(), starterRocket(), 'cradle', sim).world;
+    const { world: after, events } = ticks(world, 60, (tick) =>
+      tick === 0 ? [{ type: 'stage' }, { type: 'setThrottle', value: 1 }, { type: 'setWarp', index: 3 }] : [],
+    );
+    expect(after.warpIndex).toBe(3);
+    expect(after.timeS).toBeCloseTo(4, 9);
+    expect(events.some((event) => event.type === 'warpRefused')).toBe(false);
+  });
+});
+
+describe('switching between physics and rails', () => {
+  it('physics → rails keeps position and velocity bit for bit', () => {
+    const vessel = activeVessel(lowOrbit())!;
+    const onRails = toRails(vessel, 123.456);
+    if (vessel.motion.kind !== 'physics' || onRails.motion.kind !== 'rails') throw new Error('unexpected motion');
+    expect(onRails.motion.r0).toBe(vessel.motion.r);
+    expect(onRails.motion.v0).toBe(vessel.motion.v);
+    expect(onRails.motion.t0).toBe(123.456);
+    // At the epoch it is exactly where it was.
+    const at = vesselKinematics(onRails, 123.456, sim);
+    expect(at.r).toEqual(vessel.motion.r);
+    expect(at.v).toEqual(vessel.motion.v);
+  });
+
+  it('rails → physics matches the analytic state to 1 part in 10⁹', () => {
+    const vessel = activeVessel(lowOrbit())!;
+    if (vessel.motion.kind !== 'physics') throw new Error('unexpected motion');
+    const back = toPhysics(toRails(vessel, 0), 5000, sim);
+    if (back.motion.kind !== 'physics') throw new Error('unexpected motion');
+    const analytic = propagateKepler({ r: vessel.motion.r, v: vessel.motion.v }, cradle.mu, 5000);
+    expect(Math.hypot(back.motion.r.x - analytic.r.x, back.motion.r.y - analytic.r.y) / vlen(analytic.r)).toBeLessThan(1e-9);
+    expect(Math.hypot(back.motion.v.x - analytic.v.x, back.motion.v.y - analytic.v.y) / vlen(analytic.v)).toBeLessThan(1e-9);
+  });
+
+  it('rails agrees with physics over the same coast', () => {
+    const flown = ticks(lowOrbit(), 60 * 60).world;
+    const railed = ticks(lowOrbit(), 36, warpTo(FIRST_RAILS + 1)).world; // 36 ticks at 100× = 60 s
+    expect(railed.timeS).toBeCloseTo(flown.timeS, 6);
+    const a = vesselKinematics(activeVessel(flown)!, flown.timeS, sim);
+    const b = vesselKinematics(activeVessel(railed)!, railed.timeS, sim);
+    expect(Math.hypot(a.r.x - b.r.x, a.r.y - b.r.y) / vlen(a.r)).toBeLessThan(1e-8);
+  });
+
+  it('entering rails warp puts the vessel on rails; leaving it brings it back', () => {
+    const warped = ticks(lowOrbit(), 10, warpTo(FIRST_RAILS)).world;
+    expect(activeVessel(warped)!.motion.kind).toBe('rails');
+    expect(warped.timeS).toBeCloseTo(100 / 60, 9);
+    const back = ticks(warped, 1, warpTo(0)).world;
+    expect(activeVessel(back)!.motion.kind).toBe('physics');
+    expect(back.warpIndex).toBe(0);
+  });
+
+  it('freezes the attitude on rails', () => {
+    const turning = { ...lowOrbit() };
+    const vessel = { ...activeVessel(turning)!, angularRateRadS: 0.2, sasMode: 'off' as const };
+    const warped = ticks({ ...turning, vessels: [vessel] }, 100, warpTo(FIRST_RAILS)).world;
+    expect(activeVessel(warped)!.angleRad).toBe(vessel.angleRad);
+  });
+});
+
+describe('rails warp rules', () => {
+  it('is refused while thrusting, falling back to the fastest physics warp', () => {
+    const { world, events } = ticks(lowOrbit(), 2, (tick) =>
+      tick === 0 ? [{ type: 'setThrottle', value: 1 }] : [{ type: 'setWarp', index: TOP }],
+    );
+    expect(world.warpIndex).toBe(FIRST_RAILS - 1);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'warpRefused', reason: 'thrusting' }));
+    expect(activeVessel(world)!.motion.kind).toBe('physics');
+  });
+
+  it('is refused inside an atmosphere', () => {
+    const state = surfaceStateAt(cradle, Math.PI / 2, 0, 20_000);
+    const world = spawnInFlight(emptyWorld(), capsuleOnly(), 'cradle', state, Math.PI / 2, sim).world;
+    const { world: after, events } = ticks(world, 1, warpTo(TOP));
+    expect(isRailsWarp(after, tuning)).toBe(false);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'warpRefused', reason: 'atmosphere' }));
+  });
+
+  it('is allowed while landed, and the vessel stays on its surface point', () => {
+    const world = spawnOnPad(emptyWorld(), starterRocket(), 'cradle', sim).world;
+    const { world: after, events } = ticks(world, 60, warpTo(TOP - 1));
+    expect(events).toEqual([]);
+    expect(after.timeS).toBeCloseTo(10_000, 6);
+    const vessel = activeVessel(after)!;
+    expect(vessel.motion).toEqual({ kind: 'landed', longitudeRad: Math.PI / 2 });
+    const { r } = vesselKinematics(vessel, after.timeS, sim);
+    const expected = surfaceStateAt(cradle, Math.PI / 2, after.timeS, vlen(r) - cradle.radiusM);
+    expect(Math.hypot(r.x - expected.r.x, r.y - expected.r.y)).toBeLessThan(1e-6);
+  });
+
+  it('ends when the throttle is opened or the stage key is pressed', () => {
+    const warped = ticks(lowOrbit(), 5, warpTo(TOP - 2)).world;
+    const throttled = ticks(warped, 1, () => [{ type: 'setThrottle', value: 0.5 }]).world;
+    expect(throttled.warpIndex).toBe(0);
+    expect(activeVessel(throttled)!.motion.kind).toBe('physics');
+    expect(activeVessel(throttled)!.throttle).toBe(0.5);
+
+    const staged = ticks(warped, 1, () => [{ type: 'stage' }]);
+    expect(staged.world.warpIndex).toBe(0);
+    expect(staged.events.map((event) => event.type)).toContain('stageSeparated');
+  });
+
+  it('a long warp leaves the orbit’s elements unchanged', () => {
+    // An eccentric orbit that stays above the atmosphere.
+    const world = coasting('cradle', { x: 0, y: 760_000 }, { x: 2700, y: 0 });
+    const before = elementsFromState(vesselKinematics(activeVessel(world)!, 0, sim), cradle.mu);
+    const { world: after, events } = ticks(world, 600, warpTo(TOP));
+    expect(events).toEqual([]);
+    expect(after.timeS).toBeCloseTo(1e6, 3);
+    const later = elementsFromState(vesselKinematics(activeVessel(after)!, after.timeS, sim), cradle.mu);
+    expect(relativeError(later.semiMajorAxisM, before.semiMajorAxisM)).toBeLessThan(1e-10);
+    expect(Math.abs(later.eccentricity - before.eccentricity)).toBeLessThan(1e-10);
+    expect(Math.abs(later.argPeriapsisRad - before.argPeriapsisRad)).toBeLessThan(1e-9);
+  });
+});
+
+describe('warp stops at events', () => {
+  it('at the top level, stops exactly at atmosphere entry', () => {
+    // Apoapsis 300 km, periapsis inside the atmosphere: entry is about 15 minutes away.
+    const world = coasting('cradle', { x: 0, y: 940_000 }, { x: 1700, y: 0 });
+    const { world: after, events } = ticks(world, 5, warpTo(TOP));
+    expect(events.map((event) => event.type)).toEqual(['warpStopped']);
+    expect(events[0]).toMatchObject({ reason: 'atmosphere' });
+    expect(after.warpIndex).toBe(0);
+
+    const vessel = activeVessel(after)!;
+    expect(vessel.motion.kind).toBe('physics');
+    const { r } = vesselKinematics(vessel, after.timeS, sim);
+    // It is at the top of the atmosphere, not somewhere past it.
+    // (Four more ticks at normal speed have carried it some tens of metres further down.)
+    expect(vlen(r) - cradle.radiusM).toBeLessThan(70_000);
+    expect(vlen(r) - cradle.radiusM).toBeGreaterThan(69_900);
+    // The clock stopped there too, and stays stopped at normal speed.
+    const entryS = events[0]!.timeS;
+    expect(after.timeS).toBeCloseTo(entryS + 4 / 60, 6);
+    expect(entryS).toBeGreaterThan(300);
+    expect(entryS).toBeLessThan(2000);
+  });
+
+  it('stops before the ground on an airless body, leaving time to react', () => {
+    const world = coasting('lumen', { x: 0, y: 260_000 }, { x: 250, y: 0 });
+    const { world: after, events } = ticks(world, 5, warpTo(TOP));
+    expect(events.map((event) => event.type)).toEqual(['warpStopped']);
+    expect(events[0]).toMatchObject({ reason: 'impact' });
+    expect(after.warpIndex).toBe(0);
+    const { r, v } = vesselKinematics(activeVessel(after)!, after.timeS, sim);
+    const altitudeM = vlen(r) - lumen.radiusM;
+    expect(altitudeM).toBeGreaterThan(0);
+    // About 30 s from the ground at its present speed, give or take its acceleration.
+    expect(altitudeM / vlen(v)).toBeGreaterThan(5);
+    expect(altitudeM / vlen(v)).toBeLessThan(40);
+  });
+
+  it('an unattended vessel on a path into the atmosphere is lost at that moment, and warp carries on', () => {
+    // The active vessel is safe in orbit; a second vessel is on its way down.
+    let world = coasting('cradle', { x: 0, y: 940_000 }, { x: 1700, y: 0 });
+    world = spawnInFlight(world, singleStageRocket(), 'cradle', { r: { x: 0, y: -760_000 }, v: { x: -Math.sqrt(cradle.mu / 760_000), y: 0 } }, 0, sim).world;
+    expect(world.activeVesselId).toBe('vessel-2');
+
+    const { world: after, events } = ticks(world, 120, warpTo(FIRST_RAILS + 2));
+    const lost = events.find((event) => event.type === 'lostUnattended');
+    expect(lost).toMatchObject({ vesselId: 'vessel-1', cause: 'atmosphere', bodyId: 'cradle' });
+    expect(events.filter((event) => event.type === 'warpStopped')).toEqual([]);
+    expect(findVessel(after, 'vessel-1')).toBeUndefined();
+    expect(after.warpIndex).toBe(FIRST_RAILS + 2);
+    expect(after.timeS).toBeGreaterThan(lost!.timeS);
+  });
+});
+
+describe('vessels far from the active one', () => {
+  it('go on rails above the atmosphere and come back into physics when near again', () => {
+    // Two capsules in the same orbit, 20 km apart: out of physics range of each other.
+    const radius = cradle.radiusM + 100_000;
+    const speed = Math.sqrt(cradle.mu / radius);
+    const angle = 20_000 / radius;
+    let world = coasting('cradle', { x: radius * Math.sin(angle), y: radius * Math.cos(angle) }, { x: speed * Math.cos(angle), y: -speed * Math.sin(angle) });
+    world = spawnInFlight(world, capsuleOnly(), 'cradle', { r: { x: 0, y: radius }, v: { x: speed, y: 0 } }, 0, sim).world;
+
+    const after = ticks(world, 10).world;
+    expect(findVessel(after, 'vessel-1')!.motion.kind).toBe('rails');
+    expect(activeVessel(after)!.motion.kind).toBe('physics');
+
+    // Put the active vessel right next to it: within range, so it is simulated again.
+    const other = vesselKinematics(findVessel(after, 'vessel-1')!, after.timeS, sim);
+    const moved: WorldState = {
+      ...after,
+      vessels: after.vessels.map((vessel) =>
+        vessel.id === 'vessel-2' ? { ...vessel, motion: { kind: 'physics', r: { x: other.r.x + 100, y: other.r.y }, v: other.v } } : vessel,
+      ),
+    };
+    expect(findVessel(ticks(moved, 1).world, 'vessel-1')!.motion.kind).toBe('physics');
+  });
+});
