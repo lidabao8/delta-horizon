@@ -211,3 +211,5 @@ All agreed on 2026-11-11.
 - 2026-11-12: `src/sim/` also may not import Node built-ins. Only `*.test.ts` files and `src/sim/testing/` may read files; the boundary test enforces this.
 - 2026-11-12: A decoupler leaves with the lower half when it fires. A vessel's blueprint shrinks as stages drop, and the dropped half becomes its own blueprint.
 - 2026-11-12: The starter rocket is a blueprint in `data/starter-rocket.json`, validated against the catalog like any design.
+- 2026-11-12: A vessel's position is its centre of mass. `stepWorld` is a pure function: it returns a new world and the step's events, and never changes the world it is given.
+- 2026-11-12: Propellant mass is part of the RK4 state, so mass changes within a step; inertia and centre of mass are recomputed once per step.

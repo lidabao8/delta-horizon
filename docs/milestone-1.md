@@ -19,7 +19,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 2. Math and data
 - [x] 3. Orbit core
 - [x] 4. Vessel model
-- [ ] 5. Flight physics, headless
+- [x] 5. Flight physics, headless
 - [ ] 6. Flight view
 - [ ] 7. Staging, parachute, landing and SAS
 - [ ] 8. Builder, engineer's panel and design library

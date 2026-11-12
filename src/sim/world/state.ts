@@ -1,0 +1,66 @@
+import type { Blueprint } from '../data/blueprintSchema';
+import type { Vec2 } from '../math/vec2';
+import type { PropellantState } from '../vessel/assemble';
+
+/**
+ * How a vessel's position is tracked.
+ * - physics: integrated with RK4 at the fixed step. `r` and `v` are the
+ *   centre of mass relative to the parent body's centre, non-rotating axes.
+ * - landed: standing on the surface at a body-fixed longitude.
+ * (Rails, for vessels coasting unattended and during rails warp, is added in step 10.)
+ */
+export type Motion =
+  | { readonly kind: 'physics'; readonly r: Vec2; readonly v: Vec2 }
+  | { readonly kind: 'landed'; readonly longitudeRad: number };
+
+/** One vessel or piece of debris. Plain data: everything here is saved. */
+export interface VesselState {
+  readonly id: string;
+  readonly name: string;
+  /** The parts it has now. It shrinks as stages drop. */
+  readonly blueprint: Blueprint;
+  /** Kilograms left in each tank, by part instance id. */
+  readonly propellant: PropellantState;
+  /** The body it orbits or stands on. */
+  readonly bodyId: string;
+  readonly motion: Motion;
+  /** Direction of the nose, counter-clockwise from +x. */
+  readonly angleRad: number;
+  readonly angularRateRadS: number;
+  /** 0–1. */
+  readonly throttle: number;
+  /** −1 to 1. Positive turns counter-clockwise. */
+  readonly steer: number;
+  /** True once the lowest engine has been lit. It stays true after the engine runs dry. */
+  readonly engineIgnited: boolean;
+}
+
+/** The whole simulated world. Plain, serializable data and nothing else. */
+export interface WorldState {
+  /** Seconds since the start of the game. */
+  readonly timeS: number;
+  readonly vessels: readonly VesselState[];
+  /** The vessel that commands apply to, or null. */
+  readonly activeVesselId: string | null;
+  /** Used to give each new vessel a unique id. */
+  readonly nextVesselNumber: number;
+}
+
+export const emptyWorld = (): WorldState => ({
+  timeS: 0,
+  vessels: [],
+  activeVesselId: null,
+  nextVesselNumber: 1,
+});
+
+export const findVessel = (world: WorldState, id: string | null): VesselState | undefined =>
+  id === null ? undefined : world.vessels.find((vessel) => vessel.id === id);
+
+export const activeVessel = (world: WorldState): VesselState | undefined =>
+  findVessel(world, world.activeVesselId);
+
+/** A copy of the world with one vessel replaced. */
+export const withVessel = (world: WorldState, vessel: VesselState): WorldState => ({
+  ...world,
+  vessels: world.vessels.map((other) => (other.id === vessel.id ? vessel : other)),
+});
