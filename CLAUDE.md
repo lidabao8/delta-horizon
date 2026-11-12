@@ -2,7 +2,7 @@
 
 A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflight Simulator, with KSP-level numbers underneath. The full vision is in `DESIGN.md`. **Treat DESIGN.md as the long-term vision, not a task list.** Only build what the current milestone below asks for.
 
-**Where DESIGN.md and this file disagree, this file wins.** The "Design decisions" section below lists every change we have made to the vision.
+**Where DESIGN.md and this file disagree, this file wins.** The "Design decisions" section below lists every change we have made to the original vision. DESIGN.md was rewritten to match on 2026-11-11.
 
 ## Stack
 
@@ -39,6 +39,8 @@ A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflig
 - **Every time-dependent system defines its warp catch-up.** Anything that changes over time (later: heat, boil-off, life support) must say how it advances across a large rails-warp step before it is built.
 - **The sim is deterministic and its state is plain serializable data.** Player input reaches the sim only as commands (throttle, steer, stage, SAS mode, warp).
 - **Blueprints are part instances with `attachedTo` links**, so in-plane side attachment and surface mounts can be added without changing the format.
+- **Saves are versioned JSON.** Serialising, validating and migrating saves and designs is pure code in `src/sim/save/`. Browser storage (IndexedDB) and file export/import live in `src/app/storage/`. Every format change bumps the version and adds a migration plus a fixture of the old version.
+- **The loop tolerates gaps.** The game pauses when its tab is hidden, and the main loop caps how much time it will catch up after a long frame.
 - **Keep modules small and focused.** Prefer many small files over a few huge ones.
 
 ## Folder layout
@@ -54,9 +56,11 @@ src/sim/         pure TypeScript, no PixiJS or DOM
   vessel/        blueprint, assembly, mass properties, staging, Δv
   flight/        forces, RK4, attitude, SAS, ground contact
   world/         world state, fixed step, rails warp, commands
+  save/          save and design formats, validation, migrations
 src/render/      PixiJS: floating-origin camera, flight, map and builder views
-src/ui/          DOM HUD and panels
+src/ui/          DOM HUD, menus and panels
 src/app/         main loop, scenes, input → commands
+  storage/       IndexedDB, file export and import
 ```
 
 Tests sit next to the code as `*.test.ts`.
@@ -88,6 +92,7 @@ Physics code needs unit tests. At minimum:
 - SOI transitions: a craft leaving one body and entering another has continuous position and velocity.
 - Prediction matches flight: the map's predicted patches agree with where rails warp actually takes the vessel.
 - Boundary: nothing under `src/sim/` imports PixiJS or references `document` or `window`.
+- Saves: saving then loading gives an identical world, and the sim continues bit-for-bit the same from a loaded state as from the original. Old-version fixtures migrate.
 
 Run `npm test` before declaring any physics change done.
 
@@ -106,11 +111,13 @@ Run `npm test` before declaring any physics change done.
 
 Goal: build a rocket, reach orbit around Cradle, transfer to Lumen, and land.
 
-1. **Builder:** side-view grid, five parts (capsule, procedural tank, one engine, decoupler, parachute), stacking only. You can revert from flight to the builder at any time.
+1. **Builder:** side-view grid, five parts (capsule, procedural tank, one engine, decoupler, parachute), stacking only, with undo and redo and a starter rocket.
 2. **Engineer's panel (togglable):** Δv and TWR per stage, for vacuum and sea level, plus total mass.
-3. **Flight:** thrust with pressure-dependent Isp, gravity, simple drag, staging, and basic SAS (hold, prograde, retrograde).
+3. **Flight:** thrust with pressure-dependent Isp, gravity, simple drag, staging, and basic SAS (hold, prograde, retrograde, following orbital or surface velocity).
 4. **Orbits:** Cradle and Lumen only, both rotating, patched conics, rails timewarp.
 5. **Map view:** maneuver nodes with prograde/retrograde and radial handles, the Lumen encounter patch, and a closest-approach marker.
+6. **Saving:** a design library (save, load, delete named rockets), autosave with continue on reopening, quicksave and quickload, revert to launch or builder, and export/import to files.
+7. **Game shell:** a simple main menu (continue, new game), a pause menu on Esc with a controls reference, the flight HUD, event messages and a flight summary.
 
 Details that the goal depends on:
 
@@ -118,11 +125,14 @@ Details that the goal depends on:
 - Staging order is generated from the stack. No drag-and-drop staging.
 - Landing is a touchdown check: speed and tilt within tolerance means landed, otherwise a crash. No legs, no tipping physics.
 - The parachute is for test hops on Cradle. Lumen has no atmosphere, so that landing is under engine power.
-- Dropped stages keep flying until they hit the ground.
+- Dropped stages keep flying until they hit the ground. Vessels do not collide with each other.
+- One flight at a time. Starting a new launch ends the current flight, after a confirmation.
+- The flight HUD shows an attitude indicator with prograde, retrograde and maneuver markers, altitude, vertical and horizontal speed, apoapsis and periapsis with time to each, mission time, throttle, propellant, SAS mode and warp level.
 - Bodies are perfect circles. No terrain.
-- Test scenarios (JSON world states such as "in low Cradle orbit") are allowed as fixtures.
+- Bad data files and corrupt saves produce a readable error screen, not a blank page.
+- Test scenarios (JSON world states such as "in low Cradle orbit") are fixtures, and a dev-only menu can load them.
 
-Out of scope for Milestone 1: career, tech tree, heat, Mach effects, crew, resources, other planets, side attachment, symmetry, surface-mounted parts, docking, comms, the transfer window planner, and saving/loading (unless needed for testing).
+Out of scope for Milestone 1: career, tech tree, heat, Mach effects, crew, resources, other planets, side attachment, symmetry, surface-mounted parts, docking, comms, the transfer window planner, the space centre and tracking station, several flights at once, several named save games, settings and key rebinding, audio, and the tutorial.
 
 ## Design decisions (changes to DESIGN.md)
 
@@ -132,6 +142,13 @@ All agreed on 2026-11-11.
 
 - The game covers Eras 0–4 only. Eras 5–12 are not planned, which also removes industry, colonies, logistics routes and mega-scale structures from §8.
 - Still planned for after Milestone 1: career, the tech tree, heat, Mach effects, in-plane side attachment and symmetry, surface-mounted parts, docking, the transfer window planner, comms, ISRU and depots, and (Hardcore only) reliability.
+- Also after Milestone 1, from the game shell (DESIGN.md §14): the space centre, the tracking station and several flights at once, several named save games, settings and key rebinding, audio, the tutorial and accessibility options.
+
+**Added**
+
+- Saving and loading (DESIGN.md §13): save games holding the whole world and career progress, autosave, quicksave and quickload, revert, a design library, export/import, and a versioned format with migrations. Saves live in browser storage on the player's computer.
+- The game shell (DESIGN.md §14): main menu, space centre, tracking station, pause menu, flight HUD, event messages, settings, audio, tutorial, pausing when the tab is hidden, and accessibility.
+- Builder undo and redo, and a starter rocket.
 
 **Removed**
 
@@ -164,4 +181,6 @@ All agreed on 2026-11-11.
 <!-- Add one line per decision, newest at the bottom -->
 
 - 2026-11-11: Architecture agreed: RK4 at 60 Hz, rails orbits stored as state vectors with universal-variable propagation, one shared event finder, single rigid body per vessel, deterministic serializable sim state, Zod schemas, DOM for UI, and the folder layout above.
-- 2026-11-11: Design decisions above agreed after the DESIGN.md review. DESIGN.md itself has not been edited to match.
+- 2026-11-11: Design decisions above agreed after the DESIGN.md review, and DESIGN.md rewritten to match. The Era 5–12 text is kept in its appendix as "not planned".
+- 2026-11-11: Saving moved into scope. Milestone 1 gets the design library, autosave, quicksave and export/import; several named save games wait for game modes.
+- 2026-11-11: Milestone 1 flies one vessel at a time (plus debris). Several flights at once arrive with the tracking station.
