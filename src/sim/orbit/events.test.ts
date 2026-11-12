@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { testSim } from '../testing/sim';
-import { nextOrbitEvent, timeToRadius } from './events';
+import { findNextEvent, timeToRadius } from './events';
 import { elementsFromState } from './elements';
 import { propagateKepler, type StateVector } from './kepler';
 
@@ -66,33 +66,97 @@ describe('timeToRadius', () => {
   });
 });
 
-describe('nextOrbitEvent', () => {
+describe('findNextEvent', () => {
+  const options = { clearanceM: 0, searchOrbits: 3 };
+  const find = (state: StateVector, body = cradle, clearanceM = 0) =>
+    findNextEvent(state, body, 0, sim.bodies, { ...options, clearanceM });
+
   it('is atmosphere entry around a body with air, at the top of the atmosphere', () => {
     // Apoapsis 300 km, periapsis inside the atmosphere.
     const start: StateVector = { r: { x: 0, y: 940_000 }, v: { x: 1700, y: 0 } };
-    const event = nextOrbitEvent(start, cradle)!;
-    expect(event.kind).toBe('atmosphereEntry');
-    const at = propagateKepler(start, MU, event.inS);
+    const { event } = find(start);
+    expect(event!.kind).toBe('atmosphereEntry');
+    const at = propagateKepler(start, MU, event!.inS);
     expect(Math.hypot(at.r.x, at.r.y) - cradle.radiusM).toBeCloseTo(70_000, 1);
   });
 
-  it('is nothing for an orbit that stays above the atmosphere', () => {
+  it('is nothing for a low orbit: it never reaches the air or Lumen, so no search is made', () => {
     const speed = Math.sqrt(MU / 720_000);
-    expect(nextOrbitEvent({ r: { x: 0, y: 720_000 }, v: { x: speed, y: 0 } }, cradle)).toBeNull();
+    expect(find({ r: { x: 0, y: 720_000 }, v: { x: speed, y: 0 } })).toEqual({ event: null, closest: null });
   });
 
   it('is impact around an airless body, allowing for the height of the vessel', () => {
     const start: StateVector = { r: { x: 0, y: 230_000 }, v: { x: 300, y: 0 } };
-    const event = nextOrbitEvent(start, lumen, 4)!;
-    expect(event.kind).toBe('impact');
-    const at = propagateKepler(start, lumen.mu, event.inS);
+    const { event } = find(start, lumen, 4);
+    expect(event!.kind).toBe('impact');
+    const at = propagateKepler(start, lumen.mu, event!.inS);
     expect(Math.hypot(at.r.x, at.r.y) - lumen.radiusM).toBeCloseTo(4, 2);
   });
 
   it('is immediate when already inside the atmosphere', () => {
-    expect(nextOrbitEvent({ r: { x: 0, y: 660_000 }, v: { x: 2000, y: 0 } }, cradle)).toEqual({
-      kind: 'atmosphereEntry',
-      inS: 0,
-    });
+    expect(find({ r: { x: 0, y: 660_000 }, v: { x: 2000, y: 0 } }).event).toEqual({ kind: 'atmosphereEntry', inS: 0 });
+  });
+
+  it('is leaving the sphere of influence on an escape path from Lumen', () => {
+    const start: StateVector = { r: { x: 0, y: 250_000 }, v: { x: 900, y: 0 } };
+    const { event } = find(start, lumen);
+    expect(event!.kind).toBe('soiExit');
+    const at = propagateKepler(start, lumen.mu, event!.inS);
+    expect(Math.hypot(at.r.x, at.r.y)).toBeCloseTo(lumen.soiRadiusM, 0);
+  });
+
+  it('does not leave again at once when it has just arrived at the boundary moving inward', () => {
+    // On the boundary, heading in on a path that swings round and leaves later.
+    const start: StateVector = { r: { x: lumen.soiRadiusM, y: 0 }, v: { x: -700, y: 250 } };
+    const { event } = find(start, lumen);
+    expect(event!.kind).toBe('soiExit');
+    expect(event!.inS).toBeGreaterThan(1000);
+  });
+
+  /** A transfer ellipse from low orbit whose apoapsis reaches Lumen's distance, timed to arrive with Lumen. */
+  const transfer = (leadRad: number): StateVector => {
+    const r1 = 720_000;
+    const r2 = 11_500_000;
+    const a = (r1 + r2) / 2;
+    const speed = Math.sqrt(MU * (2 / r1 - 1 / a));
+    const half = Math.PI * Math.sqrt(a ** 3 / MU);
+    // Lumen starts on +x and moves clockwise; aim for where it will be after the half orbit.
+    const lumenAngle = -(2 * Math.PI * half) / lumen.orbit!.periodS + leadRad;
+    const departure = lumenAngle + Math.PI;
+    return {
+      r: { x: r1 * Math.cos(departure), y: r1 * Math.sin(departure) },
+      // Clockwise: velocity a quarter turn behind the radius.
+      v: { x: speed * Math.sin(departure), y: -speed * Math.cos(departure) },
+    };
+  };
+
+  it('finds an encounter with Lumen on a well-timed transfer, at the edge of its sphere of influence', () => {
+    const start = transfer(0);
+    const { event, closest } = find(start);
+    expect(event).toMatchObject({ kind: 'soiEntry', childId: 'lumen' });
+    expect(closest).toBeNull();
+    const vessel = propagateKepler(start, MU, event!.inS).r;
+    const moon = propagateKepler(lumen.orbit!.epochState, MU, event!.inS).r;
+    expect(Math.hypot(vessel.x - moon.x, vessel.y - moon.y)).toBeCloseTo(lumen.soiRadiusM, 0);
+  });
+
+  it('with bad timing finds no encounter, reports the closest approach, and ends at the search horizon', () => {
+    const start = transfer(Math.PI);
+    const { event, closest } = find(start);
+    const period = elementsFromState(start, MU).periodS;
+    expect(event!.kind).toBe('searchHorizon');
+    expect(event!.inS).toBeCloseTo(3 * period, 3);
+    expect(closest!.childId).toBe('lumen');
+    expect(closest!.distanceM).toBeGreaterThan(lumen.soiRadiusM);
+    // It really is the closest: nearby times are no nearer.
+    const separation = (t: number): number => {
+      const vessel = propagateKepler(start, MU, t).r;
+      const moon = propagateKepler(lumen.orbit!.epochState, MU, t).r;
+      return Math.hypot(vessel.x - moon.x, vessel.y - moon.y);
+    };
+    expect(separation(closest!.inS)).toBeCloseTo(closest!.distanceM, 0);
+    for (let t = 0; t <= 3 * period; t += period / 400) {
+      expect(separation(t)).toBeGreaterThan(closest!.distanceM - 2000);
+    }
   });
 });

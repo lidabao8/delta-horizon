@@ -103,7 +103,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const onEvents: EventListener = (events, activeVesselId) => {
     for (const event of events) {
       const concernsActive = event.vesselId === activeVesselId;
-      const message = eventMessage(event, concernsActive, bodyName);
+      const message = eventMessage(event, concernsActive, bodyName, (id, parentId) => getBody(sim.bodies, id).parentId === parentId);
       if (message) messages.show(message.text, message.tone);
       if (!concernsActive) continue;
       if (event.type === 'destroyed') showFlightEnded(event);

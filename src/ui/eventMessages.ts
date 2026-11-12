@@ -31,6 +31,7 @@ export function eventMessage(
   event: SimEvent,
   concernsActive: boolean,
   bodyName: (bodyId: string) => string,
+  isChildOf: (bodyId: string, parentId: string) => boolean = () => true,
 ): EventMessage | null {
   switch (event.type) {
     case 'engineIgnited':
@@ -65,6 +66,16 @@ export function eventMessage(
             ? `${event.vesselName} was lost: it entered the atmosphere of ${bodyName(event.bodyId)} unattended`
             : `${event.vesselName} was lost: it hit ${bodyName(event.bodyId)} unattended`,
         tone: 'bad',
+      };
+    case 'soiChanged':
+      if (!concernsActive) return null;
+      // Going down to a child body is an arrival; going up to the parent is a departure.
+      return {
+        text:
+          isChildOf(event.toBodyId, event.fromBodyId)
+            ? `Entered the sphere of influence of ${bodyName(event.toBodyId)}`
+            : `Left the sphere of influence of ${bodyName(event.fromBodyId)}`,
+        tone: 'info',
       };
     case 'warpRefused':
       return {

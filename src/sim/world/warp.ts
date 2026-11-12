@@ -1,11 +1,12 @@
 import { getBody } from '../bodies/system';
 import { FIXED_DT_S } from '../constants';
 import type { Tuning } from '../data/tuningSchema';
-import { nextOrbitEvent } from '../orbit/events';
+import { findNextEvent, type OrbitEvent } from '../orbit/events';
 import { applyCommand, type Command } from './commands';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { groundClearanceM, railsBlocker, railsStateAt, toPhysics, toRails } from './rails';
+import { changeBody, soiChangedEvent } from './soi';
 import { activeVessel, type VesselState, type WorldState } from './state';
 import { stepPhysics, type StepResult } from './step';
 
@@ -73,45 +74,85 @@ const lost = (vessel: VesselState, timeS: number, cause: 'atmosphere' | 'impact'
     ? { type: 'debrisRemoved', timeS, vesselId: vessel.id }
     : { type: 'lostUnattended', timeS, vesselId: vessel.id, vesselName: vessel.name, bodyId: vessel.bodyId, cause };
 
+/** What the event finder said for an orbit, kept so each tick of a long warp does not search again. */
+interface KnownEvent {
+  readonly event: OrbitEvent | null;
+  /** World time of the state the event's time is measured from. */
+  readonly fromS: number;
+}
+const knownEvents = new WeakMap<object, KnownEvent>();
+
+/** The next event for a vessel on rails, as an absolute world time. */
+function nextEventOf(vessel: VesselState, timeS: number, sim: SimContext): { kind: OrbitEvent['kind']; atS: number; childId?: string } | null {
+  const motion = vessel.motion;
+  if (motion.kind !== 'rails') return null;
+  let known = knownEvents.get(motion);
+  // A search horizon that has been reached means the next stretch must be searched.
+  const stale = known?.event?.kind === 'searchHorizon' && known.fromS + known.event.inS <= timeS;
+  if (!known || stale) {
+    const body = getBody(sim.bodies, vessel.bodyId);
+    const search = findNextEvent(railsStateAt(vessel, timeS, sim), body, timeS, sim.bodies, {
+      clearanceM: groundClearanceM(vessel, sim),
+      searchOrbits: sim.catalog.tuning.encounterSearchOrbits,
+    });
+    known = { event: search.event, fromS: timeS };
+    knownEvents.set(motion, known);
+  }
+  if (!known.event) return null;
+  return {
+    kind: known.event.kind,
+    atS: known.fromS + known.event.inS,
+    ...(known.event.childId ? { childId: known.event.childId } : {}),
+  };
+}
+
 /**
  * One tick of rails warp: moves the clock forward by up to `spanS`, but
- * never past the next event of any vessel. An unattended vessel that reaches
- * an atmosphere or the ground is lost. The active vessel instead drops out
- * of warp: at the top of an atmosphere, or a little before it would hit the
- * ground.
+ * never past the next event of any vessel. Crossing into another sphere of
+ * influence changes the vessel's body and warp carries on. An unattended
+ * vessel that reaches an atmosphere or the ground is lost. The active vessel
+ * instead drops out of warp: at the top of an atmosphere, or a little
+ * before it would hit the ground.
  */
 function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResult {
   const tuning = sim.catalog.tuning;
   let endS = world.timeS + spanS;
-  let stop: { vessel: VesselState; kind: 'atmosphereEntry' | 'impact'; active: boolean } | null = null;
+  let first: { vessel: VesselState; kind: OrbitEvent['kind']; childId?: string; active: boolean } | null = null;
 
   for (const vessel of world.vessels) {
-    if (vessel.motion.kind !== 'rails') continue;
-    const body = getBody(sim.bodies, vessel.bodyId);
-    const event = nextOrbitEvent(railsStateAt(vessel, world.timeS, sim), body, groundClearanceM(vessel, sim));
+    const event = nextEventOf(vessel, world.timeS, sim);
     if (!event) continue;
     const active = vessel.id === world.activeVesselId;
     const lead = active && event.kind === 'impact' ? tuning.warpStopBeforeImpactS : 0;
-    const atS = Math.max(world.timeS, world.timeS + event.inS - lead);
+    const atS = Math.max(world.timeS, event.atS - lead);
     if (atS <= endS) {
       endS = atS;
-      stop = { vessel, kind: event.kind, active };
+      first = { vessel, kind: event.kind, active, ...(event.childId ? { childId: event.childId } : {}) };
     }
   }
 
   let next: WorldState = { ...world, timeS: endS };
   const events: SimEvent[] = [];
-  if (stop) {
-    const cause = stop.kind === 'atmosphereEntry' ? 'atmosphere' : 'impact';
-    if (stop.active) {
-      const dropped = setWarp(next, 0, sim);
-      next = dropped.world;
-      events.push(...dropped.events, { type: 'warpStopped', timeS: endS, vesselId: stop.vessel.id, reason: cause });
-    } else {
-      const gone = stop.vessel.id;
-      next = { ...next, vessels: next.vessels.filter((vessel) => vessel.id !== gone) };
-      events.push(lost(stop.vessel, endS, cause));
-    }
+  if (!first || first.kind === 'searchHorizon') return { world: next, events };
+
+  const { vessel } = first;
+  if (first.kind === 'soiExit' || first.kind === 'soiEntry') {
+    const body = getBody(sim.bodies, vessel.bodyId);
+    const toBodyId = first.kind === 'soiExit' ? body.parentId! : first.childId!;
+    events.push(soiChangedEvent(vessel, toBodyId, endS));
+    const moved = changeBody(vessel, toBodyId, endS, sim);
+    next = { ...next, vessels: next.vessels.map((other) => (other.id === vessel.id ? moved : other)) };
+    return { world: next, events };
+  }
+
+  const cause = first.kind === 'atmosphereEntry' ? 'atmosphere' : 'impact';
+  if (first.active) {
+    const dropped = setWarp(next, 0, sim);
+    next = dropped.world;
+    events.push(...dropped.events, { type: 'warpStopped', timeS: endS, vesselId: vessel.id, reason: cause });
+  } else {
+    next = { ...next, vessels: next.vessels.filter((other) => other.id !== vessel.id) };
+    events.push(lost(vessel, endS, cause));
   }
   return { world: next, events };
 }

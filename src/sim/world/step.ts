@@ -7,6 +7,7 @@ import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
 import { toPhysics, toRails } from './rails';
+import { changeBody, soiChangedEvent, soiTarget } from './soi';
 import type { VesselState, WorldState } from './state';
 
 export interface StepResult {
@@ -45,6 +46,16 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
   }
 
   const timeS = current.timeS + FIXED_DT_S;
+  // A vessel that has crossed a sphere-of-influence boundary changes body.
+  for (let index = 0; index < vessels.length; index += 1) {
+    const vessel = vessels[index]!;
+    if (vessel.motion.kind !== 'physics') continue;
+    const target = soiTarget(vessel, timeS, sim);
+    if (target === null) continue;
+    events.push(soiChangedEvent(vessel, target, timeS));
+    vessels[index] = changeBody(vessel, target, timeS, sim);
+  }
+
   return {
     world: { ...current, vessels: manageRange(vessels, activeVesselId, timeS, sim, events), activeVesselId, timeS },
     events,

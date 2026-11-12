@@ -33,6 +33,14 @@ export type SimEvent =
       readonly cause: 'atmosphere' | 'impact';
     }
   | {
+      /** The vessel passed from one body's sphere of influence into another's. */
+      readonly type: 'soiChanged';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly fromBodyId: string;
+      readonly toBodyId: string;
+    }
+  | {
       readonly type: 'warpRefused';
       readonly timeS: number;
       readonly vesselId: string;

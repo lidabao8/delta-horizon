@@ -44,7 +44,7 @@ const fullThrottleFrom = (step: number): Command[] =>
 describe('a burn with no gravity', () => {
   const noGravity = simWithRootBody({ mu: 0, atmosphere: null });
   const inSpace = (blueprint = singleStageRocket()): WorldState =>
-    spawnInFlight(emptyWorld(), blueprint, 'cradle', { r: { x: 1e7, y: 0 }, v: { x: 0, y: 0 } }, 0.3, noGravity).world;
+    spawnInFlight(emptyWorld(), blueprint, 'cradle', { r: { x: -1e7, y: 0 }, v: { x: 0, y: 0 } }, 0.3, noGravity).world;
 
   it('reaches the rocket-equation Δv to 1 part in 10⁶', () => {
     const blueprint = singleStageRocket();
