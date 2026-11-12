@@ -1,5 +1,7 @@
 import type { Blueprint } from '../data/blueprintSchema';
 import type { Vec2 } from '../math/vec2';
+import type { ParachuteState } from '../flight/parachute';
+import type { SasMode, VelocityReference } from '../flight/sas';
 import type { PropellantState } from '../vessel/assemble';
 
 /**
@@ -35,6 +37,14 @@ export interface VesselState {
   readonly engineIgnited: boolean;
   /** World time of its first lift-off, from which mission time is counted. Null until then. */
   readonly launchedAtS: number | null;
+  /** A dropped stage rather than a vessel the player flies. */
+  readonly isDebris: boolean;
+  readonly sasMode: SasMode;
+  /** The direction SAS keeps in hold mode. */
+  readonly sasHoldAngleRad: number;
+  /** The velocity that prograde, retrograde and the HUD's speed refer to. */
+  readonly velocityReference: VelocityReference;
+  readonly parachute: ParachuteState;
 }
 
 /** The whole simulated world. Plain, serializable data and nothing else. */

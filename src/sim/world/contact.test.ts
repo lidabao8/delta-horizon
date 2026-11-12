@@ -195,8 +195,9 @@ describe('flightReadouts', () => {
     expect(readouts.verticalSpeedMS).toBeGreaterThan(40);
     expect(readouts.horizontalSpeedMS).toBeLessThan(1);
     // Climbing straight up: travel is along local vertical, and so is the nose.
-    expect(readouts.surfaceProgradeFromVerticalRad).toBeCloseTo(0, 2);
-    expect(readouts.noseFromVerticalRad).toBeCloseTo(0, 2);
+    // (SAS holds a fixed direction while the ground turns beneath, so not exactly.)
+    expect(readouts.surfaceProgradeFromVerticalRad).toBeCloseTo(0, 1);
+    expect(readouts.noseFromVerticalRad).toBeCloseTo(0, 1);
     // In non-rotating axes it is also carrying the ground's sideways speed.
     expect(Math.abs(readouts.orbitalProgradeFromVerticalRad!)).toBeGreaterThan(0.5);
     expect(readouts.thrustN).toBeGreaterThan(350_000);

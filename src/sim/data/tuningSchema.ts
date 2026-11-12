@@ -16,6 +16,8 @@ export const TuningSchema = z
     /** Vessels within this distance of the active vessel run in physics mode. */
     physicsRangeM: positive,
     sasNaturalFrequencyRadS: positive,
+    /** Climbing through this altitude switches prograde and retrograde to orbital velocity; descending through it, to surface velocity. */
+    velocityReferenceSwitchAltitudeM: positive,
     /** Whole numbers of fixed steps per frame. The first must be 1 (normal speed). */
     physicsWarpLevels: z.array(z.number().int().positive()).min(1),
     railsWarpLevels: z.array(positive).min(1),

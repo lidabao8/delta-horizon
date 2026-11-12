@@ -7,6 +7,23 @@ export type SimEvent =
   | { readonly type: 'engineBurnout'; readonly timeS: number; readonly vesselId: string; readonly engineId: string }
   | { readonly type: 'liftoff'; readonly timeS: number; readonly vesselId: string; readonly bodyId: string }
   | {
+      readonly type: 'stageSeparated';
+      readonly timeS: number;
+      readonly vesselId: string;
+      /** The new vessel made from the dropped stage. */
+      readonly debrisId: string;
+      readonly decouplerId: string;
+    }
+  | { readonly type: 'parachuteDeployed'; readonly timeS: number; readonly vesselId: string }
+  | {
+      readonly type: 'parachuteDestroyed';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly airspeedMS: number;
+      readonly safeSpeedMS: number;
+    }
+  | { readonly type: 'debrisRemoved'; readonly timeS: number; readonly vesselId: string }
+  | {
       readonly type: 'landed';
       readonly timeS: number;
       readonly vesselId: string;
@@ -19,6 +36,7 @@ export type SimEvent =
       readonly timeS: number;
       readonly vesselId: string;
       readonly vesselName: string;
+      readonly isDebris: boolean;
       readonly bodyId: string;
       /** Body-fixed longitude of the wreck. */
       readonly longitudeRad: number;

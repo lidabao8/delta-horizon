@@ -78,7 +78,9 @@ Not in the milestone: career (funds, science, reputation, contracts), the tech t
 | Tank (procedural) | diameter 0.6–2.5 m, length 0.5–12 m | 10% of propellant mass | Propellant density 1,000 kg/m³, crash tolerance 8 m/s |
 | Engine | 1.25 m × 1.5 m | 700 kg | Thrust 400 kN vacuum, Isp 320 s vacuum / 280 s sea level, crash tolerance 8 m/s |
 | Decoupler | 1.25 m × 0.2 m | 50 kg | Eject impulse 2,500 N·s |
-| Parachute | 0.6 m × 0.4 m | 100 kg | Deployed drag area (Cd·A) 500 m², safe deploy speed 250 m/s |
+| Parachute | 0.6 m × 0.4 m | 100 kg | Deployed drag area (Cd·A) 800 m², safe deploy speed 350 m/s |
+
+The parachute values were raised in step 7 from the first estimate (500 m², 250 m/s). The empty lander falls at about 270 m/s near the ground, so 250 m/s could only be met by deploying near the top of the arc, and 500 m² brought it down at 7.7 m/s against an engine crash tolerance of 8 m/s. With 800 m² the empty lander lands at about 6 m/s.
 
 The game has one engine type, so a lander's engine is far too strong for Lumen's gravity (a thrust-to-weight ratio above 50). Each engine therefore has a **thrust limit** (1–100%), set in the builder and stored in the blueprint. The engineer's panel and the sim both apply it.
 
@@ -105,6 +107,7 @@ Gameplay constants live in `data/tuning.json`, validated like the other data fil
 | Touchdown: max tilt | 0.35 rad (20°) |
 | Physics range around the active vessel | 5,000 m |
 | SAS natural frequency | 2 rad/s |
+| Velocity reference switches at | 30 km |
 | Physics warp levels | 1, 2, 3, 4 |
 | Rails warp levels | 10, 100, 1,000, 10,000, 100,000 |
 | Maximum predicted patches | 3 |
@@ -137,7 +140,10 @@ Constants: g₀ = 9.80665 m/s². The fixed step is 1/60 s.
 
 - **Off:** the vessel spins freely.
 - **Hold, prograde, retrograde:** drive θ toward a target with a critically damped controller: commanded angular acceleration = ωₙ² · error − 2ωₙ · angular rate, converted to torque with I and clamped to the available torque. The error is wrapped to (−π, π].
-- **Velocity reference:** prograde and retrograde follow orbital velocity (relative to the parent body) or surface velocity (v − v_atm). The reference switches automatically by altitude and by key.
+- **Braking limit:** a heavy vessel with little torque cannot stop in time if it follows that law from far away, so the approach rate is also capped at √(2 · 0.7 · a_max · |error|), the speed it can still brake from. Written as 2ωₙ(wanted rate − rate), with wanted rate = sign(error) · min(ωₙ|error|/2, braking rate), this is the same controller near the target.
+- **Steering wins:** while the player steers, SAS is idle. In hold mode the held direction becomes where the vessel will come to rest when the keys are released.
+- **Default:** a new vessel starts in hold mode.
+- **Velocity reference:** prograde and retrograde follow orbital velocity (relative to the parent body) or surface velocity (v − v_atm). The reference switches automatically when the vessel climbs or descends through the switch altitude, and by key.
 
 ### Integration
 
@@ -375,7 +381,8 @@ The game must stop the browser's own action for bound keys (for example F5 reloa
 
 - The stage command: decoupling splits off a debris vessel and applies the eject impulse to both halves.
 - Debris runs in physics mode within the physics range. Outside it, debris goes on rails if it is above the atmosphere and is removed otherwise.
-- Parachute: deploying raises drag area over the opening time; deploying above the safe speed destroys it.
+- Parachute: deploying raises drag area over the opening time; deploying above the safe speed destroys it. The same limit applies for as long as it is out: a parachute moving through air faster than its safe speed is torn away. In vacuum it can be deployed at any speed, but it will not survive re-entry.
+- Until rails arrive in step 10, debris outside the physics range and above the atmosphere simply stays in physics mode.
 - `contact.ts`: pad hold, the touchdown check, lift-off and the landed state.
 - `sas.ts`: hold, prograde and retrograde, with the velocity reference.
 - On-screen messages for events, and a simple explosion on a crash.
@@ -493,6 +500,13 @@ The game must stop the browser's own action for bound keys (for example F5 reloa
 **Done when:** a new game can be played from the main menu to a parachute landing by following the tutorial alone.
 
 ### 18. Balance and full playthrough
+
+Things noticed while building that this step should settle:
+
+- A capsule on its own has 5,000 N·m of torque against about 170 kg·m² of inertia, so it spins up far too fast to steer by hand. Consider a limit on angular acceleration.
+- The full starter rocket turns slowly on the same torque (about 1°/s²).
+- A parachute descent from high altitude is slow at 1× (many minutes).
+- A lander that has been above roughly 15 km falls back through 2 km at over 400 m/s, faster than the parachute's safe speed, because drag depends only on the widest part (Cd·A of 0.37 m² for a 1.7 t lander). A hop has to stay low, or the parachute has to open near the top of the arc. Return from orbit is not survivable. One fix is drag that depends on attitude: low nose-first, high tail-first or broadside. A test records the current behaviour.
 
 - Tune the parts, the starter rocket and the tuning constants so the mission is achievable with margin by a new player, and landing on Lumen is controllable.
 - Fly the whole mission by hand in the browser, from a new game to standing on Lumen, using only what the game teaches.

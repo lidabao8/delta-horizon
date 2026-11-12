@@ -6,6 +6,7 @@
   },
   "physicsRangeM": 5000,
   "sasNaturalFrequencyRadS": 2,
+  "velocityReferenceSwitchAltitudeM": 30000,
   "physicsWarpLevels": [1, 2, 3, 4],
   "railsWarpLevels": [10, 100, 1000, 10000, 100000],
   "maxPredictedPatches": 3,

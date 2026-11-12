@@ -1,10 +1,13 @@
 import { airAt } from '../bodies/atmosphere';
-import { getBody } from '../bodies/system';
-import { steeringControl } from '../flight/attitude';
-import { longitudeAt } from '../bodies/rotation';
+import { longitudeAt, rotatingFrameVelocity } from '../bodies/rotation';
+import { getBody, type Body } from '../bodies/system';
+import { sasRestAngle } from '../flight/attitude';
 import { assessTouchdown, landedPose, liftsOff, lowestCornerAltitude } from '../flight/contact';
 import type { FlightParams, FlightVars } from '../flight/forces';
 import { integrateStep } from '../flight/integrator';
+import { parachuteDragAreaM2, safeParachuteSpeedMS, type ParachuteState } from '../flight/parachute';
+import { attitudeControl, type VelocityReference } from '../flight/sas';
+import type { Vec2 } from '../math/vec2';
 import { assemble, type Assembly, type PropellantState, type StackPart } from '../vessel/assemble';
 import { fullMassFlowKgS, thrustAt } from '../vessel/engine';
 import { boundsAbout, massProps } from '../vessel/massProps';
@@ -46,8 +49,15 @@ export function engineStatus(vessel: VesselState, assembly: Assembly): EngineSta
 }
 
 /** Reaction-wheel torque a vessel has available (N·m). Debris has none. */
-const availableTorqueNm = (assembly: Assembly): number =>
+export const availableTorqueNm = (assembly: Assembly): number =>
   assembly.parts.reduce((sum, part) => sum + (part.def.command?.torqueNm ?? 0), 0);
+
+/** The velocity a vessel's prograde marker follows, in the reference it is using. */
+export function referenceVelocity(body: Body, r: Vec2, v: Vec2, reference: VelocityReference): Vec2 {
+  if (reference === 'orbit') return v;
+  const ground = rotatingFrameVelocity(body, r);
+  return { x: v.x - ground.x, y: v.y - ground.y };
+}
 
 /** Every feeding tank drains by the same fraction. */
 function drainTanks(propellant: PropellantState, status: EngineStatus, remainingKg: number): PropellantState {
@@ -64,12 +74,13 @@ export function advanceVessel(vessel: VesselState, timeS: number, dtS: number, s
   const status = engineStatus(vessel, assembly);
   return vessel.motion.kind === 'landed'
     ? advanceLanded(vessel, vessel.motion.longitudeRad, assembly, status, timeS, dtS, sim)
-    : advanceFlying(vessel, vessel.motion, assembly, status, timeS, dtS, sim, true);
+    : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true);
 }
 
 function advanceFlying(
   vessel: VesselState,
-  motion: Extract<VesselState['motion'], { kind: 'physics' }>,
+  r0: Vec2,
+  v0: Vec2,
   assembly: Assembly,
   status: EngineStatus,
   timeS: number,
@@ -78,22 +89,45 @@ function advanceFlying(
   checkContact: boolean,
 ): VesselAdvance {
   const body = getBody(sim.bodies, vessel.bodyId);
+  const tuning = sim.catalog.tuning;
   const props = massProps(assembly, vessel.propellant);
+  const events: SimEvent[] = [];
 
+  // A parachute moving through air faster than it can bear is torn away.
+  let parachute: ParachuteState = vessel.parachute;
+  const startAltitudeM = Math.hypot(r0.x, r0.y) - body.radiusM;
+  if (parachute.status === 'deployed' && airAt(body, startAltitudeM).densityKgM3 > 0) {
+    const air = referenceVelocity(body, r0, v0, 'surface');
+    const airspeedMS = Math.hypot(air.x, air.y);
+    const safeSpeedMS = safeParachuteSpeedMS(assembly);
+    if (airspeedMS > safeSpeedMS) {
+      parachute = { status: 'destroyed' };
+      events.push({ type: 'parachuteDestroyed', timeS, vesselId: vessel.id, airspeedMS, safeSpeedMS });
+    }
+  }
+
+  const torqueNm = availableTorqueNm(assembly);
   const params: FlightParams = {
     body,
     fixedMassKg: props.massKg - status.feedPropellantKg,
     inertiaKgM2: props.inertiaKgM2,
-    dragAreaM2: sim.catalog.tuning.dragCoefficient * Math.PI * (assembly.maxDiameterM / 2) ** 2,
+    dragAreaM2:
+      tuning.dragCoefficient * Math.PI * (assembly.maxDiameterM / 2) ** 2 +
+      parachuteDragAreaM2(assembly, parachute, timeS, tuning.parachuteOpeningTimeS),
     engine: status.burning ? status.engine!.def.engine! : null,
     engineOutput: status.output,
-    control: steeringControl(vessel.steer, availableTorqueNm(assembly)),
+    control: attitudeControl(vessel.steer, torqueNm, tuning.sasNaturalFrequencyRadS, {
+      mode: vessel.sasMode,
+      holdAngleRad: vessel.sasHoldAngleRad,
+      velocity: referenceVelocity(body, r0, v0, vessel.velocityReference),
+      angleRad: vessel.angleRad,
+    }),
   };
   const vars: FlightVars = {
-    rx: motion.r.x,
-    ry: motion.r.y,
-    vx: motion.v.x,
-    vy: motion.v.y,
+    rx: r0.x,
+    ry: r0.y,
+    vx: v0.x,
+    vy: v0.y,
     angleRad: vessel.angleRad,
     angularRateRadS: vessel.angularRateRadS,
     feedPropellantKg: status.feedPropellantKg,
@@ -101,7 +135,6 @@ function advanceFlying(
 
   const outcome = integrateStep(vars, params, dtS);
   const next = outcome.vars;
-  const events: SimEvent[] = [];
   if (status.burning && outcome.burnoutAfterS !== null) {
     events.push({
       type: 'engineBurnout',
@@ -119,19 +152,19 @@ function advanceFlying(
   const endTimeS = timeS + dtS;
 
   if (checkContact && lowestCornerAltitude(body, r, next.angleRad, boundsAbout(assembly, props.comM)) <= 0) {
-    const tuning = sim.catalog.tuning.touchdown;
+    const limits = tuning.touchdown;
     const touchdown = assessTouchdown(body, r, v, next.angleRad, {
       maxVerticalSpeedMS: assembly.parts.at(-1)!.def.crashToleranceMS,
-      maxHorizontalSpeedMS: tuning.maxHorizontalSpeedMS,
-      maxTiltRad: tuning.maxTiltRad,
+      maxHorizontalSpeedMS: limits.maxHorizontalSpeedMS,
+      maxTiltRad: limits.maxTiltRad,
     });
     const longitudeRad = longitudeAt(body, r, endTimeS);
 
     if (!touchdown.safe) {
       const cause =
-        touchdown.tiltRad > tuning.maxTiltRad
+        touchdown.tiltRad > limits.maxTiltRad
           ? 'tilt'
-          : touchdown.horizontalSpeedMS > tuning.maxHorizontalSpeedMS
+          : touchdown.horizontalSpeedMS > limits.maxHorizontalSpeedMS
             ? 'horizontal speed'
             : 'vertical speed';
       events.push({
@@ -139,6 +172,7 @@ function advanceFlying(
         timeS: endTimeS,
         vesselId: vessel.id,
         vesselName: vessel.name,
+        isDebris: vessel.isDebris,
         bodyId: body.id,
         longitudeRad,
         cause,
@@ -165,11 +199,20 @@ function advanceFlying(
         motion: { kind: 'landed', longitudeRad },
         angleRad: pose.angleRad,
         angularRateRadS: pose.angularRateRadS,
+        sasHoldAngleRad: pose.angleRad,
         propellant,
+        parachute,
       },
       events,
     };
   }
+
+  // Passing the switch altitude changes which velocity prograde follows.
+  const switchAltitudeM = tuning.velocityReferenceSwitchAltitudeM;
+  const endAltitudeM = Math.hypot(r.x, r.y) - body.radiusM;
+  let velocityReference = vessel.velocityReference;
+  if (startAltitudeM < switchAltitudeM && endAltitudeM >= switchAltitudeM) velocityReference = 'orbit';
+  if (startAltitudeM >= switchAltitudeM && endAltitudeM < switchAltitudeM) velocityReference = 'surface';
 
   return {
     vessel: {
@@ -177,7 +220,19 @@ function advanceFlying(
       motion: { kind: 'physics', r, v },
       angleRad: next.angleRad,
       angularRateRadS: next.angularRateRadS,
+      // While the player steers, hold mode aims for where the turn will stop.
+      sasHoldAngleRad:
+        vessel.steer !== 0 && torqueNm > 0
+          ? sasRestAngle(
+              next.angleRad,
+              next.angularRateRadS,
+              tuning.sasNaturalFrequencyRadS,
+              torqueNm / props.inertiaKgM2,
+            )
+          : vessel.sasHoldAngleRad,
+      velocityReference,
       propellant,
+      parachute,
     },
     events,
   };
@@ -204,19 +259,11 @@ function advanceLanded(
         ...vessel,
         angleRad: pose.angleRad,
         angularRateRadS: pose.angularRateRadS,
+        sasHoldAngleRad: pose.angleRad,
         launchedAtS: vessel.launchedAtS ?? timeS,
       };
       // No contact check on this step: it is leaving the ground, not arriving.
-      const flown = advanceFlying(
-        released,
-        { kind: 'physics', r: pose.r, v: pose.v },
-        assembly,
-        status,
-        timeS,
-        dtS,
-        sim,
-        false,
-      );
+      const flown = advanceFlying(released, pose.r, pose.v, assembly, status, timeS, dtS, sim, false);
       return {
         vessel: flown.vessel,
         events: [{ type: 'liftoff', timeS, vesselId: vessel.id, bodyId: body.id }, ...flown.events],
@@ -243,7 +290,13 @@ function advanceLanded(
 
   const after = landedPose(body, longitudeRad, massProps(assembly, propellant).comM, timeS + dtS);
   return {
-    vessel: { ...vessel, propellant, angleRad: after.angleRad, angularRateRadS: after.angularRateRadS },
+    vessel: {
+      ...vessel,
+      propellant,
+      angleRad: after.angleRad,
+      angularRateRadS: after.angularRateRadS,
+      sasHoldAngleRad: after.angleRad,
+    },
     events,
   };
 }

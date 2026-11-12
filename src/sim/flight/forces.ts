@@ -76,7 +76,7 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
     vx: ax,
     vy: ay,
     angleRad: vars.angularRateRadS,
-    angularRateRadS: angularAcceleration(params.control, params.inertiaKgM2),
+    angularRateRadS: angularAcceleration(params.control, vars.angleRad, vars.angularRateRadS, params.inertiaKgM2),
     feedPropellantKg: propellantRate,
   };
 }

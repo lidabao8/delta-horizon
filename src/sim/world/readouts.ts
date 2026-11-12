@@ -2,6 +2,8 @@ import { airAt } from '../bodies/atmosphere';
 import { rotatingFrameVelocity } from '../bodies/rotation';
 import { getBody } from '../bodies/system';
 import { lowestCornerAltitude } from '../flight/contact';
+import { parachuteOpenFraction, type ParachuteState } from '../flight/parachute';
+import type { SasMode, VelocityReference } from '../flight/sas';
 import { angleDelta } from '../math/angles';
 import { assemble } from '../vessel/assemble';
 import { thrustAt } from '../vessel/engine';
@@ -45,6 +47,15 @@ export interface FlightReadouts {
   /** Propellant the current engine can draw on, and how much those tanks hold when full. */
   readonly stagePropellantKg: number;
   readonly stagePropellantCapacityKg: number;
+  readonly sasMode: SasMode;
+  /** Which velocity the speed and the prograde marker refer to. */
+  readonly velocityReference: VelocityReference;
+  /** Speed in that reference, and its direction measured from local vertical (null when nearly at rest). */
+  readonly referenceSpeedMS: number;
+  readonly progradeFromVerticalRad: number | null;
+  readonly parachute: ParachuteState['status'];
+  /** How far open the parachute is, 0–1. */
+  readonly parachuteOpenFraction: number;
   /** Seconds since first lift-off, or null before it. */
   readonly missionTimeS: number | null;
   readonly airDensityKgM3: number;
@@ -94,6 +105,19 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     massKg: props.massKg,
     stagePropellantKg: status.feedPropellantKg,
     stagePropellantCapacityKg: status.tanks.reduce((sum, tank) => sum + tank.propellantCapacityKg, 0),
+    sasMode: vessel.sasMode,
+    velocityReference: vessel.velocityReference,
+    referenceSpeedMS: vessel.velocityReference === 'orbit' ? orbitalSpeedMS : surfaceSpeedMS,
+    progradeFromVerticalRad:
+      vessel.velocityReference === 'orbit'
+        ? orbitalSpeedMS > MIN_MARKER_SPEED_MS
+          ? angleDelta(verticalRad, Math.atan2(v.y, v.x))
+          : null
+        : surfaceSpeedMS > MIN_MARKER_SPEED_MS
+          ? angleDelta(verticalRad, Math.atan2(relY, relX))
+          : null,
+    parachute: vessel.parachute.status,
+    parachuteOpenFraction: parachuteOpenFraction(vessel.parachute, timeS, sim.catalog.tuning.parachuteOpeningTimeS),
     missionTimeS: vessel.launchedAtS === null ? null : timeS - vessel.launchedAtS,
     airDensityKgM3: air.densityKgM3,
     dynamicPressurePa: 0.5 * air.densityKgM3 * surfaceSpeedMS * surfaceSpeedMS,

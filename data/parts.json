@@ -50,7 +50,7 @@
       "diameterM": 0.6,
       "heightM": 0.4,
       "crashToleranceMS": 8,
-      "parachute": { "deployedDragAreaM2": 500, "maxSafeDeploySpeedMS": 250 }
+      "parachute": { "deployedDragAreaM2": 800, "maxSafeDeploySpeedMS": 350 }
     }
   ]
 }

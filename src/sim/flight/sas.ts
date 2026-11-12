@@ -1,0 +1,53 @@
+import type { Vec2 } from '../math/vec2';
+import { NO_CONTROL, steeringControl, type AttitudeControl } from './attitude';
+
+export type SasMode = 'off' | 'hold' | 'prograde' | 'retrograde';
+
+/** The order the SAS key steps through. */
+export const SAS_MODES: readonly SasMode[] = ['off', 'hold', 'prograde', 'retrograde'];
+
+export const nextSasMode = (mode: SasMode): SasMode =>
+  SAS_MODES[(SAS_MODES.indexOf(mode) + 1) % SAS_MODES.length]!;
+
+/** Which velocity prograde and retrograde follow: relative to the body's centre, or to its rotating surface. */
+export type VelocityReference = 'orbit' | 'surface';
+
+/** Below this speed a velocity has no useful direction, so SAS holds its attitude instead. */
+const MIN_FOLLOW_SPEED_MS = 0.5;
+
+export interface SasInputs {
+  readonly mode: SasMode;
+  /** The direction held in hold mode. */
+  readonly holdAngleRad: number;
+  /** The velocity prograde and retrograde follow, already in the chosen reference. */
+  readonly velocity: Vec2;
+  /** Where the nose points now. */
+  readonly angleRad: number;
+}
+
+/** The direction SAS wants the nose to point, or null when SAS is off. */
+export function sasTarget(inputs: SasInputs): number | null {
+  if (inputs.mode === 'off') return null;
+  if (inputs.mode === 'hold') return inputs.holdAngleRad;
+  const speed = Math.hypot(inputs.velocity.x, inputs.velocity.y);
+  if (speed < MIN_FOLLOW_SPEED_MS) return inputs.angleRad;
+  const prograde = Math.atan2(inputs.velocity.y, inputs.velocity.x);
+  return inputs.mode === 'prograde' ? prograde : prograde + Math.PI;
+}
+
+/**
+ * The attitude control for a step. The player's steering always wins; with
+ * hands off, SAS takes over if it is on and the vessel has torque to use.
+ */
+export function attitudeControl(
+  steer: number,
+  availableTorqueNm: number,
+  naturalFrequencyRadS: number,
+  sas: SasInputs,
+): AttitudeControl {
+  if (availableTorqueNm <= 0) return NO_CONTROL;
+  if (steer !== 0) return steeringControl(steer, availableTorqueNm);
+  const targetRad = sasTarget(sas);
+  if (targetRad === null) return NO_CONTROL;
+  return { kind: 'sas', targetRad, naturalFrequencyRadS, maxTorqueNm: availableTorqueNm };
+}

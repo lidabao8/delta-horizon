@@ -1,6 +1,7 @@
 import { getBody } from '../bodies/system';
 import type { Blueprint } from '../data/blueprintSchema';
 import { landedPose } from '../flight/contact';
+import { STOWED } from '../flight/parachute';
 import type { StateVector } from '../orbit/kepler';
 import { assemble, fullPropellant } from '../vessel/assemble';
 import { massProps } from '../vessel/massProps';
@@ -35,6 +36,16 @@ function addVessel(
     steer: 0,
     engineIgnited,
     launchedAtS: motion.kind === 'landed' ? null : world.timeS,
+    isDebris: false,
+    sasMode: 'hold',
+    sasHoldAngleRad: angleRad,
+    velocityReference:
+      motion.kind === 'physics' &&
+      Math.hypot(motion.r.x, motion.r.y) - getBody(sim.bodies, bodyId).radiusM >=
+        sim.catalog.tuning.velocityReferenceSwitchAltitudeM
+        ? 'orbit'
+        : 'surface',
+    parachute: STOWED,
   };
   return {
     world: {
