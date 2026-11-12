@@ -17,7 +17,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 
 - [x] 1. Project skeleton
 - [x] 2. Math and data
-- [ ] 3. Orbit core
+- [x] 3. Orbit core
 - [ ] 4. Vessel model
 - [ ] 5. Flight physics, headless
 - [ ] 6. Flight view
@@ -161,17 +161,18 @@ Given r₀, v₀, μ and a time Δt:
 2. Solve for χ by Newton's method, with z = αχ²:
    - F(χ) = (r₀ v_r0 / √μ) χ² C(z) + (1 − α r₀) χ³ S(z) + r₀ χ − √μ Δt
    - F′(χ) = (r₀ v_r0 / √μ) χ (1 − z S(z)) + (1 − α r₀) χ² C(z) + r₀
-   - Starting guess χ = √μ |α| Δt.
+   - Starting guess χ = √μ |α| Δt. For a hyperbola, where χ grows like log Δt, use the asymptotic guess sign(Δt) √−a · ln(−2μαΔt / (r₀·v₀ + sign(Δt) √(−μa) (1 − r₀α))) when it is valid and smaller.
 3. Stumpff functions:
    - z > 0: C = (1 − cos √z)/z, S = (√z − sin √z)/√z³
    - z < 0: C = (cosh √−z − 1)/(−z), S = (sinh √−z − √−z)/√(−z)³
-   - near zero (|z| < 10⁻⁶): use the series C = 1/2 − z/24, S = 1/6 − z/120
+   - near zero (|z| < 0.01): use the series to z⁴: C = 1/2 − z/24 + z²/720 − …, S = 1/6 − z/120 + z²/5040 − …
+   - C is computed in half-angle form, 2 sin²(√z/2)/z and 2 sinh²(√−z/2)/(−z), which avoids the cancellation in 1 − cos.
 4. f = 1 − (χ²/r₀) C, g = Δt − χ³ S / √μ, then r = f r₀ + g v₀.
 5. ḟ = (√μ / (|r| r₀)) (α χ³ S − χ), ġ = 1 − (χ²/|r|) C, then v = ḟ r₀ + ġ v₀.
 
 Notes:
 
-- For closed orbits, reduce Δt by whole periods first.
+- For closed orbits, reduce Δt by whole periods first, to the range ±half a period.
 - If Newton's method fails to converge, fall back to a bracketed root finder.
 - Negative Δt works.
 - Bodies use the same propagator: on load, their orbit elements are converted to a state vector at epoch.
