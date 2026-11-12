@@ -1,0 +1,54 @@
+import { z } from 'zod';
+import type { Blueprint } from '../data/blueprintSchema';
+import type { Catalog } from '../data/catalog';
+import { DataError, parseData } from '../data/errors';
+import { parseDesign } from '../vessel/blueprint';
+
+/**
+ * The design file format: a rocket design as it is stored in the library and
+ * exported to a file. Version 1 wraps a blueprint. A later format bumps the
+ * version and adds a step to `MIGRATIONS`.
+ */
+export const DESIGN_FORMAT_VERSION = 1;
+const DESIGN_KIND = 'delta-horizon-design';
+
+export interface DesignFile {
+  readonly kind: typeof DESIGN_KIND;
+  readonly formatVersion: number;
+  readonly blueprint: Blueprint;
+}
+
+const EnvelopeSchema = z.looseObject({
+  kind: z.literal(DESIGN_KIND, { error: 'this is not a Delta Horizon design' }),
+  formatVersion: z.number().int().positive(),
+});
+
+/** Each entry upgrades a file from the version of its key to the next one. */
+const MIGRATIONS: Readonly<Record<number, (file: Record<string, unknown>) => Record<string, unknown>>> = {};
+
+export const serializeDesign = (blueprint: Blueprint): DesignFile => ({
+  kind: DESIGN_KIND,
+  formatVersion: DESIGN_FORMAT_VERSION,
+  blueprint,
+});
+
+/**
+ * Reads a stored or imported design: checks the envelope, upgrades older
+ * versions, then validates the blueprint against the catalog. Throws a
+ * DataError naming `source` if anything is wrong.
+ */
+export function deserializeDesign(raw: unknown, catalog: Catalog, source: string): Blueprint {
+  const envelope = parseData(EnvelopeSchema, raw, source);
+  if (envelope.formatVersion > DESIGN_FORMAT_VERSION) {
+    throw new DataError(source, [
+      `it was saved by a newer version of the game (design format ${envelope.formatVersion}; this version reads up to ${DESIGN_FORMAT_VERSION})`,
+    ]);
+  }
+  let file: Record<string, unknown> = envelope;
+  for (let version = envelope.formatVersion; version < DESIGN_FORMAT_VERSION; version += 1) {
+    const migrate = MIGRATIONS[version];
+    if (!migrate) throw new DataError(source, [`design format ${version} can no longer be read`]);
+    file = migrate(file);
+  }
+  return parseDesign(file['blueprint'], catalog, source);
+}
