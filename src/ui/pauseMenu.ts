@@ -5,6 +5,7 @@ import type { Overlay } from './overlay';
 export interface PauseMenuActions {
   resume(): void;
   revertToLaunch(): void;
+  revertToBuilder(): void;
 }
 
 /** A table of every action and the keys bound to it, read from the bindings table. */
@@ -29,6 +30,7 @@ export function showPauseMenu(overlay: Overlay, bindings: Bindings, actions: Pau
     overlay.show('Paused', [], [
       { label: 'Resume', onClick: actions.resume, primary: true },
       { label: 'Revert to launch', onClick: actions.revertToLaunch },
+      { label: 'Revert to builder', onClick: actions.revertToBuilder },
       { label: 'Controls', onClick: controls },
     ]);
   };

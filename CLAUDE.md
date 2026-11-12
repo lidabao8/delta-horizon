@@ -217,3 +217,5 @@ All agreed on 2026-11-11.
 - 2026-11-12: The app draws only when its own loop says so (`autoStart: false`), and the dev build exposes `window.__dh` for checking the game from the console.
 - 2026-11-12: Drag depends on the vessel's shape and attitude (user decision): end-on drag from each part's `drag.topCd` / `bottomCd` and the rings that stick out, side-on drag from diameter × height, blended by cos² and sin² of the angle to the airflow. Still drag only, with no lift or torque.
 - 2026-11-12: Parachute retuned to 800 m² and 350 m/s, and it is torn away whenever it moves through air faster than its safe speed. SAS has a braking limit and new vessels start in hold mode.
+- 2026-11-12: The game opens in the builder (until the space centre arrives in step 13). The design open in the builder is saved to browser storage on every change; named designs live in the same IndexedDB store.
+- 2026-11-12: Builder operations treat the stack as a list, top first, and always rebuild the blueprint with the top part as the root.

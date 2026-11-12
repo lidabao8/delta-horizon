@@ -22,7 +22,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 5. Flight physics, headless
 - [x] 6. Flight view
 - [x] 7. Staging, parachute, landing and SAS
-- [ ] 8. Builder, engineer's panel and design library
+- [x] 8. Builder, engineer's panel and design library
 - [ ] 9. Map view
 - [ ] 10. Rails and timewarp
 - [ ] 11. Sphere of influence and trajectory patches
