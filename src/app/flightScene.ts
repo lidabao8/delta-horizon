@@ -136,7 +136,7 @@ export class FlightScene {
       if (event.type === 'destroyed') {
         const lost = findVessel(before, event.vesselId);
         const sizeM = lost ? assemble(lost.blueprint, this.sim.catalog).heightM : 4;
-        this.view.explode(event.longitudeRad, event.timeS, Math.max(3, sizeM * 0.6));
+        this.view.explode(event.longitudeRad, event.timeS, Math.max(2, sizeM * 0.35));
       }
       if (event.vesselId !== before.activeVesselId) continue;
       if (event.type === 'liftoff' && !this.liftedOff) {

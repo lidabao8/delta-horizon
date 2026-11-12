@@ -21,7 +21,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 4. Vessel model
 - [x] 5. Flight physics, headless
 - [x] 6. Flight view
-- [ ] 7. Staging, parachute, landing and SAS
+- [x] 7. Staging, parachute, landing and SAS
 - [ ] 8. Builder, engineer's panel and design library
 - [ ] 9. Map view
 - [ ] 10. Rails and timewarp
@@ -509,7 +509,7 @@ Things noticed while building that this step should settle:
 - A capsule on its own has 5,000 N·m of torque against about 170 kg·m² of inertia, so it spins up far too fast to steer by hand. Consider a limit on angular acceleration.
 - The full starter rocket turns slowly on the same torque (about 1°/s²).
 - A parachute descent from high altitude is slow at 1× (many minutes).
-- Drag now depends on shape and attitude (changed in step 7 at the user's request). A lander falling tail-first from high altitude is slow enough for the parachute; nose-first it is not. The parachute's 350 m/s and 800 m² could now be revisited.
+- Drag now depends on shape and attitude (changed in step 7 at the user's request). A lander falling tail-first from high altitude is slow enough for the parachute; nose-first it is not. The parachute's 350 m/s and 800 m² could now be revisited. Flown in the browser: the starter rocket's lander with full tanks, falling tail-first from 20 km, still passes 2 km at about 375 m/s and loses its parachute; turned partly side-on it passes at about 245 m/s and the parachute holds. It then has to be turned upright before touchdown.
 
 - Tune the parts, the starter rocket and the tuning constants so the mission is achievable with margin by a new player, and landing on Lumen is controllable.
 - Fly the whole mission by hand in the browser, from a new game to standing on Lumen, using only what the game teaches.

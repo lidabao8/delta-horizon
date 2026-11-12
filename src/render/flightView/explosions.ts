@@ -45,7 +45,7 @@ export class ExplosionLayer {
 
       const progress = age / DURATION_S;
       const fade = 1 - progress;
-      const radiusM = explosion.sizeM * (0.6 + 2.6 * (1 - Math.exp(-4 * progress)));
+      const radiusM = explosion.sizeM * (0.5 + 1.5 * (1 - Math.exp(-4 * progress)));
       // A fireball that swells and fades, with a brighter core, then smoke.
       g.circle(0, radiusM * 0.5, radiusM).fill({ color: PALETTE.plumeOuter, alpha: 0.75 * fade });
       g.circle(0, radiusM * 0.45, radiusM * 0.6).fill({ color: PALETTE.plumeCore, alpha: 0.9 * fade * fade });
