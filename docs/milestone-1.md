@@ -20,7 +20,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 3. Orbit core
 - [x] 4. Vessel model
 - [x] 5. Flight physics, headless
-- [ ] 6. Flight view
+- [x] 6. Flight view
 - [ ] 7. Staging, parachute, landing and SAS
 - [ ] 8. Builder, engineer's panel and design library
 - [ ] 9. Map view
@@ -365,6 +365,8 @@ The game must stop the browser's own action for bound keys (for example F5 reloa
 - The pause menu on Esc: resume, revert and a controls reference. The sim stops while it is open.
 - A readable error screen if the data files fail validation.
 - In dev builds only: a menu that loads test scenarios, and a `window.__dh` handle exposing the world state and command dispatcher for checking the game from the console.
+- Test scenarios are builder functions in `sim/world/scenarios.ts` that make a world from the current rocket and data, not stored JSON, so they cannot go stale while the world format is still changing. Stored fixtures begin with the versioned save format in step 14.
+- Ground contact and the touchdown check (listed under step 7) are built here, because crashing needs them.
 - A hard-coded copy of the starter rocket sits on the pad at Cradle.
 
 **Done when:** you can launch, steer and crash in the browser at a steady 60 fps.

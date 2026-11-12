@@ -151,7 +151,7 @@ Details that the goal depends on:
 - The flight HUD shows an attitude indicator with prograde, retrograde and maneuver markers, altitude, vertical and horizontal speed, apoapsis and periapsis with time to each, mission time, throttle, propellant, SAS mode and warp level.
 - Bodies are perfect circles. No terrain.
 - Bad data files and corrupt saves produce a readable error screen, not a blank page.
-- Test scenarios (JSON world states such as "in low Cradle orbit") are fixtures, and a dev-only menu can load them.
+- Test scenarios (world states such as "in low Cradle orbit") are builder functions in `src/sim/world/scenarios.ts`, and a dev-only menu can load them.
 
 Out of scope for Milestone 1: career (funds, science, reputation, contracts), the tech tree, game modes other than a plain sandbox, heat, Mach effects, crew, resources, other planets, side attachment, symmetry, surface-mounted parts, docking, comms, the transfer window planner, terrain, and Hardcore features.
 
@@ -213,3 +213,5 @@ All agreed on 2026-11-11.
 - 2026-11-12: The starter rocket is a blueprint in `data/starter-rocket.json`, validated against the catalog like any design.
 - 2026-11-12: A vessel's position is its centre of mass. `stepWorld` is a pure function: it returns a new world and the step's events, and never changes the world it is given.
 - 2026-11-12: Propellant mass is part of the RK4 state, so mass changes within a step; inertia and centre of mass are recomputed once per step.
+- 2026-11-12: Test scenarios are builder functions, not stored JSON, until the save format is versioned in step 14.
+- 2026-11-12: The app draws only when its own loop says so (`autoStart: false`), and the dev build exposes `window.__dh` for checking the game from the console.
