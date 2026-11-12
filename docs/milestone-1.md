@@ -18,7 +18,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 1. Project skeleton
 - [x] 2. Math and data
 - [x] 3. Orbit core
-- [ ] 4. Vessel model
+- [x] 4. Vessel model
 - [ ] 5. Flight physics, headless
 - [ ] 6. Flight view
 - [ ] 7. Staging, parachute, landing and SAS
@@ -245,6 +245,8 @@ All data files are validated with Zod on load. A failed validation shows a reada
 - **`parachute`:** `deployedDragAreaM2`, `maxSafeDeploySpeedMS`.
 
 **Bodies** have `id`, `name`, `parent`, `radiusM`, `gravParamM3S2`, either `rotationPeriodS` with `rotationDirection` or `tidallyLocked: true`, an optional `atmosphere` block, an optional `orbit` block (`semiMajorAxisM`, `eccentricity`, `argPeriapsisRad`, `meanAnomalyAtEpochRad`, `direction`) and an optional `launchSite`.
+
+**The starter rocket** is a blueprint in `data/starter-rocket.json`.
 
 **Blueprints** are a format version, a name and a list of part instances. Each instance has an id, a `partId`, its `params` (tank diameter and length, engine thrust limit) and an `attachedTo` link naming the parent instance and node. Milestone 1 uses only the `top` and `bottom` nodes. A valid blueprint has exactly one capsule.
 

@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type { Blueprint } from '../data/blueprintSchema';
 import { loadCatalog, type Catalog, type RawCatalog } from '../data/catalog';
+import { parseDesign } from '../vessel/blueprint';
 
 /**
  * Test support only. Reads the real data files from disk so tests exercise
@@ -28,4 +30,15 @@ let cached: Catalog | undefined;
 export function testCatalog(): Catalog {
   cached ??= loadCatalog(readRawCatalog());
   return cached;
+}
+
+/** A fresh copy of the raw starter rocket file. */
+export const readRawStarterRocket = (): any => readJson('starter-rocket.json');
+
+let cachedStarter: Blueprint | undefined;
+
+/** The starter rocket from the real data file, validated against the real catalog. */
+export function starterRocket(): Blueprint {
+  cachedStarter ??= parseDesign(readRawStarterRocket(), testCatalog(), 'data/starter-rocket.json');
+  return cachedStarter;
 }

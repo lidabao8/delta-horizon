@@ -56,7 +56,7 @@ A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflig
 ## Folder layout
 
 ```
-data/            bodies.json, parts.json, tuning.json
+data/            bodies.json, parts.json, tuning.json, starter-rocket.json
 docs/            milestone plans
 src/sim/         pure TypeScript, no PixiJS or DOM
   math/          vec2, angles, root finding
@@ -67,6 +67,7 @@ src/sim/         pure TypeScript, no PixiJS or DOM
   flight/        forces, RK4, attitude, SAS, ground contact
   world/         world state, fixed step, rails warp, commands
   save/          save and design formats, validation, migrations
+  testing/       test support only (reads the real data files); sim code never imports it
 src/render/      PixiJS: floating-origin camera, flight, map and builder views
 src/ui/          DOM HUD, menus, settings, tutorial and panels
 src/audio/       Web Audio sound effects and music
@@ -207,3 +208,6 @@ All agreed on 2026-11-11.
 - 2026-11-11: Cradle spins clockwise and Lumen orbits clockwise, so "east" is to the right on screen at launch.
 - 2026-11-11: Milestone 1 uses no asset files. Graphics are vector shapes and all audio is synthesized, so nothing needs to be sourced or licensed.
 - 2026-11-11: `docs/milestone-1.md` is the approved, self-contained build plan. Its part and body numbers are hand estimates to be tuned in its final step.
+- 2026-11-12: `src/sim/` also may not import Node built-ins. Only `*.test.ts` files and `src/sim/testing/` may read files; the boundary test enforces this.
+- 2026-11-12: A decoupler leaves with the lower half when it fires. A vessel's blueprint shrinks as stages drop, and the dropped half becomes its own blueprint.
+- 2026-11-12: The starter rocket is a blueprint in `data/starter-rocket.json`, validated against the catalog like any design.
