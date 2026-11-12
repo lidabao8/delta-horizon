@@ -3,7 +3,7 @@ import { advanceVessel } from './advanceVessel';
 import { applyCommand, type Command } from './commands';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
-import type { WorldState } from './state';
+import type { VesselState, WorldState } from './state';
 
 export interface StepResult {
   readonly world: WorldState;
@@ -25,14 +25,17 @@ export function stepWorld(world: WorldState, commands: readonly Command[], sim: 
     events.push(...result.events);
   }
 
-  const vessels = current.vessels.map((vessel) => {
+  const vessels: VesselState[] = [];
+  let activeVesselId = current.activeVesselId;
+  for (const vessel of current.vessels) {
     const advanced = advanceVessel(vessel, current.timeS, FIXED_DT_S, sim);
     events.push(...advanced.events);
-    return advanced.vessel;
-  });
+    if (advanced.vessel) vessels.push(advanced.vessel);
+    else if (vessel.id === activeVesselId) activeVesselId = null;
+  }
 
   return {
-    world: { ...current, vessels, timeS: current.timeS + FIXED_DT_S },
+    world: { ...current, vessels, activeVesselId, timeS: current.timeS + FIXED_DT_S },
     events,
   };
 }

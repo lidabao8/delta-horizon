@@ -33,6 +33,8 @@ export interface VesselState {
   readonly steer: number;
   /** True once the lowest engine has been lit. It stays true after the engine runs dry. */
   readonly engineIgnited: boolean;
+  /** World time of its first lift-off, from which mission time is counted. Null until then. */
+  readonly launchedAtS: number | null;
 }
 
 /** The whole simulated world. Plain, serializable data and nothing else. */
@@ -58,6 +60,13 @@ export const findVessel = (world: WorldState, id: string | null): VesselState | 
 
 export const activeVessel = (world: WorldState): VesselState | undefined =>
   findVessel(world, world.activeVesselId);
+
+/** A copy of the world without one vessel. If it was the active vessel, nothing is active afterwards. */
+export const withoutVessel = (world: WorldState, id: string): WorldState => ({
+  ...world,
+  vessels: world.vessels.filter((vessel) => vessel.id !== id),
+  activeVesselId: world.activeVesselId === id ? null : world.activeVesselId,
+});
 
 /** A copy of the world with one vessel replaced. */
 export const withVessel = (world: WorldState, vessel: VesselState): WorldState => ({

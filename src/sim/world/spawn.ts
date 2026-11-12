@@ -19,6 +19,7 @@ function addVessel(
   motion: Motion,
   angleRad: number,
   angularRateRadS: number,
+  engineIgnited: boolean,
   sim: SimContext,
 ): Spawned {
   const vessel: VesselState = {
@@ -32,7 +33,8 @@ function addVessel(
     angularRateRadS,
     throttle: 0,
     steer: 0,
-    engineIgnited: false,
+    engineIgnited,
+    launchedAtS: motion.kind === 'landed' ? null : world.timeS,
   };
   return {
     world: {
@@ -59,11 +61,16 @@ export function spawnOnPad(world: WorldState, blueprint: Blueprint, bodyId: stri
     { kind: 'landed', longitudeRad: body.launchSite.longitudeRad },
     pose.angleRad,
     pose.angularRateRadS,
+    false,
     sim,
   );
 }
 
-/** Puts a fully fuelled vessel in flight at a given state and makes it the active vessel. */
+/**
+ * Puts a fully fuelled vessel in flight at a given state and makes it the
+ * active vessel. With `engineIgnited` its lowest engine is already lit, so
+ * the throttle works straight away.
+ */
 export function spawnInFlight(
   world: WorldState,
   blueprint: Blueprint,
@@ -71,7 +78,9 @@ export function spawnInFlight(
   state: StateVector,
   angleRad: number,
   sim: SimContext,
+  engineIgnited = false,
 ): Spawned {
   getBody(sim.bodies, bodyId);
-  return addVessel(world, blueprint, bodyId, { kind: 'physics', r: state.r, v: state.v }, angleRad, 0, sim);
+  const motion: Motion = { kind: 'physics', r: state.r, v: state.v };
+  return addVessel(world, blueprint, bodyId, motion, angleRad, 0, engineIgnited, sim);
 }

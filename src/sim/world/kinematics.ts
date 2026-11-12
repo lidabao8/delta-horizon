@@ -1,0 +1,31 @@
+import { getBody } from '../bodies/system';
+import { landedPose } from '../flight/contact';
+import type { Vec2 } from '../math/vec2';
+import { assemble } from '../vessel/assemble';
+import { massProps } from '../vessel/massProps';
+import type { SimContext } from './context';
+import type { VesselState } from './state';
+
+/** Where a vessel is and how it is moving, whatever mode it is in. */
+export interface Kinematics {
+  /** Centre of mass relative to the parent body's centre, non-rotating axes. */
+  readonly r: Vec2;
+  readonly v: Vec2;
+  readonly angleRad: number;
+  readonly angularRateRadS: number;
+}
+
+/** A vessel's position, velocity and attitude at world time `timeS`. */
+export function vesselKinematics(vessel: VesselState, timeS: number, sim: SimContext): Kinematics {
+  if (vessel.motion.kind === 'physics') {
+    return {
+      r: vessel.motion.r,
+      v: vessel.motion.v,
+      angleRad: vessel.angleRad,
+      angularRateRadS: vessel.angularRateRadS,
+    };
+  }
+  const body = getBody(sim.bodies, vessel.bodyId);
+  const comM = massProps(assemble(vessel.blueprint, sim.catalog), vessel.propellant).comM;
+  return landedPose(body, vessel.motion.longitudeRad, comM, timeS);
+}

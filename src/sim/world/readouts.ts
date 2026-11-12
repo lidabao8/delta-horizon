@@ -1,0 +1,101 @@
+import { airAt } from '../bodies/atmosphere';
+import { rotatingFrameVelocity } from '../bodies/rotation';
+import { getBody } from '../bodies/system';
+import { lowestCornerAltitude } from '../flight/contact';
+import { angleDelta } from '../math/angles';
+import { assemble } from '../vessel/assemble';
+import { thrustAt } from '../vessel/engine';
+import { boundsAbout, massProps } from '../vessel/massProps';
+import { engineStatus } from './advanceVessel';
+import type { SimContext } from './context';
+import { vesselKinematics } from './kinematics';
+import type { VesselState } from './state';
+
+/** Below this speed a velocity has no useful direction, so no marker is shown for it. */
+const MIN_MARKER_SPEED_MS = 0.5;
+
+/**
+ * Everything the flight HUD shows, computed from the sim state so the
+ * readouts always agree with what the sim is doing.
+ */
+export interface FlightReadouts {
+  readonly bodyId: string;
+  readonly bodyName: string;
+  readonly landed: boolean;
+  /** Height of the vessel's lowest point above the surface. Zero when it stands on the ground. */
+  readonly altitudeM: number;
+  /** Speeds relative to the rotating surface. Vertical is positive upwards. */
+  readonly verticalSpeedMS: number;
+  readonly horizontalSpeedMS: number;
+  readonly surfaceSpeedMS: number;
+  /** Speed relative to the body's centre, in non-rotating axes. */
+  readonly orbitalSpeedMS: number;
+  /** Direction of local vertical (straight up), counter-clockwise from +x. */
+  readonly verticalRad: number;
+  /** Nose direction measured from local vertical, in (−π, π]. Positive is counter-clockwise. */
+  readonly noseFromVerticalRad: number;
+  /** Direction of travel over the surface measured from local vertical, or null when nearly at rest. */
+  readonly surfaceProgradeFromVerticalRad: number | null;
+  /** Direction of orbital velocity measured from local vertical, or null when nearly at rest. */
+  readonly orbitalProgradeFromVerticalRad: number | null;
+  readonly throttle: number;
+  readonly thrusting: boolean;
+  readonly thrustN: number;
+  readonly massKg: number;
+  /** Propellant the current engine can draw on, and how much those tanks hold when full. */
+  readonly stagePropellantKg: number;
+  readonly stagePropellantCapacityKg: number;
+  /** Seconds since first lift-off, or null before it. */
+  readonly missionTimeS: number | null;
+  readonly airDensityKgM3: number;
+  /** ½ρv² against the moving air (Pa). */
+  readonly dynamicPressurePa: number;
+}
+
+export function flightReadouts(vessel: VesselState, timeS: number, sim: SimContext): FlightReadouts {
+  const body = getBody(sim.bodies, vessel.bodyId);
+  const assembly = assemble(vessel.blueprint, sim.catalog);
+  const props = massProps(assembly, vessel.propellant);
+  const status = engineStatus(vessel, assembly);
+  const { r, v, angleRad } = vesselKinematics(vessel, timeS, sim);
+
+  const radiusM = Math.hypot(r.x, r.y);
+  const upX = r.x / radiusM;
+  const upY = r.y / radiusM;
+  const verticalRad = Math.atan2(r.y, r.x);
+
+  const ground = rotatingFrameVelocity(body, r);
+  const relX = v.x - ground.x;
+  const relY = v.y - ground.y;
+  const surfaceSpeedMS = Math.hypot(relX, relY);
+  const orbitalSpeedMS = Math.hypot(v.x, v.y);
+
+  const landed = vessel.motion.kind === 'landed';
+  const air = airAt(body, radiusM - body.radiusM);
+
+  return {
+    bodyId: body.id,
+    bodyName: body.name,
+    landed,
+    altitudeM: landed ? 0 : Math.max(0, lowestCornerAltitude(body, r, angleRad, boundsAbout(assembly, props.comM))),
+    verticalSpeedMS: relX * upX + relY * upY,
+    horizontalSpeedMS: Math.abs(relX * -upY + relY * upX),
+    surfaceSpeedMS,
+    orbitalSpeedMS,
+    verticalRad,
+    noseFromVerticalRad: angleDelta(verticalRad, angleRad),
+    surfaceProgradeFromVerticalRad:
+      surfaceSpeedMS > MIN_MARKER_SPEED_MS ? angleDelta(verticalRad, Math.atan2(relY, relX)) : null,
+    orbitalProgradeFromVerticalRad:
+      orbitalSpeedMS > MIN_MARKER_SPEED_MS ? angleDelta(verticalRad, Math.atan2(v.y, v.x)) : null,
+    throttle: vessel.throttle,
+    thrusting: status.burning,
+    thrustN: status.burning ? thrustAt(status.engine!.def.engine!, air.pressurePa, status.output) : 0,
+    massKg: props.massKg,
+    stagePropellantKg: status.feedPropellantKg,
+    stagePropellantCapacityKg: status.tanks.reduce((sum, tank) => sum + tank.propellantCapacityKg, 0),
+    missionTimeS: vessel.launchedAtS === null ? null : timeS - vessel.launchedAtS,
+    airDensityKgM3: air.densityKgM3,
+    dynamicPressurePa: 0.5 * air.densityKgM3 * surfaceSpeedMS * surfaceSpeedMS,
+  };
+}

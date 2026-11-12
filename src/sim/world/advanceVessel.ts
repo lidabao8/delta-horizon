@@ -1,19 +1,21 @@
 import { airAt } from '../bodies/atmosphere';
 import { getBody } from '../bodies/system';
 import { steeringControl } from '../flight/attitude';
-import { landedPose, liftsOff } from '../flight/contact';
+import { longitudeAt } from '../bodies/rotation';
+import { assessTouchdown, landedPose, liftsOff, lowestCornerAltitude } from '../flight/contact';
 import type { FlightParams, FlightVars } from '../flight/forces';
 import { integrateStep } from '../flight/integrator';
 import { assemble, type Assembly, type PropellantState, type StackPart } from '../vessel/assemble';
 import { fullMassFlowKgS, thrustAt } from '../vessel/engine';
-import { massProps } from '../vessel/massProps';
+import { boundsAbout, massProps } from '../vessel/massProps';
 import { activeEngine, feedingTanks } from '../vessel/staging';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import type { VesselState } from './state';
 
 export interface VesselAdvance {
-  readonly vessel: VesselState;
+  /** The vessel after the step, or null if it was destroyed. */
+  readonly vessel: VesselState | null;
   readonly events: readonly SimEvent[];
 }
 
@@ -62,7 +64,7 @@ export function advanceVessel(vessel: VesselState, timeS: number, dtS: number, s
   const status = engineStatus(vessel, assembly);
   return vessel.motion.kind === 'landed'
     ? advanceLanded(vessel, vessel.motion.longitudeRad, assembly, status, timeS, dtS, sim)
-    : advanceFlying(vessel, vessel.motion, assembly, status, timeS, dtS, sim);
+    : advanceFlying(vessel, vessel.motion, assembly, status, timeS, dtS, sim, true);
 }
 
 function advanceFlying(
@@ -73,6 +75,7 @@ function advanceFlying(
   timeS: number,
   dtS: number,
   sim: SimContext,
+  checkContact: boolean,
 ): VesselAdvance {
   const body = getBody(sim.bodies, vessel.bodyId);
   const props = massProps(assembly, vessel.propellant);
@@ -108,13 +111,73 @@ function advanceFlying(
     });
   }
 
+  const r = { x: next.rx, y: next.ry };
+  const v = { x: next.vx, y: next.vy };
+  const propellant = status.burning
+    ? drainTanks(vessel.propellant, status, next.feedPropellantKg)
+    : vessel.propellant;
+  const endTimeS = timeS + dtS;
+
+  if (checkContact && lowestCornerAltitude(body, r, next.angleRad, boundsAbout(assembly, props.comM)) <= 0) {
+    const tuning = sim.catalog.tuning.touchdown;
+    const touchdown = assessTouchdown(body, r, v, next.angleRad, {
+      maxVerticalSpeedMS: assembly.parts.at(-1)!.def.crashToleranceMS,
+      maxHorizontalSpeedMS: tuning.maxHorizontalSpeedMS,
+      maxTiltRad: tuning.maxTiltRad,
+    });
+    const longitudeRad = longitudeAt(body, r, endTimeS);
+
+    if (!touchdown.safe) {
+      const cause =
+        touchdown.tiltRad > tuning.maxTiltRad
+          ? 'tilt'
+          : touchdown.horizontalSpeedMS > tuning.maxHorizontalSpeedMS
+            ? 'horizontal speed'
+            : 'vertical speed';
+      events.push({
+        type: 'destroyed',
+        timeS: endTimeS,
+        vesselId: vessel.id,
+        vesselName: vessel.name,
+        bodyId: body.id,
+        longitudeRad,
+        cause,
+        descentSpeedMS: touchdown.descentSpeedMS,
+        horizontalSpeedMS: touchdown.horizontalSpeedMS,
+        tiltRad: touchdown.tiltRad,
+      });
+      return { vessel: null, events };
+    }
+
+    // Safe: it settles upright on the spot and turns with the ground.
+    const pose = landedPose(body, longitudeRad, massProps(assembly, propellant).comM, endTimeS);
+    events.push({
+      type: 'landed',
+      timeS: endTimeS,
+      vesselId: vessel.id,
+      bodyId: body.id,
+      descentSpeedMS: touchdown.descentSpeedMS,
+      horizontalSpeedMS: touchdown.horizontalSpeedMS,
+    });
+    return {
+      vessel: {
+        ...vessel,
+        motion: { kind: 'landed', longitudeRad },
+        angleRad: pose.angleRad,
+        angularRateRadS: pose.angularRateRadS,
+        propellant,
+      },
+      events,
+    };
+  }
+
   return {
     vessel: {
       ...vessel,
-      motion: { kind: 'physics', r: { x: next.rx, y: next.ry }, v: { x: next.vx, y: next.vy } },
+      motion: { kind: 'physics', r, v },
       angleRad: next.angleRad,
       angularRateRadS: next.angularRateRadS,
-      propellant: status.burning ? drainTanks(vessel.propellant, status, next.feedPropellantKg) : vessel.propellant,
+      propellant,
     },
     events,
   };
@@ -141,8 +204,19 @@ function advanceLanded(
         ...vessel,
         angleRad: pose.angleRad,
         angularRateRadS: pose.angularRateRadS,
+        launchedAtS: vessel.launchedAtS ?? timeS,
       };
-      const flown = advanceFlying(released, { kind: 'physics', r: pose.r, v: pose.v }, assembly, status, timeS, dtS, sim);
+      // No contact check on this step: it is leaving the ground, not arriving.
+      const flown = advanceFlying(
+        released,
+        { kind: 'physics', r: pose.r, v: pose.v },
+        assembly,
+        status,
+        timeS,
+        dtS,
+        sim,
+        false,
+      );
       return {
         vessel: flown.vessel,
         events: [{ type: 'liftoff', timeS, vesselId: vessel.id, bodyId: body.id }, ...flown.events],

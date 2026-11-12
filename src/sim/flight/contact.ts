@@ -1,5 +1,6 @@
 import { bodyRotationAt, rotatingFrameVelocity } from '../bodies/rotation';
 import type { Body } from '../bodies/system';
+import { angleDelta } from '../math/angles';
 import { vlenSq, type Vec2 } from '../math/vec2';
 
 /** Where a landed vessel is and how it is moving, in its body's non-rotating axes. */
@@ -31,3 +32,78 @@ export function landedPose(body: Body, longitudeRad: number, comHeightM: number,
  */
 export const liftsOff = (thrustN: number, massKg: number, body: Body, r: Vec2): boolean =>
   thrustN > (massKg * body.mu) / vlenSq(r);
+
+/** The limits a touchdown must stay within for the vessel to survive. */
+export interface TouchdownLimits {
+  /** Crash tolerance of the part that touches first (m/s). */
+  readonly maxVerticalSpeedMS: number;
+  readonly maxHorizontalSpeedMS: number;
+  readonly maxTiltRad: number;
+}
+
+export interface Touchdown {
+  /** Speed toward the ground, relative to the surface. Negative while rising. */
+  readonly descentSpeedMS: number;
+  /** Speed along the ground, relative to the surface (never negative). */
+  readonly horizontalSpeedMS: number;
+  /** Angle between the nose and local vertical (never negative). */
+  readonly tiltRad: number;
+  readonly safe: boolean;
+}
+
+/**
+ * Altitude of the lowest corner of the vessel's bounding rectangle. The
+ * vessel touches the ground when this reaches zero.
+ */
+export function lowestCornerAltitude(
+  body: Body,
+  r: Vec2,
+  angleRad: number,
+  bounds: { readonly belowM: number; readonly aboveM: number; readonly halfWidthM: number },
+): number {
+  const axisX = Math.cos(angleRad);
+  const axisY = Math.sin(angleRad);
+  let lowest = Infinity;
+  for (const along of [-bounds.belowM, bounds.aboveM]) {
+    for (const across of [-bounds.halfWidthM, bounds.halfWidthM]) {
+      // `across` runs a quarter turn counter-clockwise from the axis.
+      const x = r.x + axisX * along - axisY * across;
+      const y = r.y + axisY * along + axisX * across;
+      lowest = Math.min(lowest, Math.hypot(x, y) - body.radiusM);
+    }
+  }
+  return lowest;
+}
+
+/**
+ * The touchdown check. Speeds are measured relative to the rotating surface;
+ * the vessel survives only if descent speed, horizontal speed and tilt are
+ * all within their limits.
+ */
+export function assessTouchdown(
+  body: Body,
+  r: Vec2,
+  v: Vec2,
+  angleRad: number,
+  limits: TouchdownLimits,
+): Touchdown {
+  const ground = rotatingFrameVelocity(body, r);
+  const relX = v.x - ground.x;
+  const relY = v.y - ground.y;
+  const radiusM = Math.hypot(r.x, r.y);
+  const upX = r.x / radiusM;
+  const upY = r.y / radiusM;
+
+  const descentSpeedMS = -(relX * upX + relY * upY);
+  const horizontalSpeedMS = Math.abs(relX * -upY + relY * upX);
+  const tiltRad = Math.abs(angleDelta(Math.atan2(r.y, r.x), angleRad));
+  return {
+    descentSpeedMS,
+    horizontalSpeedMS,
+    tiltRad,
+    safe:
+      descentSpeedMS <= limits.maxVerticalSpeedMS &&
+      horizontalSpeedMS <= limits.maxHorizontalSpeedMS &&
+      tiltRad <= limits.maxTiltRad,
+  };
+}
