@@ -1,0 +1,62 @@
+import type { SimEvent } from '../sim/world/events';
+import { formatSpeed } from './format';
+import type { MessageTone } from './messages';
+
+export interface EventMessage {
+  readonly text: string;
+  readonly tone: MessageTone;
+}
+
+export type DestroyedEvent = Extract<SimEvent, { type: 'destroyed' }>;
+export type LandedEvent = Extract<SimEvent, { type: 'landed' }>;
+
+/** Why a vessel was lost, in words. */
+export function describeLoss(event: DestroyedEvent, bodyName: string): string {
+  switch (event.cause) {
+    case 'vertical speed':
+      return `${event.vesselName} hit ${bodyName} at ${formatSpeed(event.descentSpeedMS)}.`;
+    case 'horizontal speed':
+      return `${event.vesselName} touched down on ${bodyName} sliding sideways at ${formatSpeed(event.horizontalSpeedMS)}.`;
+    case 'tilt':
+      return `${event.vesselName} touched down on ${bodyName} tilted ${Math.round((event.tiltRad * 180) / Math.PI)}° from upright.`;
+  }
+}
+
+/**
+ * The on-screen message for a sim event, or null when it does not need one.
+ * `concernsActive` is whether the event is about the vessel being flown;
+ * debris gets fewer and quieter messages.
+ */
+export function eventMessage(
+  event: SimEvent,
+  concernsActive: boolean,
+  bodyName: (bodyId: string) => string,
+): EventMessage | null {
+  switch (event.type) {
+    case 'engineIgnited':
+      return null;
+    case 'liftoff':
+      return concernsActive ? { text: 'Lift-off', tone: 'info' } : null;
+    case 'engineBurnout':
+      return concernsActive ? { text: 'Engine out of propellant', tone: 'info' } : null;
+    case 'stageSeparated':
+      return concernsActive ? { text: 'Stage separated', tone: 'info' } : null;
+    case 'parachuteDeployed':
+      return concernsActive ? { text: 'Parachute deployed', tone: 'good' } : null;
+    case 'parachuteDestroyed':
+      return concernsActive
+        ? {
+            text: `Parachute torn off at ${formatSpeed(event.airspeedMS)} (safe below ${formatSpeed(event.safeSpeedMS)})`,
+            tone: 'bad',
+          }
+        : null;
+    case 'landed':
+      return concernsActive
+        ? { text: `Landed on ${bodyName(event.bodyId)} at ${formatSpeed(event.descentSpeedMS)}`, tone: 'good' }
+        : null;
+    case 'destroyed':
+      return { text: describeLoss(event, bodyName(event.bodyId)), tone: concernsActive ? 'bad' : 'info' };
+    case 'debrisRemoved':
+      return null;
+  }
+}

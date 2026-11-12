@@ -3,13 +3,14 @@ import type { Action } from './bindings';
 import { THROTTLE_RATE_PER_S, flightCommands } from './flightControls';
 
 const held = (...actions: Action[]): ReadonlySet<Action> => new Set(actions);
-const idle = { throttle: 0, steer: 0 };
+const base = { sasMode: 'hold', velocityReference: 'surface' } as const;
+const idle = { ...base, throttle: 0, steer: 0 };
 const DT = 1 / 60;
 
 describe('flightCommands', () => {
   it('sends nothing when nothing changes', () => {
     expect(flightCommands(held(), [], idle, DT)).toEqual([]);
-    expect(flightCommands(held('rotateLeft'), [], { throttle: 0.4, steer: 1 }, DT)).toEqual([]);
+    expect(flightCommands(held('rotateLeft'), [], { ...base, throttle: 0.4, steer: 1 }, DT)).toEqual([]);
   });
 
   it('sends nothing without a vessel', () => {
@@ -19,30 +20,30 @@ describe('flightCommands', () => {
   it('steers counter-clockwise for left and clockwise for right, and stops on release', () => {
     expect(flightCommands(held('rotateLeft'), [], idle, DT)).toEqual([{ type: 'setSteer', value: 1 }]);
     expect(flightCommands(held('rotateRight'), [], idle, DT)).toEqual([{ type: 'setSteer', value: -1 }]);
-    expect(flightCommands(held('rotateLeft', 'rotateRight'), [], { throttle: 0, steer: 1 }, DT)).toEqual([
+    expect(flightCommands(held('rotateLeft', 'rotateRight'), [], { ...base, throttle: 0, steer: 1 }, DT)).toEqual([
       { type: 'setSteer', value: 0 },
     ]);
-    expect(flightCommands(held(), [], { throttle: 0, steer: -1 }, DT)).toEqual([{ type: 'setSteer', value: 0 }]);
+    expect(flightCommands(held(), [], { ...base, throttle: 0, steer: -1 }, DT)).toEqual([{ type: 'setSteer', value: 0 }]);
   });
 
   it('moves the throttle smoothly while a throttle key is held', () => {
-    const up = flightCommands(held('throttleUp'), [], { throttle: 0.5, steer: 0 }, DT);
+    const up = flightCommands(held('throttleUp'), [], { ...base, throttle: 0.5, steer: 0 }, DT);
     expect(up).toEqual([{ type: 'setThrottle', value: 0.5 + THROTTLE_RATE_PER_S * DT }]);
-    const down = flightCommands(held('throttleDown'), [], { throttle: 0.5, steer: 0 }, DT);
+    const down = flightCommands(held('throttleDown'), [], { ...base, throttle: 0.5, steer: 0 }, DT);
     expect(down).toEqual([{ type: 'setThrottle', value: 0.5 - THROTTLE_RATE_PER_S * DT }]);
   });
 
   it('keeps the throttle within 0 and 1', () => {
-    expect(flightCommands(held('throttleUp'), [], { throttle: 1, steer: 0 }, DT)).toEqual([]);
+    expect(flightCommands(held('throttleUp'), [], { ...base, throttle: 1, steer: 0 }, DT)).toEqual([]);
     expect(flightCommands(held('throttleDown'), [], idle, DT)).toEqual([]);
-    expect(flightCommands(held('throttleUp'), [], { throttle: 0.999, steer: 0 }, DT)).toEqual([
+    expect(flightCommands(held('throttleUp'), [], { ...base, throttle: 0.999, steer: 0 }, DT)).toEqual([
       { type: 'setThrottle', value: 1 },
     ]);
   });
 
   it('jumps to full or zero throttle on a key press', () => {
     expect(flightCommands(held(), ['throttleFull'], idle, DT)).toEqual([{ type: 'setThrottle', value: 1 }]);
-    expect(flightCommands(held(), ['throttleCut'], { throttle: 0.7, steer: 0 }, DT)).toEqual([
+    expect(flightCommands(held(), ['throttleCut'], { ...base, throttle: 0.7, steer: 0 }, DT)).toEqual([
       { type: 'setThrottle', value: 0 },
     ]);
   });
@@ -53,6 +54,26 @@ describe('flightCommands', () => {
       { type: 'stage' },
     ]);
     expect(flightCommands(held(), ['stage', 'stage'], idle, DT)).toEqual([{ type: 'stage' }, { type: 'stage' }]);
+  });
+
+  it('steps SAS through its modes, once per press', () => {
+    expect(flightCommands(held(), ['cycleSas'], idle, DT)).toEqual([{ type: 'setSasMode', mode: 'prograde' }]);
+    expect(flightCommands(held(), ['cycleSas', 'cycleSas'], idle, DT)).toEqual([
+      { type: 'setSasMode', mode: 'prograde' },
+      { type: 'setSasMode', mode: 'retrograde' },
+    ]);
+    expect(flightCommands(held(), ['cycleSas'], { ...idle, sasMode: 'retrograde' }, DT)).toEqual([
+      { type: 'setSasMode', mode: 'off' },
+    ]);
+  });
+
+  it('switches the velocity reference', () => {
+    expect(flightCommands(held(), ['toggleVelocityReference'], idle, DT)).toEqual([
+      { type: 'setVelocityReference', reference: 'orbit' },
+    ]);
+    expect(flightCommands(held(), ['toggleVelocityReference'], { ...idle, velocityReference: 'orbit' }, DT)).toEqual([
+      { type: 'setVelocityReference', reference: 'surface' },
+    ]);
   });
 
   it('ignores actions that are not flight controls', () => {

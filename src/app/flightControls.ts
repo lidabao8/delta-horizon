@@ -1,3 +1,4 @@
+import { nextSasMode, type SasMode, type VelocityReference } from '../sim/flight/sas';
 import type { Command } from '../sim/world/commands';
 import type { Action } from './bindings';
 
@@ -8,6 +9,8 @@ export const THROTTLE_RATE_PER_S = 0.5;
 export interface ControlState {
   readonly throttle: number;
   readonly steer: number;
+  readonly sasMode: SasMode;
+  readonly velocityReference: VelocityReference;
 }
 
 /**
@@ -36,8 +39,18 @@ export function flightCommands(
   throttle = Math.min(1, Math.max(0, throttle));
   if (throttle !== vessel.throttle) commands.push({ type: 'setThrottle', value: throttle });
 
+  let sasMode = vessel.sasMode;
+  let reference = vessel.velocityReference;
   for (const action of pressed) {
     if (action === 'stage') commands.push({ type: 'stage' });
+    if (action === 'cycleSas') {
+      sasMode = nextSasMode(sasMode);
+      commands.push({ type: 'setSasMode', mode: sasMode });
+    }
+    if (action === 'toggleVelocityReference') {
+      reference = reference === 'orbit' ? 'surface' : 'orbit';
+      commands.push({ type: 'setVelocityReference', reference });
+    }
   }
   return commands;
 }

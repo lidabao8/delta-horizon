@@ -9,6 +9,8 @@ import { viewRadiusM, type Camera } from '../camera';
 import { hexToNumber } from '../palette';
 import type { ArcView } from './arc';
 import { GroundLayer } from './ground';
+import { ExplosionLayer } from './explosions';
+import { drawParachute } from './parachute';
 import { drawPlume } from './plume';
 import { SkyLayer } from './sky';
 import { StarLayer } from './stars';
@@ -27,6 +29,15 @@ export interface FrameVessel {
   readonly engineOutput: number;
   /** Air pressure around the vessel as a fraction of the body's sea-level pressure. */
   readonly pressureFraction: number;
+  /** The open parachute, or null when there is none to draw. */
+  readonly parachute: {
+    /** How far open it is, 0–1. */
+    readonly open: number;
+    /** Drag area when fully open (m²), which sets its size. */
+    readonly dragAreaM2: number;
+    /** The direction the canopy trails: away from the oncoming air. */
+    readonly trailRad: number;
+  } | null;
 }
 
 /** Everything the flight view needs to draw one frame. */
@@ -62,6 +73,7 @@ interface VesselSprite {
   readonly container: Container;
   readonly hull: Graphics;
   readonly plume: Graphics;
+  readonly parachute: Graphics;
   /** Stands in for the hull when the vessel is too small to see. Always the same size on screen. */
   readonly marker: Graphics;
   blueprint: Blueprint | null;
@@ -81,10 +93,11 @@ export class FlightView {
   private readonly sky = new SkyLayer();
   private readonly ground = new GroundLayer();
   private readonly vesselLayer = new Container();
+  private readonly explosions = new ExplosionLayer();
   private readonly sprites = new Map<string, VesselSprite>();
 
   constructor(private readonly catalog: Catalog) {
-    this.world.addChild(this.sky.mesh, this.ground.container, this.vesselLayer);
+    this.world.addChild(this.sky.mesh, this.ground.container, this.vesselLayer, this.explosions.container);
     this.container.addChild(this.stars.container, this.world);
   }
 
@@ -122,6 +135,27 @@ export class FlightView {
     );
 
     this.updateVessels(frame);
+
+    this.explosions.update(frame.timeS, (longitudeRad) => {
+      const upRad = frame.bodyRotationRad + longitudeRad;
+      return {
+        position: {
+          x: view.centreX + body.radiusM * Math.cos(upRad),
+          y: view.centreY + body.radiusM * Math.sin(upRad),
+        },
+        upRad,
+      };
+    });
+  }
+
+  /** Starts an explosion on the ground at a body-fixed longitude. */
+  explode(longitudeRad: number, timeS: number, sizeM: number): void {
+    this.explosions.add(longitudeRad, timeS, sizeM);
+  }
+
+  /** Removes effects left over from a world that has been replaced. */
+  clearEffects(): void {
+    this.explosions.clear();
   }
 
   private updateVessels(frame: FlightFrame): void {
@@ -134,10 +168,11 @@ export class FlightView {
         const hull = new Graphics();
         const plume = new Graphics();
         const marker = new Graphics();
+        const parachute = new Graphics();
         drawMarker(marker);
-        container.addChild(plume, hull, marker);
+        container.addChild(parachute, plume, hull, marker);
         this.vesselLayer.addChild(container);
-        sprite = { container, hull, plume, marker, blueprint: null, nozzleWidthM: 0, heightM: 0 };
+        sprite = { container, hull, plume, parachute, marker, blueprint: null, nozzleWidthM: 0, heightM: 0 };
         this.sprites.set(vessel.id, sprite);
       }
       if (sprite.blueprint !== vessel.blueprint) {
@@ -160,6 +195,14 @@ export class FlightView {
       // The drawing's origin is the base of the stack; the vessel's position is its centre of mass.
       sprite.hull.position.set(0, -vessel.comM);
       sprite.plume.position.set(0, -vessel.comM);
+      // The parachute hangs from the nose and trails away from the oncoming air.
+      sprite.parachute.visible = !tiny && vessel.parachute !== null;
+      if (vessel.parachute) {
+        sprite.parachute.position.set(0, sprite.heightM - vessel.comM);
+        sprite.parachute.rotation = vessel.parachute.trailRad - vessel.angleRad;
+        drawParachute(sprite.parachute, vessel.parachute.dragAreaM2, vessel.parachute.open);
+      }
+
       drawPlume(sprite.plume, {
         output: vessel.engineOutput,
         vacuum: 1 - Math.min(1, vessel.pressureFraction),

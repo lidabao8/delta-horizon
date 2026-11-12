@@ -8,10 +8,11 @@ import { getBody } from '../sim/bodies/system';
 import { loadCatalog } from '../sim/data/catalog';
 import { parseDesign } from '../sim/vessel/blueprint';
 import { createSimContext } from '../sim/world/context';
-import type { SimEvent } from '../sim/world/events';
 import { findScenario } from '../sim/world/scenarios';
 import type { DevMenu } from '../ui/devMenu';
 import { el } from '../ui/dom';
+import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
+import { flightStatsTable } from '../ui/flightSummary';
 import { formatSpeed } from '../ui/format';
 import { FlightHud } from '../ui/hud/flightHud';
 import { Messages } from '../ui/messages';
@@ -20,21 +21,12 @@ import { showPauseMenu } from '../ui/pauseMenu';
 import '../ui/hud.css';
 import '../ui/overlay.css';
 import { DEFAULT_BINDINGS, type Action } from './bindings';
-import { FlightScene, type DestroyedEvent } from './flightScene';
+import { FlightScene, type EventListener } from './flightScene';
 import { KeyboardInput } from './input';
 import { startLoop } from './loop';
 
-/** Why a vessel was lost, in words. */
-function describeLoss(event: DestroyedEvent, bodyName: string): string {
-  switch (event.cause) {
-    case 'vertical speed':
-      return `${event.vesselName} hit ${bodyName} at ${formatSpeed(event.descentSpeedMS)}.`;
-    case 'horizontal speed':
-      return `${event.vesselName} touched down on ${bodyName} sliding sideways at ${formatSpeed(event.horizontalSpeedMS)}.`;
-    case 'tilt':
-      return `${event.vesselName} touched down on ${bodyName} tilted ${Math.round((event.tiltRad * 180) / Math.PI)}° from upright.`;
-  }
-}
+/** A landing only gets a summary if the flight lasted at least this long. */
+const MIN_FLIGHT_FOR_SUMMARY_S = 10;
 
 /**
  * Starts the game in `root`: validates the data files, builds the sim,
@@ -60,23 +52,39 @@ export async function startGame(root: HTMLElement): Promise<void> {
   let pauseMenuOpen = false;
   let devMenu: DevMenu | null = null;
 
+  const bodyName = (bodyId: string): string => getBody(sim.bodies, bodyId).name;
+
+  /** The flight summary: how the flight ended, its figures, and what to do next. */
   const showFlightEnded = (event: DestroyedEvent): void => {
     pauseMenuOpen = false;
-    overlay.show('Flight ended', [describeLoss(event, getBody(sim.bodies, event.bodyId).name)], [
-      { label: 'Revert to launch', onClick: revert, primary: true },
-    ]);
+    overlay.show(
+      'Flight ended',
+      [describeLoss(event, bodyName(event.bodyId)), flightStatsTable(scene.flightStats())],
+      [{ label: 'Revert to launch', onClick: revert, primary: true }],
+    );
+  };
+  const showLanded = (event: LandedEvent): void => {
+    pauseMenuOpen = true;
+    overlay.show(
+      `Landed on ${bodyName(event.bodyId)}`,
+      [`Touchdown at ${formatSpeed(event.descentSpeedMS)}.`, flightStatsTable(scene.flightStats())],
+      [
+        { label: 'Continue', onClick: closeOverlay, primary: true },
+        { label: 'Revert to launch', onClick: revert },
+      ],
+    );
   };
 
-  const onEvents = (events: readonly SimEvent[]): void => {
+  const onEvents: EventListener = (events, activeVesselId) => {
     for (const event of events) {
-      if (event.type === 'liftoff') messages.show('Lift-off');
-      if (event.type === 'engineBurnout') messages.show('Engine out of propellant');
-      if (event.type === 'landed') {
-        messages.show(`Landed on ${getBody(sim.bodies, event.bodyId).name} at ${formatSpeed(event.descentSpeedMS)}`, 'good');
-      }
-      if (event.type === 'destroyed') {
-        messages.show(describeLoss(event, getBody(sim.bodies, event.bodyId).name), 'bad');
-        showFlightEnded(event);
+      const concernsActive = event.vesselId === activeVesselId;
+      const message = eventMessage(event, concernsActive, bodyName);
+      if (message) messages.show(message.text, message.tone);
+      if (!concernsActive) continue;
+      if (event.type === 'destroyed') showFlightEnded(event);
+      // A landing after a real flight gets a summary; settling back onto the pad does not.
+      if (event.type === 'landed' && (scene.flightStats().flightTimeS ?? 0) > MIN_FLIGHT_FOR_SUMMARY_S) {
+        showLanded(event);
       }
     }
   };

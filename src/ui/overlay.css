@@ -64,3 +64,22 @@
   white-space: nowrap;
   color: var(--accent);
 }
+
+.summary-stats {
+  border-collapse: collapse;
+  margin-bottom: 1.1rem;
+  width: 100%;
+}
+
+.summary-stats td {
+  padding: 0.25rem 0;
+}
+
+.summary-label {
+  color: var(--text-dim);
+  padding-right: 2rem;
+}
+
+.summary-value {
+  text-align: right;
+}

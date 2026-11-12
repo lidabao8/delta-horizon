@@ -10,15 +10,13 @@ import {
 } from '../format';
 import { AttitudeIndicator } from './attitudeIndicator';
 
-/** Above this altitude the attitude markers follow orbital velocity instead of surface velocity. */
-const ORBIT_REFERENCE_ABOVE_M = 30_000;
+const SAS_LABELS = { off: 'Off', hold: 'Hold', prograde: 'Prograde', retrograde: 'Retrograde' } as const;
 
 export interface HudState {
   /** Null when there is no vessel to report on. */
   readonly readouts: FlightReadouts | null;
   readonly gameTimeS: number;
   readonly dayLengthS: number;
-  readonly sasLabel: string;
   readonly warpLabel: string;
 }
 
@@ -109,14 +107,13 @@ export class FlightHud {
 
   update(state: HudState): void {
     this.date.set(formatGameDate(state.gameTimeS, state.dayLengthS));
-    this.sas.value.set(state.sasLabel);
     this.warp.value.set(state.warpLabel);
 
     const readouts = state.readouts;
     if (!readouts) {
       this.missionTime.set('No vessel');
       this.body.set('');
-      for (const cell of [this.altitude, this.vertical, this.horizontal, this.mass]) cell.value.set('—');
+      for (const cell of [this.altitude, this.vertical, this.horizontal, this.mass, this.sas]) cell.value.set('—');
       this.reference.set('');
       this.attitude.update(0, null);
       setGauge(this.throttle, 0, '—');
@@ -131,15 +128,10 @@ export class FlightHud {
     this.horizontal.value.set(formatSpeed(readouts.horizontalSpeedMS));
     this.mass.value.set(formatMass(readouts.massKg));
 
-    const orbital = readouts.altitudeM > ORBIT_REFERENCE_ABOVE_M;
-    this.attitude.update(
-      readouts.noseFromVerticalRad,
-      orbital ? readouts.orbitalProgradeFromVerticalRad : readouts.surfaceProgradeFromVerticalRad,
-    );
+    this.sas.value.set(SAS_LABELS[readouts.sasMode]);
+    this.attitude.update(readouts.noseFromVerticalRad, readouts.progradeFromVerticalRad);
     this.reference.set(
-      orbital
-        ? `Orbit  ${formatSpeed(readouts.orbitalSpeedMS)}`
-        : `Surface  ${formatSpeed(readouts.surfaceSpeedMS)}`,
+      `${readouts.velocityReference === 'orbit' ? 'Orbit' : 'Surface'}  ${formatSpeed(readouts.referenceSpeedMS)}`,
     );
 
     setGauge(this.throttle, readouts.throttle, formatPercent(readouts.throttle));

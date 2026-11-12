@@ -8,7 +8,8 @@ import { TWO_PI, angleDelta } from '../sim/math/angles';
 import { vlerp, type Vec2 } from '../sim/math/vec2';
 import { assemble } from '../sim/vessel/assemble';
 import { massProps } from '../sim/vessel/massProps';
-import { engineStatus } from '../sim/world/advanceVessel';
+import { fullParachuteAreaM2, parachuteOpenFraction } from '../sim/flight/parachute';
+import { engineStatus, referenceVelocity } from '../sim/world/advanceVessel';
 import type { Command } from '../sim/world/commands';
 import type { SimContext } from '../sim/world/context';
 import type { SimEvent } from '../sim/world/events';
@@ -16,11 +17,13 @@ import { vesselKinematics } from '../sim/world/kinematics';
 import { flightReadouts } from '../sim/world/readouts';
 import { activeVessel, findVessel, type WorldState } from '../sim/world/state';
 import { stepWorld } from '../sim/world/step';
+import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
 import type { Action } from './bindings';
 import { flightCommands } from './flightControls';
 
-export type DestroyedEvent = Extract<SimEvent, { type: 'destroyed' }>;
+/** A step's events, with the vessel that was being flown when they happened. */
+export type EventListener = (events: readonly SimEvent[], activeVesselId: string | null) => void;
 
 /** Where the camera looks once the vessel it was following is gone. */
 interface Wreck {
@@ -45,12 +48,16 @@ export class FlightScene {
   private zoom = DEFAULT_ZOOM;
   private readonly alignment = new VerticalAlignment();
   private bodyId: string;
+  private highestAltitudeM = 0;
+  private topSpeedMS = 0;
+  /** Flight time when the vessel was last seen, kept for the summary after it is destroyed. */
+  private lastFlightTimeS: number | null = null;
 
   constructor(
     private readonly sim: SimContext,
     world: WorldState,
     private readonly view: FlightView,
-    private readonly onEvents: (events: readonly SimEvent[]) => void,
+    private readonly onEvents: EventListener,
   ) {
     this.world = world;
     this.previous = world;
@@ -72,6 +79,23 @@ export class FlightScene {
     this.queued = [];
     this.bodyId = activeVessel(world)?.bodyId ?? this.sim.bodies.rootId;
     this.alignment.reset();
+    this.highestAltitudeM = 0;
+    this.topSpeedMS = 0;
+    this.lastFlightTimeS = null;
+    this.view.clearEffects();
+  }
+
+  /** Figures for the flight summary. */
+  flightStats(): FlightStats {
+    const vessel = activeVessel(this.world);
+    if (vessel) {
+      this.lastFlightTimeS = vessel.launchedAtS === null ? null : this.world.timeS - vessel.launchedAtS;
+    }
+    return {
+      flightTimeS: this.lastFlightTimeS,
+      highestAltitudeM: this.highestAltitudeM,
+      topSpeedMS: this.topSpeedMS,
+    };
   }
 
   /** Puts the world back to how it was at lift-off (or at the start, if it has not lifted off). */
@@ -100,7 +124,20 @@ export class FlightScene {
     this.previous = before;
     this.world = result.world;
 
+    const flown = activeVessel(this.world);
+    if (flown) {
+      const readouts = flightReadouts(flown, this.world.timeS, this.sim);
+      this.highestAltitudeM = Math.max(this.highestAltitudeM, readouts.altitudeM);
+      this.topSpeedMS = Math.max(this.topSpeedMS, readouts.surfaceSpeedMS);
+      this.lastFlightTimeS = readouts.missionTimeS;
+    }
+
     for (const event of result.events) {
+      if (event.type === 'destroyed') {
+        const lost = findVessel(before, event.vesselId);
+        const sizeM = lost ? assemble(lost.blueprint, this.sim.catalog).heightM : 4;
+        this.view.explode(event.longitudeRad, event.timeS, Math.max(3, sizeM * 0.6));
+      }
       if (event.vesselId !== before.activeVesselId) continue;
       if (event.type === 'liftoff' && !this.liftedOff) {
         // The moment just before lift-off is what "revert to launch" returns to.
@@ -111,7 +148,7 @@ export class FlightScene {
         this.wreck = { bodyId: event.bodyId, longitudeRad: event.longitudeRad };
       }
     }
-    if (result.events.length > 0) this.onEvents(result.events);
+    if (result.events.length > 0) this.onEvents(result.events, before.activeVesselId);
   }
 
   /** Draws the world as it is `alpha` of the way from the previous step to the current one. */
@@ -134,6 +171,8 @@ export class FlightScene {
           : now;
       const r = vlerp(before.r, now.r, alpha);
       const assembly = assemble(vessel.blueprint, this.sim.catalog);
+      const open = parachuteOpenFraction(vessel.parachute, timeS, this.sim.catalog.tuning.parachuteOpeningTimeS);
+      const air = referenceVelocity(body, now.r, now.v, 'surface');
       vessels.push({
         id: vessel.id,
         blueprint: vessel.blueprint,
@@ -144,6 +183,16 @@ export class FlightScene {
         pressureFraction: body.atmosphere
           ? airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa / body.atmosphere.seaLevelPressurePa
           : 0,
+        // Once it is standing on the ground the canopy has collapsed, so it is not drawn.
+        parachute:
+          open > 0 && vessel.motion.kind !== 'landed'
+            ? {
+                open,
+                dragAreaM2: fullParachuteAreaM2(assembly),
+                // It streams out behind the motion through the air; at rest it hangs straight up.
+                trailRad: Math.hypot(air.x, air.y) > 1 ? Math.atan2(-air.y, -air.x) : Math.atan2(now.r.y, now.r.x),
+              }
+            : null,
       });
       if (vessel.id === this.world.activeVesselId) focus = r;
     }
@@ -173,7 +222,6 @@ export class FlightScene {
       readouts: vessel ? flightReadouts(vessel, this.world.timeS, this.sim) : null,
       gameTimeS: this.world.timeS,
       dayLengthS: TWO_PI / Math.abs(root.rotationRateRadS),
-      sasLabel: 'Off',
       warpLabel: '1×',
     };
   }
