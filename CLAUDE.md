@@ -19,9 +19,15 @@ A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflig
 ## Commands
 
 <!-- Claude: fill these in once the project is scaffolded -->
-- `npm run dev`: start the dev server
-- `npm run build`: production build
-- `npm test`: run tests
+- `npm install`: install the packages (once, after cloning)
+- `npm run dev`: start the dev server at http://localhost:5173 (press Ctrl+C to stop it)
+- `npm test`: run all tests once
+- `npm run test:watch`: re-run tests as files change
+- `npm run typecheck`: type-check without building
+- `npm run build`: type-check, then make the production build in `dist/`
+- `npm run preview`: serve the production build locally
+
+`.claude/launch.json` has a `dev` entry, so a session can open the game in its browser pane.
 
 ## Design rules
 

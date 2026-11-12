@@ -1,0 +1,57 @@
+:root {
+  --bg: #05070d;
+  --text: #d7dde8;
+  --text-dim: #8a94a6;
+  --danger: #ff7a6b;
+
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: var(--bg);
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+}
+
+#game canvas {
+  display: block;
+}
+
+/* Shown when the game cannot start at all. Step 6 adds the full error screen. */
+.fatal-error {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 0.5rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.fatal-error h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--danger);
+}
+
+.fatal-error p {
+  margin: 0;
+  max-width: 40rem;
+  color: var(--text-dim);
+}
