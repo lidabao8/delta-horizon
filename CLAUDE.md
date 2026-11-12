@@ -11,6 +11,8 @@ A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflig
 - Vitest for tests
 - Zod for data schema validation
 - Plain DOM/CSS for the HUD and panels (no UI framework)
+- Web Audio API for sound, synthesized in code
+- No asset files: graphics are vector shapes drawn with PixiJS, and there are no image or audio files
 - No game engine and no physics library: the orbital and flight physics are our own code.
 - Target: desktop browser, keyboard and mouse. The reference machine is an M5 MacBook Air. No touch or mobile support.
 
@@ -30,7 +32,9 @@ A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflig
 
 - **Simulation and rendering are separate.** Physics/sim code never imports PixiJS or touches the DOM. The renderer reads sim state and draws it.
 - **Fixed physics timestep.** The sim advances in fixed 60 Hz steps, independent of frame rate. Rendering interpolates between steps.
-- **Data-driven content.** Parts, planets and (later) tech nodes are defined in JSON files under `data/`, validated against a schema on load. No hard-coded part stats in game logic.
+- **Data-driven content.** Parts, planets and (later) tech nodes are defined in JSON files under `data/`, validated against a schema on load. No hard-coded part stats in game logic. Gameplay constants (drag coefficient, touchdown limits, warp levels and so on) live in `data/tuning.json`.
+- **The sim emits events.** Each step returns a list of events (stage separated, landed, destroyed, entered a sphere of influence). Messages, audio and the tutorial react to these; the sim knows nothing about them.
+- **Input goes through a bindings table.** Keys map to named actions, and actions become sim commands, so every control can be rebound.
 - **Two orbit modes, cleanly switched.** *Physics mode:* RK4 at the fixed step, for the active vessel (and debris near it) at 1–4× warp. *Rails mode:* analytic Kepler propagation, for bodies always, for every other vessel, and for the active vessel during rails warp (only allowed with no thrust, above the atmosphere, not in ground contact).
 - **A rails orbit is a state vector at an epoch** (`r0`, `v0`, `t0`, parent body), propagated with universal variables so ellipses, hyperbolas and near-circular orbits share one code path. Classical elements (a, e, Ap, Pe) are derived for display only. Physics → rails stores the state bit-for-bit; rails → physics evaluates the orbit at the current time.
 - **Patched conics, for the whole game.** Each vessel orbits exactly one body at a time. Sphere-of-influence transitions recompute the orbit relative to the new body. There is no N-body mode.
@@ -46,7 +50,7 @@ A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflig
 ## Folder layout
 
 ```
-data/            bodies.json, parts.json
+data/            bodies.json, parts.json, tuning.json
 docs/            milestone plans
 src/sim/         pure TypeScript, no PixiJS or DOM
   math/          vec2, angles, root finding
@@ -58,9 +62,10 @@ src/sim/         pure TypeScript, no PixiJS or DOM
   world/         world state, fixed step, rails warp, commands
   save/          save and design formats, validation, migrations
 src/render/      PixiJS: floating-origin camera, flight, map and builder views
-src/ui/          DOM HUD, menus and panels
-src/app/         main loop, scenes, input → commands
-  storage/       IndexedDB, file export and import
+src/ui/          DOM HUD, menus, settings, tutorial and panels
+src/audio/       Web Audio sound effects and music
+src/app/         main loop, scenes, bindings, input → commands
+  storage/       IndexedDB, settings, file export and import
 ```
 
 Tests sit next to the code as `*.test.ts`.
@@ -99,6 +104,8 @@ Run `npm test` before declaring any physics change done.
 ## Workflow
 
 - **Plan before big changes.** For anything touching more than a few files, describe the plan first and wait for approval.
+- **The Milestone 1 plan is already approved.** Follow `docs/milestone-1.md` step by step without asking again. Tick each step in its status list when it is done. Ask only when you need to deviate from it.
+- **Explain setup plainly.** The user is not a command-line expert. Run setup commands yourself where you can, and give exact commands when they must run something.
 - **Consult the advisor** (if one is configured) before changing the physics core, orbit code, coordinate system or save format, and before declaring a milestone done.
 - **Commit after each working feature** with a clear message. Don't commit broken builds.
 - **Stay in scope.** Don't add features from later eras or later milestones. If something in DESIGN.md seems needed early, ask first.
@@ -107,17 +114,22 @@ Run `npm test` before declaring any physics change done.
 
 ## Current milestone
 
-**Milestone 1: First flight to Lumen.** The step-by-step plan is in `docs/milestone-1.md`.
+**Milestone 1: First flight to Lumen.** The full specification, physics reference, starting values and 18-step build order are in `docs/milestone-1.md`. That file also tracks which steps are done.
 
-Goal: build a rocket, reach orbit around Cradle, transfer to Lumen, and land.
+Goal: build a rocket, reach orbit around Cradle, transfer to Lumen, and land, inside a complete game shell.
 
-1. **Builder:** side-view grid, five parts (capsule, procedural tank, one engine, decoupler, parachute), stacking only, with undo and redo and a starter rocket.
-2. **Engineer's panel (togglable):** Δv and TWR per stage, for vacuum and sea level, plus total mass.
+1. **Builder:** side-view grid, five parts (capsule, procedural tank, one engine, decoupler, parachute), stacking only, with undo and redo, a starter rocket and a per-engine thrust limit.
+2. **Engineer's panel (togglable):** Δv and TWR per stage, for vacuum and sea level, plus burn time and total mass.
 3. **Flight:** thrust with pressure-dependent Isp, gravity, simple drag, staging, and basic SAS (hold, prograde, retrograde, following orbital or surface velocity).
 4. **Orbits:** Cradle and Lumen only, both rotating, patched conics, rails timewarp.
 5. **Map view:** maneuver nodes with prograde/retrograde and radial handles, the Lumen encounter patch, and a closest-approach marker.
-6. **Saving:** a design library (save, load, delete named rockets), autosave with continue on reopening, quicksave and quickload, revert to launch or builder, and export/import to files.
-7. **Game shell:** a simple main menu (continue, new game), a pause menu on Esc with a controls reference, the flight HUD, event messages and a flight summary.
+6. **Several flights at once:** vessels persist; you can switch between them, recover them or end them.
+7. **Space centre and tracking station:** the hub between flights.
+8. **Saving:** several named games, autosave with continue on reopening, quicksave and quickload, named manual saves, revert to launch or builder, a design library, and export/import to files.
+9. **Game shell:** main menu, pause menu on Esc, the flight HUD, event messages and a flight summary.
+10. **Settings:** key rebinding, UI scale, graphics quality, fullscreen, audio volumes and accessibility options.
+11. **Audio:** synthesized sound effects and generative background music.
+12. **Tutorial:** a guided first launch and one-time contextual hints.
 
 Details that the goal depends on:
 
@@ -125,14 +137,16 @@ Details that the goal depends on:
 - Staging order is generated from the stack. No drag-and-drop staging.
 - Landing is a touchdown check: speed and tilt within tolerance means landed, otherwise a crash. No legs, no tipping physics.
 - The parachute is for test hops on Cradle. Lumen has no atmosphere, so that landing is under engine power.
-- Dropped stages keep flying until they hit the ground. Vessels do not collide with each other.
-- One flight at a time. Starting a new launch ends the current flight, after a confirmation.
+- Dropped stages keep flying until they hit the ground. Vessels do not collide with each other and cannot dock.
+- Only the active vessel is controlled. You can leave a flight or switch vessels only when the active vessel is landed or coasting above any atmosphere.
+- An unattended vessel whose path reaches an atmosphere or a surface is destroyed at that moment.
+- The game has one engine type, so each engine has a thrust limit set in the builder. Without it a lander is uncontrollable in Lumen's gravity.
 - The flight HUD shows an attitude indicator with prograde, retrograde and maneuver markers, altitude, vertical and horizontal speed, apoapsis and periapsis with time to each, mission time, throttle, propellant, SAS mode and warp level.
 - Bodies are perfect circles. No terrain.
 - Bad data files and corrupt saves produce a readable error screen, not a blank page.
 - Test scenarios (JSON world states such as "in low Cradle orbit") are fixtures, and a dev-only menu can load them.
 
-Out of scope for Milestone 1: career, tech tree, heat, Mach effects, crew, resources, other planets, side attachment, symmetry, surface-mounted parts, docking, comms, the transfer window planner, the space centre and tracking station, several flights at once, several named save games, settings and key rebinding, audio, and the tutorial.
+Out of scope for Milestone 1: career (funds, science, reputation, contracts), the tech tree, game modes other than a plain sandbox, heat, Mach effects, crew, resources, other planets, side attachment, symmetry, surface-mounted parts, docking, comms, the transfer window planner, terrain, and Hardcore features.
 
 ## Design decisions (changes to DESIGN.md)
 
@@ -142,13 +156,14 @@ All agreed on 2026-11-11.
 
 - The game covers Eras 0–4 only. Eras 5–12 are not planned, which also removes industry, colonies, logistics routes and mega-scale structures from §8.
 - Still planned for after Milestone 1: career, the tech tree, heat, Mach effects, in-plane side attachment and symmetry, surface-mounted parts, docking, the transfer window planner, comms, ISRU and depots, and (Hardcore only) reliability.
-- Also after Milestone 1, from the game shell (DESIGN.md §14): the space centre, the tracking station and several flights at once, several named save games, settings and key rebinding, audio, the tutorial and accessibility options.
+- The whole game shell (DESIGN.md §14) is in Milestone 1: the space centre, the tracking station and several flights at once, several named save games, settings and key rebinding, audio, the tutorial and accessibility options.
 
 **Added**
 
 - Saving and loading (DESIGN.md §13): save games holding the whole world and career progress, autosave, quicksave and quickload, revert, a design library, export/import, and a versioned format with migrations. Saves live in browser storage on the player's computer.
 - The game shell (DESIGN.md §14): main menu, space centre, tracking station, pause menu, flight HUD, event messages, settings, audio, tutorial, pausing when the tab is hidden, and accessibility.
-- Builder undo and redo, and a starter rocket.
+- Builder undo and redo, a starter rocket, and a per-engine thrust limit.
+- The design library is shared by all save games.
 
 **Removed**
 
@@ -182,5 +197,7 @@ All agreed on 2026-11-11.
 
 - 2026-11-11: Architecture agreed: RK4 at 60 Hz, rails orbits stored as state vectors with universal-variable propagation, one shared event finder, single rigid body per vessel, deterministic serializable sim state, Zod schemas, DOM for UI, and the folder layout above.
 - 2026-11-11: Design decisions above agreed after the DESIGN.md review, and DESIGN.md rewritten to match. The Era 5–12 text is kept in its appendix as "not planned".
-- 2026-11-11: Saving moved into scope. Milestone 1 gets the design library, autosave, quicksave and export/import; several named save games wait for game modes.
-- 2026-11-11: Milestone 1 flies one vessel at a time (plus debris). Several flights at once arrive with the tracking station.
+- 2026-11-11: Saving moved into scope, then the whole game shell moved into Milestone 1 at the user's request: several flights, space centre, tracking station, named save games, settings, audio, tutorial and accessibility.
+- 2026-11-11: Cradle spins clockwise and Lumen orbits clockwise, so "east" is to the right on screen at launch.
+- 2026-11-11: Milestone 1 uses no asset files. Graphics are vector shapes and all audio is synthesized, so nothing needs to be sourced or licensed.
+- 2026-11-11: `docs/milestone-1.md` is the approved, self-contained build plan. Its part and body numbers are hand estimates to be tuned in its final step.

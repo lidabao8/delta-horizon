@@ -32,6 +32,7 @@ A 2D rocketry sandbox for desktop, played with keyboard and mouse. You build on 
 - Decouplers, separators, struts, docking ports and payload fairings that you can attach inside.
 - Cargo bays hide their contents from drag and heat.
 - Undo and redo for every builder action.
+- Each engine has a thrust limit you can set in the builder, so one engine can serve as both a booster and a gentle lander engine.
 - There are no wings, fins or grid fins. In a side view those surfaces would act out of the screen plane, so the game has no lift.
 
 ### Engineer's panel (togglable)
