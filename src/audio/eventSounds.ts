@@ -1,0 +1,92 @@
+import type { SimEvent } from '../sim/world/events';
+
+/** The one-shot sounds the game can play. */
+export type SoundId =
+  | 'ignition'
+  | 'stage'
+  | 'parachute'
+  | 'parachuteTorn'
+  | 'touchdown'
+  | 'explosion'
+  | 'distantExplosion'
+  | 'warning'
+  | 'denied'
+  | 'chime'
+  | 'click';
+
+/** A sound to play, with how strongly (0 to 1). */
+export interface SoundCue {
+  readonly id: SoundId;
+  readonly intensity: number;
+}
+
+/** Touchdowns slower than this are a vessel settling onto the ground, not a landing worth a sound. */
+const SILENT_TOUCHDOWN_MS = 0.5;
+/** A touchdown at this speed gets the full thud. */
+const HARD_TOUCHDOWN_MS = 12;
+
+const cue = (id: SoundId, intensity = 1): SoundCue => ({ id, intensity });
+
+function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundCue | null {
+  switch (event.type) {
+    case 'engineIgnited':
+      return active ? cue('ignition') : null;
+    case 'stageSeparated':
+      return active ? cue('stage') : null;
+    case 'parachuteDeployed':
+      return active ? cue('parachute') : null;
+    case 'parachuteDestroyed':
+      return active ? cue('parachuteTorn') : null;
+    case 'landed':
+      if (!active || event.descentSpeedMS < SILENT_TOUCHDOWN_MS) return null;
+      return cue('touchdown', Math.min(1, 0.3 + event.descentSpeedMS / HARD_TOUCHDOWN_MS));
+    case 'destroyed':
+      if (active) return cue('explosion');
+      // Debris is only heard when it can be seen go.
+      return inFlightView ? cue('distantExplosion', 0.5) : null;
+    case 'engineBurnout':
+      return active ? cue('warning', 0.6) : null;
+    case 'warpStopped':
+      return event.reason === 'maneuver' ? cue('chime') : cue('warning');
+    case 'warpRefused':
+      return cue('denied');
+    case 'lostUnattended':
+      return cue('warning', 0.6);
+    case 'soiChanged':
+    case 'nodeCompleted':
+    case 'firstLanding':
+      return active ? cue('chime') : null;
+    case 'liftoff':
+    case 'debrisRemoved':
+    case 'vesselSwitched':
+    case 'vesselRecovered':
+    case 'flightEnded':
+      return null;
+  }
+}
+
+/**
+ * The sounds for one step's events. Each sound plays at most once per step
+ * (at the strongest intensity asked for), so a burst of events such as a
+ * stage separating and the next engine lighting does not stack up.
+ * A torn parachute also sounds the warning.
+ */
+export function cuesForEvents(
+  events: readonly SimEvent[],
+  activeVesselId: string | null,
+  inFlightView: boolean,
+): SoundCue[] {
+  const strongest = new Map<SoundId, number>();
+  const add = (next: SoundCue): void => {
+    strongest.set(next.id, Math.max(strongest.get(next.id) ?? 0, next.intensity));
+  };
+  for (const event of events) {
+    const found = cueFor(event, event.vesselId === activeVesselId, inFlightView);
+    if (!found) continue;
+    add(found);
+    if (found.id === 'parachuteTorn') add(cue('warning'));
+  }
+  // A stage separating lights the next engine in the same step; the bang says enough.
+  if (strongest.has('stage')) strongest.delete('ignition');
+  return [...strongest].map(([id, intensity]) => ({ id, intensity }));
+}

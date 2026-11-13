@@ -2,6 +2,9 @@ import bodiesJson from '../../data/bodies.json';
 import partsJson from '../../data/parts.json';
 import starterRocketJson from '../../data/starter-rocket.json';
 import tuningJson from '../../data/tuning.json';
+import { AudioEngine } from '../audio/audioEngine';
+import { cuesForEvents } from '../audio/eventSounds';
+import type { MusicMood } from '../audio/music';
 import { BuilderView } from '../render/builderView/builderView';
 import { FlightView } from '../render/flightView/flightView';
 import { MapView } from '../render/mapView/mapView';
@@ -15,7 +18,7 @@ import { TWO_PI } from '../sim/math/angles';
 import { parseDesign } from '../sim/vessel/blueprint';
 import { createSimContext } from '../sim/world/context';
 import { canRecover, leaveBlocker, vesselOnPad } from '../sim/world/fleet';
-import { flightReadouts } from '../sim/world/readouts';
+import { flightReadouts, type FlightReadouts } from '../sim/world/readouts';
 import { spawnOnPad } from '../sim/world/spawn';
 import { activeVessel, emptyWorld, withoutVessel, type VesselState, type WorldState } from '../sim/world/state';
 import { isRailsWarp, warpFactor } from '../sim/world/warp';
@@ -56,6 +59,15 @@ const MIN_FLIGHT_FOR_SUMMARY_S = 10;
 /** Where the player is: the main menu, the hub, the builder, flying a vessel, or the tracking station. */
 type Mode = 'menu' | 'spaceCentre' | 'builder' | 'flight' | 'tracking';
 
+/** The music's mood in each place. */
+const MOODS_BY_MODE: Readonly<Record<Mode, MusicMood>> = {
+  menu: 'menu',
+  spaceCentre: 'menu',
+  builder: 'builder',
+  flight: 'flight',
+  tracking: 'flight',
+};
+
 const STAY_REASONS = {
   thrusting: 'You cannot leave a vessel while its engine is running.',
   atmosphere: 'You cannot leave a vessel while it is flying inside an atmosphere.',
@@ -91,6 +103,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const hud = new FlightHud();
   const messages = new Messages();
   const overlay = new Overlay();
+  const audio = new AudioEngine();
   root.append(ui);
 
   let mode: Mode = 'menu';
@@ -286,6 +299,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   };
 
   const onEvents: EventListener = (events, activeVesselId) => {
+    audio.play(cuesForEvents(events, activeVesselId, mode === 'flight' && !mapOpen));
     let landing: LandedEvent | null = null;
     for (const event of events) {
       const concernsActive = event.vesselId === activeVesselId;
@@ -315,6 +329,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     view.setOptions(settings.graphics, settings.reducedFlashing);
     mapView.setColorSafe(settings.colorSafe);
     input.setBindings(settings.bindings);
+    audio.setVolumes(settings.audio);
   };
   applySettings();
   /** Opens the settings screen; `back` says where Done returns to. */
@@ -322,9 +337,12 @@ export async function startGame(root: HTMLElement): Promise<void> {
     showSettings(overlay, {
       get: () => settings,
       set: (next) => {
+        // A click when a volume moves, so the slider can be judged by ear.
+        const volumeMoved = next.audio !== settings.audio;
         settings = next;
         saveSettings(settings);
         applySettings();
+        if (volumeMoved) audio.click();
       },
       toggleFullscreen: () => {
         if (document.fullscreenElement) void document.exitFullscreen();
@@ -361,6 +379,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     spaceCentre.element.hidden = next !== 'spaceCentre';
     trackingPanel.element.hidden = next !== 'tracking';
     builder.setActive(next === 'builder');
+    audio.setMood(MOODS_BY_MODE[next]);
     messages.clear();
     closeOverlay();
     // The tracking station is the map; a flight starts in the flight view.
@@ -588,7 +607,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   if (import.meta.env.DEV) {
     const { installDevTools } = await import('./devTools');
-    devMenu = installDevTools(scene, sim, rocket, () => {
+    devMenu = installDevTools(scene, sim, rocket, () => audio.debug(), () => {
       beforeLaunch = null;
       setMode('flight');
     });
@@ -600,9 +619,17 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   setMode('menu', false);
 
-  // Save when the page is hidden or closed, so reopening the game carries on from here.
+  // Save when the page is hidden or closed, so reopening the game carries on from here. Sound stops while hidden.
   document.addEventListener('visibilitychange', () => {
+    audio.setHidden(document.hidden);
     if (document.hidden) autosave();
+  });
+  // Browsers only allow sound to start from a user input.
+  const unlockAudio = (): void => audio.unlock();
+  window.addEventListener('pointerdown', unlockAudio, true);
+  window.addEventListener('keydown', unlockAudio, true);
+  ui.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('button')) audio.click();
   });
   window.addEventListener('pagehide', autosave);
 
@@ -659,6 +686,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
       pressedForStep = [];
     },
     frame(alpha, frameS) {
+      /** The flown vessel's readouts, which the engine and wind sounds follow. */
+      let flying: FlightReadouts | null = null;
       // Autosave at the interval set in the tuning file, counted in real time while playing.
       sinceAutosaveS += frameS;
       if (sinceAutosaveS >= sim.catalog.tuning.autosaveIntervalS && mode !== 'menu' && !overlay.open) autosave();
@@ -683,7 +712,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
           scene.frame(pauseMenuOpen ? 1 : alpha, width, height);
         }
         if (mode === 'flight') {
-          hud.update(scene.hudState());
+          const hudState = scene.hudState();
+          hud.update(hudState);
+          flying = hudState.readouts;
         } else {
           const tracked: TrackedVessel[] = scene.state.vessels
             .filter((vessel) => !vessel.isDebris)
@@ -696,6 +727,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
           trackingPanel.update(clockText(), tracked, scene.state.vessels.filter((vessel) => vessel.isDebris).length);
         }
       }
+      audio.update({ flight: flying, paused: pauseMenuOpen });
       devMenu?.recordFrame(frameS);
       pixi.render();
     },

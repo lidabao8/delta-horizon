@@ -31,7 +31,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 13. Several flights, space centre and tracking station
 - [x] 14. Game saves and main menu (export and import are covered by tests, not yet tried with real files in the browser)
 - [x] 15. Settings, key rebinding and accessibility (usability at 75% and 200% scale not yet looked at)
-- [ ] 16. Audio
+- [x] 16. Audio (every sound and the sliders checked by measuring the signal in the browser; not yet heard by a person)
 - [ ] 17. Tutorial and hints
 - [ ] 18. Balance and full playthrough
 

@@ -1,3 +1,4 @@
+import type { AudioDebug } from '../audio/audioEngine';
 import type { Blueprint } from '../sim/data/blueprintSchema';
 import type { Command } from '../sim/world/commands';
 import type { SimContext } from '../sim/world/context';
@@ -16,6 +17,8 @@ export interface DevHandle {
   /** The HUD readouts for the active vessel, or null. */
   readonly readouts: FlightReadouts | null;
   readonly scenarios: readonly string[];
+  /** What the sound engine is doing: context state, gains, targets, levels and recent one-shots. */
+  readonly audio: AudioDebug;
   /** Queues a sim command for the next step. */
   dispatch(command: Command): void;
   loadScenario(id: string): void;
@@ -34,6 +37,7 @@ export function installDevTools(
   scene: FlightScene,
   sim: SimContext,
   rocket: Blueprint,
+  audioDebug: () => AudioDebug,
   onWorldReplaced: () => void,
 ): DevMenu {
   const loadScenario = (id: string): void => {
@@ -51,6 +55,9 @@ export function installDevTools(
       return vessel ? flightReadouts(vessel, scene.state.timeS, sim) : null;
     },
     scenarios: SCENARIOS.map((scenario) => scenario.id),
+    get audio() {
+      return audioDebug();
+    },
     dispatch: (command) => scene.queue(command),
     loadScenario,
     advance: (steps, held = []) => {
