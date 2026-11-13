@@ -1,6 +1,7 @@
 import { bodyStateAt, getBody, type BodySystem } from '../bodies/system';
 import { findNextEvent, type ClosestApproach, type EventOptions, type OrbitEventKind } from './events';
 import { propagateKepler, type StateVector } from './kepler';
+import { applyNode, type ManeuverNode } from './maneuver';
 
 /** One stretch of a predicted trajectory: a conic around a single body. */
 export interface Patch {
@@ -11,7 +12,7 @@ export interface Patch {
   /** World time at which the patch ends, or Infinity if nothing is found to end it. */
   readonly endS: number;
   /** What ends it. 'none' means the orbit simply continues. */
-  readonly end: Exclude<OrbitEventKind, 'searchHorizon'> | 'none';
+  readonly end: Exclude<OrbitEventKind, 'searchHorizon'> | 'none' | 'maneuver';
   /** The nearest pass of a child body, when one was looked for and no encounter found. Its time is a world time. */
   readonly closest: (Omit<ClosestApproach, 'inS'> & { readonly atS: number }) | null;
 }
@@ -77,4 +78,41 @@ export function predictPatches(
     startS = endS;
   }
   return patches;
+}
+
+export interface NodePrediction {
+  /** The path as it is now, cut short at the node if the node lies on its first patch. */
+  readonly before: readonly Patch[];
+  /** The path after the node's burn. Empty when the node is not reached. */
+  readonly after: readonly Patch[];
+  /** The vessel's state at the node, just before the burn, or null when the node is not reached. */
+  readonly atNode: StateVector | null;
+}
+
+/**
+ * Predicts the path with a maneuver node on it. The node must fall on the
+ * first patch (before anything ends that patch); otherwise it is ignored and
+ * the plain prediction is returned.
+ */
+export function predictWithNode(
+  state: StateVector,
+  bodyId: string,
+  timeS: number,
+  node: Pick<ManeuverNode, 'timeS' | 'progradeMS' | 'radialMS'> | null,
+  system: BodySystem,
+  options: PatchOptions,
+): NodePrediction {
+  const plain = predictPatches(state, bodyId, timeS, system, options);
+  const first = plain[0];
+  if (!node || !first || node.timeS <= timeS || node.timeS >= first.endS) {
+    return { before: plain, after: [], atNode: null };
+  }
+  const body = getBody(system, bodyId);
+  const atNode = propagateKepler(state, body.mu, node.timeS - timeS);
+  const cut: Patch = { ...first, endS: node.timeS, end: 'maneuver', closest: null };
+  return {
+    before: [cut],
+    after: predictPatches(applyNode(node, atNode), bodyId, node.timeS, system, options),
+    atNode,
+  };
 }

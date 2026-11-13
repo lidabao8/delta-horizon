@@ -1,6 +1,7 @@
 import type { Blueprint } from '../data/blueprintSchema';
 import type { Vec2 } from '../math/vec2';
 import type { ParachuteState } from '../flight/parachute';
+import type { ManeuverNode } from '../orbit/maneuver';
 import type { SasMode, VelocityReference } from '../flight/sas';
 import type { PropellantState } from '../vessel/assemble';
 
@@ -47,6 +48,8 @@ export interface VesselState {
   /** The velocity that prograde, retrograde and the HUD's speed refer to. */
   readonly velocityReference: VelocityReference;
   readonly parachute: ParachuteState;
+  /** The planned burn, if there is one. */
+  readonly node: ManeuverNode | null;
 }
 
 /** The whole simulated world. Plain, serializable data and nothing else. */
@@ -60,6 +63,8 @@ export interface WorldState {
   readonly nextVesselNumber: number;
   /** Position in the list of warp levels (physics levels, then rails levels). 0 is normal speed. */
   readonly warpIndex: number;
+  /** Bodies a vessel has landed on, other than the one launched from. Each is announced once. */
+  readonly landedOn: readonly string[];
 }
 
 export const emptyWorld = (): WorldState => ({
@@ -68,6 +73,7 @@ export const emptyWorld = (): WorldState => ({
   activeVesselId: null,
   nextVesselNumber: 1,
   warpIndex: 0,
+  landedOn: [],
 });
 
 export const findVessel = (world: WorldState, id: string | null): VesselState | undefined =>

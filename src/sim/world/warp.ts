@@ -5,6 +5,7 @@ import { findNextEvent, type OrbitEvent } from '../orbit/events';
 import { applyCommand, type Command } from './commands';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
+import { nodeInfo } from './maneuverInfo';
 import { groundClearanceM, railsBlocker, railsStateAt, toPhysics, toRails } from './rails';
 import { changeBody, soiChangedEvent } from './soi';
 import { activeVessel, type VesselState, type WorldState } from './state';
@@ -128,6 +129,20 @@ function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResul
     if (atS <= endS) {
       endS = atS;
       first = { vessel, kind: event.kind, active, ...(event.childId ? { childId: event.childId } : {}) };
+    }
+  }
+
+  // Warp also stops a little before the active vessel's burn should start.
+  const flown = activeVessel(world);
+  const burn = flown ? nodeInfo(flown, world.timeS, sim) : null;
+  if (flown && burn) {
+    const stopAtS = world.timeS + (burn.startInS ?? burn.timeToNodeS) - tuning.warpStopBeforeBurnS;
+    if (stopAtS > world.timeS && stopAtS <= endS) {
+      const dropped = setWarp({ ...world, timeS: stopAtS }, 0, sim);
+      return {
+        world: dropped.world,
+        events: [...dropped.events, { type: 'warpStopped', timeS: stopAtS, vesselId: flown.id, reason: 'maneuver' }],
+      };
     }
   }
 

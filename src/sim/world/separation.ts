@@ -91,6 +91,7 @@ export function separateStage(
     sasHoldAngleRad: angleRad,
     velocityReference: vessel.velocityReference,
     parachute: STOWED,
+    node: null,
   };
 
   const events: SimEvent[] = [

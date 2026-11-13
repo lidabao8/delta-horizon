@@ -128,7 +128,7 @@ export class FlightScene {
   /** Advances the world by one fixed step, with the keys held and pressed during it. */
   step(held: ReadonlySet<Action>, pressed: readonly Action[]): void {
     const flown0 = activeVessel(this.world);
-    const controls = flown0 ? { ...flown0, warpIndex: this.world.warpIndex } : undefined;
+    const controls = flown0 ? { ...flown0, warpIndex: this.world.warpIndex, hasNode: flown0.node !== null } : undefined;
     const commands = [...this.queued, ...flightCommands(held, pressed, controls, FIXED_DT_S)];
     this.queued = [];
 
@@ -306,8 +306,8 @@ export class FlightScene {
         // True anomaly only grows along the path; step it forward past the start.
         while (toNu <= elements.trueAnomalyRad) toNu += TWO_PI;
         range = { fromNu: elements.trueAnomalyRad, toNu };
-        const names = { soiExit: `Leave ${body.name}`, soiEntry: 'Encounter', atmosphereEntry: 'Atmosphere', impact: 'Impact' };
-        if (patch.end !== 'none') {
+        const names = { soiExit: `Leave ${body.name}`, soiEntry: 'Encounter', atmosphereEntry: 'Atmosphere', impact: 'Impact', maneuver: '' };
+        if (patch.end !== 'none' && patch.end !== 'maneuver') {
           markers.push({
             kind: patch.end === 'atmosphereEntry' ? 'atmosphere' : patch.end === 'impact' ? 'impact' : 'soi',
             local: endState.r,

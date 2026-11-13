@@ -77,6 +77,10 @@ export function eventMessage(
             : `Left the sphere of influence of ${bodyName(event.fromBodyId)}`,
         tone: 'info',
       };
+    case 'nodeCompleted':
+      return concernsActive ? { text: 'Maneuver complete', tone: 'good' } : null;
+    case 'firstLanding':
+      return { text: `First landing on ${bodyName(event.bodyId)}!`, tone: 'good' };
     case 'warpRefused':
       return {
         text:
@@ -87,7 +91,12 @@ export function eventMessage(
       };
     case 'warpStopped':
       return {
-        text: event.reason === 'atmosphere' ? 'Timewarp stopped: entering the atmosphere' : 'Timewarp stopped: the ground is close',
+        text:
+          event.reason === 'atmosphere'
+            ? 'Timewarp stopped: entering the atmosphere'
+            : event.reason === 'impact'
+              ? 'Timewarp stopped: the ground is close'
+              : 'Timewarp stopped: time to burn',
         tone: 'info',
       };
   }

@@ -13,6 +13,8 @@ export interface ControlState {
   readonly velocityReference: VelocityReference;
   /** The world's current warp level, as a position in the list of levels. */
   readonly warpIndex: number;
+  /** Whether there is a maneuver node, which makes SAS maneuver mode available. */
+  readonly hasNode?: boolean;
 }
 
 /**
@@ -54,7 +56,7 @@ export function flightCommands(
   for (const action of pressed) {
     if (action === 'stage') commands.push({ type: 'stage' });
     if (action === 'cycleSas') {
-      sasMode = nextSasMode(sasMode);
+      sasMode = nextSasMode(sasMode, vessel.hasNode ?? false);
       commands.push({ type: 'setSasMode', mode: sasMode });
     }
     if (action === 'toggleVelocityReference') {

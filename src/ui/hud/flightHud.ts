@@ -11,7 +11,7 @@ import {
 } from '../format';
 import { AttitudeIndicator } from './attitudeIndicator';
 
-const SAS_LABELS = { off: 'Off', hold: 'Hold', prograde: 'Prograde', retrograde: 'Retrograde' } as const;
+const SAS_LABELS = { off: 'Off', hold: 'Hold', prograde: 'Prograde', retrograde: 'Retrograde', maneuver: 'Maneuver' } as const;
 
 export interface HudState {
   /** Null when there is no vessel to report on. */

@@ -11,11 +11,16 @@ import type { Vec2 } from '../math/vec2';
 import { assemble, type Assembly, type PropellantState, type StackPart } from '../vessel/assemble';
 import { dragProfile } from '../vessel/drag';
 import { fullMassFlowKgS, thrustAt } from '../vessel/engine';
+import { NODE_DONE_BELOW_MS } from '../orbit/maneuver';
 import { boundsAbout, massProps } from '../vessel/massProps';
 import { activeEngine, feedingTanks } from '../vessel/staging';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
+import { nodeInfo, nodeVector } from './maneuverInfo';
 import type { VesselState } from './state';
+
+/** Thrust within this long of the suggested start time begins the node's burn. */
+const NODE_BURN_WINDOW_S = 60;
 
 export interface VesselAdvance {
   /** The vessel after the step, or null if it was destroyed. */
@@ -75,6 +80,13 @@ export function vesselDragAreas(
     sideM2: sideDragCoefficient * profile.sideAreaM2,
     fixedM2: parachuteDragAreaM2(assembly, parachute, timeS, parachuteOpeningTimeS),
   };
+}
+
+/** The direction of the vessel's planned burn, or null without a node. */
+function burnDirection(vessel: VesselState, timeS: number, sim: SimContext): number | null {
+  if (!vessel.node || vessel.sasMode !== 'maneuver') return null;
+  const dv = nodeVector(vessel, vessel.node, timeS, sim);
+  return Math.hypot(dv.x, dv.y) > 0 ? Math.atan2(dv.y, dv.x) : null;
 }
 
 /** Every feeding tank drains by the same fraction. */
@@ -139,6 +151,7 @@ function advanceFlying(
       holdAngleRad: vessel.sasHoldAngleRad,
       velocity: referenceVelocity(body, r0, v0, vessel.velocityReference),
       angleRad: vessel.angleRad,
+      burnDirectionRad: burnDirection(vessel, timeS, sim),
     }),
   };
   const vars: FlightVars = {
@@ -220,6 +233,7 @@ function advanceFlying(
         sasHoldAngleRad: pose.angleRad,
         propellant,
         parachute,
+        node: null,
       },
       events,
     };
@@ -232,9 +246,35 @@ function advanceFlying(
   if (startAltitudeM < switchAltitudeM && endAltitudeM >= switchAltitudeM) velocityReference = 'orbit';
   if (startAltitudeM >= switchAltitudeM && endAltitudeM < switchAltitudeM) velocityReference = 'surface';
 
+  // A burn in progress eats into the maneuver node.
+  let node = vessel.node;
+  if (node && status.burning) {
+    if (!node.remaining) {
+      // From a minute before the suggested start, any thrust counts as the burn, and its direction is fixed.
+      const info = nodeInfo(vessel, timeS, sim);
+      if (info && (info.startInS ?? info.timeToNodeS) <= NODE_BURN_WINDOW_S) node = { ...node, remaining: info.deltaV };
+    }
+    if (node.remaining) {
+      const thrustN = thrustAt(status.engine!.def.engine!, airAt(body, startAltitudeM).pressurePa, status.output);
+      const burnedS = outcome.burnoutAfterS ?? dtS;
+      const gainMS = (thrustN / props.massKg) * burnedS;
+      const remaining = {
+        x: node.remaining.x - Math.cos(vessel.angleRad) * gainMS,
+        y: node.remaining.y - Math.sin(vessel.angleRad) * gainMS,
+      };
+      if (Math.hypot(remaining.x, remaining.y) < NODE_DONE_BELOW_MS) {
+        node = null;
+        events.push({ type: 'nodeCompleted', timeS: endTimeS, vesselId: vessel.id });
+      } else {
+        node = { ...node, remaining };
+      }
+    }
+  }
+
   return {
     vessel: {
       ...vessel,
+      node,
       motion: { kind: 'physics', r, v },
       angleRad: next.angleRad,
       angularRateRadS: next.angularRateRadS,

@@ -35,6 +35,8 @@ export function changeBody(vessel: VesselState, toBodyId: string, timeS: number,
   return {
     ...vessel,
     bodyId: toBodyId,
+    // A node belongs to the orbit it was placed on, around the old body.
+    node: null,
     motion:
       vessel.motion.kind === 'rails'
         ? { kind: 'rails', r0: newR, v0: newV, t0: timeS }

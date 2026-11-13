@@ -40,6 +40,14 @@ export type SimEvent =
       readonly fromBodyId: string;
       readonly toBodyId: string;
     }
+  | { readonly type: 'nodeCompleted'; readonly timeS: number; readonly vesselId: string }
+  | {
+      /** The first landing on a body other than the one launched from. */
+      readonly type: 'firstLanding';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly bodyId: string;
+    }
   | {
       readonly type: 'warpRefused';
       readonly timeS: number;
@@ -51,7 +59,7 @@ export type SimEvent =
       readonly type: 'warpStopped';
       readonly timeS: number;
       readonly vesselId: string;
-      readonly reason: 'atmosphere' | 'impact';
+      readonly reason: 'atmosphere' | 'impact' | 'maneuver';
     }
   | {
       readonly type: 'landed';

@@ -1,13 +1,16 @@
 import type { Vec2 } from '../math/vec2';
 import { NO_CONTROL, steeringControl, type AttitudeControl } from './attitude';
 
-export type SasMode = 'off' | 'hold' | 'prograde' | 'retrograde';
+export type SasMode = 'off' | 'hold' | 'prograde' | 'retrograde' | 'maneuver';
 
 /** The order the SAS key steps through. */
-export const SAS_MODES: readonly SasMode[] = ['off', 'hold', 'prograde', 'retrograde'];
+export const SAS_MODES: readonly SasMode[] = ['off', 'hold', 'prograde', 'retrograde', 'maneuver'];
 
-export const nextSasMode = (mode: SasMode): SasMode =>
-  SAS_MODES[(SAS_MODES.indexOf(mode) + 1) % SAS_MODES.length]!;
+/** The mode after `mode`. Maneuver mode is only offered while there is a maneuver node to point at. */
+export function nextSasMode(mode: SasMode, hasNode = false): SasMode {
+  const modes = hasNode ? SAS_MODES : SAS_MODES.filter((candidate) => candidate !== 'maneuver');
+  return modes[(modes.indexOf(mode) + 1) % modes.length] ?? 'off';
+}
 
 /** Which velocity prograde and retrograde follow: relative to the body's centre, or to its rotating surface. */
 export type VelocityReference = 'orbit' | 'surface';
@@ -23,12 +26,16 @@ export interface SasInputs {
   readonly velocity: Vec2;
   /** Where the nose points now. */
   readonly angleRad: number;
+  /** The direction of the maneuver node's burn, or null when there is no node. */
+  readonly burnDirectionRad?: number | null;
 }
 
 /** The direction SAS wants the nose to point, or null when SAS is off. */
 export function sasTarget(inputs: SasInputs): number | null {
   if (inputs.mode === 'off') return null;
   if (inputs.mode === 'hold') return inputs.holdAngleRad;
+  // With no node left to point at, maneuver mode just keeps its attitude.
+  if (inputs.mode === 'maneuver') return inputs.burnDirectionRad ?? inputs.angleRad;
   const speed = Math.hypot(inputs.velocity.x, inputs.velocity.y);
   if (speed < MIN_FOLLOW_SPEED_MS) return inputs.angleRad;
   const prograde = Math.atan2(inputs.velocity.y, inputs.velocity.x);

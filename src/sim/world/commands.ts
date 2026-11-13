@@ -26,6 +26,9 @@ export type Command =
   | { readonly type: 'stage' }
   | { readonly type: 'setSasMode'; readonly mode: SasMode }
   | { readonly type: 'setVelocityReference'; readonly reference: VelocityReference }
+  /** Places or changes the maneuver node. Any burn in progress starts again from the new plan. */
+  | { readonly type: 'setNode'; readonly timeS: number; readonly progradeMS: number; readonly radialMS: number }
+  | { readonly type: 'removeNode' }
   /** Chooses a warp level by its position in the list of levels (0 is normal speed). */
   | { readonly type: 'setWarp'; readonly index: number };
 
@@ -80,6 +83,16 @@ export function applyCommand(world: WorldState, command: Command, sim: SimContex
 
     case 'setVelocityReference':
       return updated(world, { ...vessel, velocityReference: command.reference });
+
+    case 'setNode':
+      if (vessel.motion.kind === 'landed' || command.timeS <= world.timeS) return unchanged(world);
+      return updated(world, {
+        ...vessel,
+        node: { timeS: command.timeS, progradeMS: command.progradeMS, radialMS: command.radialMS, remaining: null },
+      });
+
+    case 'removeNode':
+      return vessel.node ? updated(world, { ...vessel, node: null }) : unchanged(world);
 
     case 'stage':
       return stage(world, vessel, sim);

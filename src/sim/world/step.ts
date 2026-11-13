@@ -46,6 +46,14 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
   }
 
   const timeS = current.timeS + FIXED_DT_S;
+  // The first landing on each body away from home is announced once.
+  let landedOn = current.landedOn;
+  for (const event of [...events]) {
+    if (event.type !== 'landed' || event.bodyId === sim.bodies.rootId || landedOn.includes(event.bodyId)) continue;
+    if (vessels.find((vessel) => vessel.id === event.vesselId)?.isDebris !== false) continue;
+    landedOn = [...landedOn, event.bodyId];
+    events.push({ type: 'firstLanding', timeS: event.timeS, vesselId: event.vesselId, bodyId: event.bodyId });
+  }
   // A vessel that has crossed a sphere-of-influence boundary changes body.
   for (let index = 0; index < vessels.length; index += 1) {
     const vessel = vessels[index]!;
@@ -57,7 +65,7 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
   }
 
   return {
-    world: { ...current, vessels: manageRange(vessels, activeVesselId, timeS, sim, events), activeVesselId, timeS },
+    world: { ...current, vessels: manageRange(vessels, activeVesselId, timeS, sim, events), activeVesselId, timeS, landedOn },
     events,
   };
 }

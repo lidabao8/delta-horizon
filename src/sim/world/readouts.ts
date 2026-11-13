@@ -12,6 +12,7 @@ import { boundsAbout, massProps } from '../vessel/massProps';
 import { engineStatus } from './advanceVessel';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
+import { nodeInfo, type NodeInfo } from './maneuverInfo';
 import type { VesselState } from './state';
 
 /** Below this speed a velocity has no useful direction, so no marker is shown for it. */
@@ -66,6 +67,8 @@ export interface FlightReadouts {
   readonly periapsisAltitudeM: number | null;
   readonly timeToApoapsisS: number | null;
   readonly timeToPeriapsisS: number | null;
+  /** The planned burn, or null. Its direction is measured from local vertical like the other markers. */
+  readonly node: (NodeInfo & { readonly directionFromVerticalRad: number }) | null;
   /** Seconds since first lift-off, or null before it. */
   readonly missionTimeS: number | null;
   readonly airDensityKgM3: number;
@@ -94,6 +97,7 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
   const landed = vessel.motion.kind === 'landed';
   const elements = landed ? null : elementsFromState({ r, v }, body.mu);
   const closed = elements !== null && Number.isFinite(elements.apoapsisRadiusM);
+  const burn = landed ? null : nodeInfo(vessel, timeS, sim);
   const air = airAt(body, radiusM - body.radiusM);
 
   return {
@@ -134,6 +138,7 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     periapsisAltitudeM: elements ? elements.periapsisRadiusM - body.radiusM : null,
     timeToApoapsisS: elements ? timeToApoapsis(elements) : null,
     timeToPeriapsisS: elements ? timeToPeriapsis(elements) : null,
+    node: burn ? { ...burn, directionFromVerticalRad: angleDelta(verticalRad, Math.atan2(burn.deltaV.y, burn.deltaV.x)) } : null,
     missionTimeS: vessel.launchedAtS === null ? null : timeS - vessel.launchedAtS,
     airDensityKgM3: air.densityKgM3,
     dynamicPressurePa: 0.5 * air.densityKgM3 * surfaceSpeedMS * surfaceSpeedMS,

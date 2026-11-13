@@ -71,6 +71,8 @@ describe('sasTarget and attitudeControl', () => {
     expect(sasTarget(inputs)).toBe(1.2);
     expect(sasTarget({ ...inputs, mode: 'prograde' })).toBeCloseTo(Math.PI / 2, 12);
     expect(sasTarget({ ...inputs, mode: 'retrograde' })).toBeCloseTo((3 * Math.PI) / 2, 12);
+    expect(sasTarget({ ...inputs, mode: 'maneuver', burnDirectionRad: 2.2 })).toBe(2.2);
+    expect(sasTarget({ ...inputs, mode: 'maneuver', burnDirectionRad: null })).toBe(0.3);
   });
 
   it('holds its attitude when there is no velocity to follow', () => {
@@ -91,6 +93,10 @@ describe('sasTarget and attitudeControl', () => {
       'retrograde',
       'off',
     ]);
+    // Maneuver mode joins the cycle only while there is a node.
+    expect(nextSasMode('retrograde', true)).toBe('maneuver');
+    expect(nextSasMode('maneuver', true)).toBe('off');
+    expect(nextSasMode('maneuver', false)).toBe('off');
   });
 });
 

@@ -46,6 +46,7 @@ function addVessel(
         ? 'orbit'
         : 'surface',
     parachute: STOWED,
+    node: null,
   };
   return {
     world: {
