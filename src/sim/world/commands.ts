@@ -10,6 +10,7 @@ import { nextStageAction } from '../vessel/staging';
 import { availableTorqueNm, referenceVelocity } from './advanceVessel';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
+import { leaveFlight, removeVessel, switchVessel } from './fleet';
 import { vesselKinematics } from './kinematics';
 import { separateStage } from './separation';
 import { isRailsWarp, setWarp } from './warp';
@@ -29,6 +30,12 @@ export type Command =
   /** Places or changes the maneuver node. Any burn in progress starts again from the new plan. */
   | { readonly type: 'setNode'; readonly timeS: number; readonly progradeMS: number; readonly radialMS: number }
   | { readonly type: 'removeNode' }
+  /** Makes another vessel the one being flown. Refused while the current one cannot be left. */
+  | { readonly type: 'switchVessel'; readonly vesselId: string }
+  /** Stops flying any vessel, as when going back to the space centre. */
+  | { readonly type: 'leaveFlight' }
+  /** Removes a vessel: recovers it if it is landed at home, otherwise ends its flight. */
+  | { readonly type: 'removeVessel'; readonly vesselId: string }
   /** Chooses a warp level by its position in the list of levels (0 is normal speed). */
   | { readonly type: 'setWarp'; readonly index: number };
 
@@ -45,6 +52,17 @@ const updated = (world: WorldState, vessel: VesselState, events: readonly SimEve
 
 export function applyCommand(world: WorldState, command: Command, sim: SimContext): CommandResult {
   if (command.type === 'setWarp') return setWarp(world, command.index, sim);
+  if (command.type === 'switchVessel' || command.type === 'leaveFlight' || command.type === 'removeVessel') {
+    // These need every vessel in a definite place, so rails warp ends first.
+    const base = isRailsWarp(world, sim.catalog.tuning) ? setWarp(world, 0, sim) : { world, events: [] };
+    const result =
+      command.type === 'switchVessel'
+        ? switchVessel(base.world, command.vesselId, sim)
+        : command.type === 'leaveFlight'
+          ? leaveFlight(base.world, sim)
+          : removeVessel(base.world, command.vesselId, sim);
+    return { world: result.world, events: [...base.events, ...result.events] };
+  }
 
   // Lighting an engine or staging needs physics, so either one ends rails warp first.
   const needsPhysics = command.type === 'stage' || (command.type === 'setThrottle' && command.value > 0);

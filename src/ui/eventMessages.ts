@@ -77,6 +77,12 @@ export function eventMessage(
             : `Left the sphere of influence of ${bodyName(event.fromBodyId)}`,
         tone: 'info',
       };
+    case 'vesselSwitched':
+      return null;
+    case 'vesselRecovered':
+      return { text: `${event.vesselName} recovered`, tone: 'good' };
+    case 'flightEnded':
+      return { text: `${event.vesselName}: flight ended`, tone: 'info' };
     case 'nodeCompleted':
       return concernsActive ? { text: 'Maneuver complete', tone: 'good' } : null;
     case 'firstLanding':

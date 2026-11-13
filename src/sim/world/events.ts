@@ -40,6 +40,9 @@ export type SimEvent =
       readonly fromBodyId: string;
       readonly toBodyId: string;
     }
+  | { readonly type: 'vesselSwitched'; readonly timeS: number; readonly vesselId: string }
+  | { readonly type: 'vesselRecovered'; readonly timeS: number; readonly vesselId: string; readonly vesselName: string }
+  | { readonly type: 'flightEnded'; readonly timeS: number; readonly vesselId: string; readonly vesselName: string }
   | { readonly type: 'nodeCompleted'; readonly timeS: number; readonly vesselId: string }
   | {
       /** The first landing on a body other than the one launched from. */

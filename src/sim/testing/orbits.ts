@@ -1,5 +1,8 @@
 import { vlen, vlenSq, vcross } from '../math/vec2';
+import type { Body } from '../bodies/system';
+import { findNextEvent } from '../orbit/events';
 import type { StateVector } from '../orbit/kepler';
+import type { SimContext } from '../world/context';
 
 /** Test support: quantities a two-body orbit must conserve. */
 
@@ -41,4 +44,14 @@ export function transferState(
     r: { x: r1 * Math.cos(departure), y: r1 * Math.sin(departure) },
     v: { x: speed * Math.sin(departure), y: -speed * Math.cos(departure) },
   };
+}
+
+/** World time (from zero) at which a coast from `state` next meets an event, for checking warp against. */
+export function nextOrbitEventTime(state: StateVector, body: Body, sim: SimContext): number {
+  const search = findNextEvent(state, body, 0, sim.bodies, {
+    clearanceM: 0,
+    searchOrbits: sim.catalog.tuning.encounterSearchOrbits,
+  });
+  if (!search.event) throw new Error('no event on this orbit');
+  return search.event.inS;
 }

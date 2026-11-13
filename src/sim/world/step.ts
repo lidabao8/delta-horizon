@@ -86,7 +86,18 @@ function manageRange(
   events: SimEvent[],
 ): VesselState[] {
   const active = vessels.find((vessel) => vessel.id === activeVesselId);
-  if (!active) return vessels;
+  if (!active) {
+    // Nobody is flying: everything is on rails or landed, and a vessel whose orbit dips into air or ground is lost.
+    return vessels.filter((vessel) => {
+      if (vessel.motion.kind !== 'rails') return true;
+      const body = getBody(sim.bodies, vessel.bodyId);
+      const { r } = vesselKinematics(vessel, timeS, sim);
+      const altitudeM = Math.hypot(r.x, r.y) - body.radiusM;
+      if (!inAtmosphere(body, altitudeM) && altitudeM > 0) return true;
+      events.push(lostEvent(vessel, timeS, altitudeM > 0 ? 'atmosphere' : 'impact'));
+      return false;
+    });
+  }
   const activeR = vesselKinematics(active, timeS, sim).r;
   const rangeM = sim.catalog.tuning.physicsRangeM;
 
