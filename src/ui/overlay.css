@@ -83,3 +83,103 @@
 .summary-value {
   text-align: right;
 }
+
+.settings {
+  width: min(36rem, 84vw);
+  overflow-y: auto;
+  margin-bottom: 1rem;
+  padding-right: 0.5rem;
+}
+
+.settings-section {
+  margin-bottom: 1.2rem;
+}
+
+.settings-section .panel-title {
+  margin: 0 0 0.5rem;
+  font-weight: normal;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.35rem 0;
+}
+
+.settings-label {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-note {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.settings-slider {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.settings-slider input {
+  width: 11rem;
+  accent-color: var(--accent);
+}
+
+.settings-slider .readout-value {
+  width: 3.2rem;
+  text-align: right;
+}
+
+.settings-select {
+  font: inherit;
+  color: var(--text);
+  background: #172033;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  padding: 0.3rem 0.5rem;
+}
+
+.settings-row input[type='checkbox'] {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--accent);
+}
+
+.settings-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem 1.2rem;
+  margin-bottom: 0.6rem;
+}
+
+.settings-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+}
+
+.settings-key {
+  min-width: 5.5rem;
+  color: var(--accent);
+}
+
+.settings-key-waiting {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.settings-warning {
+  color: var(--warn);
+  font-size: 0.88rem;
+  margin-bottom: 0.6rem;
+}
+
+.settings-warning:empty {
+  display: none;
+}

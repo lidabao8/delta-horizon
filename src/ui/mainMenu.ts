@@ -7,6 +7,7 @@ export interface MainMenuActions {
   /** Continues the most recently played game from its latest save. */
   continueGame(): void;
   newGame(name: string): void;
+  openSettings(): void;
   listGames(): Promise<GameRecord[]>;
   listSaves(gameId: string): Promise<SaveSummary[]>;
   loadSave(game: GameRecord, saveId: string): Promise<void>;
@@ -89,6 +90,7 @@ export class MainMenu {
       note,
       big('New game', () => this.showNewGame()),
       big('Load game', () => void this.showGames()),
+      big('Settings', actions.openSettings),
       big('Import and export', () => this.showFiles()),
     );
     panel.append(column);

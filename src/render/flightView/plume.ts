@@ -12,6 +12,8 @@ export interface PlumeState {
   readonly timeS: number;
   /** Distance from the nozzle to the ground along the plume (m). Infinity when the ground is far away. */
   readonly clearanceM: number;
+  /** False holds the flame steady, for players who asked for less flashing. */
+  readonly flicker: boolean;
 }
 
 /**
@@ -22,8 +24,9 @@ export function drawPlume(g: Graphics, plume: PlumeState): void {
   g.clear();
   if (plume.output <= 0 || plume.nozzleWidthM <= 0) return;
 
-  const flicker =
-    1 + 0.05 * Math.sin(plume.timeS * 71) + 0.04 * Math.sin(plume.timeS * 113 + 1.3) + 0.03 * Math.sin(plume.timeS * 37 + 4);
+  const flicker = !plume.flicker
+    ? 1
+    : 1 + 0.05 * Math.sin(plume.timeS * 71) + 0.04 * Math.sin(plume.timeS * 113 + 1.3) + 0.03 * Math.sin(plume.timeS * 37 + 4);
   const w = plume.nozzleWidthM;
   const fullLengthM = w * (1.4 + 6.5 * Math.sqrt(plume.output)) * (1 + 0.5 * plume.vacuum) * flicker;
   // The flame stops at the ground and spreads out along it instead.

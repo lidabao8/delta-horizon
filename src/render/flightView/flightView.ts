@@ -98,6 +98,7 @@ export class FlightView {
   private readonly explosions = new ExplosionLayer();
   private readonly sprites = new Map<string, VesselSprite>();
   private readonly labelLayer = new Container();
+  private flicker = true;
   private readonly labels = new Map<string, Text>();
 
   constructor(private readonly catalog: Catalog) {
@@ -150,6 +151,13 @@ export class FlightView {
         upRad,
       };
     });
+  }
+
+  /** Applies the graphics settings: how many stars, and whether flames flicker and explosions flash. */
+  setOptions(quality: 'low' | 'medium' | 'high', reducedFlashing: boolean): void {
+    this.stars.setDensity(quality);
+    this.flicker = !reducedFlashing && quality !== 'low';
+    this.explosions.reducedFlashing = reducedFlashing;
   }
 
   /** Starts an explosion on the ground at a body-fixed longitude. */
@@ -213,6 +221,7 @@ export class FlightView {
         nozzleWidthM: sprite.nozzleWidthM,
         timeS: frame.timeS,
         clearanceM: nozzleClearanceM(vessel, frame.body.radiusM),
+        flicker: this.flicker,
       });
     }
 

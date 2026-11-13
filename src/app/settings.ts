@@ -1,0 +1,127 @@
+import { ACTIONS, DEFAULT_BINDINGS, describeBinding, type Action, type Bindings, type KeyBinding } from './bindings';
+
+export type GraphicsQuality = 'low' | 'medium' | 'high';
+
+/** The player's settings. Stored separately from saves, and shared by every game. */
+export interface Settings {
+  readonly version: 1;
+  readonly bindings: Bindings;
+  /** 0.75 to 2: scales every panel and all text. */
+  readonly uiScale: number;
+  readonly graphics: GraphicsQuality;
+  /** Volumes, 0 to 1. */
+  readonly audio: { readonly master: number; readonly effects: number; readonly music: number };
+  /** Use colours that stay distinct with the common forms of colour blindness. */
+  readonly colorSafe: boolean;
+  /** Tone down flicker and flashes. */
+  readonly reducedFlashing: boolean;
+  /** Offer the guided first launch on a new game. */
+  readonly tutorial: boolean;
+  /** Show one-time hints. */
+  readonly hints: boolean;
+  /** The hints already shown. */
+  readonly hintsSeen: readonly string[];
+}
+
+export const MIN_UI_SCALE = 0.75;
+export const MAX_UI_SCALE = 2;
+
+export const DEFAULT_SETTINGS: Settings = {
+  version: 1,
+  bindings: DEFAULT_BINDINGS,
+  uiScale: 1,
+  graphics: 'high',
+  audio: { master: 0.8, effects: 0.8, music: 0.5 },
+  colorSafe: false,
+  reducedFlashing: false,
+  tutorial: true,
+  hints: true,
+  hintsSeen: [],
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const numberIn = (value: unknown, min: number, max: number, fallback: number): number =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+
+const flag = (value: unknown, fallback: boolean): boolean => (typeof value === 'boolean' ? value : fallback);
+
+function parseBinding(raw: unknown): KeyBinding | null {
+  if (!isRecord(raw) || typeof raw['code'] !== 'string' || raw['code'] === '') return null;
+  return {
+    code: raw['code'],
+    ...(raw['shift'] === true ? { shift: true } : {}),
+    ...(raw['alt'] === true ? { alt: true } : {}),
+    ...(raw['meta'] === true ? { meta: true } : {}),
+  };
+}
+
+/**
+ * Reads stored bindings. An action that is missing (added in a newer version)
+ * or unreadable gets its default; an action the game no longer has is dropped.
+ */
+function parseBindings(raw: unknown): Bindings {
+  const stored = isRecord(raw) ? raw : {};
+  const bindings = {} as Record<Action, readonly KeyBinding[]>;
+  for (const action of ACTIONS) {
+    const list = stored[action];
+    bindings[action] = Array.isArray(list)
+      ? list.map(parseBinding).filter((binding): binding is KeyBinding => binding !== null)
+      : DEFAULT_BINDINGS[action];
+  }
+  return bindings;
+}
+
+/**
+ * Reads stored settings, whatever state they are in. Anything missing,
+ * of the wrong type, out of range or unknown falls back to its default, so
+ * settings written by an older or newer version never stop the game.
+ */
+export function parseSettings(raw: unknown): Settings {
+  if (!isRecord(raw)) return DEFAULT_SETTINGS;
+  const audio = isRecord(raw['audio']) ? raw['audio'] : {};
+  const graphics = raw['graphics'];
+  return {
+    version: 1,
+    bindings: parseBindings(raw['bindings']),
+    uiScale: numberIn(raw['uiScale'], MIN_UI_SCALE, MAX_UI_SCALE, DEFAULT_SETTINGS.uiScale),
+    graphics: graphics === 'low' || graphics === 'medium' || graphics === 'high' ? graphics : DEFAULT_SETTINGS.graphics,
+    audio: {
+      master: numberIn(audio['master'], 0, 1, DEFAULT_SETTINGS.audio.master),
+      effects: numberIn(audio['effects'], 0, 1, DEFAULT_SETTINGS.audio.effects),
+      music: numberIn(audio['music'], 0, 1, DEFAULT_SETTINGS.audio.music),
+    },
+    colorSafe: flag(raw['colorSafe'], DEFAULT_SETTINGS.colorSafe),
+    reducedFlashing: flag(raw['reducedFlashing'], DEFAULT_SETTINGS.reducedFlashing),
+    tutorial: flag(raw['tutorial'], DEFAULT_SETTINGS.tutorial),
+    hints: flag(raw['hints'], DEFAULT_SETTINGS.hints),
+    hintsSeen: Array.isArray(raw['hintsSeen'])
+      ? raw['hintsSeen'].filter((hint): hint is string => typeof hint === 'string')
+      : [],
+  };
+}
+
+/** Sets an action's binding to a single key, replacing whatever it had. */
+export const rebind = (settings: Settings, action: Action, binding: KeyBinding): Settings => ({
+  ...settings,
+  bindings: { ...settings.bindings, [action]: [binding] },
+});
+
+/** A key that more than one action is bound to. */
+export interface BindingConflict {
+  /** The key, as shown to the player: "Z", "Cmd+Z". */
+  readonly key: string;
+  readonly actions: readonly Action[];
+}
+
+/** Every key bound to two or more actions. A key with different modifiers counts as a different key. */
+export function bindingConflicts(bindings: Bindings): BindingConflict[] {
+  const byKey = new Map<string, Action[]>();
+  for (const action of ACTIONS) {
+    for (const key of new Set(bindings[action].map(describeBinding))) {
+      byKey.set(key, [...(byKey.get(key) ?? []), action]);
+    }
+  }
+  return [...byKey].filter(([, actions]) => actions.length > 1).map(([key, actions]) => ({ key, actions }));
+}

@@ -29,6 +29,9 @@ export class ExplosionLayer {
     this.explosions = [];
   }
 
+  /** With reduced flashing the fireball is dimmer and has no bright core. */
+  reducedFlashing = false;
+
   /** `surfacePoint` gives the position, relative to the camera focus, of the ground at a body-fixed longitude. */
   update(timeS: number, surfacePoint: (longitudeRad: number) => { position: Vec2; upRad: number }): void {
     this.explosions = this.explosions.filter((explosion) => {
@@ -47,8 +50,10 @@ export class ExplosionLayer {
       const fade = 1 - progress;
       const radiusM = explosion.sizeM * (0.5 + 1.5 * (1 - Math.exp(-4 * progress)));
       // A fireball that swells and fades, with a brighter core, then smoke.
-      g.circle(0, radiusM * 0.5, radiusM).fill({ color: PALETTE.plumeOuter, alpha: 0.75 * fade });
-      g.circle(0, radiusM * 0.45, radiusM * 0.6).fill({ color: PALETTE.plumeCore, alpha: 0.9 * fade * fade });
+      g.circle(0, radiusM * 0.5, radiusM).fill({ color: PALETTE.plumeOuter, alpha: (this.reducedFlashing ? 0.35 : 0.75) * fade });
+      if (!this.reducedFlashing) {
+        g.circle(0, radiusM * 0.45, radiusM * 0.6).fill({ color: PALETTE.plumeCore, alpha: 0.9 * fade * fade });
+      }
       g.circle(0, radiusM * (0.8 + progress), radiusM * (0.5 + 0.6 * progress)).fill({
         color: 0x30333a,
         alpha: 0.45 * fade,

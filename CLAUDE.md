@@ -57,7 +57,7 @@ A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflig
 
 ```
 data/            bodies.json, parts.json, tuning.json, starter-rocket.json
-docs/            milestone plans
+docs/            milestone plans, handoff notes for a new session
 src/sim/         pure TypeScript, no PixiJS or DOM
   math/          vec2, angles, root finding
   data/          Zod schemas, catalog loading
@@ -113,7 +113,7 @@ Run `npm test` before declaring any physics change done.
 - **Plan before big changes.** For anything touching more than a few files, describe the plan first and wait for approval.
 - **The Milestone 1 plan is already approved.** Follow `docs/milestone-1.md` step by step without asking again. Tick each step in its status list when it is done. Ask only when you need to deviate from it.
 - **Explain setup plainly.** The user is not a command-line expert. Run setup commands yourself where you can, and give exact commands when they must run something.
-- **Consult the advisor** (if one is configured) before changing the physics core, orbit code, coordinate system or save format, and before declaring a milestone done.
+- **Consult the advisor** before changing the physics core, orbit code, coordinate system or save format, and before declaring a milestone done. The advisor is the `advisor` subagent in `.claude/agents/advisor.md`, which runs on Fable: call it with the Agent tool, giving the question, the files involved and what you have tried. If it is not available in a session, say so and carry on.
 - **Commit after each working feature** with a clear message. Don't commit broken builds.
 - **Stay in scope.** Don't add features from later eras or later milestones. If something in DESIGN.md seems needed early, ask first.
 - **Keep this file current.** When we make a decision, add it to the decisions section in one line.
@@ -228,3 +228,5 @@ All agreed on 2026-11-11.
 - 2026-11-12: Leaving a flight puts every flying vessel on rails with nothing active. "Revert to builder" restores the world as it was before that launch.
 - 2026-11-12: The save format is at version 2, with a version 1 fixture and migration. A save holds the world and the two revert points. Storage tests run against `fake-indexeddb`.
 - 2026-11-12: The game opens at the main menu. Autosave runs on every change of place, every 180 s of play, and when the page is hidden or closed.
+- 2026-11-13: Settings live in localStorage, apart from saves, and are read tolerantly: anything missing, mistyped or unknown falls back to its default. A colour-vision-safe palette swaps the marker colours; markers always differ by shape as well.
+- 2026-11-13: An `advisor` subagent on Fable is defined in `.claude/agents/advisor.md`. `docs/handoff.md` records the state of the milestone and notes for steps 16 to 18.

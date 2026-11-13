@@ -7,11 +7,12 @@ This file is the full specification and build order for Milestone 1. It is writt
 ## How to pick this up
 
 1. Read `CLAUDE.md` (the rules) and this file (the plan). `DESIGN.md` is the long-term vision; do not build from it.
-2. Look at the status list below and at `git log`. Continue from the first unticked step.
-3. This plan is approved. Work through the steps in order without asking for approval again. Ask the user only when you need to deviate from the plan or a decision here turns out to be wrong.
-4. Finish each step completely: code, tests passing (`npm test`), `npm run build` passing, a look at the game in the browser for anything visible, then tick the step below and commit.
-5. If you change a decision, a formula or a value in this file, update this file in the same commit. Record new decisions in the `CLAUDE.md` decisions log.
-6. Every number in this file marked as a starting value is a hand estimate. Tests and playtesting decide the final values.
+2. Read `docs/handoff.md`: where things stand, how to check the game in the browser, and notes for the remaining steps.
+3. Look at the status list below and at `git log`. Continue from the first unticked step.
+4. This plan is approved. Work through the steps in order without asking for approval again. Ask the user only when you need to deviate from the plan or a decision here turns out to be wrong.
+5. Finish each step completely: code, tests passing (`npm test`), `npm run build` passing, a look at the game in the browser for anything visible, then tick the step below and commit.
+6. If you change a decision, a formula or a value in this file, update this file in the same commit. Record new decisions in the `CLAUDE.md` decisions log.
+7. Every number in this file marked as a starting value is a hand estimate. Tests and playtesting decide the final values.
 
 ## Status
 
@@ -29,7 +30,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 12. Maneuver nodes and the Lumen landing (built and tested; the hand-flown flight from pad to Lumen is still to do, in step 18)
 - [x] 13. Several flights, space centre and tracking station
 - [x] 14. Game saves and main menu (export and import are covered by tests, not yet tried with real files in the browser)
-- [ ] 15. Settings, key rebinding and accessibility
+- [x] 15. Settings, key rebinding and accessibility (usability at 75% and 200% scale not yet looked at)
 - [ ] 16. Audio
 - [ ] 17. Tutorial and hints
 - [ ] 18. Balance and full playthrough

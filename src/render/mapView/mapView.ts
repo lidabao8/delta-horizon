@@ -82,6 +82,12 @@ const HANDLE_DISTANCE_PX = 40;
 const NODE_COLOR = 0xf2c14e;
 const STYLE_COLORS = { current: 0x6fb3ff, later: 0x4f86c4, planned: 0xf2c14e } as const;
 
+/** Marker colours: the usual set, and one that stays distinct with the common forms of colour blindness. */
+const MARKER_COLORS = {
+  normal: { apoapsis: 0x9be36a, periapsis: 0xffb347, prograde: 0x9be36a, retrograde: 0xff9a6b },
+  safe: { apoapsis: 0xf0e442, periapsis: 0xcc79a7, prograde: 0xf0e442, retrograde: 0xd55e00 },
+} as const;
+
 export type MapFocus = { readonly kind: 'body' | 'vessel'; readonly id: string };
 
 /**
@@ -104,11 +110,17 @@ export class MapView {
   private pan: Vec2 = { x: 0, y: 0 };
   private centre: Vec2 = { x: 0, y: 0 };
   private size = { width: 1, height: 1 };
+  private colors: (typeof MARKER_COLORS)['normal' | 'safe'] = MARKER_COLORS.normal;
   /** Screen points along the orbit being flown, with their true anomalies, for clicking on it. */
   private pickable: { x: number; y: number; nu: number }[] = [];
 
   constructor() {
     this.container.addChild(this.lines, this.icons, this.labelLayer);
+  }
+
+  /** Switches between the usual marker colours and the colour-vision-safe ones. */
+  setColorSafe(safe: boolean): void {
+    this.colors = safe ? MARKER_COLORS.safe : MARKER_COLORS.normal;
   }
 
   setFocus(focus: MapFocus): void {
@@ -261,12 +273,12 @@ export class MapView {
 
     // Prograde: a ring with a dot. Retrograde: a ring with a cross. Radial: squares, filled for outward.
     const p = handles.prograde;
-    g.circle(p.x, p.y, 7).fill(0x0b0f17).stroke({ width: 2, color: 0x9be36a });
-    g.circle(p.x, p.y, 2).fill(0x9be36a);
+    g.circle(p.x, p.y, 7).fill(0x0b0f17).stroke({ width: 2, color: this.colors.prograde });
+    g.circle(p.x, p.y, 2).fill(this.colors.prograde);
     const r = handles.retrograde;
-    g.circle(r.x, r.y, 7).fill(0x0b0f17).stroke({ width: 2, color: 0xff9a6b });
+    g.circle(r.x, r.y, 7).fill(0x0b0f17).stroke({ width: 2, color: this.colors.retrograde });
     g.moveTo(r.x - 4, r.y - 4).lineTo(r.x + 4, r.y + 4).moveTo(r.x + 4, r.y - 4).lineTo(r.x - 4, r.y + 4);
-    g.stroke({ width: 2, color: 0xff9a6b });
+    g.stroke({ width: 2, color: this.colors.retrograde });
     const out = handles.radialOut;
     g.rect(out.x - 6, out.y - 6, 12, 12).fill(0x7fd0e8).stroke({ width: 1.5, color: 0x0b0f17 });
     const inward = handles.radialIn;
@@ -332,7 +344,7 @@ export class MapView {
     const d = up ? -1 : 1;
     this.icons
       .poly([at.x, at.y + 7 * d, at.x - 6, at.y - 5 * d, at.x + 6, at.y - 5 * d])
-      .fill(up ? 0x9be36a : 0xffb347)
+      .fill(up ? this.colors.apoapsis : this.colors.periapsis)
       .stroke({ width: 1, color: 0x0b0f17 });
     this.label(text, at.x + 10, at.y - 7, 0);
   }

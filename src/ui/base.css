@@ -9,6 +9,10 @@
   --good: #7fd6a0;
   --danger: #ff7a6b;
   --warn: #f2c14e;
+  /* Marker colours. The colour-safe palette below replaces these. */
+  --prograde: #9be36a;
+  --retrograde: #ff9a6b;
+  --maneuver: #6fb3ff;
 
   /* Everything in the UI is sized in rem, so this one value scales it all. */
   --ui-scale: 1;
@@ -23,6 +27,17 @@
   font-variant-numeric: tabular-nums;
   color: var(--text);
   background: var(--bg);
+}
+
+/* Colours that stay distinct with the common forms of colour blindness. */
+:root[data-palette='safe'] {
+  --accent: #56b4e9;
+  --good: #56b4e9;
+  --danger: #d55e00;
+  --warn: #f0e442;
+  --prograde: #f0e442;
+  --retrograde: #d55e00;
+  --maneuver: #56b4e9;
 }
 
 html,

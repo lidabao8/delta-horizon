@@ -31,13 +31,14 @@ import { MainMenu, savesList } from '../ui/mainMenu';
 import { Messages } from '../ui/messages';
 import { Overlay, type OverlayButton } from '../ui/overlay';
 import { controlsReference } from '../ui/pauseMenu';
+import { showSettings } from '../ui/settingsScreen';
 import { SpaceCentre } from '../ui/spaceCentre';
 import { TrackingPanel, type TrackedVessel } from '../ui/trackingPanel';
 import '../ui/hud.css';
 import '../ui/overlay.css';
 import '../ui/builder.css';
 import '../ui/shell.css';
-import { DEFAULT_BINDINGS, type Action } from './bindings';
+import type { Action } from './bindings';
 import { BuilderScene } from './builderScene';
 import { FlightScene, type EventListener } from './flightScene';
 import { KeyboardInput } from './input';
@@ -46,6 +47,7 @@ import { MapControls } from './mapControls';
 import { requestPersistentStorage } from './storage/db';
 import { downloadJson, pickJsonFile } from './storage/files';
 import { GameStore, type GameRecord, type SaveSlot } from './storage/gameStore';
+import { loadSettings, saveSettings } from './storage/settingsStore';
 import { DesignLibrary } from './storage/designLibrary';
 
 /** A landing only gets a summary if the flight lasted at least this long. */
@@ -239,12 +241,13 @@ export async function startGame(root: HTMLElement): Promise<void> {
               { label: 'Load game', onClick: () => showLoadDialog(main) },
             ]
           : []),
+        { label: 'Settings', onClick: () => openSettings(main) },
         { label: 'Controls', onClick: controls },
         { label: 'Main menu', onClick: quitToMenu },
       ]);
     };
     const controls = (): void => {
-      overlay.show('Controls', [controlsReference(DEFAULT_BINDINGS)], [{ label: 'Back', onClick: main, primary: true }]);
+      overlay.show('Controls', [controlsReference(settings.bindings)], [{ label: 'Back', onClick: main, primary: true }]);
     };
     main();
   };
@@ -299,7 +302,37 @@ export async function startGame(root: HTMLElement): Promise<void> {
   };
 
   const scene = new FlightScene(sim, emptyWorld(), view, onEvents);
-  const input = new KeyboardInput(DEFAULT_BINDINGS);
+
+  // ---- Settings --------------------------------------------------------------------------
+
+  let settings = loadSettings();
+  const input = new KeyboardInput(settings.bindings);
+  /** Puts the settings into effect everywhere they matter. */
+  const applySettings = (): void => {
+    document.documentElement.style.setProperty('--ui-scale', String(settings.uiScale));
+    if (settings.colorSafe) document.documentElement.dataset['palette'] = 'safe';
+    else delete document.documentElement.dataset['palette'];
+    view.setOptions(settings.graphics, settings.reducedFlashing);
+    mapView.setColorSafe(settings.colorSafe);
+    input.setBindings(settings.bindings);
+  };
+  applySettings();
+  /** Opens the settings screen; `back` says where Done returns to. */
+  const openSettings = (back: () => void): void => {
+    showSettings(overlay, {
+      get: () => settings,
+      set: (next) => {
+        settings = next;
+        saveSettings(settings);
+        applySettings();
+      },
+      toggleFullscreen: () => {
+        if (document.fullscreenElement) void document.exitFullscreen();
+        else void document.documentElement.requestFullscreen().catch(() => messages.show('This browser did not allow fullscreen.', 'bad'));
+      },
+      close: back,
+    });
+  };
 
   // ---- Moving between places -------------------------------------------------------------
 
@@ -474,6 +507,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       })().catch((error: unknown) => messages.show(errorText(error), 'bad'));
     },
     newGame: startNewGame,
+    openSettings: () => openSettings(() => overlay.hide()),
     listGames: () => store.listGames(),
     listSaves: (gameId) => store.listSaves(gameId),
     loadSave,
