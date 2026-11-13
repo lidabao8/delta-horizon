@@ -224,3 +224,5 @@ All agreed on 2026-11-11.
 - 2026-11-12: One event finder (`findNextEvent`) serves rails warp and map prediction: atmosphere entry, impact, SOI exit, SOI entry by sampled search, and the search horizon.
 - 2026-11-12: A vessel has at most one maneuver node. SAS gained a maneuver mode that points along the node's burn, because completing a burn needs it.
 - 2026-11-12: Key events with no physical key code fall back to the typed character, so virtual keyboards and automation can press punctuation keys.
+- 2026-11-12: The game opens in the space centre. Time stands still in the space centre and the builder, and runs in flight and in the tracking station.
+- 2026-11-12: Leaving a flight puts every flying vessel on rails with nothing active. "Revert to builder" restores the world as it was before that launch.

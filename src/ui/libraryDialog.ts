@@ -11,10 +11,10 @@ export interface LibraryActions {
 }
 
 /** Shows the design library: load, rename or delete a saved design. */
-export async function showLibrary(overlay: Overlay, actions: LibraryActions, notice = ''): Promise<void> {
+export async function showLibrary(overlay: Overlay, actions: LibraryActions, title = 'Designs', notice = ''): Promise<void> {
   const entries = await actions.list();
   const list = el('div', 'library-list');
-  const refresh = (message = ''): void => void showLibrary(overlay, actions, message);
+  const refresh = (message = ''): void => void showLibrary(overlay, actions, title, message);
   const guard = (work: () => Promise<void>) => (): void => {
     work().catch((error: unknown) => refresh(error instanceof Error ? error.message : String(error)));
   };
@@ -64,5 +64,5 @@ export async function showLibrary(overlay: Overlay, actions: LibraryActions, not
     list.append(row);
   }
 
-  overlay.show('Designs', [...(notice ? [notice] : []), list], [{ label: 'Close', onClick: actions.close, primary: true }]);
+  overlay.show(title, [...(notice ? [notice] : []), list], [{ label: 'Close', onClick: actions.close, primary: true }]);
 }

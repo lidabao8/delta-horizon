@@ -1,0 +1,87 @@
+import type { MapFrame, MapView, NodePart } from '../render/mapView/mapView';
+import type { FlightScene } from './flightScene';
+
+type MapGesture =
+  | { kind: 'pan'; x: number; y: number; moved: boolean }
+  | { kind: 'node' }
+  | { kind: 'handle'; part: Exclude<NodePart, 'node'>; startX: number; startY: number; x: number; y: number };
+
+/**
+ * Mouse control of the map: drag to pan, click a body or vessel to centre on
+ * it, click the orbit to place a maneuver node, drag the node along the
+ * orbit, and pull its handles to set the burn.
+ */
+export class MapControls {
+  /** The frame last drawn, which is what the mouse is pointing at. */
+  frame: MapFrame | null = null;
+  private gesture: MapGesture | null = null;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly mapView: MapView,
+    private readonly scene: FlightScene,
+    /** Whether the map is on screen, and whether maneuver nodes may be edited. */
+    private readonly state: () => { open: boolean; canEditNode: boolean },
+  ) {
+    canvas.addEventListener('pointerdown', (event) => this.onDown(event));
+    window.addEventListener('pointermove', (event) => this.onMove(event));
+    window.addEventListener('pointerup', (event) => this.onUp(event));
+  }
+
+  /** While a handle is held, the burn grows faster the farther the handle is pulled. Call once per frame. */
+  pullHandle(frameS: number): void {
+    const gesture = this.gesture;
+    const node = this.frame?.node;
+    if (gesture?.kind !== 'handle' || !node) return;
+    const direction = this.mapView.handleDirection(node, gesture.part);
+    const pulledPx = (gesture.x - gesture.startX) * direction.x + (gesture.y - gesture.startY) * direction.y;
+    const changeMS = 0.02 * pulledPx * Math.abs(pulledPx) * frameS;
+    if (gesture.part === 'prograde') this.scene.adjustNode(changeMS, 0);
+    if (gesture.part === 'retrograde') this.scene.adjustNode(-changeMS, 0);
+    if (gesture.part === 'radialOut') this.scene.adjustNode(0, changeMS);
+    if (gesture.part === 'radialIn') this.scene.adjustNode(0, -changeMS);
+  }
+
+  private onDown(event: PointerEvent): void {
+    const { open, canEditNode } = this.state();
+    if (!open || event.button !== 0) return;
+    const part =
+      canEditNode && this.frame?.node ? this.mapView.pickNode(this.frame.node, event.clientX, event.clientY) : null;
+    if (part === 'node') this.gesture = { kind: 'node' };
+    else if (part) {
+      this.gesture = { kind: 'handle', part, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY };
+    } else this.gesture = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false };
+  }
+
+  private onMove(event: PointerEvent): void {
+    const gesture = this.gesture;
+    if (!gesture) return;
+    if (gesture.kind === 'pan') {
+      const dx = event.clientX - gesture.x;
+      const dy = event.clientY - gesture.y;
+      if (!gesture.moved && Math.hypot(dx, dy) < 4) return;
+      this.mapView.panBy(dx, dy);
+      this.gesture = { kind: 'pan', x: event.clientX, y: event.clientY, moved: true };
+    } else if (gesture.kind === 'handle') {
+      gesture.x = event.clientX;
+      gesture.y = event.clientY;
+    } else {
+      const nu = this.mapView.pickOrbit(event.clientX, event.clientY);
+      if (nu !== null) this.scene.placeNodeAt(nu);
+    }
+  }
+
+  private onUp(event: PointerEvent): void {
+    const gesture = this.gesture;
+    this.gesture = null;
+    if (gesture?.kind !== 'pan' || gesture.moved || !this.frame) return;
+    const picked = this.mapView.pick(this.frame, event.clientX, event.clientY);
+    if (picked) {
+      this.mapView.setFocus(picked);
+      return;
+    }
+    if (!this.state().canEditNode) return;
+    const nu = this.mapView.pickOrbit(event.clientX, event.clientY);
+    if (nu !== null) this.scene.placeNodeAt(nu);
+  }
+}

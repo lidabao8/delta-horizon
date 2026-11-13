@@ -19,7 +19,8 @@ import { assemble } from '../sim/vessel/assemble';
 import { massProps } from '../sim/vessel/massProps';
 import { fullParachuteAreaM2, parachuteOpenFraction } from '../sim/flight/parachute';
 import { engineStatus, referenceVelocity } from '../sim/world/advanceVessel';
-import type { Command } from '../sim/world/commands';
+import { applyCommand, type Command } from '../sim/world/commands';
+import { vesselsInRange } from '../sim/world/fleet';
 import type { SimContext } from '../sim/world/context';
 import type { SimEvent } from '../sim/world/events';
 import { vesselKinematics } from '../sim/world/kinematics';
@@ -29,7 +30,7 @@ import { isRailsWarp, tickWorld, warpFactor } from '../sim/world/warp';
 import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
 import type { Action } from './bindings';
-import { flightCommands } from './flightControls';
+import { flightCommands, warpCommands } from './flightControls';
 
 /** A step's events, with the vessel that was being flown when they happened. */
 export type EventListener = (events: readonly SimEvent[], activeVesselId: string | null) => void;
@@ -123,6 +124,21 @@ export class FlightScene {
     this.revertPoint = world;
   }
 
+  /** Applies a command at once, without advancing time. For actions taken from menus. */
+  applyNow(command: Command): void {
+    const before = this.world;
+    const result = applyCommand(before, command, this.sim);
+    this.world = result.world;
+    this.previous = result.world;
+    if (result.events.length > 0) this.onEvents(result.events, before.activeVesselId);
+  }
+
+  /** Replaces the world but keeps the flight's revert point and statistics. */
+  replaceWorld(world: WorldState): void {
+    this.world = world;
+    this.previous = world;
+  }
+
   /** Adds a command to be applied on the next step. */
   queue(command: Command): void {
     this.queued.push(command);
@@ -136,7 +152,17 @@ export class FlightScene {
   step(held: ReadonlySet<Action>, pressed: readonly Action[]): void {
     const flown0 = activeVessel(this.world);
     const controls = flown0 ? { ...flown0, warpIndex: this.world.warpIndex, hasNode: flown0.node !== null } : undefined;
-    const commands = [...this.queued, ...flightCommands(held, pressed, controls, FIXED_DT_S)];
+    const keyed = controls
+      ? flightCommands(held, pressed, controls, FIXED_DT_S)
+      : warpCommands(pressed, this.world.warpIndex);
+    // [ and ] step through the other vessels close enough to switch to.
+    for (const action of pressed) {
+      if (action !== 'previousVessel' && action !== 'nextVessel') continue;
+      const others = vesselsInRange(this.world, this.sim);
+      const target = action === 'nextVessel' ? others[0] : others.at(-1);
+      if (target) keyed.push({ type: 'switchVessel', vesselId: target.id });
+    }
+    const commands = [...this.queued, ...keyed];
     this.queued = [];
 
     const before = this.world;
@@ -202,6 +228,7 @@ export class FlightScene {
         r,
         angleRad: before.angleRad + alpha * angleDelta(before.angleRad, now.angleRad),
         comM: massProps(assembly, vessel.propellant).comM,
+        label: vessel.id !== this.world.activeVesselId && !vessel.isDebris ? vessel.name : null,
         engineOutput: engineStatus(vessel, assembly).output,
         pressureFraction: body.atmosphere
           ? airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa / body.atmosphere.seaLevelPressurePa

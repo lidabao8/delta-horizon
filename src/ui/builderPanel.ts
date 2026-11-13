@@ -18,6 +18,8 @@ export interface BuilderPanelActions {
   openLibrary(): void;
   deleteSelected(): void;
   launch(): void;
+  /** Back to the space centre. */
+  back(): void;
 }
 
 export interface BuilderPanelState {
@@ -93,6 +95,7 @@ export class BuilderPanel {
       this.selection,
       this.issues,
       this.launch,
+      button('Back to space centre', actions.back, 'button builder-back'),
       el('div', 'builder-hint', 'Tab shows the engineer’s panel. Drag parts to reorder; Delete removes the selected part.'),
     );
   }

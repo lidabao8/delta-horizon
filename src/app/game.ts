@@ -4,50 +4,69 @@ import starterRocketJson from '../../data/starter-rocket.json';
 import tuningJson from '../../data/tuning.json';
 import { BuilderView } from '../render/builderView/builderView';
 import { FlightView } from '../render/flightView/flightView';
-import { MapView, type MapFrame, type NodePart } from '../render/mapView/mapView';
+import { MapView } from '../render/mapView/mapView';
 import { createPixiApp } from '../render/pixiApp';
 import { getBody } from '../sim/bodies/system';
+import type { Blueprint } from '../sim/data/blueprintSchema';
 import { loadCatalog } from '../sim/data/catalog';
+import { TWO_PI } from '../sim/math/angles';
 import { parseDesign } from '../sim/vessel/blueprint';
 import { createSimContext } from '../sim/world/context';
-import { findScenario } from '../sim/world/scenarios';
+import { canRecover, leaveBlocker, vesselOnPad } from '../sim/world/fleet';
+import { flightReadouts } from '../sim/world/readouts';
 import { spawnOnPad } from '../sim/world/spawn';
-import { activeVessel, emptyWorld } from '../sim/world/state';
-import type { Blueprint } from '../sim/data/blueprintSchema';
+import { activeVessel, emptyWorld, withoutVessel, type VesselState, type WorldState } from '../sim/world/state';
+import { isRailsWarp, warpFactor } from '../sim/world/warp';
 import { BuilderPanel } from '../ui/builderPanel';
-import { showLibrary } from '../ui/libraryDialog';
 import type { DevMenu } from '../ui/devMenu';
 import { el } from '../ui/dom';
 import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
 import { flightStatsTable } from '../ui/flightSummary';
-import { formatSpeed } from '../ui/format';
+import { formatDistance, formatGameDate, formatSpeed } from '../ui/format';
 import { FlightHud } from '../ui/hud/flightHud';
+import { showLibrary } from '../ui/libraryDialog';
 import { Messages } from '../ui/messages';
-import { Overlay } from '../ui/overlay';
-import { showPauseMenu } from '../ui/pauseMenu';
+import { Overlay, type OverlayButton } from '../ui/overlay';
+import { controlsReference } from '../ui/pauseMenu';
+import { SpaceCentre } from '../ui/spaceCentre';
+import { TrackingPanel, type TrackedVessel } from '../ui/trackingPanel';
 import '../ui/hud.css';
 import '../ui/overlay.css';
 import '../ui/builder.css';
+import '../ui/shell.css';
 import { DEFAULT_BINDINGS, type Action } from './bindings';
 import { BuilderScene } from './builderScene';
 import { FlightScene, type EventListener } from './flightScene';
 import { KeyboardInput } from './input';
 import { startLoop } from './loop';
+import { MapControls } from './mapControls';
 import { requestPersistentStorage } from './storage/db';
 import { DesignLibrary } from './storage/designLibrary';
 
 /** A landing only gets a summary if the flight lasted at least this long. */
 const MIN_FLIGHT_FOR_SUMMARY_S = 10;
 
+/** Where the player is: the hub, the builder, flying a vessel, or the tracking station. */
+type Mode = 'spaceCentre' | 'builder' | 'flight' | 'tracking';
+
+const STAY_REASONS = {
+  thrusting: 'You cannot leave a vessel while its engine is running.',
+  atmosphere: 'You cannot leave a vessel while it is flying inside an atmosphere.',
+  falling: 'You cannot leave a vessel while it is falling.',
+} as const;
+
 /**
  * Starts the game in `root`: validates the data files, builds the sim,
- * creates the view and the HUD, and runs the loop. Throws (a DataError for a
+ * creates the views and panels, and runs the loop. Throws (a DataError for a
  * bad data file) if it cannot start.
  */
 export async function startGame(root: HTMLElement): Promise<void> {
   const catalog = loadCatalog({ parts: partsJson, bodies: bodiesJson, tuning: tuningJson });
   const sim = createSimContext(catalog);
   const rocket = parseDesign(starterRocketJson, catalog, 'data/starter-rocket.json');
+  const homeId = sim.bodies.rootId;
+  const dayLengthS = TWO_PI / Math.abs(getBody(sim.bodies, homeId).rotationRateRadS);
+  const bodyName = (bodyId: string): string => getBody(sim.bodies, bodyId).name;
 
   const pixi = await createPixiApp(root);
   const view = new FlightView(catalog);
@@ -66,14 +85,62 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const overlay = new Overlay();
   root.append(ui);
 
-  let mode: 'builder' | 'flight' = 'builder';
+  let mode: Mode = 'spaceCentre';
   /** Whether the map is showing in place of the flight view. The sim runs either way. */
   let mapOpen = false;
-  let lastMapFrame: MapFrame | null = null;
   let pauseMenuOpen = false;
   let devMenu: DevMenu | null = null;
+  /** The world as it was before the current flight was put on the pad, for "revert to builder". */
+  let beforeLaunch: WorldState | null = null;
+  /** Set when a landing is the first on its body, so the summary can say so. */
+  let pendingFirstLanding: string | null = null;
 
-  const bodyName = (bodyId: string): string => getBody(sim.bodies, bodyId).name;
+  // ---- Overlays: summaries and the pause menu -------------------------------------------
+
+  const closeOverlay = (): void => {
+    pauseMenuOpen = false;
+    overlay.hide();
+    input.releaseAll();
+  };
+
+  /** Buttons for leaving the flight, or the reason it cannot be left yet. */
+  const leavingButtons = (): { note: string | null; buttons: OverlayButton[] } => {
+    const blocker = leaveBlocker(scene.state, sim);
+    if (blocker) {
+      return {
+        note: STAY_REASONS[blocker],
+        buttons: [{ label: 'Abandon flight', onClick: abandonFlight }],
+      };
+    }
+    return {
+      note: null,
+      buttons: [
+        { label: 'Space centre', onClick: () => leaveTo('spaceCentre') },
+        { label: 'Tracking station', onClick: () => leaveTo('tracking') },
+      ],
+    };
+  };
+  const revertButtons = (): OverlayButton[] => [
+    { label: 'Revert to launch', onClick: revertToLaunch },
+    ...(beforeLaunch ? [{ label: 'Revert to builder', onClick: revertToBuilder }] : []),
+  ];
+
+  const openPauseMenu = (): void => {
+    pauseMenuOpen = true;
+    const main = (): void => {
+      const leaving = leavingButtons();
+      overlay.show('Paused', leaving.note ? [leaving.note] : [], [
+        { label: 'Resume', onClick: closeOverlay, primary: true },
+        ...revertButtons(),
+        ...leaving.buttons,
+        { label: 'Controls', onClick: controls },
+      ]);
+    };
+    const controls = (): void => {
+      overlay.show('Controls', [controlsReference(DEFAULT_BINDINGS)], [{ label: 'Back', onClick: main, primary: true }]);
+    };
+    main();
+  };
 
   /** The flight summary: how the flight ended, its figures, and what to do next. */
   const showFlightEnded = (event: DestroyedEvent): void => {
@@ -82,15 +149,15 @@ export async function startGame(root: HTMLElement): Promise<void> {
       'Flight ended',
       [describeLoss(event, bodyName(event.bodyId)), flightStatsTable(scene.flightStats())],
       [
-        { label: 'Revert to launch', onClick: revert, primary: true },
-        { label: 'Revert to builder', onClick: revertToBuilder },
+        { label: 'Revert to launch', onClick: revertToLaunch, primary: true },
+        ...revertButtons().slice(1),
+        { label: 'Space centre', onClick: () => leaveTo('spaceCentre') },
       ],
     );
   };
-  /** Set when a landing is the first on its body, so the summary can say so. */
-  let pendingFirstLanding: string | null = null;
   const showLanded = (event: LandedEvent, first: boolean): void => {
     pauseMenuOpen = true;
+    const vessel = activeVessel(scene.state);
     overlay.show(
       first ? `First landing on ${bodyName(event.bodyId)}` : `Landed on ${bodyName(event.bodyId)}`,
       [
@@ -101,8 +168,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
       ],
       [
         { label: 'Continue', onClick: closeOverlay, primary: true },
-        { label: 'Revert to launch', onClick: revert },
-        { label: 'Revert to builder', onClick: revertToBuilder },
+        ...(vessel && canRecover(vessel, sim) ? [{ label: 'Recover vessel', onClick: () => recoverAndLeave(vessel.id) }] : []),
+        ...revertButtons(),
+        { label: 'Space centre', onClick: () => leaveTo('spaceCentre') },
       ],
     );
   };
@@ -113,117 +181,102 @@ export async function startGame(root: HTMLElement): Promise<void> {
       const concernsActive = event.vesselId === activeVesselId;
       const message = eventMessage(event, concernsActive, bodyName, (id, parentId) => getBody(sim.bodies, id).parentId === parentId);
       if (message) messages.show(message.text, message.tone);
-      if (!concernsActive) continue;
-      if (event.type === 'destroyed') showFlightEnded(event);
       if (event.type === 'firstLanding') pendingFirstLanding = event.bodyId;
+      if (!concernsActive || mode !== 'flight') continue;
+      if (event.type === 'destroyed') showFlightEnded(event);
       // A landing after a real flight gets a summary; settling back onto the pad does not.
-      if (event.type === 'landed' && (scene.flightStats().flightTimeS ?? 0) > MIN_FLIGHT_FOR_SUMMARY_S) {
-        landing = event;
-      }
+      if (event.type === 'landed' && (scene.flightStats().flightTimeS ?? 0) > MIN_FLIGHT_FOR_SUMMARY_S) landing = event;
     }
     if (landing) showLanded(landing, pendingFirstLanding === landing.bodyId);
     pendingFirstLanding = null;
   };
 
-  const scene = new FlightScene(sim, findScenario('pad').build(sim, rocket), view, onEvents);
-
-  const closeOverlay = (): void => {
-    pauseMenuOpen = false;
-    overlay.hide();
-    input.releaseAll();
-  };
-  const revert = (): void => {
-    scene.revertToLaunch();
-    messages.clear();
-    closeOverlay();
-  };
-  const openPauseMenu = (): void => {
-    pauseMenuOpen = true;
-    showPauseMenu(overlay, DEFAULT_BINDINGS, { resume: closeOverlay, revertToLaunch: revert, revertToBuilder });
-  };
-
+  const scene = new FlightScene(sim, emptyWorld(), view, onEvents);
   const input = new KeyboardInput(DEFAULT_BINDINGS);
-  pixi.canvas.addEventListener(
-    'wheel',
-    (event) => {
-      event.preventDefault();
-      if (mode !== 'flight') return;
-      if (mapOpen) mapView.zoomBy(event.deltaY);
-      else scene.zoomBy(event.deltaY);
-    },
-    { passive: false },
-  );
 
-  // Map: drag to pan, click a body or vessel to centre on it, click the orbit to place a
-  // maneuver node, drag the node along the orbit, and pull its handles to set the burn.
-  type MapGesture =
-    | { kind: 'pan'; x: number; y: number; moved: boolean }
-    | { kind: 'node' }
-    | { kind: 'handle'; part: Exclude<NodePart, 'node'>; startX: number; startY: number; x: number; y: number };
-  let mapGesture: MapGesture | null = null;
-  pixi.canvas.addEventListener('pointerdown', (event) => {
-    if (mode !== 'flight' || !mapOpen || event.button !== 0) return;
-    const part = lastMapFrame?.node ? mapView.pickNode(lastMapFrame.node, event.clientX, event.clientY) : null;
-    if (part === 'node') mapGesture = { kind: 'node' };
-    else if (part) mapGesture = { kind: 'handle', part, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY };
-    else mapGesture = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false };
-  });
-  window.addEventListener('pointermove', (event) => {
-    const gesture = mapGesture;
-    if (!gesture) return;
-    if (gesture.kind === 'pan') {
-      const dx = event.clientX - gesture.x;
-      const dy = event.clientY - gesture.y;
-      if (!gesture.moved && Math.hypot(dx, dy) < 4) return;
-      mapView.panBy(dx, dy);
-      mapGesture = { kind: 'pan', x: event.clientX, y: event.clientY, moved: true };
-    } else if (gesture.kind === 'handle') {
-      gesture.x = event.clientX;
-      gesture.y = event.clientY;
-    } else {
-      const nu = mapView.pickOrbit(event.clientX, event.clientY);
-      if (nu !== null) scene.placeNodeAt(nu);
-    }
-  });
-  window.addEventListener('pointerup', (event) => {
-    const gesture = mapGesture;
-    mapGesture = null;
-    if (gesture?.kind !== 'pan' || gesture.moved || !lastMapFrame) return;
-    const picked = mapView.pick(lastMapFrame, event.clientX, event.clientY);
-    if (picked) {
-      mapView.setFocus(picked);
-      return;
-    }
-    const nu = mapView.pickOrbit(event.clientX, event.clientY);
-    if (nu !== null) scene.placeNodeAt(nu);
-  });
-  /** While a handle is held, the burn grows faster the farther the handle is pulled. */
-  const pullNodeHandle = (frameS: number): void => {
-    const gesture = mapGesture;
-    const node = lastMapFrame?.node;
-    if (gesture?.kind !== 'handle' || !node) return;
-    const direction = mapView.handleDirection(node, gesture.part);
-    const pulledPx = (gesture.x - gesture.startX) * direction.x + (gesture.y - gesture.startY) * direction.y;
-    const changeMS = 0.02 * pulledPx * Math.abs(pulledPx) * frameS;
-    if (gesture.part === 'prograde') scene.adjustNode(changeMS, 0);
-    if (gesture.part === 'retrograde') scene.adjustNode(-changeMS, 0);
-    if (gesture.part === 'radialOut') scene.adjustNode(0, changeMS);
-    if (gesture.part === 'radialIn') scene.adjustNode(0, -changeMS);
-  };
+  // ---- Moving between places -------------------------------------------------------------
+
   const setMapOpen = (open: boolean): void => {
     mapOpen = open;
+    const flying = mode === 'flight' || mode === 'tracking';
     view.container.visible = mode === 'flight' && !open;
-    mapView.container.visible = mode === 'flight' && open;
+    mapView.container.visible = flying && open;
     if (open) {
       // Open on the body being flown around, framed to show the vessel's surroundings.
-      const vessel = activeVessel(scene.state);
-      const bodyId = vessel?.bodyId ?? sim.bodies.rootId;
+      const bodyId = activeVessel(scene.state)?.bodyId ?? homeId;
       mapView.setFocus({ kind: 'body', id: bodyId });
       mapView.frameRadius(getBody(sim.bodies, bodyId).radiusM * 2.2, pixi.screen.width, pixi.screen.height);
     }
   };
 
-  // The builder. Every change to the design is saved, so it survives a reload.
+  const setMode = (next: Mode): void => {
+    mode = next;
+    builderView.container.visible = next === 'builder';
+    hud.element.hidden = next !== 'flight';
+    builderPanel.element.hidden = next !== 'builder';
+    if (next !== 'builder') builderPanel.engineer.element.hidden = true;
+    spaceCentre.element.hidden = next !== 'spaceCentre';
+    trackingPanel.element.hidden = next !== 'tracking';
+    builder.setActive(next === 'builder');
+    messages.clear();
+    closeOverlay();
+    // The tracking station is the map; a flight starts in the flight view.
+    setMapOpen(next === 'tracking');
+  };
+
+  /** Stops flying and goes to the space centre or the tracking station. */
+  const leaveTo = (place: 'spaceCentre' | 'tracking'): void => {
+    scene.applyNow({ type: 'leaveFlight' });
+    beforeLaunch = null;
+    setMode(place);
+  };
+  const abandonFlight = (): void => {
+    const vessel = activeVessel(scene.state);
+    if (vessel) scene.applyNow({ type: 'removeVessel', vesselId: vessel.id });
+    leaveTo('spaceCentre');
+  };
+  const recoverAndLeave = (vesselId: string): void => {
+    scene.applyNow({ type: 'removeVessel', vesselId });
+    leaveTo('spaceCentre');
+  };
+  const revertToLaunch = (): void => {
+    scene.revertToLaunch();
+    messages.clear();
+    closeOverlay();
+  };
+  /** Back to the builder with the design as it was, and the world as it was before the launch. */
+  const revertToBuilder = (): void => {
+    if (beforeLaunch) scene.load(beforeLaunch);
+    beforeLaunch = null;
+    setMode('builder');
+  };
+
+  /** Puts a design on the pad and starts the flight, offering to recover a vessel already standing there. */
+  const launch = (design: Blueprint, from: Mode): void => {
+    const go = (world: WorldState): void => {
+      beforeLaunch = from === 'builder' ? world : null;
+      scene.load(spawnOnPad(world, design, homeId, sim).world);
+      setMode('flight');
+    };
+    const world = scene.state;
+    const onPad = vesselOnPad(world, homeId, sim);
+    if (!onPad) {
+      go(world);
+      return;
+    }
+    overlay.show(
+      'The launch pad is in use',
+      [`${onPad.name} is standing on the pad. Recover it to make room for ${design.name}?`],
+      [
+        { label: `Recover ${onPad.name} and launch`, onClick: () => go(withoutVessel(world, onPad.id)), primary: true },
+        { label: 'Cancel', onClick: closeOverlay },
+      ],
+    );
+  };
+
+  // ---- The builder ------------------------------------------------------------------------
+
+  // Every change to the design is saved, so it survives a reload.
   let saveTimer = 0;
   const saveWorkbenchSoon = (design: Blueprint): void => {
     window.clearTimeout(saveTimer);
@@ -231,17 +284,23 @@ export async function startGame(root: HTMLElement): Promise<void> {
       library.saveWorkbench(design).catch((error: unknown) => console.error(error));
     }, 400);
   };
-  const openLibrary = (): void => {
-    void showLibrary(overlay, {
-      list: () => library.list(),
-      load: async (id) => {
-        builder.open(await library.load(id));
-        closeOverlay();
+  /** The design library: `onLoad` says what loading a design does (open it in the builder, or launch it). */
+  const openLibrary = (onLoad: (design: Blueprint) => void, title?: string): void => {
+    void showLibrary(
+      overlay,
+      {
+        list: () => library.list(),
+        load: async (id) => {
+          const design = await library.load(id);
+          closeOverlay();
+          onLoad(design);
+        },
+        rename: (id, name) => library.rename(id, name),
+        remove: (id) => library.delete(id),
+        close: closeOverlay,
       },
-      rename: (id, name) => library.rename(id, name),
-      remove: (id) => library.delete(id),
-      close: closeOverlay,
-    });
+      title,
+    );
   };
   const builderPanel: BuilderPanel = new BuilderPanel(catalog.partList, {
     beginPaletteDrag: (partId, event) => builder.beginPaletteDrag(partId, event),
@@ -256,58 +315,116 @@ export async function startGame(root: HTMLElement): Promise<void> {
         .then(() => messages.show(`Saved "${builder.design.name}" to your designs`, 'good'))
         .catch((error: unknown) => messages.show(`Could not save: ${error instanceof Error ? error.message : String(error)}`, 'bad'));
     },
-    openLibrary,
+    openLibrary: () => openLibrary((design) => builder.open(design)),
     deleteSelected: () => builder.deleteSelected(),
-    launch: () => launch(),
+    launch: () => {
+      if (builder.issues.length === 0) launch(builder.design, 'builder');
+    },
+    back: () => setMode('spaceCentre'),
   });
   const builder = new BuilderScene(sim, openingDesign, builderView, builderPanel, pixi.canvas, saveWorkbenchSoon);
-  ui.append(hud.element, builderPanel.element, builderPanel.engineer.element, messages.element, overlay.element);
 
-  const setMode = (next: 'builder' | 'flight'): void => {
-    mode = next;
-    const building = next === 'builder';
-    builderView.container.visible = building;
-    setMapOpen(false);
-    hud.element.hidden = building;
-    builderPanel.element.hidden = !building;
-    if (!building) builderPanel.engineer.element.hidden = true;
-    builder.setActive(building);
-    messages.clear();
-    closeOverlay();
+  // ---- The space centre and the tracking station ----------------------------------------
+
+  const spaceCentre = new SpaceCentre({
+    openBuilder: () => setMode('builder'),
+    openLaunchpad: () => openLibrary((design) => launch(design, 'spaceCentre'), 'Choose a design to launch'),
+    openTrackingStation: () => setMode('tracking'),
+  });
+  const trackingPanel = new TrackingPanel({
+    fly: (id) => {
+      scene.applyNow({ type: 'switchVessel', vesselId: id });
+      if (scene.state.activeVesselId === id) {
+        beforeLaunch = null;
+        setMode('flight');
+      }
+    },
+    focus: (id) => mapView.setFocus({ kind: 'vessel', id }),
+    remove: (id) => scene.applyNow({ type: 'removeVessel', vesselId: id }),
+    back: () => setMode('spaceCentre'),
+  });
+
+  /** A few words on where a vessel is, for the tracking station's list. */
+  const describeVessel = (vessel: VesselState): string => {
+    const readouts = flightReadouts(vessel, scene.state.timeS, sim);
+    if (readouts.landed) return `Landed on ${readouts.bodyName}`;
+    if (readouts.apoapsisAltitudeM === null) return `Escaping ${readouts.bodyName}`;
+    if ((readouts.periapsisAltitudeM ?? 0) < 0) return `On a path into ${readouts.bodyName}`;
+    return `Orbiting ${readouts.bodyName}, ${formatDistance(readouts.periapsisAltitudeM ?? 0)} × ${formatDistance(readouts.apoapsisAltitudeM)}`;
   };
-  /** Moves the design in the builder to the launch pad and starts the flight. */
-  const launch = (): void => {
-    if (builder.issues.length > 0) return;
-    scene.load(spawnOnPad(emptyWorld(), builder.design, sim.bodies.rootId, sim).world);
-    setMode('flight');
+  const clockText = (): string => {
+    const tuning = sim.catalog.tuning;
+    const warp = `${warpFactor(scene.state, tuning).toLocaleString('en-US')}×${isRailsWarp(scene.state, tuning) ? ' rails' : ''}`;
+    return `${formatGameDate(scene.state.timeS, dayLengthS)}\nTimewarp ${warp}`;
   };
-  /** Back to the builder with the design as it was. */
-  const revertToBuilder = (): void => setMode('builder');
-  setMode('builder');
+
+  ui.append(
+    hud.element,
+    spaceCentre.element,
+    builderPanel.element,
+    builderPanel.engineer.element,
+    trackingPanel.element,
+    messages.element,
+    overlay.element,
+  );
+
+  // ---- Mouse and keys -----------------------------------------------------------------------
+
+  pixi.canvas.addEventListener(
+    'wheel',
+    (event) => {
+      event.preventDefault();
+      if (mode !== 'flight' && mode !== 'tracking') return;
+      if (mapOpen) mapView.zoomBy(event.deltaY);
+      else scene.zoomBy(event.deltaY);
+    },
+    { passive: false },
+  );
+  const mapControls = new MapControls(pixi.canvas, mapView, scene, () => ({
+    open: mapOpen && (mode === 'flight' || mode === 'tracking'),
+    canEditNode: mode === 'flight',
+  }));
 
   if (import.meta.env.DEV) {
     const { installDevTools } = await import('./devTools');
-    devMenu = installDevTools(scene, sim, rocket, () => setMode('flight'));
+    devMenu = installDevTools(scene, sim, rocket, () => {
+      beforeLaunch = null;
+      setMode('flight');
+    });
     ui.append(devMenu.element);
     window.addEventListener('keydown', (event) => {
       if (event.code === 'Backquote') devMenu?.toggle();
     });
   }
 
+  setMode('spaceCentre');
+
   /** Flight key presses waiting for the next step. */
   let pressedForStep: Action[] = [];
 
   startLoop({
     step() {
+      const pressed = input.takePressed();
+      if (mode === 'spaceCentre') {
+        if (pressed.includes('pause') && overlay.open) closeOverlay();
+        return;
+      }
       if (mode === 'builder') {
-        for (const action of input.takePressed()) {
+        for (const action of pressed) {
           if (action === 'pause' && overlay.open) closeOverlay();
           else if (!overlay.open) builder.handleAction(action);
         }
         return;
       }
+      if (mode === 'tracking') {
+        // Time runs here, and the warp keys work, but there is nothing to fly.
+        if (pressed.includes('pause') && overlay.open) closeOverlay();
+        scene.step(new Set(), overlay.open ? [] : pressed);
+        return;
+      }
+
       // Menu keys act at once; everything else waits for a step that runs.
-      for (const action of input.takePressed()) {
+      for (const action of pressed) {
         if (action === 'pause') {
           if (pauseMenuOpen) closeOverlay();
           else if (!overlay.open) openPauseMenu();
@@ -327,17 +444,36 @@ export async function startGame(root: HTMLElement): Promise<void> {
       pressedForStep = [];
     },
     frame(alpha, frameS) {
+      const width = pixi.screen.width;
+      const height = pixi.screen.height;
       if (mode === 'builder') {
-        builder.frame(pixi.screen.width, pixi.screen.height);
+        builder.frame(width, height);
+      } else if (mode === 'spaceCentre') {
+        spaceCentre.update(
+          formatGameDate(scene.state.timeS, dayLengthS),
+          scene.state.vessels.filter((vessel) => !vessel.isDebris).length,
+        );
       } else {
         if (mapOpen) {
-          pullNodeHandle(frameS);
-          lastMapFrame = scene.mapFrame(pixi.screen.width, pixi.screen.height);
-          mapView.update(lastMapFrame);
+          mapControls.pullHandle(frameS);
+          mapControls.frame = scene.mapFrame(width, height);
+          mapView.update(mapControls.frame);
         } else {
-          scene.frame(pauseMenuOpen ? 1 : alpha, pixi.screen.width, pixi.screen.height);
+          scene.frame(pauseMenuOpen ? 1 : alpha, width, height);
         }
-        hud.update(scene.hudState());
+        if (mode === 'flight') {
+          hud.update(scene.hudState());
+        } else {
+          const tracked: TrackedVessel[] = scene.state.vessels
+            .filter((vessel) => !vessel.isDebris)
+            .map((vessel) => ({
+              id: vessel.id,
+              name: vessel.name,
+              status: describeVessel(vessel),
+              canRecover: canRecover(vessel, sim),
+            }));
+          trackingPanel.update(clockText(), tracked, scene.state.vessels.filter((vessel) => vessel.isDebris).length);
+        }
       }
       devMenu?.recordFrame(frameS);
       pixi.render();

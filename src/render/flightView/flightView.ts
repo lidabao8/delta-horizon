@@ -1,11 +1,11 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Text } from 'pixi.js';
 import type { Body } from '../../sim/bodies/system';
 import type { BodyAppearance } from '../../sim/data/bodySchema';
 import type { Blueprint } from '../../sim/data/blueprintSchema';
 import type { Catalog } from '../../sim/data/catalog';
 import type { Vec2 } from '../../sim/math/vec2';
 import { assemble } from '../../sim/vessel/assemble';
-import { viewRadiusM, type Camera } from '../camera';
+import { viewRadiusM, worldToScreen, type Camera } from '../camera';
 import { hexToNumber } from '../palette';
 import type { ArcView } from './arc';
 import { GroundLayer } from './ground';
@@ -25,6 +25,8 @@ export interface FrameVessel {
   readonly angleRad: number;
   /** Height of the centre of mass above the base of the stack. */
   readonly comM: number;
+  /** A name to show beside it, for vessels other than the one being flown. */
+  readonly label: string | null;
   /** Engine output (throttle × thrust limit) while burning, otherwise 0. */
   readonly engineOutput: number;
   /** Air pressure around the vessel as a fraction of the body's sea-level pressure. */
@@ -95,10 +97,12 @@ export class FlightView {
   private readonly vesselLayer = new Container();
   private readonly explosions = new ExplosionLayer();
   private readonly sprites = new Map<string, VesselSprite>();
+  private readonly labelLayer = new Container();
+  private readonly labels = new Map<string, Text>();
 
   constructor(private readonly catalog: Catalog) {
     this.world.addChild(this.sky.mesh, this.ground.container, this.vesselLayer, this.explosions.container);
-    this.container.addChild(this.stars.container, this.world);
+    this.container.addChild(this.stars.container, this.world, this.labelLayer);
   }
 
   update(frame: FlightFrame): void {
@@ -216,6 +220,30 @@ export class FlightView {
       if (seen.has(id)) continue;
       sprite.container.destroy({ children: true });
       this.sprites.delete(id);
+    }
+
+    // Names of the other vessels, drawn in screen space so they stay level and the same size.
+    for (const vessel of frame.vessels) {
+      let label = this.labels.get(vessel.id);
+      if (!vessel.label) {
+        if (label) label.visible = false;
+        continue;
+      }
+      if (!label) {
+        label = new Text({ text: '', style: { fontFamily: 'system-ui, -apple-system, sans-serif', fontSize: 12, fill: 0xd7dde8 } });
+        label.anchor.set(0.5, 1);
+        this.labels.set(vessel.id, label);
+        this.labelLayer.addChild(label);
+      }
+      if (label.text !== vessel.label) label.text = vessel.label;
+      const at = worldToScreen(frame.camera, vessel.r);
+      label.position.set(Math.round(at.x), Math.round(at.y - 18));
+      label.visible = true;
+    }
+    for (const [id, label] of this.labels) {
+      if (seen.has(id)) continue;
+      label.destroy();
+      this.labels.delete(id);
     }
   }
 }

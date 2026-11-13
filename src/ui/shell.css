@@ -1,0 +1,100 @@
+.space-centre {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 120%, #14263f 0%, var(--bg) 60%);
+  pointer-events: auto;
+}
+
+.space-centre-panel {
+  width: min(46rem, 92vw);
+}
+
+.space-centre-title {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.space-centre-date {
+  margin-top: 0.4rem;
+  font-size: 1.1rem;
+  white-space: pre;
+}
+
+.space-centre-flights {
+  color: var(--text-dim);
+  margin-bottom: 1.6rem;
+}
+
+.space-centre-places {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.8rem;
+}
+
+.space-centre-place {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.2rem 1rem 1.4rem;
+  text-align: left;
+}
+
+.place-name {
+  font-size: 1.15rem;
+}
+
+.place-description {
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+
+.tracking-clock {
+  font-size: 1.05rem;
+  white-space: pre;
+}
+
+.tracking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.tracking-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+}
+
+.tracking-name {
+  font: inherit;
+  font-size: 1.02rem;
+  color: var(--text);
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tracking-name:hover {
+  color: var(--accent);
+}
+
+.tracking-status {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.builder-back {
+  margin-top: 0.3rem;
+}

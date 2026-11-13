@@ -27,7 +27,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 10. Rails and timewarp
 - [x] 11. Sphere of influence and trajectory patches
 - [x] 12. Maneuver nodes and the Lumen landing (built and tested; the hand-flown flight from pad to Lumen is still to do, in step 18)
-- [ ] 13. Several flights, space centre and tracking station
+- [x] 13. Several flights, space centre and tracking station
 - [ ] 14. Game saves and main menu
 - [ ] 15. Settings, key rebinding and accessibility
 - [ ] 16. Audio

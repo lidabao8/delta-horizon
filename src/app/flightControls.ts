@@ -17,6 +17,19 @@ export interface ControlState {
   readonly hasNode?: boolean;
 }
 
+/** The timewarp keys. These work whether or not a vessel is being flown. */
+export function warpCommands(pressed: readonly Action[], warpIndex: number): Command[] {
+  const commands: Command[] = [];
+  let index = warpIndex;
+  for (const action of pressed) {
+    if (action !== 'warpUp' && action !== 'warpDown' && action !== 'warpStop') continue;
+    // The sim clamps the level to the list and refuses rails warp when it is not allowed.
+    index = action === 'warpStop' ? 0 : Math.max(0, index + (action === 'warpUp' ? 1 : -1));
+    commands.push({ type: 'setWarp', index });
+  }
+  return commands;
+}
+
 /**
  * Turns the keys held and pressed during one fixed step into sim commands.
  * A command is only sent when it changes something, so an idle step sends none.
@@ -43,13 +56,7 @@ export function flightCommands(
   throttle = Math.min(1, Math.max(0, throttle));
   if (throttle !== vessel.throttle) commands.push({ type: 'setThrottle', value: throttle });
 
-  let warpIndex = vessel.warpIndex;
-  for (const action of pressed) {
-    if (action !== 'warpUp' && action !== 'warpDown' && action !== 'warpStop') continue;
-    // The sim clamps the level to the list and refuses rails warp when it is not allowed.
-    warpIndex = action === 'warpStop' ? 0 : Math.max(0, warpIndex + (action === 'warpUp' ? 1 : -1));
-    commands.push({ type: 'setWarp', index: warpIndex });
-  }
+  commands.push(...warpCommands(pressed, vessel.warpIndex));
 
   let sasMode = vessel.sasMode;
   let reference = vessel.velocityReference;
