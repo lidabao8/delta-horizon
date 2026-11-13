@@ -154,6 +154,22 @@
   stroke-width: 2;
 }
 
+.attitude-maneuver path {
+  fill: #6fb3ff;
+  stroke: #0b0f17;
+  stroke-width: 1;
+}
+
+.hud-node {
+  position: absolute;
+  left: 50%;
+  bottom: 13.2rem;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 1.6rem;
+  padding: 0.5rem 0.9rem;
+}
+
 .hud-reference {
   margin-top: 0.35rem;
   font-size: 0.85rem;

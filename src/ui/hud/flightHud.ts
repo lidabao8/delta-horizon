@@ -86,6 +86,11 @@ export class FlightHud {
   private readonly throttle = gauge('Throttle');
   private readonly propellant = gauge('Propellant');
   private readonly sas = readout('SAS');
+  private readonly nodePanel = el('div', 'hud-panel hud-node');
+  private readonly nodeDeltaV = readout('Node Δv');
+  private readonly nodeTime = readout('Node in');
+  private readonly nodeBurn = readout('Burn');
+  private readonly nodeStart = readout('Start burn in');
   private readonly warp = readout('Warp');
 
   constructor() {
@@ -118,7 +123,9 @@ export class FlightHud {
 
     const cluster = el('div', 'hud-cluster');
     cluster.append(left, centre, right);
-    this.element.append(clock, cluster);
+    this.nodePanel.append(this.nodeDeltaV.row, this.nodeTime.row, this.nodeBurn.row, this.nodeStart.row);
+    this.nodePanel.hidden = true;
+    this.element.append(clock, this.nodePanel, cluster);
   }
 
   update(state: HudState): void {
@@ -126,6 +133,16 @@ export class FlightHud {
     this.warp.value.set(state.warpLabel);
 
     const readouts = state.readouts;
+    this.nodePanel.hidden = !readouts?.node;
+    if (readouts?.node) {
+      const node = readouts.node;
+      this.nodeDeltaV.value.set(formatSpeed(node.deltaVMS));
+      this.nodeTime.value.set(node.timeToNodeS >= 0 ? formatClock(node.timeToNodeS) : `${formatClock(-node.timeToNodeS)} ago`);
+      this.nodeBurn.value.set(node.burnTimeS === null ? 'No engine' : formatClock(node.burnTimeS));
+      this.nodeStart.value.set(
+        node.startInS === null ? '—' : node.startInS > 0 ? formatClock(node.startInS) : 'Now',
+      );
+    }
     if (!readouts) {
       this.missionTime.set('No vessel');
       this.body.set('');
@@ -149,7 +166,11 @@ export class FlightHud {
     this.periapsis.value.set(apsisText(readouts.periapsisAltitudeM, readouts.timeToPeriapsisS));
 
     this.sas.value.set(SAS_LABELS[readouts.sasMode]);
-    this.attitude.update(readouts.noseFromVerticalRad, readouts.progradeFromVerticalRad);
+    this.attitude.update(
+      readouts.noseFromVerticalRad,
+      readouts.progradeFromVerticalRad,
+      readouts.node?.directionFromVerticalRad ?? null,
+    );
     this.reference.set(
       `${readouts.velocityReference === 'orbit' ? 'Orbit' : 'Surface'}  ${formatSpeed(readouts.referenceSpeedMS)}`,
     );

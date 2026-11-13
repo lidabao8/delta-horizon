@@ -4,7 +4,7 @@ import starterRocketJson from '../../data/starter-rocket.json';
 import tuningJson from '../../data/tuning.json';
 import { BuilderView } from '../render/builderView/builderView';
 import { FlightView } from '../render/flightView/flightView';
-import { MapView, type MapFrame } from '../render/mapView/mapView';
+import { MapView, type MapFrame, type NodePart } from '../render/mapView/mapView';
 import { createPixiApp } from '../render/pixiApp';
 import { getBody } from '../sim/bodies/system';
 import { loadCatalog } from '../sim/data/catalog';
@@ -87,11 +87,18 @@ export async function startGame(root: HTMLElement): Promise<void> {
       ],
     );
   };
-  const showLanded = (event: LandedEvent): void => {
+  /** Set when a landing is the first on its body, so the summary can say so. */
+  let pendingFirstLanding: string | null = null;
+  const showLanded = (event: LandedEvent, first: boolean): void => {
     pauseMenuOpen = true;
     overlay.show(
-      `Landed on ${bodyName(event.bodyId)}`,
-      [`Touchdown at ${formatSpeed(event.descentSpeedMS)}.`, flightStatsTable(scene.flightStats())],
+      first ? `First landing on ${bodyName(event.bodyId)}` : `Landed on ${bodyName(event.bodyId)}`,
+      [
+        first
+          ? `You have landed on ${bodyName(event.bodyId)}. Touchdown at ${formatSpeed(event.descentSpeedMS)}.`
+          : `Touchdown at ${formatSpeed(event.descentSpeedMS)}.`,
+        flightStatsTable(scene.flightStats()),
+      ],
       [
         { label: 'Continue', onClick: closeOverlay, primary: true },
         { label: 'Revert to launch', onClick: revert },
@@ -101,17 +108,21 @@ export async function startGame(root: HTMLElement): Promise<void> {
   };
 
   const onEvents: EventListener = (events, activeVesselId) => {
+    let landing: LandedEvent | null = null;
     for (const event of events) {
       const concernsActive = event.vesselId === activeVesselId;
       const message = eventMessage(event, concernsActive, bodyName, (id, parentId) => getBody(sim.bodies, id).parentId === parentId);
       if (message) messages.show(message.text, message.tone);
       if (!concernsActive) continue;
       if (event.type === 'destroyed') showFlightEnded(event);
+      if (event.type === 'firstLanding') pendingFirstLanding = event.bodyId;
       // A landing after a real flight gets a summary; settling back onto the pad does not.
       if (event.type === 'landed' && (scene.flightStats().flightTimeS ?? 0) > MIN_FLIGHT_FOR_SUMMARY_S) {
-        showLanded(event);
+        landing = event;
       }
     }
+    if (landing) showLanded(landing, pendingFirstLanding === landing.bodyId);
+    pendingFirstLanding = null;
   };
 
   const scene = new FlightScene(sim, findScenario('pad').build(sim, rocket), view, onEvents);
@@ -143,26 +154,62 @@ export async function startGame(root: HTMLElement): Promise<void> {
     { passive: false },
   );
 
-  // Map: drag to pan, click a body or vessel to centre on it.
-  let mapDrag: { x: number; y: number; moved: boolean } | null = null;
+  // Map: drag to pan, click a body or vessel to centre on it, click the orbit to place a
+  // maneuver node, drag the node along the orbit, and pull its handles to set the burn.
+  type MapGesture =
+    | { kind: 'pan'; x: number; y: number; moved: boolean }
+    | { kind: 'node' }
+    | { kind: 'handle'; part: Exclude<NodePart, 'node'>; startX: number; startY: number; x: number; y: number };
+  let mapGesture: MapGesture | null = null;
   pixi.canvas.addEventListener('pointerdown', (event) => {
-    if (mode === 'flight' && mapOpen && event.button === 0) mapDrag = { x: event.clientX, y: event.clientY, moved: false };
+    if (mode !== 'flight' || !mapOpen || event.button !== 0) return;
+    const part = lastMapFrame?.node ? mapView.pickNode(lastMapFrame.node, event.clientX, event.clientY) : null;
+    if (part === 'node') mapGesture = { kind: 'node' };
+    else if (part) mapGesture = { kind: 'handle', part, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY };
+    else mapGesture = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false };
   });
   window.addEventListener('pointermove', (event) => {
-    if (!mapDrag) return;
-    const dx = event.clientX - mapDrag.x;
-    const dy = event.clientY - mapDrag.y;
-    if (!mapDrag.moved && Math.hypot(dx, dy) < 4) return;
-    mapView.panBy(dx, dy);
-    mapDrag = { x: event.clientX, y: event.clientY, moved: true };
+    const gesture = mapGesture;
+    if (!gesture) return;
+    if (gesture.kind === 'pan') {
+      const dx = event.clientX - gesture.x;
+      const dy = event.clientY - gesture.y;
+      if (!gesture.moved && Math.hypot(dx, dy) < 4) return;
+      mapView.panBy(dx, dy);
+      mapGesture = { kind: 'pan', x: event.clientX, y: event.clientY, moved: true };
+    } else if (gesture.kind === 'handle') {
+      gesture.x = event.clientX;
+      gesture.y = event.clientY;
+    } else {
+      const nu = mapView.pickOrbit(event.clientX, event.clientY);
+      if (nu !== null) scene.placeNodeAt(nu);
+    }
   });
   window.addEventListener('pointerup', (event) => {
-    if (mapDrag && !mapDrag.moved && lastMapFrame) {
-      const picked = mapView.pick(lastMapFrame, event.clientX, event.clientY);
-      if (picked) mapView.setFocus(picked);
+    const gesture = mapGesture;
+    mapGesture = null;
+    if (gesture?.kind !== 'pan' || gesture.moved || !lastMapFrame) return;
+    const picked = mapView.pick(lastMapFrame, event.clientX, event.clientY);
+    if (picked) {
+      mapView.setFocus(picked);
+      return;
     }
-    mapDrag = null;
+    const nu = mapView.pickOrbit(event.clientX, event.clientY);
+    if (nu !== null) scene.placeNodeAt(nu);
   });
+  /** While a handle is held, the burn grows faster the farther the handle is pulled. */
+  const pullNodeHandle = (frameS: number): void => {
+    const gesture = mapGesture;
+    const node = lastMapFrame?.node;
+    if (gesture?.kind !== 'handle' || !node) return;
+    const direction = mapView.handleDirection(node, gesture.part);
+    const pulledPx = (gesture.x - gesture.startX) * direction.x + (gesture.y - gesture.startY) * direction.y;
+    const changeMS = 0.02 * pulledPx * Math.abs(pulledPx) * frameS;
+    if (gesture.part === 'prograde') scene.adjustNode(changeMS, 0);
+    if (gesture.part === 'retrograde') scene.adjustNode(-changeMS, 0);
+    if (gesture.part === 'radialOut') scene.adjustNode(0, changeMS);
+    if (gesture.part === 'radialIn') scene.adjustNode(0, -changeMS);
+  };
   const setMapOpen = (open: boolean): void => {
     mapOpen = open;
     view.container.visible = mode === 'flight' && !open;
@@ -266,6 +313,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
           else if (!overlay.open) openPauseMenu();
         } else if (action === 'toggleMap') {
           if (!overlay.open) setMapOpen(!mapOpen);
+        } else if (action === 'deleteSelected') {
+          if (!overlay.open && mapOpen) scene.removeNode();
         } else if (!overlay.open) {
           pressedForStep.push(action);
         }
@@ -282,6 +331,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
         builder.frame(pixi.screen.width, pixi.screen.height);
       } else {
         if (mapOpen) {
+          pullNodeHandle(frameS);
           lastMapFrame = scene.mapFrame(pixi.screen.width, pixi.screen.height);
           mapView.update(lastMapFrame);
         } else {

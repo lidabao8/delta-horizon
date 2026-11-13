@@ -5,8 +5,6 @@ import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements
 
 const MIN_ZOOM = 8e-6;
 const MAX_ZOOM = 4e-3;
-const ORBIT_COLOR = 0x6fb3ff;
-const ORBIT_DIM_COLOR = 0x4f86c4;
 const BODY_ORBIT_COLOR = 0x3a4a66;
 const LABEL_STYLE = { fontFamily: 'system-ui, -apple-system, sans-serif', fontSize: 12, fill: 0xd7dde8 } as const;
 
@@ -44,8 +42,8 @@ export interface MapOrbit {
   readonly maxRadiusM: number;
   /** The stretch of the conic to draw, as true anomalies in the direction of travel. Null draws all of it. */
   readonly range: { readonly fromNu: number; readonly toNu: number } | null;
-  /** Later patches are drawn fainter than the one being flown. */
-  readonly dim: boolean;
+  /** The patch being flown, later patches of the same path, or the path planned after a maneuver node. */
+  readonly style: 'current' | 'later' | 'planned';
   readonly apoapsis: { readonly label: string } | null;
   readonly periapsis: { readonly label: string } | null;
   /** Points of interest along it, positioned relative to `centre`. */
@@ -59,13 +57,30 @@ export interface MapMarker {
   readonly label: string;
 }
 
+/** The maneuver node, with the directions its handles point in. */
+export interface MapNode {
+  /** Relative to the root body. */
+  readonly position: Vec2;
+  /** Unit vectors in the world: along the velocity at the node, and across it away from the body. */
+  readonly prograde: Vec2;
+  readonly radial: Vec2;
+  readonly label: string;
+}
+
+export type NodePart = 'node' | 'prograde' | 'retrograde' | 'radialOut' | 'radialIn';
+
 export interface MapFrame {
   readonly screenWidth: number;
   readonly screenHeight: number;
   readonly bodies: readonly MapBody[];
   readonly vessels: readonly MapVessel[];
   readonly orbits: readonly MapOrbit[];
+  readonly node: MapNode | null;
 }
+
+const HANDLE_DISTANCE_PX = 40;
+const NODE_COLOR = 0xf2c14e;
+const STYLE_COLORS = { current: 0x6fb3ff, later: 0x4f86c4, planned: 0xf2c14e } as const;
 
 export type MapFocus = { readonly kind: 'body' | 'vessel'; readonly id: string };
 
@@ -89,6 +104,8 @@ export class MapView {
   private pan: Vec2 = { x: 0, y: 0 };
   private centre: Vec2 = { x: 0, y: 0 };
   private size = { width: 1, height: 1 };
+  /** Screen points along the orbit being flown, with their true anomalies, for clicking on it. */
+  private pickable: { x: number; y: number; nu: number }[] = [];
 
   constructor() {
     this.container.addChild(this.lines, this.icons, this.labelLayer);
@@ -149,8 +166,9 @@ export class MapView {
         this.lines.circle(at.x, at.y, body.soiRadiusM * this.zoom).stroke({ width: 1, color: BODY_ORBIT_COLOR, alpha: 0.6 });
       }
     }
+    this.pickable = [];
     for (const orbit of frame.orbits) {
-      this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, orbit.dim ? ORBIT_DIM_COLOR : ORBIT_COLOR, 2, orbit.range);
+      this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, STYLE_COLORS[orbit.style], 2, orbit.range, orbit.style === 'current');
     }
 
     for (const body of frame.bodies) {
@@ -190,7 +208,70 @@ export class MapView {
       this.label(vessel.name, at.x + 12, at.y - 16, 0);
     }
 
+    if (frame.node) this.drawNode(frame.node);
     for (let i = this.usedLabels; i < this.labels.length; i += 1) this.labels[i]!.visible = false;
+  }
+
+  /** The true anomaly of the point on the orbit being flown nearest a screen position, if one is close enough to click. */
+  pickOrbit(screenX: number, screenY: number): number | null {
+    let best: { nu: number; distance: number } | null = null;
+    for (let i = 1; i < this.pickable.length; i += 1) {
+      const a = this.pickable[i - 1]!;
+      const b = this.pickable[i]!;
+      const lengthSq = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+      const t = lengthSq === 0 ? 0 : Math.min(1, Math.max(0, ((screenX - a.x) * (b.x - a.x) + (screenY - a.y) * (b.y - a.y)) / lengthSq));
+      const distance = Math.hypot(a.x + t * (b.x - a.x) - screenX, a.y + t * (b.y - a.y) - screenY);
+      if (!best || distance < best.distance) best = { nu: a.nu + t * (b.nu - a.nu), distance };
+    }
+    return best && best.distance <= 12 ? best.nu : null;
+  }
+
+  /** Which part of the maneuver node is under a screen position. */
+  pickNode(node: MapNode, screenX: number, screenY: number): NodePart | null {
+    const centre = this.toScreen(node.position);
+    for (const [part, at] of Object.entries(this.handlePositions(node, centre)) as [NodePart, Vec2][]) {
+      if (Math.hypot(at.x - screenX, at.y - screenY) <= 11) return part;
+    }
+    return Math.hypot(centre.x - screenX, centre.y - screenY) <= 11 ? 'node' : null;
+  }
+
+  /** The screen direction (unit vector, y down) a handle pulls in, for measuring a drag along it. */
+  handleDirection(node: MapNode, part: NodePart): Vec2 {
+    const sign = part === 'retrograde' || part === 'radialIn' ? -1 : 1;
+    const axis = part === 'prograde' || part === 'retrograde' ? node.prograde : node.radial;
+    return { x: sign * axis.x, y: -sign * axis.y };
+  }
+
+  private handlePositions(node: MapNode, centre: Vec2): Record<Exclude<NodePart, 'node'>, Vec2> {
+    const at = (part: Exclude<NodePart, 'node'>): Vec2 => {
+      const direction = this.handleDirection(node, part);
+      return { x: centre.x + direction.x * HANDLE_DISTANCE_PX, y: centre.y + direction.y * HANDLE_DISTANCE_PX };
+    };
+    return { prograde: at('prograde'), retrograde: at('retrograde'), radialOut: at('radialOut'), radialIn: at('radialIn') };
+  }
+
+  /** The node: a ring on the orbit, with a handle each for prograde, retrograde, radial out and radial in. */
+  private drawNode(node: MapNode): void {
+    const centre = this.toScreen(node.position);
+    const handles = this.handlePositions(node, centre);
+    const g = this.icons;
+    for (const at of Object.values(handles)) g.moveTo(centre.x, centre.y).lineTo(at.x, at.y);
+    g.stroke({ width: 1, color: NODE_COLOR, alpha: 0.6 });
+    g.circle(centre.x, centre.y, 7).fill(0x0b0f17).stroke({ width: 2.5, color: NODE_COLOR });
+
+    // Prograde: a ring with a dot. Retrograde: a ring with a cross. Radial: squares, filled for outward.
+    const p = handles.prograde;
+    g.circle(p.x, p.y, 7).fill(0x0b0f17).stroke({ width: 2, color: 0x9be36a });
+    g.circle(p.x, p.y, 2).fill(0x9be36a);
+    const r = handles.retrograde;
+    g.circle(r.x, r.y, 7).fill(0x0b0f17).stroke({ width: 2, color: 0xff9a6b });
+    g.moveTo(r.x - 4, r.y - 4).lineTo(r.x + 4, r.y + 4).moveTo(r.x + 4, r.y - 4).lineTo(r.x - 4, r.y + 4);
+    g.stroke({ width: 2, color: 0xff9a6b });
+    const out = handles.radialOut;
+    g.rect(out.x - 6, out.y - 6, 12, 12).fill(0x7fd0e8).stroke({ width: 1.5, color: 0x0b0f17 });
+    const inward = handles.radialIn;
+    g.rect(inward.x - 6, inward.y - 6, 12, 12).fill(0x0b0f17).stroke({ width: 2, color: 0x7fd0e8 });
+    this.label(node.label, centre.x + 12, centre.y + 10, 0);
   }
 
   private toScreen(point: Vec2): Vec2 {
@@ -207,14 +288,17 @@ export class MapView {
     color: number,
     width: number,
     range: { readonly fromNu: number; readonly toNu: number } | null = null,
+    pickable = false,
   ): void {
     if (range) {
       const steps = Math.max(8, Math.ceil(((range.toNu - range.fromNu) / (2 * Math.PI)) * 360));
       for (let i = 0; i <= steps; i += 1) {
-        const local = positionAtTrueAnomaly(shape, range.fromNu + ((range.toNu - range.fromNu) * i) / steps);
+        const nu = range.fromNu + ((range.toNu - range.fromNu) * i) / steps;
+        const local = positionAtTrueAnomaly(shape, nu);
         const at = this.toScreen({ x: centre.x + local.x, y: centre.y + local.y });
         if (i === 0) this.lines.moveTo(at.x, at.y);
         else this.lines.lineTo(at.x, at.y);
+        if (pickable) this.pickable.push({ x: at.x, y: at.y, nu });
       }
       this.lines.stroke({ width, color });
       return;
@@ -233,6 +317,7 @@ export class MapView {
       const nu = -limit + (2 * limit * i) / steps;
       const local = positionAtTrueAnomaly(shape, nu);
       const at = this.toScreen({ x: centre.x + local.x, y: centre.y + local.y });
+      if (pickable) this.pickable.push({ x: at.x, y: at.y, nu });
       if (started) this.lines.lineTo(at.x, at.y);
       else this.lines.moveTo(at.x, at.y);
       started = true;

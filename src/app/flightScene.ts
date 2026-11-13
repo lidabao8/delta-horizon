@@ -1,17 +1,19 @@
 import { VerticalAlignment, DEFAULT_ZOOM, zoomByWheel, type Camera } from '../render/camera';
 import type { FlightFrame, FlightView, FrameVessel } from '../render/flightView/flightView';
-import type { MapBody, MapFrame, MapMarker, MapOrbit, MapVessel } from '../render/mapView/mapView';
+import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapVessel } from '../render/mapView/mapView';
 import { hexToNumber } from '../render/palette';
 import { elementsFromState } from '../sim/orbit/elements';
 import { propagateKepler, type StateVector } from '../sim/orbit/kepler';
-import { predictPatches, type Patch } from '../sim/orbit/patches';
+import { timeSincePeriapsis } from '../sim/orbit/anomaly';
+import { maneuverAxes, nodeDeltaVSize } from '../sim/orbit/maneuver';
+import { predictWithNode, type NodePrediction, type Patch } from '../sim/orbit/patches';
 import { groundClearanceM } from '../sim/world/rails';
-import { formatDistance } from '../ui/format';
+import { formatDistance, formatSpeed } from '../ui/format';
 import { airAt } from '../sim/bodies/atmosphere';
 import { bodyRotationAt, surfaceStateAt } from '../sim/bodies/rotation';
 import { bodyRootStateAt, getBody, type Body } from '../sim/bodies/system';
 import { FIXED_DT_S } from '../sim/constants';
-import { TWO_PI, angleDelta } from '../sim/math/angles';
+import { TWO_PI, angleDelta, wrapPi } from '../sim/math/angles';
 import { vlerp, type Vec2 } from '../sim/math/vec2';
 import { assemble } from '../sim/vessel/assemble';
 import { massProps } from '../sim/vessel/massProps';
@@ -57,7 +59,9 @@ export class FlightScene {
   private bodyId: string;
   private highestAltitudeM = 0;
   private topSpeedMS = 0;
-  private patches: Patch[] = [];
+  private prediction: NodePrediction | null = null;
+  /** The node as last edited on the map, until the sim has caught up with it. */
+  private plannedNode: { timeS: number; progradeMS: number; radialMS: number } | null = null;
   private patchesKey = '';
   private patchesAtMs = 0;
   private patchesFor: object | null = null;
@@ -93,6 +97,9 @@ export class FlightScene {
     this.highestAltitudeM = 0;
     this.topSpeedMS = 0;
     this.lastFlightTimeS = null;
+    this.plannedNode = null;
+    this.prediction = null;
+    this.patchesKey = '';
     this.view.clearEffects();
   }
 
@@ -144,6 +151,9 @@ export class FlightScene {
       this.topSpeedMS = Math.max(this.topSpeedMS, readouts.surfaceSpeedMS);
       this.lastFlightTimeS = readouts.missionTimeS;
     }
+
+    // Once the sim has the node the player set (or has finished or dropped it), stop overriding it.
+    if (this.plannedNode && commands.length === 0) this.plannedNode = null;
 
     for (const event of result.events) {
       if (event.type === 'destroyed') {
@@ -249,6 +259,7 @@ export class FlightScene {
 
     const vessels: MapVessel[] = [];
     const orbits: MapOrbit[] = [];
+    let node: MapNode | null = null;
     for (const vessel of this.world.vessels) {
       const body = getBody(this.sim.bodies, vessel.bodyId);
       const centre = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
@@ -263,23 +274,28 @@ export class FlightScene {
         debris: vessel.isDebris,
       });
       if (!active || vessel.motion.kind === 'landed') continue;
-      orbits.push(...this.predictedOrbits(vessel, { r, v }, timeS));
+      const predicted = this.predictedOrbits(vessel, { r, v }, timeS);
+      orbits.push(...predicted.orbits);
+      node = predicted.node;
     }
-    return { screenWidth, screenHeight, bodies, vessels, orbits };
+    return { screenWidth, screenHeight, bodies, vessels, orbits, node };
   }
 
   /**
-   * The active vessel's predicted path as map orbits, one per patch. The
+   * The active vessel's predicted path as map orbits, one per patch: the
+   * path as it is, and the path planned after the maneuver node. The
    * prediction is the expensive part, so it is redone a few times a second
-   * rather than every frame (and at once when the vessel's motion changes kind).
+   * rather than every frame (and at once when the vessel's motion or node changes).
    */
-  private predictedOrbits(vessel: VesselState, state: StateVector, timeS: number): MapOrbit[] {
+  private predictedOrbits(vessel: VesselState, state: StateVector, timeS: number): { orbits: MapOrbit[]; node: MapNode | null } {
     const tuning = this.sim.catalog.tuning;
-    const key = `${vessel.id}/${vessel.bodyId}/${vessel.motion.kind}`;
+    const node = this.plannedNode ?? vessel.node;
+    const key = `${vessel.id}/${vessel.bodyId}/${vessel.motion.kind}/${node?.timeS}/${node?.progradeMS}/${node?.radialMS}`;
     const age = performance.now() - this.patchesAtMs;
     const onRails = vessel.motion.kind === 'rails';
     if (key !== this.patchesKey || (!onRails && age > 250) || (onRails && this.patchesFor !== vessel.motion)) {
-      this.patches = predictPatches(state, vessel.bodyId, timeS, this.sim.bodies, {
+      // Once the burn has started the node no longer describes the path ahead.
+      this.prediction = predictWithNode(state, vessel.bodyId, timeS, node && !vessel.node?.remaining ? node : null, this.sim.bodies, {
         clearanceM: groundClearanceM(vessel, this.sim),
         searchOrbits: tuning.encounterSearchOrbits,
         maxPatches: tuning.maxPredictedPatches,
@@ -288,25 +304,27 @@ export class FlightScene {
       this.patchesAtMs = performance.now();
       this.patchesFor = vessel.motion;
     }
+    const prediction = this.prediction;
+    if (!prediction) return { orbits: [], node: null };
 
-    return this.patches.map((patch, index) => {
+    const toOrbit = (patch: Patch, style: MapOrbit['style'], fromNow: boolean): MapOrbit => {
       const body = getBody(this.sim.bodies, patch.bodyId);
       const centre = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
-      // The first patch is drawn from where the vessel is now, so it never trails behind it.
-      const startState = index === 0 ? state : patch.state;
+      // The patch being flown is drawn from where the vessel is now, so it never trails behind it.
+      const startState = fromNow ? state : patch.state;
+      const startS = fromNow ? timeS : patch.startS;
       const elements = elementsFromState(startState, body.mu);
       const closed = Number.isFinite(elements.apoapsisRadiusM);
       const markers: MapMarker[] = [];
 
       let range: MapOrbit['range'] = null;
       if (Number.isFinite(patch.endS)) {
-        const startS = index === 0 ? timeS : patch.startS;
         const endState = propagateKepler(startState, body.mu, patch.endS - startS);
         let toNu = elementsFromState(endState, body.mu).trueAnomalyRad;
         // True anomaly only grows along the path; step it forward past the start.
         while (toNu <= elements.trueAnomalyRad) toNu += TWO_PI;
         range = { fromNu: elements.trueAnomalyRad, toNu };
-        const names = { soiExit: `Leave ${body.name}`, soiEntry: 'Encounter', atmosphereEntry: 'Atmosphere', impact: 'Impact', maneuver: '' };
+        const names = { soiExit: `Leave ${body.name}`, soiEntry: 'Encounter', atmosphereEntry: 'Atmosphere', impact: 'Impact' };
         if (patch.end !== 'none' && patch.end !== 'maneuver') {
           markers.push({
             kind: patch.end === 'atmosphereEntry' ? 'atmosphere' : patch.end === 'impact' ? 'impact' : 'soi',
@@ -319,7 +337,7 @@ export class FlightScene {
         const child = getBody(this.sim.bodies, patch.closest.childId);
         markers.push({
           kind: 'closest',
-          local: propagateKepler(startState, body.mu, patch.closest.atS - (index === 0 ? timeS : patch.startS)).r,
+          local: propagateKepler(startState, body.mu, patch.closest.atS - startS).r,
           label: `Closest to ${child.name} ${formatDistance(patch.closest.distanceM - child.radiusM)}`,
         });
       }
@@ -335,7 +353,7 @@ export class FlightScene {
         centre,
         maxRadiusM: body.soiRadiusM,
         range,
-        dim: index > 0,
+        style,
         apoapsis:
           closed && elements.apoapsisRadiusM < body.soiRadiusM && inRange(Math.PI)
             ? { label: `Ap ${formatDistance(elements.apoapsisRadiusM - body.radiusM)}` }
@@ -343,7 +361,63 @@ export class FlightScene {
         periapsis: inRange(0) ? { label: `Pe ${formatDistance(elements.periapsisRadiusM - body.radiusM)}` } : null,
         markers,
       };
-    });
+    };
+
+    const orbits = [
+      ...prediction.before.map((patch, index) => toOrbit(patch, index === 0 ? 'current' : 'later', index === 0)),
+      ...prediction.after.map((patch) => toOrbit(patch, 'planned', false)),
+    ];
+
+    let mapNode: MapNode | null = null;
+    if (node && prediction.atNode) {
+      const centre = bodyRootStateAt(this.sim.bodies, vessel.bodyId, timeS).r;
+      const axes = maneuverAxes(prediction.atNode);
+      mapNode = {
+        position: { x: centre.x + prediction.atNode.r.x, y: centre.y + prediction.atNode.r.y },
+        prograde: axes.prograde,
+        radial: axes.radial,
+        label: `Δv ${formatSpeed(nodeDeltaVSize(node))}`,
+      };
+    }
+    return { orbits, node: mapNode };
+  }
+
+  /** The node as the player is editing it, which may be a step ahead of the sim. */
+  get editedNode(): { timeS: number; progradeMS: number; radialMS: number } | null {
+    const vessel = activeVessel(this.world);
+    return this.plannedNode ?? (vessel?.node ? { ...vessel.node } : null);
+  }
+
+  /** Places the node at a point on the orbit being flown, given by its true anomaly, keeping any Δv already set. */
+  placeNodeAt(nu: number): void {
+    const vessel = activeVessel(this.world);
+    if (!vessel || vessel.motion.kind === 'landed') return;
+    const body = getBody(this.sim.bodies, vessel.bodyId);
+    const { r, v } = vesselKinematics(vessel, this.world.timeS, this.sim);
+    const el = elementsFromState({ r, v }, body.mu);
+    const time = (at: number): number => timeSincePeriapsis(el.semiLatusRectumM, el.eccentricity, body.mu, wrapPi(at));
+    let waitS = time(nu) - time(el.trueAnomalyRad);
+    if (waitS <= 0 && Number.isFinite(el.periodS)) waitS += el.periodS;
+    if (!(waitS > 0)) return;
+    const current = this.editedNode;
+    this.setNode({ timeS: this.world.timeS + waitS, progradeMS: current?.progradeMS ?? 0, radialMS: current?.radialMS ?? 0 });
+  }
+
+  /** Changes the node's Δv by the given amounts. */
+  adjustNode(progradeMS: number, radialMS: number): void {
+    const current = this.editedNode;
+    if (!current) return;
+    this.setNode({ ...current, progradeMS: current.progradeMS + progradeMS, radialMS: current.radialMS + radialMS });
+  }
+
+  removeNode(): void {
+    this.plannedNode = null;
+    this.queue({ type: 'removeNode' });
+  }
+
+  private setNode(node: { timeS: number; progradeMS: number; radialMS: number }): void {
+    this.plannedNode = node;
+    this.queue({ type: 'setNode', ...node });
   }
 
   /** What the HUD should show right now. */

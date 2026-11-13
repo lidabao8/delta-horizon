@@ -26,7 +26,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 9. Map view
 - [x] 10. Rails and timewarp
 - [x] 11. Sphere of influence and trajectory patches
-- [ ] 12. Maneuver nodes and the Lumen landing
+- [x] 12. Maneuver nodes and the Lumen landing (built and tested; the hand-flown flight from pad to Lumen is still to do, in step 18)
 - [ ] 13. Several flights, space centre and tracking station
 - [ ] 14. Game saves and main menu
 - [ ] 15. Settings, key rebinding and accessibility
@@ -221,6 +221,9 @@ One function returns the next event for a vessel on a conic. Rails warp and map 
 
 - **Patches:** from the current state, find the next event, end the patch there, transform if it is an SOI change, and continue, up to the maximum patch count. Atmosphere entry and impact end the prediction with a marker.
 - **Node:** a time plus prograde and radial Δv. At the node time, add prograde · v̂ + radial · n̂ to the velocity, where n̂ is perpendicular to v̂ and points away from the body. Patches after the node are drawn in a different colour.
+- **One node per vessel.** It must lie on the first patch of the vessel's path. Changing body removes it.
+- **SAS maneuver mode** (added in step 12): points the nose along the node's burn. It joins the SAS cycle only while a node exists.
+- **When the burn starts:** thrust within a minute of the suggested start time counts as the node's burn. Earlier thrust does not.
 - **Burning a node:** the node's Δv is fixed as an inertial vector when the burn starts. The HUD shows the remaining vector's length, and the attitude indicator shows its direction. The node completes when less than 1 m/s remains.
 - **Burn time estimate:** t = m₀ (1 − e^(−Δv / (Isp g₀))) / ṁ for the current stage. The HUD suggests starting half that time before the node.
 
@@ -443,7 +446,8 @@ The game must stop the browser's own action for bound keys (for example F5 reloa
 - Click the orbit to place a node. Drag the prograde/retrograde and radial handles to set its Δv, drag the node to move it in time, and delete it.
 - The map shows the patches that follow the node. The HUD shows Δv remaining, time to the node, the suggested burn start and estimated burn time, and the attitude indicator shows the burn direction.
 - Warp stops before a burn should start.
-- Landing on Lumen, and detection of the goal: a "Landed on Lumen" message and summary the first time it happens.
+- Landing on Lumen, and detection of the goal: a "Landed on Lumen" message and summary the first time it happens. The world keeps a list of bodies landed on (other than the root body), so each first landing is announced once.
+- Scripted flights in `sim/world/mission.test.ts` fly the starter rocket from the pad to orbit, and from the transfer to a powered landing on Lumen, using only player commands.
 - A headless end-to-end test: from the "low Cradle orbit" fixture, apply a node's Δv, warp, and arrive inside Lumen's SOI.
 
 **Done when:** a flight from the pad to a landing on Lumen has been flown by hand in the browser.

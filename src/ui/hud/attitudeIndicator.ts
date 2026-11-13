@@ -14,6 +14,7 @@ export class AttitudeIndicator {
   private readonly nose: SVGGElement;
   private readonly prograde: SVGGElement;
   private readonly retrograde: SVGGElement;
+  private readonly maneuver: SVGGElement;
 
   constructor() {
     this.element = svg('svg', { viewBox: '-60 -60 120 120', class: 'attitude', role: 'img' });
@@ -54,20 +55,27 @@ export class AttitudeIndicator {
       svg('line', { x1: 4.2, y1: -40.2, x2: -4.2, y2: -31.8 }),
     );
 
+    // The maneuver marker: a diamond, unlike either velocity marker.
+    this.maneuver = svg('g', { class: 'attitude-maneuver', visibility: 'hidden' });
+    this.maneuver.append(svg('path', { d: 'M 0 -45 L 7 -36 L 0 -27 L -7 -36 Z' }));
+
     this.nose = svg('g', { class: 'attitude-nose' });
     this.nose.append(
       svg('path', { d: 'M 0 -50 L 7 -34 L 2.2 -34 L 2.2 14 L -2.2 14 L -2.2 -34 L -7 -34 Z' }),
       svg('circle', { r: 3.4 }),
     );
 
-    this.element.append(this.prograde, this.retrograde, this.nose, svg('circle', { r: 56, class: 'attitude-rim' }));
+    this.element.append(this.prograde, this.retrograde, this.maneuver, this.nose, svg('circle', { r: 56, class: 'attitude-rim' }));
   }
 
   /**
    * Angles are measured from local vertical, counter-clockwise positive, as
-   * the sim reports them. `progradeRad` is null when the vessel is at rest.
+   * the sim reports them. `progradeRad` is null when the vessel is at rest,
+   * and `maneuverRad` when there is no maneuver node.
    */
-  update(noseRad: number, progradeRad: number | null): void {
+  update(noseRad: number, progradeRad: number | null, maneuverRad: number | null = null): void {
+    this.maneuver.setAttribute('visibility', maneuverRad === null ? 'hidden' : 'visible');
+    if (maneuverRad !== null) this.maneuver.setAttribute('transform', `rotate(${(-toDegrees(maneuverRad)).toFixed(2)})`);
     // SVG rotation is clockwise, the sim's angles are counter-clockwise.
     this.nose.setAttribute('transform', `rotate(${(-toDegrees(noseRad)).toFixed(2)})`);
     if (progradeRad === null) {

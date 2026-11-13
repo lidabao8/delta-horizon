@@ -221,3 +221,6 @@ All agreed on 2026-11-11.
 - 2026-11-12: Builder operations treat the stack as a list, top first, and always rebuild the blueprint with the top part as the root.
 - 2026-11-12: The warp level is one index over the physics levels followed by the rails levels, held in the world state. `tickWorld` runs one loop tick at the current warp; `stepWorld` is always exactly one physics step.
 - 2026-11-12: Rails warp stops for the active vessel at the top of an atmosphere, or 30 s before it would hit an airless body. Unattended vessels that reach either are lost.
+- 2026-11-12: One event finder (`findNextEvent`) serves rails warp and map prediction: atmosphere entry, impact, SOI exit, SOI entry by sampled search, and the search horizon.
+- 2026-11-12: A vessel has at most one maneuver node. SAS gained a maneuver mode that points along the node's burn, because completing a burn needs it.
+- 2026-11-12: Key events with no physical key code fall back to the typed character, so virtual keyboards and automation can press punctuation keys.
