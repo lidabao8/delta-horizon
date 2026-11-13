@@ -25,7 +25,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 8. Builder, engineer's panel and design library
 - [x] 9. Map view
 - [x] 10. Rails and timewarp
-- [ ] 11. Sphere of influence and trajectory patches
+- [x] 11. Sphere of influence and trajectory patches
 - [ ] 12. Maneuver nodes and the Lumen landing
 - [ ] 13. Several flights, space centre and tracking station
 - [ ] 14. Game saves and main menu

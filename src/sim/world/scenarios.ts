@@ -67,6 +67,39 @@ export const SCENARIOS: readonly Scenario[] = [
         .world;
     },
   },
+  {
+    id: 'transfer',
+    name: 'On the way to the moon',
+    description: 'First stage gone, just after the burn that sends it out to meet the first moon.',
+    build: (sim, rocket) => {
+      const body = rootBody(sim);
+      const moon = getBody(sim.bodies, body.childIds[0] ?? body.id);
+      if (!moon.orbit) return spawnOnPad(emptyWorld(), rocket, body.id, sim).world;
+      // Half an ellipse from 80 km up out to the moon's distance, leaving from the
+      // point opposite where the moon will be when the vessel gets there.
+      const r1 = body.radiusM + 80_000;
+      const r2 = Math.hypot(moon.orbit.epochState.r.x, moon.orbit.epochState.r.y);
+      const a = (r1 + r2) / 2;
+      const speedMS = Math.sqrt(body.mu * (2 / r1 - 1 / a));
+      const halfS = Math.PI * Math.sqrt(a ** 3 / body.mu);
+      const direction = Math.sign(moon.rotationRateRadS) || 1;
+      const moonStart = Math.atan2(moon.orbit.epochState.r.y, moon.orbit.epochState.r.x);
+      const departure = moonStart + (direction * 2 * Math.PI * halfS) / moon.orbit.periodS + Math.PI;
+      const heading = departure + (direction * Math.PI) / 2;
+      return spawnInFlight(
+        emptyWorld(),
+        withoutFirstStage(rocket, sim),
+        body.id,
+        {
+          r: { x: r1 * Math.cos(departure), y: r1 * Math.sin(departure) },
+          v: { x: speedMS * Math.cos(heading), y: speedMS * Math.sin(heading) },
+        },
+        heading,
+        sim,
+        true,
+      ).world;
+    },
+  },
 ];
 
 export function findScenario(id: string): Scenario {

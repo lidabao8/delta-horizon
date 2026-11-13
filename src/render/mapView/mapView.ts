@@ -6,6 +6,7 @@ import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements
 const MIN_ZOOM = 8e-6;
 const MAX_ZOOM = 4e-3;
 const ORBIT_COLOR = 0x6fb3ff;
+const ORBIT_DIM_COLOR = 0x4f86c4;
 const BODY_ORBIT_COLOR = 0x3a4a66;
 const LABEL_STYLE = { fontFamily: 'system-ui, -apple-system, sans-serif', fontSize: 12, fill: 0xd7dde8 } as const;
 
@@ -41,8 +42,21 @@ export interface MapOrbit {
   readonly centre: Vec2;
   /** Draw no farther from the centre than this (the body's sphere of influence). */
   readonly maxRadiusM: number;
+  /** The stretch of the conic to draw, as true anomalies in the direction of travel. Null draws all of it. */
+  readonly range: { readonly fromNu: number; readonly toNu: number } | null;
+  /** Later patches are drawn fainter than the one being flown. */
+  readonly dim: boolean;
   readonly apoapsis: { readonly label: string } | null;
   readonly periapsis: { readonly label: string } | null;
+  /** Points of interest along it, positioned relative to `centre`. */
+  readonly markers: readonly MapMarker[];
+}
+
+/** A marked point on a trajectory. Each kind has its own shape. */
+export interface MapMarker {
+  readonly kind: 'soi' | 'atmosphere' | 'impact' | 'closest';
+  readonly local: Vec2;
+  readonly label: string;
 }
 
 export interface MapFrame {
@@ -135,7 +149,9 @@ export class MapView {
         this.lines.circle(at.x, at.y, body.soiRadiusM * this.zoom).stroke({ width: 1, color: BODY_ORBIT_COLOR, alpha: 0.6 });
       }
     }
-    for (const orbit of frame.orbits) this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, ORBIT_COLOR, 2);
+    for (const orbit of frame.orbits) {
+      this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, orbit.dim ? ORBIT_DIM_COLOR : ORBIT_COLOR, 2, orbit.range);
+    }
 
     for (const body of frame.bodies) {
       const at = this.toScreen(body.position);
@@ -150,6 +166,7 @@ export class MapView {
     for (const orbit of frame.orbits) {
       if (orbit.periapsis) this.apsis(orbit, 0, orbit.periapsis.label, false);
       if (orbit.apoapsis) this.apsis(orbit, Math.PI, orbit.apoapsis.label, true);
+      for (const marker of orbit.markers) this.marker(orbit.centre, marker);
     }
 
     for (const vessel of frame.vessels) {
@@ -183,7 +200,25 @@ export class MapView {
     };
   }
 
-  private drawConic(shape: ConicShape, centre: Vec2, maxRadiusM: number, color: number, width: number): void {
+  private drawConic(
+    shape: ConicShape,
+    centre: Vec2,
+    maxRadiusM: number,
+    color: number,
+    width: number,
+    range: { readonly fromNu: number; readonly toNu: number } | null = null,
+  ): void {
+    if (range) {
+      const steps = Math.max(8, Math.ceil(((range.toNu - range.fromNu) / (2 * Math.PI)) * 360));
+      for (let i = 0; i <= steps; i += 1) {
+        const local = positionAtTrueAnomaly(shape, range.fromNu + ((range.toNu - range.fromNu) * i) / steps);
+        const at = this.toScreen({ x: centre.x + local.x, y: centre.y + local.y });
+        if (i === 0) this.lines.moveTo(at.x, at.y);
+        else this.lines.lineTo(at.x, at.y);
+      }
+      this.lines.stroke({ width, color });
+      return;
+    }
     const open = shape.eccentricity >= 1;
     // An open orbit runs between its asymptotes; a closed one all the way round.
     let limit = open ? asymptoteTrueAnomaly(shape.eccentricity) - 1e-3 : Math.PI;
@@ -215,6 +250,23 @@ export class MapView {
       .fill(up ? 0x9be36a : 0xffb347)
       .stroke({ width: 1, color: 0x0b0f17 });
     this.label(text, at.x + 10, at.y - 7, 0);
+  }
+
+  /** Sphere-of-influence change: a ring. Atmosphere entry: a square. Impact: a cross. Closest approach: a diamond. */
+  private marker(centre: Vec2, marker: MapMarker): void {
+    const at = this.toScreen({ x: centre.x + marker.local.x, y: centre.y + marker.local.y });
+    const g = this.icons;
+    if (marker.kind === 'soi') {
+      g.circle(at.x, at.y, 5).stroke({ width: 2, color: 0xd7dde8 });
+    } else if (marker.kind === 'atmosphere') {
+      g.rect(at.x - 4.5, at.y - 4.5, 9, 9).fill(0x8fc3ec).stroke({ width: 1, color: 0x0b0f17 });
+    } else if (marker.kind === 'impact') {
+      g.moveTo(at.x - 6, at.y - 6).lineTo(at.x + 6, at.y + 6).moveTo(at.x + 6, at.y - 6).lineTo(at.x - 6, at.y + 6);
+      g.stroke({ width: 2.5, color: 0xff7a6b });
+    } else {
+      g.poly([at.x, at.y - 6, at.x + 6, at.y, at.x, at.y + 6, at.x - 6, at.y]).stroke({ width: 2, color: 0xf2c14e });
+    }
+    this.label(marker.label, at.x + 10, at.y + 4, 0);
   }
 
   private label(text: string, x: number, y: number, anchorX: number): void {

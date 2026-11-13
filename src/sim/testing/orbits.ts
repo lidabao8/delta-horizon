@@ -18,3 +18,27 @@ export function stateDifference(a: StateVector, b: StateVector): { positionM: nu
     velocityMS: Math.hypot(a.v.x - b.v.x, a.v.y - b.v.y),
   };
 }
+
+/**
+ * A transfer ellipse from a 720 km circular orbit of the root body out to a
+ * child's distance, clockwise, timed so the vessel reaches apoapsis
+ * `leadRad` ahead of where the child will be. Zero lead gives an encounter.
+ */
+export function transferState(
+  rootMu: number,
+  childOrbitRadiusM: number,
+  childPeriodS: number,
+  leadRad: number,
+): StateVector {
+  const r1 = 720_000;
+  const a = (r1 + childOrbitRadiusM) / 2;
+  const speed = Math.sqrt(rootMu * (2 / r1 - 1 / a));
+  const half = Math.PI * Math.sqrt(a ** 3 / rootMu);
+  // The child starts on +x and moves clockwise; aim for where it will be after the half orbit.
+  const childAngle = -(2 * Math.PI * half) / childPeriodS + leadRad;
+  const departure = childAngle + Math.PI;
+  return {
+    r: { x: r1 * Math.cos(departure), y: r1 * Math.sin(departure) },
+    v: { x: speed * Math.sin(departure), y: -speed * Math.cos(departure) },
+  };
+}

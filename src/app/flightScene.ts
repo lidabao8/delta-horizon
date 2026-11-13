@@ -1,8 +1,11 @@
 import { VerticalAlignment, DEFAULT_ZOOM, zoomByWheel, type Camera } from '../render/camera';
 import type { FlightFrame, FlightView, FrameVessel } from '../render/flightView/flightView';
-import type { MapBody, MapFrame, MapOrbit, MapVessel } from '../render/mapView/mapView';
+import type { MapBody, MapFrame, MapMarker, MapOrbit, MapVessel } from '../render/mapView/mapView';
 import { hexToNumber } from '../render/palette';
 import { elementsFromState } from '../sim/orbit/elements';
+import { propagateKepler, type StateVector } from '../sim/orbit/kepler';
+import { predictPatches, type Patch } from '../sim/orbit/patches';
+import { groundClearanceM } from '../sim/world/rails';
 import { formatDistance } from '../ui/format';
 import { airAt } from '../sim/bodies/atmosphere';
 import { bodyRotationAt, surfaceStateAt } from '../sim/bodies/rotation';
@@ -19,7 +22,7 @@ import type { SimContext } from '../sim/world/context';
 import type { SimEvent } from '../sim/world/events';
 import { vesselKinematics } from '../sim/world/kinematics';
 import { flightReadouts } from '../sim/world/readouts';
-import { activeVessel, findVessel, type WorldState } from '../sim/world/state';
+import { activeVessel, findVessel, type VesselState, type WorldState } from '../sim/world/state';
 import { isRailsWarp, tickWorld, warpFactor } from '../sim/world/warp';
 import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
@@ -54,6 +57,10 @@ export class FlightScene {
   private bodyId: string;
   private highestAltitudeM = 0;
   private topSpeedMS = 0;
+  private patches: Patch[] = [];
+  private patchesKey = '';
+  private patchesAtMs = 0;
+  private patchesFor: object | null = null;
   /** Flight time when the vessel was last seen, kept for the summary after it is destroyed. */
   private lastFlightTimeS: number | null = null;
 
@@ -256,20 +263,87 @@ export class FlightScene {
         debris: vessel.isDebris,
       });
       if (!active || vessel.motion.kind === 'landed') continue;
-      const elements = elementsFromState({ r, v }, body.mu);
+      orbits.push(...this.predictedOrbits(vessel, { r, v }, timeS));
+    }
+    return { screenWidth, screenHeight, bodies, vessels, orbits };
+  }
+
+  /**
+   * The active vessel's predicted path as map orbits, one per patch. The
+   * prediction is the expensive part, so it is redone a few times a second
+   * rather than every frame (and at once when the vessel's motion changes kind).
+   */
+  private predictedOrbits(vessel: VesselState, state: StateVector, timeS: number): MapOrbit[] {
+    const tuning = this.sim.catalog.tuning;
+    const key = `${vessel.id}/${vessel.bodyId}/${vessel.motion.kind}`;
+    const age = performance.now() - this.patchesAtMs;
+    const onRails = vessel.motion.kind === 'rails';
+    if (key !== this.patchesKey || (!onRails && age > 250) || (onRails && this.patchesFor !== vessel.motion)) {
+      this.patches = predictPatches(state, vessel.bodyId, timeS, this.sim.bodies, {
+        clearanceM: groundClearanceM(vessel, this.sim),
+        searchOrbits: tuning.encounterSearchOrbits,
+        maxPatches: tuning.maxPredictedPatches,
+      });
+      this.patchesKey = key;
+      this.patchesAtMs = performance.now();
+      this.patchesFor = vessel.motion;
+    }
+
+    return this.patches.map((patch, index) => {
+      const body = getBody(this.sim.bodies, patch.bodyId);
+      const centre = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
+      // The first patch is drawn from where the vessel is now, so it never trails behind it.
+      const startState = index === 0 ? state : patch.state;
+      const elements = elementsFromState(startState, body.mu);
       const closed = Number.isFinite(elements.apoapsisRadiusM);
-      orbits.push({
+      const markers: MapMarker[] = [];
+
+      let range: MapOrbit['range'] = null;
+      if (Number.isFinite(patch.endS)) {
+        const startS = index === 0 ? timeS : patch.startS;
+        const endState = propagateKepler(startState, body.mu, patch.endS - startS);
+        let toNu = elementsFromState(endState, body.mu).trueAnomalyRad;
+        // True anomaly only grows along the path; step it forward past the start.
+        while (toNu <= elements.trueAnomalyRad) toNu += TWO_PI;
+        range = { fromNu: elements.trueAnomalyRad, toNu };
+        const names = { soiExit: `Leave ${body.name}`, soiEntry: 'Encounter', atmosphereEntry: 'Atmosphere', impact: 'Impact' };
+        if (patch.end !== 'none') {
+          markers.push({
+            kind: patch.end === 'atmosphereEntry' ? 'atmosphere' : patch.end === 'impact' ? 'impact' : 'soi',
+            local: endState.r,
+            label: names[patch.end],
+          });
+        }
+      }
+      if (patch.closest && patch.closest.atS >= timeS) {
+        const child = getBody(this.sim.bodies, patch.closest.childId);
+        markers.push({
+          kind: 'closest',
+          local: propagateKepler(startState, body.mu, patch.closest.atS - (index === 0 ? timeS : patch.startS)).r,
+          label: `Closest to ${child.name} ${formatDistance(patch.closest.distanceM - child.radiusM)}`,
+        });
+      }
+
+      const inRange = (nu: number): boolean => {
+        if (!range) return true;
+        let shifted = nu;
+        while (shifted < range.fromNu) shifted += TWO_PI;
+        return shifted <= range.toNu;
+      };
+      return {
         shape: elements,
         centre,
         maxRadiusM: body.soiRadiusM,
+        range,
+        dim: index > 0,
         apoapsis:
-          closed && elements.apoapsisRadiusM < body.soiRadiusM
+          closed && elements.apoapsisRadiusM < body.soiRadiusM && inRange(Math.PI)
             ? { label: `Ap ${formatDistance(elements.apoapsisRadiusM - body.radiusM)}` }
             : null,
-        periapsis: { label: `Pe ${formatDistance(elements.periapsisRadiusM - body.radiusM)}` },
-      });
-    }
-    return { screenWidth, screenHeight, bodies, vessels, orbits };
+        periapsis: inRange(0) ? { label: `Pe ${formatDistance(elements.periapsisRadiusM - body.radiusM)}` } : null,
+        markers,
+      };
+    });
   }
 
   /** What the HUD should show right now. */
