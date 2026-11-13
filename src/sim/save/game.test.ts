@@ -1,0 +1,175 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { DataError } from '../data/errors';
+import { starterRocket, testCatalog } from '../testing/catalog';
+import { testSim } from '../testing/sim';
+import type { Command } from '../world/commands';
+import { findScenario } from '../world/scenarios';
+import { spawnOnPad } from '../world/spawn';
+import { emptyWorld, type WorldState } from '../world/state';
+import { tickWorld } from '../world/warp';
+import { SAVE_FORMAT_VERSION, deserializeSave, serializeSave } from './game';
+
+const sim = testSim();
+const catalog = testCatalog();
+
+/** A flight with some of everything in it: staging, debris, a node, SAS, warp, and a second vessel. */
+function busyWorld(): WorldState {
+  let world = spawnOnPad(emptyWorld(), starterRocket(), 'cradle', sim).world;
+  const script = (tick: number): Command[] => {
+    if (tick === 0) return [{ type: 'stage' }, { type: 'setThrottle', value: 1 }];
+    if (tick === 200) return [{ type: 'setSteer', value: -1 }];
+    if (tick === 420) return [{ type: 'setSteer', value: 0 }, { type: 'setSasMode', mode: 'prograde' }];
+    if (tick === 2400) return [{ type: 'stage' }];
+    if (tick === 2500) return [{ type: 'setThrottle', value: 0.4 }, { type: 'setNode', timeS: 400, progradeMS: 120, radialMS: -15 }];
+    return [];
+  };
+  for (let tick = 0; tick < 2600; tick += 1) world = tickWorld(world, script(tick), sim).world;
+  return world;
+}
+
+const throughJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+const load = (raw: unknown) => deserializeSave(raw, catalog, 'test save');
+
+function messageOf(raw: unknown): string {
+  try {
+    load(raw);
+  } catch (error) {
+    if (error instanceof DataError) return error.message;
+    throw error;
+  }
+  throw new Error('expected a DataError, but the save loaded');
+}
+
+describe('saving and loading', () => {
+  it('gives back an identical world', () => {
+    const world = busyWorld();
+    expect(world.vessels.length).toBeGreaterThan(1);
+    const loaded = load(throughJson(serializeSave({ world, revertToLaunch: null, revertToBuilder: null })));
+    expect(loaded.world).toEqual(world);
+    expect(loaded.revertToLaunch).toBeNull();
+  });
+
+  it('keeps the revert points', () => {
+    const before = emptyWorld();
+    const launch = spawnOnPad(before, starterRocket(), 'cradle', sim).world;
+    const loaded = load(throughJson(serializeSave({ world: busyWorld(), revertToLaunch: launch, revertToBuilder: before })));
+    expect(loaded.revertToLaunch).toEqual(launch);
+    expect(loaded.revertToBuilder).toEqual(before);
+  });
+
+  it('a loaded world continues bit for bit the same as the original over 10,000 steps', () => {
+    const original = busyWorld();
+    let restored = load(throughJson(serializeSave({ world: original, revertToLaunch: null, revertToBuilder: null }))).world;
+    let continued = original;
+    const script = (tick: number): Command[] => {
+      if (tick === 300) return [{ type: 'setThrottle', value: 1 }];
+      if (tick === 2000) return [{ type: 'stage' }];
+      if (tick === 4000) return [{ type: 'setThrottle', value: 0 }, { type: 'setSasMode', mode: 'retrograde' }];
+      if (tick === 6000) return [{ type: 'setWarp', index: 2 }];
+      return [];
+    };
+    for (let tick = 0; tick < 10_000; tick += 1) {
+      continued = tickWorld(continued, script(tick), sim).world;
+      restored = tickWorld(restored, script(tick), sim).world;
+    }
+    expect(JSON.stringify(restored)).toBe(JSON.stringify(continued));
+    expect(restored).toEqual(continued);
+  }, 60_000);
+
+  it('saves every scenario and loads it back unchanged', () => {
+    for (const id of ['pad', 'low-orbit', 'falling', 'transfer']) {
+      const world = findScenario(id).build(sim, starterRocket());
+      expect(load(throughJson(serializeSave({ world, revertToLaunch: world, revertToBuilder: null }))).world, id).toEqual(world);
+    }
+  });
+});
+
+describe('old save versions', () => {
+  const fixture = (): unknown =>
+    JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/save-v1.json', import.meta.url)), 'utf8'));
+
+  it('the version 1 fixture migrates to the current format', () => {
+    const raw = fixture() as { formatVersion: number; world: { vessels: unknown[]; landedOn?: unknown } };
+    expect(raw.formatVersion).toBe(1);
+    expect(raw.world.landedOn).toBeUndefined();
+    expect(SAVE_FORMAT_VERSION).toBeGreaterThan(1);
+
+    const loaded = load(raw);
+    // What version 1 did not have is filled in.
+    expect(loaded.world.landedOn).toEqual([]);
+    expect(loaded.world.vessels.length).toBe(raw.world.vessels.length);
+    expect(loaded.world.vessels.every((vessel) => vessel.node === null)).toBe(true);
+    expect(loaded.revertToLaunch).toBeNull();
+    expect(loaded.revertToBuilder).toBeNull();
+    // And everything it did have is kept.
+    expect(loaded.world.vessels.map((vessel) => vessel.motion.kind)).toEqual(['rails', 'rails', 'landed']);
+    expect(loaded.world.activeVesselId).toBe('vessel-3');
+  });
+
+  it('a migrated world can be flown', () => {
+    let world = load(fixture()).world;
+    for (let tick = 0; tick < 300; tick += 1) world = tickWorld(world, [], sim).world;
+    expect(world.vessels.length).toBe(3);
+  });
+
+  it('refuses a save from a newer version of the game', () => {
+    const save = { ...serializeSave({ world: emptyWorld(), revertToLaunch: null, revertToBuilder: null }), formatVersion: 99 };
+    expect(messageOf(save)).toMatch(/saved by a newer version of the game/);
+  });
+});
+
+describe('corrupt saves', () => {
+  const good = (): any => throughJson(serializeSave({ world: busyWorld(), revertToLaunch: null, revertToBuilder: null }));
+
+  it('are rejected with a readable message naming the save', () => {
+    expect(messageOf('{not json')).toMatch(/^test save is not valid:/);
+    expect(messageOf({ kind: 'something', formatVersion: 1 })).toMatch(/this is not a Delta Horizon save/);
+    expect(messageOf(null)).toMatch(/^test save is not valid:/);
+  });
+
+  it('say what is wrong and where', () => {
+    const missing = good();
+    delete missing.world.vessels[0].throttle;
+    expect(messageOf(missing)).toMatch(/world\.vessels\[0\] \(vessel-1\)\.throttle: is missing/);
+
+    const wrongType = good();
+    wrongType.world.timeS = 'later';
+    expect(messageOf(wrongType)).toMatch(/world\.timeS: /);
+
+    const badMotion = good();
+    badMotion.world.vessels[0].motion = { kind: 'teleporting' };
+    expect(messageOf(badMotion)).toMatch(/world\.vessels\[0\] \(vessel-1\)\.motion/);
+
+    const extra = good();
+    extra.world.cheats = true;
+    expect(messageOf(extra)).toMatch(/cheats/);
+  });
+
+  it('are rejected when they name a body or part the game does not have', () => {
+    const body = good();
+    body.world.vessels[0].bodyId = 'vesper';
+    expect(messageOf(body)).toMatch(/unknown body "vesper"/);
+
+    const part = good();
+    part.world.vessels[0].blueprint.parts[0].partId = 'warp-drive';
+    expect(messageOf(part)).toMatch(/unknown part "warp-drive"/);
+  });
+
+  it('are rejected when the active vessel does not exist or ids repeat', () => {
+    const active = good();
+    active.world.activeVesselId = 'vessel-99';
+    expect(messageOf(active)).toMatch(/no vessel has the id "vessel-99"/);
+
+    const twins = good();
+    twins.world.vessels[1].id = twins.world.vessels[0].id;
+    expect(messageOf(twins)).toMatch(/duplicate vessel id/);
+  });
+
+  it('are rejected for numbers that are not finite', () => {
+    const save = good();
+    save.world.vessels[0].angleRad = null;
+    expect(messageOf(save)).toMatch(/angleRad/);
+  });
+});
