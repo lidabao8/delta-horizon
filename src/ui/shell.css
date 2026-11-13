@@ -98,3 +98,50 @@
 .builder-back {
   margin-top: 0.3rem;
 }
+
+.main-menu-panel {
+  width: min(26rem, 92vw);
+}
+
+.main-menu-title {
+  margin: 0;
+  font-size: 2.6rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.main-menu-tagline {
+  margin: 0.3rem 0 2rem;
+  color: var(--text-dim);
+}
+
+.main-menu-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.main-menu-buttons .button {
+  padding: 0.8rem 1.1rem;
+  font-size: 1.05rem;
+}
+
+.main-menu-note {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  margin: -0.2rem 0 0.6rem;
+  min-height: 1.1em;
+}
+
+.overlay-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1.1rem;
+}
+
+.space-centre-menu {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1.4rem;
+}

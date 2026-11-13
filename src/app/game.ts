@@ -9,6 +9,8 @@ import { createPixiApp } from '../render/pixiApp';
 import { getBody } from '../sim/bodies/system';
 import type { Blueprint } from '../sim/data/blueprintSchema';
 import { loadCatalog } from '../sim/data/catalog';
+import { DataError } from '../sim/data/errors';
+import type { SaveContents } from '../sim/save/game';
 import { TWO_PI } from '../sim/math/angles';
 import { parseDesign } from '../sim/vessel/blueprint';
 import { createSimContext } from '../sim/world/context';
@@ -25,6 +27,7 @@ import { flightStatsTable } from '../ui/flightSummary';
 import { formatDistance, formatGameDate, formatSpeed } from '../ui/format';
 import { FlightHud } from '../ui/hud/flightHud';
 import { showLibrary } from '../ui/libraryDialog';
+import { MainMenu, savesList } from '../ui/mainMenu';
 import { Messages } from '../ui/messages';
 import { Overlay, type OverlayButton } from '../ui/overlay';
 import { controlsReference } from '../ui/pauseMenu';
@@ -41,13 +44,15 @@ import { KeyboardInput } from './input';
 import { startLoop } from './loop';
 import { MapControls } from './mapControls';
 import { requestPersistentStorage } from './storage/db';
+import { downloadJson, pickJsonFile } from './storage/files';
+import { GameStore, type GameRecord, type SaveSlot } from './storage/gameStore';
 import { DesignLibrary } from './storage/designLibrary';
 
 /** A landing only gets a summary if the flight lasted at least this long. */
 const MIN_FLIGHT_FOR_SUMMARY_S = 10;
 
-/** Where the player is: the hub, the builder, flying a vessel, or the tracking station. */
-type Mode = 'spaceCentre' | 'builder' | 'flight' | 'tracking';
+/** Where the player is: the main menu, the hub, the builder, flying a vessel, or the tracking station. */
+type Mode = 'menu' | 'spaceCentre' | 'builder' | 'flight' | 'tracking';
 
 const STAY_REASONS = {
   thrusting: 'You cannot leave a vessel while its engine is running.',
@@ -75,6 +80,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   pixi.stage.addChild(view.container, mapView.container, builderView.container);
 
   const library = new DesignLibrary(catalog, rocket);
+  const store = new GameStore(catalog);
   void requestPersistentStorage();
   // The design that was open last time, or the starter rocket on a first visit.
   const openingDesign = (await library.loadWorkbench()) ?? rocket;
@@ -85,7 +91,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const overlay = new Overlay();
   root.append(ui);
 
-  let mode: Mode = 'spaceCentre';
+  let mode: Mode = 'menu';
+  /** The game being played, which saves are written to. Null at the main menu and in dev scenarios. */
+  let currentGame: GameRecord | null = null;
+  let sinceAutosaveS = 0;
   /** Whether the map is showing in place of the flight view. The sim runs either way. */
   let mapOpen = false;
   let pauseMenuOpen = false;
@@ -94,6 +103,97 @@ export async function startGame(root: HTMLElement): Promise<void> {
   let beforeLaunch: WorldState | null = null;
   /** Set when a landing is the first on its body, so the summary can say so. */
   let pendingFirstLanding: string | null = null;
+
+  // ---- Saving and loading ----------------------------------------------------------------
+
+  const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+  const contents = (): SaveContents => ({ ...scene.snapshot(), revertToBuilder: beforeLaunch });
+
+  /** Writes the current state to one of the game's save slots. Does nothing when no game is being played. */
+  const save = async (slot: SaveSlot, name = ''): Promise<boolean> => {
+    if (!currentGame || mode === 'menu') return false;
+    try {
+      await store.write(currentGame.id, slot, name, contents());
+      return true;
+    } catch (error) {
+      messages.show(`Could not save: ${errorText(error)}`, 'bad');
+      return false;
+    }
+  };
+  const autosave = (): void => {
+    sinceAutosaveS = 0;
+    void save('auto');
+  };
+
+  /** Puts a loaded save on screen: in flight if a vessel was being flown, otherwise at the space centre. */
+  const restore = (game: GameRecord, loaded: SaveContents): void => {
+    currentGame = game;
+    scene.restore(loaded.world, loaded.revertToLaunch);
+    setMode(loaded.world.activeVesselId ? 'flight' : 'spaceCentre', false);
+    beforeLaunch = loaded.revertToBuilder;
+  };
+  const loadSave = async (game: GameRecord, saveId: string): Promise<void> => {
+    restore(game, await store.read(saveId));
+  };
+  const quickload = (): void => {
+    const game = currentGame;
+    if (!game) return;
+    loadSave(game, `${game.id}/quick`).then(
+      () => messages.show('Quickloaded'),
+      (error: unknown) => messages.show(error instanceof DataError ? error.message : 'There is no quicksave to load yet.', 'bad'),
+    );
+  };
+  const quicksave = (): void => {
+    void save('quick').then((saved) => {
+      if (saved) messages.show('Quicksaved', 'good');
+    });
+  };
+
+  /** Asks for a name and writes a manual save. */
+  const showSaveDialog = (back: () => void): void => {
+    const input = el('input', 'builder-name');
+    input.type = 'text';
+    input.maxLength = 40;
+    input.value = formatGameDate(scene.state.timeS, dayLengthS).replace(/\s+/g, ' ');
+    const commit = (): void => {
+      void save('manual', input.value).then((saved) => {
+        back();
+        if (saved) messages.show(`Saved "${input.value.trim() || 'Save'}"`, 'good');
+      });
+    };
+    input.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      if (event.key === 'Enter') commit();
+    });
+    const label = el('label', 'overlay-field');
+    label.append(el('span', 'readout-label', 'Name of the save'), input);
+    overlay.show('Save game', [label], [
+      { label: 'Save', onClick: commit, primary: true },
+      { label: 'Cancel', onClick: back },
+    ]);
+    input.focus();
+    input.select();
+  };
+  /** Lists the current game's saves to load or delete. */
+  const showLoadDialog = (back: () => void, notice = ''): void => {
+    const game = currentGame;
+    if (!game) return;
+    void savesList(
+      game,
+      dayLengthS,
+      { listSaves: (id) => store.listSaves(id), loadSave, deleteSave: async (id) => void (await store.deleteSave(id)) },
+      (message) => showLoadDialog(back, message),
+      () => showLoadDialog(back),
+    ).then((list) => {
+      overlay.show('Load game', [...(notice ? [notice] : []), list], [{ label: 'Back', onClick: back, primary: true }]);
+    });
+  };
+  const quitToMenu = (): void => {
+    void save('auto').then(() => {
+      currentGame = null;
+      setMode('menu', false);
+    });
+  };
 
   // ---- Overlays: summaries and the pause menu -------------------------------------------
 
@@ -133,7 +233,14 @@ export async function startGame(root: HTMLElement): Promise<void> {
         { label: 'Resume', onClick: closeOverlay, primary: true },
         ...revertButtons(),
         ...leaving.buttons,
+        ...(currentGame
+          ? [
+              { label: 'Save game', onClick: () => showSaveDialog(main) },
+              { label: 'Load game', onClick: () => showLoadDialog(main) },
+            ]
+          : []),
         { label: 'Controls', onClick: controls },
+        { label: 'Main menu', onClick: quitToMenu },
       ]);
     };
     const controls = (): void => {
@@ -209,8 +316,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
     }
   };
 
-  const setMode = (next: Mode): void => {
+  /** Changes place. Every change of place is also a moment to autosave, unless told otherwise. */
+  const setMode = (next: Mode, andSave = true): void => {
     mode = next;
+    mainMenu.element.hidden = next !== 'menu';
+    if (next === 'menu') void mainMenu.refresh();
     builderView.container.visible = next === 'builder';
     hud.element.hidden = next !== 'flight';
     builderPanel.element.hidden = next !== 'builder';
@@ -222,6 +332,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     closeOverlay();
     // The tracking station is the map; a flight starts in the flight view.
     setMapOpen(next === 'tracking');
+    if (andSave) autosave();
   };
 
   /** Stops flying and goes to the space centre or the tracking station. */
@@ -330,6 +441,61 @@ export async function startGame(root: HTMLElement): Promise<void> {
     openBuilder: () => setMode('builder'),
     openLaunchpad: () => openLibrary((design) => launch(design, 'spaceCentre'), 'Choose a design to launch'),
     openTrackingStation: () => setMode('tracking'),
+    saveGame: () => showSaveDialog(closeOverlay),
+    loadGame: () => showLoadDialog(closeOverlay),
+    mainMenu: quitToMenu,
+  });
+
+  // ---- The main menu ----------------------------------------------------------------------
+
+  const startNewGame = (name: string): void => {
+    store.createGame(name).then(
+      (game) => {
+        currentGame = game;
+        scene.load(emptyWorld());
+        beforeLaunch = null;
+        setMode('spaceCentre');
+      },
+      (error: unknown) => messages.show(`Could not start a game: ${errorText(error)}`, 'bad'),
+    );
+  };
+  const mainMenu = new MainMenu(overlay, dayLengthS, {
+    continueGame: () => {
+      void (async () => {
+        const game = (await store.listGames())[0];
+        if (!game) return;
+        const latest = (await store.listSaves(game.id))[0];
+        if (latest) await loadSave(game, latest.id);
+        else {
+          currentGame = game;
+          scene.load(emptyWorld());
+          setMode('spaceCentre');
+        }
+      })().catch((error: unknown) => messages.show(errorText(error), 'bad'));
+    },
+    newGame: startNewGame,
+    listGames: () => store.listGames(),
+    listSaves: (gameId) => store.listSaves(gameId),
+    loadSave,
+    deleteSave: async (saveId) => void (await store.deleteSave(saveId)),
+    deleteGame: (gameId) => store.deleteGame(gameId),
+    exportGame: async (gameId) => {
+      const { fileName, data } = await store.exportGame(gameId);
+      downloadJson(fileName, data);
+    },
+    importGame: async () => {
+      const file = await pickJsonFile();
+      if (!file) return null;
+      const game = await store.importGame(file.data, `"${file.name}"`);
+      return `Imported "${game.name}". It is now in Load game.`;
+    },
+    exportDesigns: async () => downloadJson('rocket-designs.deltahorizon.json', await library.exportAll()),
+    importDesigns: async () => {
+      const file = await pickJsonFile();
+      if (!file) return null;
+      const count = await library.importAll(file.data, `"${file.name}"`);
+      return count === 1 ? 'Imported 1 design.' : `Imported ${count} designs.`;
+    },
   });
   const trackingPanel = new TrackingPanel({
     fly: (id) => {
@@ -360,6 +526,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   ui.append(
     hud.element,
+    mainMenu.element,
     spaceCentre.element,
     builderPanel.element,
     builderPanel.engineer.element,
@@ -397,7 +564,13 @@ export async function startGame(root: HTMLElement): Promise<void> {
     });
   }
 
-  setMode('spaceCentre');
+  setMode('menu', false);
+
+  // Save when the page is hidden or closed, so reopening the game carries on from here.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) autosave();
+  });
+  window.addEventListener('pagehide', autosave);
 
   /** Flight key presses waiting for the next step. */
   let pressedForStep: Action[] = [];
@@ -405,6 +578,14 @@ export async function startGame(root: HTMLElement): Promise<void> {
   startLoop({
     step() {
       const pressed = input.takePressed();
+      if (mode === 'menu') {
+        if (pressed.includes('pause') && overlay.open) overlay.hide();
+        return;
+      }
+      if (mode !== 'builder' && !overlay.open) {
+        if (pressed.includes('quicksave')) quicksave();
+        if (pressed.includes('quickload')) quickload();
+      }
       if (mode === 'spaceCentre') {
         if (pressed.includes('pause') && overlay.open) closeOverlay();
         return;
@@ -444,10 +625,16 @@ export async function startGame(root: HTMLElement): Promise<void> {
       pressedForStep = [];
     },
     frame(alpha, frameS) {
+      // Autosave at the interval set in the tuning file, counted in real time while playing.
+      sinceAutosaveS += frameS;
+      if (sinceAutosaveS >= sim.catalog.tuning.autosaveIntervalS && mode !== 'menu' && !overlay.open) autosave();
+
       const width = pixi.screen.width;
       const height = pixi.screen.height;
       if (mode === 'builder') {
         builder.frame(width, height);
+      } else if (mode === 'menu') {
+        // Nothing moves on the main menu.
       } else if (mode === 'spaceCentre') {
         spaceCentre.update(
           formatGameDate(scene.state.timeS, dayLengthS),

@@ -4,9 +4,11 @@
  */
 
 const DATABASE_NAME = 'delta-horizon';
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 
 export const DESIGN_STORE = 'designs';
+export const GAME_STORE = 'games';
+export const SAVE_STORE = 'saves';
 
 let opening: Promise<IDBDatabase> | null = null;
 
@@ -15,8 +17,8 @@ function openDatabase(): Promise<IDBDatabase> {
     const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
     request.onupgradeneeded = () => {
       const database = request.result;
-      if (!database.objectStoreNames.contains(DESIGN_STORE)) {
-        database.createObjectStore(DESIGN_STORE, { keyPath: 'id' });
+      for (const store of [DESIGN_STORE, GAME_STORE, SAVE_STORE]) {
+        if (!database.objectStoreNames.contains(store)) database.createObjectStore(store, { keyPath: 'id' });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -44,7 +46,7 @@ export const getRecord = <T>(store: string, id: string): Promise<T | undefined> 
 
 export const getAllRecords = <T>(store: string): Promise<T[]> => run<T[]>(store, 'readonly', (s) => s.getAll());
 
-export const putRecord = (store: string, record: { id: string }): Promise<unknown> =>
+export const putRecord = <T extends { readonly id: string }>(store: string, record: T): Promise<unknown> =>
   run(store, 'readwrite', (s) => s.put(record));
 
 export const deleteRecord = (store: string, id: string): Promise<unknown> =>

@@ -4,6 +4,9 @@ export interface SpaceCentreActions {
   openBuilder(): void;
   openLaunchpad(): void;
   openTrackingStation(): void;
+  saveGame(): void;
+  loadGame(): void;
+  mainMenu(): void;
 }
 
 /** The space centre: the hub between flights. It shows the date and leads to the builder, the launchpad and the tracking station. */
@@ -35,6 +38,19 @@ export class SpaceCentre {
       grid.append(place);
     }
     panel.append(grid);
+
+    const menu = el('div', 'space-centre-menu');
+    for (const [label, action] of [
+      ['Save game', actions.saveGame],
+      ['Load game', actions.loadGame],
+      ['Main menu', actions.mainMenu],
+    ] as const) {
+      const button = el('button', 'button button-small', label);
+      button.type = 'button';
+      button.addEventListener('click', action);
+      menu.append(button);
+    }
+    panel.append(menu);
     this.element.append(panel);
   }
 

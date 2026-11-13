@@ -1,5 +1,6 @@
 import type { Blueprint } from '../../sim/data/blueprintSchema';
 import type { Catalog } from '../../sim/data/catalog';
+import { DataError } from '../../sim/data/errors';
 import { deserializeDesign, serializeDesign, type DesignFile } from '../../sim/save/design';
 import { DESIGN_STORE, deleteRecord, getAllRecords, getRecord, putRecord } from './db';
 
@@ -23,6 +24,7 @@ interface DesignRecord {
 /** The design open in the builder is kept under this id, apart from the named designs. */
 const WORKBENCH_ID = '@workbench';
 export const STARTER_ID = '@starter';
+const LIBRARY_EXPORT_KIND = 'delta-horizon-designs';
 
 /**
  * The design library: named rocket designs kept in browser storage, shared
@@ -83,6 +85,33 @@ export class DesignLibrary {
     } catch {
       return null;
     }
+  }
+
+  /** Every saved design (not the built-in starter) as one object, ready to be written to a file. */
+  async exportAll(): Promise<unknown> {
+    const records = await getAllRecords<DesignRecord>(DESIGN_STORE);
+    return {
+      kind: LIBRARY_EXPORT_KIND,
+      formatVersion: 1,
+      designs: records.filter((record) => record.id !== WORKBENCH_ID).map((record) => record.file),
+    };
+  }
+
+  /**
+   * Imports designs from an exported file, adding them to the library. Each
+   * is validated first; if any is corrupt, nothing is imported. Returns how
+   * many were added.
+   */
+  async importAll(raw: unknown, source: string): Promise<number> {
+    const file = raw as { kind?: unknown; designs?: unknown } | null;
+    if (!file || typeof file !== 'object' || file.kind !== LIBRARY_EXPORT_KIND || !Array.isArray(file.designs)) {
+      throw new DataError(source, ['this is not an exported Delta Horizon design library']);
+    }
+    const designs = file.designs.map((design, index) =>
+      deserializeDesign(design, this.catalog, `${source}, design ${index + 1}`),
+    );
+    for (const design of designs) await this.save(design);
+    return designs.length;
   }
 
   private async put(id: string, blueprint: Blueprint): Promise<void> {

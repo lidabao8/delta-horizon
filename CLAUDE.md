@@ -226,3 +226,5 @@ All agreed on 2026-11-11.
 - 2026-11-12: Key events with no physical key code fall back to the typed character, so virtual keyboards and automation can press punctuation keys.
 - 2026-11-12: The game opens in the space centre. Time stands still in the space centre and the builder, and runs in flight and in the tracking station.
 - 2026-11-12: Leaving a flight puts every flying vessel on rails with nothing active. "Revert to builder" restores the world as it was before that launch.
+- 2026-11-12: The save format is at version 2, with a version 1 fixture and migration. A save holds the world and the two revert points. Storage tests run against `fake-indexeddb`.
+- 2026-11-12: The game opens at the main menu. Autosave runs on every change of place, every 180 s of play, and when the page is hidden or closed.

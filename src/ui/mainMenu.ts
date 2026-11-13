@@ -1,0 +1,202 @@
+import type { GameRecord, SaveSummary } from '../app/storage/gameStore';
+import { TextCell, el } from './dom';
+import { formatGameDate } from './format';
+import type { Overlay } from './overlay';
+
+export interface MainMenuActions {
+  /** Continues the most recently played game from its latest save. */
+  continueGame(): void;
+  newGame(name: string): void;
+  listGames(): Promise<GameRecord[]>;
+  listSaves(gameId: string): Promise<SaveSummary[]>;
+  loadSave(game: GameRecord, saveId: string): Promise<void>;
+  deleteSave(saveId: string): Promise<void>;
+  deleteGame(gameId: string): Promise<void>;
+  exportGame(gameId: string): Promise<void>;
+  importGame(): Promise<string | null>;
+  exportDesigns(): Promise<void>;
+  importDesigns(): Promise<string | null>;
+}
+
+const smallButton = (label: string, onClick: () => void): HTMLButtonElement => {
+  const button = el('button', 'button button-small', label);
+  button.type = 'button';
+  button.addEventListener('click', onClick);
+  return button;
+};
+
+const when = (savedAt: number): string =>
+  new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** A game's saves as a list, each with Load and Delete. Used by the main menu and the in-game load screen. */
+export async function savesList(
+  game: GameRecord,
+  dayLengthS: number,
+  actions: Pick<MainMenuActions, 'listSaves' | 'loadSave' | 'deleteSave'>,
+  onError: (message: string) => void,
+  refresh: () => void,
+): Promise<HTMLElement> {
+  const list = el('div', 'library-list');
+  const saves = await actions.listSaves(game.id);
+  if (saves.length === 0) list.append(el('div', 'builder-empty', 'This game has no saves yet.'));
+  for (const save of saves) {
+    const row = el('div', 'library-item');
+    const text = el('div', 'library-name');
+    text.append(
+      el('div', undefined, save.name),
+      el('div', 'library-tag', `${formatGameDate(save.gameTimeS, dayLengthS)} · saved ${when(save.savedAt)}`),
+    );
+    row.append(
+      text,
+      smallButton('Load', () => {
+        actions.loadSave(game, save.id).catch((error: unknown) => onError(error instanceof Error ? error.message : String(error)));
+      }),
+      smallButton('Delete', () => {
+        actions.deleteSave(save.id).then(refresh, (error: unknown) => onError(String(error)));
+      }),
+    );
+    list.append(row);
+  }
+  return list;
+}
+
+/** The main menu: continue, new game, load, and moving games and designs in and out as files. */
+export class MainMenu {
+  readonly element = el('div', 'space-centre main-menu');
+  private readonly continueButton: HTMLButtonElement;
+  private readonly continueNote: TextCell;
+
+  constructor(
+    private readonly overlay: Overlay,
+    private readonly dayLengthS: number,
+    private readonly actions: MainMenuActions,
+  ) {
+    const panel = el('div', 'main-menu-panel');
+    panel.append(el('h1', 'main-menu-title', 'Delta Horizon'), el('div', 'main-menu-tagline', 'Build a rocket. Reach orbit. Land on Lumen.'));
+
+    const big = (label: string, onClick: () => void, primary = false): HTMLButtonElement => {
+      const button = el('button', primary ? 'button button-primary' : 'button', label);
+      button.type = 'button';
+      button.addEventListener('click', onClick);
+      return button;
+    };
+    this.continueButton = big('Continue', actions.continueGame, true);
+    const note = el('div', 'main-menu-note');
+    this.continueNote = new TextCell(note);
+    const column = el('div', 'main-menu-buttons');
+    column.append(
+      this.continueButton,
+      note,
+      big('New game', () => this.showNewGame()),
+      big('Load game', () => void this.showGames()),
+      big('Import and export', () => this.showFiles()),
+    );
+    panel.append(column);
+    this.element.append(panel);
+  }
+
+  /** Refreshes the Continue button for the most recently played game. */
+  async refresh(): Promise<void> {
+    const latest = (await this.actions.listGames())[0];
+    this.continueButton.hidden = !latest;
+    this.continueNote.set(latest ? `${latest.name} · last played ${when(latest.lastPlayedAt)}` : 'No saved games yet.');
+  }
+
+  private close = (): void => {
+    this.overlay.hide();
+    void this.refresh();
+  };
+
+  private showNewGame(): void {
+    const input = el('input', 'builder-name');
+    input.type = 'text';
+    input.maxLength = 40;
+    input.value = 'My space programme';
+    const start = (): void => {
+      this.overlay.hide();
+      this.actions.newGame(input.value);
+    };
+    input.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      if (event.key === 'Enter') start();
+    });
+    const label = el('label', 'overlay-field');
+    label.append(el('span', 'readout-label', 'Name of the game'), input);
+    this.overlay.show('New game', [label], [
+      { label: 'Start', onClick: start, primary: true },
+      { label: 'Cancel', onClick: this.close },
+    ]);
+    input.focus();
+    input.select();
+  }
+
+  private async showGames(notice = ''): Promise<void> {
+    const games = await this.actions.listGames();
+    const list = el('div', 'library-list');
+    if (games.length === 0) list.append(el('div', 'builder-empty', 'No saved games yet.'));
+    for (const game of games) {
+      const row = el('div', 'library-item');
+      const text = el('div', 'library-name');
+      text.append(el('div', undefined, game.name), el('div', 'library-tag', `Last played ${when(game.lastPlayedAt)}`));
+      row.append(
+        text,
+        smallButton('Saves', () => void this.showSaves(game)),
+        smallButton('Export', () => {
+          this.actions.exportGame(game.id).catch((error: unknown) => void this.showGames(String(error)));
+        }),
+        smallButton('Delete', () => this.confirmDelete(game)),
+      );
+      list.append(row);
+    }
+    this.overlay.show('Load game', [...(notice ? [notice] : []), list], [{ label: 'Close', onClick: this.close, primary: true }]);
+  }
+
+  private async showSaves(game: GameRecord, notice = ''): Promise<void> {
+    const list = await savesList(
+      game,
+      this.dayLengthS,
+      this.actions,
+      (message) => void this.showSaves(game, message),
+      () => void this.showSaves(game),
+    );
+    this.overlay.show(game.name, [...(notice ? [notice] : []), list], [
+      { label: 'Back', onClick: () => void this.showGames(), primary: true },
+    ]);
+  }
+
+  private confirmDelete(game: GameRecord): void {
+    this.overlay.show(`Delete "${game.name}"?`, ['The game and all of its saves will be removed. This cannot be undone.'], [
+      { label: 'Cancel', onClick: () => void this.showGames(), primary: true },
+      {
+        label: 'Delete the game',
+        onClick: () => {
+          this.actions.deleteGame(game.id).then(() => this.showGames(`Deleted "${game.name}".`), (error: unknown) => this.showGames(String(error)));
+        },
+      },
+    ]);
+  }
+
+  private showFiles(notice = ''): void {
+    const report = (work: Promise<string | null | void>): void => {
+      work.then(
+        (message) => {
+          if (message) this.showFiles(message);
+        },
+        (error: unknown) => this.showFiles(error instanceof Error ? error.message : String(error)),
+      );
+    };
+    this.overlay.show(
+      'Import and export',
+      [
+        ...(notice ? [notice] : []),
+        'Games and rocket designs are kept in this browser. Export them to a file to keep a copy or move them to another computer. To export a game, use Load game.',
+      ],
+      [
+        { label: 'Import a game from a file', onClick: () => report(this.actions.importGame()) },
+        { label: 'Export my rocket designs', onClick: () => report(this.actions.exportDesigns()) },
+        { label: 'Import rocket designs from a file', onClick: () => report(this.actions.importDesigns()) },
+        { label: 'Close', onClick: this.close, primary: true },
+      ],
+    );
+  }
+}

@@ -28,7 +28,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 11. Sphere of influence and trajectory patches
 - [x] 12. Maneuver nodes and the Lumen landing (built and tested; the hand-flown flight from pad to Lumen is still to do, in step 18)
 - [x] 13. Several flights, space centre and tracking station
-- [ ] 14. Game saves and main menu
+- [x] 14. Game saves and main menu (export and import are covered by tests, not yet tried with real files in the browser)
 - [ ] 15. Settings, key rebinding and accessibility
 - [ ] 16. Audio
 - [ ] 17. Tutorial and hints
@@ -263,6 +263,8 @@ All data files are validated with Zod on load. A failed validation shows a reada
 **The starter rocket** is a blueprint in `data/starter-rocket.json`.
 
 **Blueprints** are a format version, a name and a list of part instances. Each instance has an id, a `partId`, its `params` (tank diameter and length, engine thrust limit) and an `attachedTo` link naming the parent instance and node. Milestone 1 uses only the `top` and `bottom` nodes. A valid blueprint has exactly one capsule.
+
+**Saves** are format version 2. Version 1 (before first-landing records and maneuver nodes) is kept as a fixture in `src/sim/save/fixtures/` and migrates on load. A save also holds the two worlds the revert buttons return to.
 
 **Saves** are a format version plus the whole world: game time, every vessel (blueprint, state, mode, propellant, stage, parachute state), debris, maneuver nodes and the active vessel. Settings and the design library are stored separately from saves.
 

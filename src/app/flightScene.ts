@@ -124,6 +124,19 @@ export class FlightScene {
     this.revertPoint = world;
   }
 
+  /** The world and the point "revert to launch" returns to, for saving. */
+  snapshot(): { world: WorldState; revertToLaunch: WorldState | null } {
+    return { world: this.world, revertToLaunch: activeVessel(this.world) ? this.revertPoint : null };
+  }
+
+  /** Restores a saved world and its revert point. */
+  restore(world: WorldState, revertToLaunch: WorldState | null): void {
+    this.load(world);
+    if (revertToLaunch) this.revertPoint = revertToLaunch;
+    // A vessel that has already lifted off keeps the revert point it was saved with.
+    this.liftedOff = activeVessel(world)?.launchedAtS != null;
+  }
+
   /** Applies a command at once, without advancing time. For actions taken from menus. */
   applyNow(command: Command): void {
     const before = this.world;
