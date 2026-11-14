@@ -16,11 +16,13 @@ function readJson(name: string): unknown {
 }
 
 /** A fresh copy of the raw data files, safe for a test to modify. */
-export function readRawCatalog(): { parts: any; bodies: any; tuning: any } {
+export function readRawCatalog(): { parts: any; bodies: any; tuning: any; career: any; tech: any } {
   return {
     parts: readJson('parts.json'),
     bodies: readJson('bodies.json'),
     tuning: readJson('tuning.json'),
+    career: readJson('career.json'),
+    tech: readJson('tech.json'),
   } satisfies RawCatalog;
 }
 

@@ -2,6 +2,8 @@ import bodiesJson from '../../data/bodies.json';
 import partsJson from '../../data/parts.json';
 import starterRocketJson from '../../data/starter-rocket.json';
 import tuningJson from '../../data/tuning.json';
+import careerJson from '../../data/career.json';
+import techJson from '../../data/tech.json';
 import { AudioEngine } from '../audio/audioEngine';
 import { cuesForEvents } from '../audio/eventSounds';
 import type { SimEvent } from '../sim/world/events';
@@ -86,7 +88,7 @@ const STAY_REASONS = {
  * bad data file) if it cannot start.
  */
 export async function startGame(root: HTMLElement): Promise<void> {
-  const catalog = loadCatalog({ parts: partsJson, bodies: bodiesJson, tuning: tuningJson });
+  const catalog = loadCatalog({ parts: partsJson, bodies: bodiesJson, tuning: tuningJson, career: careerJson, tech: techJson });
   const sim = createSimContext(catalog);
   const rocket = parseDesign(starterRocketJson, catalog, 'data/starter-rocket.json');
   const homeId = sim.bodies.rootId;

@@ -72,6 +72,8 @@ export const PartSchema = z.strictObject({
   diameterM: positive,
   heightM: positive,
   crashToleranceMS: positive,
+  /** What the part costs in a career. A tank's propellant and structure are priced separately (data/career.json). */
+  costFunds: nonNegative,
   drag: DragSchema,
   command: CommandSchema.optional(),
   tank: TankSchema.optional(),

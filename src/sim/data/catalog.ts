@@ -1,4 +1,6 @@
 import { BodiesFileSchema, type BodyDef } from './bodySchema';
+import { CareerFileSchema, TechFileSchema, type CareerData, type TechNode } from './careerSchema';
+import { DataError } from './errors';
 import { parseData } from './errors';
 import { PartsFileSchema, type PartDef } from './partSchema';
 import { TuningSchema, type Tuning } from './tuningSchema';
@@ -8,6 +10,8 @@ export interface RawCatalog {
   readonly parts: unknown;
   readonly bodies: unknown;
   readonly tuning: unknown;
+  readonly career: unknown;
+  readonly tech: unknown;
 }
 
 /** Every piece of validated game data. Read-only: the sim receives it as an argument. */
@@ -20,6 +24,9 @@ export interface Catalog {
   readonly bodyList: readonly BodyDef[];
   readonly rootBodyId: string;
   readonly tuning: Tuning;
+  readonly career: CareerData;
+  /** Tech nodes in file order; every node's requirements come earlier in the list. */
+  readonly tech: readonly TechNode[];
 }
 
 /** Validates the three data files and builds the catalog, or throws a DataError. */
@@ -27,9 +34,21 @@ export function loadCatalog(raw: RawCatalog): Catalog {
   const partList = parseData(PartsFileSchema, raw.parts, 'data/parts.json').parts;
   const bodies = parseData(BodiesFileSchema, raw.bodies, 'data/bodies.json').bodies;
   const tuning = parseData(TuningSchema, raw.tuning, 'data/tuning.json');
+  const career = parseData(CareerFileSchema, raw.career, 'data/career.json');
+  const tech = parseData(TechFileSchema, raw.tech, 'data/tech.json').nodes;
 
   const bodyList = parentsFirst(bodies);
   const root = bodyList[0]!;
+
+  const careerIssues = Object.keys(career.science.bodies)
+    .filter((id) => !bodies.some((body) => body.id === id))
+    .map((id) => `science.bodies: unknown body "${id}"`);
+  for (const body of bodies) {
+    if (!career.science.bodies[body.id]) careerIssues.push(`science.bodies: no entry for body "${body.id}"`);
+  }
+  if (careerIssues.length > 0) throw new DataError('data/career.json', careerIssues);
+  const techIssues = techTreeIssues(tech, new Set(partList.map((part) => part.id)));
+  if (techIssues.length > 0) throw new DataError('data/tech.json', techIssues);
 
   return {
     parts: Object.fromEntries(partList.map((part) => [part.id, part])),
@@ -38,7 +57,29 @@ export function loadCatalog(raw: RawCatalog): Catalog {
     bodyList,
     rootBodyId: root.id,
     tuning,
+    career,
+    tech,
   };
+}
+
+/** Checks the tech tree hangs together: unique ids, one free starting node, known parts, requirements listed earlier. */
+function techTreeIssues(nodes: readonly TechNode[], partIds: ReadonlySet<string>): string[] {
+  const issues: string[] = [];
+  const seen = new Set<string>();
+  nodes.forEach((node, index) => {
+    const at = `nodes[${index}] (${node.id})`;
+    if (seen.has(node.id)) issues.push(`${at}: duplicate id`);
+    for (const required of node.requires) {
+      if (!seen.has(required)) issues.push(`${at}.requires: "${required}" must be a node listed earlier`);
+    }
+    for (const part of node.unlocks.parts ?? []) {
+      if (!partIds.has(part)) issues.push(`${at}.unlocks.parts: unknown part "${part}"`);
+    }
+    seen.add(node.id);
+  });
+  const starts = nodes.filter((node) => node.requires.length === 0 && node.costScience === 0);
+  if (starts.length !== 1) issues.push('there must be exactly one starting node (no requirements, costing nothing)');
+  return issues;
 }
 
 function parentsFirst(bodies: readonly BodyDef[]): BodyDef[] {

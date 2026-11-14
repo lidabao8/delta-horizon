@@ -7,8 +7,14 @@
       "diameterM": 1.25,
       "heightM": 1.2,
       "crashToleranceMS": 12,
-      "drag": { "topCd": 0.25, "bottomCd": 1.0 },
-      "command": { "torqueNm": 5000 }
+      "costFunds": 4000,
+      "drag": {
+        "topCd": 0.25,
+        "bottomCd": 1.0
+      },
+      "command": {
+        "torqueNm": 5000
+      }
     },
     {
       "id": "tank",
@@ -17,7 +23,11 @@
       "diameterM": 1.25,
       "heightM": 2,
       "crashToleranceMS": 8,
-      "drag": { "topCd": 0.6, "bottomCd": 0.8 },
+      "costFunds": 0,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 0.8
+      },
       "tank": {
         "minDiameterM": 0.6,
         "maxDiameterM": 2.5,
@@ -34,8 +44,16 @@
       "diameterM": 1.25,
       "heightM": 1.5,
       "crashToleranceMS": 8,
-      "drag": { "topCd": 0.6, "bottomCd": 1.0 },
-      "engine": { "thrustVacN": 400000, "ispVacS": 320, "ispSlS": 280 }
+      "costFunds": 3000,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 1.0
+      },
+      "engine": {
+        "thrustVacN": 400000,
+        "ispVacS": 320,
+        "ispSlS": 280
+      }
     },
     {
       "id": "decoupler",
@@ -44,8 +62,14 @@
       "diameterM": 1.25,
       "heightM": 0.2,
       "crashToleranceMS": 8,
-      "drag": { "topCd": 0.6, "bottomCd": 0.8 },
-      "decoupler": { "ejectImpulseNs": 2500 }
+      "costFunds": 300,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 0.8
+      },
+      "decoupler": {
+        "ejectImpulseNs": 2500
+      }
     },
     {
       "id": "parachute",
@@ -54,8 +78,51 @@
       "diameterM": 0.6,
       "heightM": 0.4,
       "crashToleranceMS": 8,
-      "drag": { "topCd": 0.35, "bottomCd": 0.8 },
-      "parachute": { "deployedDragAreaM2": 1600, "maxSafeDeploySpeedMS": 600 }
+      "costFunds": 500,
+      "drag": {
+        "topCd": 0.35,
+        "bottomCd": 0.8
+      },
+      "parachute": {
+        "deployedDragAreaM2": 1600,
+        "maxSafeDeploySpeedMS": 600
+      }
+    },
+    {
+      "id": "engine-v",
+      "name": "Vacuum Engine",
+      "dryMassKg": 350,
+      "diameterM": 1.25,
+      "heightM": 1.8,
+      "crashToleranceMS": 8,
+      "costFunds": 4500,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 1.0
+      },
+      "engine": {
+        "thrustVacN": 120000,
+        "ispVacS": 350,
+        "ispSlS": 150
+      }
+    },
+    {
+      "id": "engine-l",
+      "name": "Lander Engine",
+      "dryMassKg": 180,
+      "diameterM": 0.8,
+      "heightM": 0.8,
+      "crashToleranceMS": 10,
+      "costFunds": 2000,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 1.0
+      },
+      "engine": {
+        "thrustVacN": 45000,
+        "ispVacS": 315,
+        "ispSlS": 270
+      }
     }
   ]
 }

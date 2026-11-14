@@ -17,13 +17,15 @@ function dataErrorFrom(load: () => unknown): DataError {
 describe('loadCatalog with the real data files', () => {
   const catalog = testCatalog();
 
-  it('loads the five Milestone 1 parts', () => {
+  it('loads the five Milestone 1 parts and the two Milestone 2 engines', () => {
     expect(catalog.partList.map((part) => part.id)).toEqual([
       'capsule',
       'tank',
       'engine-a',
       'decoupler',
       'parachute',
+      'engine-v',
+      'engine-l',
     ]);
     expect(catalog.parts['engine-a']?.engine).toEqual({ thrustVacN: 400000, ispVacS: 320, ispSlS: 280 });
     expect(catalog.parts['capsule']?.command?.torqueNm).toBe(5000);
@@ -158,5 +160,30 @@ describe('loadCatalog rejects bad data with a readable message', () => {
     raw.parts = [];
     const error = dataErrorFrom(() => loadCatalog(raw));
     expect(error.message).toMatch(/^data\/parts\.json is not valid:\n {2}- /);
+  });
+});
+
+describe('the career and tech data', () => {
+  const catalog = testCatalog();
+  it('loads, with one free starting node and every node reachable', () => {
+    expect(catalog.tech[0]!.id).toBe('basics');
+    expect(catalog.tech.filter((node) => node.costScience === 0)).toHaveLength(1);
+    const unlocked = catalog.tech.flatMap((node) => node.unlocks.parts ?? []);
+    for (const part of catalog.partList) expect(unlocked, part.id).toContain(part.id);
+  });
+
+  it('refuses a tech node whose requirement comes later or does not exist', () => {
+    const raw = readRawCatalog();
+    raw.tech.nodes[1].requires = ['navigation'];
+    expect(dataErrorFrom(() => loadCatalog(raw)).issues.join('\n')).toMatch(/must be a node listed earlier/);
+  });
+
+  it('refuses a tech node that unlocks an unknown part, and a career file missing a body', () => {
+    const raw = readRawCatalog();
+    raw.tech.nodes[1].unlocks.parts = ['warp-drive'];
+    expect(dataErrorFrom(() => loadCatalog(raw)).issues.join('\n')).toMatch(/unknown part "warp-drive"/);
+    const noLumen = readRawCatalog();
+    delete noLumen.career.science.bodies.lumen;
+    expect(dataErrorFrom(() => loadCatalog(noLumen)).issues.join('\n')).toMatch(/no entry for body "lumen"/);
   });
 });
