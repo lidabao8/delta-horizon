@@ -2,14 +2,14 @@ import { airAt } from '../bodies/atmosphere';
 import { rotatingFrameVelocity } from '../bodies/rotation';
 import { getBody } from '../bodies/system';
 import { lowestCornerAltitude } from '../flight/contact';
-import { parachuteOpenFraction, type ParachuteState } from '../flight/parachute';
+import { fullParachuteAreaM2, parachuteOpenFraction, type ParachuteState, type ParachuteWait } from '../flight/parachute';
 import type { SasMode, VelocityReference } from '../flight/sas';
 import { angleDelta } from '../math/angles';
 import { elementsFromState, timeToApoapsis, timeToPeriapsis } from '../orbit/elements';
 import { assemble } from '../vessel/assemble';
 import { thrustAt } from '../vessel/engine';
 import { boundsAbout, massProps } from '../vessel/massProps';
-import { engineStatus } from './advanceVessel';
+import { armedParachuteWait, engineStatus } from './advanceVessel';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
 import { nodeInfo, type NodeInfo } from './maneuverInfo';
@@ -56,6 +56,12 @@ export interface FlightReadouts {
   readonly referenceSpeedMS: number;
   readonly progradeFromVerticalRad: number | null;
   readonly parachute: ParachuteState['status'];
+  /** Whether the vessel carries a parachute at all. */
+  readonly hasParachute: boolean;
+  /** Why an armed parachute has not opened yet (null when it is not armed, or opens now). */
+  readonly parachuteWait: ParachuteWait | null;
+  /** The height an armed parachute opens below. */
+  readonly parachuteOpenBelowM: number;
   /** How far open the parachute is, 0–1. */
   readonly parachuteOpenFraction: number;
   /**
@@ -133,6 +139,10 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
           ? angleDelta(verticalRad, Math.atan2(relY, relX))
           : null,
     parachute: vessel.parachute.status,
+    hasParachute: fullParachuteAreaM2(assembly) > 0,
+    parachuteOpenBelowM: sim.catalog.tuning.parachuteOpenBelowM,
+    parachuteWait:
+      vessel.parachute.status === 'armed' && !landed ? armedParachuteWait(vessel, r, v, assembly, props.comM, sim) : null,
     parachuteOpenFraction: parachuteOpenFraction(vessel.parachute, timeS, sim.catalog.tuning.parachuteOpeningTimeS),
     apoapsisAltitudeM: elements && closed ? elements.apoapsisRadiusM - body.radiusM : null,
     periapsisAltitudeM: elements ? elements.periapsisRadiusM - body.radiusM : null,

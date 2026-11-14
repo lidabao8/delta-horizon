@@ -1,5 +1,6 @@
 import type { FlightReadouts } from '../../sim/world/readouts';
 import { TextCell, el } from '../dom';
+import { guideTarget } from '../guide';
 import {
   formatClock,
   formatDistance,
@@ -68,6 +69,27 @@ function setGauge(target: Gauge, fraction: number, text: string): void {
   target.fill.style.transform = `scaleX(${clamped})`;
 }
 
+/** The parachute's state in a few words; when armed, why it has not opened yet. */
+function parachuteText(readouts: FlightReadouts): string {
+  switch (readouts.parachute) {
+    case 'stowed':
+      return 'Packed';
+    case 'armed':
+      switch (readouts.parachuteWait) {
+        case null:
+          return 'Armed';
+        case 'too high':
+          return `Armed · opens below ${formatDistance(readouts.parachuteOpenBelowM)}`;
+        default:
+          return `Armed · ${readouts.parachuteWait}`;
+      }
+    case 'deployed':
+      return readouts.parachuteOpenFraction < 1 ? `Opening ${formatPercent(readouts.parachuteOpenFraction)}` : 'Open';
+    case 'destroyed':
+      return 'Torn off';
+  }
+}
+
 /** The flight HUD: clock, flight readouts, attitude indicator and engine gauges. */
 export class FlightHud {
   readonly element = el('div', 'hud');
@@ -86,6 +108,7 @@ export class FlightHud {
   private readonly throttle = gauge('Throttle');
   private readonly propellant = gauge('Propellant');
   private readonly sas = readout('SAS');
+  private readonly parachute = readout('Parachute');
   private readonly nodePanel = el('div', 'hud-panel hud-node');
   private readonly nodeDeltaV = readout('Node Δv');
   private readonly nodeTime = readout('Node in');
@@ -113,13 +136,24 @@ export class FlightHud {
       this.mass.row,
     );
 
-    const centre = el('div', 'hud-panel hud-attitude');
+    guideTarget(this.altitude.row, 'altitude');
+    guideTarget(this.vertical.row, 'vertical');
+    guideTarget(this.horizontal.row, 'horizontal');
+    guideTarget(this.apoapsis.row, 'apoapsis');
+    guideTarget(this.periapsis.row, 'periapsis');
+    guideTarget(this.throttle.row, 'throttle');
+    guideTarget(this.propellant.row, 'propellant');
+    guideTarget(this.sas.row, 'sas');
+    guideTarget(this.warp.row, 'warp');
+
+    const centre = guideTarget(el('div', 'hud-panel hud-attitude'), 'attitude');
     const reference = el('div', 'hud-reference');
     centre.append(this.attitude.element, reference);
     this.reference = new TextCell(reference);
 
     const right = el('div', 'hud-panel hud-column');
-    right.append(this.throttle.row, this.propellant.row, this.sas.row, this.warp.row);
+    right.append(this.throttle.row, this.propellant.row, this.sas.row, this.parachute.row, this.warp.row);
+    guideTarget(this.parachute.row, 'parachute');
 
     const cluster = el('div', 'hud-cluster');
     cluster.append(left, centre, right);
@@ -166,6 +200,8 @@ export class FlightHud {
     this.periapsis.value.set(apsisText(readouts.periapsisAltitudeM, readouts.timeToPeriapsisS));
 
     this.sas.value.set(SAS_LABELS[readouts.sasMode]);
+    this.parachute.row.hidden = !readouts.hasParachute;
+    this.parachute.value.set(parachuteText(readouts));
     this.attitude.update(
       readouts.noseFromVerticalRad,
       readouts.progradeFromVerticalRad,

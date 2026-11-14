@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import type { SimEvent } from '../sim/world/events';
+import type { FlightReadouts } from '../sim/world/readouts';
+import { describeAction, DEFAULT_BINDINGS } from './bindings';
+import { HINT_IDS, dueHints, hintText, type HintContext, type HintId } from './hints';
+
+const readouts = (overrides: Partial<FlightReadouts> = {}): FlightReadouts =>
+  ({
+    bodyId: 'cradle',
+    bodyName: 'Cradle',
+    landed: false,
+    altitudeM: 5_000,
+    verticalSpeedMS: 100,
+    horizontalSpeedMS: 0,
+    apoapsisAltitudeM: 10_000,
+    periapsisAltitudeM: -600_000,
+    node: null,
+    ...overrides,
+  }) as FlightReadouts;
+
+const context = (overrides: Partial<HintContext> = {}): HintContext => ({
+  readouts: readouts(),
+  homeBodyId: 'cradle',
+  atmosphereTopM: 70_000,
+  mapOpen: false,
+  encounterBodyId: null,
+  events: [],
+  activeVesselId: 'v',
+  ...overrides,
+});
+
+/** Plays a series of moments through the hint system as the game does: each hint shown is remembered. */
+function play(moments: HintContext[], seen: string[] = []): { shown: HintId[]; seen: string[] } {
+  const shown: HintId[] = [];
+  let remembered = [...seen];
+  for (const moment of moments) {
+    const due = dueHints(moment, remembered, true);
+    shown.push(...due);
+    remembered = [...remembered, ...due];
+  }
+  return { shown, seen: remembered };
+}
+
+const soiIntoLumen: SimEvent = { type: 'soiChanged', timeS: 1, vesselId: 'v', fromBodyId: 'cradle', toBodyId: 'lumen' };
+
+describe('one-time hints', () => {
+  it('fire for the right moments, in the order of a flight to Lumen', () => {
+    const flight = [
+      context({ readouts: readouts({ landed: true, altitudeM: 0, apoapsisAltitudeM: null, periapsisAltitudeM: null }) }),
+      context(), // climbing through the air
+      context({ readouts: readouts({ altitudeM: 75_000, apoapsisAltitudeM: 90_000, periapsisAltitudeM: 20_000 }) }),
+      context({ readouts: readouts({ altitudeM: 90_000, apoapsisAltitudeM: 92_000, periapsisAltitudeM: 75_000 }) }),
+      context({ readouts: readouts({ altitudeM: 90_000, apoapsisAltitudeM: 92_000, periapsisAltitudeM: 75_000 }), mapOpen: true }),
+      context({
+        readouts: readouts({ altitudeM: 90_000, node: {} as FlightReadouts['node'] }),
+        mapOpen: true,
+        encounterBodyId: 'lumen',
+      }),
+      context({ readouts: readouts({ bodyId: 'lumen', bodyName: 'Lumen', altitudeM: 400_000, verticalSpeedMS: -300 }), atmosphereTopM: null }),
+      context({ readouts: readouts({ bodyId: 'lumen', bodyName: 'Lumen', altitudeM: 9_000, verticalSpeedMS: -40 }), atmosphereTopM: null }),
+    ];
+    expect(play(flight).shown).toEqual(['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach']);
+  });
+
+  it('fire only once each, however often their moment comes round', () => {
+    const inOrbit = context({ readouts: readouts({ altitudeM: 90_000, apoapsisAltitudeM: 92_000, periapsisAltitudeM: 75_000 }), mapOpen: true });
+    const { shown } = play([inOrbit, inOrbit, inOrbit, context({ mapOpen: true })]);
+    expect(shown).toEqual(['aboveAtmosphere', 'stableOrbit', 'mapOpened']);
+  });
+
+  it('fire again after a reset', () => {
+    const inOrbit = context({ readouts: readouts({ altitudeM: 90_000, apoapsisAltitudeM: 92_000, periapsisAltitudeM: 75_000 }) });
+    const first = play([inOrbit]);
+    expect(play([inOrbit], first.seen).shown).toEqual([]);
+    // The settings screen's "Show all hints again" empties the list of hints seen.
+    expect(play([inOrbit], []).shown).toEqual(['aboveAtmosphere', 'stableOrbit']);
+  });
+
+  it('do not fire while hints are turned off', () => {
+    expect(dueHints(context({ mapOpen: true }), [], false)).toEqual([]);
+  });
+
+  it('do not fire for things that are not happening', () => {
+    // On the pad with nothing to show: nothing is due.
+    expect(dueHints(context({ readouts: readouts({ landed: true, altitudeM: 0 }) }), [], true)).toEqual([]);
+    // Nothing is flown (menus, builder): nothing is due, even with the map flag set.
+    expect(dueHints(context({ readouts: null, mapOpen: true }), [], true)).toEqual([]);
+    // A suborbital hop above the atmosphere is not an orbit.
+    expect(dueHints(context({ readouts: readouts({ altitudeM: 80_000, periapsisAltitudeM: -100_000 }) }), [], true)).toEqual([
+      'aboveAtmosphere',
+    ]);
+    // Climbing away from Lumen is not an approach; neither is being landed on it.
+    const onLumen = { bodyId: 'lumen', bodyName: 'Lumen' };
+    expect(dueHints(context({ readouts: readouts({ ...onLumen, altitudeM: 5_000, verticalSpeedMS: 20 }), atmosphereTopM: null }), ['stableOrbit'], true)).toEqual([]);
+    expect(dueHints(context({ readouts: readouts({ ...onLumen, landed: true, altitudeM: 0, verticalSpeedMS: 0 }), atmosphereTopM: null }), ['stableOrbit'], true)).toEqual([]);
+  });
+
+  it('count arriving in another sphere of influence as the encounter, but not coming home', () => {
+    expect(dueHints(context({ events: [soiIntoLumen] }), [], true)).toContain('encounter');
+    const home: SimEvent = { ...soiIntoLumen, fromBodyId: 'lumen', toBodyId: 'cradle' };
+    expect(dueHints(context({ events: [home] }), [], true)).not.toContain('encounter');
+    expect(dueHints(context({ events: [{ ...soiIntoLumen, vesselId: 'debris' }] }), [], true)).not.toContain('encounter');
+  });
+
+  it('name the keys the player has bound', () => {
+    const key = (action: Parameters<typeof describeAction>[1]) => describeAction(DEFAULT_BINDINGS, action);
+    for (const id of HINT_IDS) {
+      const text = hintText(id, key, (bodyId) => (bodyId === 'lumen' ? 'Lumen' : 'Cradle'), context({ encounterBodyId: 'lumen' }));
+      expect(text.title.length).toBeGreaterThan(3);
+      expect(text.body).not.toMatch(/undefined|\[object/);
+    }
+    expect(hintText('stableOrbit', key, () => '', context()).body).toContain('M');
+  });
+});

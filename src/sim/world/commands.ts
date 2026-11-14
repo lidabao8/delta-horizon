@@ -1,17 +1,13 @@
-import { airAt } from '../bodies/atmosphere';
-import { getBody } from '../bodies/system';
 import { sasRestAngle } from '../flight/attitude';
-import { safeParachuteSpeedMS } from '../flight/parachute';
 import type { SasMode, VelocityReference } from '../flight/sas';
 import { clamp } from '../math/angles';
 import { assemble } from '../vessel/assemble';
 import { massProps } from '../vessel/massProps';
 import { nextStageAction } from '../vessel/staging';
-import { availableTorqueNm, referenceVelocity } from './advanceVessel';
+import { controlTorqueNm } from './advanceVessel';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { leaveFlight, removeVessel, switchVessel } from './fleet';
-import { vesselKinematics } from './kinematics';
 import { separateStage } from './separation';
 import { isRailsWarp, setWarp } from './warp';
 import { activeVessel, withVessel, type VesselState, type WorldState } from './state';
@@ -94,7 +90,7 @@ export function applyCommand(world: WorldState, command: Command, sim: SimContex
           vessel.angleRad,
           vessel.angularRateRadS,
           sim.catalog.tuning.sasNaturalFrequencyRadS,
-          availableTorqueNm(assembly) / inertiaKgM2,
+          controlTorqueNm(assembly, inertiaKgM2, sim.catalog.tuning) / inertiaKgM2,
         ),
       });
     }
@@ -135,22 +131,10 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
     case 'decouple':
       return separateStage(world, vessel, action.decouplerId, action.igniteEngineId, sim);
 
-    case 'parachute': {
-      // Opening it into air that is moving past too fast tears it off at once.
-      const body = getBody(sim.bodies, vessel.bodyId);
-      const { r, v } = vesselKinematics(vessel, world.timeS, sim);
-      const inAir = airAt(body, Math.hypot(r.x, r.y) - body.radiusM).densityKgM3 > 0;
-      const air = referenceVelocity(body, r, v, 'surface');
-      const airspeedMS = Math.hypot(air.x, air.y);
-      const safeSpeedMS = safeParachuteSpeedMS(assembly);
-      if (inAir && airspeedMS > safeSpeedMS) {
-        return updated(world, { ...vessel, parachute: { status: 'destroyed' } }, [
-          { type: 'parachuteDestroyed', timeS: world.timeS, vesselId: vessel.id, airspeedMS, safeSpeedMS },
-        ]);
-      }
-      return updated(world, { ...vessel, parachute: { status: 'deployed', deployedAtS: world.timeS } }, [
-        { type: 'parachuteDeployed', timeS: world.timeS, vesselId: vessel.id },
+    case 'parachute':
+      // It waits, and opens by itself when it is low, descending and slow enough (see advanceVessel).
+      return updated(world, { ...vessel, parachute: { status: 'armed' } }, [
+        { type: 'parachuteArmed', timeS: world.timeS, vesselId: vessel.id },
       ]);
-    }
   }
 }

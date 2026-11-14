@@ -199,7 +199,7 @@ describe('stage separation', () => {
       'engineIgnited',
       'stageSeparated+engineIgnited',
       'stageSeparated+engineIgnited',
-      'parachuteDeployed',
+      'parachuteArmed',
       'nothing',
     ]);
     expect(world.vessels).toHaveLength(3);
@@ -253,29 +253,54 @@ describe('debris far from the active vessel', () => {
 });
 
 describe('the parachute', () => {
-  const descending = (altitudeM: number, descentMS: number, context = sim): WorldState => {
-    const state = surfaceStateAt(cradle, Math.PI / 2, 0, altitudeM);
-    const pod = blueprintFromStack('Pod', [
+  const OPEN_BELOW_M = catalog.tuning.parachuteOpenBelowM;
+  const pod = (): Blueprint =>
+    blueprintFromStack('Pod', [
       { id: 'chute', partId: 'parachute' },
       { id: 'capsule', partId: 'capsule' },
     ]);
+  /** A pod `altitudeM` up, moving downwards at `descentMS` (negative: upwards) over the ground. */
+  const descending = (altitudeM: number, descentMS: number, context = sim): WorldState => {
+    const state = surfaceStateAt(cradle, Math.PI / 2, 0, altitudeM);
     return spawnInFlight(
       emptyWorld(),
-      pod,
+      pod(),
       'cradle',
       { r: state.r, v: { x: state.v.x, y: state.v.y - descentMS } },
       Math.PI / 2,
       context,
     ).world;
   };
+  /** Stages the parachute and checks it was armed; where it can open at once, it opens in the same step. */
+  const armed = (altitudeM: number, descentMS: number, opensAtOnce = false): WorldState => {
+    const { world, events } = run(descending(altitudeM, descentMS), sim, 1, () => [{ type: 'stage' }]);
+    expect(events.map((event) => event.type)).toEqual(opensAtOnce ? ['parachuteArmed', 'parachuteDeployed'] : ['parachuteArmed']);
+    return world;
+  };
+  const wait = (world: WorldState) => flightReadouts(activeVessel(world)!, world.timeS, sim).parachuteWait;
+
+  it('is armed by staging, and waits while it is too high', () => {
+    const world = armed(3000, 100);
+    expect(activeVessel(world)!.parachute).toEqual({ status: 'armed' });
+    expect(wait(world)).toBe('too high');
+    // Still waiting a second later, well above its opening height.
+    const later = run(world, sim, 60);
+    expect(later.events).toEqual([]);
+    expect(activeVessel(later.world)!.parachute.status).toBe('armed');
+  });
+
+  it('opens by itself once low, descending and slow enough, and SAS hangs the vessel tail-down', () => {
+    const next = armed(OPEN_BELOW_M - 100, 100, true);
+    const vessel = activeVessel(next)!;
+    expect(vessel.parachute).toEqual({ status: 'deployed', deployedAtS: 0 });
+    expect(vessel.sasMode).toBe('retrograde');
+    expect(vessel.velocityReference).toBe('surface');
+  });
 
   it('opens over the opening time, raising drag as it does', () => {
-    const { world, events } = run(descending(3000, 100), sim, 1, () => [{ type: 'stage' }]);
-    expect(events.map((event) => event.type)).toEqual(['parachuteDeployed']);
-    expect(activeVessel(world)!.parachute).toEqual({ status: 'deployed', deployedAtS: 0 });
-
+    const open = armed(OPEN_BELOW_M - 100, 100, true);
     const fractionAfter = (seconds: number): number => {
-      const later = run(world, sim, Math.round(seconds * 60) - 1).world;
+      const later = run(open, sim, Math.round(seconds * 60) - 1).world;
       return flightReadouts(activeVessel(later)!, later.timeS, sim).parachuteOpenFraction;
     };
     expect(fractionAfter(0.5)).toBeCloseTo(0.25, 6);
@@ -285,87 +310,105 @@ describe('the parachute', () => {
   });
 
   it('slows the descent to the parachute’s terminal velocity', () => {
-    const deployed = run(descending(3000, 100), sim, 1, () => [{ type: 'stage' }]).world;
-    const { world } = run(deployed, sim, 60 * 40);
+    const { world } = run(armed(OPEN_BELOW_M - 100, 100, true), sim, 60 * 30);
     const readouts = flightReadouts(activeVessel(world)!, world.timeS, sim);
+    expect(readouts.parachute).toBe('deployed');
     // The parachute, plus the capsule falling base-first (a flat face, coefficient 1).
     const dragArea = chute.deployedDragAreaM2 + 1 * Math.PI * 0.625 ** 2;
     const terminal = Math.sqrt((2 * 900 * 9.81) / (readouts.airDensityKgM3 * dragArea));
-    expect(-readouts.verticalSpeedMS).toBeGreaterThan(3);
+    expect(-readouts.verticalSpeedMS).toBeGreaterThan(2);
     expect(relativeError(-readouts.verticalSpeedMS, terminal)).toBeLessThan(0.02);
   });
 
-  it('is destroyed if deployed above its safe speed', () => {
-    const { world, events } = run(descending(3000, SAFE + 50), sim, 1, () => [{ type: 'stage' }]);
+  it('waits while climbing, while too fast, and where there is no air', () => {
+    const climbing = armed(OPEN_BELOW_M - 100, -50);
+    expect(wait(climbing)).toBe('climbing');
+    expect(run(climbing, sim, 1).events).toEqual([]);
+
+    const fast = armed(OPEN_BELOW_M - 100, SAFE + 50);
+    expect(wait(fast)).toBe('too fast');
+    expect(run(fast, sim, 1).events).toEqual([]);
+
+    const vacuum = armed(71_000, 900);
+    expect(wait(vacuum)).toBe('no air');
+    expect(run(vacuum, sim, 60).events).toEqual([]);
+  });
+
+  it('is torn off if, once open, it meets air faster than it can bear', () => {
+    const start = descending(3000, SAFE + 50);
+    const vessel = activeVessel(start)!;
+    const open: WorldState = { ...start, vessels: [{ ...vessel, parachute: { status: 'deployed', deployedAtS: 0 } }] };
+    const { world, events } = run(open, sim, 1);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ type: 'parachuteDestroyed', safeSpeedMS: SAFE });
-    expect(events[0]!.type === 'parachuteDestroyed' && events[0]!.airspeedMS).toBeCloseTo(SAFE + 50, 6);
+    expect(events[0]!.type === 'parachuteDestroyed' && events[0]!.airspeedMS).toBeCloseTo(SAFE + 50, 0);
     expect(activeVessel(world)!.parachute).toEqual({ status: 'destroyed' });
-    // It cannot be deployed again.
+    // It cannot be armed again.
     expect(stepWorld(world, [{ type: 'stage' }], sim).events).toEqual([]);
   });
 
-  it('survives just under its safe speed', () => {
-    const { events } = run(descending(3000, SAFE - 1), sim, 1, () => [{ type: 'stage' }]);
-    expect(events.map((event) => event.type)).toEqual(['parachuteDeployed']);
-  });
-
-  it('can be deployed in vacuum at any speed, but is torn off on meeting air too fast', () => {
-    const deployed = run(descending(71_000, 900), sim, 1, () => [{ type: 'stage' }]);
-    expect(deployed.events.map((event) => event.type)).toEqual(['parachuteDeployed']);
-    const { world, events } = run(deployed.world, sim, 60 * 5);
-    expect(events.map((event) => event.type)).toEqual(['parachuteDestroyed']);
-    expect(activeVessel(world)!.parachute.status).toBe('destroyed');
-  });
-
-  it('is the last stage: nothing deploys while a decoupler remains', () => {
+  it('is the last stage: nothing is armed while a decoupler remains', () => {
     const state = surfaceStateAt(cradle, Math.PI / 2, 0, 3000);
     const world = spawnInFlight(emptyWorld(), starterRocket(), 'cradle', state, Math.PI / 2, sim, true).world;
     const { events } = run(world, sim, 1, () => [{ type: 'stage' }]);
     expect(events[0]!.type).toBe('stageSeparated');
   });
+
+  it('lands the fully fuelled starter lander slower than its engine can take', () => {
+    const lander = blueprintFromStack('Lander', [
+      { id: 'chute', partId: 'parachute' },
+      { id: 'capsule', partId: 'capsule' },
+      { id: 'tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 2 } },
+      { id: 'engine', partId: 'engine-a', params: { thrustLimit: 0.1 } },
+    ]);
+    const state = surfaceStateAt(cradle, Math.PI / 2, 0, 3000);
+    let world = spawnInFlight(emptyWorld(), lander, 'cradle', state, Math.PI / 2, sim, true).world;
+    world = stepWorld(world, [{ type: 'stage' }], sim).world;
+    const landing = run(world, sim, 60 * 400);
+    const landed = landing.events.find((event) => event.type === 'landed');
+    expect(landing.events.some((event) => event.type === 'destroyed')).toBe(false);
+    expect(landed?.type === 'landed' && landed.descentSpeedMS).toBeLessThan(catalog.parts['engine-a']!.crashToleranceMS - 1);
+  }, 30_000);
 });
 
 describe('a suborbital hop', () => {
-  it('lifts off, coasts, and lands under the parachute', () => {
-    // Ten seconds of thrust, then cut the engine and coast over the top.
+  it('lifts off, coasts, and lands under a parachute armed on the way up', () => {
+    // Ten seconds of thrust, then cut the engine and arm the parachute while still climbing.
     const script = (step: number): Command[] => {
       if (step === 0) return [{ type: 'stage' }, { type: 'setThrottle', value: 1 }];
-      if (step === 600) return [{ type: 'setThrottle', value: 0 }];
+      if (step === 600) return [{ type: 'setThrottle', value: 0 }, { type: 'stage' }];
       return [];
     };
-    let { world, events } = run(spawnOnPad(emptyWorld(), hopper(), 'cradle', sim).world, sim, 601, script);
-    expect(events.map((event) => event.type)).toEqual(['engineIgnited', 'liftoff']);
+    const climb = run(spawnOnPad(emptyWorld(), hopper(), 'cradle', sim).world, sim, 601, script);
+    expect(climb.events.map((event) => event.type)).toEqual(['engineIgnited', 'liftoff', 'parachuteArmed']);
 
-    // Fall back and open the parachute 1 km up, as a player would.
+    // It waits over the top and opens by itself on the way down, below its opening height.
+    const landing = run(climb.world, sim, 60 * 400);
     let peakM = 0;
-    let fallSpeedMS = 0;
-    for (let step = 0; step < 60 * 300; step += 1) {
-      const readouts = flightReadouts(activeVessel(world)!, world.timeS, sim);
-      peakM = Math.max(peakM, readouts.altitudeM);
-      fallSpeedMS = -readouts.verticalSpeedMS;
-      if (readouts.verticalSpeedMS < 0 && readouts.altitudeM < 1000) break;
-      world = stepWorld(world, [], sim).world;
+    let openedAtM = Infinity;
+    {
+      let world = climb.world;
+      for (let step = 0; step < 60 * 400 && activeVessel(world)?.motion.kind !== 'landed'; step += 1) {
+        const readouts = flightReadouts(activeVessel(world)!, world.timeS, sim);
+        peakM = Math.max(peakM, readouts.altitudeM);
+        const result = stepWorld(world, [], sim);
+        if (result.events.some((event) => event.type === 'parachuteDeployed')) openedAtM = readouts.altitudeM;
+        world = result.world;
+      }
     }
     expect(peakM).toBeGreaterThan(2000);
-    expect(peakM).toBeLessThan(6000);
-    expect(fallSpeedMS).toBeGreaterThan(100);
-    expect(fallSpeedMS).toBeLessThan(SAFE);
-
-    const deployed = stepWorld(world, [{ type: 'stage' }], sim);
-    expect(deployed.events.map((event) => event.type)).toEqual(['parachuteDeployed']);
-
-    const landing = run(deployed.world, sim, 60 * 300);
-    expect(landing.events.map((event) => event.type)).toEqual(['landed']);
-    const landed = landing.events[0]!;
+    expect(openedAtM).toBeLessThan(catalog.tuning.parachuteOpenBelowM);
+    expect(openedAtM).toBeGreaterThan(catalog.tuning.parachuteOpenBelowM - 100);
+    expect(landing.events.map((event) => event.type)).toEqual(['parachuteDeployed', 'landed']);
+    const landed = landing.events[1]!;
     // Slower than the engine's crash tolerance, with propellant still on board.
-    expect(landed.type === 'landed' && landed.descentSpeedMS).toBeLessThan(7.5);
-    expect(landed.type === 'landed' && landed.descentSpeedMS).toBeGreaterThan(4);
+    expect(landed.type === 'landed' && landed.descentSpeedMS).toBeLessThan(7);
+    expect(landed.type === 'landed' && landed.descentSpeedMS).toBeGreaterThan(2);
     const vessel = activeVessel(landing.world)!;
     expect(vessel.motion.kind).toBe('landed');
     expect(vessel.propellant['tank']).toBeGreaterThan(100);
     expect(findVessel(landing.world, 'vessel-1')).toBeDefined();
-  });
+  }, 30_000);
 
   /** Burns the hopper's whole tank, then reports how fast it is falling as it passes 2 km on the way down. */
   const fallSpeedAfterHighHop = (descentCommands: Command[]): number => {
@@ -384,15 +427,12 @@ describe('a suborbital hop', () => {
     return fallSpeedMS;
   };
 
-  it('after a climb to high altitude, falling tail-first is slow enough for the parachute', () => {
+  it('after a climb to high altitude, falls slowly enough tail-first for the parachute, and faster nose-first', () => {
     // SAS hold keeps the nose up, so it falls engine-first: a blunt shape.
     const tailFirst = fallSpeedAfterHighHop([]);
+    const noseFirst = fallSpeedAfterHighHop([{ type: 'setSasMode', mode: 'prograde' }]);
     expect(tailFirst).toBeGreaterThan(100);
     expect(tailFirst).toBeLessThan(SAFE - 50);
-  }, 30_000);
-
-  it('but falling nose-first is not: the streamlined end keeps it fast', () => {
-    const noseFirst = fallSpeedAfterHighHop([{ type: 'setSasMode', mode: 'prograde' }]);
-    expect(noseFirst).toBeGreaterThan(SAFE);
+    expect(noseFirst).toBeGreaterThan(tailFirst * 1.2);
   }, 30_000);
 });

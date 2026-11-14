@@ -1,9 +1,13 @@
 import { clamp } from '../math/angles';
 import type { Assembly } from '../vessel/assemble';
 
-/** A vessel's parachute: packed, out, or torn away. */
+/**
+ * A vessel's parachute: packed, armed (waiting to open by itself), out, or
+ * torn away.
+ */
 export type ParachuteState =
   | { readonly status: 'stowed' }
+  | { readonly status: 'armed' }
   | { readonly status: 'deployed'; readonly deployedAtS: number }
   | { readonly status: 'destroyed' };
 
@@ -19,6 +23,34 @@ export const safeParachuteSpeedMS = (assembly: Assembly): number =>
     (slowest, part) => Math.min(slowest, part.def.parachute?.maxSafeDeploySpeedMS ?? Infinity),
     Infinity,
   );
+
+/** Why an armed parachute has not opened yet. */
+export type ParachuteWait = 'no air' | 'too high' | 'climbing' | 'too fast';
+
+export interface ParachuteSituation {
+  readonly densityKgM3: number;
+  /** Height of the vessel's lowest point above the ground. */
+  readonly heightM: number;
+  /** Speed through the air, and vertical speed over the surface (positive up). */
+  readonly airspeedMS: number;
+  readonly verticalSpeedMS: number;
+  readonly safeSpeedMS: number;
+  /** The height an armed parachute opens below. */
+  readonly openBelowM: number;
+}
+
+/**
+ * Whether an armed parachute opens now: null if it does, otherwise the reason
+ * it keeps waiting. It opens in air, below its opening height, on the way
+ * down, and only once slow enough that it will hold.
+ */
+export function parachuteWait(situation: ParachuteSituation): ParachuteWait | null {
+  if (situation.densityKgM3 <= 0) return 'no air';
+  if (situation.heightM >= situation.openBelowM) return 'too high';
+  if (situation.verticalSpeedMS >= 0) return 'climbing';
+  if (situation.airspeedMS >= situation.safeSpeedMS) return 'too fast';
+  return null;
+}
 
 /** How far open the parachute is, 0–1. It opens steadily over `openingTimeS`. */
 export function parachuteOpenFraction(state: ParachuteState, timeS: number, openingTimeS: number): number {

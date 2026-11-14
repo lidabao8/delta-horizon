@@ -1,12 +1,13 @@
 import { airAt } from '../bodies/atmosphere';
 import { longitudeAt, rotatingFrameVelocity } from '../bodies/rotation';
 import { getBody, type Body } from '../bodies/system';
-import { sasRestAngle } from '../flight/attitude';
+import { limitedTorqueNm, sasRestAngle } from '../flight/attitude';
 import { assessTouchdown, landedPose, liftsOff, lowestCornerAltitude } from '../flight/contact';
 import type { DragAreas, FlightParams, FlightVars } from '../flight/forces';
 import { integrateStep } from '../flight/integrator';
-import { parachuteDragAreaM2, safeParachuteSpeedMS, type ParachuteState } from '../flight/parachute';
-import { attitudeControl, type VelocityReference } from '../flight/sas';
+import { parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type ParachuteState, type ParachuteWait } from '../flight/parachute';
+import { attitudeControl, type SasMode, type VelocityReference } from '../flight/sas';
+import type { Tuning } from '../data/tuningSchema';
 import type { Vec2 } from '../math/vec2';
 import { assemble, type Assembly, type PropellantState, type StackPart } from '../vessel/assemble';
 import { dragProfile } from '../vessel/drag';
@@ -57,6 +58,10 @@ export function engineStatus(vessel: VesselState, assembly: Assembly): EngineSta
 /** Reaction-wheel torque a vessel has available (N·m). Debris has none. */
 export const availableTorqueNm = (assembly: Assembly): number =>
   assembly.parts.reduce((sum, part) => sum + (part.def.command?.torqueNm ?? 0), 0);
+
+/** The torque steering and SAS can use: the raw torque, limited to the tuned range of angular acceleration. */
+export const controlTorqueNm = (assembly: Assembly, inertiaKgM2: number, tuning: Tuning): number =>
+  limitedTorqueNm(availableTorqueNm(assembly), inertiaKgM2, tuning.turnAcceleration.minRadS2, tuning.turnAcceleration.maxRadS2);
 
 /** The velocity a vessel's prograde marker follows, in the reference it is using. */
 export function referenceVelocity(body: Body, r: Vec2, v: Vec2, reference: VelocityReference): Vec2 {
@@ -125,9 +130,21 @@ function advanceFlying(
   const props = massProps(assembly, vessel.propellant);
   const events: SimEvent[] = [];
 
-  // A parachute moving through air faster than it can bear is torn away.
   let parachute: ParachuteState = vessel.parachute;
+  let sasMode: SasMode = vessel.sasMode;
+  let startReference: VelocityReference = vessel.velocityReference;
   const startAltitudeM = Math.hypot(r0.x, r0.y) - body.radiusM;
+
+  // An armed parachute opens by itself once low, descending and slow enough.
+  // SAS then hangs the vessel tail-down under it, so it lands upright.
+  if (parachute.status === 'armed' && armedParachuteWait(vessel, r0, v0, assembly, props.comM, sim) === null) {
+    parachute = { status: 'deployed', deployedAtS: timeS };
+    sasMode = 'retrograde';
+    startReference = 'surface';
+    events.push({ type: 'parachuteDeployed', timeS, vesselId: vessel.id });
+  }
+
+  // A parachute moving through air faster than it can bear is torn away.
   if (parachute.status === 'deployed' && airAt(body, startAltitudeM).densityKgM3 > 0) {
     const air = referenceVelocity(body, r0, v0, 'surface');
     const airspeedMS = Math.hypot(air.x, air.y);
@@ -138,7 +155,7 @@ function advanceFlying(
     }
   }
 
-  const torqueNm = availableTorqueNm(assembly);
+  const torqueNm = controlTorqueNm(assembly, props.inertiaKgM2, tuning);
   const params: FlightParams = {
     body,
     fixedMassKg: props.massKg - status.feedPropellantKg,
@@ -147,9 +164,9 @@ function advanceFlying(
     engine: status.burning ? status.engine!.def.engine! : null,
     engineOutput: status.output,
     control: attitudeControl(vessel.steer, torqueNm, tuning.sasNaturalFrequencyRadS, {
-      mode: vessel.sasMode,
+      mode: sasMode,
       holdAngleRad: vessel.sasHoldAngleRad,
-      velocity: referenceVelocity(body, r0, v0, vessel.velocityReference),
+      velocity: referenceVelocity(body, r0, v0, startReference),
       angleRad: vessel.angleRad,
       burnDirectionRad: burnDirection(vessel, timeS, sim),
     }),
@@ -231,6 +248,8 @@ function advanceFlying(
         angleRad: pose.angleRad,
         angularRateRadS: pose.angularRateRadS,
         sasHoldAngleRad: pose.angleRad,
+        sasMode,
+        velocityReference: startReference,
         propellant,
         parachute,
         node: null,
@@ -242,7 +261,7 @@ function advanceFlying(
   // Passing the switch altitude changes which velocity prograde follows.
   const switchAltitudeM = tuning.velocityReferenceSwitchAltitudeM;
   const endAltitudeM = Math.hypot(r.x, r.y) - body.radiusM;
-  let velocityReference = vessel.velocityReference;
+  let velocityReference = startReference;
   if (startAltitudeM < switchAltitudeM && endAltitudeM >= switchAltitudeM) velocityReference = 'orbit';
   if (startAltitudeM >= switchAltitudeM && endAltitudeM < switchAltitudeM) velocityReference = 'surface';
 
@@ -288,12 +307,38 @@ function advanceFlying(
               torqueNm / props.inertiaKgM2,
             )
           : vessel.sasHoldAngleRad,
+      sasMode,
       velocityReference,
       propellant,
       parachute,
     },
     events,
   };
+}
+
+/**
+ * Why a vessel's armed parachute is still waiting, or null if it opens now.
+ * The flight readouts show the same answer, so the HUD always agrees with the sim.
+ */
+export function armedParachuteWait(
+  vessel: VesselState,
+  r: Vec2,
+  v: Vec2,
+  assembly: Assembly,
+  comM: number,
+  sim: SimContext,
+): ParachuteWait | null {
+  const body = getBody(sim.bodies, vessel.bodyId);
+  const radiusM = Math.hypot(r.x, r.y);
+  const air = referenceVelocity(body, r, v, 'surface');
+  return parachuteWait({
+    densityKgM3: airAt(body, radiusM - body.radiusM).densityKgM3,
+    heightM: lowestCornerAltitude(body, r, vessel.angleRad, boundsAbout(assembly, comM)),
+    airspeedMS: Math.hypot(air.x, air.y),
+    verticalSpeedMS: (air.x * r.x + air.y * r.y) / radiusM,
+    safeSpeedMS: safeParachuteSpeedMS(assembly),
+    openBelowM: sim.catalog.tuning.parachuteOpenBelowM,
+  });
 }
 
 function advanceLanded(

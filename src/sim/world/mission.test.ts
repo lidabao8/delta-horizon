@@ -67,7 +67,7 @@ function flyToOrbit(kickSteps: number): { world: WorldState; events: SimEvent[];
 
 describe('the starter rocket', () => {
   it('reaches a stable orbit above the atmosphere, with the lander stage untouched', () => {
-    const { world, events, log } = flyToOrbit(300);
+    const { world, events, log } = flyToOrbit(100);
     const vessel = activeVessel(world)!;
     const readouts = flightReadouts(vessel, world.timeS, sim);
     const summary = log.join('\n');
@@ -82,7 +82,7 @@ describe('the starter rocket', () => {
     expect(vessel.propellant['stage-2-tank']!, summary).toBeGreaterThan(500);
   }, 60_000);
 
-  it.each([200, 400])('still reaches orbit with a push of %i steps: the ascent is forgiving', (kickSteps) => {
+  it.each([60, 120])('still reaches orbit with a push of %i steps: the ascent is forgiving', (kickSteps) => {
     const { world, events, log } = flyToOrbit(kickSteps);
     const readouts = flightReadouts(activeVessel(world)!, world.timeS, sim);
     expect(events.some((event) => event.type === 'destroyed'), log.join('\n')).toBe(false);

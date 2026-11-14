@@ -42,6 +42,8 @@ export function eventMessage(
       return concernsActive ? { text: 'Engine out of propellant', tone: 'info' } : null;
     case 'stageSeparated':
       return concernsActive ? { text: 'Stage separated', tone: 'info' } : null;
+    case 'parachuteArmed':
+      return concernsActive ? { text: 'Parachute armed: it opens by itself low down, once slow enough', tone: 'info' } : null;
     case 'parachuteDeployed':
       return concernsActive ? { text: 'Parachute deployed', tone: 'good' } : null;
     case 'parachuteDestroyed':

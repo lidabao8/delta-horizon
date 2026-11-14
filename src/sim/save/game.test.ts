@@ -20,7 +20,7 @@ function busyWorld(): WorldState {
   const script = (tick: number): Command[] => {
     if (tick === 0) return [{ type: 'stage' }, { type: 'setThrottle', value: 1 }];
     if (tick === 200) return [{ type: 'setSteer', value: -1 }];
-    if (tick === 420) return [{ type: 'setSteer', value: 0 }, { type: 'setSasMode', mode: 'prograde' }];
+    if (tick === 280) return [{ type: 'setSteer', value: 0 }, { type: 'setSasMode', mode: 'prograde' }];
     if (tick === 2400) return [{ type: 'stage' }];
     if (tick === 2500) return [{ type: 'setThrottle', value: 0.4 }, { type: 'setNode', timeS: 400, progradeMS: 120, radialMS: -15 }];
     return [];
@@ -112,6 +112,27 @@ describe('old save versions', () => {
     let world = load(fixture()).world;
     for (let tick = 0; tick < 300; tick += 1) world = tickWorld(world, [], sim).world;
     expect(world.vessels.length).toBe(3);
+  });
+
+  it('the version 2 fixture migrates to the current format unchanged', () => {
+    const raw = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/save-v2.json', import.meta.url)), 'utf8'));
+    expect(raw.formatVersion).toBe(2);
+    const loaded = load(raw);
+    // Version 3 only added the armed parachute, so everything is kept as it was.
+    expect(loaded.world).toEqual(raw.world);
+    expect(loaded.revertToLaunch).toEqual(raw.revertToLaunch);
+    expect(loaded.revertToBuilder).toEqual(raw.revertToBuilder);
+    expect(loaded.world.vessels.length).toBeGreaterThan(1);
+    let world = loaded.world;
+    for (let tick = 0; tick < 300; tick += 1) world = tickWorld(world, [], sim).world;
+    expect(world.vessels.length).toBeGreaterThan(0);
+  });
+
+  it('keeps an armed parachute through saving and loading', () => {
+    const world = busyWorld();
+    const armedWorld: WorldState = { ...world, vessels: world.vessels.map((vessel) => ({ ...vessel, parachute: { status: 'armed' } })) };
+    const loaded = load(throughJson(serializeSave({ world: armedWorld, revertToLaunch: null, revertToBuilder: null })));
+    expect(loaded.world).toEqual(armedWorld);
   });
 
   it('refuses a save from a newer version of the game', () => {

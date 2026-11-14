@@ -460,6 +460,21 @@ export class FlightScene {
     this.queue({ type: 'setNode', ...node });
   }
 
+  /**
+   * The body the active vessel's predicted path meets (with its planned burn,
+   * if any), as last worked out for the map; null if none, or if the map has
+   * not been opened since.
+   */
+  plannedEncounter(): string | null {
+    const prediction = this.prediction;
+    if (!prediction) return null;
+    for (const patches of [prediction.after, prediction.before]) {
+      const at = patches.findIndex((patch) => patch.end === 'soiEntry');
+      if (at >= 0 && patches[at + 1]) return patches[at + 1]!.bodyId;
+    }
+    return null;
+  }
+
   /** What the HUD should show right now. */
   hudState(): HudState {
     const vessel = activeVessel(this.world);

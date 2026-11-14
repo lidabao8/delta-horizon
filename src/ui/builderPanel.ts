@@ -3,6 +3,7 @@ import type { StackPart } from '../sim/vessel/assemble';
 import type { VesselStats } from '../sim/vessel/deltaV';
 import { el } from './dom';
 import { EngineerPanel } from './engineerPanel';
+import { guideTarget } from './guide';
 import { formatMass } from './format';
 
 export interface BuilderPanelActions {
@@ -83,7 +84,7 @@ export class BuilderPanel {
     const edit = el('div', 'builder-row');
     edit.append(this.undo, this.redo, button('New', actions.newDesign), button('Save', actions.saveDesign), button('Designs', actions.openLibrary));
 
-    this.launch = button('Launch', actions.launch, 'button button-primary builder-launch');
+    this.launch = guideTarget(button('Launch', actions.launch, 'button button-primary builder-launch'), 'launch');
 
     this.element.append(
       el('div', 'panel-title', 'Design'),

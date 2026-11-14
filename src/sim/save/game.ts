@@ -12,7 +12,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 2;
+export const SAVE_FORMAT_VERSION = 3;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -64,6 +64,8 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw) => Raw>> = {
         ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? { ...vessel, node: vessel['node'] ?? null } : vessel))
         : world['vessels'],
     })),
+  // Version 3 added the armed parachute. Nothing in a version 2 save needs to change.
+  2: (file) => file,
 };
 
 export const serializeSave = (contents: SaveContents): SaveFile => ({

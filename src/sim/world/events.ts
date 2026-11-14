@@ -14,6 +14,7 @@ export type SimEvent =
       readonly debrisId: string;
       readonly decouplerId: string;
     }
+  | { readonly type: 'parachuteArmed'; readonly timeS: number; readonly vesselId: string }
   | { readonly type: 'parachuteDeployed'; readonly timeS: number; readonly vesselId: string }
   | {
       readonly type: 'parachuteDestroyed';

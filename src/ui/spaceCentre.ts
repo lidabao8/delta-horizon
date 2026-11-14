@@ -1,4 +1,5 @@
 import { TextCell, el } from './dom';
+import { guideTarget } from './guide';
 
 export interface SpaceCentreActions {
   openBuilder(): void;
@@ -31,7 +32,7 @@ export class SpaceCentre {
     ];
     const grid = el('div', 'space-centre-places');
     for (const [name, description, open] of places) {
-      const place = el('button', 'button space-centre-place');
+      const place = guideTarget(el('button', 'button space-centre-place'), name.toLowerCase());
       place.type = 'button';
       place.append(el('span', 'place-name', name), el('span', 'place-description', description));
       place.addEventListener('click', open);

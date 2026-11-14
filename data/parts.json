@@ -55,7 +55,7 @@
       "heightM": 0.4,
       "crashToleranceMS": 8,
       "drag": { "topCd": 0.35, "bottomCd": 0.8 },
-      "parachute": { "deployedDragAreaM2": 800, "maxSafeDeploySpeedMS": 350 }
+      "parachute": { "deployedDragAreaM2": 1600, "maxSafeDeploySpeedMS": 600 }
     }
   ]
 }

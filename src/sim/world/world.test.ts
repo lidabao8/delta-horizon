@@ -5,6 +5,7 @@ import { starterRocket, testCatalog } from '../testing/catalog';
 import { relativeError } from '../testing/orbits';
 import { capsuleOnly, simWithRootBody, singleStageRocket, testSim } from '../testing/sim';
 import { assemble, fullPropellant } from '../vessel/assemble';
+import { blueprintFromStack } from '../vessel/blueprint';
 import { rocketEquation, vesselStats } from '../vessel/deltaV';
 import { massProps } from '../vessel/massProps';
 import type { Command } from './commands';
@@ -109,6 +110,31 @@ describe('a burn with no gravity', () => {
     const { world } = run(inSpace(blueprint), noGravity, 60, (step) => (step === 0 ? [{ type: 'setSteer', value: 1 }] : []));
     expect(activeVessel(world)!.angularRateRadS).toBeCloseTo(5000 / inertia, 9);
     expect(activeVessel(world)!.angleRad).toBeCloseTo(0.3 + 0.5 * (5000 / inertia), 9);
+  });
+
+  it('caps how fast a light vessel turns, and helps a heavy one turn', () => {
+    const { minRadS2, maxRadS2 } = catalog.tuning.turnAcceleration;
+    const rateAfterOneSecond = (blueprint: ReturnType<typeof capsuleOnly>): number =>
+      activeVessel(run(inSpace(blueprint), noGravity, 60, (step) => (step === 0 ? [{ type: 'setSteer', value: 1 }] : [])).world)!
+        .angularRateRadS;
+    // A bare capsule's raw torque would give about 29 rad/s²; it is held to the maximum.
+    const capsuleInertia = massProps(assemble(capsuleOnly(), catalog), {}).inertiaKgM2;
+    expect(5000 / capsuleInertia).toBeGreaterThan(maxRadS2 * 10);
+    expect(rateAfterOneSecond(capsuleOnly())).toBeCloseTo(maxRadS2, 9);
+    // The full starter rocket's would give about 0.01 rad/s²; it gets the minimum.
+    const rocket = starterRocket();
+    const rocketAssembly = assemble(rocket, catalog);
+    expect(5000 / massProps(rocketAssembly, fullPropellant(rocketAssembly)).inertiaKgM2).toBeLessThan(minRadS2 / 2);
+    expect(rateAfterOneSecond(rocket)).toBeCloseTo(minRadS2, 6);
+  });
+
+  it('gives no turning at all to a vessel without a capsule', () => {
+    const debris = blueprintFromStack('Tank', [
+      { id: 'tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 2 } },
+      { id: 'engine', partId: 'engine-a' },
+    ]);
+    const { world } = run(inSpace(debris), noGravity, 60, (step) => (step === 0 ? [{ type: 'setSteer', value: 1 }] : []));
+    expect(activeVessel(world)!.angularRateRadS).toBe(0);
   });
 });
 

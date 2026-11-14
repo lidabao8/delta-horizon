@@ -1,6 +1,7 @@
 import type { StageStats, VesselStats } from '../sim/vessel/deltaV';
 import { el } from './dom';
 import { formatClock, formatMass, formatPercent, formatSpeed } from './format';
+import { guideTarget } from './guide';
 
 /** One stage as the engineer's panel shows it. Every figure comes straight from the Δv calculation. */
 export interface EngineerRow {
@@ -41,7 +42,7 @@ export const engineerSummary = (stats: VesselStats): EngineerSummary => ({
 
 /** The engineer's panel: Δv, thrust-to-weight and burn time for each stage, in firing order. */
 export class EngineerPanel {
-  readonly element = el('div', 'engineer');
+  readonly element = guideTarget(el('div', 'engineer'), 'engineer');
   private readonly body = el('tbody');
   private readonly totals = el('div', 'engineer-totals');
   private last = '';

@@ -75,15 +75,17 @@ Not in the milestone: career (funds, science, reputation, contracts), the tech t
 
 | Part | Size | Dry mass | Key stats |
 |---|---|---|---|
-| Capsule | 1.25 m × 1.2 m | 800 kg | Reaction-wheel torque 5,000 N·m, crash tolerance 12 m/s |
+| Capsule | 1.25 m × 1.2 m | 800 kg | Reaction-wheel torque 5,000 N·m (the turn it gives is limited, see Rotation), crash tolerance 12 m/s |
 | Tank (procedural) | diameter 0.6–2.5 m, length 0.5–12 m | 10% of propellant mass | Propellant density 1,000 kg/m³, crash tolerance 8 m/s |
 | Engine | 1.25 m × 1.5 m | 700 kg | Thrust 400 kN vacuum, Isp 320 s vacuum / 280 s sea level, crash tolerance 8 m/s |
 | Decoupler | 1.25 m × 0.2 m | 50 kg | Eject impulse 2,500 N·s |
-| Parachute | 0.6 m × 0.4 m | 100 kg | Deployed drag area (Cd·A) 800 m², safe deploy speed 350 m/s |
+| Parachute | 0.6 m × 0.4 m | 100 kg | Deployed drag area (Cd·A) 1,600 m², safe speed 600 m/s |
 
 Every part also has `drag: { topCd, bottomCd }`: capsule 0.25 / 1.0, tank 0.6 / 0.8, engine 0.6 / 1.0, decoupler 0.6 / 0.8, parachute 0.35 / 0.8.
 
 The parachute values were raised in step 7 from the first estimate (500 m², 250 m/s). The empty lander falls at about 270 m/s near the ground, so 250 m/s could only be met by deploying near the top of the arc, and 500 m² brought it down at 7.7 m/s against an engine crash tolerance of 8 m/s. With 800 m² the empty lander lands at about 6 m/s.
+
+In step 18 (user decision) the parachute became self-opening and was enlarged. At 800 m² the fully fuelled starter lander came down at 9.3 m/s and was destroyed from any height, and a tail-first fall from 40 km or more never slowed below 350 m/s before the ground. Staging the parachute now **arms** it; it opens by itself once the vessel is descending, below the opening height (1,000 m above the ground), in air and slower than its safe speed. With 1,600 m² and 600 m/s the full lander lands at about 6.5 m/s and the empty one at about 4.3 m/s, and a tail-first fall from 115 km (the top of a straight-up first-stage hop) still ends in a landing. When it opens, SAS switches to retrograde on surface velocity, so the vessel hangs tail-down and lands upright.
 
 The game has one engine type, so a lander's engine is far too strong for Lumen's gravity (a thrust-to-weight ratio above 50). Each engine therefore has a **thrust limit** (1–100%), set in the builder and stored in the blueprint. The engineer's panel and the sim both apply it.
 
@@ -118,6 +120,8 @@ Gameplay constants live in `data/tuning.json`, validated like the other data fil
 | Warp stops before a burn starts | 10 s |
 | Warp stops before an impact | 30 s |
 | Parachute opening time | 2 s |
+| Armed parachute opens below | 1,000 m above the ground |
+| Turning: angular acceleration from torque, kept between | 0.1 and 1.0 rad/s² |
 | Autosave interval | 180 s |
 | Camera aligns to local vertical below | 30 km (blending out by 60 km) |
 
@@ -137,7 +141,7 @@ Constants: g₀ = 9.80665 m/s². The fixed step is 1/60 s.
 ### Rotation
 
 - State is the angle θ and angular rate. Angular acceleration is torque / I.
-- Torque is the steering command (−1 to 1) times the capsule's `torqueNm`.
+- Torque is the steering command (−1 to 1) times the control torque. The control torque is the capsule's `torqueNm`, limited so that the angular acceleration it gives (torque / I) stays between the tuned minimum and maximum (0.1 and 1.0 rad/s²): a bare capsule does not spin up absurdly fast, and a full rocket can still be steered. A vessel with no `torqueNm` (debris) gets none. SAS uses the same control torque.
 - I is the sum over parts of m(3r² + h²)/12 plus m·d², where d is the part's distance from the vessel's centre of mass along the axis.
 - There is no aerodynamic torque. Rotation commands are ignored while landed.
 
@@ -392,7 +396,7 @@ The game must stop the browser's own action for bound keys (for example F5 reloa
 
 - The stage command: decoupling splits off a debris vessel and applies the eject impulse to both halves.
 - Debris runs in physics mode within the physics range. Outside it, debris goes on rails if it is above the atmosphere and is removed otherwise.
-- Parachute: deploying raises drag area over the opening time; deploying above the safe speed destroys it. The same limit applies for as long as it is out: a parachute moving through air faster than its safe speed is torn away. In vacuum it can be deployed at any speed, but it will not survive re-entry.
+- Parachute: opening raises drag area over the opening time. A parachute that is out and moving through air faster than its safe speed is torn away. (Changed in step 18: staging arms the parachute, and it opens by itself when descending below the opening height and slower than its safe speed; see Parts.)
 - Debris outside the physics range and above the atmosphere goes on rails (from step 10).
 - `contact.ts`: pad hold, the touchdown check, lift-off and the landed state.
 - `sas.ts`: hold, prograde and retrograde, with the velocity reference.

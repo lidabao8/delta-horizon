@@ -14,6 +14,8 @@
   "warpStopBeforeBurnS": 10,
   "warpStopBeforeImpactS": 30,
   "parachuteOpeningTimeS": 2,
+  "parachuteOpenBelowM": 1000,
+  "turnAcceleration": { "minRadS2": 0.1, "maxRadS2": 1.0 },
   "autosaveIntervalS": 180,
   "camera": {
     "alignToVerticalBelowM": 30000,

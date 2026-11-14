@@ -16,6 +16,17 @@ export type AttitudeControl =
 
 export const NO_CONTROL: AttitudeControl = { kind: 'torque', torqueNm: 0 };
 
+/**
+ * The torque a vessel's control system actually gives. The raw torque would
+ * spin a bare capsule up absurdly fast and barely turn a full rocket, so the
+ * angular acceleration it gives (torque / inertia) is kept between
+ * `minRadS2` and `maxRadS2`. A vessel with no torque at all (debris) gets none.
+ */
+export function limitedTorqueNm(rawTorqueNm: number, inertiaKgM2: number, minRadS2: number, maxRadS2: number): number {
+  if (rawTorqueNm <= 0 || inertiaKgM2 <= 0) return 0;
+  return clamp(rawTorqueNm / inertiaKgM2, minRadS2, maxRadS2) * inertiaKgM2;
+}
+
 /** Steering command (−1 to 1) times the reaction-wheel torque available. Positive turns counter-clockwise. */
 export const steeringControl = (steer: number, availableTorqueNm: number): AttitudeControl => ({
   kind: 'torque',

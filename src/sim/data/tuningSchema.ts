@@ -29,6 +29,14 @@ export const TuningSchema = z
     /** Rails warp drops to normal speed this long before the active vessel would hit the ground. */
     warpStopBeforeImpactS: z.number().nonnegative(),
     parachuteOpeningTimeS: positive,
+    /** An armed parachute opens by itself once the vessel is descending below this height above the ground (and slow enough). */
+    parachuteOpenBelowM: positive,
+    /**
+     * The angular acceleration a vessel's control system gives, whatever its
+     * size: torque / inertia, raised to the minimum for heavy stacks and capped
+     * at the maximum for light ones. A vessel with no torque gets none.
+     */
+    turnAcceleration: z.strictObject({ minRadS2: positive, maxRadS2: positive }),
     autosaveIntervalS: positive,
     camera: z.strictObject({
       /** Below this altitude the camera is fully aligned to local vertical. */
@@ -55,6 +63,9 @@ export const TuningSchema = z
         path: ['railsWarpLevels'],
         message: 'must all be faster than the top physics warp level',
       });
+    }
+    if (tuning.turnAcceleration.maxRadS2 < tuning.turnAcceleration.minRadS2) {
+      ctx.addIssue({ code: 'custom', path: ['turnAcceleration', 'maxRadS2'], message: 'must not be below minRadS2' });
     }
     if (tuning.camera.alignBlendOutByM <= tuning.camera.alignToVerticalBelowM) {
       ctx.addIssue({

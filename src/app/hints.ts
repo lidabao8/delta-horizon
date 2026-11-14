@@ -1,0 +1,133 @@
+import type { SimEvent } from '../sim/world/events';
+import type { FlightReadouts } from '../sim/world/readouts';
+import type { Action } from './bindings';
+
+/**
+ * One-time hints: the moments they belong to, and their text. Which hints are
+ * due is a pure function of what the sim reports, so it can be tested
+ * without a browser. The player's settings remember which have been shown.
+ */
+
+export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach'] as const;
+export type HintId = (typeof HINT_IDS)[number];
+
+/** Below this height over another body's surface, the landing hint is due. */
+export const APPROACH_ALTITUDE_M = 15_000;
+
+/** What the game knows right now, for deciding which hints are due. */
+export interface HintContext {
+  /** The flown vessel's readouts, or null when nothing is being flown. */
+  readonly readouts: FlightReadouts | null;
+  /** The body flights start from. */
+  readonly homeBodyId: string;
+  /** Top of the atmosphere of the body being flown around, or null if it has none. */
+  readonly atmosphereTopM: number | null;
+  readonly mapOpen: boolean;
+  /** The body the predicted path meets, as shown on the map, or null. */
+  readonly encounterBodyId: string | null;
+  /** Sim events since the last check. */
+  readonly events: readonly SimEvent[];
+  readonly activeVesselId: string | null;
+}
+
+function isDue(id: HintId, context: HintContext): boolean {
+  const flight = context.readouts;
+  if (!flight) return false;
+  const flying = !flight.landed;
+  const awayFromHome = flight.bodyId !== context.homeBodyId;
+  switch (id) {
+    case 'aboveAtmosphere':
+      return flying && !awayFromHome && context.atmosphereTopM !== null && flight.altitudeM > context.atmosphereTopM;
+    case 'stableOrbit':
+      return (
+        flying &&
+        flight.apoapsisAltitudeM !== null &&
+        flight.periapsisAltitudeM !== null &&
+        flight.periapsisAltitudeM > (context.atmosphereTopM ?? 0)
+      );
+    case 'mapOpened':
+      return context.mapOpen;
+    case 'firstNode':
+      return flight.node !== null;
+    case 'encounter':
+      return (
+        (context.encounterBodyId !== null && context.encounterBodyId !== flight.bodyId) ||
+        context.events.some(
+          (event) =>
+            event.type === 'soiChanged' && event.vesselId === context.activeVesselId && event.toBodyId !== context.homeBodyId,
+        )
+      );
+    case 'approach':
+      return flying && awayFromHome && flight.altitudeM < APPROACH_ALTITUDE_M && flight.verticalSpeedMS < 0;
+  }
+}
+
+/** The hints due now that have not been shown before, in the order they are listed. None when hints are off. */
+export function dueHints(context: HintContext, seen: readonly string[], enabled: boolean): HintId[] {
+  if (!enabled) return [];
+  const shown = new Set(seen);
+  return HINT_IDS.filter((id) => !shown.has(id) && isDue(id, context));
+}
+
+export interface HintText {
+  readonly title: string;
+  readonly body: string;
+}
+
+/** A hint's words. `key` names the key bound to an action, so the text follows rebinding. */
+export function hintText(id: HintId, key: (action: Action) => string, bodyName: (bodyId: string) => string, context: HintContext): HintText {
+  switch (id) {
+    case 'aboveAtmosphere':
+      return {
+        title: 'Above the atmosphere',
+        body:
+          `There is no air up here: no drag, and the engine runs at its best efficiency. ` +
+          `To stay up you need to go sideways fast, not just high. Coast up to the apoapsis (Ap), ` +
+          `point prograde (cycle SAS with ${key('cycleSas')}) and burn until the periapsis (Pe) is above the atmosphere. ` +
+          `With the engine off, ${key('warpUp')} speeds up time.`,
+      };
+    case 'stableOrbit':
+      return {
+        title: 'In orbit',
+        body:
+          'Your lowest point is above the atmosphere, so you will keep going round without using any propellant. ' +
+          `Open the map with ${key('toggleMap')} to see your orbit and plan where to go next.`,
+      };
+    case 'mapOpened':
+      return {
+        title: 'The map',
+        body:
+          'The solid line is your path; Ap and Pe mark its highest and lowest points. ' +
+          'Click on your path to place a maneuver node, then drag its handles to plan a burn: prograde and retrograde change the far side of the orbit, radial tilts it. ' +
+          `Scroll to zoom and drag to look around. ${key('toggleMap')} goes back to the flight view.`,
+      };
+    case 'firstNode':
+      return {
+        title: 'Planning a burn',
+        body:
+          'The dashed line is your path after the planned burn. The flight view shows its size and the time until it. ' +
+          `Timewarp stops just before it. Set SAS to Maneuver (${key('cycleSas')}), wait for the vessel to turn, ` +
+          'then burn until the remaining Δv reaches zero. Start a long burn a little early, so half of it falls before the node.',
+      };
+    case 'encounter': {
+      const name = bodyName(context.encounterBodyId ?? context.readouts?.bodyId ?? '');
+      return {
+        title: `Encounter with ${name}`,
+        body:
+          `Your path now reaches ${name}'s sphere of influence, where its gravity takes over. ` +
+          `Without a burn you will swing past it and fly on. To stay, plan a retrograde burn at your lowest point over ${name}: ` +
+          'that is the capture burn. Lower that point first if it is high, with a small burn well before you arrive.',
+      };
+    }
+    case 'approach': {
+      const name = context.readouts?.bodyName ?? 'the surface';
+      return {
+        title: `Landing on ${name}`,
+        body:
+          `${name} has no air, so a parachute cannot help: slow down with the engine. Set SAS to retrograde and burn to kill your speed, ` +
+          'then let yourself fall and burn again near the ground. Touch down upright, falling slower than your parts can take ' +
+          '(about 8 m/s for an engine), with almost no sideways speed. Watch the vertical and horizontal speed readouts.',
+      };
+    }
+  }
+}

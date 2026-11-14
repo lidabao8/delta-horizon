@@ -18,6 +18,7 @@ const MotionSchema = z.discriminatedUnion('kind', [
 
 const ParachuteSchema = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('stowed') }),
+  z.strictObject({ status: z.literal('armed') }),
   z.strictObject({ status: z.literal('deployed'), deployedAtS: finite }),
   z.strictObject({ status: z.literal('destroyed') }),
 ]);

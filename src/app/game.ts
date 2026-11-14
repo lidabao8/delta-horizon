@@ -4,6 +4,7 @@ import starterRocketJson from '../../data/starter-rocket.json';
 import tuningJson from '../../data/tuning.json';
 import { AudioEngine } from '../audio/audioEngine';
 import { cuesForEvents } from '../audio/eventSounds';
+import type { SimEvent } from '../sim/world/events';
 import type { MusicMood } from '../audio/music';
 import { BuilderView } from '../render/builderView/builderView';
 import { FlightView } from '../render/flightView/flightView';
@@ -25,6 +26,7 @@ import { isRailsWarp, warpFactor } from '../sim/world/warp';
 import { BuilderPanel } from '../ui/builderPanel';
 import type { DevMenu } from '../ui/devMenu';
 import { el } from '../ui/dom';
+import { GuideCard } from '../ui/guide';
 import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
 import { flightStatsTable } from '../ui/flightSummary';
 import { formatDistance, formatGameDate, formatSpeed } from '../ui/format';
@@ -41,7 +43,9 @@ import '../ui/hud.css';
 import '../ui/overlay.css';
 import '../ui/builder.css';
 import '../ui/shell.css';
-import type { Action } from './bindings';
+import '../ui/guide.css';
+import { describeAction, type Action } from './bindings';
+import { dueHints, hintText, type HintContext } from './hints';
 import { BuilderScene } from './builderScene';
 import { FlightScene, type EventListener } from './flightScene';
 import { KeyboardInput } from './input';
@@ -104,6 +108,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const messages = new Messages();
   const overlay = new Overlay();
   const audio = new AudioEngine();
+  const hintCard = new GuideCard('guide-hint');
+  /** Sim events since the hints were last checked. */
+  let eventsForHints: SimEvent[] = [];
   root.append(ui);
 
   let mode: Mode = 'menu';
@@ -300,6 +307,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   const onEvents: EventListener = (events, activeVesselId) => {
     audio.play(cuesForEvents(events, activeVesselId, mode === 'flight' && !mapOpen));
+    eventsForHints.push(...events);
     let landing: LandedEvent | null = null;
     for (const event of events) {
       const concernsActive = event.vesselId === activeVesselId;
@@ -327,6 +335,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (settings.colorSafe) document.documentElement.dataset['palette'] = 'safe';
     else delete document.documentElement.dataset['palette'];
     view.setOptions(settings.graphics, settings.reducedFlashing);
+    if (settings.reducedFlashing) document.documentElement.dataset['reducedFlashing'] = '';
+    else delete document.documentElement.dataset['reducedFlashing'];
+    if (!settings.hints) hintCard.hide();
     mapView.setColorSafe(settings.colorSafe);
     input.setBindings(settings.bindings);
     audio.setVolumes(settings.audio);
@@ -380,6 +391,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
     trackingPanel.element.hidden = next !== 'tracking';
     builder.setActive(next === 'builder');
     audio.setMood(MOODS_BY_MODE[next]);
+    hintCard.hide();
+    eventsForHints = [];
     messages.clear();
     closeOverlay();
     // The tracking station is the map; a flight starts in the flight view.
@@ -585,8 +598,49 @@ export async function startGame(root: HTMLElement): Promise<void> {
     builderPanel.engineer.element,
     trackingPanel.element,
     messages.element,
+    hintCard.element,
+    hintCard.ringElement,
     overlay.element,
   );
+
+  // ---- One-time hints ----------------------------------------------------------------------
+
+  /** Shows the next hint that is due, if any, and remembers it so it is never shown again. */
+  const checkHints = (readouts: FlightReadouts | null): void => {
+    const events = eventsForHints;
+    eventsForHints = [];
+    if (mode !== 'flight' || overlay.open || hintCard.open) return;
+    const context: HintContext = {
+      readouts,
+      homeBodyId: homeId,
+      atmosphereTopM: readouts ? (getBody(sim.bodies, readouts.bodyId).atmosphere?.topAltitudeM ?? null) : null,
+      mapOpen,
+      encounterBodyId: mapOpen ? scene.plannedEncounter() : null,
+      events,
+      activeVesselId: scene.state.activeVesselId,
+    };
+    const next = dueHints(context, settings.hintsSeen, settings.hints)[0];
+    if (!next) return;
+    settings = { ...settings, hintsSeen: [...settings.hintsSeen, next] };
+    saveSettings(settings);
+    const text = hintText(next, (action) => `[${describeAction(settings.bindings, action)}]`, bodyName, context);
+    hintCard.show({
+      kicker: 'Hint',
+      title: text.title,
+      body: [text.body],
+      buttons: [
+        {
+          label: 'Turn hints off',
+          onClick: () => {
+            settings = { ...settings, hints: false };
+            saveSettings(settings);
+            applySettings();
+          },
+        },
+        { label: 'Got it', onClick: () => hintCard.hide(), primary: true },
+      ],
+    });
+  };
 
   // ---- Mouse and keys -----------------------------------------------------------------------
 
@@ -728,6 +782,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
         }
       }
       audio.update({ flight: flying, paused: pauseMenuOpen });
+      checkHints(flying);
+      hintCard.frame();
       devMenu?.recordFrame(frameS);
       pixi.render();
     },

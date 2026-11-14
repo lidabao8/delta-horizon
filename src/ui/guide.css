@@ -1,0 +1,89 @@
+/* The tutorial and hint cards, and the ring that points at a control. */
+
+.guide-card {
+  position: absolute;
+  top: 0.9rem;
+  width: 22rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.9rem 1rem;
+  background: var(--panel-solid);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 0.5rem;
+  box-shadow: 0 0.4rem 1.6rem rgb(0 0 0 / 0.45);
+  pointer-events: auto;
+  z-index: 20;
+}
+
+.guide-right {
+  right: 0.9rem;
+}
+
+/* In the builder the right side is the parts panel, so the tutorial moves left. */
+.guide-left {
+  left: 0.9rem;
+  right: auto;
+}
+
+.guide-hint {
+  border-left-color: var(--warn);
+  top: auto;
+  bottom: 13.2rem;
+  right: 0.9rem;
+}
+
+.guide-kicker {
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 0.25rem;
+}
+
+.guide-title {
+  font-size: 1.08rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.guide-text {
+  margin: 0.35rem 0;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.guide-text kbd,
+.guide-key {
+  font: inherit;
+  padding: 0 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  background: #172033;
+}
+
+.guide-buttons {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  margin-top: 0.6rem;
+}
+
+.guide-ring {
+  position: fixed;
+  border: 2px solid var(--warn);
+  border-radius: 0.5rem;
+  pointer-events: none;
+  z-index: 19;
+  box-shadow: 0 0 0 0.25rem rgb(242 193 78 / 0.25);
+  animation: guide-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes guide-pulse {
+  50% {
+    box-shadow: 0 0 0 0.6rem rgb(242 193 78 / 0.08);
+  }
+}
+
+:root[data-reduced-flashing] .guide-ring {
+  animation: none;
+}

@@ -100,6 +100,36 @@ export const SCENARIOS: readonly Scenario[] = [
       ).world;
     },
   },
+  {
+    id: 'crowd',
+    name: 'Many flights',
+    description: 'The rocket on the pad, four landers falling nearby and eight vessels in orbit, for checking performance.',
+    build: (sim, rocket) => {
+      const body = rootBody(sim);
+      const site = body.launchSite?.longitudeRad ?? Math.PI / 2;
+      const direction = Math.sign(body.rotationRateRadS) || 1;
+      const lander = withoutFirstStage(withoutFirstStage(rocket, sim), sim);
+      let world = emptyWorld();
+      for (let i = 0; i < 8; i += 1) {
+        const radiusM = body.radiusM + 80_000 + i * 15_000;
+        const speedMS = Math.sqrt(body.mu / radiusM);
+        const at = site + (i * Math.PI) / 4;
+        const heading = at + (direction * Math.PI) / 2;
+        const state = {
+          r: { x: radiusM * Math.cos(at), y: radiusM * Math.sin(at) },
+          v: { x: speedMS * Math.cos(heading), y: speedMS * Math.sin(heading) },
+        };
+        world = spawnInFlight(world, withoutFirstStage(rocket, sim), body.id, state, heading, sim, true).world;
+      }
+      // Within the physics range of the pad, so they are flown in physics mode alongside it.
+      for (let i = 0; i < 4; i += 1) {
+        const offsetRad = ((i - 1.5) * 250) / body.radiusM;
+        const state = surfaceStateAt(body, site + offsetRad, 0, 1_500 + i * 400);
+        world = spawnInFlight(world, lander, body.id, state, site + offsetRad, sim).world;
+      }
+      return spawnOnPad(world, rocket, body.id, sim).world;
+    },
+  },
 ];
 
 export function findScenario(id: string): Scenario {
