@@ -78,8 +78,6 @@ function parachuteText(readouts: FlightReadouts): string {
       switch (readouts.parachuteWait) {
         case null:
           return 'Armed';
-        case 'too high':
-          return `Armed · opens below ${formatDistance(readouts.parachuteOpenBelowM)}`;
         default:
           return `Armed · ${readouts.parachuteWait}`;
       }

@@ -46,6 +46,7 @@ import '../ui/shell.css';
 import '../ui/guide.css';
 import { describeAction, type Action } from './bindings';
 import { dueHints, hintText, type HintContext } from './hints';
+import { TUTORIAL_START, TUTORIAL_STEPS, advanceTutorial, currentStep, nextStep, type TutorialState } from './tutorial';
 import { BuilderScene } from './builderScene';
 import { FlightScene, type EventListener } from './flightScene';
 import { KeyboardInput } from './input';
@@ -111,6 +112,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const hintCard = new GuideCard('guide-hint');
   /** Sim events since the hints were last checked. */
   let eventsForHints: SimEvent[] = [];
+  const tutorialCard = new GuideCard('guide-right');
+  /** Where the guided first launch has got to, or null when it is not running. */
+  let tutorial: TutorialState | null = null;
+  let eventsForTutorial: SimEvent[] = [];
   root.append(ui);
 
   let mode: Mode = 'menu';
@@ -308,6 +313,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const onEvents: EventListener = (events, activeVesselId) => {
     audio.play(cuesForEvents(events, activeVesselId, mode === 'flight' && !mapOpen));
     eventsForHints.push(...events);
+    if (tutorial) eventsForTutorial.push(...events);
     let landing: LandedEvent | null = null;
     for (const event of events) {
       const concernsActive = event.vesselId === activeVesselId;
@@ -520,6 +526,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
         scene.load(emptyWorld());
         beforeLaunch = null;
         setMode('spaceCentre');
+        if (settings.tutorial) offerTutorial();
       },
       (error: unknown) => messages.show(`Could not start a game: ${errorText(error)}`, 'bad'),
     );
@@ -600,8 +607,82 @@ export async function startGame(root: HTMLElement): Promise<void> {
     messages.element,
     hintCard.element,
     hintCard.ringElement,
+    tutorialCard.element,
+    tutorialCard.ringElement,
     overlay.element,
   );
+
+  // ---- The guided first launch -------------------------------------------------------------
+
+  const endTutorial = (): void => {
+    tutorial = null;
+    eventsForTutorial = [];
+    tutorialCard.hide();
+  };
+  const offerTutorial = (): void => {
+    overlay.show(
+      'Guided first launch',
+      [
+        'Would you like a short tutorial? It walks you through a first flight with the starter rocket: launching, dropping the stages and landing under the parachute.',
+        'You can turn the tutorial offer off in Settings.',
+      ],
+      [
+        {
+          label: 'Start the tutorial',
+          primary: true,
+          onClick: () => {
+            closeOverlay();
+            // The tutorial is written for the starter rocket.
+            builder.open(rocket);
+            tutorial = TUTORIAL_START;
+            eventsForTutorial = [];
+          },
+        },
+        { label: 'No thanks', onClick: closeOverlay },
+      ],
+    );
+  };
+  /** Moves the tutorial on and shows its current step. */
+  const updateTutorial = (readouts: FlightReadouts | null): void => {
+    if (!tutorial) return;
+    if (mode === 'menu') {
+      endTutorial();
+      return;
+    }
+    const events = eventsForTutorial;
+    eventsForTutorial = [];
+    const vessel = mode === 'flight' ? activeVessel(scene.state) : undefined;
+    tutorial = advanceTutorial(tutorial, {
+      mode,
+      engineerPanelOpen: builder.engineerOpen,
+      readouts: mode === 'flight' ? readouts : null,
+      events,
+      activeVesselId: scene.state.activeVesselId,
+      decouplersLeft: vessel ? vessel.blueprint.parts.filter((part) => sim.catalog.parts[part.partId]?.decoupler).length : 0,
+    });
+    const step = currentStep(tutorial);
+    if (!step) {
+      endTutorial();
+      return;
+    }
+    const key = (action: Action): string => `[${describeAction(settings.bindings, action)}]`;
+    const number = TUTORIAL_STEPS.indexOf(step) + 1;
+    const state = tutorial;
+    tutorialCard.element.classList.toggle('guide-left', mode === 'builder');
+    tutorialCard.show({
+      kicker: number > 0 ? `Tutorial · ${number} of ${TUTORIAL_STEPS.length}` : 'Tutorial',
+      title: step.title,
+      body: step.body(key),
+      target: step.target,
+      buttons:
+        step.id === 'finished'
+          ? [{ label: 'Finish', onClick: endTutorial, primary: true }]
+          : [
+              { label: 'Skip tutorial', onClick: endTutorial },
+              ...(step.done || step.id === 'lost' ? [] : [{ label: 'Next', onClick: () => (tutorial = nextStep(state)), primary: true }]),
+            ],
+    });
+  };
 
   // ---- One-time hints ----------------------------------------------------------------------
 
@@ -784,6 +865,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
       audio.update({ flight: flying, paused: pauseMenuOpen });
       checkHints(flying);
       hintCard.frame();
+      updateTutorial(flying);
+      tutorialCard.frame();
       devMenu?.recordFrame(frameS);
       pixi.render();
     },

@@ -80,6 +80,11 @@ export class BuilderScene {
     return designIssues(this.design, this.sim.catalog);
   }
 
+  /** Whether the engineer's panel is showing. */
+  get engineerOpen(): boolean {
+    return this.engineerPanelOpen;
+  }
+
   setActive(active: boolean): void {
     this.active = active;
     this.gesture = null;
