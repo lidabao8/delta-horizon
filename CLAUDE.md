@@ -281,7 +281,7 @@ Nothing in this section is a decision. Each line waits for the user; the reasons
 
 - Open: which of the hand checks in `docs/handoff.md` have been done.
 - Open (found in 3b step 2): at the same launch mass on the 30 t launchpad, boosters carry less to orbit than a stack (4.0 against 4.6 km/s left), and crossfeed only matches it. Accept (boosters are for rockets above ~36 t), or give boosters a lighter engine or solid motors? Nothing changed yet.
-- Open (found in 3b step 1): a 9 t stack rocket (Engine A, then Vacuum Engine) already reaches a Lumen flyby, so the 30 t launchpad is not needed for it. Accept, gate the vacuum engine behind First orbit, or lower the 9 t launchpad? Nothing changed yet.
+- Open (found in 3b step 1): a 9 t stack rocket (Engine A, then Vacuum Engine) already reaches a Lumen flyby, for a player who skips the Stability system, so the 30 t launchpad is not needed for it. Accept; price the vacuum engine above 70 science; make it also need Stability; or lower the 9 t launchpad? (Gating it behind First orbit would not close it.) Nothing changed yet.
 - Proposed: user-facing "programme" becomes "program" (placed in Milestone 4). Open: whether all user-facing text changes to American spelling.
 - Proposed: Science mode's launchpad levels open with milestones, because it has no funds.
 - Proposed: regions (named arcs of a body's surface) as the 2D form of biomes; each situation still pays once.

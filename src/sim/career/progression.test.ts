@@ -414,14 +414,29 @@ describe('the new parts in a career (Milestone 3b)', () => {
   /**
    * REPORTED FINDING, AWAITING THE USER (Milestone 3b step 1, 2026-11-14). Not
    * caused by 3b: a 9 t stack rocket already has the Δv for a Lumen flyby,
-   * and flies one. The career below has only what Cradle's 105 science can buy
-   * besides the 9 t launchpad (staging, wider tanks and the vacuum engine: 95;
-   * no Stability system, so the pilot points by hand on SAS Hold), and pays
-   * through the funds floor. If the user changes the balance so that this no
-   * longer holds, this test is meant to fail: replace it with the new rule.
+   * and flies one. A player who skips the Stability system can hold all 105 of
+   * Cradle's science: the orbit below is flown by hand on SAS Hold with only
+   * staging and wider tanks. That pays for staging, wider tanks and the
+   * vacuum engine (95), and the 9 t stack then reaches Lumen through the
+   * funds floor. The vacuum engine is what makes it: an Engine A upper stage
+   * runs dry in the transfer burn. If the user changes the balance so that
+   * this no longer holds, this test is meant to fail: replace it with the new
+   * rule.
    */
   it('REPORTED FINDING, awaiting the user: a 9 t stack rocket can already fly a Lumen flyby', () => {
     expect(bestStack().deltaVMS).toBeGreaterThan(FLYBY_NEED_MS);
+    // The first orbit without the Stability system: the scripted 9 t orbiter, pointed by hand.
+    const beforeOrbit = {
+      ...newCareer(catalog),
+      funds: 30_000,
+      researched: ['basics', 'staging', 'tankage'],
+      milestones: ['reach10km', 'reachSpace', 'returnFromSpace'] as ('reach10km' | 'reachSpace' | 'returnFromSpace')[],
+      launchpadLevel: 2,
+    };
+    const orbitFlight = launch({ ...emptyWorld(), career: beforeOrbit }, orbiter, []);
+    orbitFlight.flyToOrbit(200);
+    expect(orbitFlight.vessel().sasMode).toBe('hold');
+    expect(orbitFlight.world.career!.milestones, orbitFlight.log.join('\n')).toContain('orbit');
     const length = (kg: number): number => kg / part('tank').tank!.propellantDensityKgM3 / (Math.PI * 0.625 ** 2);
     const rocket = stack('9 t flyby', [
       ...capsuleParts,

@@ -23,7 +23,7 @@ Why this comes first, and why as its own milestone, is in `docs/roadmap.md` part
 - [x] 3. Flight drawing of side parts, legs and plumes (Milestone 3 step 8, first half). Legs swing out and in; a plume per burning engine. The 30-part frame rate was not measured (hidden pane).
 - [x] 4. HUD, messages and audio for legs and stages (Milestone 3 step 8, second half). Legs line and warning, stage propellant over every lit engine, booster wording.
 - [x] 5. Leftovers: the thrust marker for a chosen stage, the Undo button. The marker follows a clicked stage; the Undo fault was not reproduced with real clicks (hand check 13 kept).
-- [ ] 6. Documents, hand checks and review (Milestone 3 step 10, second half)
+- [x] 6. Documents, hand checks and review (Milestone 3 step 10, second half). Advisor reviewed; see step 6.
 
 ## Hard constraints
 
@@ -103,11 +103,11 @@ From `docs/milestone-3.md` step 9, with a measuring step put in front of the pri
 
 - **Measured** from the scripted career (unchanged): 55 science after the first orbit, 102 after the Lumen flyby, 182 after the landing, as documented. Cradle gives at most 105 science before any Lumen flight (its four situations, 60, and the four milestones that need no Lumen, 45).
 - **Prices kept at the starting values** (advisor agreed): Side boosters 50 science (it needs staging and heavy tanks: 145 with its prerequisites), Landing legs 40 (it needs the lander engine: 120 with what the scripted career lacks after the flyby). The scripted career buys neither, so none of its purchases moves. Part costs were already in `data/parts.json` (₣400, ₣700, ₣200; see step 0).
-- **Pacing, for the user:** on the scripted path, Side boosters cannot be owned before Lumen science exists (145 > 105), and Landing legs cannot be bought before the first landing (62 science left after deep throttling, against 120 for the lander engine and legs). After the landing, 182 science buys one new branch, not both (230). All eleven nodes cost 425; the scripted career has earned 317 by the landing, and the return from Lumen adds more (not totalled here).
+- **Pacing, for the user:** on the scripted path, Side boosters cannot be owned before Lumen science exists (145 > 105), and Landing legs cannot be bought before the first landing (62 science left after deep throttling, against 120 for the lander engine and legs). After the landing, 182 science buys one new branch, not both (230). All eleven nodes cost 425. The game's science through Return from Lumen comes to 545 (340 from situations, 205 from milestones), so the whole tree can be bought; the scripted career has earned 317 by the landing.
 - **Locks:** none needed in code. A part is locked unless a researched node lists it, so the palette greys the three parts and `lockedIssues` names the node ("Radial Decoupler is not researched yet (Side boosters)"); launch refuses.
 - **Hint:** "Thrust off centre", shown once in the builder when the engineer's off-centre warning is on (`offCentreThrust` in `src/app/hints.ts`). It is the one hint shown outside flight; in the builder it sits on the left, like the tutorial's card.
 - **The 9 t launchpad** (Δv budget: 3.4 km/s to orbit and 0.9 to Lumen, plus 15%: 4,945 m/s). Best stack: **5,382 m/s** (Engine A first stage with 2,830 kg, Vacuum Engine upper stage with 3,625 kg). Best boosted: **5,352 m/s** (one pair of 575 kg drop tanks with crossfeed on an Engine A core, Vacuum Engine upper stage). **Boosters do not newly make a flyby possible**, so step 1's stop condition did not fire.
-- **Reported to the user, not changed: a 9 t stack already reaches Lumen.** The budget passes, and the scripted pilot flies it: a career with only what Cradle's science buys (staging, wider tanks, vacuum engine: 95 of 105; no Stability system, so the pilot points by hand on SAS Hold) launches a 8.9 t two-stage stack with a parachute through the ₣30k funds floor (it costs ₣15.8k), reaches orbit and passes into Lumen's sphere with about 360 kg to spare. The documents' "a Lumen rocket needs the 30 t launchpad" holds only for the particular rocket the test refuses. This predates 3b. It is pinned by a test named "REPORTED FINDING, awaiting the user", meant to fail if the balance changes.
+- **Reported to the user, not changed: a 9 t stack already reaches Lumen.** The budget passes, and the scripted pilot flies it. A player who skips the Stability system can collect all 105 of Cradle's science, because the first orbit can be flown by hand on SAS Hold: the pilot flew the scripted 9 t orbiter to 75 × 203 km with only staging and wider tanks researched. That pays for staging, wider tanks and the vacuum engine (95). The career then launches an 8.9 t two-stage stack with a parachute through the ₣30k funds floor (it costs ₣15.8k), reaches orbit and passes into Lumen's sphere with about 360 kg to spare. The vacuum engine is what makes this possible: the best Engine-A-only 9 t stack (4,423 m/s by budget) ran dry in the transfer burn at every push tried. A gate that binds must cost more than the 70 science staging and wider tanks leave: a vacuum engine price above 70, or making it also need Stability (110 in all). Making it need First orbit would not bind. The documents' "a Lumen rocket needs the 30 t launchpad" holds only for the particular rocket the test refuses. This predates 3b. It is pinned by a test named "REPORTED FINDING, awaiting the user", meant to fail if the balance changes.
 - **The scripted pilot** points the vessel by hand (steering with SAS on Hold) when a career refuses SAS Prograde or Retrograde. It never does so when those modes are allowed, so every earlier scripted flight is flown exactly as before.
 - **A dev scenario**, "Career: after a flyby", loads a career with everything researched but the two new nodes and 200 science, for checking them in the browser.
 
@@ -144,7 +144,7 @@ From `docs/milestone-3.md` step 10.
 | Asparagus: the same with crossfeed on | 27.90 t | 75 × 88 km (push 200) | 7.79 t | **4,563 m/s** |
 | Lander on legs, from 2 km over Lumen: brakes to 3 m/s at 30 m, engine cut, steered to 23° | 4.38 t | lands at 10.7 m/s, 23° | | the same lander without legs is lost (tilt) |
 
-  An earlier run over three booster sizes (core 4–6 m, boosters 4–5 m) gave the same order every time: the stack ahead of crossfed boosters by −1% to +4%, and ahead of boosters without crossfeed by 8–20%.
+  Before any flying, the rocket equation gives the same order at exactly 27.90 t (the engineer's vacuum Δv): stack 8,078 m/s, asparagus 7,939, boosters 7,456. The finding is a property of the parts, not of the scripted piloting. An earlier run over three booster sizes (core 4–6 m, boosters 4–5 m) gave the same order every time: the stack ahead of crossfed boosters by −1% to +4%, and ahead of boosters without crossfeed by 8–20%.
 - **Reported, not tuned: boosters do not carry more than a stack.** `docs/milestone-3.md` expected them to win. On the 30 t launchpad a single Engine A (350 kN at sea level) still lifts a stack, so each booster's own Engine A (700 kg) is weight the stack does not carry. Boosters do give thrust a stack cannot: a stack has one engine per stage, so a single Engine A cannot lift a stack heavier than about 36 t. They should therefore come into their own on the 100 t launchpad. That was not flown here. Crossfeed does not carry far more than either. Pinned by a test named "REPORTED FINDING, awaiting the user".
 - **The legs landing** uses the conditions of step 0's `legless-landing` record (about 10 m/s and 23° at touchdown), and flies the same script without legs to show the loss. The legs are deployed with the legs key on the way down.
 
@@ -216,6 +216,16 @@ The rest of `docs/milestone-3.md` step 8. Start from step 0's list.
 **Tests:** all of them.
 **Physics core:** no. **Save format:** no.
 **Done when:** every step is ticked and the list below is satisfied.
+
+**The advisor's review (2026-11-14)** found nothing in the code that blocks, and changed the report:
+
+- **The 9 t finding's options.** "Make the vacuum engine need First orbit" was listed as a fix but closes nothing, since the shortcut already has its orbit. Two more flights settled what does bind: the orbiter reaches orbit by hand without Stability (so all 105 science is reachable), and an Engine-A-only 9 t stack does not reach Lumen (so a vacuum-engine gate works if it costs more than 70). The orbit without Stability is now part of the pinned test.
+- **The booster finding** now has the rocket equation's figures at exactly the same mass, so it does not rest on the scripted piloting, and it says it covers three booster sizes.
+- The science total (545 against the tree's 425) replaced "not totalled here".
+- A constraint for Milestone 4: the 3b design records pin whole `vesselStats`, `massProps`, `dragProfile` and `contactShape` objects, so a field added to any of them fails those records. Written into `docs/milestone-4.md`.
+- The 30-part frame rate was tried again; the pane was still hidden, so it stays with hand check 2.
+
+**Milestone 3b is done**, except for what waits for the user: the two findings (step 1 and step 2) and hand checks 14–16.
 
 ## Golden and fixture records
 
