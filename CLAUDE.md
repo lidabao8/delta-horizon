@@ -111,7 +111,7 @@ Run `npm test` before declaring any physics change done.
 ## Workflow
 
 - **Plan before big changes.** For anything touching more than a few files, describe the plan first and wait for approval.
-- **The Milestone 1 plan is already approved.** Follow `docs/milestone-1.md` step by step without asking again. Tick each step in its status list when it is done. Ask only when you need to deviate from it.
+- **Approved milestone plans are followed step by step** without asking again. Tick each step in its status list when it is done. Ask only when you need to deviate from it.
 - **Explain setup plainly.** The user is not a command-line expert. Run setup commands yourself where you can, and give exact commands when they must run something.
 - **Consult the advisor** before changing the physics core, orbit code, coordinate system or save format, and before declaring a milestone done. The advisor is the `advisor` subagent in `.claude/agents/advisor.md`, which runs on Fable: call it with the Agent tool, giving the question, the files involved and what you have tried. If it is not available in a session, say so and carry on.
 - **Commit after each working feature** with a clear message. Don't commit broken builds.
@@ -121,11 +121,12 @@ Run `npm test` before declaring any physics change done.
 
 ## Current milestone
 
-**Milestone 2: Career and tech tree** (started 2026-11-13). The plan, the rules and the balance as played are in `docs/milestone-2.md`. Milestone 1 (`docs/milestone-1.md`) is built; its step 18 waits for the user's hand-flown mission.
+**None in progress: Milestone 3 is to be planned with the user.** Start from `docs/handoff.md` (state, hand checks waiting) and `docs/design-status.md` (what of `DESIGN.md` is built). Built so far:
 
-Goal: a Career mode in which the trip to Lumen is earned. Funds pay for rockets and launchpad upgrades; science from situations and milestones buys research; research and milestones unlock the parts and abilities each step needs. Sandbox stays as Milestone 1 left it.
+- **Milestone 1: First flight to Lumen** (`docs/milestone-1.md`): builder, flight physics, orbits, map and maneuver nodes, several flights, space centre and tracking station, saving, the game shell, settings, audio, tutorial and hints. Step 18 waits for the user's hand-flown mission and a frame-rate check on the reference machine.
+- **Milestone 2: Career and tech tree** (`docs/milestone-2.md`): Sandbox or Career, funds, science, milestones, a nine-node tech tree, launchpad upgrades. Waits for the user to play a career by hand.
 
-Out of scope for Milestone 2: Reputation, generated or repeatable contracts, crew, facilities other than the launchpad, a Science-only mode, Hardcore, science parts and experiments, biomes, other planets.
+Each milestone file holds its plan, rules, values and status. Follow an approved milestone plan step by step without asking again; ask only to depart from it.
 
 ## Design decisions (changes to DESIGN.md)
 
@@ -134,7 +135,7 @@ All agreed on 2026-11-11.
 **Scope**
 
 - The game covers Eras 0–4 only. Eras 5–12 are not planned, which also removes industry, colonies, logistics routes and mega-scale structures from §8.
-- Still planned for after Milestone 1: career, the tech tree, heat, Mach effects, in-plane side attachment and symmetry, surface-mounted parts, docking, the transfer window planner, comms, ISRU and depots, and (Hardcore only) reliability.
+- Still planned: heat, Mach effects, in-plane side attachment and symmetry, surface-mounted parts, docking, the transfer window planner, comms, ISRU and depots, crew, reputation and contracts, and (Hardcore only) reliability. Career and the tech tree exist in a first form (Milestone 2).
 - The whole game shell (DESIGN.md §14) is in Milestone 1: the space centre, the tracking station and several flights at once, several named save games, settings and key rebinding, audio, the tutorial and accessibility options.
 
 **Added**
@@ -172,44 +173,51 @@ All agreed on 2026-11-11.
 
 ## Decisions log
 
-<!-- Add one line per decision, newest at the bottom -->
+One line per decision, newest at the bottom. Where a later decision replaced an earlier one, the line states the current rule.
 
-- 2026-11-11: Architecture agreed: RK4 at 60 Hz, rails orbits stored as state vectors with universal-variable propagation, one shared event finder, single rigid body per vessel, deterministic serializable sim state, Zod schemas, DOM for UI, and the folder layout above.
-- 2026-11-11: Design decisions above agreed after the DESIGN.md review, and DESIGN.md rewritten to match. The Era 5–12 text is kept in its appendix as "not planned".
-- 2026-11-11: Saving moved into scope, then the whole game shell moved into Milestone 1 at the user's request: several flights, space centre, tracking station, named save games, settings, audio, tutorial and accessibility.
-- 2026-11-11: Cradle spins clockwise and Lumen orbits clockwise, so "east" is to the right on screen at launch.
-- 2026-11-11: Milestone 1 uses no asset files. Graphics are vector shapes and all audio is synthesized, so nothing needs to be sourced or licensed.
-- 2026-11-11: `docs/milestone-1.md` is the approved, self-contained build plan. Its part and body numbers are hand estimates to be tuned in its final step.
-- 2026-11-12: `src/sim/` also may not import Node built-ins. Only `*.test.ts` files and `src/sim/testing/` may read files; the boundary test enforces this.
-- 2026-11-12: A decoupler leaves with the lower half when it fires. A vessel's blueprint shrinks as stages drop, and the dropped half becomes its own blueprint.
-- 2026-11-12: The starter rocket is a blueprint in `data/starter-rocket.json`, validated against the catalog like any design.
-- 2026-11-12: A vessel's position is its centre of mass. `stepWorld` is a pure function: it returns a new world and the step's events, and never changes the world it is given.
-- 2026-11-12: Propellant mass is part of the RK4 state, so mass changes within a step; inertia and centre of mass are recomputed once per step.
-- 2026-11-12: Test scenarios are builder functions, not stored JSON, until the save format is versioned in step 14.
-- 2026-11-12: The app draws only when its own loop says so (`autoStart: false`), and the dev build exposes `window.__dh` for checking the game from the console.
-- 2026-11-12: Drag depends on the vessel's shape and attitude (user decision): end-on drag from each part's `drag.topCd` / `bottomCd` and the rings that stick out, side-on drag from diameter × height, blended by cos² and sin² of the angle to the airflow. Still drag only, with no lift or torque.
-- 2026-11-12: Parachute retuned to 800 m² and 350 m/s, and it is torn away whenever it moves through air faster than its safe speed. SAS has a braking limit and new vessels start in hold mode.
-- 2026-11-12: The game opens in the builder (until the space centre arrives in step 13). The design open in the builder is saved to browser storage on every change; named designs live in the same IndexedDB store.
-- 2026-11-12: Builder operations treat the stack as a list, top first, and always rebuild the blueprint with the top part as the root.
-- 2026-11-12: The warp level is one index over the physics levels followed by the rails levels, held in the world state. `tickWorld` runs one loop tick at the current warp; `stepWorld` is always exactly one physics step.
-- 2026-11-12: Rails warp stops for the active vessel at the top of an atmosphere, or 30 s before it would hit an airless body. Unattended vessels that reach either are lost.
-- 2026-11-12: One event finder (`findNextEvent`) serves rails warp and map prediction: atmosphere entry, impact, SOI exit, SOI entry by sampled search, and the search horizon.
-- 2026-11-12: A vessel has at most one maneuver node. SAS gained a maneuver mode that points along the node's burn, because completing a burn needs it.
+**Architecture and process**
+
+- 2026-11-11: RK4 at 60 Hz; rails orbits as state vectors with universal-variable propagation; one shared event finder (`findNextEvent`: atmosphere entry, impact, SOI exit, SOI entry by sampled search, search horizon) for rails warp and map prediction; one rigid body per vessel; deterministic, serializable sim state; Zod schemas; DOM UI; the folder layout above.
+- 2026-11-11: Design decisions above agreed after the DESIGN.md review; DESIGN.md rewritten to match, with Eras 5–12 kept in its appendix as "not planned".
+- 2026-11-11: No asset files: vector graphics and synthesized audio only, so nothing needs sourcing or licensing.
+- 2026-11-12: `src/sim/` may not import PixiJS, the DOM or Node built-ins. Only `*.test.ts` files and `src/sim/testing/` may read files; the boundary test enforces this.
+- 2026-11-12: `stepWorld` is a pure function and always exactly one physics step; `tickWorld` runs one loop tick at the current warp and then the career update. The warp level is one index over the physics levels, then the rails levels, held in the world state.
+- 2026-11-12: A vessel's position is its centre of mass. Propellant mass is part of the RK4 state; inertia and centre of mass are recomputed once per step.
+- 2026-11-12: The app draws only when its own loop says so (`autoStart: false`). The dev build exposes `window.__dh` (world, readouts, audio, dispatch, scenarios, advance). Test scenarios are builder functions in `scenarios.ts`.
 - 2026-11-12: Key events with no physical key code fall back to the typed character, so virtual keyboards and automation can press punctuation keys.
-- 2026-11-12: The game opens in the space centre. Time stands still in the space centre and the builder, and runs in flight and in the tracking station.
-- 2026-11-12: Leaving a flight puts every flying vessel on rails with nothing active. "Revert to builder" restores the world as it was before that launch.
-- 2026-11-12: The save format is at version 2, with a version 1 fixture and migration. A save holds the world and the two revert points. Storage tests run against `fake-indexeddb`.
-- 2026-11-12: The game opens at the main menu. Autosave runs on every change of place, every 180 s of play, and when the page is hidden or closed.
-- 2026-11-13: Settings live in localStorage, apart from saves, and are read tolerantly: anything missing, mistyped or unknown falls back to its default. A colour-vision-safe palette swaps the marker colours; markers always differ by shape as well.
-- 2026-11-13: An `advisor` subagent on Fable is defined in `.claude/agents/advisor.md`. `docs/handoff.md` records the state of the milestone and notes for steps 16 to 18.
-- 2026-11-13: Audio lives in `src/audio/` and reacts to sim events and flight readouts from `game.ts`. Pausing silences flight sounds and music but not interface clicks; a hidden tab suspends the audio context. Warning tones come from existing events (burnout, torn parachute, warp stopped or refused); there is no ground-proximity alarm. The dev handle reports the audio state and levels as `__dh.audio`.
-- 2026-11-13: The parachute arms when staged and opens by itself once descending below 1,000 m (`parachuteOpenBelowM`), in air and slower than its safe speed; on opening, SAS switches to surface retrograde (user decision). Parachute retuned to 1,600 m² and 600 m/s. The HUD shows why an armed parachute is waiting. Save format is at version 3 with a version 2 fixture.
-- 2026-11-13: The control torque is limited so that torque / inertia stays between 0.1 and 1.0 rad/s² (`turnAcceleration` in tuning); a vessel with no torque gets none (user decision).
-- 2026-11-13: The tutorial is a pure step machine in `src/app/tutorial.ts`: each step finishes on game state (throttle, decouplers left, parachute armed, landed), not on one-off events, so pressing ahead or burning out still moves it on. Starting it opens the starter rocket in the builder. It is not saved: a reload ends it. Hint triggers are pure (`src/app/hints.ts`) and the hints seen are stored with the settings.
-- 2026-11-13: Step 18 kept the starter rocket and Lumen's start position unchanged; `mission.test.ts` now flies the whole mission end to end as the margin check. The interface scale in use is capped to fit the window. Map labels step aside rather than overlap.
-- 2026-11-13: On touchdown, SAS switches from a velocity-following mode to hold, so a vessel that landed under its parachute does not tip over when it lifts off again.
-- 2026-11-13: Milestone 2 (career and tech tree) started at the user's request. A game is Sandbox or Career (`world.career`, null in Sandbox); the save format is at version 5, with version 3 and 4 fixtures.
-- 2026-11-13: Career rules live in `src/sim/career/` and the numbers in `data/career.json` and `data/tech.json`. The launchpad mass limit is the main gate; research limits tank diameter, not length. Research may need milestones. Situations are sampled once per tick for the flown vessel only.
-- 2026-11-13: A career cannot get stuck: recovery pays a sponsorship every time, and a launch costing up to a funds floor (rising with milestones) is always possible, the programme paying only the shortfall. Nothing of that grant can be spent on upgrades. The tutorial is offered in Sandbox only, as it flies the starter rocket.
-- 2026-11-13: The parachute turns SAS to retrograde when it opens even before a career has researched that mode.
-- 2026-11-13: Each vessel records the share of its launch paid from the career's own funds (`fundedShare`); recovery refunds only that share, so the funds floor cannot be turned into money by launching and recovering. Launching goes through `launchDesign`.
+- 2026-11-13: An `advisor` subagent on Fable (`.claude/agents/advisor.md`). `docs/handoff.md` records where things stand; `docs/design-status.md` records what of DESIGN.md is built.
+- 2026-11-13: Scripted flights for tests use the `Pilot` in `src/sim/testing/flights.ts`, which flies with only the controls a player has. `mission.test.ts` (starter rocket to Lumen) and `progression.test.ts` (a career, including a Lumen return) are the balance checks.
+
+**World and flight**
+
+- 2026-11-11: Cradle spins clockwise and Lumen orbits clockwise, so "east" is to the right on screen at launch.
+- 2026-11-12: Drag depends on shape and attitude (user decision): end-on drag from each part's `drag.topCd` / `bottomCd` and the rings that stick out, side-on from diameter × height, blended by cos² and sin² of the angle to the airflow. Drag only: no lift, no torque.
+- 2026-11-12: A decoupler leaves with the lower half; the vessel's blueprint shrinks and the dropped half becomes its own vessel. Science records stay with the upper half.
+- 2026-11-12: Rails warp stops for the active vessel at the top of an atmosphere, or 30 s before it would hit an airless body. Unattended vessels that reach either are lost.
+- 2026-11-12: A vessel has at most one maneuver node. SAS has a maneuver mode that points along the node's burn.
+- 2026-11-12: SAS has a braking limit; new vessels start in hold mode. On touchdown, a velocity-following SAS mode switches to hold, so a landed vessel lifts off upright.
+- 2026-11-13: The parachute arms when staged and opens by itself once descending below 1,000 m (`parachuteOpenBelowM`), in air and slower than its safe speed; it is torn away if it then meets air faster than that. On opening, SAS switches to surface retrograde, even in a career that has not researched that mode (user decision). 1,600 m², 600 m/s. The HUD shows why an armed parachute is waiting.
+- 2026-11-13: The control torque is limited so that torque / inertia stays between 0.1 and 1.0 rad/s² (`turnAcceleration`); a vessel with no torque gets none (user decision).
+- 2026-11-13: The starter rocket (`data/starter-rocket.json`, validated like any design) and Lumen's start position stay as they are: `mission.test.ts` lands with about 900 m/s to spare.
+
+**Game shell, saves and settings**
+
+- 2026-11-11: Saving and then the whole game shell moved into Milestone 1 at the user's request.
+- 2026-11-12: The game opens at the main menu. Time stands still in the space centre and the builder, and runs in flight and the tracking station. Leaving a flight puts every flying vessel on rails with nothing active; "Revert to builder" restores the world as it was before that launch.
+- 2026-11-12: Autosave on every change of place, every 180 s of play, and when the page is hidden or closed. The design open in the builder is saved on every change; named designs share the IndexedDB store. Storage tests run against `fake-indexeddb`.
+- 2026-11-12: Builder operations treat the stack as a list, top first, rebuilding the blueprint with the top part as the root.
+- 2026-11-13: The save format is at version 5 (fixtures for versions 1–4). A save holds the world and the two revert points.
+- 2026-11-13: Settings live in localStorage and are read tolerantly. A colour-vision-safe palette swaps marker colours; markers also differ by shape. The interface scale in use is capped to fit the window. Map labels step aside rather than overlap.
+- 2026-11-13: Audio (`src/audio/`) reacts to sim events and readouts from `game.ts`. Pausing silences flight sounds and music but not interface clicks; a hidden tab suspends the audio context. Warnings come from existing events; there is no ground-proximity alarm.
+- 2026-11-13: The tutorial (`src/app/tutorial.ts`) is a pure step machine moved on by game state, not one-off events; starting it opens the starter rocket in the builder; a reload ends it. It is offered in Sandbox games only. Hint triggers are pure (`src/app/hints.ts`); hints seen are stored with the settings, and their text follows what a career has researched.
+
+**Career (Milestone 2)**
+
+- 2026-11-13: Milestone 2 (career and tech tree) at the user's request ("make sure the values and mechanics are balanced"). A game is Sandbox or Career (`world.career`, null in Sandbox). In the New game dialog, Enter starts a career.
+- 2026-11-13: Career rules live in `src/sim/career/`, numbers in `data/career.json` and `data/tech.json`. Milestone conditions are code (Lumen by id); rewards are data. Situations are sampled once per tick for the flown vessel only.
+- 2026-11-13: The launchpad mass limit (2.7, 4.5, 9, 30, 100 t) is the main gate; research limits tank diameter, not length (stacked tanks got round a length limit). Research may require milestones.
+- 2026-11-13: Two new parts, a Vacuum Engine and a Lander Engine, chosen without asking the user; they are in Sandbox too.
+- 2026-11-13: Recovery refunds 80% of the share of a launch the career paid itself (`fundedShare`), plus a sponsorship by the best place the capsule reached: the one repeatable income, chosen without asking the user.
+- 2026-11-13: The funds floor (chosen without asking the user): a launch costing up to the floor (₣9k, rising to ₣45k with milestones) is always possible; the programme pays only the shortfall, so nothing of it can be spent on upgrades and a career can never be stuck. Launching goes through `launchDesign`.
+- 2026-11-13: Return from Lumen needs a capsule that landed on Lumen. Orbit milestones need the low point at least 10 km up (`orbitMinPeriapsisM`), or above the air.
+- 2026-11-13: Left out of Milestone 2: reputation, generated contracts, crew, facilities other than the launchpad, a Science-only mode, Hardcore, experiments and biomes.

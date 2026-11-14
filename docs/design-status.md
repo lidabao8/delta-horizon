@@ -1,0 +1,109 @@
+# Design status
+
+What of `DESIGN.md` exists, section by section, as of 2026-11-13 (Milestones 1 and 2 built). **Built**, **partly built** or **not built**, with one line on what exists. `CLAUDE.md`'s decisions override `DESIGN.md` where they differ.
+
+## 1. Design pillars
+
+- Easy to start, deep to master: **partly built.** Tutorial, hints and a starter rocket; the deep systems (heat, crew, resources) are not built.
+- The numbers are the gameplay: **built.** Engineer's panel and HUD readouts come from the same sim code.
+- Fun before realism: **built.** Tuned values throughout (parachute, steering limits, 1/10 scale).
+- Each era changes the game: **not built.** Only Era 0–1 content exists (two bodies, seven parts).
+- Infrastructure builds up: **not built.**
+
+## 2. Vehicle Assembly
+
+- Side-view grid, snapping stack: **partly built.** Stacking top to bottom only; no side nodes.
+- Surface-mounted small parts: **not built.**
+- Procedural tanks: **built** (0.6–2.5 m × 0.5–12 m). Procedural fairings and heat shields: **not built.**
+- Solids of revolution for mass and drag: **built.**
+- Mirror symmetry, side boosters: **not built.**
+- Decouplers: **built.** Separators, struts, docking ports, fairings, cargo bays: **not built.**
+- Undo and redo: **built.**
+- Per-engine thrust limit: **built.**
+- No wings or lift: **built** (by design).
+- Engineer's panel: **partly built.** Δv, TWR, burn time per stage, vacuum and sea level, total mass, and cost in a career. Not built: per-planet figures, CoM/CoT markers, drag-and-drop staging (staging is generated from the stack), fuel flow map, structural load preview, part count limits.
+- Part damage (stress, heat, impact tolerances, joint loads): **partly built.** Touchdown speed tolerance per part only.
+
+## 3. Flight physics
+
+- Patched conics, spheres of influence, rails warp: **built.**
+- Elliptical planet orbits, retrograde moons: **not built** (Lumen orbits circularly; no planets).
+- 1/10 scale, real surface gravity, rotating bodies: **built.**
+- Atmosphere profiles: **partly built.** Exponential density and pressure; no temperature profile.
+- Drag by shape and attitude: **built** (end-on and side-on, per-part coefficients).
+- Mach effects, Q bar and part failure: **not built.**
+- Thermal (part temperature, reentry heating, engine heat, plasma blackout): **not built.**
+- Isp versus pressure: **built.** Nozzle expansion as separate engines (the vacuum engine): **built.**
+- Realism toggles (limited ignitions, gimbal, spool-up, boil-off): **not built.**
+- Control: **partly built.** Capsule reaction wheels (limited to a turn-rate range); SAS hold, prograde, retrograde (orbit or surface) and maneuver. Not built: RCS, gimbal, radial/target modes, autopilots.
+
+## 4. Navigation and map
+
+- Maneuver nodes with prograde and radial handles: **built.**
+- Encounter prediction and closest-approach marker: **built.** Gravity-assist previews: **not built.**
+- Transfer window planner: **not built.**
+- Aerobraking and aerocapture predictions: **not built.**
+- Comm network overlay: **not built.**
+- Two map scales: **partly built.** One map that zooms from the vessel to Cradle and Lumen; there is no star system.
+
+## 5. The home system
+
+- Cradle and Lumen: **built.** Halcyon, Ember, Vesper, Pip, Rust, the Shards, Titanus, Aster and the outer reaches: **not built.**
+
+## 6. Career systems
+
+- Funds and Science: **built.** Reputation: **not built.**
+- Contracts: **partly built.** Eight fixed milestones with rewards; no offered or generated contracts (tourism, satellites, rescue, survey, stations).
+- Facilities: **partly built.** Launchpad mass limit with upgrades; the tracking station exists as a place. VAB limits, astronaut complex, R&D upgrades, deep-space network: **not built.**
+- Crew: **not built.**
+- Life support: **not built.**
+- Science by situation: **partly built.** Body × landed, low/high air, low/high space; transmitted share and returned share. No experiments, biomes, splashed situation or sample bonus.
+
+## 7. Reliability and prototypes (Hardcore)
+
+- **Not built.**
+
+## 8. Resources and depots
+
+- Fixed fuel only: **built** (one propellant). ISRU and depots: **not built.**
+
+## 9. Tech tree
+
+- Nodes cost science: **built** (nine nodes in `data/tech.json`).
+- Milestone gates on research: **built** (orbit, reach space, Lumen flyby).
+- Eight branches, five eras, 100–130 nodes, breakthrough nodes: **not built.** The nine nodes roughly cover Era 0–1 (staging, tanks, SAS, maneuver nodes, deep throttling, vacuum and lander engines).
+
+## 10. Game modes
+
+- Sandbox: **partly built.** Everything unlocked and free; no physics toggles.
+- Career: **partly built** (see §6).
+- Science mode, Hardcore Career, Challenges: **not built.**
+
+## 11. Technical notes
+
+- Desktop browser, keyboard and mouse: **built.**
+- Double precision with a floating origin: **built.**
+- RK4 for the active vessel, Kepler rails for the rest: **built.**
+- One rigid body per vessel: **built.** Computed joint loads: **not built.**
+- Physics warp to 4×, rails warp to 100,000×: **built.** Burn under warp: **not built.**
+- Warp catch-up rule: **built** as a rule; career science is sampled once per tick (documented).
+- Parts, planets and tech in JSON: **built** (`data/`, validated on load).
+
+## 12. Signature ideas
+
+- Milestone gates: **built** (in a small form).
+- A new main constraint each era: **partly built.** Launchpad mass is the early constraint; later ones are not built.
+- Scale progression in one save: **partly built.** From a 2.7 t sounding rocket to a Lumen return.
+
+## 13. Saving and loading
+
+- **Built:** named saves, autosave and continue, quicksave and quickload, revert to launch or builder, a design library shared by all saves, export and import to files, versioned JSON with migrations (now version 5). Designs with locked parts cannot be launched in a career.
+
+## 14. Game shell
+
+- **Built:** main menu (with mode choice), space centre (with Research and Mission control in a career), tracking station, pause menu, flight HUD, messages and flight summary, settings (rebinding, UI scale, graphics, fullscreen, volumes, accessibility), synthesized audio and music, tutorial and hints, pausing when hidden, colour-safe palette and scalable text.
+- **Not built:** astronaut complex and contracts screens (no crew or contracts yet).
+
+## Appendix: Eras 5–12
+
+- **Not planned.**
