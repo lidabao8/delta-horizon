@@ -50,7 +50,7 @@ World firsts, each paid once (funds and science): reach 10 km, reach space, reac
 
 ### Tech tree
 
-- Nodes cost science, require earlier nodes and may require milestones (navigation, deep throttling and heavy tanks need a first orbit; the vacuum engine needs space; the lander engine needs a Lumen flyby). Unlocks are data: parts, tank diameter, the lowest thrust limit, SAS modes and the maneuver node.
+- Nodes cost science, require earlier nodes and may require milestones (navigation, deep throttling and heavy tanks need a first orbit; the vacuum engine needs space and, since 2026-11-14, the Stability system; the lander engine needs a Lumen flyby). Unlocks are data: parts, tank diameter, the lowest thrust limit, SAS modes and the maneuver node.
 - The parachute still turns SAS to retrograde when it opens, even before that mode is researched: it is the parachute's doing, not the player's.
 - Locked parts cannot be added in the builder and a design using them cannot be launched. Locked SAS modes are skipped by the SAS key. Maneuver nodes cannot be placed until researched.
 - The sim enforces the unlocks (commands are refused), so the readouts and the rules agree.

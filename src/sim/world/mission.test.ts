@@ -140,14 +140,14 @@ describe('rockets with side parts', () => {
   }, 120_000);
 
   /**
-   * REPORTED FINDING, AWAITING THE USER (Milestone 3b step 2, 2026-11-14):
-   * `docs/milestone-3.md` expected boosters to carry more than a stack. At the
-   * same launch mass on the 30 t launchpad they carry less (their two extra
-   * Engine As weigh 1.4 t), and asparagus crossfeed only about matches the
-   * stack. Not tuned: part stats are the user's call. If the balance changes,
-   * this test is meant to fail; replace it with the new rule.
+   * Accepted by the user (2026-11-14): at the same launch mass on the 30 t
+   * launchpad, boosters carry less to orbit than a stack (their two extra
+   * Engine As weigh 1.4 t), and asparagus crossfeed only about matches it.
+   * Boosters are for rockets heavier than one Engine A can lift (about 36 t).
+   * If a later change (solid motors, a lighter engine) makes boosters win,
+   * this test is meant to fail: update it with the new rule.
    */
-  it('REPORTED FINDING, awaiting the user: at the same launch mass, boosters carry less to orbit than a stack', () => {
+  it('at the same launch mass, boosters carry less to orbit than a stack (accepted)', () => {
     const stack = sameMassStack();
     expect(designCost(stack, catalog).massKg).toBeCloseTo(launchKg, 6);
     const stackResult = bestOrbit(stack, KICKS);

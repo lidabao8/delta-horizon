@@ -115,7 +115,8 @@
       "costScience": 60,
       "requires": [
         "staging",
-        "tankage"
+        "tankage",
+        "sas"
       ],
       "requiresMilestones": [
         "reachSpace"

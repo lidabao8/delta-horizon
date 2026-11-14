@@ -122,12 +122,12 @@ Run `npm test` before declaring any physics change done.
 
 ## Current milestone
 
-**None approved.** `docs/milestone-4.md` (Flight interface, map and time warp) is a **proposal waiting for the user's approval**: do not build it until the user approves it. The milestone order in `docs/roadmap.md` part 1 is approved, but every milestone still needs its own detailed plan and the user's approval before it is built. Start from `docs/handoff.md` (state, findings and hand checks waiting) and `docs/design-status.md` (what of `DESIGN.md` is built). Built so far:
+**Milestone 4: Flight interface, map and time warp** (`docs/milestone-4.md`), approved by the user on 2026-11-14 with the answers recorded there. It is split in two: build **4a (the flight screen)** first, then **4b (map, nodes and time warp)**, step by step without asking again; ask only to depart from it or where a step says "stop and report". Consult the advisor where the plan says (B3, B5, and before declaring each half done). After 4b, write the plan for Milestone 5 (Builder: pick up and place) as a proposal and stop. Start from `docs/handoff.md` (state, hand checks) and `docs/design-status.md` (what of `DESIGN.md` is built). Built so far:
 
-- **Milestone 1: First flight to Lumen** (`docs/milestone-1.md`): builder, flight physics, orbits, map and maneuver nodes, several flights, space centre and tracking station, saving, the game shell, settings, audio, tutorial and hints. Step 18 waits for the user's hand-flown mission and a frame-rate check on the reference machine.
-- **Milestone 2: Career and tech tree** (`docs/milestone-2.md`): Sandbox or Career, funds, science, milestones, a tech tree, launchpad upgrades. Waits for the user to play a career by hand.
+- **Milestone 1: First flight to Lumen** (`docs/milestone-1.md`): builder, flight physics, orbits, map and maneuver nodes, several flights, space centre and tracking station, saving, the game shell, settings, audio, tutorial and hints. The user flew the mission by hand and found the frame rate fine (2026-11-14).
+- **Milestone 2: Career and tech tree** (`docs/milestone-2.md`): Sandbox or Career, funds, science, milestones, a tech tree, launchpad upgrades.
 - **Milestone 3: Rocket design depth** (`docs/milestone-3.md`), steps 0–7: side attachment, mirror symmetry, radial decouplers, crossfeed, several engines, stored staging, landing legs, the builder and engineer's panel for them.
-- **Milestone 3b: Finish rocket design depth** (`docs/milestone-3b.md`), Milestone 3's steps 8–10: the new parts in a career (eleven tech nodes), scripted boosted, asparagus and legs flights, legs and plumes drawn in flight, the HUD's legs line and warning, booster messages, the thrust marker for a chosen stage. Two balance findings wait for the user (see `docs/handoff.md`).
+- **Milestone 3b: Finish rocket design depth** (`docs/milestone-3b.md`), Milestone 3's steps 8–10: the new parts in a career (eleven tech nodes), scripted boosted, asparagus and legs flights, legs and plumes drawn in flight, the HUD's legs line and warning, booster messages, the thrust marker for a chosen stage.
 
 Each milestone file holds its plan, rules, values and status. Follow an approved milestone plan step by step without asking again; ask only to depart from it.
 
@@ -275,15 +275,19 @@ One line per decision, newest at the bottom. Where a later decision replaced an 
 - 2026-11-14: The builder places parts by pick up and place (user): click a part and it follows the cursor, snapping to a valid place when near one; click again to place it. No holding the button down.
 - 2026-11-14: Additions from the comparison with KSP and Spaceflight Simulator approved (user, "include the features"): Δv shown in flight, a flight report and a flight record in every mode (Milestone 4, extended in 10), a Δv budget in the builder (Cradle–Lumen in Milestone 5, every body in 12), a transfer planner that places the burn (12, with a small Lumen helper in 4), a list of upcoming events for every flight and propellant pumping (7), Sandbox aids (endless propellant, no crash damage, no heat damage) and a map from an orbiting camera (8), action groups (9), scorch marks (10), a launch escape system (13), player-made parts and planets (after 18). Not included: a choice of world scale, strategies, rovers, a science lab.
 
+**After Milestone 3b (user, 2026-11-14)**
+
+- 2026-11-14: Hand checks: the user flew the Lumen mission by hand (check 1) and found the frame rate fine (check 2), so Milestone 1 step 18 is done. Audio is not a focus for now (check 3 deferred). The other checks were not done; the user assumes they are fine.
+- 2026-11-14: All user-facing text moves to American spelling ("program", "center", "color"), in Milestone 4 step A1. Identifiers, data keys and saved names do not change. Documentation written from now on uses American spelling; existing documents are not rewritten for it.
+- 2026-11-14: The vacuum engine node also requires the Stability system (user, on 3b's finding that a 9 t stack could reach a Lumen flyby): with what it needs it costs 110 science, more than Cradle's 105, so a first Lumen flyby needs the 30 t launchpad again.
+- 2026-11-14: Accepted (user): at the same launch mass on the 30 t launchpad, boosters carry less to orbit than a stack. Boosters are for rockets heavier than one Engine A lifts (about 36 t); solid motors (Milestone 10) may change this.
+- 2026-11-14: Milestone 4 approved (user), split into 4a and 4b, built in that order. The flight report is kept for the session only, not saved. The automatic physics warp drop goes to 4× (and acts only above 4×). The top physics warp level is 16×; step B4 measures that it fits.
+
+
 ## Proposed, not decided
 
 Nothing in this section is a decision. Each line waits for the user; the reasons are in `docs/roadmap.md` part 9. When the user decides one, move it to the decisions log above as a dated line and delete it here.
 
-- Proposed (2026-11-14): Milestone 4, flight interface, map and time warp (`docs/milestone-4.md`), split into 4a (flight screen) and 4b (map, nodes and warp), with its own questions (spelling, flight report storage, the warp drop, the top warp level). Not approved; nothing of it is built.
-- Open: which of the hand checks in `docs/handoff.md` have been done.
-- Open (found in 3b step 2): at the same launch mass on the 30 t launchpad, boosters carry less to orbit than a stack (4.0 against 4.6 km/s left), and crossfeed only matches it. Accept (boosters are for rockets above ~36 t), or give boosters a lighter engine or solid motors? Nothing changed yet.
-- Open (found in 3b step 1): a 9 t stack rocket (Engine A, then Vacuum Engine) already reaches a Lumen flyby, for a player who skips the Stability system, so the 30 t launchpad is not needed for it. Accept; price the vacuum engine above 70 science; make it also need Stability; or lower the 9 t launchpad? (Gating it behind First orbit would not close it.) Nothing changed yet.
-- Proposed: user-facing "programme" becomes "program" (placed in Milestone 4). Open: whether all user-facing text changes to American spelling.
 - Proposed: Science mode's launchpad levels open with milestones, because it has no funds.
 - Proposed: regions (named arcs of a body's surface) as the 2D form of biomes; each situation still pays once.
 - Proposed: a lost comm link never stops the player controlling a probe; it stops transmission only.

@@ -412,56 +412,46 @@ describe('the new parts in a career (Milestone 3b)', () => {
   });
 
   /**
-   * REPORTED FINDING, AWAITING THE USER (Milestone 3b step 1, 2026-11-14). Not
-   * caused by 3b: a 9 t stack rocket already has the Δv for a Lumen flyby,
-   * and flies one. A player who skips the Stability system can hold all 105 of
-   * Cradle's science: the orbit below is flown by hand on SAS Hold with only
-   * staging and wider tanks. That pays for staging, wider tanks and the
-   * vacuum engine (95), and the 9 t stack then reaches Lumen through the
-   * funds floor. The vacuum engine is what makes it: an Engine A upper stage
-   * runs dry in the transfer burn. If the user changes the balance so that
-   * this no longer holds, this test is meant to fail: replace it with the new
-   * rule.
+   * The user's decision (2026-11-14), after Milestone 3b found that a 9 t
+   * stack with a Vacuum Engine upper stage could reach a Lumen flyby: the
+   * vacuum engine also needs the Stability system, so with everything it
+   * needs it costs more science than Cradle gives (110 against 105). The
+   * flyby on the 9 t launchpad needs the vacuum engine: a stack with Engine A
+   * upper stage runs dry in the transfer burn.
    */
-  it('REPORTED FINDING, awaiting the user: a 9 t stack rocket can already fly a Lumen flyby', () => {
-    expect(bestStack().deltaVMS).toBeGreaterThan(FLYBY_NEED_MS);
-    // The first orbit without the Stability system: the scripted 9 t orbiter, pointed by hand.
-    const beforeOrbit = {
-      ...newCareer(catalog),
-      funds: 30_000,
-      researched: ['basics', 'staging', 'tankage'],
-      milestones: ['reach10km', 'reachSpace', 'returnFromSpace'] as ('reach10km' | 'reachSpace' | 'returnFromSpace')[],
-      launchpadLevel: 2,
-    };
-    const orbitFlight = launch({ ...emptyWorld(), career: beforeOrbit }, orbiter, []);
-    orbitFlight.flyToOrbit(200);
-    expect(orbitFlight.vessel().sasMode).toBe('hold');
-    expect(orbitFlight.world.career!.milestones, orbitFlight.log.join('\n')).toContain('orbit');
+  it('the 9 t launchpad cannot reach Lumen first: the vacuum engine and what it needs cost more than Cradle gives', () => {
+    expect(bestStack().deltaVMS).toBeGreaterThan(FLYBY_NEED_MS); // with the vacuum engine, the Δv would be there
+    expect(catalog.tech.find((node) => node.id === 'vacuumEngine')!.requires).toContain('sas');
+    expect(costWithPrerequisites('vacuumEngine')).toBeGreaterThan(cradleScience());
+  });
+
+  it('the 9 t launchpad cannot reach Lumen first: without the vacuum engine, the best Engine A stack runs dry on the way', () => {
     const length = (kg: number): number => kg / part('tank').tank!.propellantDensityKgM3 / (Math.PI * 0.625 ** 2);
-    const rocket = stack('9 t flyby', [
-      ...capsuleParts,
-      ['upper-tank', 'tank', { diameterM: 1.25, lengthM: length(3650) }],
-      ['upper-engine', 'engine-v'],
+    const rocket = stack('9 t, Engine A only', [
+      ['capsule', 'capsule'],
+      ['upper-tank', 'tank', { diameterM: 1.25, lengthM: length(3150) }],
+      ['upper-engine', 'engine-a'],
       ['decoupler', 'decoupler'],
-      ['first-tank', 'tank', { diameterM: 1.25, lengthM: length(2650) }],
+      ['first-tank', 'tank', { diameterM: 1.25, lengthM: length(2900) }],
       ['first-engine', 'engine-a'],
     ]);
     const career = {
       ...newCareer(catalog),
-      funds: 0,
-      science: cradleScience() - 95,
-      researched: ['basics', 'staging', 'tankage', 'vacuumEngine'],
+      funds: 30_000,
+      researched: ['basics', 'staging', 'tankage', 'sas', 'navigation'],
       milestones: ['reach10km', 'reachSpace', 'returnFromSpace', 'orbit'] as ('reach10km' | 'reachSpace' | 'returnFromSpace' | 'orbit')[],
       launchpadLevel: 2,
     };
-    const pilot = launch({ ...emptyWorld(), career }, rocket, []);
-    pilot.flyToOrbit(150);
-    expect(pilot.vessel().sasMode).toBe('hold');
-    pilot.transferToLumen();
     const topWarp = warpLevels(catalog.tuning).length - 1;
-    for (let i = 0; i < 20_000 && pilot.flying && pilot.read().bodyName !== 'Lumen'; i += 1) pilot.tick(i === 0 ? [{ type: 'setWarp', index: topWarp }] : []);
-    const reached = pilot.events.flatMap((event) => (event.type === 'milestoneReached' ? [event.milestone] : []));
-    expect(reached, pilot.log.join('\n')).toContain('lumenFlyby');
-    console.log(`9 t flyby: ${pilot.log.join(' | ')}`);
+    for (const kick of [150, 200]) {
+      const pilot = launch({ ...emptyWorld(), career }, rocket, []);
+      pilot.flyToOrbit(kick);
+      if (pilot.flying && (pilot.read().periapsisAltitudeM ?? 0) > 60_000) {
+        pilot.transferToLumen();
+        for (let i = 0; i < 20_000 && pilot.flying && pilot.read().bodyName !== 'Lumen'; i += 1) pilot.tick(i === 0 ? [{ type: 'setWarp', index: topWarp }] : []);
+      }
+      const reached = pilot.events.flatMap((event) => (event.type === 'milestoneReached' ? [event.milestone] : []));
+      expect(reached, `push ${kick}: ${pilot.log.join(' | ')}`).not.toContain('lumenFlyby');
+    }
   }, 600_000);
 });

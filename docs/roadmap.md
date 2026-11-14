@@ -32,7 +32,7 @@ Where parts 1–9 below still say "needs approval" or "proposed" about one of th
 | Launch escape system (10) | 13 |
 | Player-made parts and planets (15) | After 18 |
 
-Still open (part 9): which hand checks have been done; the spelling scope; Science mode's launchpad gate; whether a Lumen return needs a heat shield; several maneuver nodes; whether a lost link blocks control; hull collisions; corrections to `DESIGN.md` and `docs/design-status.md`; where sprite art comes from.
+Decided after Milestone 3b (2026-11-14, see `CLAUDE.md`): the hand checks done (the mission and the frame rate), American spelling throughout the game's text, and Milestone 4's plan. Still open (part 9): Science mode's launchpad gate; whether a Lumen return needs a heat shield; several maneuver nodes; whether a lost link blocks control; hull collisions; corrections to `DESIGN.md` and `docs/design-status.md`; where sprite art comes from.
 
 Built: Milestone 1 (first flight to Lumen and the game shell), Milestone 2 (career and tech tree) and Milestone 3 steps 0–7 (rocket design depth). What of `DESIGN.md` exists is in `docs/design-status.md`; what waits for a person's hands is in `docs/handoff.md`.
 

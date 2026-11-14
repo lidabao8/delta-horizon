@@ -1,6 +1,6 @@
 # Milestone 4: Flight interface, map and time warp
 
-> **PROPOSED — NOT APPROVED.** Written on 2026-11-14 after Milestone 3b, from `docs/roadmap.md` (its "Decisions taken" list and the Milestone 4 entry in part 3) and from reading the code. Nothing here is built. Do not start it until the user approves it, and say which of the questions at the end were answered and how.
+> **Approved by the user on 2026-11-14**, with the answers listed at the end ("Answers from the user"). Build 4a, then 4b, step by step without asking again; ask only to depart from the plan or where a step says "stop and report". Written after Milestone 3b, from `docs/roadmap.md` and from reading the code.
 
 **Goal:** the controls a player touches every minute become clickable, visible and precise, and waiting gets shorter. The flight screen shows what the rocket can still do; the map plans and edits burns precisely; time warp goes where the player asks and, in the air, faster than 4×. Nothing that flies today flies differently.
 
@@ -25,7 +25,7 @@
 ### Milestone 4a: the flight screen
 
 - [ ] A0. Look first: the HUD at 75% and 200% and in a small window; what each new item replaces or moves
-- [ ] A1. Wording: "programme" becomes "program" (and, if the user says so, all user-facing spelling becomes American)
+- [ ] A1. Wording: all user-facing text in American spelling ("program", "center", "color")
 - [ ] A2. SAS mode menu beside the attitude indicator
 - [ ] A3. Atmosphere bar
 - [ ] A4. Readouts: Δv left in the stage and the vessel, time to impact, latest braking start (sim, read-only)
@@ -106,11 +106,11 @@ All are pure functions in `src/sim/` (a new `src/sim/world/flightPlanning.ts` or
 - **When it shows:** with the landed summary, the "flight ended" panel after a loss, after recovery, and from the pause menu ("Flight report") at any time.
 - **The report:** three small graphs against time (altitude, speed, propellant), the events as ticks with their names on hover, drawn with the HUD's own DOM or a canvas, no new library.
 - **The record** ("what the flight achieved"): highest altitude, top speed, bodies reached, landings, first-ever events of this flight (milestones in a career; in Sandbox the same list without rewards), science recorded (career), and the Δv used. The same in every mode.
-- **Not saved** (proposed): the samples live in the app for the current session. A reload or a loaded save starts the report from that moment, and says so. Saving them would mean storage outside the save or a save format change; question 3 below asks.
+- **Not saved** (user decision): the samples live in the app for the current session. A reload or a loaded save starts the report from that moment, and says so.
 
 ### Touchdown pause (A7)
 
-- After the flown vessel's `landed` event, the landed summary waits a short time (starting value 1.5 s of real time, in the app's own settings, not the sim's tuning) so the vessel is seen to settle. The sim's event and its timing do not change. A crash panel is not delayed (proposed); the pause applies to landings only.
+- After the flown vessel's `landed` event, the landed summary waits a short time (starting value 1.5 s of real time, in the app's own settings, not the sim's tuning) so the vessel is seen to settle. The sim's event and its timing do not change. A crash panel is not delayed; the pause applies to landings only.
 - If the player presses a key or the vessel lifts off again in that time, the summary is not shown.
 
 ### Warp indicator (B1)
@@ -147,13 +147,13 @@ All are pure functions in `src/sim/` (a new `src/sim/world/flightPlanning.ts` or
 The user's rules (approved 2026-11-14), with how they are met:
 
 1. **More fixed steps per frame, never a larger step.** New physics levels run that many `stepPhysics` calls per tick, as 2–4× do today. The step stays 1/60 s.
-2. **The highest level is set by measurement** (B4), not chosen in advance. Candidates: 8×, 16×, 32×, 64×. A level is offered only if the measured cost of a tick at that level, on a busy scene (the "Many flights" scenario and a 30-part booster rocket with debris), leaves the frame its drawing time with margin on the reference machine. **Honestly stated:** a session measured 2–10 µs per step on an Apple M5, so 64 steps cost well under a millisecond and measurement will very likely pass every candidate. What then limits the top level is play, not cost: steering is read once per tick (64 steps of a held key at once), science bands are sampled once per tick, and events arrive 64 steps at a time. The candidate list itself is then a ceiling, and question 7 asks the user to choose it (proposed: 16×).
+2. **The levels: 8× and 16× are added; 16× is the top** (user decision, 2026-11-14). B4 measures that a tick at 16× fits the frame with margin on a busy scene (the "Many flights" scenario and a 30-part booster rocket with debris). A session measured 2–10 µs per step on an Apple M5, so it very likely does; **if it does not, stop and report** rather than lowering the level. What 16× changes in play is listed under "Things done once per tick" below.
 3. **Engines off above 4×.** Choosing a level above 4× with the throttle open is refused (`warpRefused`, reason `thrusting`), and opening the throttle above 4× drops to 4×. The ion-engine rule ("burns take minutes at physics warp") stands. **The rails fallback is clamped too:** today, when rails warp is refused, `setWarp` falls back to the top physics level. With levels above 4×, a thrusting vessel would land above 4×, so the fallback for a thrusting vessel is 4×. In air without thrust, it is the highest level allowed there.
-4. **Automatic drop, only above 4×.** At 4× and below nothing changes: the golden record `career-hop` opens its parachute and lands at 4×, so a drop there would change an existing record. Above 4×, warp drops **to 4×** (proposed; 1× is the alternative, question 4) when the time to impact (A4) falls below a tuned value (starting value 10 s of game time), or the lowest point is below a tuned height (starting value 500 m) while descending, and when the parachute opens. Afterwards the player may choose any level up to 4×. Levels above 4× are refused (reasons `ground`, `parachute`) while those conditions hold. Values in `data/tuning.json`.
+4. **Automatic drop, only above 4×.** At 4× and below nothing changes: the golden record `career-hop` opens its parachute and lands at 4×, so a drop there would change an existing record. Above 4×, warp drops **to 4×** (user decision) when the time to impact (A4) falls below a tuned value (starting value 10 s of game time), or the lowest point is below a tuned height (starting value 500 m) while descending, and when the parachute opens. Afterwards the player may choose any level up to 4×. Levels above 4× are refused (reasons `ground`, `parachute`) while those conditions hold. Values in `data/tuning.json`.
 5. **The indicator never claims a speed the game is not delivering.** The loop measures game seconds per real second over the last second. If a level's steps do not fit (the loop's catch-up cap drops time), the delivered factor is shown and the level falls to the highest one that fits.
 6. **Drops happen at the step, not the tick.** The throttle, ground and parachute conditions are checked after every step inside the tick; when one fires, the tick stops stepping at that level. The safety property is stated by step count: N steps flown at any level give the same vessels, bit for bit, as N single steps. Only the vessels are compared, not `warpIndex` or the career, which is updated once per tick.
 
-Things done once per tick, not once per step, are listed and checked in B4: the career update (situations are sampled once per tick: at 32× a tick spans more height, so bands could be skipped on a fast climb or fall), science sampling, the HUD, the hint and tutorial checks, audio levels and autosave timing. Input is read per tick, so at 32× one tick of held throttle is 32 steps; above 4× the engines are off, so throttle does not apply, but steering (with SAS off) does: B5 tests that a held steering key turns the vessel the same in game time at every level.
+Things done once per tick, not once per step, are listed and checked in B4: the career update (situations are sampled once per tick: at 16× a tick spans more height, so bands could be skipped on a fast climb or fall), science sampling, the HUD, the hint and tutorial checks, audio levels and autosave timing. Input is read per tick, so at 16× one tick of held throttle is 16 steps; above 4× the engines are off, so throttle does not apply, but steering (with SAS off) does: B5 tests that a held steering key turns the vessel the same in game time at every level.
 
 ## Steps
 
@@ -169,7 +169,7 @@ Things done once per tick, not once per step, are listed and checked in B4: the 
 ### A1. Wording
 
 - "programme" becomes "program" in user-facing text: two places today (the funds-floor note in `careerScreens.ts` and the default save name in `mainMenu.ts`). Comments may change with them.
-- If the user says all user-facing text becomes American (question 1), also "centre" (Space centre, centre of mass and of thrust), "colour" (settings) and any others found by a search, in UI text, hints, the tutorial and messages. Identifiers, file names, data keys and save contents do not change: an old save's name "My space programme" stays as the player typed it.
+- All user-facing text becomes American (user decision): also "centre" (Space centre, centre of mass and of thrust), "colour" (settings), "metre" and any others found by a search, in UI text, hints, the tutorial, messages and data shown to the player (part and node descriptions). Identifiers, file names, data keys and save contents do not change: an old save's name "My space programme" stays as the player typed it.
 
 **Tests:** a test that no user-facing string under `src/ui`, `src/app` and `data` contains the replaced spellings (a list of words; comments excluded).
 **Physics core:** no. **Save format:** no.
@@ -213,7 +213,7 @@ The rules above, as pure functions with their tests. `FlightReadouts` gains fiel
 The rules above.
 
 **Tests:** the sampler (thinning keeps the first and last samples and every event; a rails span adds samples at the coarser rate); the record from a scripted career flight (milestones and science match the career's own ledger) and from a Sandbox flight (the same list without rewards).
-**Physics core:** no. **Save format:** no (see question 3).
+**Physics core:** no. **Save format:** no (the report is not saved).
 **Done when:** in the browser, a crash, a landing and a recovery each show the report, and its events line up with the messages seen during the flight.
 
 ### A7. Touchdown pause
@@ -278,15 +278,15 @@ The rules above. **Consult the advisor first** on the warp target in the world a
 
 Measurement only; no level is added here.
 
-- A benchmark script (`npm run bench:warp`, not part of `npm test`) that times `tickWorld` at physics warp for 1, 4, 8, 16, 32 and 64 steps per tick on: the "Many flights" scenario, a 30-part booster rocket in the air with its dropped boosters nearby, and a parachute descent. It reports the median and worst tick in milliseconds. Starting point: a session on an Apple M5 Mac measured 2–10 µs per `stepWorld` (about 5 µs for a 16-part booster rocket while burning, 10 µs for "Many flights"), which suggests the sim's arithmetic is not the limit.
+- A benchmark script (`npm run bench:warp`, not part of `npm test`) that times `tickWorld` at physics warp for 1, 4, 8 and 16 steps per tick on: the "Many flights" scenario, a 30-part booster rocket in the air with its dropped boosters nearby, and a parachute descent. It reports the median and worst tick in milliseconds. Starting point: a session on an Apple M5 Mac measured 2–10 µs per `stepWorld` (about 5 µs for a 16-part booster rocket while burning, 10 µs for "Many flights"), which suggests the sim's arithmetic is not the limit.
 - In the dev build, the developer menu shows the time spent in the sim, in drawing and in the HUD per frame, so the same split can be read in the browser.
-- The list of things done once per tick (see Rules) is checked in the code, with what each would do at 64×.
-- **Decide** the highest level by the rule above, and write the figures here.
+- The list of things done once per tick (see Rules) is checked in the code, with what each would do at 16×.
+- **Confirm** that 16× fits by the rule above, and write the figures here. If it does not, stop and report.
 
 **What a session can measure:** the benchmark, on whatever machine it runs on (this session's was an Apple M5 Mac, model Mac17,3; whether it is the user's MacBook Air is not known), and the browser's frame split, but only while the browser pane is visible: a hidden pane draws about one frame a second.
 **What needs the user's MacBook Air:** the frame rate and frame split in a normal browser window at the chosen levels, with a 30-part rocket and "Many flights" (hand check 2 extended), and whether control feels right at those levels.
 **Tests:** none (measurement). **Physics core:** no. **Save format:** no.
-**Done when:** the figures and the chosen top level are written here, with what still needs the reference machine.
+**Done when:** the figures are written here, 16× is confirmed (or reported), and what still needs the reference machine is written down.
 
 ### B5. Faster physics warp
 
@@ -373,12 +373,12 @@ After this milestone about 25 checks wait. `docs/roadmap.md` part 8 says which s
 - `docs/handoff.md` lists 4b's hand checks; `CLAUDE.md` and `docs/design-status.md` are updated.
 - The user has been told what could not be checked by a session.
 
-## Questions for the user
+## Answers from the user (2026-11-14)
 
-1. **Spelling:** should all user-facing text move to American spelling ("center", "color"), or only "programme" → "program"? (A1.)
-2. **Hand checks:** which of the checks in `docs/handoff.md` have been done? Checks 1, 2, 11, 12 and 14 bear most on this milestone (the mission by hand, the frame rate, boosters and legs).
-3. **Flight report:** keep the report for the current session only (proposed), or save it with the game (a save format change in 4a)?
-4. **Automatic warp drop:** it only ever acts above 4× (at 4× and below nothing changes). Near the ground and when the parachute opens, should it drop to 4× (proposed: the last kilometre under a canopy then takes as long as today at 4×) or to 1× (safer, but the last kilometre is four times slower than a player at 4× gets today)?
-5. **Split:** approve both halves now, or 4a first?
-6. **The two Milestone 3b findings** (in `docs/handoff.md`) do not block this milestone, but the 9 t flyby finding touches the career, which the Lumen helper (B6) makes easier to reach.
-7. **The top physics warp level:** measurement will probably allow every candidate, so the ceiling is a choice about play (steering and science sampling are per tick). 8×, 16× (proposed), 32× or 64×?
+1. **Spelling:** all user-facing text moves to American spelling (A1). Documentation written from now on uses American spelling too; existing documents are not rewritten for it.
+2. **Hand checks:** the user flew the Lumen mission by hand and found the frame rate fine. Audio is not a focus for now. The other checks were not done; the user assumes they are fine.
+3. **Flight report:** kept for the session only, not saved.
+4. **Automatic warp drop:** to 4×, and only above 4×.
+5. **Split:** both halves approved, built in order: 4a, then 4b.
+6. **The Milestone 3b findings:** decided. The vacuum engine now also requires the Stability system; boosters carrying less than a stack at the same mass is accepted.
+7. **Top physics warp level:** 16× (levels 1, 2, 3, 4, 8, 16).
