@@ -1,0 +1,2578 @@
+{
+ "checkpoints": [
+  {
+   "timeS": 0,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 141.3716694115407
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5707963267948966,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 1.9999999999999978,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 138.8223788790946
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.570214550377565,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.570214550377565,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 3.9999999999999907,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 136.2730883466485
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5696327739602336,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5696327739602336,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 5.999999999999984,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 133.7237978142024
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5690509975429023,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5690509975429023,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 7.999999999999977,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 131.17450728175632
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5684692211255709,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5684692211255709,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 10.000000000000076,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 128.62521674931023
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5678874447082394,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5678874447082394,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 12.000000000000176,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 126.07592621686543
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.567305668290908,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.567305668290908,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 14.000000000000275,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 123.52663568442104
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5667238918735764,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5667238918735764,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 16.000000000000373,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 120.97734515197665
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.566142115456245,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.566142115456245,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 18.00000000000026,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 118.42805461953226
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5655603390389135,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5655603390389135,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 20.000000000000146,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 115.87876408708787
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5649785626215822,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5649785626215822,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 22.000000000000032,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 113.32947355464349
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5643967862042507,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5643967862042507,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 23.99999999999992,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 110.7801830221991
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5638150097869192,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5638150097869192,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 25.999999999999805,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 108.23089248975471
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5632332333695877,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5632332333695877,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 27.99999999999969,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 105.68160195731032
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5626514569522565,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5626514569522565,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 29.999999999999577,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 103.13231142486593
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.562069680534925,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.562069680534925,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 31.999999999999464,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 100.58302089242154
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5614879041175935,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5614879041175935,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 33.99999999999935,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 98.03373035997716
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5609061277002623,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5609061277002623,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 35.99999999999924,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 95.48443982753277
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5603243512829308,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5603243512829308,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 37.999999999999126,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 92.93514929508838
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5597425748655993,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5597425748655993,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 39.99999999999901,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 90.38585876264399
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.559160798448268,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.559160798448268,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 41.9999999999989,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 87.8365682301996
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5585790220309366,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5585790220309366,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 43.999999999998785,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 85.28727769775521
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.557997245613605,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.557997245613605,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 45.99999999999867,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 82.73798716531083
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5574154691962738,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5574154691962738,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 47.99999999999856,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 80.18869663286644
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5568336927789423,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5568336927789423,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 49.999999999998444,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 77.63940610042205
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5562519163616109,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5562519163616109,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 51.99999999999833,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 75.09011556797766
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5556701399442796,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5556701399442796,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 53.99999999999822,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 72.54082503553327
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5550883635269481,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5550883635269481,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 55.9999999999981,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 69.99153450308889
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5545065871096166,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5545065871096166,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 57.99999999999799,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 67.4422439706445
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5539248106922854,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5539248106922854,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 59.999999999997875,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 64.89295343820011
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.553343034274954,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.553343034274954,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 61.99999999999776,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 62.34366290575517
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5527612578576224,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5527612578576224,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 63.99999999999765,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 59.794372373309926
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5521794814402912,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5521794814402912,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 65.99999999999754,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 57.245081840864685
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5515977050229597,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5515977050229597,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 67.99999999999743,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 54.695791308419444
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5510159286056282,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5510159286056282,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 69.99999999999731,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 52.146500775974204
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5504341521882967,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5504341521882967,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 71.9999999999972,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 49.59721024352896
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5498523757709655,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5498523757709655,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 73.99999999999709,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 47.04791971108372
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.549270599353634,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.549270599353634,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 75.99999999999697,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 44.49862917863848
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5486888229363025,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5486888229363025,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 77.99999999999686,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 41.94933864619324
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5481070465189712,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5481070465189712,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 79.99999999999675,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 39.400048113748
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5475252701016398,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5475252701016398,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 81.99999999999663,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 36.85075758130276
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5469434936843083,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5469434936843083,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 83.99999999999652,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 34.30146704885752
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.546361717266977,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.546361717266977,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 85.9999999999964,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 31.75217651641232
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5457799408496455,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5457799408496455,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 87.99999999999629,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 29.202885983967505
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.545198164432314,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.545198164432314,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 89.99999999999618,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 26.65359545152269
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5446163880149828,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5446163880149828,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 91.99999999999606,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 24.104304919077876
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5440346115976513,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5440346115976513,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 93.99999999999595,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 21.55501438663306
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5434528351803198,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5434528351803198,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 95.99999999999584,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 19.005723854188247
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5428710587629886,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5428710587629886,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 97.99999999999572,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 16.456433321743432
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.542289282345657,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.542289282345657,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 99.99999999999561,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 13.907142789298618
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5417075059283256,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5417075059283256,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 101.9999999999955,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 11.357852256853803
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5411257295109944,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5411257295109944,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 103.99999999999538,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 8.808561724408989
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5405439530936629,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5405439530936629,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 105.99999999999527,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 6.259271191964174
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5399621766763314,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5399621766763314,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 107.99999999999515,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 3.70998065951936
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5393804002590001,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5393804002590001,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 109.99999999999504,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 1.1606901270745453
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5387986238416687,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5387986238416687,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 111.99999999999493,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5382168474243372,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5382168474243372,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 113.99999999999481,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.537635071007006,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.537635071007006,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 115.9999999999947,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5370532945896744,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5370532945896744,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 117.99999999999459,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.536471518172343,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.536471518172343,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 119.99999999999447,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Static fire",
+     "parts": [
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5358897417550115,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5358897417550115,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  }
+ ],
+ "events": [
+  {
+   "type": "engineIgnited",
+   "timeS": 0,
+   "vesselId": "vessel-1"
+  },
+  {
+   "type": "engineBurnout",
+   "timeS": 110.91059854676904,
+   "vesselId": "vessel-1"
+  }
+ ]
+}

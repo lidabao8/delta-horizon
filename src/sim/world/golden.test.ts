@@ -8,6 +8,7 @@ import { starterRocket } from '../testing/catalog';
 import { lumenRocket, orbiter, sounder, spaceHopper } from '../testing/designs';
 import { golden, normalise, record, worldSnapshot, type Script } from '../testing/golden';
 import { singleStageRocket, testSim } from '../testing/sim';
+import { blueprintFromStack } from '../vessel/blueprint';
 import { assemble, fullPropellant } from '../vessel/assemble';
 import { vesselStats } from '../vessel/deltaV';
 import { dragProfile, type DragProfile } from '../vessel/drag';
@@ -107,6 +108,47 @@ function lumenTouchdown(descentMS: number, tiltRad: number): WorldState {
 
 const coast: Script = () => [];
 
+/** Lights the engine on the pad and leaves it burning: too weak to lift off, it drains its tank where it stands. */
+const staticFire: Script = (tick) => (tick === 0 ? [{ type: 'stage' }, { type: 'setThrottle', value: 1 }] : []);
+
+/** From low orbit: plans a 100 m/s prograde burn half a minute ahead and flies it with SAS on Maneuver. */
+const nodeBurn: Script = (tick, world) => {
+  const vessel = activeVessel(world);
+  if (!vessel) return [];
+  if (tick === 0) {
+    return [
+      { type: 'setNode', timeS: world.timeS + 30, progradeMS: 100, radialMS: 0 },
+      { type: 'setSasMode', mode: 'maneuver' },
+    ];
+  }
+  const info = flightReadouts(vessel, world.timeS, sim).node;
+  if (vessel.node && vessel.throttle === 0 && info && (info.startInS ?? 0) <= 0) return [{ type: 'setThrottle', value: 1 }];
+  if (!vessel.node && vessel.throttle > 0) return [{ type: 'setThrottle', value: 0 }];
+  return [];
+};
+
+/** A capsule held down by an engine at its lowest thrust limit, over a small tank. */
+const staticFireRocket = (): Blueprint =>
+  blueprintFromStack('Static fire', [
+    { id: 'capsule', partId: 'capsule' },
+    { id: 'tank', partId: 'tank', params: { diameterM: 0.6, lengthM: 0.5 } },
+    { id: 'engine', partId: 'engine-a', params: { thrustLimit: 0.01 } },
+  ]);
+
+/** One stage drawing on three tanks of different sizes, then a lander. */
+const threeTanks = (): Blueprint =>
+  blueprintFromStack('Three tanks', [
+    { id: 'chute', partId: 'parachute' },
+    { id: 'capsule', partId: 'capsule' },
+    { id: 'lander-tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 1 } },
+    { id: 'lander-engine', partId: 'engine-a', params: { thrustLimit: 0.3 } },
+    { id: 'decoupler', partId: 'decoupler' },
+    { id: 'tank-a', partId: 'tank', params: { diameterM: 1.25, lengthM: 1.1 } },
+    { id: 'tank-b', partId: 'tank', params: { diameterM: 1, lengthM: 2.3 } },
+    { id: 'tank-c', partId: 'tank', params: { diameterM: 1.25, lengthM: 1.7 } },
+    { id: 'engine', partId: 'engine-a' },
+  ]);
+
 /** After loading mid-ascent: stage whenever the stage runs dry, at 4× warp from tick 600. */
 const stageWhenDry: Script = (tick, world) => {
   const commands: Command[] = [];
@@ -121,6 +163,9 @@ const flights: Record<string, () => { world: WorldState; script: () => Script; t
   'career-hop': () => ({ world: findScenario('career-pad').build(sim, starterRocket()), script: () => hop, ticks: 7200 }),
   'lumen-tilted-touchdown': () => ({ world: lumenTouchdown(5, 0.2), script: () => coast, ticks: 900 }),
   'lumen-crash': () => ({ world: lumenTouchdown(12, 0), script: () => coast, ticks: 600 }),
+  'static-fire': () => ({ world: findScenario('pad').build(sim, staticFireRocket()), script: () => staticFire, ticks: 7200 }),
+  'node-burn': () => ({ world: findScenario('low-orbit').build(sim, starterRocket()), script: () => nodeBurn, ticks: 3000 }),
+  'three-tanks': () => ({ world: findScenario('pad').build(sim, threeTanks()), script: ascent, ticks: 6000 }),
 };
 
 describe('golden regression: stack-only flights fly exactly as before Milestone 3', () => {
@@ -143,6 +188,7 @@ const designs: Record<string, () => Blueprint> = {
   'space-hopper': () => spaceHopper,
   orbiter: () => orbiter,
   'lumen-rocket': () => lumenRocket('Lumen rocket', 0.1),
+  'three-tanks': threeTanks,
 };
 
 /** The figures a single stack had before Milestone 3; later fields (all zero for a stack) are checked separately. */

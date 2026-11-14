@@ -1,0 +1,2800 @@
+{
+ "checkpoints": [
+  {
+   "timeS": 0,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 1349.9030933393642,
+      "tank-b": 1806.4157758141307,
+      "tank-c": 2086.213871524472
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5707963267948966,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 1.9999999999999978,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 1284.2612491050586,
+      "tank-b": 1718.5750533478654,
+      "tank-c": 1984.7673849805487
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 372.3390435332018,
+       "y": 640060.2877667545
+      },
+      "v": {
+       "x": 186.16676699939012,
+       "y": 55.33926545821981
+      }
+     },
+     "angleRad": 1.5707856711882384,
+     "angularRateRadS": 0.0000159834097036905,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 3.9999999999999907,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 1218.619404870753,
+      "tank-b": 1630.7343308815985,
+      "tank-c": 1883.320898436627
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 744.6578589460846,
+       "y": 640228.0081571718
+      },
+      "v": {
+       "x": 186.1500964328196,
+       "y": 112.72729648966349
+      }
+     },
+     "angleRad": 1.5707959364663933,
+     "angularRateRadS": 6.830748763544126e-7,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 5.999999999999984,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 1152.9775606364474,
+      "tank-b": 1542.8936084153313,
+      "tank-c": 1781.8744118927077
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 1116.9321688739012,
+       "y": 640512.6032404159
+      },
+      "v": {
+       "x": 186.12248736955368,
+       "y": 172.22561288923586
+      }
+     },
+     "angleRad": 1.5707963160712213,
+     "angularRateRadS": 1.9660070079010182e-8,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 7.999999999999977,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 1087.3357164021418,
+      "tank-b": 1455.0528859490628,
+      "tank-c": 1680.427925348786
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 1489.1412257555558,
+       "y": 640918.3745637048
+      },
+      "v": {
+       "x": 186.085009405584,
+       "y": 233.92154821112626
+      }
+     },
+     "angleRad": 1.5707963265330158,
+     "angularRateRadS": 4.910272313922525e-10,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 10.000000000000076,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 1021.6938721678365,
+      "tank-b": 1367.2121634827945,
+      "tank-c": 1578.981438804866
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 1862.5534428684327,
+       "y": 641449.723002912
+      },
+      "v": {
+       "x": 189.2024958808851,
+       "y": 297.50643627072515
+      }
+     },
+     "angleRad": 1.437407438178503,
+     "angularRateRadS": -0.16333333308596046,
+     "throttle": 1,
+     "steer": -1,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.2468518832001507,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 12.000000000000176,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 956.0520279335353,
+      "tank-b": 1279.371441016525,
+      "tank-c": 1477.5349522609445
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 2260.6850005223296,
+       "y": 642102.5729295257
+      },
+      "v": {
+       "x": 211.71706182712506,
+       "y": 353.53011190974024
+      }
+     },
+     "angleRad": 1.2448191673215623,
+     "angularRateRadS": -0.020108651673667387,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 14.000000000000275,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 890.4101836992346,
+      "tank-b": 1191.5307185502554,
+      "tank-c": 1376.0884657170252
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 2713.2256667357324,
+       "y": 642863.7003838007
+      },
+      "v": {
+       "x": 241.06220078683322,
+       "y": 408.4594085853544
+      }
+     },
+     "angleRad": 1.2337952053395806,
+     "angularRateRadS": -0.0005544045241317003,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 16.000000000000373,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 824.7683394649342,
+      "tank-b": 1103.6899960839864,
+      "tank-c": 1274.641979173106
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 3223.1619229661765,
+       "y": 643742.8657720372
+      },
+      "v": {
+       "x": 266.760017439824,
+       "y": 473.55690702493786
+      }
+     },
+     "angleRad": 1.3699982105604265,
+     "angularRateRadS": 0.053988950163387506,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 18.00000000000026,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 759.1264952306327,
+      "tank-b": 1015.8492736177178,
+      "tank-c": 1173.1954926291846
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 3773.9296928021804,
+       "y": 644764.4165573126
+      },
+      "v": {
+       "x": 283.6999793982552,
+       "y": 548.7207925255772
+      }
+     },
+     "angleRad": 1.3992906707709039,
+     "angularRateRadS": -0.0007651466751635691,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 20.000000000000146,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 693.4846509963306,
+      "tank-b": 928.0085511514534,
+      "tank-c": 1071.749006085265
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 4358.261736000825,
+       "y": 645940.4524959035
+      },
+      "v": {
+       "x": 300.81807577743336,
+       "y": 628.0189878821913
+      }
+     },
+     "angleRad": 1.395418737696664,
+     "angularRateRadS": -0.0021805905519104558,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 22.000000000000032,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 627.842806762029,
+      "tank-b": 840.1678286851887,
+      "tank-c": 970.3025195413431
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 4978.013318235499,
+       "y": 647279.5076416531
+      },
+      "v": {
+       "x": 319.1463611781711,
+       "y": 711.8426815668719
+      }
+     },
+     "angleRad": 1.391285200007493,
+     "angularRateRadS": -0.0019456237646430347,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 23.99999999999992,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 562.2009625277266,
+      "tank-b": 752.327106218924,
+      "tank-c": 868.8560329974202
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 5635.734144909375,
+       "y": 648791.2687482352
+      },
+      "v": {
+       "x": 338.8053981197268,
+       "y": 800.8354833689411
+      }
+     },
+     "angleRad": 1.3876214347980413,
+     "angularRateRadS": -0.0017227372640961386,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 25.999999999999805,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 496.55911829342523,
+      "tank-b": 664.4863837526599,
+      "tank-c": 767.4095464534971
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 6334.197066923833,
+       "y": 650486.7430217817
+      },
+      "v": {
+       "x": 359.9078584955944,
+       "y": 895.668507422589
+      }
+     },
+     "angleRad": 1.3843758850549372,
+     "angularRateRadS": -0.0015265195369693445,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 27.99999999999969,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 430.91727405912474,
+      "tank-b": 576.645661286395,
+      "tank-c": 665.963059909574
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 7076.406717906058,
+       "y": 652378.285519331
+      },
+      "v": {
+       "x": 382.57205584618197,
+       "y": 997.015129154575
+      }
+     },
+     "angleRad": 1.3815003381709337,
+     "angularRateRadS": -0.00135207596027323,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 29.999999999999577,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 365.27542982482447,
+      "tank-b": 488.8049388201305,
+      "tank-c": 564.5165733656509
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 7865.606098562547,
+       "y": 654479.5858371375
+      },
+      "v": {
+       "x": 406.9174016304962,
+       "y": 1105.5344387894236
+      }
+     },
+     "angleRad": 1.3789549805973806,
+     "angularRateRadS": -0.0011958554773088507,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 31.999999999999464,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 299.63358559052443,
+      "tank-b": 400.9642163538658,
+      "tank-c": 463.0700868217285
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 8705.275687191357,
+       "y": 656805.630686151
+      },
+      "v": {
+       "x": 433.06173060800296,
+       "y": 1221.864301091651
+      }
+     },
+     "angleRad": 1.3767061175914423,
+     "angularRateRadS": -0.001055227746956752,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 33.99999999999935,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 233.991741356224,
+      "tank-b": 313.12349388760117,
+      "tank-c": 361.62360027780664
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 9599.129916665652,
+       "y": 659372.6651660792
+      },
+      "v": {
+       "x": 461.12145957749556,
+       "y": 1346.6275004438342
+      }
+     },
+     "angleRad": 1.374724659844601,
+     "angularRateRadS": -0.0009281771058914432,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 35.99999999999924,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 168.34989712192294,
+      "tank-b": 225.28277142133652,
+      "tank-c": 260.17711373388437
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 10551.117289241578,
+       "y": 662198.1814454268
+      },
+      "v": {
+       "x": 491.21512707981526,
+       "y": 1480.4532320091657
+      }
+     },
+     "angleRad": 1.3729851108828077,
+     "angularRateRadS": -0.000813099164078104,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 37.999999999999126,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 102.70805288762251,
+      "tank-b": 137.4420489550733,
+      "tank-c": 158.73062718996445
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 11565.43109960579,
+       "y": 665300.9662104949
+      },
+      "v": {
+       "x": 523.4704428141495,
+       "y": 1624.0142480159125
+      }
+     },
+     "angleRad": 1.371464889267845,
+     "angularRateRadS": -0.000708665529944156,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 39.99999999999901,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "lander-tank": 1227.184630308513,
+      "tank-a": 37.06620865332309,
+      "tank-b": 49.60132648881058,
+      "tank-c": 57.28414064604547
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 12646.537514987725,
+       "y": 668701.2367239298
+      },
+      "v": {
+       "x": 558.0345033791524,
+       "y": 1778.077875966861
+      }
+     },
+     "angleRad": 1.3701438699051787,
+     "angularRateRadS": -0.0006137373109907207,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 47.99999999999856,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 964.6077054667187
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 17535.415082009065,
+       "y": 684343.5851020933
+      },
+      "v": {
+       "x": 661.2234565779851,
+       "y": 2087.6228136784016
+      }
+     },
+     "angleRad": 1.2651565088948717,
+     "angularRateRadS": -0.001096907954140306,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 17240.84747525897,
+       "y": 683313.6720942128
+      },
+      "v": {
+       "x": 573.4366123021972,
+       "y": 1791.58221795256
+      }
+     },
+     "angleRad": 1.0018174087840785,
+     "angularRateRadS": -0.05174557026159343,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.3571369912470415,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 55.9999999999981,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 658.6928415733239
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 23268.48248855895,
+       "y": 702189.0813767569
+      },
+      "v": {
+       "x": 774.819250077327,
+       "y": 2381.6040843166156
+      }
+     },
+     "angleRad": 1.2571698997855414,
+     "angularRateRadS": -0.0009064728292990186,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 63.99999999999765,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 352.7779776799433
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 29981.889985829235,
+       "y": 722589.1678456917
+      },
+      "v": {
+       "x": 907.0006586946131,
+       "y": 2728.2847444602817
+      }
+     },
+     "angleRad": 1.2505896472103173,
+     "angularRateRadS": -0.0007416259715341522,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 71.9999999999972,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 46.86311378656665
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 37844.04723400864,
+       "y": 746023.110576324
+      },
+      "v": {
+       "x": 1063.1178860069285,
+       "y": 3143.3105265046293
+      }
+     },
+     "angleRad": 1.2452536868251345,
+     "angularRateRadS": -0.0005952702069886646,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 79.99999999999675,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 46535.987723253704,
+       "y": 771533.9141443663
+      },
+      "v": {
+       "x": 1086.9983357022336,
+       "y": 3167.5141275646224
+      }
+     },
+     "angleRad": 1.2407627162788886,
+     "angularRateRadS": -0.0005410341149693775,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 87.99999999999629,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 55218.66595846037,
+       "y": 796663.8827864872
+      },
+      "v": {
+       "x": 1083.6302758737706,
+       "y": 3115.54830304726
+      }
+     },
+     "angleRad": 1.236579172938824,
+     "angularRateRadS": -0.0005054301326863353,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 95.99999999999584,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 63873.50022594179,
+       "y": 821391.326650164
+      },
+      "v": {
+       "x": 1080.0472882565725,
+       "y": 3066.824147633639
+      }
+     },
+     "angleRad": 1.2326651101550938,
+     "angularRateRadS": -0.0004735725837880116,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 103.99999999999538,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 72498.99264171274,
+       "y": 845740.8361767534
+      },
+      "v": {
+       "x": 1076.3027193181147,
+       "y": 3021.0141103425904
+      }
+     },
+     "angleRad": 1.2289927498694497,
+     "angularRateRadS": -0.0004449298734976738,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 111.99999999999493,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 81094.0269753765,
+       "y": 869734.5658644851
+      },
+      "v": {
+       "x": 1072.4390851738742,
+       "y": 2977.835348760685
+      }
+     },
+     "angleRad": 1.2255381794675106,
+     "angularRateRadS": -0.00041906373461891107,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 119.99999999999447,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 89657.791860808,
+       "y": 893392.5605576781
+      },
+      "v": {
+       "x": 1068.490425948082,
+       "y": 2937.0421693939893
+      }
+     },
+     "angleRad": 1.2222806851568848,
+     "angularRateRadS": -0.0003956100017613151,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 127.99999999999402,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 98189.72047350922,
+       "y": 916733.0275448613
+      },
+      "v": {
+       "x": 1064.4840970857879,
+       "y": 2898.4199737325484
+      }
+     },
+     "angleRad": 1.2192022207974729,
+     "angularRateRadS": -0.00037426383570545954,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 136.00000000000037,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 106689.44279422586,
+       "y": 939772.5650763654
+      },
+      "v": {
+       "x": 1060.442145228023,
+       "y": 2861.780368145027
+      }
+     },
+     "angleRad": 1.2162869808309862,
+     "angularRateRadS": -0.0003547683096859808,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 144.00000000000674,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 115156.74758068933,
+       "y": 962526.3555417984
+      },
+      "v": {
+       "x": 1056.3823742152438,
+       "y": 2826.957182206883
+      }
+     },
+     "angleRad": 1.2135210540126007,
+     "angularRateRadS": -0.0003369055046244481,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 152.0000000000131,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 123591.55189030223,
+       "y": 985008.3297680126
+      },
+      "v": {
+       "x": 1052.3191776324852,
+       "y": 2793.803202583955
+      }
+     },
+     "angleRad": 1.2108921404653172,
+     "angularRateRadS": -0.00032048949761381216,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 160.00000000001947,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 131993.87652124246,
+       "y": 1007231.307547373
+      },
+      "v": {
+       "x": 1048.2641938296524,
+       "y": 2762.187475327943
+      }
+     },
+     "angleRad": 1.2083893188016006,
+     "angularRateRadS": -0.00030536079375527425,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 168.00000000002584,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 140363.82612543204,
+       "y": 1029207.1184710282
+      },
+      "v": {
+       "x": 1044.2268247855147,
+       "y": 2731.9930632683026
+      }
+     },
+     "angleRad": 1.2060028531599987,
+     "angularRateRadS": -0.0002913818689205861,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 176.0000000000322,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 148701.57303359543,
+       "y": 1050946.706341242
+      },
+      "v": {
+       "x": 1040.2146497079489,
+       "y": 2703.115170466252
+      }
+     },
+     "angleRad": 1.203724032308963,
+     "angularRateRadS": -0.0002784335752177239,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 184.00000000003857,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 157007.34404772604,
+       "y": 1072460.2198124374
+      },
+      "v": {
+       "x": 1036.2337566475182,
+       "y": 2675.4595647730016
+      }
+     },
+     "angleRad": 1.2015450346990406,
+     "angularRateRadS": -0.0002664122219651362,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 192.00000000004493,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 165281.40961900016,
+       "y": 1093757.0914195965
+      },
+      "v": {
+       "x": 1032.28900981091,
+       "y": 2648.9412440592805
+      }
+     },
+     "angleRad": 1.1994588146540819,
+     "angularRateRadS": -0.0002552271897567834,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 200.0000000000513,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 173524.07495328414,
+       "y": 1114846.106763791
+      },
+      "v": {
+       "x": 1028.3842661184622,
+       "y": 2623.483302836749
+      }
+     },
+     "angleRad": 1.197459005892679,
+     "angularRateRadS": -0.0002447989682934221,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 202.0000000000529,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 175579.87346857414,
+       "y": 1120086.856019812
+      },
+      "v": {
+       "x": 1027.4147013682689,
+       "y": 2617.276180616433
+      }
+     },
+     "angleRad": 1.1969718673284533,
+     "angularRateRadS": -0.00024230177048609511,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 204.00000000005448,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 177633.7355806506,
+       "y": 1125315.2520564192
+      },
+      "v": {
+       "x": 1026.447869373203,
+       "y": 2611.1299144340664
+      }
+     },
+     "angleRad": 1.1964896815745696,
+     "angularRateRadS": -0.0002398464470122589,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 206.00000000005608,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 179685.66679299637,
+       "y": 1130531.4155796175
+      },
+      "v": {
+       "x": 1025.483807691545,
+       "y": 2605.043502126299
+      }
+     },
+     "angleRad": 1.1960123658595314,
+     "angularRateRadS": -0.00023743201811248762,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 208.00000000005767,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 181735.67268176435,
+       "y": 1135735.4653142968
+      },
+      "v": {
+       "x": 1024.5225514542883,
+       "y": 2599.0159646249176
+      }
+     },
+     "angleRad": 1.1955398393419914,
+     "angularRateRadS": -0.000235057533388723,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 210.00000000005926,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 183783.75889103592,
+       "y": 1140927.518049733
+      },
+      "v": {
+       "x": 1023.5641334768778,
+       "y": 2593.0463452751424
+      }
+     },
+     "angleRad": 1.1950720230531047,
+     "angularRateRadS": -0.00023272207073201805,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 212.00000000006085,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 185829.93112829627,
+       "y": 1146107.6886837615
+      },
+      "v": {
+       "x": 1022.6085843656423,
+       "y": 2587.133709178357
+      }
+     },
+     "angleRad": 1.194608839840978,
+     "angularRateRadS": -0.00023042473530012107,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 214.00000000006244,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 187874.1951601197,
+       "y": 1151276.0902656412
+      },
+      "v": {
+       "x": 1021.6559326191962,
+       "y": 2581.2771425582964
+      }
+     },
+     "angleRad": 1.1941502143171174,
+     "angularRateRadS": -0.00022816465853696914,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 216.00000000006403,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 189916.55680805058,
+       "y": 1156432.8340376918
+      },
+      "v": {
+       "x": 1020.706204725063,
+       "y": 2575.475752149665
+      }
+     },
+     "angleRad": 1.193696072804798,
+     "angularRateRadS": -0.0002259409972310774,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 218.00000000006563,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 191957.02194467446,
+       "y": 1161578.0294757206
+      },
+      "v": {
+       "x": 1019.759425251772,
+       "y": 2569.728664608298
+      }
+     },
+     "angleRad": 1.193246343289279,
+     "angularRateRadS": -0.00022375293261813847,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 220.00000000006722,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Three tanks",
+     "parts": [
+      "chute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 193995.59648986856,
+       "y": 1166711.7843282907
+      },
+      "v": {
+       "x": 1018.8156169366551,
+       "y": 2564.0350259419256
+      }
+     },
+     "angleRad": 1.1928009553697676,
+     "angularRateRadS": -0.00022159966951560846,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  }
+ ],
+ "events": [
+  {
+   "type": "engineIgnited",
+   "timeS": 0,
+   "vesselId": "vessel-1"
+  },
+  {
+   "type": "liftoff",
+   "timeS": 0,
+   "vesselId": "vessel-1"
+  },
+  {
+   "type": "engineBurnout",
+   "timeS": 41.12934696109347,
+   "vesselId": "vessel-1"
+  },
+  {
+   "type": "stageSeparated",
+   "timeS": 41.13333333333228,
+   "vesselId": "vessel-1"
+  },
+  {
+   "type": "engineIgnited",
+   "timeS": 41.13333333333228,
+   "vesselId": "vessel-1"
+  },
+  {
+   "type": "debrisRemoved",
+   "timeS": 55.93333333333144,
+   "vesselId": "vessel-2"
+  },
+  {
+   "type": "engineBurnout",
+   "timeS": 73.22552041283723,
+   "vesselId": "vessel-1"
+  },
+  {
+   "type": "parachuteArmed",
+   "timeS": 73.2666666666638,
+   "vesselId": "vessel-1"
+  }
+ ]
+}
