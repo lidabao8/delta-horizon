@@ -7,6 +7,8 @@ import type { SimEvent } from '../world/events';
 import { emptyWorld, type WorldState } from '../world/state';
 import { tickWorld } from '../world/warp';
 import { designCost } from './costs';
+import { assemble } from '../vessel/assemble';
+import { vesselStats } from '../vessel/deltaV';
 import { launchDesign, launchMassLimitKg, launchRefusal } from './launch';
 import { newCareer } from './state';
 
@@ -176,6 +178,35 @@ describe('a career, played from the first flight', () => {
     expect(crashed(landed), log.join('\n')).toBe(false);
     expect(world.career!.milestones, log.join('\n')).toContain('lumenLanding');
   }, 600_000);
+
+  it('leaves the last milestone, returning from Lumen, within reach of the 30 t launchpad (by Δv budget, not flown)', () => {
+    // Booster, a vacuum-engine transfer stage, a descent stage, and an ascent stage on the lander engine that brings the capsule home.
+    const tank = (d: number, l: number) => ({ diameterM: d, lengthM: l });
+    const returner = stack('Lumen return', [
+      ...capsule,
+      ['ascent-tank', 'tank', tank(1.25, 1.2)],
+      ['ascent-engine', 'engine-l'],
+      ['d3', 'decoupler'],
+      ['descent-tank', 'tank', tank(1.25, 1.4)],
+      ['descent-engine', 'engine-a', { thrustLimit: 0.15 }],
+      ['d2', 'decoupler'],
+      ['transfer-tank', 'tank', tank(1.25, 2.0)],
+      ['transfer-engine', 'engine-v'],
+      ['d1', 'decoupler'],
+      ['booster-tank', 'tank', tank(2.5, 3.4)],
+      ['booster-engine', 'engine-a'],
+    ]);
+    const everything = { ...newCareer(catalog), researched: catalog.tech.map((node) => node.id), launchpadLevel: 3, funds: 1e6 };
+    expect(launchRefusal({ ...emptyWorld(), career: everything }, returner, sim)).toBeNull();
+    const stats = vesselStats(assemble(returner, catalog), { gravityMS2: 9.81 });
+    // About 3.4 km/s to orbit, 0.9 to Lumen, 1.0 to capture and land, 0.65 back up to orbit and 0.35 home: 6.3 km/s, plus 15%.
+    expect(stats.totalVacuumDeltaVMS).toBeGreaterThan(6_300 * 1.15);
+    // The ascent stage alone can lift off Lumen and head home: over 1 km/s, with thrust to spare in Lumen's gravity.
+    const ascent = stats.stages.at(-1)!;
+    expect(ascent.vacuum.deltaVMS).toBeGreaterThan(1_000 * 1.5);
+    const lumen = sim.bodies.bodies['lumen']!;
+    expect(ascent.vacuum.thrustN / (ascent.startMassKg * (lumen.mu / lumen.radiusM ** 2))).toBeGreaterThan(3);
+  });
 
   it('cannot skip a launchpad: the most the 2.7 t pad takes does not reach space, at full or half thrust', () => {
     const career = { ...newCareer(catalog), funds: 1e6 };

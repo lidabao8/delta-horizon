@@ -71,4 +71,6 @@ Between flights it researches staging; stability and wider tanks; navigation; de
 
 - `career.test.ts`: the first launchpad's best rocket stays in the air (18–70 km); each situation pays once; launching and recovering on the floor's grant leaves nothing to spend.
 - `progression.test.ts`: the career above, with every step affordable when it comes; the 4.5 t launchpad's best rocket cannot reach orbit, however it is flown; navigation and deep throttling need a first orbit, and a Lumen rocket needs the 30 t launchpad.
+- `progression.test.ts` also shows a Lumen return rocket (booster, vacuum-engine transfer stage, descent stage, lander-engine ascent stage) fits the 30 t launchpad with the Δv a return needs plus 15%. That is a budget, not a flown return: the last milestone has not been flown.
+- `progression.test.ts` checks the 2.7 t launchpad's best rocket stays below space (51 km at full thrust, 60 km at half) and the 4.5 t launchpad's best cannot reach orbit.
 - Not checked: a person playing it. Pacing for a new player, and how often they run short of funds, need a hand-played career.
