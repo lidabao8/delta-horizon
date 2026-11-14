@@ -19,7 +19,7 @@ Why this comes first, and why as its own milestone, is in `docs/roadmap.md` part
 
 - [x] 0. Look first, then record: golden records of a boosted flight and a legs landing. What already exists is listed under step 0; six flight records and five design records added in `src/sim/world/goldenSideParts.test.ts`.
 - [x] 1. Career: costs, two tech nodes, balance checks (Milestone 3 step 9). Prices 50 and 40 kept; boosters open nothing early; **a pre-existing finding reported to the user**: a 9 t stack rocket already reaches a Lumen flyby (see step 1).
-- [ ] 2. Scripted flights: boosted, crossfed and on legs (Milestone 3 step 10, first half)
+- [x] 2. Scripted flights: boosted, crossfed and on legs (Milestone 3 step 10, first half). Table under step 2. **Reported to the user:** at the same launch mass, boosters carry less to orbit than a stack, and crossfeed only about matches it.
 - [ ] 3. Flight drawing of side parts, legs and plumes (Milestone 3 step 8, first half)
 - [ ] 4. HUD, messages and audio for legs and stages (Milestone 3 step 8, second half)
 - [ ] 5. Leftovers: the thrust marker for a chosen stage, the Undo button
@@ -131,6 +131,22 @@ From `docs/milestone-3.md` step 10.
 **Tests:** the three flights; every existing flight unchanged.
 **Physics core:** no (test support only). **Save format:** no.
 **Done when:** the three flights pass repeatably, their figures are in this file, and anything surprising has been reported.
+
+**What step 2 found (2026-11-14).**
+
+- **The pilot's stage rule** is now the engineer's panel's: press when the lit engines the next press would drop have nothing left to burn, or, if it drops none, when every lit engine has nothing left (`Pilot.stageDue`). For one full run of every test, the pilot checked this against the old rule ("the core engine's tanks are empty") at every tick of every stack-only flight, and they never disagreed; the check was then removed. `mission.test.ts` and `progression.test.ts` passed unchanged throughout.
+- **The comparison** (`mission.test.ts`, "rockets with side parts"): the same top (parachute, capsule, a 1.25 m × 3 m tank on a Vacuum Engine, a decoupler) on two lower halves of exactly the same launch mass, 27.90 t. Each rocket is flown to orbit with pushes east of 70, 100, 150 and 200 steps, and the best is kept: the most vacuum Δv left in an orbit between 70 and 400 km (the "payload" here: what the rocket still has to spend once in orbit).
+
+| Design | Launch mass | Best orbit | Mass in orbit | Δv left in orbit |
+|---|---|---|---|---|
+| Stack: 1.5 m first stage on Engine A, 1.25 m × 4 m second stage on Engine A | 27.90 t | 75 × 91 km (push 100) | 7.76 t | **4,609 m/s** |
+| Boosted: 1.25 m × 5 m core on Engine A, two 1.25 m × 5 m boosters on Engine A, crossfeed off | 27.90 t | 75 × 196 km (push 200) | 5.12 t | **3,955 m/s** |
+| Asparagus: the same with crossfeed on | 27.90 t | 75 × 88 km (push 200) | 7.79 t | **4,563 m/s** |
+| Lander on legs, from 2 km over Lumen: brakes to 3 m/s at 30 m, engine cut, steered to 23° | 4.38 t | lands at 10.7 m/s, 23° | | the same lander without legs is lost (tilt) |
+
+  An earlier run over three booster sizes (core 4–6 m, boosters 4–5 m) gave the same order every time: the stack ahead of crossfed boosters by −1% to +4%, and ahead of boosters without crossfeed by 8–20%.
+- **Reported, not tuned: boosters do not carry more than a stack.** `docs/milestone-3.md` expected them to win. On the 30 t launchpad a single Engine A (350 kN at sea level) still lifts a stack, so each booster's own Engine A (700 kg) is weight the stack does not carry. Boosters do give thrust a stack cannot: a stack has one engine per stage, so a single Engine A cannot lift a stack heavier than about 36 t. They should therefore come into their own on the 100 t launchpad. That was not flown here. Crossfeed does not carry far more than either. Pinned by a test named "REPORTED FINDING, awaiting the user".
+- **The legs landing** uses the conditions of step 0's `legless-landing` record (about 10 m/s and 23° at touchdown), and flies the same script without legs to show the loss. The legs are deployed with the legs key on the way down.
 
 ### 3. Flight drawing
 

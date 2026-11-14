@@ -17,6 +17,8 @@ Updated 2026-11-14, after a planning session that followed the pause of Mileston
 
 - **A 9 t stack rocket already reaches a Lumen flyby** (step 1, `docs/milestone-3b.md`). Found by the check 3b added, not caused by 3b: boosters do no better. A career that has spent Cradle's science on staging, wider tanks and the vacuum engine (no Stability system needed) can fly a two-stage stack (Engine A, then Vacuum Engine) from the 9 t launchpad into Lumen's sphere, skipping the 30 t launchpad for the flyby. Options: accept it as a skilled player's shortcut; make the vacuum engine need the First orbit milestone or more science; or lower the 9 t launchpad. Nothing was changed. A test named "REPORTED FINDING, awaiting the user" pins it.
 
+- **Boosters carry less to orbit than a stack of the same launch mass** (step 2). At 27.9 t, by Δv left in orbit: stack 4,609 m/s, boosters without crossfeed 3,955, with crossfeed 4,563. Each booster's Engine A (700 kg) is weight a stack does not carry, and on the 30 t launchpad one Engine A still lifts a stack. Boosters' use today is thrust above about 36 t (the 100 t launchpad). Options: accept it (boosters are for heavy rockets); give boosters a lighter, cheaper engine or the solid motors planned for Milestone 10; or lower Engine A's mass. Nothing was changed. A test named "REPORTED FINDING, awaiting the user" pins it.
+
 ### What the code contradicted (found while building Milestone 3b)
 
 The planning documents were written without reading the code. Where the code says otherwise, it is written here (a code review was never done; this is the nearest thing to one):

@@ -102,3 +102,51 @@ export function boosterRocket({
   }
   return { formatVersion: 2, name: 'Boosters', parts };
 }
+
+/**
+ * Milestone 3b's comparison on the 30 t launchpad: the same top (parachute,
+ * capsule, a 3 m tank on a Vacuum Engine, a decoupler) on two kinds of
+ * lower half of the same mass.
+ */
+const comparisonTop = (): PartInstance[] => [
+  { id: 'chute', partId: 'parachute', attachedTo: null },
+  { id: 'capsule', partId: 'capsule', attachedTo: { instanceId: 'chute', node: 'bottom' } },
+  { id: 'upper-tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 3 }, attachedTo: { instanceId: 'capsule', node: 'bottom' } },
+  { id: 'upper-engine', partId: 'engine-v', attachedTo: { instanceId: 'upper-tank', node: 'bottom' } },
+  { id: 'dec', partId: 'decoupler', attachedTo: { instanceId: 'upper-engine', node: 'bottom' } },
+];
+
+/**
+ * Below the top: a 5 m core on Engine A with a mirrored pair of boosters (a
+ * 1.25 m × 5 m tank on Engine A, under a nose cone) on radial decouplers, with
+ * crossfeed off or on (asparagus).
+ */
+export function comparisonBoosted(crossfeed: boolean): Blueprint {
+  const parts = comparisonTop();
+  parts.push(
+    { id: 'core', partId: 'tank', params: { diameterM: 1.25, lengthM: 5 }, attachedTo: { instanceId: 'dec', node: 'bottom' } },
+    { id: 'engine', partId: 'engine-a', attachedTo: { instanceId: 'core', node: 'bottom' } },
+  );
+  for (const [s, o, side] of [['l', 'r', 'left'], ['r', 'l', 'right']] as const) {
+    parts.push(
+      { id: `rd-${s}`, partId: 'radial-decoupler', mirror: `rd-${o}`, ...(crossfeed ? { params: { crossfeed: true } } : {}), attachedTo: { instanceId: 'core', node: side, alongM: 2 } },
+      { id: `bt-${s}`, partId: 'tank', mirror: `bt-${o}`, params: { diameterM: 1.25, lengthM: 5 }, attachedTo: { instanceId: `rd-${s}`, node: side } },
+      { id: `be-${s}`, partId: 'engine-a', mirror: `be-${o}`, attachedTo: { instanceId: `bt-${s}`, node: 'bottom' } },
+      { id: `nc-${s}`, partId: 'nose-cone', mirror: `nc-${o}`, attachedTo: { instanceId: `bt-${s}`, node: 'top' } },
+    );
+  }
+  return { formatVersion: 2, name: crossfeed ? 'Asparagus' : 'Boosted', parts };
+}
+
+/** Below the top: a 1.25 m × 4 m stage on Engine A, a decoupler, and a 1.5 m first stage on Engine A, its length given. */
+export function comparisonStack(firstStageLengthM: number): Blueprint {
+  const parts = comparisonTop();
+  parts.push(
+    { id: 's2-tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 4 }, attachedTo: { instanceId: 'dec', node: 'bottom' } },
+    { id: 's2-engine', partId: 'engine-a', attachedTo: { instanceId: 's2-tank', node: 'bottom' } },
+    { id: 'dec-1', partId: 'decoupler', attachedTo: { instanceId: 's2-engine', node: 'bottom' } },
+    { id: 's1-tank', partId: 'tank', params: { diameterM: 1.5, lengthM: firstStageLengthM }, attachedTo: { instanceId: 'dec-1', node: 'bottom' } },
+    { id: 's1-engine', partId: 'engine-a', attachedTo: { instanceId: 's1-tank', node: 'bottom' } },
+  );
+  return { formatVersion: 2, name: 'Stack', parts };
+}

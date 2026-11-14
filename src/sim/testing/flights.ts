@@ -3,7 +3,11 @@ import { allowed } from '../career/tech';
 import { angleDelta } from '../math/angles';
 import { elementsFromState } from '../orbit/elements';
 import { predictPatches, predictWithNode } from '../orbit/patches';
+import { assemble } from '../vessel/assemble';
+import { feedPlan } from '../vessel/feed';
+import { nextStageToFire } from '../vessel/staging';
 import { coreColumn } from '../vessel/tree';
+import { engineLit } from '../world/advanceVessel';
 import type { Command } from '../world/commands';
 import type { SimContext } from '../world/context';
 import type { SimEvent } from '../world/events';
@@ -93,10 +97,46 @@ export class Pilot {
       .join(', ');
   }
 
-  /** Runs until `until` is true or `maxTicks` pass, staging whenever the current stage runs dry. */
+  /**
+   * Whether to press the stage key now, by the engineer's panel's rule: once
+   * the lit engines the next press would drop have nothing left to burn, or,
+   * if it drops none of them, once every lit engine has nothing left. For a
+   * stack this is "the stage has run dry", as it always was.
+   */
+  stageDue(): boolean {
+    const vessel = this.vessel();
+    const catalog = this.sim.catalog;
+    const assembly = assemble(vessel.blueprint, catalog);
+    const plan = feedPlan(assembly, vessel.propellant);
+    const lit = plan.engines.filter((engine) => engineLit(vessel, engine.part));
+    const dry = (engine: (typeof lit)[number]) => engine.pool === null;
+    const next = nextStageToFire(vessel.blueprint, vessel.nextStage);
+    const dropped = new Set<string>();
+    if (next !== null) {
+      for (const part of vessel.blueprint.parts) {
+        const def = catalog.parts[part.partId];
+        if (part.stage !== next || !(def?.decoupler || def?.radialDecoupler)) continue;
+        // Everything beyond the decoupler leaves with it.
+        dropped.add(part.id);
+        for (let grew = true; grew; ) {
+          grew = false;
+          for (const other of vessel.blueprint.parts) {
+            if (!dropped.has(other.id) && other.attachedTo && dropped.has(other.attachedTo.instanceId)) {
+              dropped.add(other.id);
+              grew = true;
+            }
+          }
+        }
+      }
+    }
+    const watched = lit.filter((engine) => dropped.has(engine.part.instanceId));
+    return (watched.length > 0 ? watched : lit).every(dry);
+  }
+
+  /** Runs until `until` is true or `maxTicks` pass, staging whenever `stageDue` says so. */
   private burn(until: () => boolean, maxTicks: number): void {
     for (let i = 0; i < maxTicks && this.flying && !until(); i += 1) {
-      this.tick(this.read().stagePropellantKg <= 0 ? [{ type: 'stage' }] : []);
+      this.tick(this.stageDue() ? [{ type: 'stage' }] : []);
     }
   }
 
