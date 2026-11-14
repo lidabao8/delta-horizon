@@ -31,7 +31,7 @@ const fixture = (name: string): any =>
 function storedSequence(blueprint: Blueprint): StageAction[] {
   const staged = autoStage(blueprint, catalog);
   const actions: StageAction[] = [];
-  let parts = assemble(staged, catalog).parts;
+  let parts = assemble(staged, catalog).core;
   for (let stage = 0; ; stage += 1) {
     const firing = staged.parts.filter((part) => part.stage === stage);
     if (firing.length === 0) return actions;
@@ -131,7 +131,7 @@ describe('spawning and the stage key', () => {
     world = stepWorld(world, [{ type: 'stage' }], sim).world;
     const debris = world.vessels.find((vessel) => vessel.isDebris)!;
     expect(debris.propellant['stage-1-tank']).toBeGreaterThan(1000);
-    const engine = assemble(debris.blueprint, catalog).parts.at(-1)!;
+    const engine = assemble(debris.blueprint, catalog).core.at(-1)!;
     expect(engineLit(debris, engine)).toBe(false);
     expect(engineLit({ ...debris, nextStage: 5 }, engine)).toBe(false);
   });

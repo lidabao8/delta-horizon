@@ -5,10 +5,11 @@ import { DataError } from '../data/errors';
 import { readRawStarterRocket, starterRocket, testCatalog } from '../testing/catalog';
 import { relativeError } from '../testing/orbits';
 import { assemble, fullPropellant } from './assemble';
-import { blueprintFromStack, designIssues, parseDesign, stackIssues, stackOrder } from './blueprint';
+import { blueprintFromStack, designIssues, parseDesign, stackIssues } from './blueprint';
+import { coreColumn } from './tree';
 import { burnTimeFor, rocketEquation, vesselStats } from './deltaV';
 import { fullMassFlowKgS, ispAt, thrustAt } from './engine';
-import { boundsAbout, massProps } from './massProps';
+import { contactShape, massProps, standingHeightM } from './massProps';
 import { activeEngine, feedingTanks, nextStageAction, splitAtDecoupler, stageList } from './staging';
 
 const catalog = testCatalog();
@@ -40,7 +41,7 @@ const twoStage = (): Blueprint =>
 
 describe('blueprints', () => {
   it('lists the starter rocket top first, whatever part is the root', () => {
-    expect(stackOrder(starterRocket()).map((part) => part.id)).toEqual([
+    expect(coreColumn(starterRocket()).map((part) => part.id)).toEqual([
       'parachute',
       'capsule',
       'lander-tank',
@@ -58,7 +59,7 @@ describe('blueprints', () => {
     const blueprint = twoStage();
     expect(blueprint.parts[0]!.attachedTo).toBeNull();
     expect(blueprint.parts[3]!.attachedTo).toEqual({ instanceId: 'upper-engine', node: 'bottom' });
-    expect(stackOrder(blueprint).map((part) => part.id)).toEqual(blueprint.parts.map((part) => part.id));
+    expect(coreColumn(blueprint).map((part) => part.id)).toEqual(blueprint.parts.map((part) => part.id));
     expect(designIssues(blueprint, catalog)).toEqual([]);
   });
 
@@ -115,7 +116,7 @@ describe('blueprints', () => {
 describe('assemble', () => {
   it('sizes a procedural tank from its diameter and length', () => {
     const assembly = assemble(singleStage(), catalog);
-    const part = assembly.parts[1]!;
+    const part = assembly.core[1]!;
     const volume = Math.PI * 0.625 ** 2 * 2;
     expect(part.propellantCapacityKg).toBeCloseTo(volume * 1000, 9);
     expect(part.dryMassKg).toBeCloseTo(volume * 100, 9);
@@ -125,7 +126,7 @@ describe('assemble', () => {
 
   it('tank mass scales with volume', () => {
     const capacity = (diameterM: number, lengthM: number): { prop: number; dry: number } => {
-      const part = assemble(blueprintFromStack('T', [tank('t', diameterM, lengthM)]), catalog).parts[0]!;
+      const part = assemble(blueprintFromStack('T', [tank('t', diameterM, lengthM)]), catalog).core[0]!;
       return { prop: part.propellantCapacityKg, dry: part.dryMassKg };
     };
     const base = capacity(1, 2);
@@ -137,22 +138,22 @@ describe('assemble', () => {
 
   it('uses the part’s default size when a tank has no parameters', () => {
     const assembly = assemble(blueprintFromStack('T', [{ id: 't', partId: 'tank' }]), catalog);
-    expect(assembly.parts[0]!.diameterM).toBe(1.25);
-    expect(assembly.parts[0]!.heightM).toBe(2);
+    expect(assembly.core[0]!.diameterM).toBe(1.25);
+    expect(assembly.core[0]!.heightM).toBe(2);
   });
 
   it('places parts along the axis from the bottom up', () => {
     const assembly = assemble(singleStage(), catalog);
     expect(assembly.heightM).toBeCloseTo(1.2 + 2 + 1.5, 12);
-    expect(assembly.parts.map((part) => part.bottomM)).toEqual([3.5, 1.5, 0]);
-    expect(assembly.parts[2]!.centreM).toBe(0.75);
+    expect(assembly.core.map((part) => part.bottomM)).toEqual([3.5, 1.5, 0]);
+    expect(assembly.core[2]!.centreM).toBe(0.75);
     expect(assembly.maxDiameterM).toBe(1.25);
     expect(assemble(starterRocket(), catalog).maxDiameterM).toBe(2);
   });
 
   it('applies the thrust limit to engines only, defaulting to 1', () => {
     const assembly = assemble(starterRocket(), catalog);
-    const limit = (id: string): number => assembly.parts.find((part) => part.instanceId === id)!.thrustLimit;
+    const limit = (id: string): number => assembly.core.find((part) => part.instanceId === id)!.thrustLimit;
     expect(limit('lander-engine')).toBe(0.1);
     expect(limit('stage-1-engine')).toBe(1);
     expect(limit('capsule')).toBe(1);
@@ -210,10 +211,16 @@ describe('massProps', () => {
   it('measures the bounding rectangle from the centre of mass', () => {
     const assembly = assemble(starterRocket(), catalog);
     const props = massProps(assembly, fullPropellant(assembly));
-    const bounds = boundsAbout(assembly, props.comM);
-    expect(bounds.belowM + bounds.aboveM).toBeCloseTo(assembly.heightM, 12);
-    expect(bounds.belowM).toBeCloseTo(props.comM, 12);
-    expect(bounds.halfWidthM).toBe(1);
+    const shape = contactShape(assembly, props);
+    // A single stack is one rectangle: its bounding rectangle, as it always was.
+    expect(shape).toHaveLength(1);
+    const [bounds] = shape;
+    expect(bounds!.alongMaxM - bounds!.alongMinM).toBeCloseTo(assembly.heightM, 12);
+    expect(bounds!.alongMinM).toBe(-props.comM);
+    expect(bounds!.acrossMinM).toBe(-1);
+    expect(bounds!.acrossMaxM).toBe(1);
+    expect(bounds!.bottomPartId).toBe('stage-1-engine');
+    expect(standingHeightM(assembly, props)).toBe(props.comM);
   });
 });
 
@@ -386,7 +393,7 @@ describe('staging', () => {
 
   it('splits a blueprint at a decoupler, which goes with the lower half', () => {
     const { upper, lower } = splitAtDecoupler(starterRocket(), 'decoupler-1');
-    expect(stackOrder(upper).map((part) => part.id)).toEqual([
+    expect(coreColumn(upper).map((part) => part.id)).toEqual([
       'parachute',
       'capsule',
       'lander-tank',
@@ -395,14 +402,14 @@ describe('staging', () => {
       'stage-2-tank',
       'stage-2-engine',
     ]);
-    expect(stackOrder(lower).map((part) => part.id)).toEqual(['decoupler-1', 'stage-1-tank', 'stage-1-engine']);
+    expect(coreColumn(lower).map((part) => part.id)).toEqual(['decoupler-1', 'stage-1-tank', 'stage-1-engine']);
     expect(upper.name).toBe('Lumen Starter');
     expect(lower.name).toBe('Lumen Starter debris');
     expect(designIssues(upper, catalog)).toEqual([]);
     expect(stackIssues(lower, catalog)).toEqual([]);
     // Parameters survive the split.
-    expect(assemble(lower, catalog).parts[1]!.diameterM).toBe(2);
-    expect(assemble(upper, catalog).parts[3]!.thrustLimit).toBe(0.1);
+    expect(assemble(lower, catalog).core[1]!.diameterM).toBe(2);
+    expect(assemble(upper, catalog).core[3]!.thrustLimit).toBe(0.1);
 
     // The two halves weigh what the whole did.
     const mass = (blueprint: Blueprint): number => {

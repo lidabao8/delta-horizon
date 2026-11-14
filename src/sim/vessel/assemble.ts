@@ -1,9 +1,15 @@
-import type { Blueprint } from '../data/blueprintSchema';
+import type { Blueprint, PartInstance } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import type { PartDef } from '../data/partSchema';
-import { stackOrder } from './blueprint';
+import { columnThrough, coreColumn, sideChildren } from './tree';
 
-/** One part of an assembled stack, with its real size and where it sits. */
+/**
+ * One part of an assembled vessel, with its real size and where it sits.
+ * Positions are in vessel axes, measured from the centre of the core
+ * column's base: `along` the axis (up positive) and `across` it (positive to
+ * the vessel's left, a quarter turn counter-clockwise from the axis). Every
+ * part stays parallel to the axis.
+ */
 export interface StackPart {
   readonly instanceId: string;
   readonly def: PartDef;
@@ -14,22 +20,35 @@ export interface StackPart {
   readonly propellantCapacityKg: number;
   /** Fraction of full thrust an engine may use, 0.01–1. Always 1 for other parts. */
   readonly thrustLimit: number;
-  /** Height of the part's lower face above the bottom of the stack. */
+  /** Height of the part's lower face above the base of the core column (negative below it). */
   readonly bottomM: number;
-  /** Height of the part's centre above the bottom of the stack. */
+  /** Height of the part's centre above the base of the core column. */
   readonly centreM: number;
+  /** Offset of the part's centre across the axis. 0 for the core column. */
+  readonly acrossM: number;
+  /** Index of its column in `Assembly.columns` (0 is the core), or −1 for a side part. */
+  readonly column: number;
 }
 
 /**
- * A blueprint resolved against the catalog: every part sized and placed
- * along the vessel's axis. Derived data, never saved.
+ * A blueprint resolved against the catalog: every part sized and placed.
+ * Derived data, never saved.
  */
 export interface Assembly {
-  /** Top first. */
-  readonly parts: readonly StackPart[];
+  /** The core column, top first. A vessel with no side parts has nothing else. */
+  readonly core: readonly StackPart[];
+  /** Every part: the core column, then each side column, then the side parts. */
+  readonly allParts: readonly StackPart[];
+  /** Each column top first; `columns[0]` is the core. Side columns hang from radial decouplers. */
+  readonly columns: readonly (readonly StackPart[])[];
+  /** Radial decouplers and legs. */
+  readonly sideParts: readonly StackPart[];
+  /** Height of the core column. */
   readonly heightM: number;
-  /** The widest part, which sets the drag area and the bounding rectangle. */
+  /** The widest part of the core column, which sets its drag and bounding rectangle. */
   readonly maxDiameterM: number;
+  /** The lowest face of any part, relative to the base of the core: exactly 0 unless a side part reaches lower. */
+  readonly lowestM: number;
 }
 
 const cache = new WeakMap<Catalog, WeakMap<Blueprint, Assembly>>();
@@ -53,47 +72,114 @@ export function assemble(blueprint: Blueprint, catalog: Catalog): Assembly {
   return assembly;
 }
 
-function build(blueprint: Blueprint, catalog: Catalog): Assembly {
-  const sized = stackOrder(blueprint).map((instance) => {
-    const def = catalog.parts[instance.partId];
-    if (!def) throw new Error(`Blueprint "${blueprint.name}" uses unknown part "${instance.partId}".`);
-    const params = instance.params ?? {};
+type Sized = Omit<StackPart, 'bottomM' | 'centreM' | 'acrossM' | 'column'>;
 
-    let diameterM = def.diameterM;
-    let heightM = def.heightM;
-    let dryMassKg = def.dryMassKg;
-    let propellantCapacityKg = 0;
-    if (def.tank) {
-      diameterM = params.diameterM ?? def.diameterM;
-      heightM = params.lengthM ?? def.heightM;
-      const volumeM3 = Math.PI * (diameterM / 2) ** 2 * heightM;
-      propellantCapacityKg = volumeM3 * def.tank.propellantDensityKgM3;
-      dryMassKg += propellantCapacityKg * def.tank.dryMassFraction;
-    }
+function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: Catalog): Sized {
+  const def = catalog.parts[instance.partId];
+  if (!def) throw new Error(`Blueprint "${blueprint.name}" uses unknown part "${instance.partId}".`);
+  const params = instance.params ?? {};
 
-    return {
-      instanceId: instance.id,
-      def,
-      diameterM,
-      heightM,
-      dryMassKg,
-      propellantCapacityKg,
-      thrustLimit: def.engine ? (params.thrustLimit ?? 1) : 1,
-    };
-  });
-
-  const heightM = sized.reduce((sum, part) => sum + part.heightM, 0);
-  let topM = heightM;
-  const parts: StackPart[] = sized.map((part) => {
-    const bottomM = topM - part.heightM;
-    topM = bottomM;
-    return { ...part, bottomM, centreM: bottomM + part.heightM / 2 };
-  });
+  let diameterM = def.diameterM;
+  let heightM = def.heightM;
+  let dryMassKg = def.dryMassKg;
+  let propellantCapacityKg = 0;
+  if (def.tank) {
+    diameterM = params.diameterM ?? def.diameterM;
+    heightM = params.lengthM ?? def.heightM;
+    const volumeM3 = Math.PI * (diameterM / 2) ** 2 * heightM;
+    propellantCapacityKg = volumeM3 * def.tank.propellantDensityKgM3;
+    dryMassKg += propellantCapacityKg * def.tank.dryMassFraction;
+  }
 
   return {
-    parts,
+    instanceId: instance.id,
+    def,
+    diameterM,
     heightM,
-    maxDiameterM: parts.reduce((widest, part) => Math.max(widest, part.diameterM), 0),
+    dryMassKg,
+    propellantCapacityKg,
+    thrustLimit: def.engine ? (params.thrustLimit ?? 1) : 1,
+  };
+}
+
+/** +1 for the left node (counter-clockwise from the axis), −1 for the right. */
+const sideSign = (node: string): number => (node === 'left' ? 1 : -1);
+
+function build(blueprint: Blueprint, catalog: Catalog): Assembly {
+  // The core column, placed exactly as a single stack always was: top down from its total height.
+  const sized = coreColumn(blueprint).map((instance) => sizePart(instance, blueprint, catalog));
+  const heightM = sized.reduce((sum, part) => sum + part.heightM, 0);
+  let topM = heightM;
+  const core: StackPart[] = sized.map((part) => {
+    const bottomM = topM - part.heightM;
+    topM = bottomM;
+    return { ...part, bottomM, centreM: bottomM + part.heightM / 2, acrossM: 0, column: 0 };
+  });
+
+  const columns: StackPart[][] = [core];
+  const sideParts: StackPart[] = [];
+
+  /** Places the side parts of every part in `column`, and the side columns they hold, depth first. */
+  const placeSides = (column: readonly StackPart[]): void => {
+    for (const parent of column) {
+      // Geometry decides the order (height, then left before right), so mirrored designs
+      // place their twins in the same order on both sides whatever order the blueprint lists them.
+      const children = sideChildren(blueprint, parent.instanceId)
+        .map((instance) => ({ instance, link: instance.attachedTo! }))
+        .sort((a, b) => (a.link.alongM ?? 0) - (b.link.alongM ?? 0) || sideSign(b.link.node) - sideSign(a.link.node));
+      for (const { instance, link } of children) {
+        const part = sizePart(instance, blueprint, catalog);
+        const sign = sideSign(link.node);
+        const centreM = parent.bottomM + parent.heightM - (link.alongM ?? 0);
+        const acrossM = parent.acrossM + sign * (parent.diameterM / 2 + part.diameterM / 2);
+        const placed: StackPart = { ...part, bottomM: centreM - part.heightM / 2, centreM, acrossM, column: -1 };
+        sideParts.push(placed);
+        if (part.def.radialDecoupler) placeSideColumn(placed, sign);
+      }
+    }
+  };
+
+  /** A side column hanging from a radial decoupler's outer face, centred on it. */
+  const placeSideColumn = (decoupler: StackPart, sign: number): void => {
+    const held = blueprint.parts.find(
+      (instance) => instance.attachedTo?.instanceId === decoupler.instanceId && instance.attachedTo.node !== 'top' && instance.attachedTo.node !== 'bottom',
+    );
+    if (!held) return;
+    const instances = columnThrough(blueprint, held);
+    const index = columns.length;
+    const parts = instances.map((instance) => sizePart(instance, blueprint, catalog));
+    const heldIndex = instances.indexOf(held);
+    const heldPart = parts[heldIndex]!;
+    const acrossM = decoupler.acrossM + sign * (decoupler.diameterM / 2 + heldPart.diameterM / 2);
+    const placed: StackPart[] = new Array(parts.length);
+    const heldBottom = decoupler.centreM - heldPart.heightM / 2;
+    placed[heldIndex] = { ...heldPart, bottomM: heldBottom, centreM: decoupler.centreM, acrossM, column: index };
+    for (let i = heldIndex - 1; i >= 0; i -= 1) {
+      const below = placed[i + 1]!;
+      const bottomM = below.bottomM + below.heightM;
+      placed[i] = { ...parts[i]!, bottomM, centreM: bottomM + parts[i]!.heightM / 2, acrossM, column: index };
+    }
+    for (let i = heldIndex + 1; i < parts.length; i += 1) {
+      const bottomM = placed[i - 1]!.bottomM - parts[i]!.heightM;
+      placed[i] = { ...parts[i]!, bottomM, centreM: bottomM + parts[i]!.heightM / 2, acrossM, column: index };
+    }
+    columns.push(placed);
+    placeSides(placed);
+  };
+
+  placeSides(core);
+  const sideColumnParts = columns.slice(1).flat();
+  const allParts = [...core, ...sideColumnParts, ...sideParts];
+
+  return {
+    core,
+    allParts,
+    columns,
+    sideParts,
+    heightM,
+    maxDiameterM: core.reduce((widest, part) => Math.max(widest, part.diameterM), 0),
+    // The core's base is 0 by definition (its arithmetic can leave ±1e-16 there), so only side parts can go lower.
+    lowestM: [...sideColumnParts, ...sideParts].reduce((lowest, part) => Math.min(lowest, part.bottomM), 0),
   };
 }
 
@@ -103,7 +189,7 @@ export type PropellantState = Readonly<Record<string, number>>;
 /** Every tank filled to capacity. */
 export function fullPropellant(assembly: Assembly): Record<string, number> {
   const propellant: Record<string, number> = {};
-  for (const part of assembly.parts) {
+  for (const part of assembly.allParts) {
     if (part.propellantCapacityKg > 0) propellant[part.instanceId] = part.propellantCapacityKg;
   }
   return propellant;

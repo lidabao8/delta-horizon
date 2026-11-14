@@ -243,12 +243,14 @@ export class FlightScene {
       const assembly = assemble(vessel.blueprint, this.sim.catalog);
       const open = parachuteOpenFraction(vessel.parachute, timeS, this.sim.catalog.tuning.parachuteOpeningTimeS);
       const air = referenceVelocity(body, now.r, now.v, 'surface');
+      const props = massProps(assembly, vessel.propellant);
       vessels.push({
         id: vessel.id,
         blueprint: vessel.blueprint,
         r,
         angleRad: before.angleRad + alpha * angleDelta(before.angleRad, now.angleRad),
-        comM: massProps(assembly, vessel.propellant).comM,
+        comM: props.comM,
+        comAcrossM: props.comAcrossM,
         label: vessel.id !== this.world.activeVesselId && !vessel.isDebris ? vessel.name : null,
         engineOutput: engineStatus(vessel, assembly).output,
         pressureFraction: body.atmosphere

@@ -2,7 +2,8 @@ import type { Blueprint } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import { isStageable } from '../data/partSchema';
 import { assemble, type Assembly, type StackPart } from './assemble';
-import { blueprintFromStack, stackOrder } from './blueprint';
+import { blueprintFromStack } from './blueprint';
+import { coreColumn } from './tree';
 
 /** What one press of the stage key does. */
 export type StageAction =
@@ -21,7 +22,7 @@ export interface StagingState {
   readonly parachuteStowed: boolean;
 }
 
-const lowest = (assembly: Assembly): StackPart | undefined => assembly.parts.at(-1);
+const lowest = (assembly: Assembly): StackPart | undefined => assembly.core.at(-1);
 
 /** The engine that can fire: the lowest part, if it is an engine. */
 export function activeEngine(assembly: Assembly): StackPart | null {
@@ -35,8 +36,8 @@ export function activeEngine(assembly: Assembly): StackPart | null {
  */
 export function feedingTanks(assembly: Assembly): StackPart[] {
   const tanks: StackPart[] = [];
-  for (let index = assembly.parts.length - 2; index >= 0; index -= 1) {
-    const part = assembly.parts[index]!;
+  for (let index = assembly.core.length - 2; index >= 0; index -= 1) {
+    const part = assembly.core[index]!;
     if (part.def.decoupler) break;
     if (part.propellantCapacityKg > 0) tanks.push(part);
   }
@@ -53,10 +54,10 @@ export function nextStageAction(assembly: Assembly, state: StagingState): StageA
   const engine = activeEngine(assembly);
   if (engine && !state.engineIgnited) return { kind: 'ignite', engineId: engine.instanceId };
 
-  for (let index = assembly.parts.length - 1; index >= 0; index -= 1) {
-    const part = assembly.parts[index]!;
+  for (let index = assembly.core.length - 1; index >= 0; index -= 1) {
+    const part = assembly.core[index]!;
     if (!part.def.decoupler) continue;
-    const above = assembly.parts[index - 1];
+    const above = assembly.core[index - 1];
     return {
       kind: 'decouple',
       decouplerId: part.instanceId,
@@ -64,7 +65,7 @@ export function nextStageAction(assembly: Assembly, state: StagingState): StageA
     };
   }
 
-  const parachuteIds = assembly.parts.filter((part) => part.def.parachute).map((part) => part.instanceId);
+  const parachuteIds = assembly.core.filter((part) => part.def.parachute).map((part) => part.instanceId);
   if (parachuteIds.length > 0 && state.parachuteStowed) return { kind: 'parachute', parachuteIds };
   return null;
 }
@@ -72,10 +73,10 @@ export function nextStageAction(assembly: Assembly, state: StagingState): StageA
 /** The whole staging sequence of a stack that has not been staged yet, first press first. */
 export function stageList(assembly: Assembly): StageAction[] {
   const actions: StageAction[] = [];
-  let parts = assembly.parts;
+  let parts = assembly.core;
   let state: StagingState = { engineIgnited: false, parachuteStowed: true };
   for (;;) {
-    const action = nextStageAction({ ...assembly, parts }, state);
+    const action = nextStageAction({ ...assembly, core: parts }, state);
     if (!action) return actions;
     actions.push(action);
     if (action.kind === 'ignite') {
@@ -140,7 +141,7 @@ export function splitAtDecoupler(
   blueprint: Blueprint,
   decouplerId: string,
 ): { upper: Blueprint; lower: Blueprint } {
-  const stack = stackOrder(blueprint);
+  const stack = coreColumn(blueprint);
   const index = stack.findIndex((part) => part.id === decouplerId);
   if (index <= 0) {
     throw new Error(`Cannot split "${blueprint.name}" at "${decouplerId}": nothing would remain above it.`);

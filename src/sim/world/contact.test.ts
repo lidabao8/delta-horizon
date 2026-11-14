@@ -42,7 +42,7 @@ function capsuleAboveGround(descentMS: number, sidewaysMS: number, tiltRad: numb
 }
 
 describe('lowestCornerAltitude', () => {
-  const bounds = { belowM: 2, aboveM: 3, halfWidthM: 0.5 };
+  const bounds = [{ alongMinM: -2, alongMaxM: 3, acrossMinM: -0.5, acrossMaxM: 0.5, bottomPartId: 'base' }];
 
   it('is the height of the base when upright', () => {
     const altitude = lowestCornerAltitude(cradle, { x: 0, y: cradle.radiusM + 10 }, Math.PI / 2, bounds);

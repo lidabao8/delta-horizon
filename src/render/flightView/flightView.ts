@@ -23,8 +23,10 @@ export interface FrameVessel {
   /** Centre of mass, relative to the body's centre. */
   readonly r: Vec2;
   readonly angleRad: number;
-  /** Height of the centre of mass above the base of the stack. */
+  /** Height of the centre of mass above the base of the core column. */
   readonly comM: number;
+  /** Offset of the centre of mass across the axis (positive to the vessel's left). */
+  readonly comAcrossM: number;
   /** A name to show beside it, for vessels other than the one being flown. */
   readonly label: string | null;
   /** Engine output (throttle × thrust limit) while burning, otherwise 0. */
@@ -54,8 +56,9 @@ export interface FlightFrame {
 
 /** Distance from the nozzle to the ground along the direction the plume points. */
 function nozzleClearanceM(vessel: FrameVessel, bodyRadiusM: number): number {
-  const nozzleX = vessel.r.x - Math.cos(vessel.angleRad) * vessel.comM;
-  const nozzleY = vessel.r.y - Math.sin(vessel.angleRad) * vessel.comM;
+  // The core's base: down the axis by comM, and across by −comAcrossM (across is a quarter turn counter-clockwise).
+  const nozzleX = vessel.r.x - Math.cos(vessel.angleRad) * vessel.comM + Math.sin(vessel.angleRad) * vessel.comAcrossM;
+  const nozzleY = vessel.r.y - Math.sin(vessel.angleRad) * vessel.comM - Math.cos(vessel.angleRad) * vessel.comAcrossM;
   const altitudeM = Math.hypot(nozzleX, nozzleY) - bodyRadiusM;
   // How directly the plume points at the ground: 1 straight down, 0 sideways.
   const downward =
@@ -204,13 +207,14 @@ export class FlightView {
       sprite.container.position.set(vessel.r.x - frame.camera.focus.x, vessel.r.y - frame.camera.focus.y);
       // The drawing's +y is the nose; the nose points along angleRad.
       sprite.container.rotation = vessel.angleRad - Math.PI / 2;
-      // The drawing's origin is the base of the stack; the vessel's position is its centre of mass.
-      sprite.hull.position.set(0, -vessel.comM);
-      sprite.plume.position.set(0, -vessel.comM);
+      // The drawing's origin is the base of the core; the vessel's position is its centre of mass,
+      // drawn at (−comAcrossM, comM) since the sim's left is the drawing's −x.
+      sprite.hull.position.set(vessel.comAcrossM, -vessel.comM);
+      sprite.plume.position.set(vessel.comAcrossM, -vessel.comM);
       // The parachute hangs from the nose and trails away from the oncoming air.
       sprite.parachute.visible = !tiny && vessel.parachute !== null;
       if (vessel.parachute) {
-        sprite.parachute.position.set(0, sprite.heightM - vessel.comM);
+        sprite.parachute.position.set(vessel.comAcrossM, sprite.heightM - vessel.comM);
         sprite.parachute.rotation = vessel.parachute.trailRad - vessel.angleRad;
         drawParachute(sprite.parachute, vessel.parachute.dragAreaM2, vessel.parachute.open);
       }

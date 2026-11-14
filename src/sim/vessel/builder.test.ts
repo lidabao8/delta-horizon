@@ -3,12 +3,13 @@ import { DataError } from '../data/errors';
 import { deserializeDesign, serializeDesign } from '../save/design';
 import { starterRocket, testCatalog } from '../testing/catalog';
 import { assemble } from './assemble';
-import { designIssues, stackOrder } from './blueprint';
+import { designIssues } from './blueprint';
+import { coreColumn } from './tree';
 import { addPart, movePart, newDesign, removePart, renameDesign, resizeTank, setThrustLimit } from './builder';
 import { amend, canRedo, canUndo, record, redo, startHistory, undo } from './history';
 
 const catalog = testCatalog();
-const ids = (blueprint: Parameters<typeof stackOrder>[0]): string[] => stackOrder(blueprint).map((part) => part.id);
+const ids = (blueprint: Parameters<typeof coreColumn>[0]): string[] => coreColumn(blueprint).map((part) => part.id);
 
 describe('builder operations', () => {
   it('starts a new design with a capsule', () => {
@@ -30,7 +31,7 @@ describe('builder operations', () => {
 
     expect(ids(design)).toEqual(['parachute-1', 'capsule-1', 'tank-1', 'engine-a-1', 'tank-2']);
     expect([tank.id, engine.id, chute.id, second.id]).toEqual(['tank-1', 'engine-a-1', 'parachute-1', 'tank-2']);
-    const parts = assemble(design, catalog).parts;
+    const parts = assemble(design, catalog).core;
     expect(parts[2]!.diameterM).toBe(1.25);
     expect(parts[2]!.heightM).toBe(2);
     expect(parts[3]!.thrustLimit).toBe(1);
@@ -70,13 +71,13 @@ describe('builder operations', () => {
     expect(movePart(design, 'missing', 2)).toBe(design);
     // Parameters travel with the part.
     const moved = movePart(design, 'lander-engine', 10);
-    expect(assemble(moved, catalog).parts.at(-1)!.thrustLimit).toBe(0.1);
+    expect(assemble(moved, catalog).core.at(-1)!.thrustLimit).toBe(0.1);
   });
 
   it('resizes a tank within its limits and leaves other parts alone', () => {
     const design = starterRocket();
     const size = (blueprint: typeof design) => {
-      const part = assemble(blueprint, catalog).parts.find((p) => p.instanceId === 'lander-tank')!;
+      const part = assemble(blueprint, catalog).core.find((p) => p.instanceId === 'lander-tank')!;
       return [part.diameterM, part.heightM];
     };
     expect(size(resizeTank(design, catalog, 'lander-tank', { lengthM: 5 }))).toEqual([1.25, 5]);
@@ -89,7 +90,7 @@ describe('builder operations', () => {
   it('sets an engine’s thrust limit within 1–100%', () => {
     const design = starterRocket();
     const limit = (blueprint: typeof design) =>
-      assemble(blueprint, catalog).parts.find((p) => p.instanceId === 'stage-1-engine')!.thrustLimit;
+      assemble(blueprint, catalog).core.find((p) => p.instanceId === 'stage-1-engine')!.thrustLimit;
     expect(limit(setThrustLimit(design, catalog, 'stage-1-engine', 0.4))).toBe(0.4);
     expect(limit(setThrustLimit(design, catalog, 'stage-1-engine', 0))).toBe(0.01);
     expect(limit(setThrustLimit(design, catalog, 'stage-1-engine', 3))).toBe(1);

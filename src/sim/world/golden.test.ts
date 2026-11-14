@@ -10,8 +10,8 @@ import { golden, normalise, record, worldSnapshot, type Script } from '../testin
 import { singleStageRocket, testSim } from '../testing/sim';
 import { assemble, fullPropellant } from '../vessel/assemble';
 import { vesselStats } from '../vessel/deltaV';
-import { dragProfile } from '../vessel/drag';
-import { massProps } from '../vessel/massProps';
+import { dragProfile, type DragProfile } from '../vessel/drag';
+import { massProps, standingHeightM, type MassProps } from '../vessel/massProps';
 import { splitAtDecoupler, stageList } from '../vessel/staging';
 import type { Command } from './commands';
 import { flightReadouts } from './readouts';
@@ -145,12 +145,16 @@ const designs: Record<string, () => Blueprint> = {
   'lumen-rocket': () => lumenRocket('Lumen rocket', 0.1),
 };
 
+/** The figures a single stack had before Milestone 3; later fields (all zero for a stack) are checked separately. */
+const stackMass = ({ massKg, propellantKg, comM, inertiaKgM2 }: MassProps) => ({ massKg, propellantKg, comM, inertiaKgM2 });
+const stackDrag = ({ noseFirstM2, tailFirstM2, sideAreaM2 }: DragProfile) => ({ noseFirstM2, tailFirstM2, sideAreaM2 });
+
 /** Everything the readouts and the sim derive from a design before it flies. */
 function designFigures(blueprint: Blueprint) {
   const assembly = assemble(blueprint, sim.catalog);
   const empty = Object.fromEntries(Object.keys(fullPropellant(assembly)).map((id) => [id, 0]));
   return {
-    parts: assembly.parts.map((part) => ({
+    parts: assembly.core.map((part) => ({
       id: part.instanceId,
       diameterM: part.diameterM,
       heightM: part.heightM,
@@ -162,9 +166,9 @@ function designFigures(blueprint: Blueprint) {
     })),
     heightM: assembly.heightM,
     maxDiameterM: assembly.maxDiameterM,
-    massFull: massProps(assembly, fullPropellant(assembly)),
-    massEmpty: massProps(assembly, empty),
-    drag: dragProfile(assembly),
+    massFull: stackMass(massProps(assembly, fullPropellant(assembly))),
+    massEmpty: stackMass(massProps(assembly, empty)),
+    drag: stackDrag(dragProfile(assembly)),
     stages: stageList(assembly),
     statsCradle: vesselStats(assembly, { gravityMS2: 9.80665 }),
     statsLumen: vesselStats(assembly, { gravityMS2: 1.6, seaLevelPressurePa: 0 }),
@@ -175,6 +179,15 @@ describe('golden regression: design figures are exactly as before Milestone 3', 
   it.each(Object.keys(designs))('%s', (name) => {
     const fresh = () => designFigures(designs[name]!());
     expect(normalise(fresh())).toEqual(golden(`golden/design-${name}.json`, fresh));
+    // What Milestone 3 added is exactly nothing for a single stack.
+    const assembly = assemble(designs[name]!(), sim.catalog);
+    const props = massProps(assembly, fullPropellant(assembly));
+    expect(assembly.allParts).toEqual(assembly.core);
+    expect(props.comAcrossM).toBe(0);
+    expect(assembly.lowestM).toBe(0);
+    expect(standingHeightM(assembly, props)).toBe(props.comM);
+    expect(dragProfile(assembly).legsNoseFirstM2).toBe(0);
+    expect(dragProfile(assembly).legsTailFirstM2).toBe(0);
   });
 });
 

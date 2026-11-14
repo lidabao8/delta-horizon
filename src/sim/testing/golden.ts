@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Command } from '../world/commands';
 import type { SimContext } from '../world/context';
 import type { SimEvent } from '../world/events';
-import { stackOrder } from '../vessel/blueprint';
+import { coreColumn } from '../vessel/tree';
 import type { VesselState, WorldState } from '../world/state';
 import { tickWorld } from '../world/warp';
 
@@ -30,7 +30,7 @@ export function vesselSnapshot(vessel: VesselState) {
   return {
     id: vessel.id,
     name: vessel.name,
-    parts: stackOrder(vessel.blueprint).map((part) => part.id),
+    parts: coreColumn(vessel.blueprint).map((part) => part.id),
     propellant: vessel.propellant,
     bodyId: vessel.bodyId,
     motion: vessel.motion,

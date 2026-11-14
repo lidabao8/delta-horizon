@@ -20,7 +20,7 @@ export interface DesignCost {
 
 export function designCost(blueprint: Blueprint, catalog: Catalog): DesignCost {
   const assembly = assemble(blueprint, catalog);
-  const partsFunds = assembly.parts.reduce((sum, part) => sum + partCostFunds(part, catalog), 0);
+  const partsFunds = assembly.allParts.reduce((sum, part) => sum + partCostFunds(part, catalog), 0);
   const full = fullPropellant(assembly);
   const propellantKg = Object.values(full).reduce((sum, kg) => sum + kg, 0);
   const propellantFunds = propellantKg * catalog.career.propellantCostPerKg;
@@ -35,7 +35,7 @@ export function designCost(blueprint: Blueprint, catalog: Catalog): DesignCost {
 /** What recovering a vessel pays back: a share of its parts and of the propellant left in it. */
 export function recoveryFunds(blueprint: Blueprint, propellant: PropellantState, catalog: Catalog): number {
   const assembly = assemble(blueprint, catalog);
-  const partsFunds = assembly.parts.reduce((sum, part) => sum + partCostFunds(part, catalog), 0);
+  const partsFunds = assembly.allParts.reduce((sum, part) => sum + partCostFunds(part, catalog), 0);
   const leftKg = Object.values(propellant).reduce((sum, kg) => sum + kg, 0);
   return (
     partsFunds * catalog.career.recoveryPartFraction +

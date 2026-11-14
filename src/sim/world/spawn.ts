@@ -4,7 +4,7 @@ import { landedPose } from '../flight/contact';
 import { STOWED } from '../flight/parachute';
 import type { StateVector } from '../orbit/kepler';
 import { assemble, fullPropellant } from '../vessel/assemble';
-import { massProps } from '../vessel/massProps';
+import { massProps, standingHeightM } from '../vessel/massProps';
 import { activeEngine, autoStage } from '../vessel/staging';
 import type { SimContext } from './context';
 import { LEGS_OUT, type Motion, type VesselState, type WorldState } from './state';
@@ -78,8 +78,7 @@ export function spawnOnPad(world: WorldState, blueprint: Blueprint, bodyId: stri
   const body = getBody(sim.bodies, bodyId);
   if (!body.launchSite) throw new Error(`${body.name} has no launch site.`);
   const assembly = assemble(blueprint, sim.catalog);
-  const comM = massProps(assembly, fullPropellant(assembly)).comM;
-  const pose = landedPose(body, body.launchSite.longitudeRad, comM, world.timeS);
+  const pose = landedPose(body, body.launchSite.longitudeRad, standingHeightM(assembly, massProps(assembly, fullPropellant(assembly))), world.timeS);
   return addVessel(
     world,
     blueprint,

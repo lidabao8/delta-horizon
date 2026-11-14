@@ -8,7 +8,7 @@ import { angleDelta } from '../math/angles';
 import { elementsFromState, timeToApoapsis, timeToPeriapsis } from '../orbit/elements';
 import { assemble } from '../vessel/assemble';
 import { thrustAt } from '../vessel/engine';
-import { boundsAbout, massProps } from '../vessel/massProps';
+import { contactShape, massProps } from '../vessel/massProps';
 import { armedParachuteWait, engineStatus } from './advanceVessel';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
@@ -110,7 +110,7 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     bodyId: body.id,
     bodyName: body.name,
     landed,
-    altitudeM: landed ? 0 : Math.max(0, lowestCornerAltitude(body, r, angleRad, boundsAbout(assembly, props.comM))),
+    altitudeM: landed ? 0 : Math.max(0, lowestCornerAltitude(body, r, angleRad, contactShape(assembly, props))),
     verticalSpeedMS: relX * upX + relY * upY,
     horizontalSpeedMS: Math.abs(relX * -upY + relY * upX),
     surfaceSpeedMS,
@@ -142,7 +142,7 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     hasParachute: fullParachuteAreaM2(assembly) > 0,
     parachuteOpenBelowM: sim.catalog.tuning.parachuteOpenBelowM,
     parachuteWait:
-      vessel.parachute.status === 'armed' && !landed ? armedParachuteWait(vessel, r, v, assembly, props.comM, sim) : null,
+      vessel.parachute.status === 'armed' && !landed ? armedParachuteWait(vessel, r, v, assembly, props, sim) : null,
     parachuteOpenFraction: parachuteOpenFraction(vessel.parachute, timeS, sim.catalog.tuning.parachuteOpeningTimeS),
     apoapsisAltitudeM: elements && closed ? elements.apoapsisRadiusM - body.radiusM : null,
     periapsisAltitudeM: elements ? elements.periapsisRadiusM - body.radiusM : null,

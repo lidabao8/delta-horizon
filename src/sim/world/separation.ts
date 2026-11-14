@@ -15,7 +15,7 @@ export interface Separation {
 
 const propellantFor = (assembly: Assembly, propellant: PropellantState): Record<string, number> => {
   const own: Record<string, number> = {};
-  for (const part of assembly.parts) {
+  for (const part of assembly.allParts) {
     if (part.propellantCapacityKg > 0) own[part.instanceId] = propellant[part.instanceId] ?? 0;
   }
   return own;
@@ -44,7 +44,7 @@ export function separateStage(world: WorldState, vessel: VesselState, decouplerI
   // A landed vessel separates from where it stands.
   const { r, v, angleRad, angularRateRadS } = vesselKinematics(vessel, world.timeS, sim);
   const axis: Vec2 = { x: Math.cos(angleRad), y: Math.sin(angleRad) };
-  const impulseNs = whole.parts.find((part) => part.instanceId === decouplerId)?.def.decoupler?.ejectImpulseNs ?? 0;
+  const impulseNs = whole.allParts.find((part) => part.instanceId === decouplerId)?.def.decoupler?.ejectImpulseNs ?? 0;
 
   /** State of the point `alongM` up the axis from the whole vessel's centre of mass, after a push of `kickMS`. */
   const piece = (alongM: number, kickMS: number): { r: Vec2; v: Vec2 } => ({

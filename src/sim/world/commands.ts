@@ -4,7 +4,7 @@ import { clamp } from '../math/angles';
 import { assemble } from '../vessel/assemble';
 import { massProps } from '../vessel/massProps';
 import type { PartDef } from '../data/partSchema';
-import { stackOrder } from '../vessel/blueprint';
+import { coreColumn } from '../vessel/tree';
 import { activeEngine, nextStageToFire } from '../vessel/staging';
 import { controlTorqueNm } from './advanceVessel';
 import type { SimContext } from './context';
@@ -136,7 +136,7 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
   const firing = nextStageToFire(vessel.blueprint, vessel.nextStage);
   if (firing === null) return unchanged(world);
   const inStage = (partOf: (def: PartDef) => unknown) =>
-    stackOrder(vessel.blueprint).filter((part) => part.stage === firing && partOf(sim.catalog.parts[part.partId]!));
+    coreColumn(vessel.blueprint).filter((part) => part.stage === firing && partOf(sim.catalog.parts[part.partId]!));
 
   let current = world;
   let kept: VesselState = { ...vessel, nextStage: firing + 1 };

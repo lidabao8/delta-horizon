@@ -117,6 +117,28 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    id: 'side-parts',
+    name: 'Side parts',
+    description: 'A rocket with one booster on its left only and a landing leg on its right, on the pad: checks side parts sit where the sim has them.',
+    build: (sim) => {
+      const lopsided: Blueprint = {
+        formatVersion: 2,
+        name: 'Lopsided',
+        parts: [
+          { id: 'capsule', partId: 'capsule', attachedTo: null },
+          { id: 'core', partId: 'tank', params: { diameterM: 1.25, lengthM: 4 }, attachedTo: { instanceId: 'capsule', node: 'bottom' } },
+          { id: 'engine', partId: 'engine-a', attachedTo: { instanceId: 'core', node: 'bottom' } },
+          { id: 'rd', partId: 'radial-decoupler', attachedTo: { instanceId: 'core', node: 'left', alongM: 2 } },
+          { id: 'booster', partId: 'tank', params: { diameterM: 1, lengthM: 3 }, attachedTo: { instanceId: 'rd', node: 'left' } },
+          { id: 'booster-engine', partId: 'engine-a', attachedTo: { instanceId: 'booster', node: 'bottom' } },
+          { id: 'cone', partId: 'nose-cone', attachedTo: { instanceId: 'booster', node: 'top' } },
+          { id: 'leg', partId: 'landing-leg', attachedTo: { instanceId: 'core', node: 'right', alongM: 3.9 } },
+        ],
+      };
+      return spawnOnPad(emptyWorld(), lopsided, sim.bodies.rootId, sim).world;
+    },
+  },
+  {
     id: 'crowd',
     name: 'Many flights',
     description: 'The rocket on the pad, four landers falling nearby and eight vessels in orbit, for checking performance.',

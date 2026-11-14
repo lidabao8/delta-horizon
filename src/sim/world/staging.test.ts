@@ -6,7 +6,8 @@ import { starterRocket, testCatalog } from '../testing/catalog';
 import { relativeError } from '../testing/orbits';
 import { simWithRootBody, testSim } from '../testing/sim';
 import { assemble } from '../vessel/assemble';
-import { blueprintFromStack, stackOrder } from '../vessel/blueprint';
+import { blueprintFromStack } from '../vessel/blueprint';
+import { coreColumn } from '../vessel/tree';
 import { massProps } from '../vessel/massProps';
 import type { Command } from './commands';
 import type { SimContext } from './context';
@@ -151,8 +152,8 @@ describe('stage separation', () => {
     const kept = activeVessel(world)!;
     const debris = world.vessels.find((vessel) => vessel.isDebris)!;
 
-    expect(stackOrder(debris.blueprint).map((part) => part.id)).toEqual(['decoupler-1', 'stage-1-tank', 'stage-1-engine']);
-    expect(stackOrder(kept.blueprint).at(-1)!.id).toBe('stage-2-engine');
+    expect(coreColumn(debris.blueprint).map((part) => part.id)).toEqual(['decoupler-1', 'stage-1-tank', 'stage-1-engine']);
+    expect(coreColumn(kept.blueprint).at(-1)!.id).toBe('stage-2-engine');
     expect(Object.keys(debris.propellant)).toEqual(['stage-1-tank']);
     expect(Object.keys(kept.propellant)).toEqual(['lander-tank', 'stage-2-tank']);
 
@@ -205,7 +206,7 @@ describe('stage separation', () => {
       'nothing',
     ]);
     expect(world.vessels).toHaveLength(3);
-    expect(stackOrder(activeVessel(world)!.blueprint).map((part) => part.id)).toEqual([
+    expect(coreColumn(activeVessel(world)!.blueprint).map((part) => part.id)).toEqual([
       'parachute',
       'capsule',
       'lander-tank',

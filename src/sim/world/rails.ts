@@ -2,7 +2,7 @@ import { inAtmosphere } from '../bodies/atmosphere';
 import { getBody } from '../bodies/system';
 import { propagateKepler, type StateVector } from '../orbit/kepler';
 import { assemble } from '../vessel/assemble';
-import { massProps } from '../vessel/massProps';
+import { massProps, standingHeightM } from '../vessel/massProps';
 import { engineStatus } from './advanceVessel';
 import type { SimContext } from './context';
 import type { VesselState } from './state';
@@ -45,6 +45,8 @@ export function railsBlocker(vessel: VesselState, sim: SimContext): 'thrusting' 
   return inAtmosphere(body, Math.hypot(r.x, r.y) - body.radiusM) ? 'atmosphere' : null;
 }
 
-/** How far above the surface a vessel's centre of mass is when its base touches the ground. */
-export const groundClearanceM = (vessel: VesselState, sim: SimContext): number =>
-  massProps(assemble(vessel.blueprint, sim.catalog), vessel.propellant).comM;
+/** How far above the surface a vessel's centre of mass is when its lowest point touches the ground. */
+export const groundClearanceM = (vessel: VesselState, sim: SimContext): number => {
+  const assembly = assemble(vessel.blueprint, sim.catalog);
+  return standingHeightM(assembly, massProps(assembly, vessel.propellant));
+};

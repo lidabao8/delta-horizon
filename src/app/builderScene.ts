@@ -190,7 +190,7 @@ export class BuilderScene {
       this.view.fit(assembly, screenHeight);
       this.fitted = true;
     }
-    const selected = assembly.parts.find((part) => part.instanceId === this.selectedId) ?? null;
+    const selected = assembly.core.find((part) => part.instanceId === this.selectedId) ?? null;
     const point = this.view.toMetres(this.cursor.x, this.cursor.y);
     const dropping =
       this.gesture && (this.gesture.kind === 'move' || this.gesture.kind === 'palette') && this.gesture.dragging
@@ -210,7 +210,7 @@ export class BuilderScene {
     this.panel.update({
       name: this.design.name,
       selected,
-      canDeleteSelected: selected !== null && assembly.parts.length > 1,
+      canDeleteSelected: selected !== null && assembly.core.length > 1,
       canUndo: canUndo(this.history),
       canRedo: canRedo(this.history),
       issues: this.issues,
@@ -245,7 +245,7 @@ export class BuilderScene {
     const assembly = assemble(this.design, this.sim.catalog);
     const point = this.view.toMetres(event.clientX, event.clientY);
 
-    const selected = assembly.parts.find((part) => part.instanceId === this.selectedId);
+    const selected = assembly.core.find((part) => part.instanceId === this.selectedId);
     const handle = selected?.def.tank ? this.view.handleAt(selected, point) : null;
     if (selected && handle) {
       this.gesture = { kind: 'resize', handle, partId: selected.instanceId };
@@ -274,7 +274,7 @@ export class BuilderScene {
       gesture.lastY = event.clientY;
     } else if (gesture.kind === 'resize') {
       const assembly = assemble(this.design, this.sim.catalog);
-      const part = assembly.parts.find((candidate) => candidate.instanceId === gesture.partId);
+      const part = assembly.core.find((candidate) => candidate.instanceId === gesture.partId);
       if (!part) return;
       const point = this.view.toMetres(event.clientX, event.clientY);
       const size =
@@ -304,7 +304,7 @@ export class BuilderScene {
       // Dropped on the rocket: goes in that gap. Clicked, or dropped elsewhere on the panel: goes on the bottom.
       if (gesture.dragging && !this.overCanvas()) return;
       if (this.rules.parts && !this.rules.parts.has(gesture.partId)) return;
-      const index = gesture.dragging ? gap : assembly.parts.length;
+      const index = gesture.dragging ? gap : assembly.core.length;
       const added = addPart(this.design, this.sim.catalog, gesture.partId, index);
       this.selectedId = added.id;
       this.edit(added.blueprint);

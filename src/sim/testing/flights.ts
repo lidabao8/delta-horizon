@@ -2,7 +2,7 @@ import { bodyRootStateAt } from '../bodies/system';
 import { angleDelta } from '../math/angles';
 import { elementsFromState } from '../orbit/elements';
 import { predictPatches, predictWithNode } from '../orbit/patches';
-import { stackOrder } from '../vessel/blueprint';
+import { coreColumn } from '../vessel/tree';
 import type { Command } from '../world/commands';
 import type { SimContext } from '../world/context';
 import type { SimEvent } from '../world/events';
@@ -243,7 +243,7 @@ export class Pilot {
     const gravity = body.mu / body.radiusM ** 2;
     for (let i = 0; i < 60 * 1500 && this.flying && !this.read().landed; i += 1) {
       const r = this.read();
-      const bottom = stackOrder(this.vessel().blueprint).at(-1)!;
+      const bottom = coreColumn(this.vessel().blueprint).at(-1)!;
       const thrustVacN = this.sim.catalog.parts[bottom.partId]!.engine?.thrustVacN ?? 0;
       const fullThrustAccel = (thrustVacN * (bottom.params?.thrustLimit ?? 1)) / r.massKg;
       const heightM = Math.max(r.altitudeM - 3, 0.1);

@@ -2,6 +2,7 @@ import { bodyRotationAt, rotatingFrameVelocity } from '../bodies/rotation';
 import type { Body } from '../bodies/system';
 import { angleDelta } from '../math/angles';
 import { vlenSq, type Vec2 } from '../math/vec2';
+import type { ContactShape } from '../vessel/massProps';
 
 /** Where a landed vessel is and how it is moving, in its body's non-rotating axes. */
 export interface LandedPose {
@@ -52,28 +53,40 @@ export interface Touchdown {
 }
 
 /**
- * Altitude of the lowest corner of the vessel's bounding rectangle. The
- * vessel touches the ground when this reaches zero.
+ * Altitude of the lowest corner of the vessel's contact shape, with the part
+ * that owns it (the bottom part of that rectangle). The vessel touches the
+ * ground when the altitude reaches zero.
  */
-export function lowestCornerAltitude(
+export function lowestCorner(
   body: Body,
   r: Vec2,
   angleRad: number,
-  bounds: { readonly belowM: number; readonly aboveM: number; readonly halfWidthM: number },
-): number {
+  shape: ContactShape,
+): { readonly altitudeM: number; readonly partId: string } {
   const axisX = Math.cos(angleRad);
   const axisY = Math.sin(angleRad);
   let lowest = Infinity;
-  for (const along of [-bounds.belowM, bounds.aboveM]) {
-    for (const across of [-bounds.halfWidthM, bounds.halfWidthM]) {
-      // `across` runs a quarter turn counter-clockwise from the axis.
-      const x = r.x + axisX * along - axisY * across;
-      const y = r.y + axisY * along + axisX * across;
-      lowest = Math.min(lowest, Math.hypot(x, y) - body.radiusM);
+  let partId = '';
+  for (const rect of shape) {
+    for (const along of [rect.alongMinM, rect.alongMaxM]) {
+      for (const across of [rect.acrossMinM, rect.acrossMaxM]) {
+        // `across` runs a quarter turn counter-clockwise from the axis.
+        const x = r.x + axisX * along - axisY * across;
+        const y = r.y + axisY * along + axisX * across;
+        const altitudeM = Math.hypot(x, y) - body.radiusM;
+        if (altitudeM < lowest) {
+          lowest = altitudeM;
+          partId = rect.bottomPartId;
+        }
+      }
     }
   }
-  return lowest;
+  return { altitudeM: lowest, partId };
 }
+
+/** Altitude of the lowest corner of the vessel's contact shape. */
+export const lowestCornerAltitude = (body: Body, r: Vec2, angleRad: number, shape: ContactShape): number =>
+  lowestCorner(body, r, angleRad, shape).altitudeM;
 
 /**
  * The touchdown check. Speeds are measured relative to the rotating surface;

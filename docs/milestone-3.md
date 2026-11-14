@@ -17,7 +17,7 @@
 
 - [x] 0. Golden regression: record today's stack-only behaviour (`src/sim/world/golden.test.ts`; `npm run golden:update` rewrites the records, never the old-format fixtures)
 - [x] 1. Blueprint format 2, save format 6, new part definitions (**Save format**). Stage numbers are optional in designs and every spawn auto-stages (see Data and save formats); the overlap check moved to step 2.
-- [ ] 2. Assembly in two dimensions: positions, mass properties, drag (**Physics core**)
+- [x] 2. Assembly in two dimensions: positions, mass properties, drag (**Physics core**). `Assembly.parts` became `core` and `allParts`; the dev menu's "Side parts" scenario shows a one-sided booster drawn on the correct side.
 - [ ] 3. Several engines, feed pools, crossfeed and drain order (**Physics core**)
 - [ ] 4. Stored staging and separation of side stacks (**Physics core**)
 - [ ] 5. Ground contact and landing legs (**Physics core**)
@@ -248,6 +248,7 @@ Record today's behaviour before anything changes, so later steps can prove they 
 ### 4. Stored staging and separation of side stacks
 
 - Stages with several parts: one press lights several engines, or drops several decouplers; engines light by the rules above. (The switch to `nextStage` itself happened in step 1.)
+- Still core-only after step 2, to be made whole-tree here: `splitAtDecoupler` (rebuilds from `coreColumn`, so it would drop side parts from both halves) and the stage command's `inStage` (finds decouplers in the core column only).
 - `splitAtDecoupler` becomes a split by subtree; one press can make several debris vessels, each with its own impulse.
 - Debris boosters go on rails or are removed by the existing debris rules.
 - The HUD gains a "Next stage" line saying what the next press does (for example "Drop 2 boosters").
@@ -280,6 +281,7 @@ Record today's behaviour before anything changes, so later steps can prove they 
 
 ### 7. Builder
 
+- Still core-only after step 2, to be made whole-tree here: `toEntries` in `builder.ts` (every operation rebuilds from `coreColumn`, so editing a design with side parts would drop them), and the builder scene's hit tests and insertion gaps (they read `assembly.core`).
 - Builder operations become tree operations: add to a side node at a height (with the twin when symmetry is on), add above or below within any column (list semantics within a column, as today), move, remove (a side part takes its column and its twin), resize and thrust limit (applied to twins), crossfeed switch, move a part between stages.
 - A symmetry toggle (a new `toggleSymmetry` action, rebindable) shown in the builder panel. Bindings are one table for every scene and the settings flag clashes, so its default must be a key no other action uses (not `X`, which is Cut throttle; `KeyR` is free).
 - Placement refused, with a reason, where parts would overlap or a side part has no side node.

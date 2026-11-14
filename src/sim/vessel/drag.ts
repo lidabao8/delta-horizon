@@ -1,18 +1,21 @@
 import type { Assembly, StackPart } from './assemble';
 
 /**
- * How much drag a stack makes, by the direction the air comes from. The two
+ * How much drag an assembly makes, by the direction the air comes from. The
  * end-on values already include their drag coefficients (they are Cd·A); the
  * side value is a plain area, multiplied by the side drag coefficient from
  * the tuning file when it is used.
  */
 export interface DragProfile {
-  /** Cd·A flying nose-first (m²). */
+  /** Cd·A flying nose-first (m²), legs not included. */
   readonly noseFirstM2: number;
-  /** Cd·A flying tail-first (m²). */
+  /** Cd·A flying tail-first (m²), legs not included. */
   readonly tailFirstM2: number;
-  /** Area seen from the side: the sum of diameter × height over the parts (m²). */
+  /** Area seen from the side: the sum of diameter × height over all parts (m²). */
   readonly sideAreaM2: number;
+  /** The legs' own faces, nose-first and tail-first (m²): added only while they are deployed. */
+  readonly legsNoseFirstM2: number;
+  readonly legsTailFirstM2: number;
 }
 
 const faceArea = (diameterM: number): number => (Math.PI / 4) * diameterM * diameterM;
@@ -38,16 +41,42 @@ function endOnDrag(parts: readonly StackPart[], coefficient: (part: StackPart) =
 
 const cache = new WeakMap<Assembly, DragProfile>();
 
-/** The drag profile of a stack, from the shape of its parts. Cached per assembly. */
+/**
+ * The drag profile of an assembly, from the shape of its parts. Each column
+ * (the core, then each side column) is walked as a stack; columns do not
+ * shadow each other, so their values add. Each side part adds its own face.
+ * A single stack has one column and nothing else. Cached per assembly.
+ */
 export function dragProfile(assembly: Assembly): DragProfile {
   let profile = cache.get(assembly);
   if (!profile) {
-    const topFirst = assembly.parts;
-    const bottomFirst = [...assembly.parts].reverse();
+    const top = (part: StackPart) => part.def.drag.topCd;
+    const bottom = (part: StackPart) => part.def.drag.bottomCd;
+    let noseFirstM2 = 0;
+    let tailFirstM2 = 0;
+    for (const column of assembly.columns) {
+      noseFirstM2 += endOnDrag(column, top);
+      tailFirstM2 += endOnDrag([...column].reverse(), bottom);
+    }
+    let legsNoseFirstM2 = 0;
+    let legsTailFirstM2 = 0;
+    for (const part of assembly.sideParts) {
+      const nose = top(part) * faceArea(part.diameterM);
+      const tail = bottom(part) * faceArea(part.diameterM);
+      if (part.def.leg) {
+        legsNoseFirstM2 += nose;
+        legsTailFirstM2 += tail;
+      } else {
+        noseFirstM2 += nose;
+        tailFirstM2 += tail;
+      }
+    }
     profile = {
-      noseFirstM2: endOnDrag(topFirst, (part) => part.def.drag.topCd),
-      tailFirstM2: endOnDrag(bottomFirst, (part) => part.def.drag.bottomCd),
-      sideAreaM2: assembly.parts.reduce((sum, part) => sum + part.diameterM * part.heightM, 0),
+      noseFirstM2,
+      tailFirstM2,
+      sideAreaM2: assembly.allParts.reduce((sum, part) => sum + part.diameterM * part.heightM, 0),
+      legsNoseFirstM2,
+      legsTailFirstM2,
     };
     cache.set(assembly, profile);
   }

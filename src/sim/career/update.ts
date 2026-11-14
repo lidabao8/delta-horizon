@@ -12,7 +12,7 @@ import { credit, type CareerState } from './state';
 
 /** Only a vessel with a capsule records science. */
 export const canRecord = (vessel: VesselState, sim: SimContext): boolean =>
-  !vessel.isDebris && assemble(vessel.blueprint, sim.catalog).parts.some((part) => part.def.command);
+  !vessel.isDebris && assemble(vessel.blueprint, sim.catalog).allParts.some((part) => part.def.command);
 
 /** Pays the milestones in `ids` not reached before, with an event for each. */
 function payMilestones(

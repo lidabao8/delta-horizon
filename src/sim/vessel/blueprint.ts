@@ -2,32 +2,13 @@ import {
   BLUEPRINT_FORMAT_VERSION,
   parseBlueprint,
   type Blueprint,
-  type PartInstance,
   type PartParams,
 } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import { hasSideNodes, isStageable } from '../data/partSchema';
 import { DataError } from '../data/errors';
-
-/**
- * The core column of a blueprint in stack order, top first: the root and
- * everything stacked on its top and bottom nodes, but nothing on side nodes.
- * For a vessel with no side parts this is every part.
- */
-export function stackOrder(blueprint: Blueprint): PartInstance[] {
-  const root = blueprint.parts.find((part) => part.attachedTo === null);
-  if (!root) return [];
-  const childOn = (parentId: string, node: 'top' | 'bottom'): PartInstance | undefined =>
-    blueprint.parts.find(
-      (part) => part.attachedTo?.instanceId === parentId && part.attachedTo.node === node,
-    );
-
-  const above: PartInstance[] = [];
-  for (let part = childOn(root.id, 'top'); part; part = childOn(part.id, 'top')) above.unshift(part);
-  const below: PartInstance[] = [];
-  for (let part = childOn(root.id, 'bottom'); part; part = childOn(part.id, 'bottom')) below.push(part);
-  return [...above, root, ...below];
-}
+import { assemble } from './assemble';
+import { overlapIssues } from './overlap';
 
 /** One entry of a stack being turned into a blueprint. */
 export interface StackEntry {
@@ -161,9 +142,11 @@ export function stagingIssues(blueprint: Blueprint, catalog: Catalog): string[] 
   return missing.length === 0 ? [] : [`stage: ${missing.map((part) => `"${part.id}"`).join(', ')} has no stage number`];
 }
 
-/** The extra rule for something the player can launch: exactly one capsule. */
+/** The extra rules for something the player can launch: no parts overlapping, and exactly one capsule. */
 export function designIssues(blueprint: Blueprint, catalog: Catalog): string[] {
   const issues = stackIssues(blueprint, catalog);
+  // Overlaps need the parts placed, which needs a sound blueprint.
+  if (issues.length === 0) issues.push(...overlapIssues(assemble(blueprint, catalog)));
   const capsules = blueprint.parts.filter((part) => catalog.parts[part.partId]?.command).length;
   if (capsules !== 1) {
     issues.push(`a rocket needs exactly one capsule, and this one has ${capsules === 0 ? 'none' : capsules}`);

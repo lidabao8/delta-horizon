@@ -15,11 +15,11 @@ export const STOWED: ParachuteState = { status: 'stowed' };
 
 /** Drag area (Cd·A) of every parachute on the vessel when fully open. */
 export const fullParachuteAreaM2 = (assembly: Assembly): number =>
-  assembly.parts.reduce((sum, part) => sum + (part.def.parachute?.deployedDragAreaM2 ?? 0), 0);
+  assembly.allParts.reduce((sum, part) => sum + (part.def.parachute?.deployedDragAreaM2 ?? 0), 0);
 
 /** The fastest airspeed the vessel's parachutes survive, or Infinity if it has none. */
 export const safeParachuteSpeedMS = (assembly: Assembly): number =>
-  assembly.parts.reduce(
+  assembly.allParts.reduce(
     (slowest, part) => Math.min(slowest, part.def.parachute?.maxSafeDeploySpeedMS ?? Infinity),
     Infinity,
   );

@@ -67,7 +67,7 @@ export function vesselStats(assembly: Assembly, options: StatsOptions): VesselSt
 
   // Propellant left in each tank as the stages are flown.
   const remaining = new Map<string, number>();
-  for (const part of assembly.parts) {
+  for (const part of assembly.core) {
     if (part.propellantCapacityKg === 0) continue;
     const held = options.propellant ? (options.propellant[part.instanceId] ?? 0) : part.propellantCapacityKg;
     remaining.set(part.instanceId, held);
@@ -75,12 +75,12 @@ export function vesselStats(assembly: Assembly, options: StatsOptions): VesselSt
   const massOf = (parts: readonly StackPart[]): number =>
     parts.reduce((sum, part) => sum + part.dryMassKg + (remaining.get(part.instanceId) ?? 0), 0);
 
-  const totalMassKg = massOf(assembly.parts);
+  const totalMassKg = massOf(assembly.core);
   const stages: StageStats[] = [];
-  let parts = assembly.parts;
+  let parts = assembly.core;
 
   for (;;) {
-    const stack: Assembly = { ...assembly, parts };
+    const stack: Assembly = { ...assembly, core: parts };
     const engine = activeEngine(stack);
     if (engine?.def.engine) {
       const def = engine.def.engine;

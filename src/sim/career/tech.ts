@@ -92,7 +92,7 @@ const TOLERANCE = 1e-6;
 /** What in a design is not allowed yet, in words. Empty when it may be launched. */
 export function lockedIssues(blueprint: Blueprint, rules: Allowed, catalog: Catalog): string[] {
   const issues: string[] = [];
-  for (const part of assemble(blueprint, catalog).parts) {
+  for (const part of assemble(blueprint, catalog).allParts) {
     const name = part.def.name;
     if (rules.parts && !rules.parts.has(part.def.id)) {
       const node = nodeUnlockingPart(part.def.id, catalog);

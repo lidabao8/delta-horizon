@@ -1,7 +1,8 @@
 import type { Blueprint, PartInstance, PartParams } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import { clamp } from '../math/angles';
-import { blueprintFromStack, stackOrder, type StackEntry } from './blueprint';
+import { blueprintFromStack, type StackEntry } from './blueprint';
+import { coreColumn } from './tree';
 
 /**
  * The builder's operations. Each takes a blueprint and returns a new one;
@@ -11,7 +12,7 @@ import { blueprintFromStack, stackOrder, type StackEntry } from './blueprint';
 export const MIN_THRUST_LIMIT = 0.01;
 
 const toEntries = (blueprint: Blueprint): StackEntry[] =>
-  stackOrder(blueprint).map((part: PartInstance) => ({
+  coreColumn(blueprint).map((part: PartInstance) => ({
     id: part.id,
     partId: part.partId,
     ...(part.params ? { params: part.params } : {}),

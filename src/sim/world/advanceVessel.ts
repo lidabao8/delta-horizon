@@ -13,7 +13,7 @@ import { assemble, type Assembly, type PropellantState, type StackPart } from '.
 import { dragProfile } from '../vessel/drag';
 import { fullMassFlowKgS, thrustAt } from '../vessel/engine';
 import { NODE_DONE_BELOW_MS } from '../orbit/maneuver';
-import { boundsAbout, massProps } from '../vessel/massProps';
+import { contactShape, massProps, standingHeightM, type MassProps } from '../vessel/massProps';
 import { activeEngine, feedingTanks } from '../vessel/staging';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
@@ -67,7 +67,7 @@ export function engineStatus(vessel: VesselState, assembly: Assembly): EngineSta
 
 /** Reaction-wheel torque a vessel has available (N·m). Debris has none. */
 export const availableTorqueNm = (assembly: Assembly): number =>
-  assembly.parts.reduce((sum, part) => sum + (part.def.command?.torqueNm ?? 0), 0);
+  assembly.allParts.reduce((sum, part) => sum + (part.def.command?.torqueNm ?? 0), 0);
 
 /** The torque steering and SAS can use: the raw torque, limited to the tuned range of angular acceleration. */
 export const controlTorqueNm = (assembly: Assembly, inertiaKgM2: number, tuning: Tuning): number =>
@@ -147,7 +147,7 @@ function advanceFlying(
 
   // An armed parachute opens by itself once low, descending and slow enough.
   // SAS then hangs the vessel tail-down under it, so it lands upright.
-  if (parachute.status === 'armed' && armedParachuteWait(vessel, r0, v0, assembly, props.comM, sim) === null) {
+  if (parachute.status === 'armed' && armedParachuteWait(vessel, r0, v0, assembly, props, sim) === null) {
     parachute = { status: 'deployed', deployedAtS: timeS };
     sasMode = 'retrograde';
     startReference = 'surface';
@@ -209,10 +209,10 @@ function advanceFlying(
     : vessel.propellant;
   const endTimeS = timeS + dtS;
 
-  if (checkContact && lowestCornerAltitude(body, r, next.angleRad, boundsAbout(assembly, props.comM)) <= 0) {
+  if (checkContact && lowestCornerAltitude(body, r, next.angleRad, contactShape(assembly, props)) <= 0) {
     const limits = tuning.touchdown;
     const touchdown = assessTouchdown(body, r, v, next.angleRad, {
-      maxVerticalSpeedMS: assembly.parts.at(-1)!.def.crashToleranceMS,
+      maxVerticalSpeedMS: assembly.core.at(-1)!.def.crashToleranceMS,
       maxHorizontalSpeedMS: limits.maxHorizontalSpeedMS,
       maxTiltRad: limits.maxTiltRad,
     });
@@ -242,7 +242,7 @@ function advanceFlying(
     }
 
     // Safe: it settles upright on the spot and turns with the ground.
-    const pose = landedPose(body, longitudeRad, massProps(assembly, propellant).comM, endTimeS);
+    const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant)), endTimeS);
     events.push({
       type: 'landed',
       timeS: endTimeS,
@@ -337,7 +337,7 @@ export function armedParachuteWait(
   r: Vec2,
   v: Vec2,
   assembly: Assembly,
-  comM: number,
+  props: MassProps,
   sim: SimContext,
 ): ParachuteWait | null {
   const body = getBody(sim.bodies, vessel.bodyId);
@@ -345,7 +345,7 @@ export function armedParachuteWait(
   const air = referenceVelocity(body, r, v, 'surface');
   return parachuteWait({
     densityKgM3: airAt(body, radiusM - body.radiusM).densityKgM3,
-    heightM: lowestCornerAltitude(body, r, vessel.angleRad, boundsAbout(assembly, comM)),
+    heightM: lowestCornerAltitude(body, r, vessel.angleRad, contactShape(assembly, props)),
     airspeedMS: Math.hypot(air.x, air.y),
     verticalSpeedMS: (air.x * r.x + air.y * r.y) / radiusM,
     safeSpeedMS: safeParachuteSpeedMS(assembly),
@@ -364,7 +364,7 @@ function advanceLanded(
 ): VesselAdvance {
   const body = getBody(sim.bodies, vessel.bodyId);
   const props = massProps(assembly, vessel.propellant);
-  const pose = landedPose(body, longitudeRad, props.comM, timeS);
+  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, props), timeS);
 
   if (status.burning) {
     const thrustN = thrustAt(status.engine!.def.engine!, airAt(body, 0).pressurePa, status.output);
@@ -403,7 +403,7 @@ function advanceLanded(
     }
   }
 
-  const after = landedPose(body, longitudeRad, massProps(assembly, propellant).comM, timeS + dtS);
+  const after = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant)), timeS + dtS);
   return {
     vessel: {
       ...vessel,

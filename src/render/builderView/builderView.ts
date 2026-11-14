@@ -71,7 +71,7 @@ export class BuilderView {
   /** The part under a point (metres), with a little slack so narrow parts are easy to hit. */
   partAt(assembly: Assembly, point: Vec2): StackPart | null {
     const slackM = 6 / this.zoom;
-    for (const part of assembly.parts) {
+    for (const part of assembly.core) {
       const halfWidth = part.diameterM / 2 + slackM;
       if (point.y >= part.bottomM && point.y < part.bottomM + part.heightM && Math.abs(point.x) <= halfWidth) {
         return part;
@@ -93,14 +93,14 @@ export class BuilderView {
   gapAt(assembly: Assembly, yM: number): number {
     let best = 0;
     let bestDistance = Infinity;
-    assembly.parts.forEach((part, index) => {
+    assembly.core.forEach((part, index) => {
       const top = part.bottomM + part.heightM;
       if (Math.abs(yM - top) < bestDistance) {
         bestDistance = Math.abs(yM - top);
         best = index;
       }
     });
-    if (Math.abs(yM) < bestDistance) best = assembly.parts.length;
+    if (Math.abs(yM) < bestDistance) best = assembly.core.length;
     return best;
   }
 
@@ -123,7 +123,7 @@ export class BuilderView {
     const g = this.overlay;
     g.clear();
 
-    const selected = frame.assembly.parts.find((part) => part.instanceId === frame.selectedId);
+    const selected = frame.assembly.core.find((part) => part.instanceId === frame.selectedId);
     if (selected) {
       const half = selected.diameterM / 2;
       g.rect(-half - 2 * px, selected.bottomM - 2 * px, selected.diameterM + 4 * px, selected.heightM + 4 * px).stroke({
@@ -142,7 +142,7 @@ export class BuilderView {
     }
 
     if (frame.insertionIndex !== null) {
-      const parts = frame.assembly.parts;
+      const parts = frame.assembly.core;
       const y = frame.insertionIndex >= parts.length ? 0 : parts[frame.insertionIndex]!.bottomM + parts[frame.insertionIndex]!.heightM;
       const half = Math.max(frame.assembly.maxDiameterM / 2 + 0.6, 1.4);
       g.rect(-half, y - 2 * px, 2 * half, 4 * px).fill(0xf2c14e);
