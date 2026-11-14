@@ -45,11 +45,39 @@ export function describeLoss(event: DestroyedEvent, bodyName: string): string {
  * `concernsActive` is whether the event is about the vessel being flown;
  * debris gets fewer and quieter messages.
  */
+/**
+ * Whether a part named in an event is a booster's (a radial decoupler, or
+ * attached through one). `vesselIds` are the vessels it may be on: the
+ * event's vessel and, for a separation, the pieces it dropped.
+ */
+export type OnBooster = (vesselIds: readonly string[], partId: string) => boolean;
+
+const count = (n: number, one: string, many: string): string => (n === 1 ? one : `${n} ${many}`);
+const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** What one press dropped, in words: "Boosters separated", "Stage separated", "Stage and 2 boosters separated". */
+export function separationText(decouplerIds: readonly string[], isBooster: (partId: string) => boolean): string {
+  const boosters = decouplerIds.filter(isBooster).length;
+  const stages = decouplerIds.length - boosters;
+  if (boosters === 0) return `${capitalise(count(stages, 'stage', 'stages'))} separated`;
+  const boosterWords = boosters === 2 ? 'boosters' : count(boosters, 'booster', 'boosters');
+  if (stages === 0) return `${capitalise(boosterWords)} separated`;
+  return `${capitalise(count(stages, 'stage', 'stages'))} and ${boosterWords} separated`;
+}
+
+/** Engines that ran dry together, in words: "Engine out of propellant", "Boosters out of propellant". */
+export function burnoutText(engineIds: readonly string[], isBooster: (partId: string) => boolean): string {
+  const boosters = engineIds.filter(isBooster).length;
+  if (boosters === engineIds.length) return boosters === 1 ? 'Booster out of propellant' : 'Boosters out of propellant';
+  return `${capitalise(count(engineIds.length, 'engine', 'engines'))} out of propellant`;
+}
+
 export function eventMessage(
   event: SimEvent,
   concernsActive: boolean,
   bodyName: (bodyId: string) => string,
   isChildOf: (bodyId: string, parentId: string) => boolean = () => true,
+  onBooster: OnBooster = () => false,
 ): EventMessage | null {
   switch (event.type) {
     case 'engineIgnited':
@@ -57,9 +85,11 @@ export function eventMessage(
     case 'liftoff':
       return concernsActive ? { text: 'Lift-off', tone: 'info' } : null;
     case 'engineBurnout':
-      return concernsActive ? { text: 'Engine out of propellant', tone: 'info' } : null;
+      return concernsActive ? { text: burnoutText(event.engineIds, (id) => onBooster([event.vesselId], id)), tone: 'info' } : null;
     case 'stageSeparated':
-      return concernsActive ? { text: 'Stage separated', tone: 'info' } : null;
+      return concernsActive
+        ? { text: separationText(event.decouplerIds, (id) => onBooster([event.vesselId, ...event.debrisIds], id)), tone: 'info' }
+        : null;
     case 'parachuteArmed':
       return concernsActive ? { text: 'Parachute armed', tone: 'info' } : null;
     case 'legsMoving':

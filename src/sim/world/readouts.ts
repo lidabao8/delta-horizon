@@ -9,7 +9,9 @@ import { elementsFromState, timeToApoapsis, timeToPeriapsis } from '../orbit/ele
 import { assemble } from '../vessel/assemble';
 import { contactShape, hasLegs, massProps } from '../vessel/massProps';
 import { legsMoving, legsOut } from './legs';
-import { armedParachuteWait, engineStatus, totalThrustN } from './advanceVessel';
+import { armedParachuteWait, engineLit, engineStatus, totalThrustN } from './advanceVessel';
+import { fireableEngines } from '../vessel/feed';
+import type { Assembly, StackPart } from '../vessel/assemble';
 import { nextStageToFire, stageContents, type StageContents } from '../vessel/staging';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
@@ -51,9 +53,16 @@ export interface FlightReadouts {
   readonly legs: 'out' | 'moving' | 'stowed' | null;
   /** What the next press of the stage key fires, or null when nothing is left to stage. */
   readonly nextStage: StageContents | null;
-  /** Propellant the current engine can draw on, and how much those tanks hold when full. */
+  /**
+   * Propellant the current stage's engines can draw on, and how much those
+   * tanks hold when full: every tank a lit engine reaches (before anything is
+   * lit, the next press's engines). For a stack it is the tanks the one
+   * engine at the bottom reaches, as it always was.
+   */
   readonly stagePropellantKg: number;
   readonly stagePropellantCapacityKg: number;
+  /** Landing legs stowed (or stowing) while descending towards the ground below the tuned warning height. */
+  readonly legsWarning: boolean;
   readonly sasMode: SasMode;
   /** Which velocity the speed and the prograde marker refer to. */
   readonly velocityReference: VelocityReference;
@@ -87,6 +96,30 @@ export interface FlightReadouts {
   readonly dynamicPressurePa: number;
 }
 
+/**
+ * The current stage's tanks: every tank reached by the lit engines that can
+ * fire; if none is lit, by the engines the next press lights; failing that,
+ * by every engine that can fire. Tanks are listed once, in the order the
+ * engines reach them, so a single engine gives exactly its own reach.
+ */
+function stageTanks(vessel: VesselState, assembly: Assembly): StackPart[] {
+  const fireable = fireableEngines(assembly);
+  const lit = fireable.filter((engine) => engineLit(vessel, engine.part));
+  const next = nextStageToFire(vessel.blueprint, vessel.nextStage);
+  const lighting = lit.length > 0 ? lit : fireable.filter((engine) => next !== null && engine.part.stage === next);
+  const engines = lighting.length > 0 ? lighting : fireable;
+  const seen = new Set<string>();
+  const tanks: StackPart[] = [];
+  for (const engine of engines) {
+    for (const tank of engine.reach) {
+      if (seen.has(tank.instanceId)) continue;
+      seen.add(tank.instanceId);
+      tanks.push(tank);
+    }
+  }
+  return tanks;
+}
+
 export function flightReadouts(vessel: VesselState, timeS: number, sim: SimContext): FlightReadouts {
   const body = getBody(sim.bodies, vessel.bodyId);
   const assembly = assemble(vessel.blueprint, sim.catalog);
@@ -114,13 +147,16 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
   const closed = elements !== null && Number.isFinite(elements.apoapsisRadiusM);
   const burn = landed ? null : nodeInfo(vessel, timeS, sim);
   const air = airAt(body, radiusM - body.radiusM);
+  const tanks = stageTanks(vessel, assembly);
+  const altitudeM = landed ? 0 : Math.max(0, lowestCornerAltitude(body, r, angleRad, contactShape(assembly, props, legsAreOut)));
+  const verticalSpeedMS = relX * upX + relY * upY;
 
   return {
     bodyId: body.id,
     bodyName: body.name,
     landed,
-    altitudeM: landed ? 0 : Math.max(0, lowestCornerAltitude(body, r, angleRad, contactShape(assembly, props, legsAreOut))),
-    verticalSpeedMS: relX * upX + relY * upY,
+    altitudeM,
+    verticalSpeedMS,
     horizontalSpeedMS: Math.abs(relX * -upY + relY * upX),
     surfaceSpeedMS,
     orbitalSpeedMS,
@@ -136,8 +172,9 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     nextStage: nextStage === null ? null : stageContents(vessel.blueprint, sim.catalog, nextStage),
     legs: !withLegs ? null : legsMoving(vessel.legs, timeS, tuning) ? 'moving' : legsAreOut ? 'out' : 'stowed',
     massKg: props.massKg,
-    stagePropellantKg: status.feedPropellantKg,
-    stagePropellantCapacityKg: status.tanks.reduce((sum, tank) => sum + tank.propellantCapacityKg, 0),
+    stagePropellantKg: tanks.reduce((sum, tank) => sum + (vessel.propellant[tank.instanceId] ?? 0), 0),
+    stagePropellantCapacityKg: tanks.reduce((sum, tank) => sum + tank.propellantCapacityKg, 0),
+    legsWarning: withLegs && !landed && !vessel.legs.deployed && verticalSpeedMS < 0 && altitudeM < tuning.legs.warnBelowM,
     sasMode: vessel.sasMode,
     velocityReference: vessel.velocityReference,
     referenceSpeedMS: vessel.velocityReference === 'orbit' ? orbitalSpeedMS : surfaceSpeedMS,

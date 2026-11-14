@@ -21,6 +21,21 @@ export interface HudState {
   readonly gameTimeS: number;
   readonly dayLengthS: number;
   readonly warpLabel: string;
+  /** The key bound to deploying the legs, for the warning. */
+  readonly legsKey?: string;
+}
+
+/** The legs' state in a word, or the warning when they are stowed close above the ground on the way down. */
+export function legsText(readouts: Pick<FlightReadouts, 'legs' | 'legsWarning'>, legsKey = 'G'): { text: string; warning: boolean } {
+  if (readouts.legsWarning) return { text: `Stowed! Press ${legsKey}`, warning: true };
+  switch (readouts.legs) {
+    case 'out':
+      return { text: 'Out', warning: false };
+    case 'moving':
+      return { text: 'Moving', warning: false };
+    default:
+      return { text: 'Stowed', warning: false };
+  }
 }
 
 /** What the next press of the stage key does, in words: "Drop 2 boosters", "Drop stage, light engine". */
@@ -121,6 +136,7 @@ export class FlightHud {
   private readonly propellant = gauge('Propellant');
   private readonly sas = readout('SAS');
   private readonly parachute = readout('Parachute');
+  private readonly legs = readout('Legs');
   private readonly nextStage = readout('Next stage');
   private readonly nodePanel = el('div', 'hud-panel hud-node');
   private readonly nodeDeltaV = readout('Node Δv');
@@ -165,8 +181,9 @@ export class FlightHud {
     this.reference = new TextCell(reference);
 
     const right = el('div', 'hud-panel hud-column');
-    right.append(this.throttle.row, this.propellant.row, this.nextStage.row, this.sas.row, this.parachute.row, this.warp.row);
+    right.append(this.throttle.row, this.propellant.row, this.nextStage.row, this.sas.row, this.parachute.row, this.legs.row, this.warp.row);
     guideTarget(this.parachute.row, 'parachute');
+    this.legs.row.hidden = true;
 
     const cluster = el('div', 'hud-cluster');
     cluster.append(left, centre, right);
@@ -197,6 +214,7 @@ export class FlightHud {
         cell.value.set('—');
       }
       this.reference.set('');
+      this.legs.row.hidden = true;
       this.attitude.update(0, null);
       setGauge(this.throttle, 0, '—');
       setGauge(this.propellant, 0, '—');
@@ -216,6 +234,12 @@ export class FlightHud {
     this.nextStage.value.set(nextStageText(readouts.nextStage));
     this.parachute.row.hidden = !readouts.hasParachute;
     this.parachute.value.set(parachuteText(readouts));
+    this.legs.row.hidden = readouts.legs === null;
+    if (readouts.legs !== null) {
+      const legs = legsText(readouts, state.legsKey);
+      this.legs.value.set(legs.text);
+      if (this.legs.row.classList.contains('readout-warning') !== legs.warning) this.legs.row.classList.toggle('readout-warning', legs.warning);
+    }
     this.attitude.update(
       readouts.noseFromVerticalRad,
       readouts.progradeFromVerticalRad,

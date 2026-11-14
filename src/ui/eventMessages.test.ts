@@ -65,3 +65,42 @@ describe('eventMessage', () => {
     expect(message({ type: 'liftoff', timeS: 0, vesselId: 'd', bodyId: 'cradle' }, false)).toBeNull();
   });
 });
+
+describe('messages for boosters (Milestone 3b)', () => {
+  const boosterParts = new Set(['rd-l', 'rd-r', 'be-l', 'be-r']);
+  const onBooster = (_vessels: readonly string[], id: string) => boosterParts.has(id);
+  const message = (event: SimEvent) => eventMessage(event, true, bodyName, () => true, onBooster);
+  const separation = (decouplerIds: string[]): SimEvent => ({
+    type: 'stageSeparated',
+    timeS: 0,
+    vesselId: 'v',
+    debrisId: 'd1',
+    decouplerId: decouplerIds[0]!,
+    debrisIds: decouplerIds.map((_, i) => `d${i + 1}`),
+    decouplerIds,
+  });
+  const burnout = (engineIds: string[]): SimEvent => ({ type: 'engineBurnout', timeS: 0, vesselId: 'v', engineId: engineIds[0]!, engineIds });
+
+  it('says boosters separated, once, for a pair dropped by one press', () => {
+    expect(message(separation(['rd-l', 'rd-r']))?.text).toBe('Boosters separated');
+    expect(message(separation(['rd-l']))?.text).toBe('Booster separated');
+    expect(message(separation(['dec']))?.text).toBe('Stage separated');
+    expect(message(separation(['dec', 'rd-l', 'rd-r']))?.text).toBe('Stage and boosters separated');
+  });
+
+  it('says which engines ran dry: boosters while the core burns on, or engines', () => {
+    expect(message(burnout(['be-l', 'be-r']))?.text).toBe('Boosters out of propellant');
+    expect(message(burnout(['be-l']))?.text).toBe('Booster out of propellant');
+    expect(message(burnout(['engine']))?.text).toBe('Engine out of propellant');
+    expect(message(burnout(['engine', 'be-l', 'be-r']))?.text).toBe('3 engines out of propellant');
+  });
+
+  it('keeps the stack wording when nothing is a booster', () => {
+    expect(eventMessage(separation(['rd-l', 'rd-r']), true, bodyName)?.text).toBe('2 stages separated');
+    expect(eventMessage(burnout(['e']), true, bodyName)?.text).toBe('Engine out of propellant');
+  });
+
+  it('stays quiet about the boosters of vessels not being flown', () => {
+    expect(eventMessage(separation(['rd-l', 'rd-r']), false, bodyName, () => true, onBooster)).toBeNull();
+  });
+});

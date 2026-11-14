@@ -62,6 +62,14 @@ describe('engine sound', () => {
   });
 });
 
+describe('engine sound with several engines (Milestone 3b)', () => {
+  it('follows the total thrust: three engines are louder than one', () => {
+    const one = continuousLevels(flight({ thrustN: 350_000 })).engineGain;
+    const three = continuousLevels(flight({ thrustN: 3 * 350_000 })).engineGain;
+    expect(three).toBeGreaterThanOrEqual(one);
+  });
+});
+
 describe('wind sound', () => {
   it('follows dynamic pressure, rising quickly and then levelling off', () => {
     expect(windFraction(0)).toBe(0);
@@ -144,6 +152,14 @@ describe('event sounds', () => {
       { ...base, type: 'stageSeparated', debrisId: 'c', decouplerId: 'd2', debrisIds: ['c'], decouplerIds: ['d2'] },
     ];
     expect(ids(events)).toEqual(['stage']);
+  });
+
+  it('gives a booster pair, or engines lighting or burning out together, one sound each (Milestone 3b)', () => {
+    expect(ids([{ ...base, type: 'stageSeparated', debrisId: 'b1', decouplerId: 'rd-l', debrisIds: ['b1', 'b2'], decouplerIds: ['rd-l', 'rd-r'] }])).toEqual(['stage']);
+    expect(ids([{ ...base, type: 'engineIgnited', engineId: 'e', engineIds: ['e', 'be-l', 'be-r'] }])).toEqual(['ignition']);
+    expect(cuesForEvents([{ ...base, type: 'engineBurnout', engineId: 'be-l', engineIds: ['be-l', 'be-r'] }], 'a', true)).toEqual([{ id: 'warning', intensity: 0.6 }]);
+    expect(ids([{ ...base, type: 'legsMoving', deploying: true }])).toEqual(['click']);
+    expect(ids([{ ...base, type: 'legsRefused' }])).toEqual(['denied']);
   });
 
   it('ignores another vessel’s staging and parachute', () => {

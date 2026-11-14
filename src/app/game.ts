@@ -56,6 +56,7 @@ import { effectiveUiScale } from './settings';
 import { dueHints, hintText, type HintContext } from './hints';
 import { TUTORIAL_START, TUTORIAL_STEPS, advanceTutorial, currentStep, nextStep, type TutorialState } from './tutorial';
 import { BuilderScene } from './builderScene';
+import { onBooster } from '../sim/vessel/tree';
 import { FlightScene, type EventListener } from './flightScene';
 import { KeyboardInput } from './input';
 import { startLoop } from './loop';
@@ -318,6 +319,13 @@ export async function startGame(root: HTMLElement): Promise<void> {
     );
   };
 
+  /** Whether a part named in an event belongs to a booster, looked up on the vessels it may be on. */
+  const partOnBooster = (vesselIds: readonly string[], partId: string): boolean =>
+    vesselIds.some((id) => {
+      const vessel = scene.state.vessels.find((candidate) => candidate.id === id);
+      return vessel !== undefined && onBooster(vessel.blueprint, sim.catalog, partId);
+    });
+
   const onEvents: EventListener = (events, activeVesselId) => {
     audio.play(cuesForEvents(events, activeVesselId, mode === 'flight' && !mapOpen));
     eventsForHints.push(...events);
@@ -325,7 +333,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     let landing: LandedEvent | null = null;
     for (const event of events) {
       const concernsActive = event.vesselId === activeVesselId;
-      const message = eventMessage(event, concernsActive, bodyName, (id, parentId) => getBody(sim.bodies, id).parentId === parentId);
+      const message = eventMessage(event, concernsActive, bodyName, (id, parentId) => getBody(sim.bodies, id).parentId === parentId, partOnBooster);
       if (message) messages.show(message.text, message.tone);
       if (event.type === 'firstLanding') pendingFirstLanding = event.bodyId;
       if (!concernsActive || mode !== 'flight') continue;
@@ -970,7 +978,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
           scene.frame(pauseMenuOpen ? 1 : alpha, width, height);
         }
         if (mode === 'flight') {
-          const hudState = scene.hudState();
+          const hudState = { ...scene.hudState(), legsKey: describeAction(settings.bindings, 'toggleLegs') };
           hud.update(hudState);
           flying = hudState.readouts;
         } else {

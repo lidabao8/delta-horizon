@@ -21,7 +21,7 @@ Why this comes first, and why as its own milestone, is in `docs/roadmap.md` part
 - [x] 1. Career: costs, two tech nodes, balance checks (Milestone 3 step 9). Prices 50 and 40 kept; boosters open nothing early; **a pre-existing finding reported to the user**: a 9 t stack rocket already reaches a Lumen flyby (see step 1).
 - [x] 2. Scripted flights: boosted, crossfed and on legs (Milestone 3 step 10, first half). Table under step 2. **Reported to the user:** at the same launch mass, boosters carry less to orbit than a stack, and crossfeed only about matches it.
 - [x] 3. Flight drawing of side parts, legs and plumes (Milestone 3 step 8, first half). Legs swing out and in; a plume per burning engine. The 30-part frame rate was not measured (hidden pane).
-- [ ] 4. HUD, messages and audio for legs and stages (Milestone 3 step 8, second half)
+- [x] 4. HUD, messages and audio for legs and stages (Milestone 3 step 8, second half). Legs line and warning, stage propellant over every lit engine, booster wording.
 - [ ] 5. Leftovers: the thrust marker for a chosen stage, the Undo button
 - [ ] 6. Documents, hand checks and review (Milestone 3 step 10, second half)
 
@@ -183,6 +183,13 @@ The rest of `docs/milestone-3.md` step 8. Start from step 0's list.
 **Tests:** the warning readout (on above the height, off below it, off with legs out, off when climbing, off without legs); event message and sound tests for each event, including the grouped cases.
 **Physics core:** no. A new readout is read-only: it must not change any state. **Save format:** no.
 **Done when:** in the browser, a legs landing shows the indicator change and the warning appear and clear, and a booster launch gives one separation message and sound.
+
+**What step 4 did (2026-11-14).**
+
+- **Legs line on the HUD** (right column, hidden without legs): Out, Moving, Stowed. The **warning** is a readout, `legsWarning`: legs stowed or stowing (not on their way out), not landed, descending, and the lowest point below `legs.warnBelowM` (2,000 m). The line then reads "Stowed! Press G" (the key as bound) in the warning colour. The plan's test list said "on above the height, off below it", which reads as swapped; the rule above ("descending toward a surface below 2,000 m") was followed. There is no sound for it: there is still no ground-proximity alarm (Milestone 1 decision).
+- **Stage propellant** counts every tank the lit engines reach (before anything is lit, the next press's engines), so a booster rocket shows its boosters' propellant too. For a stack it is exactly the old figure, summed in the same order: the stack golden records, whose scripts stage from this readout, pass unchanged.
+- **Messages:** "Boosters separated" (or "Booster", "Stage and boosters", "2 stages") and "Boosters out of propellant" (or "Engine", "3 engines"). The sim's events are unchanged (step 0's records pin every field). The game looks up whether a named part is a booster's with a pure helper, `onBooster` in `vessel/tree.ts`. The legs messages and sounds, the grouping of one event per press, and the engine sound following total thrust were already built (step 0) and now have tests for the grouped cases.
+- **Looked at in the browser:** over Lumen with legs stowed, the line turns to "Stowed! Press G" below 2 km; G clears it at once ("Moving"), then "Out". A booster drop gave one "Boosters separated" message. **Not heard:** the sounds (the pane's audio needs a real click to start); the cues are covered by tests.
 
 ### 5. Leftovers
 

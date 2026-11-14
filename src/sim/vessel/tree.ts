@@ -1,4 +1,5 @@
 import type { Blueprint, PartInstance } from '../data/blueprintSchema';
+import type { Catalog } from '../data/catalog';
 
 /**
  * Walking a blueprint's attachment tree. Kept apart from `blueprint.ts` so
@@ -37,3 +38,15 @@ export const sideChildren = (blueprint: Blueprint, parentId: string): PartInstan
   blueprint.parts.filter(
     (part) => part.attachedTo?.instanceId === parentId && (part.attachedTo.node === 'left' || part.attachedTo.node === 'right'),
   );
+
+/**
+ * Whether a part is a booster's: a radial decoupler, or attached (however
+ * far out) through one. False for a part that is not in the blueprint.
+ */
+export function onBooster(blueprint: Blueprint, catalog: Catalog, partId: string): boolean {
+  const byId = new Map(blueprint.parts.map((part) => [part.id, part]));
+  for (let part = byId.get(partId); part; part = part.attachedTo ? byId.get(part.attachedTo.instanceId) : undefined) {
+    if (catalog.parts[part.partId]?.radialDecoupler) return true;
+  }
+  return false;
+}
