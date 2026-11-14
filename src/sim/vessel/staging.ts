@@ -2,8 +2,6 @@ import type { Blueprint } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import { isStageable } from '../data/partSchema';
 import { assemble, type Assembly, type StackPart } from './assemble';
-import { blueprintFromStack } from './blueprint';
-import { coreColumn } from './tree';
 
 /** What one press of the stage key does. */
 export type StageAction =
@@ -146,6 +144,26 @@ export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
   };
 }
 
+/** What one stage holds, by kind. */
+export interface StageContents {
+  readonly engines: number;
+  readonly decouplers: number;
+  readonly radialDecouplers: number;
+  readonly parachutes: number;
+}
+
+/** What the parts of stage `stage` are. */
+export function stageContents(blueprint: Blueprint, catalog: Catalog, stage: number): StageContents {
+  const count = (kind: (def: NonNullable<Catalog['parts'][string]>) => unknown) =>
+    blueprint.parts.filter((part) => part.stage === stage && kind(catalog.parts[part.partId]!)).length;
+  return {
+    engines: count((def) => def.engine),
+    decouplers: count((def) => def.decoupler),
+    radialDecouplers: count((def) => def.radialDecoupler),
+    parachutes: count((def) => def.parachute),
+  };
+}
+
 /** A part's stored stage number, or null if it has none. */
 export const stageOf = (blueprint: Blueprint, instanceId: string): number | null =>
   blueprint.parts.find((part) => part.id === instanceId)?.stage ?? null;
@@ -159,27 +177,66 @@ export function nextStageToFire(blueprint: Blueprint, nextStage: number): number
   return lowest;
 }
 
-/**
- * Splits a blueprint at a decoupler. The decoupler and everything below it
- * become `lower`; everything above stays as `upper` and keeps the name.
- */
-export function splitAtDecoupler(
-  blueprint: Blueprint,
-  decouplerId: string,
-): { upper: Blueprint; lower: Blueprint } {
-  const stack = coreColumn(blueprint);
-  const index = stack.findIndex((part) => part.id === decouplerId);
-  if (index <= 0) {
-    throw new Error(`Cannot split "${blueprint.name}" at "${decouplerId}": nothing would remain above it.`);
+/** The ids of a part and everything attached beyond it, away from the root. */
+function subtreeIds(blueprint: Blueprint, rootId: string): Set<string> {
+  const ids = new Set<string>([rootId]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const part of blueprint.parts) {
+      if (!ids.has(part.id) && part.attachedTo && ids.has(part.attachedTo.instanceId)) {
+        ids.add(part.id);
+        grew = true;
+      }
+    }
   }
-  const entries = stack.map((part) => ({
-    id: part.id,
-    partId: part.partId,
-    ...(part.params ? { params: part.params } : {}),
-    ...(part.stage !== undefined ? { stage: part.stage } : {}),
-  }));
+  return ids;
+}
+
+/** The parts of `blueprint` whose ids are in `ids`, in the same order, with mirror links to parts left behind dropped. */
+const piece = (blueprint: Blueprint, ids: ReadonlySet<string>, name: string, rootId: string | null): Blueprint => ({
+  ...blueprint,
+  name,
+  parts: blueprint.parts
+    .filter((part) => ids.has(part.id))
+    .map((part) => {
+      const { mirror, ...rest } = part;
+      const kept = mirror !== undefined && ids.has(mirror) ? { ...rest, mirror } : rest;
+      return part.id === rootId ? { ...kept, attachedTo: null } : kept;
+    }),
+});
+
+export interface Split {
+  /** What keeps the root, and the name. */
+  readonly kept: Blueprint;
+  /** One piece per decoupler that fires, rooted at it: the decoupler and everything beyond it. */
+  readonly pieces: readonly { readonly decouplerId: string; readonly blueprint: Blueprint }[];
+}
+
+/**
+ * Splits a blueprint at several decouplers at once. Each decoupler leaves
+ * with everything attached beyond it (away from the root); the rest keeps the
+ * root and the name. A decoupler inside another one's piece simply goes with
+ * that piece. Throws if a decoupler is missing or is the root.
+ */
+export function splitAtDecouplers(blueprint: Blueprint, decouplerIds: readonly string[]): Split {
+  for (const id of decouplerIds) {
+    const part = blueprint.parts.find((candidate) => candidate.id === id);
+    if (!part || part.attachedTo === null) {
+      throw new Error(`Cannot split "${blueprint.name}" at "${id}": nothing would remain above it.`);
+    }
+  }
+  const subtrees = decouplerIds.map((id) => ({ id, ids: subtreeIds(blueprint, id) }));
+  const outermost = subtrees.filter(({ id }) => !subtrees.some((other) => other.id !== id && other.ids.has(id)));
+  const leaving = new Set(outermost.flatMap(({ ids }) => [...ids]));
+  const remaining = new Set(blueprint.parts.filter((part) => !leaving.has(part.id)).map((part) => part.id));
   return {
-    upper: blueprintFromStack(blueprint.name, entries.slice(0, index)),
-    lower: blueprintFromStack(`${blueprint.name} debris`, entries.slice(index)),
+    kept: piece(blueprint, remaining, blueprint.name, null),
+    pieces: outermost.map(({ id, ids }) => ({ decouplerId: id, blueprint: piece(blueprint, ids, `${blueprint.name} debris`, id) })),
   };
+}
+
+/** Splits a blueprint at one decoupler: it and everything beyond it become `lower`; the rest stays as `upper`. */
+export function splitAtDecoupler(blueprint: Blueprint, decouplerId: string): { upper: Blueprint; lower: Blueprint } {
+  const { kept, pieces } = splitAtDecouplers(blueprint, [decouplerId]);
+  return { upper: kept, lower: pieces[0]!.blueprint };
 }

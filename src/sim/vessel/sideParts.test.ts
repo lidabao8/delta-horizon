@@ -9,7 +9,7 @@ import { starterRocket, testCatalog } from '../testing/catalog';
 import { lumenRocket, orbiter, sounder, spaceHopper } from '../testing/designs';
 import { capsuleOnly, singleStageRocket, testSim } from '../testing/sim';
 import { assemble } from './assemble';
-import { blueprintFromStack, stackIssues, stagingIssues } from './blueprint';
+import { blueprintFromStack, designIssues, stackIssues, stagingIssues } from './blueprint';
 import { autoStage, nextStageToFire, splitAtDecoupler, stageList, type StageAction } from './staging';
 import { spawnInFlight } from '../world/spawn';
 import { activeVessel, emptyWorld } from '../world/state';
@@ -228,7 +228,9 @@ describe('side attachment rules', () => {
 
   it('refuses a side part as the root, stage numbers on parts that do not stage, and heights on stacked parts', () => {
     const rootLeg: Blueprint = { formatVersion: 2, name: 'L', parts: [{ id: 'leg', partId: 'landing-leg', attachedTo: null }] };
-    expect(issues(rootLeg)).toMatch(/a side part cannot be the root/);
+    expect(designIssues(parseBlueprint(rootLeg, 'test'), catalog).join('\n')).toMatch(/a side part cannot be the root/);
+    // A dropped booster is rooted at its radial decoupler: fine as a flying piece.
+    expect(issues(rootLeg)).toBe('');
     const stagedTank = sided([]).parts.map((part) => (part.id === 'core' ? { ...part, stage: 1 } : part));
     expect(issues({ ...sided([]), parts: stagedTank })).toMatch(/"Propellant Tank" is not fired by the stage key/);
     const high = sided([]).parts.map((part) => (part.id === 'engine' ? { ...part, attachedTo: { instanceId: 'core', node: 'bottom' as const, alongM: 1 } } : part));

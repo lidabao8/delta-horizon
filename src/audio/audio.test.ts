@@ -81,7 +81,7 @@ describe('event sounds', () => {
     cuesForEvents(events, active, inFlightView).map((cue) => cue.id);
 
   it('plays each listed sound for its event on the vessel being flown', () => {
-    expect(ids([{ ...base, type: 'stageSeparated', debrisId: 'b', decouplerId: 'd' }])).toEqual(['stage']);
+    expect(ids([{ ...base, type: 'stageSeparated', debrisId: 'b', decouplerId: 'd', debrisIds: ['b'], decouplerIds: ['d'] }])).toEqual(['stage']);
     expect(ids([{ ...base, type: 'parachuteDeployed' }])).toEqual(['parachute']);
     expect(ids([{ ...base, type: 'parachuteDestroyed', airspeedMS: 400, safeSpeedMS: 350 }])).toEqual(['parachuteTorn', 'warning']);
     expect(
@@ -139,9 +139,9 @@ describe('event sounds', () => {
 
   it('plays each sound once per step, and the stage bang covers the next engine lighting', () => {
     const events: SimEvent[] = [
-      { ...base, type: 'stageSeparated', debrisId: 'b', decouplerId: 'd' },
-      { ...base, type: 'engineIgnited', engineId: 'e2' },
-      { ...base, type: 'stageSeparated', debrisId: 'c', decouplerId: 'd2' },
+      { ...base, type: 'stageSeparated', debrisId: 'b', decouplerId: 'd', debrisIds: ['b'], decouplerIds: ['d'] },
+      { ...base, type: 'engineIgnited', engineId: 'e2', engineIds: ['e2'] },
+      { ...base, type: 'stageSeparated', debrisId: 'c', decouplerId: 'd2', debrisIds: ['c'], decouplerIds: ['d2'] },
     ];
     expect(ids(events)).toEqual(['stage']);
   });

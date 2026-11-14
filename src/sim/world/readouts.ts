@@ -7,9 +7,9 @@ import type { SasMode, VelocityReference } from '../flight/sas';
 import { angleDelta } from '../math/angles';
 import { elementsFromState, timeToApoapsis, timeToPeriapsis } from '../orbit/elements';
 import { assemble } from '../vessel/assemble';
-import { thrustAt } from '../vessel/engine';
 import { contactShape, massProps } from '../vessel/massProps';
-import { armedParachuteWait, engineStatus } from './advanceVessel';
+import { armedParachuteWait, engineStatus, totalThrustN } from './advanceVessel';
+import { nextStageToFire, stageContents, type StageContents } from '../vessel/staging';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
 import { nodeInfo, type NodeInfo } from './maneuverInfo';
@@ -46,6 +46,8 @@ export interface FlightReadouts {
   readonly thrusting: boolean;
   readonly thrustN: number;
   readonly massKg: number;
+  /** What the next press of the stage key fires, or null when nothing is left to stage. */
+  readonly nextStage: StageContents | null;
   /** Propellant the current engine can draw on, and how much those tanks hold when full. */
   readonly stagePropellantKg: number;
   readonly stagePropellantCapacityKg: number;
@@ -87,6 +89,7 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
   const assembly = assemble(vessel.blueprint, sim.catalog);
   const props = massProps(assembly, vessel.propellant);
   const status = engineStatus(vessel, assembly);
+  const nextStage = vessel.isDebris ? null : nextStageToFire(vessel.blueprint, vessel.nextStage);
   const { r, v, angleRad } = vesselKinematics(vessel, timeS, sim);
 
   const radiusM = Math.hypot(r.x, r.y);
@@ -123,7 +126,8 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
       orbitalSpeedMS > MIN_MARKER_SPEED_MS ? angleDelta(verticalRad, Math.atan2(v.y, v.x)) : null,
     throttle: vessel.throttle,
     thrusting: status.burning,
-    thrustN: status.burning ? thrustAt(status.engine!.def.engine!, air.pressurePa, status.output) : 0,
+    thrustN: status.burning ? totalThrustN(status.burningEngines, air.pressurePa) : 0,
+    nextStage: nextStage === null ? null : stageContents(vessel.blueprint, sim.catalog, nextStage),
     massKg: props.massKg,
     stagePropellantKg: status.feedPropellantKg,
     stagePropellantCapacityKg: status.tanks.reduce((sum, tank) => sum + tank.propellantCapacityKg, 0),

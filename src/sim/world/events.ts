@@ -3,16 +3,33 @@
  * audio and the tutorial decide what to do about them.
  */
 export type SimEvent =
-  | { readonly type: 'engineIgnited'; readonly timeS: number; readonly vesselId: string; readonly engineId: string }
-  | { readonly type: 'engineBurnout'; readonly timeS: number; readonly vesselId: string; readonly engineId: string }
+  /** One or more engines lit by one press. `engineId` is the first of `engineIds` (the core's, if it lit). */
+  | {
+      readonly type: 'engineIgnited';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly engineId: string;
+      readonly engineIds: readonly string[];
+    }
+  /** One or more engines out of propellant at the same instant. `engineId` is the first of `engineIds`. */
+  | {
+      readonly type: 'engineBurnout';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly engineId: string;
+      readonly engineIds: readonly string[];
+    }
   | { readonly type: 'liftoff'; readonly timeS: number; readonly vesselId: string; readonly bodyId: string }
   | {
       readonly type: 'stageSeparated';
       readonly timeS: number;
       readonly vesselId: string;
-      /** The new vessel made from the dropped stage. */
+      /** The new vessel made from the dropped stage (the first, when one press dropped several). */
       readonly debrisId: string;
       readonly decouplerId: string;
+      /** Every piece dropped by the press, and the decouplers that dropped them. */
+      readonly debrisIds: readonly string[];
+      readonly decouplerIds: readonly string[];
     }
   | { readonly type: 'parachuteArmed'; readonly timeS: number; readonly vesselId: string }
   | { readonly type: 'parachuteDeployed'; readonly timeS: number; readonly vesselId: string }

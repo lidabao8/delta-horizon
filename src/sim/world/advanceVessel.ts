@@ -104,11 +104,12 @@ function flightEngines(burning: EngineStatus['burningEngines'], comAcrossM: numb
 /** Propellant in each pool of a plan (kg). */
 const poolAmounts = (plan: FeedPlan): number[] => plan.pools.map((pool) => pool.amountKg);
 
-/** Burnout events for engines that were burning and now have nothing to draw on. */
+/** One burnout event for the engines that were burning and now have nothing to draw on, if any. */
 function burnouts(vessel: VesselState, before: EngineStatus['burningEngines'], after: EngineStatus['burningEngines'], timeS: number): SimEvent[] {
-  return before
+  const out = before
     .filter(({ engine }) => !after.some((still) => still.engine.part === engine.part))
-    .map(({ engine }) => ({ type: 'engineBurnout', timeS, vesselId: vessel.id, engineId: engine.part.instanceId }) as const);
+    .map(({ engine }) => engine.part.instanceId);
+  return out.length === 0 ? [] : [{ type: 'engineBurnout', timeS, vesselId: vessel.id, engineId: out[0]!, engineIds: out }];
 }
 
 /** Reaction-wheel torque a vessel has available (N·m). Debris has none. */

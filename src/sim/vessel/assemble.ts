@@ -131,6 +131,12 @@ function build(blueprint: Blueprint, catalog: Catalog): Assembly {
   /** Places the side parts of every part in `column`, and the side columns they hold, depth first. */
   const placeSides = (column: readonly StackPart[]): void => {
     for (const parent of column) {
+      // A radial decoupler at the root (a dropped booster) holds its side column directly.
+      if (parent.def.radialDecoupler) {
+        const held = sideChildren(blueprint, parent.instanceId)[0];
+        if (held) placeSideColumn(parent, sideSign(held.attachedTo!.node));
+        continue;
+      }
       // Geometry decides the order (height, then left before right), so mirrored designs
       // place their twins in the same order on both sides whatever order the blueprint lists them.
       const children = sideChildren(blueprint, parent.instanceId)

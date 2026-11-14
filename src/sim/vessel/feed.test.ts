@@ -135,7 +135,9 @@ describe('burning several engines', () => {
     expect(coreFull - vessel.propellant['core']!).toBeGreaterThan(0);
     expect(coreFull - vessel.propellant['core']!).toBeLessThan(stepFlowKg);
     // The two booster engines go out together; the core engine carries on, on its own tank.
-    expect(events.filter((event) => event.type === 'engineBurnout').map((event) => (event as { engineId: string }).engineId).sort()).toEqual(['be-l', 'be-r']);
+    const outs = events.filter((event) => event.type === 'engineBurnout');
+    expect(outs).toHaveLength(1);
+    expect([...(outs[0] as { engineIds: readonly string[] }).engineIds].sort()).toEqual(['be-l', 'be-r']);
   });
 
   it('without crossfeed, each engine empties only its own tank', () => {
@@ -161,7 +163,8 @@ describe('burning several engines', () => {
     expect(next.propellant['bt-l']).toBe(0);
     expect(next.propellant['bt-r']).toBe(0);
     expect((vessel.propellant['core']! - next.propellant['core']!) / (flow / 60)).toBeCloseTo(1, 9);
-    expect(events.filter((event) => event.type === 'engineBurnout')).toHaveLength(2);
+    // Both booster engines go out at the same instant: one event names them both.
+    expect(events.filter((event) => event.type === 'engineBurnout')).toHaveLength(1);
     expect((events.find((event) => event.type === 'engineBurnout') as { timeS: number }).timeS - world.timeS).toBeCloseTo(1 / 180, 9);
   });
 

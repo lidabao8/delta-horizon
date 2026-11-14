@@ -1,4 +1,5 @@
 import type { FlightReadouts } from '../../sim/world/readouts';
+import type { StageContents } from '../../sim/vessel/staging';
 import { TextCell, el } from '../dom';
 import { guideTarget } from '../guide';
 import {
@@ -20,6 +21,19 @@ export interface HudState {
   readonly gameTimeS: number;
   readonly dayLengthS: number;
   readonly warpLabel: string;
+}
+
+/** What the next press of the stage key does, in words: "Drop 2 boosters", "Drop stage, light engine". */
+export function nextStageText(contents: StageContents | null): string {
+  if (!contents) return 'Nothing left';
+  const plural = (count: number, one: string, many: string) => (count === 1 ? one : `${count} ${many}`);
+  const actions: string[] = [];
+  if (contents.radialDecouplers > 0) actions.push(`drop ${plural(contents.radialDecouplers, 'booster', 'boosters')}`);
+  if (contents.decouplers > 0) actions.push(`drop ${plural(contents.decouplers, 'stage', 'stages')}`);
+  if (contents.engines > 0) actions.push(`light ${plural(contents.engines, 'engine', 'engines')}`);
+  if (contents.parachutes > 0) actions.push('arm parachute');
+  const text = actions.join(', ') || 'nothing';
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** An apoapsis or periapsis: its altitude and how long until the vessel is there. */
@@ -107,6 +121,7 @@ export class FlightHud {
   private readonly propellant = gauge('Propellant');
   private readonly sas = readout('SAS');
   private readonly parachute = readout('Parachute');
+  private readonly nextStage = readout('Next stage');
   private readonly nodePanel = el('div', 'hud-panel hud-node');
   private readonly nodeDeltaV = readout('Node Δv');
   private readonly nodeTime = readout('Node in');
@@ -150,7 +165,7 @@ export class FlightHud {
     this.reference = new TextCell(reference);
 
     const right = el('div', 'hud-panel hud-column');
-    right.append(this.throttle.row, this.propellant.row, this.sas.row, this.parachute.row, this.warp.row);
+    right.append(this.throttle.row, this.propellant.row, this.nextStage.row, this.sas.row, this.parachute.row, this.warp.row);
     guideTarget(this.parachute.row, 'parachute');
 
     const cluster = el('div', 'hud-cluster');
@@ -178,7 +193,7 @@ export class FlightHud {
     if (!readouts) {
       this.missionTime.set('No vessel');
       this.body.set('');
-      for (const cell of [this.altitude, this.vertical, this.horizontal, this.mass, this.sas, this.apoapsis, this.periapsis]) {
+      for (const cell of [this.altitude, this.vertical, this.horizontal, this.mass, this.sas, this.nextStage, this.apoapsis, this.periapsis]) {
         cell.value.set('—');
       }
       this.reference.set('');
@@ -198,6 +213,7 @@ export class FlightHud {
     this.periapsis.value.set(apsisText(readouts.periapsisAltitudeM, readouts.timeToPeriapsisS));
 
     this.sas.value.set(SAS_LABELS[readouts.sasMode]);
+    this.nextStage.value.set(nextStageText(readouts.nextStage));
     this.parachute.row.hidden = !readouts.hasParachute;
     this.parachute.value.set(parachuteText(readouts));
     this.attitude.update(

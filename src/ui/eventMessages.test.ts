@@ -33,10 +33,10 @@ describe('eventMessage', () => {
 
   it('announces the active vessel’s milestones', () => {
     expect(message({ type: 'liftoff', timeS: 0, vesselId: 'v', bodyId: 'cradle' })).toEqual({ text: 'Lift-off', tone: 'info' });
-    expect(message({ type: 'stageSeparated', timeS: 0, vesselId: 'v', debrisId: 'd', decouplerId: 'x' })?.text).toBe(
+    expect(message({ type: 'stageSeparated', timeS: 0, vesselId: 'v', debrisId: 'd', decouplerId: 'x', debrisIds: ['d'], decouplerIds: ['x'] })?.text).toBe(
       'Stage separated',
     );
-    expect(message({ type: 'engineBurnout', timeS: 0, vesselId: 'v', engineId: 'e' })?.text).toBe('Engine out of propellant');
+    expect(message({ type: 'engineBurnout', timeS: 0, vesselId: 'v', engineId: 'e', engineIds: ['e'] })?.text).toBe('Engine out of propellant');
     expect(message({ type: 'parachuteDeployed', timeS: 0, vesselId: 'v' })).toEqual({ text: 'Parachute deployed', tone: 'good' });
     expect(
       message({ type: 'landed', timeS: 0, vesselId: 'v', bodyId: 'lumen', descentSpeedMS: 2.34, horizontalSpeedMS: 0 }),
@@ -59,7 +59,7 @@ describe('eventMessage', () => {
   });
 
   it('stays quiet about ignition, removed debris, and what debris does', () => {
-    expect(message({ type: 'engineIgnited', timeS: 0, vesselId: 'v', engineId: 'e' })).toBeNull();
+    expect(message({ type: 'engineIgnited', timeS: 0, vesselId: 'v', engineId: 'e', engineIds: ['e'] })).toBeNull();
     expect(message({ type: 'debrisRemoved', timeS: 0, vesselId: 'd' }, false)).toBeNull();
     expect(message({ type: 'landed', timeS: 0, vesselId: 'd', bodyId: 'cradle', descentSpeedMS: 1, horizontalSpeedMS: 0 }, false)).toBeNull();
     expect(message({ type: 'liftoff', timeS: 0, vesselId: 'd', bodyId: 'cradle' }, false)).toBeNull();

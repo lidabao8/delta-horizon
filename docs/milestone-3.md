@@ -19,7 +19,7 @@
 - [x] 1. Blueprint format 2, save format 6, new part definitions (**Save format**). Stage numbers are optional in designs and every spawn auto-stages (see Data and save formats); the overlap check moved to step 2.
 - [x] 2. Assembly in two dimensions: positions, mass properties, drag (**Physics core**). `Assembly.parts` became `core` and `allParts`; the dev menu's "Side parts" scenario shows a one-sided booster drawn on the correct side.
 - [x] 3. Several engines, feed pools, crossfeed and drain order (**Physics core**). `autoStage`'s side-stack rule (boosters light with the first press, rings drop next) was brought forward from step 4, because the drain order depends on it. Three more golden flights (static fire, node burn, three-tank stage) were recorded first.
-- [ ] 4. Stored staging and separation of side stacks (**Physics core**)
+- [x] 4. Stored staging and separation of side stacks (**Physics core**). All decouplers of a stage separate at the same instant; one event per press (with lists of engines, pieces and decouplers). A golden of separations on the pad was recorded first.
 - [ ] 5. Ground contact and landing legs (**Physics core**)
 - [ ] 6. Engineer's readouts: piecewise Δv, TWR by body, CoM and CoT, warnings
 - [ ] 7. Builder: side attachment, mirror symmetry, staging editor, markers

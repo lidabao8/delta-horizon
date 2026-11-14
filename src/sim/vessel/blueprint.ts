@@ -78,11 +78,10 @@ export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
       issues.push(`${where}.stage: "${def.name}" is not fired by the stage key, so it has no stage`);
     }
 
+    // A side part may be the root of a dropped piece (a booster falls away with its radial decoupler);
+    // designs must not start with one (see designIssues).
     const link = part.attachedTo;
-    if (!link) {
-      if (def.sideMount) issues.push(`${where}.attachedTo: a side part cannot be the root of a design`);
-      return;
-    }
+    if (!link) return;
     const parent = byId.get(link.instanceId);
     const parentDef = parent ? catalog.parts[parent.partId] : undefined;
     if (!parent || !parentDef) return;
@@ -108,7 +107,7 @@ export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
       // A main part on a side node hangs from a radial decoupler's outer face, facing the way the decoupler does.
       if (!parentDef.radialDecoupler) {
         issues.push(`${where}.attachedTo: only a radial decoupler holds a part on its side`);
-      } else if (parent.attachedTo?.node !== link.node) {
+      } else if (parent.attachedTo !== null && parent.attachedTo.node !== link.node) {
         issues.push(`${where}.attachedTo: "${parent.id}" faces ${parent.attachedTo?.node ?? 'nowhere'}, so its outer node is ${parent.attachedTo?.node ?? 'none'}`);
       }
       return;
@@ -145,6 +144,8 @@ export function stagingIssues(blueprint: Blueprint, catalog: Catalog): string[] 
 /** The extra rules for something the player can launch: no parts overlapping, and exactly one capsule. */
 export function designIssues(blueprint: Blueprint, catalog: Catalog): string[] {
   const issues = stackIssues(blueprint, catalog);
+  const root = blueprint.parts.find((part) => part.attachedTo === null);
+  if (root && catalog.parts[root.partId]?.sideMount) issues.push(`parts (${root.id}).attachedTo: a side part cannot be the root of a design`);
   // Overlaps need the parts placed, which needs a sound blueprint.
   if (issues.length === 0) issues.push(...overlapIssues(assemble(blueprint, catalog)));
   const capsules = blueprint.parts.filter((part) => catalog.parts[part.partId]?.command).length;
