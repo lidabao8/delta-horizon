@@ -102,6 +102,12 @@ describe('one-time hints', () => {
     expect(dueHints(context({ events: [{ ...soiIntoLumen, vesselId: 'debris' }] }), [], true)).not.toContain('encounter');
   });
 
+  it('do not tell a career without the research to place maneuver nodes', () => {
+    const key = (action: Parameters<typeof describeAction>[1]) => describeAction(DEFAULT_BINDINGS, action);
+    expect(hintText('mapOpened', key, () => 'Cradle', context({ maneuverNodes: false })).body).toMatch(/Orbital navigation/);
+    expect(hintText('mapOpened', key, () => 'Cradle', context()).body).toMatch(/place a maneuver node/);
+  });
+
   it('name the keys the player has bound', () => {
     const key = (action: Parameters<typeof describeAction>[1]) => describeAction(DEFAULT_BINDINGS, action);
     for (const id of HINT_IDS) {

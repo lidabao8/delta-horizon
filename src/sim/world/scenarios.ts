@@ -6,6 +6,8 @@ import { splitAtDecoupler, stageList } from '../vessel/staging';
 import type { SimContext } from './context';
 import { spawnInFlight, spawnOnPad } from './spawn';
 import { emptyWorld, type WorldState } from './state';
+import { newCareer } from '../career/state';
+import { blueprintFromStack } from '../vessel/blueprint';
 
 /**
  * A ready-made world for tests and for the dev-only scenario menu. Each one
@@ -98,6 +100,20 @@ export const SCENARIOS: readonly Scenario[] = [
         sim,
         true,
       ).world;
+    },
+  },
+  {
+    id: 'career-pad',
+    name: 'Career: first hop',
+    description: 'A new career with the biggest rocket the first launchpad takes, on the pad.',
+    build: (sim) => {
+      const sounder = blueprintFromStack('Sounder', [
+        { id: 'chute', partId: 'parachute' },
+        { id: 'capsule', partId: 'capsule' },
+        { id: 'tank', partId: 'tank', params: { diameterM: 1, lengthM: 1.25 } },
+        { id: 'engine', partId: 'engine-a' },
+      ]);
+      return spawnOnPad({ ...emptyWorld(), career: newCareer(sim.catalog) }, sounder, sim.bodies.rootId, sim).world;
     },
   },
   {

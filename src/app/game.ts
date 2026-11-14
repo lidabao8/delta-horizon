@@ -782,6 +782,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       encounterBodyId: mapOpen ? scene.plannedEncounter() : null,
       events,
       activeVesselId: scene.state.activeVesselId,
+      maneuverNodes: allowed(scene.state.career, sim.catalog).maneuverNodes,
     };
     const next = dueHints(context, settings.hintsSeen, settings.hints)[0];
     if (!next) return;

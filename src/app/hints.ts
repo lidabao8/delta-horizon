@@ -28,6 +28,8 @@ export interface HintContext {
   /** Sim events since the last check. */
   readonly events: readonly SimEvent[];
   readonly activeVesselId: string | null;
+  /** Whether maneuver nodes can be placed (in a career, once researched). Defaults to true. */
+  readonly maneuverNodes?: boolean;
 }
 
 function isDue(id: HintId, context: HintContext): boolean {
@@ -98,7 +100,9 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
         title: 'The map',
         body:
           'The solid line is your path; Ap and Pe mark its highest and lowest points. ' +
-          'Click on your path to place a maneuver node, then drag its handles to plan a burn: prograde and retrograde change the far side of the orbit, radial tilts it. ' +
+          (context.maneuverNodes === false
+            ? 'Planning burns on the map comes with the Orbital navigation research. '
+            : 'Click on your path to place a maneuver node, then drag its handles to plan a burn: prograde and retrograde change the far side of the orbit, radial tilts it. ') +
           `Scroll to zoom and drag to look around. ${key('toggleMap')} goes back to the flight view.`,
       };
     case 'firstNode':
