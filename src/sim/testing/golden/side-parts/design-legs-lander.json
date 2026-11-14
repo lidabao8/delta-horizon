@@ -1,0 +1,238 @@
+{
+ "parts": [
+  {
+   "id": "capsule",
+   "diameterM": 1.25,
+   "heightM": 1.2,
+   "bottomM": 3.5,
+   "centreM": 4.1,
+   "acrossM": 0,
+   "dryMassKg": 800,
+   "propellantCapacityKg": 0
+  },
+  {
+   "id": "tank",
+   "diameterM": 1.25,
+   "heightM": 2,
+   "bottomM": 1.5,
+   "centreM": 2.5,
+   "acrossM": 0,
+   "dryMassKg": 245.43692606170262,
+   "propellantCapacityKg": 2454.369260617026
+  },
+  {
+   "id": "engine",
+   "diameterM": 1.25,
+   "heightM": 1.5,
+   "bottomM": 0,
+   "centreM": 0.75,
+   "acrossM": 0,
+   "dryMassKg": 700,
+   "propellantCapacityKg": 0
+  },
+  {
+   "id": "leg-l",
+   "diameterM": 0.4,
+   "heightM": 2,
+   "bottomM": 0.5,
+   "centreM": 1.5,
+   "acrossM": 0.825,
+   "dryMassKg": 90,
+   "propellantCapacityKg": 0
+  },
+  {
+   "id": "leg-r",
+   "diameterM": 0.4,
+   "heightM": 2,
+   "bottomM": 0.5,
+   "centreM": 1.5,
+   "acrossM": -0.825,
+   "dryMassKg": 90,
+   "propellantCapacityKg": 0
+  }
+ ],
+ "heightM": 4.7,
+ "lowestM": 0,
+ "massFull": {
+  "massKg": 4379.806186678728,
+  "propellantKg": 2454.369260617026,
+  "comM": 2.4714599243272017,
+  "comAcrossM": 0,
+  "inertiaKgM2": 6089.817709018321
+ },
+ "massEmpty": {
+  "massKg": 1925.4369260617027,
+  "propellantKg": 0,
+  "comM": 2.4350796703293334,
+  "comAcrossM": 0,
+  "inertiaKgM2": 5027.462592289114
+ },
+ "drag": {
+  "noseFirstM2": 0.30679615757712825,
+  "tailFirstM2": 1.227184630308513,
+  "sideAreaM2": 7.475,
+  "legsNoseFirstM2": 0.15079644737231007,
+  "legsTailFirstM2": 0.2010619298297468
+ },
+ "contactStowed": [
+  {
+   "alongMinM": -2.4714599243272017,
+   "alongMaxM": 2.2285400756727984,
+   "acrossMinM": -0.625,
+   "acrossMaxM": 0.625,
+   "bottomPartId": "engine"
+  },
+  {
+   "alongMinM": -1.9714599243272017,
+   "alongMaxM": 0.02854007567279826,
+   "acrossMinM": 0.625,
+   "acrossMaxM": 1.025,
+   "bottomPartId": "leg-l"
+  },
+  {
+   "alongMinM": -1.9714599243272017,
+   "alongMaxM": 0.02854007567279826,
+   "acrossMinM": -1.025,
+   "acrossMaxM": -0.625,
+   "bottomPartId": "leg-r"
+  }
+ ],
+ "contactOut": [
+  {
+   "alongMinM": -2.4714599243272017,
+   "alongMaxM": 2.2285400756727984,
+   "acrossMinM": -0.625,
+   "acrossMaxM": 0.625,
+   "bottomPartId": "engine"
+  },
+  {
+   "alongMinM": -3.571459924327202,
+   "alongMaxM": 0.02854007567279826,
+   "acrossMinM": 0.625,
+   "acrossMaxM": 1.825,
+   "bottomPartId": "leg-l"
+  },
+  {
+   "alongMinM": -3.571459924327202,
+   "alongMaxM": 0.02854007567279826,
+   "acrossMinM": -1.825,
+   "acrossMaxM": -0.625,
+   "bottomPartId": "leg-r"
+  }
+ ],
+ "standingStowedM": 2.4714599243272017,
+ "standingOutM": 3.571459924327202,
+ "stages": [
+  {
+   "id": "capsule",
+   "stage": null
+  },
+  {
+   "id": "tank",
+   "stage": null
+  },
+  {
+   "id": "engine",
+   "stage": 0
+  },
+  {
+   "id": "leg-l",
+   "stage": null
+  },
+  {
+   "id": "leg-r",
+   "stage": null
+  }
+ ],
+ "stageContents": [
+  {
+   "stage": 0,
+   "engines": 1,
+   "decouplers": 0,
+   "radialDecouplers": 0,
+   "parachutes": 0
+  }
+ ],
+ "statsCradle": {
+  "stages": [
+   {
+    "stageNumber": 1,
+    "stage": 0,
+    "engineId": "engine",
+    "engineIds": [
+     "engine"
+    ],
+    "thrustLimit": 0.1,
+    "startMassKg": 4379.806186678728,
+    "endMassKg": 1925.4369260617023,
+    "propellantKg": 2454.369260617026,
+    "burnTimeS": 192.55312247703966,
+    "vacuum": {
+     "ispS": 320,
+     "thrustN": 40000.00000000001,
+     "deltaVMS": 2579.0753835875676,
+     "twrAtIgnition": 0.9312888922614124,
+     "twrAtBurnout": 2.118410006945615
+    },
+    "seaLevel": {
+     "ispS": 280,
+     "thrustN": 35000.00000000001,
+     "deltaVMS": 2256.690960639122,
+     "twrAtIgnition": 0.814877780728736,
+     "twrAtBurnout": 1.8536087560774133
+    },
+    "thrustAcrossM": 0,
+    "offCentre": {
+     "torqueNm": 0,
+     "offsetM": 0,
+     "controlTorqueNm": 5000,
+     "warning": false
+    }
+   }
+  ],
+  "totalMassKg": 4379.806186678728,
+  "totalVacuumDeltaVMS": 2579.0753835875676,
+  "totalSeaLevelDeltaVMS": 2256.690960639122
+ },
+ "statsLumen": {
+  "stages": [
+   {
+    "stageNumber": 1,
+    "stage": 0,
+    "engineId": "engine",
+    "engineIds": [
+     "engine"
+    ],
+    "thrustLimit": 0.1,
+    "startMassKg": 4379.806186678728,
+    "endMassKg": 1925.4369260617023,
+    "propellantKg": 2454.369260617026,
+    "burnTimeS": 192.55312247703966,
+    "vacuum": {
+     "ispS": 320,
+     "thrustN": 40000.00000000001,
+     "deltaVMS": 2579.0753835875676,
+     "twrAtIgnition": 5.708015134559612,
+     "twrAtBurnout": 12.984065934133257
+    },
+    "seaLevel": {
+     "ispS": 320,
+     "thrustN": 40000.00000000001,
+     "deltaVMS": 2579.0753835875676,
+     "twrAtIgnition": 5.708015134559612,
+     "twrAtBurnout": 12.984065934133257
+    },
+    "thrustAcrossM": 0,
+    "offCentre": {
+     "torqueNm": 0,
+     "offsetM": 0,
+     "controlTorqueNm": 5000,
+     "warning": false
+    }
+   }
+  ],
+  "totalMassKg": 4379.806186678728,
+  "totalVacuumDeltaVMS": 2579.0753835875676,
+  "totalSeaLevelDeltaVMS": 2579.0753835875676
+ }
+}

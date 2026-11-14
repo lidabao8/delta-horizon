@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { surfaceStateAt } from '../bodies/rotation';
 import { getBody } from '../bodies/system';
 import type { Blueprint } from '../data/blueprintSchema';
-import { parseBlueprint } from '../data/blueprintSchema';
 import { lowestCorner } from '../flight/contact';
 import { deserializeSave, serializeSave } from '../save/game';
 import { testCatalog } from '../testing/catalog';
 import { worldSnapshot } from '../testing/golden';
+import { LEGS_OUT, LEGS_STOWED, legLander, overLumen } from '../testing/landers';
 import { testSim } from '../testing/sim';
 import { assemble } from '../vessel/assemble';
 import { contactShape, legTipAngleRad, massProps, standingHeightM } from '../vessel/massProps';
@@ -14,8 +13,7 @@ import { vesselDragAreas } from './advanceVessel';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
 import { flightReadouts } from './readouts';
-import { spawnInFlight } from './spawn';
-import { activeVessel, emptyWorld, type LegsState, type WorldState } from './state';
+import { activeVessel, type LegsState, type WorldState } from './state';
 import { stepWorld } from './step';
 import { tickWorld, warpLevels } from './warp';
 
@@ -26,55 +24,10 @@ const sim = testSim();
 const lumen = getBody(sim.bodies, 'lumen');
 const tuning = sim.catalog.tuning;
 
-/** A lander: capsule, 1.25 m × 2 m tank and Engine A at 10%, with a leg on each side of the tank's foot. */
-function lander(withLegs = true): Blueprint {
-  const legs = withLegs
-    ? [
-        { id: 'leg-l', partId: 'landing-leg', mirror: 'leg-r', attachedTo: { instanceId: 'tank', node: 'left', alongM: 2 } },
-        { id: 'leg-r', partId: 'landing-leg', mirror: 'leg-l', attachedTo: { instanceId: 'tank', node: 'right', alongM: 2 } },
-      ]
-    : [];
-  return parseBlueprint(
-    {
-      formatVersion: 2,
-      name: withLegs ? 'Legged lander' : 'Lander',
-      parts: [
-        { id: 'capsule', partId: 'capsule', attachedTo: null },
-        { id: 'tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 2 }, attachedTo: { instanceId: 'capsule', node: 'bottom' } },
-        { id: 'engine', partId: 'engine-a', params: { thrustLimit: 0.1 }, attachedTo: { instanceId: 'tank', node: 'bottom' } },
-        ...legs,
-      ],
-    },
-    'lander',
-  );
-}
+const lander = legLander;
 
-/**
- * The lander over Lumen with its lowest point `gapM` above the ground, coming
- * down at `descentMS`, nose `tiltRad` off vertical, legs as given, SAS off.
- */
-function overLumen(blueprint: Blueprint, legs: LegsState, { gapM = 0.05, descentMS = 5, tiltRad = 0 } = {}): WorldState {
-  const assembly = assemble(blueprint, catalog);
-  const props = massProps(assembly, Object.fromEntries(assembly.allParts.filter((p) => p.propellantCapacityKg > 0).map((p) => [p.instanceId, p.propellantCapacityKg])));
-  const longitudeRad = 0.3;
-  // Tilted, a corner sits lower than the base: start a little higher so the gap is to that corner.
-  const standM = standingHeightM(assembly, props, legs.deployed) + gapM + 2 * Math.sin(Math.abs(tiltRad));
-  const state = surfaceStateAt(lumen, longitudeRad, 0, standM);
-  const radiusM = Math.hypot(state.r.x, state.r.y);
-  const up = { x: state.r.x / radiusM, y: state.r.y / radiusM };
-  const world = spawnInFlight(
-    emptyWorld(),
-    blueprint,
-    'lumen',
-    { r: state.r, v: { x: state.v.x - descentMS * up.x, y: state.v.y - descentMS * up.y } },
-    Math.atan2(state.r.y, state.r.x) + tiltRad,
-    sim,
-  ).world;
-  return { ...world, vessels: [{ ...activeVessel(world)!, legs, sasMode: 'off' }] };
-}
-
-const OUT: LegsState = { deployed: true, changedAtS: null };
-const STOWED: LegsState = { deployed: false, changedAtS: null };
+const OUT: LegsState = LEGS_OUT;
+const STOWED: LegsState = LEGS_STOWED;
 
 /** Steps until the vessel lands or is lost, returning every event. */
 function untilDown(world: WorldState, commandsAt: (step: number) => Parameters<typeof stepWorld>[1] = () => []): { world: WorldState; events: SimEvent[] } {

@@ -62,6 +62,27 @@ export function worldSnapshot(world: WorldState) {
   };
 }
 
+/**
+ * A fuller snapshot for vessels with side parts (Milestone 3b): every part,
+ * the stage counter and the legs as well. The stack-only records keep the
+ * shorter `vesselSnapshot`, so they are never rewritten.
+ */
+export function fullVesselSnapshot(vessel: VesselState) {
+  return {
+    ...vesselSnapshot(vessel),
+    allParts: vessel.blueprint.parts.map((part) => part.id),
+    nextStage: vessel.nextStage,
+    legs: vessel.legs,
+  };
+}
+
+export function fullWorldSnapshot(world: WorldState) {
+  return { ...worldSnapshot(world), vessels: world.vessels.map(fullVesselSnapshot) };
+}
+
+/** Events with everything they carry, for the Milestone 3b records. */
+const fullEventSnapshot = (event: SimEvent) => ({ ...event });
+
 const eventSnapshot = (event: SimEvent) => ({
   type: event.type,
   timeS: event.timeS,
@@ -77,16 +98,18 @@ export interface Recording {
   readonly final: WorldState;
 }
 
-/** Runs `script` for `ticks` loop ticks, taking a snapshot every `every` ticks and at the end. */
-export function record(world: WorldState, sim: SimContext, script: Script, ticks: number, every: number): Recording {
-  const checkpoints: unknown[] = [worldSnapshot(world)];
+/** Runs `script` for `ticks` loop ticks, taking a snapshot every `every` ticks and at the end. `full` uses the fuller snapshots. */
+export function record(world: WorldState, sim: SimContext, script: Script, ticks: number, every: number, full = false): Recording {
+  const snapshot = full ? fullWorldSnapshot : worldSnapshot;
+  const eventsOf = full ? fullEventSnapshot : eventSnapshot;
+  const checkpoints: unknown[] = [snapshot(world)];
   const events: unknown[] = [];
   let current = world;
   for (let tick = 0; tick < ticks; tick += 1) {
     const result = tickWorld(current, script(tick, current), sim);
     current = result.world;
-    events.push(...result.events.map(eventSnapshot));
-    if ((tick + 1) % every === 0 || tick === ticks - 1) checkpoints.push(worldSnapshot(current));
+    events.push(...result.events.map(eventsOf));
+    if ((tick + 1) % every === 0 || tick === ticks - 1) checkpoints.push(snapshot(current));
   }
   return { checkpoints, events, final: current };
 }

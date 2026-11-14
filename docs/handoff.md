@@ -13,6 +13,17 @@ Updated 2026-11-14, after a planning session that followed the pause of Mileston
 - **Hand checks to do before particular milestones** (`docs/roadmap.md` part 8): the frame rate (check 2) before Visual effects; the mission, boosters and legs by hand (checks 1, 11, 12) before docking is tuned; a career by hand (check 8) before science rewards change; everything before heat.
 - **Document issues found** are listed in `docs/roadmap.md` part 9. One was fixed here (the save format version under "Conventions" said 5). `docs/design-status.md` §13 still says "now version 5" and was left alone. `DESIGN.md` now also differs from the new decisions (it has no rule about sprites, and its §7 and §10 describe Hardcore as its own mode); `CLAUDE.md` wins, and `DESIGN.md` is changed only with the user's approval.
 
+### What the code contradicted (found while building Milestone 3b)
+
+The planning documents were written without reading the code. Where the code says otherwise, it is written here (a code review was never done; this is the nearest thing to one):
+
+- **Career costs for the new parts were already built.** `data/parts.json` has `costFunds` for the radial decoupler (₣400), landing leg (₣700) and nose cone (₣200). Only their tech nodes were missing, which is why they were locked in a career.
+- **The legs indicator was half built.** The readouts already compute the legs' state, and `legs.warnBelowM` (2,000 m) is already in `data/tuning.json`; only the HUD did not show either. The legs events already had their messages and sounds.
+- **The engine sound already followed total thrust** of every burning engine.
+- **Side columns were already drawn in flight**, on the correct side; only the legs (a plain rectangle) and the plumes (one, the core engine's) were simple. A vessel whose core engine was not burning showed no plume at all, even with boosters burning.
+- **The HUD's stage propellant** read the tanks the core engine reaches, not the stage's pools.
+- **The stack-only golden snapshots** recorded only the core column's parts, and neither the stage counter nor the legs. The new records use a fuller snapshot; the old ones are unchanged.
+
 ## State
 
 - **Milestone 1 (first flight to Lumen, full game shell):** built. Step 18 stays unticked until the user has flown the mission by hand and checked the frame rate on the reference machine.

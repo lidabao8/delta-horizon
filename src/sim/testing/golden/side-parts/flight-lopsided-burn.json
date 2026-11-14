@@ -1,0 +1,241 @@
+{
+ "checkpoints": [
+  {
+   "timeS": 0,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lopsided",
+     "parts": [
+      "capsule",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 4908.738521234052,
+      "booster": 2356.194490192345
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5707963267948966,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "core",
+      "engine",
+      "rd",
+      "booster",
+      "booster-engine",
+      "cone",
+      "leg"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 1.9999999999999978,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lopsided",
+     "parts": [
+      "capsule",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 4653.809467989566,
+      "booster": 2101.2654369478582
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 409.97508489624846,
+       "y": 640032.9972869748
+      },
+      "v": {
+       "x": 204.99963685436228,
+       "y": 1.9768715585604277
+      }
+     },
+     "angleRad": -10.584148781933488,
+     "angularRateRadS": -12.323894771989142,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "core",
+      "engine",
+      "rd",
+      "booster",
+      "booster-engine",
+      "cone",
+      "leg"
+     ],
+     "nextStage": 1,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 3.9999999999999907,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lopsided",
+     "parts": [
+      "capsule",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 4398.880414745079,
+      "booster": 1846.3363837033717
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 829.4361880106235,
+       "y": 640022.6742111244
+      },
+      "v": {
+       "x": 206.67401664208106,
+       "y": -15.739957275373166
+      }
+     },
+     "angleRad": -48.443342971092605,
+     "angularRateRadS": -25.725760607723604,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "core",
+      "engine",
+      "rd",
+      "booster",
+      "booster-engine",
+      "cone",
+      "leg"
+     ],
+     "nextStage": 1,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 5.999999999999984,
+   "activeVesselId": null,
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": []
+  },
+  {
+   "timeS": 7.999999999999977,
+   "activeVesselId": null,
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": []
+  }
+ ],
+ "events": [
+  {
+   "type": "engineIgnited",
+   "timeS": 0,
+   "vesselId": "vessel-1",
+   "engineId": "engine",
+   "engineIds": [
+    "engine",
+    "booster-engine"
+   ]
+  },
+  {
+   "type": "liftoff",
+   "timeS": 0,
+   "vesselId": "vessel-1",
+   "bodyId": "cradle"
+  },
+  {
+   "type": "destroyed",
+   "timeS": 5.049999999999987,
+   "vesselId": "vessel-1",
+   "vesselName": "Lopsided",
+   "isDebris": false,
+   "bodyId": "cradle",
+   "longitudeRad": 1.5706259635442992,
+   "cause": "tilt",
+   "descentSpeedMS": 26.15271324803147,
+   "horizontalSpeedMS": 21.215456494408407,
+   "tiltRad": 0.742737815797625
+  }
+ ]
+}

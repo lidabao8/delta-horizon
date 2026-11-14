@@ -17,7 +17,7 @@ Why this comes first, and why as its own milestone, is in `docs/roadmap.md` part
 
 ## Status
 
-- [ ] 0. Look first, then record: golden records of a boosted flight and a legs landing
+- [x] 0. Look first, then record: golden records of a boosted flight and a legs landing. What already exists is listed under step 0; six flight records and five design records added in `src/sim/world/goldenSideParts.test.ts`.
 - [ ] 1. Career: costs, two tech nodes, balance checks (Milestone 3 step 9)
 - [ ] 2. Scripted flights: boosted, crossfed and on legs (Milestone 3 step 10, first half)
 - [ ] 3. Flight drawing of side parts, legs and plumes (Milestone 3 step 8, first half)
@@ -70,6 +70,17 @@ The documents disagree a little about what already exists, so begin by finding o
 **Tests:** the new golden tests, passing on today's code.
 **Physics core:** no. **Save format:** no. Tests and test support only.
 **Done when:** the new records pass on today's code, fail when a physics constant is nudged (check once by hand, then revert), and no existing record or fixture has changed.
+
+**What step 0 found (2026-11-14).** Read from the code, not the documents:
+
+- **Already built, though `docs/handoff.md` lists it as missing:** the three new parts already have costs in `data/parts.json` (radial decoupler ₣400, landing leg ₣700, nose cone ₣200), so step 1 only adds the tech nodes and the checks. The readouts already compute the legs' state (`FlightReadouts.legs`: out, moving, stowed, or null without legs); only the HUD does not show it. `legs.warnBelowM` (2,000 m) is already in `data/tuning.json`. The events `legsMoving` and `legsRefused` already have a message and a sound (both event switches handle them). The engine rumble already follows the total thrust of every burning engine (`thrustN` in the readouts).
+- **Already grouped:** one `engineIgnited`, `engineBurnout` or `stageSeparated` per press or instant, listing every part, and the sounds play at most once per step. What is missing is the wording: the messages say "Stage separated" and "Engine out of propellant" whatever the count, and a booster drop reads as a stage.
+- **Drawing:** side columns, side parts and the nose cone (an ogive) are already drawn in flight and in the builder, on the correct side (`vesselGraphic.ts` walks every column). Legs are a plain rectangle (the fallback), the same out or in. **Only one plume:** its width comes from the core column's bottom engine and its size from that engine's output, so boosters have no plume, and a vessel whose core engine is not burning has none at all. Debris is drawn from its own blueprint.
+- **HUD:** the "Next stage" line exists (Milestone 3 step 4). There is no legs indicator, no retracted-legs warning, and no Δv readout. The stage propellant gauge reads the tanks the core engine reaches (`engineStatus().tanks`), not every burning engine's pools: with crossfeed on that is all of them, with it off the boosters' tanks are left out.
+- **Builder:** the thrust marker uses the first stage only, as documented.
+- **Golden snapshots** (`vesselSnapshot`) list only the core column's parts and leave out `nextStage` and `legs`. The new records use a fuller snapshot (`fullWorldSnapshot`) with every part, the stage counter and the legs, and every field of each event.
+
+**Recorded** (`src/sim/world/goldenSideParts.test.ts`, files in `src/sim/testing/golden/side-parts/`): a two-booster rocket with an upper stage flown to burnout with crossfeed off and on (staged from the tanks themselves, not from a readout, so later HUD changes cannot change the script); the "Side parts" lopsided rocket for 8 s (it swings over and is lost by tilt after 5 s); a lander falling 30 m onto Lumen at 3 m/s and 23°, with its legs deployed on the way (lands at 10.1 m/s), with them stowed (lost by tilt) and without legs (lost by tilt); and the design figures (every part's position, mass properties full and empty, drag, contact shape and standing height with legs out and stowed, stages, stage contents, `vesselStats` on Cradle and Lumen with the off-centre check) of five designs. Recorded with `UPDATE_GOLDEN=1` on that file alone; `git status` showed no existing record or fixture changed. Checked by hand: raising the side drag coefficient by one part in a million fails the boosted and lopsided flights; a 30 cm change to the leg's reach fails the legs landing and the design records. A 1 cm change to the leg's reach or a 0.01 rad change to a tilt limit changes no flight record (the touchdown falls on the same 1/60 s step, and these flights are not near the limits), but does change the design records.
 
 ### 1. Career: costs, two tech nodes, balance checks
 

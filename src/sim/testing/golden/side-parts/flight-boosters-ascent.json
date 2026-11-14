@@ -1,0 +1,6554 @@
+{
+ "checkpoints": [
+  {
+   "timeS": 0,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 4908.738521234052,
+      "bt-l": 2356.194490192345,
+      "bt-r": 2356.194490192345
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "landed",
+      "longitudeRad": 1.5707963267948966
+     },
+     "angleRad": 1.5707963267948966,
+     "angularRateRadS": -0.0002908882086657216,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": null,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine",
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l",
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 1.9999999999999978,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 4653.809467989566,
+      "bt-l": 2101.2654369478582,
+      "bt-r": 2101.2654369478582
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 372.3405140648856,
+       "y": 640114.1227390277
+      },
+      "v": {
+       "x": 186.1683105279597,
+       "y": 110.94046149602352
+      }
+     },
+     "angleRad": 1.5707856711882384,
+     "angularRateRadS": 0.0000159834097036905,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine",
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l",
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 1,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 3.9999999999999907,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 4398.880414745079,
+      "bt-l": 1846.3363837033717,
+      "bt-r": 1846.3363837033717
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 744.6631741398219,
+       "y": 640451.8058417873
+      },
+      "v": {
+       "x": 186.15253411516903,
+       "y": 227.70507006022612
+      }
+     },
+     "angleRad": 1.5707959364663933,
+     "angularRateRadS": 6.830748763544126e-7,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine",
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l",
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 1,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 5.999999999999984,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 4143.951361500593,
+      "bt-l": 1591.407330458885,
+      "bt-r": 1591.407330458885
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 1116.9448980786071,
+       "y": 641028.8049616476
+      },
+      "v": {
+       "x": 186.1284291918286,
+       "y": 350.27529271638207
+      }
+     },
+     "angleRad": 1.5705740939350799,
+     "angularRateRadS": -0.0066666444747584454,
+     "throttle": 1,
+     "steer": -1,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5672407716977006,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine",
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l",
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 1,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 7.999999999999977,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 3889.022308256106,
+      "bt-l": 1336.4782772143985,
+      "bt-r": 1336.4782772143985
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 1495.1304084388794,
+       "y": 641855.8765104724
+      },
+      "v": {
+       "x": 197.62275992261328,
+       "y": 475.7607798547788
+      }
+     },
+     "angleRad": 1.3674125636196794,
+     "angularRateRadS": -0.15172001689711023,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine",
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l",
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 1,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 10.000000000000076,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 3634.0932550116195,
+      "bt-l": 1081.549223969912,
+      "bt-r": 1081.549223969912
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 1933.7945278877019,
+       "y": 642915.5598795114
+      },
+      "v": {
+       "x": 244.30701396669897,
+       "y": 582.1591776831267
+      }
+     },
+     "angleRad": 1.2387177456262128,
+     "angularRateRadS": -0.00937808147445347,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine",
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l",
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 1,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 12.000000000000176,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 3379.164201767133,
+      "bt-l": 826.6201707254254,
+      "bt-r": 826.6201707254254
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 2476.9798663707334,
+       "y": 644191.5659906161
+      },
+      "v": {
+       "x": 299.40859862528816,
+       "y": 696.9158578275354
+      }
+     },
+     "angleRad": 1.2415687347291213,
+     "angularRateRadS": 0.03947844911110035,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine",
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l",
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 1,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 14.000000000000275,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 3124.2351485226463,
+      "bt-l": 571.6911174809388,
+      "bt-r": 571.6911174809388
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 3124.8004018225342,
+       "y": 645726.0258394844
+      },
+      "v": {
+       "x": 344.60210763865604,
+       "y": 843.7486214644042
+      }
+     },
+     "angleRad": 1.3747765815930033,
+     "angularRateRadS": 0.022398487482660864,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine",
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l",
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 1,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 16.000000000000373,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 2869.30609527816,
+      "bt-l": 316.7620642364575,
+      "bt-r": 316.7620642364575
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 3849.5064192513105,
+       "y": 647579.9904639825
+      },
+      "v": {
+       "x": 380.30401587496965,
+       "y": 1012.8703187240615
+      }
+     },
+     "angleRad": 1.3848368519101562,
+     "angularRateRadS": -0.0008619291737211344,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine",
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l",
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 1,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 18.00000000000026,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 2614.377042033673,
+      "bt-l": 61.83301099197557,
+      "bt-r": 61.83301099197557
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 4648.24007492062,
+       "y": 649789.2519303951
+      },
+      "v": {
+       "x": 419.12655119514494,
+       "y": 1199.6813786650066
+      }
+     },
+     "angleRad": 1.3825882313129558,
+     "angularRateRadS": -0.0011088672981643818,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine",
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l",
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 1,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 20.000000000000146,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 2359.4479887891866
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 5514.569681279499,
+       "y": 652317.4519865717
+      },
+      "v": {
+       "x": 442.92739429671997,
+       "y": 1305.9481056014843
+      }
+     },
+     "angleRad": 1.3805230316716695,
+     "angularRateRadS": -0.0009868947817813604,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 2,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-2",
+     "name": "Boosters debris",
+     "parts": [
+      "rd-l"
+     ],
+     "propellant": {
+      "bt-l": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 5494.023626039957,
+       "y": 652229.0779389292
+      },
+      "v": {
+       "x": 419.9765138314253,
+       "y": 1193.934560444008
+      }
+     },
+     "angleRad": 1.3804621402155408,
+     "angularRateRadS": -0.0010564440085457287,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.3820468062283513,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-3",
+     "name": "Boosters debris",
+     "parts": [
+      "rd-r"
+     ],
+     "propellant": {
+      "bt-r": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 5500.940270943609,
+       "y": 652227.7435208632
+      },
+      "v": {
+       "x": 422.726233132184,
+       "y": 1193.3945963623003
+      }
+     },
+     "angleRad": 1.3804621402155408,
+     "angularRateRadS": -0.0010564440085457287,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.3820468062283513,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 22.000000000000032,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 2104.5189355447
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 6419.788640435496,
+       "y": 655011.6162781328
+      },
+      "v": {
+       "x": 462.55990562367174,
+       "y": 1389.4724323201556
+      }
+     },
+     "angleRad": 1.3786255903530518,
+     "angularRateRadS": -0.0009091710352177114,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 2,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-2",
+     "name": "Boosters debris",
+     "parts": [
+      "rd-l"
+     ],
+     "propellant": {
+      "bt-l": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 6326.647984389906,
+       "y": 654561.052234987
+      },
+      "v": {
+       "x": 413.188757157021,
+       "y": 1140.9428527757377
+      }
+     },
+     "angleRad": 1.3783492521984602,
+     "angularRateRadS": -0.0010564440085457287,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.3820468062283513,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-3",
+     "name": "Boosters debris",
+     "parts": [
+      "rd-r"
+     ],
+     "propellant": {
+      "bt-r": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 6338.975167990513,
+       "y": 654558.6391896303
+      },
+      "v": {
+       "x": 415.8560563573457,
+       "y": 1140.4031376245537
+      }
+     },
+     "angleRad": 1.3783492521984602,
+     "angularRateRadS": -0.0010564440085457287,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.3820468062283513,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 23.99999999999992,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 1849.5898823002135
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 7365.851813874324,
+       "y": 657880.1944782748
+      },
+      "v": {
+       "x": 483.7572485236181,
+       "y": 1480.2824740919282
+      }
+     },
+     "angleRad": 1.37688664366542,
+     "angularRateRadS": -0.0008299231571720966,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 2,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-2",
+     "name": "Boosters debris",
+     "parts": [
+      "rd-l"
+     ],
+     "propellant": {
+      "bt-l": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 7148.41781875878,
+       "y": 656801.6456470818
+      },
+      "v": {
+       "x": 408.8904877873714,
+       "y": 1101.3117343310273
+      }
+     },
+     "angleRad": 1.3762363641813795,
+     "angularRateRadS": -0.0010564440085457287,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.3820468062283513,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-3",
+     "name": "Boosters debris",
+     "parts": [
+      "rd-r"
+     ],
+     "propellant": {
+      "bt-r": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 7166.023442245957,
+       "y": 656798.1496926732
+      },
+      "v": {
+       "x": 411.505395243802,
+       "y": 1100.7681478332543
+      }
+     },
+     "angleRad": 1.3762363641813795,
+     "angularRateRadS": -0.0010564440085457287,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.3820468062283513,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 25.999999999999805,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 1594.660829055727
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 8355.81320750377,
+       "y": 660937.3441160126
+      },
+      "v": {
+       "x": 506.44897380964204,
+       "y": 1577.9953294832355
+      }
+     },
+     "angleRad": 1.3753038753769862,
+     "angularRateRadS": -0.0007532177585095034,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 2,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-2",
+     "name": "Boosters debris",
+     "parts": [
+      "rd-l"
+     ],
+     "propellant": {
+      "bt-l": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 7963.171900095209,
+       "y": 658971.4717242549
+      },
+      "v": {
+       "x": 406.0495458897961,
+       "y": 1069.5169733770813
+      }
+     },
+     "angleRad": 1.3741234761642989,
+     "angularRateRadS": -0.0010564440085457287,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.3820468062283513,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-3",
+     "name": "Boosters debris",
+     "parts": [
+      "rd-r"
+     ],
+     "propellant": {
+      "bt-r": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 7985.970525555153,
+       "y": 658966.8834470788
+      },
+      "v": {
+       "x": 408.6299469030438,
+       "y": 1068.9681406422026
+      }
+     },
+     "angleRad": 1.3741234761642989,
+     "angularRateRadS": -0.0010564440085457287,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.3820468062283513,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 27.99999999999969,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 1339.7317758112404
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 9392.616881921445,
+       "y": 664196.637579974
+      },
+      "v": {
+       "x": 530.5954802501535,
+       "y": 1682.406473395646
+      }
+     },
+     "angleRad": 1.3738712655021725,
+     "angularRateRadS": -0.000679862622409896,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 2,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-2",
+     "name": "Boosters debris",
+     "parts": [
+      "rd-l"
+     ],
+     "propellant": {
+      "bt-l": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 8773.203662432943,
+       "y": 661082.89574036
+      },
+      "v": {
+       "x": 404.0975391896137,
+       "y": 1042.535489469944
+      }
+     },
+     "angleRad": 1.3720105881472182,
+     "angularRateRadS": -0.0010564440085457287,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.3820468062283513,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-3",
+     "name": "Boosters debris",
+     "parts": [
+      "rd-r"
+     ],
+     "propellant": {
+      "bt-r": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 8801.13825289302,
+       "y": 661077.2043778859
+      },
+      "v": {
+       "x": 406.6545652086651,
+       "y": 1041.9812729411065
+      }
+     },
+     "angleRad": 1.3720105881472182,
+     "angularRateRadS": -0.0010564440085457287,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.3820468062283513,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 29.999999999999577,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 1084.8027225667538
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 10479.158360858066,
+       "y": 667671.4081088955
+      },
+      "v": {
+       "x": 556.1878693885103,
+       "y": 1793.4802234538674
+      }
+     },
+     "angleRad": 1.3725817133931397,
+     "angularRateRadS": -0.0006102086226459072,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 2,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-2",
+     "name": "Boosters debris",
+     "parts": [
+      "rd-l"
+     ],
+     "propellant": {
+      "bt-l": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 9579.930285074422,
+       "y": 663143.6374560099
+      },
+      "v": {
+       "x": 402.702016059327,
+       "y": 1018.61178094135
+      }
+     },
+     "angleRad": 1.3698977001301376,
+     "angularRateRadS": -0.0010564440085457287,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.3820468062283513,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "rd-l",
+      "bt-l",
+      "be-l",
+      "nc-l"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-3",
+     "name": "Boosters debris",
+     "parts": [
+      "rd-r"
+     ],
+     "propellant": {
+      "bt-r": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 9612.961738684,
+       "y": 663136.8325854004
+      },
+      "v": {
+       "x": 405.2428019613638,
+       "y": 1018.0525788832697
+      }
+     },
+     "angleRad": 1.3698977001301376,
+     "angularRateRadS": -0.0010564440085457287,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.3820468062283513,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "rd-r",
+      "bt-r",
+      "be-r",
+      "nc-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 31.999999999999464,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 829.8736693222672
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 11618.450757225277,
+       "y": 671375.0600041122
+      },
+      "v": {
+       "x": 583.7907020563848,
+       "y": 1911.227494601126
+      }
+     },
+     "angleRad": 1.3417537914293778,
+     "angularRateRadS": -0.06716409990742792,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 2,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 33.99999999999935,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 574.9446160777807
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 12823.153060669278,
+       "y": 675319.0362688344
+      },
+      "v": {
+       "x": 622.6438185298388,
+       "y": 2033.5357853556354
+      }
+     },
+     "angleRad": 1.2780307624625051,
+     "angularRateRadS": -0.006674877591140697,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 2,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 35.99999999999924,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 320.01556283329927
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 14112.287600837331,
+       "y": 679513.607933128
+      },
+      "v": {
+       "x": 666.9797199537976,
+       "y": 2162.2872313256007
+      }
+     },
+     "angleRad": 1.272739822071659,
+     "angularRateRadS": -0.0012162288654341577,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 2,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 37.999999999999126,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "upper-tank": 1840.7769454627694,
+      "core": 65.08650958881739
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 15492.9051365149,
+       "y": 683973.4482084323
+      },
+      "v": {
+       "x": 714.101983218983,
+       "y": 2298.9276622612456
+      }
+     },
+     "angleRad": 1.2706095343378108,
+     "angularRateRadS": -0.0009910604158932393,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine",
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 2,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 39.99999999999901,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 1746.2407548846056
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 16962.09559338945,
+       "y": 688687.5847380382
+      },
+      "v": {
+       "x": 751.7966449009631,
+       "y": 2404.52049232674
+      }
+     },
+     "angleRad": 1.2686964843359312,
+     "angularRateRadS": -0.0009291470364427807,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 16940.340366438682,
+       "y": 688617.4221334795
+      },
+      "v": {
+       "x": 725.5229117457523,
+       "y": 2319.850582838755
+      }
+     },
+     "angleRad": 1.2686649011528157,
+     "angularRateRadS": -0.0009695676058159645,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 47.99999999999856,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 1236.3826483956325
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 23558.361685550048,
+       "y": 709532.5138440892
+      },
+      "v": {
+       "x": 901.8167171536888,
+       "y": 2820.180390658938
+      }
+     },
+     "angleRad": 1.2620396554073396,
+     "angularRateRadS": -0.0007395323986264347,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 22736.237529949125,
+       "y": 706905.3998372973
+      },
+      "v": {
+       "x": 723.4705584351223,
+       "y": 2253.1063336212824
+      }
+     },
+     "angleRad": 1.2609083603062938,
+     "angularRateRadS": -0.0009695676058159645,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 55.9999999999981,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 726.5245419066594
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 31476.55158559266,
+       "y": 734064.35311186
+      },
+      "v": {
+       "x": 1084.0565643907298,
+       "y": 3331.6430662379366
+      }
+     },
+     "angleRad": 1.2567945355783527,
+     "angularRateRadS": -0.0005756086943147239,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 63.99999999999765,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 216.6664354176873
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 41027.16561526546,
+       "y": 763208.9340949559
+      },
+      "v": {
+       "x": 1313.1784643039089,
+       "y": 3983.148187524013
+      }
+     },
+     "angleRad": 1.2527681771025778,
+     "angularRateRadS": -0.0004345613284462721,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 71.9999999999972,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 52265.92636702595,
+       "y": 797120.6036631789
+      },
+      "v": {
+       "x": 1429.0669534400902,
+       "y": 4291.232785593643
+      }
+     },
+     "angleRad": 1.249686841578591,
+     "angularRateRadS": -0.0003574335767432497,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 79.99999999999675,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 63684.929909168895,
+       "y": 831255.124944515
+      },
+      "v": {
+       "x": 1425.6444961420116,
+       "y": 4243.089194676567
+      }
+     },
+     "angleRad": 1.2469772402584465,
+     "angularRateRadS": -0.0003208459950030321,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 87.99999999999629,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 75075.72475601394,
+       "y": 865020.384185429
+      },
+      "v": {
+       "x": 1422.02863411989,
+       "y": 4198.831255080944
+      }
+     },
+     "angleRad": 1.2445391452833094,
+     "angularRateRadS": -0.0002893967265265446,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 95.99999999999584,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 86437.06606433095,
+       "y": 898445.5190611333
+      },
+      "v": {
+       "x": 1418.2914218850692,
+       "y": 4157.9860732701645
+      }
+     },
+     "angleRad": 1.2423351948296177,
+     "angularRateRadS": -0.0002621812497961003,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 103.99999999999538,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 97768.20834848828,
+       "y": 931556.1965860034
+      },
+      "v": {
+       "x": 1414.48657854869,
+       "y": 4120.1561144832895
+      }
+     },
+     "angleRad": 1.2403344972271348,
+     "angularRateRadS": -0.00023848180989687772,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 111.99999999999493,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 109068.7789416579,
+       "y": 964375.15504727
+      },
+      "v": {
+       "x": 1410.654258996433,
+       "y": 4085.004602191766
+      }
+     },
+     "angleRad": 1.2385112963340086,
+     "angularRateRadS": -0.0002177258498044397,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 119.99999999999447,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 120338.68396942301,
+       "y": 996922.642941092
+      },
+      "v": {
+       "x": 1406.8244919008944,
+       "y": 4052.2442055153033
+      }
+     },
+     "angleRad": 1.2368439520541314,
+     "angularRateRadS": -0.00019945220211661587,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 127.99999999999402,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 131578.03788469528,
+       "y": 1029216.777686975
+      },
+      "v": {
+       "x": 1403.0196864763218,
+       "y": 4021.628179351612
+      }
+     },
+     "angleRad": 1.2353141539753831,
+     "angularRateRadS": -0.00018328611352263853,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 136.00000000000037,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 142787.11027030635,
+       "y": 1061273.8412097003
+      },
+      "v": {
+       "x": 1399.2564797726773,
+       "y": 3992.943356308083
+      }
+     },
+     "angleRad": 1.2339063082715218,
+     "angularRateRadS": -0.00016892056092158547,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 144.00000000000674,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 153966.28542581495,
+       "y": 1093108.5253606925
+      },
+      "v": {
+       "x": 1395.5471111287934,
+       "y": 3966.00455237929
+      }
+     },
+     "angleRad": 1.232607054946778,
+     "angularRateRadS": -0.00015610211164863958,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 152.0000000000131,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 165116.03150623257,
+       "y": 1124734.137131641
+      },
+      "v": {
+       "x": 1391.900453714396,
+       "y": 3940.650063112595
+      }
+     },
+     "angleRad": 1.231404884233055,
+     "angularRateRadS": -0.0001446201078346236,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 160.00000000001947,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 176236.87685678338,
+       "y": 1156162.771373108
+      },
+      "v": {
+       "x": 1388.3227947841358,
+       "y": 3916.7380090000256
+      }
+     },
+     "angleRad": 1.2302898291935473,
+     "angularRateRadS": -0.00013429831133653458,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 162.00000000002106,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 179012.63858368315,
+       "y": 1163990.4662127122
+      },
+      "v": {
+       "x": 1387.4397012360675,
+       "y": 3910.9703896736187
+      }
+     },
+     "angleRad": 1.230023635569896,
+     "angularRateRadS": -0.00013188122679032389,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 164.00000000002265,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 181786.63875452973,
+       "y": 1171806.7065718076
+      },
+      "v": {
+       "x": 1386.5612467057076,
+       "y": 3905.283232148208
+      }
+     },
+     "angleRad": 1.2297622151597551,
+     "angularRateRadS": -0.00012952519493281516,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 166.00000000002424,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 184558.8866933895,
+       "y": 1179611.651613664
+      },
+      "v": {
+       "x": 1385.6874763269352,
+       "y": 3899.674784885318
+      }
+     },
+     "angleRad": 1.2295054478553202,
+     "angularRateRadS": -0.00012722822092574963,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 168.00000000002584,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 187329.39180932593,
+       "y": 1187405.4570505754
+      },
+      "v": {
+       "x": 1384.8184300183188,
+       "y": 3894.143348123439
+      }
+     },
+     "angleRad": 1.2292532174581021,
+     "angularRateRadS": -0.0001249883899884469,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 170.00000000002743,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 190098.1635862984,
+       "y": 1195188.2752454816
+      },
+      "v": {
+       "x": 1383.9541428106563,
+       "y": 3888.6872719496555
+      }
+     },
+     "angleRad": 1.2290054115226463,
+     "angularRateRadS": -0.00012280386359214286,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 172.00000000002902,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 192865.21157369806,
+       "y": 1202960.2553098006
+      },
+      "v": {
+       "x": 1383.0946451542113,
+       "y": 3883.304954457643
+      }
+     },
+     "angleRad": 1.22876192120765,
+     "angularRateRadS": -0.00012067287586140804,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 174.0000000000306,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 195630.54537747748,
+       "y": 1210721.5431976705
+      },
+      "v": {
+       "x": 1382.2399632069992,
+       "y": 3877.9948399875307
+      }
+     },
+     "angleRad": 1.2285226411340764,
+     "angularRateRadS": -0.00011859373016510378,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 176.0000000000322,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 198394.17465184006,
+       "y": 1218472.2817967471
+      },
+      "v": {
+       "x": 1381.3901191053628,
+       "y": 3872.7554174434094
+      }
+     },
+     "angleRad": 1.2282874692499006,
+     "angularRateRadS": -0.00011656479590268068,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 178.0000000000338,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 201156.10909145325,
+       "y": 1226212.6110157138
+      },
+      "v": {
+       "x": 1380.5451312179894,
+       "y": 3867.5852186844295
+      }
+     },
+     "angleRad": 1.2280563067011108,
+     "angularRateRadS": -0.000114584505458075,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 180.00000000003539,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 203916.35842415452,
+       "y": 1233942.6678686389
+      },
+      "v": {
+       "x": 1379.705014384448,
+       "y": 3862.4828169858215
+      }
+     },
+     "angleRad": 1.2278290577086404,
+     "angularRateRadS": -0.0001126513513145562,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 182.00000000003698,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 206674.9324041187,
+       "y": 1241662.5865563215
+      },
+      "v": {
+       "x": 1378.8697801392534,
+       "y": 3857.446825566239
+      }
+     },
+     "angleRad": 1.2276056294509154,
+     "angularRateRadS": -0.00011076388332438675,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 184.00000000003857,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 209431.84080546137,
+       "y": 1249372.4985447666
+      },
+      "v": {
+       "x": 1378.0394369223654,
+       "y": 3852.4758961781054
+      }
+     },
+     "angleRad": 1.2273859319517135,
+     "angularRateRadS": -0.00010892070611774478,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 186.00000000004016,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 212187.09341624918,
+       "y": 1257072.5326408835
+      },
+      "v": {
+       "x": 1377.2139902770202,
+       "y": 3847.5687177578347
+      }
+     },
+     "angleRad": 1.2271698779730749,
+     "angularRateRadS": -0.00010712047665567002,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 188.00000000004175,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 214940.7000328949,
+       "y": 1264762.8150655595
+      },
+      "v": {
+       "x": 1376.3934430356621,
+       "y": 3842.724015132937
+      }
+     },
+     "angleRad": 1.2269573829129778,
+     "angularRateRadS": -0.00010536190189928819,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 190.00000000004334,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 217692.67045491145,
+       "y": 1272443.469524189
+      },
+      "v": {
+       "x": 1375.5777954947634,
+       "y": 3837.940547783248
+      }
+     },
+     "angleRad": 1.2267483647075579,
+     "angularRateRadS": -0.00010364373660702678,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 192.00000000004493,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 220443.01448000668,
+       "y": 1280114.6172747875
+      },
+      "v": {
+       "x": 1374.767045579199,
+       "y": 3833.217108653603
+      }
+     },
+     "angleRad": 1.2265427437376137,
+     "angularRateRadS": -0.00010196478123537293,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 194.00000000004653,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 223191.74189949626,
+       "y": 1287776.3771937715
+      },
+      "v": {
+       "x": 1373.9611889968483,
+       "y": 3828.552523015479
+      }
+     },
+     "angleRad": 1.226340442739208,
+     "angularRateRadS": -0.00010032387995548193,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 196.00000000004812,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 225938.86249401676,
+       "y": 1295428.8658395119
+      },
+      "v": {
+       "x": 1373.1602193840288,
+       "y": 3823.945647375275
+      }
+     },
+     "angleRad": 1.2261413867181352,
+     "angularRateRadS": -0.00009871991876270349,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 198.0000000000497,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 228684.38602951996,
+       "y": 1303072.1975137528
+      },
+      "v": {
+       "x": 1372.3641284423197,
+       "y": 3819.3953684269454
+      }
+     },
+     "angleRad": 1.2259455028680766,
+     "angularRateRadS": -0.00009715182368562838,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 200.0000000000513,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 231428.32225353454,
+       "y": 1310706.484320972
+      },
+      "v": {
+       "x": 1371.572906067319,
+       "y": 3814.9006020469415
+      }
+     },
+     "angleRad": 1.225752720492246,
+     "angularRateRadS": -0.00009561855907796551,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 202.0000000000529,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 234170.6808916759,
+       "y": 1318331.8362257755
+      },
+      "v": {
+       "x": 1370.786540469814,
+       "y": 3810.4602923294265
+      }
+     },
+     "angleRad": 1.2255629709283657,
+     "angularRateRadS": -0.00009411912599625616,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 204.00000000005448,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 236911.47164439128,
+       "y": 1325948.3611084027
+      },
+      "v": {
+       "x": 1370.0050182898406,
+       "y": 3806.073410659914
+      }
+     },
+     "angleRad": 1.2253761874768094,
+     "angularRateRadS": -0.0000926525606633083,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 206.00000000005608,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 239650.7041839281,
+       "y": 1333556.1648184059
+      },
+      "v": {
+       "x": 1369.22832470406,
+       "y": 3801.738954825507
+      }
+     },
+     "angleRad": 1.2251923053317433,
+     "angularRateRadS": -0.00009121793299581328,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 208.00000000005767,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 242388.38815150782,
+       "y": 1341155.3512266017
+      },
+      "v": {
+       "x": 1368.4564435268471,
+       "y": 3797.4559481600877
+      }
+     },
+     "angleRad": 1.2250112615151378,
+     "angularRateRadS": -0.00008981434521237039,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  },
+  {
+   "timeS": 210.00000000005926,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 5,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Boosters",
+     "parts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "propellant": {
+      "upper-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 245124.53315469867,
+       "y": 1348746.0222753338
+      },
+      "v": {
+       "x": 1367.6893573054788,
+       "y": 3793.2234387228364
+      }
+     },
+     "angleRad": 1.2248329948135024,
+     "angularRateRadS": -0.00008844093049972911,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "prograde",
+     "sasHoldAngleRad": 1.2334948172006408,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "upper-tank",
+      "upper-engine"
+     ],
+     "nextStage": 3,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    },
+    {
+     "id": "vessel-4",
+     "name": "Boosters debris",
+     "parts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "propellant": {
+      "core": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 25037.93982544784,
+       "y": 714037.3549473365
+      },
+      "v0": {
+       "x": 722.6175177838489,
+       "y": 2227.796643452041
+      },
+      "t0": 51.18333333333171
+     },
+     "angleRad": 1.257821903427782,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.2701030931014416,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "decoupler",
+      "core",
+      "engine"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ]
+  }
+ ],
+ "events": [
+  {
+   "type": "engineIgnited",
+   "timeS": 0,
+   "vesselId": "vessel-1",
+   "engineId": "engine",
+   "engineIds": [
+    "engine",
+    "be-l",
+    "be-r"
+   ]
+  },
+  {
+   "type": "liftoff",
+   "timeS": 0,
+   "vesselId": "vessel-1",
+   "bodyId": "cradle"
+  },
+  {
+   "type": "engineBurnout",
+   "timeS": 18.485099757795798,
+   "vesselId": "vessel-1",
+   "engineId": "be-l",
+   "engineIds": [
+    "be-l",
+    "be-r"
+   ]
+  },
+  {
+   "type": "stageSeparated",
+   "timeS": 18.50000000000023,
+   "vesselId": "vessel-1",
+   "debrisId": "vessel-2",
+   "decouplerId": "rd-l",
+   "debrisIds": [
+    "vessel-2",
+    "vessel-3"
+   ],
+   "decouplerIds": [
+    "rd-l",
+    "rd-r"
+   ]
+  },
+  {
+   "type": "debrisRemoved",
+   "timeS": 30.483333333332883,
+   "vesselId": "vessel-2"
+  },
+  {
+   "type": "debrisRemoved",
+   "timeS": 30.483333333332883,
+   "vesselId": "vessel-3"
+  },
+  {
+   "type": "engineBurnout",
+   "timeS": 38.51062449540644,
+   "vesselId": "vessel-1",
+   "engineId": "engine",
+   "engineIds": [
+    "engine"
+   ]
+  },
+  {
+   "type": "stageSeparated",
+   "timeS": 38.51666666666576,
+   "vesselId": "vessel-1",
+   "debrisId": "vessel-4",
+   "decouplerId": "decoupler",
+   "debrisIds": [
+    "vessel-4"
+   ],
+   "decouplerIds": [
+    "decoupler"
+   ]
+  },
+  {
+   "type": "engineIgnited",
+   "timeS": 38.51666666666576,
+   "vesselId": "vessel-1",
+   "engineId": "upper-engine",
+   "engineIds": [
+    "upper-engine"
+   ]
+  },
+  {
+   "type": "engineBurnout",
+   "timeS": 67.39963503821966,
+   "vesselId": "vessel-1",
+   "engineId": "upper-engine",
+   "engineIds": [
+    "upper-engine"
+   ]
+  }
+ ]
+}
