@@ -150,7 +150,7 @@ The rest of `docs/milestone-3.md` step 8. Start from step 0's list.
 
 - `docs/milestone-3.md`: tick steps 8–10 with a line pointing here; update its values if steps 1–2 changed any.
 - `docs/handoff.md`: state, and the hand checks below. Remove "Note the flight view still draws legs and side engines simply" from hand check 11.
-- `docs/design-status.md`: §2 (flight drawing of side parts) and §9 (eleven nodes). **This file may be edited only with the user's approval** (`docs/roadmap.md`, decision 14).
+- `docs/design-status.md`: §2 (flight drawing of side parts) and §9 (eleven nodes). Approving this plan approves that update (the planning session was asked not to edit the file; a building session keeps it current, as Milestone 3 did).
 - `CLAUDE.md`: the current-milestone section and any decisions.
 - The advisor reviews the milestone.
 
@@ -189,5 +189,5 @@ After this milestone about 16 checks wait. `docs/roadmap.md` part 8 says which s
 - Anything a step said to "stop and report" has been reported to the user and answered.
 - The results table from step 2 is in this file.
 - The advisor has reviewed the milestone.
-- `docs/handoff.md` lists the new hand checks; `CLAUDE.md` is updated; `docs/design-status.md` is updated if the user has allowed it.
+- `docs/handoff.md` lists the new hand checks; `CLAUDE.md` is updated; `docs/design-status.md` is updated.
 - The user has been told what could not be checked by a session, and asked whether to plan Milestone 4 (Flight interface, map and time warp).

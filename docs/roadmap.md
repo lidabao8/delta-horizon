@@ -45,7 +45,7 @@ Dependencies that fix the order (each is used in part 3):
 - **Map and warp tools before docking.** A rendezvous is several node burns and a lot of warping. Fine node editing, warp-to-a-point and the SAS icon menu (which target modes will join) should exist first.
 - **The builder rework before new kinds of part.** Docking ports, surface-mounted parts and fairings are all new things to place. Reworking the mouse handling once, before them, is cheaper than after.
 - **Per-save rules before heat and before reliability.** If the rules a game is played under are stored in the save first, heat and failures arrive as rule entries with defaults, not as special cases.
-- **Experiments before Science mode.** Science mode with today's science (a capsule records fifteen or so situations, each once) would be finished in an evening.
+- **Experiments before Science mode.** Science mode with today's science (documented: a capsule records seven situations across Cradle and Lumen, each once) would be finished in an evening.
 - **Power before ion engines, comms, ISRU and life support.** All four consume electricity.
 - **Heat before aerocapture and before reusable heat tiles.**
 - **Crew before contracts.** Tourism and rescue contracts need crew; satellite contracts need probes; station contracts need docking; survey contracts need experiments.
@@ -166,7 +166,7 @@ Step outline (to be turned into a full plan once 3b is done):
 - **Changes flight or balance:** **yes.** New science income changes how fast the tree unlocks. `progression.test.ts` carries no instruments, so it should pass unchanged; the plan must show that, and must show the tree cannot be bought out early with instruments alone. Needs the user's approval when planned.
 - **Size:** large.
 - **Hand checks (about 4):** a science mission planned and flown; the science list read; a Science-mode game started and played to orbit; rule presets chosen at creation.
-- **Risks and questions:** a dominant "science bus" (every instrument on every flight) if instruments are too light and cheap; grind if each region pays too little (KSP players describe reward sliders as a "grind" control: [forum](https://forum.kerbalspaceprogram.com/topic/86592-the-difficulty-settings-seem-to-work-well-squad-nice)); warp catch-up for experiments (documented: situations are sampled once per tick, so a vessel can pass through a band unsampled).
+- **Risks and questions:** a dominant "science bus" (every instrument on every flight) if instruments are too light and cheap; grind if each region pays too little (a search summary of KSP's forum reports players calling reward sliders a "grind" control; the thread was not identified, so this is not verified); warp catch-up for experiments (documented: situations are sampled once per tick, so a vessel can pass through a band unsampled).
 
 ### 9. Probes, power and comms
 
@@ -220,7 +220,7 @@ Step outline (to be turned into a full plan once 3b is done):
 
 **Objective:** people aboard, with something at stake.
 
-- **Additions:** named crew with roles (Pilot, Engineer, Scientist, Medic), experience and traits; the astronaut complex; capsules with seats (1-crew, 3-crew, lander can) and the difference between a crewed and an uncrewed vessel; EVA suits and spacewalks; "first crewed flight", "first spacewalk" and "crewed mission beyond Lumen" milestones; life support as a rule that can be switched off (`DESIGN.md` §6 calls it a toggle), from consumables to recycling; long-duration modules; fatigue; death, permanent in Hardcore; a launch escape system on an abort key (part 5, item 10); about four tech nodes.
+- **Additions:** named crew with roles (Pilot, Engineer, Scientist, Medic), experience and traits; the astronaut complex; capsules with seats (1-crew, 3-crew, lander can) and the difference between a crewed and an uncrewed vessel; EVA suits and spacewalks; "first crewed flight", "first spacewalk" and "crewed mission beyond Lumen" milestones; life support as a rule that can be switched off (`DESIGN.md` §6 calls it a toggle), from consumables to recycling; long-duration modules; fatigue; death, permanent in Hardcore; a launch escape system on an abort key (part 5, item 10; **proposed, needs approval**); about four tech nodes.
 - **Depends on:** 9 (probe cores, so "uncrewed" means something; power for life support), 8 (rules; samples collected on EVA), 7 (crew transfer between docked vessels).
 - **Touches:** the save format; the warp catch-up rule for life support and fatigue (both are linear in time, so a rails step is a subtraction).
 - **Changes flight or balance:** **yes.** Today every capsule flies itself. Recommended: existing saves and designs get a default pilot so nothing stops working; what a pilot unlocks is settled when planned.
@@ -238,7 +238,7 @@ Step outline (to be turned into a full plan once 3b is done):
 - **Changes flight or balance:** **yes: career income.** Today the documented repeatable income is recovery sponsorship, and the funds floor guarantees a launch. Contracts become the main income; the funds floor and sponsorship must be re-examined with them, with the user's approval.
 - **Size:** large.
 - **Hand checks (about 3):** a career played from the start with contracts; a contract of each kind completed; money still mattering after a first orbit.
-- **Risks and questions:** generated contracts that are impossible or trivially farmed; three currencies with one of them (reputation) doing nothing (KSP players report that changing reward settings turns some contracts into poor sources of the remaining currency: [forum](https://forum.kerbalspaceprogram.com/topic/95126-better-slider-settings-for-hard-mode)).
+- **Risks and questions:** generated contracts that are impossible or trivially farmed; three currencies with one of them (reputation) doing nothing (a search summary of KSP's forum reports that lowering fund rewards leaves many contracts as poor reputation sources; the thread was not identified, so this is not verified).
 
 ### 15. Reusability (Era 3)
 
@@ -285,6 +285,7 @@ Step outline (to be turned into a full plan once 3b is done):
 - **Changes flight or balance:** yes, as a tuning pass, each change reported.
 - **Size:** medium.
 - **Hand checks:** a whole career, by hand, from the first sounding rocket to Rust.
+- **Risks and questions:** a tuning pass this late can undo values the user has already played and liked, so each change is reported against the scripted career before and after; trimming the tree means some built parts lose their node and must be re-homed.
 
 ### S. Part sprites (graphics stage 2) — optional, needs a decision first
 
@@ -295,6 +296,7 @@ Step outline (to be turned into a full plan once 3b is done):
 - **Changes flight or balance:** no. The part's metres stay the truth; the image is fitted to them.
 - **Size:** medium for the code. The art is a separate, larger cost: every part needs drawing, by someone, with a licence.
 - **Hand checks (about 2):** tanks at extreme sizes; sprites beside generated parts.
+- **Risks and questions:** who draws the art and under what licence; every part added afterwards needs an image or looks different from its neighbours; a sprite that does not match its part's size makes the contact shape lie to the eye; texture memory and load time on the reference machine.
 
 ---
 
@@ -417,7 +419,7 @@ See part 5.
 
 ## 5. Comparison with Kerbal Space Program and Spaceflight Simulator
 
-**How far to trust this.** The official KSP wiki and the Spaceflight Simulator fan wiki both refused automated page reads in this session, so the claims below rest on search-result summaries of the linked pages, not on full reads. Each item says what its source supports. **Nothing here claims a feature is absent from either game**; where a feature could not be confirmed it says "not verified". Items already in `DESIGN.md` are noted as such and are not new recommendations.
+**How far to trust this.** The official KSP wiki and the Spaceflight Simulator fan wiki both refused automated page reads in this session, so the claims below rest on search-result summaries, not on full reads of the linked pages. Each item says what its source supports, and where a summary could not be tied to one page it says "not verified". **Nothing here claims a feature is absent from either game**; where a feature could not be confirmed it says "not verified". Items already in `DESIGN.md` are noted as such and are not new recommendations.
 
 Sizes: S small, M medium, L large.
 
@@ -425,12 +427,12 @@ Sizes: S small, M medium, L large.
 
 | # | Feature | From | Equivalent here? | Why | Size | Depends on | Balance | Where |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Warp to a chosen point on the orbit, and to the next node | KSP ("Warp Here"; a bug report confirms it exists: [tracker](https://bugs.kerbalspaceprogram.com/issues/26716)) | Partly: warp stops before a burn by itself | Removes the commonest fiddling in the game | S–M | Event finder | None | 4 (proposal B) |
+| 1 | Warp to a chosen point on the orbit, and to the next node | KSP ("Warp Here" on a clicked point of the orbit: a search summary describes a bug report about it on KSP's official tracker, confirmed on version 1.10.1; which entry was not verified) | Partly: warp stops before a burn by itself | Removes the commonest fiddling in the game | S–M | Event finder | None | 4 (proposal B) |
 | 2 | A list of upcoming events for every flight, with alarms | KSP 1.12 Alarm Clock ([wiki, 1.12](https://wiki.kerbalspaceprogram.com/wiki/1.12)) | Partly: warp already stops at the earliest event among all vessels | Several flights at once are planned, not stumbled on | S–M | Tracking station | None | 7, **new: needs approval** |
 | 3 | The planner places the transfer burn for you | KSP 1.12 Maneuver Tool ([release notes](https://kerbalspaceprogram.com/news/release-kerbal-space-program-1-12-on-final-approach-is-now-available)) | Planned: transfer window planner | Makes the planner a tool, not a chart | part of 12 | 11 | None | 12 (refines the plan) |
 | 4 | Experiments in situations and regions, transmitted or returned | KSP ([wiki, Science](https://wiki.kerbalspaceprogram.com/wiki/Science)) | Planned in `DESIGN.md` §6; situations only today | Gives Science and Career a reason for each flight | L | 5 | **High** | 8 |
 | 5 | Presets plus custom rules per save | KSP ([wiki, Game Difficulty](https://wiki.kerbalspaceprogram.com/wiki/Game_Difficulty)) | No | One game serves cautious and expert players | M | Save format | Sets the baseline | 8 (proposal D) |
-| 6 | Δv and TWR shown during flight | KSP, in the stock game since 1.6 per its wiki's mod list ([page](https://wiki.kerbalspaceprogram.com/wiki/KWrocketry)) | In the builder, yes. In flight: not documented | "The numbers are the gameplay" in the place they matter most | S | Existing pure functions | None | 4 |
+| 6 | Δv and TWR shown during flight | KSP: its wiki's mod list says a Δv and TWR display for craft under construction joined the stock game in 1.6 ([page](https://wiki.kerbalspaceprogram.com/wiki/KWrocketry)); an in-flight display was **not verified** | In the builder, yes. In flight: not documented | "The numbers are the gameplay" in the place they matter most | S | Existing pure functions | None | 4 |
 | 7 | Pumping propellant between tanks and docked craft | KSP (not verified this session); Spaceflight Simulator (not verified) | Planned: refuelling through docked ports | Needed for depots and rescues | S on top of 7 | 7 | Low | 7 |
 
 ### Group 2: useful, lower priority
@@ -453,7 +455,7 @@ Sizes: S small, M medium, L large.
 | A choice of world scale (1:20, 1:10, 1:1) | Spaceflight Simulator ([Wikipedia draft](https://www.wikipedia.org/wiki/Draft:Spaceflight_Simulator)) | Every part value, the career and every scripted test are tuned to one scale. A second scale doubles the balance work for no new play. |
 | Strategies (trading one career currency for another) | KSP ([wiki](https://wiki.kerbalspaceprogram.com/wiki/Strategies)) | A fourth system on top of three currencies. The game has few enough facilities that it is not missed. |
 | Rovers and wheels | KSP; Spaceflight Simulator's store page mentions rovers ([Steam](https://store.steampowered.com/app/1718870/Spaceflight_Simulator/)) | Needs terrain and wheel physics; bodies are smooth circles. `DESIGN.md` Era 4 lists rovers, so this is an explicit deferral, not a cut (part 7). |
-| A science lab that multiplies data over time | KSP ([wiki](https://wiki.kerbalspaceprogram.com/wiki/Lab)) | Rewards waiting, and waiting is free under warp. |
+| A science lab that turns stored data into more science over time | KSP's Mobile Processing Lab ([wiki](https://wiki.kerbalspaceprogram.com/wiki/Lab)); how it works is from general knowledge, **not verified** this session | Rewards waiting, and waiting is free under warp. |
 | Random part failures in every mode | — | Agreed already: Hardcore only (or a custom rule, decision 6). |
 | Inclination, 3D building, planes and runways | KSP | Outside a side-view game; lift and wings were removed by decision. |
 | Warp that ignores drag in the air | Spaceflight Simulator ([wiki](https://spaceflight-simulator.fandom.com/wiki/Time_warp)) | The readouts would stop matching what happens. |
@@ -481,7 +483,7 @@ Balance is part of every milestone's plan, not a last pass. Milestone 18 exists 
 | System | Intended experience | Documented state | Risks: dominant strategies, exploits, bottlenecks | What to measure, and when |
 |---|---|---|---|---|
 | Construction costs | Cost shapes a design after orbit; before it, mass does | Parts have costs; tanks by volume and propellant; the launchpad mass limit is "the main gate" | Money stops mattering after a first orbit, because the funds floor pays for a Lumen rocket (`docs/handoff.md`) | Funds left at each gate in the scripted career and in a hand-played one; cost per tonne to orbit for each reference rocket. 3b, then 14 |
-| Engine performance | Every engine is the right choice somewhere | Four engines by thrust and Isp (Engine A 400 kN, 320/280 s; Vacuum 120 kN, 350/150 s; Lander 45 kN, 315/270 s) | An engine that is best everywhere, or nowhere. Era 4's nuclear and ion engines are the likeliest | For a set of payloads and Δv targets, which engine gives the lightest and the cheapest stage: every engine must win at least one case, none all. Each milestone that adds an engine |
+| Engine performance | Every engine is the right choice somewhere | Three engines by thrust and Isp (Engine A 400 kN, 320/280 s; Vacuum 120 kN, 350/150 s; Lander 45 kN, 315/270 s) | An engine that is best everywhere, or nowhere. Era 4's nuclear and ion engines are the likeliest | For a set of payloads and Δv targets, which engine gives the lightest and the cheapest stage: every engine must win at least one case, none all. Each milestone that adds an engine |
 | Tank capacity and mass | Bigger is simply more; shape is a drag and structure choice | Dry mass 10% of propellant; diameters limited by research | Stacking got round a length limit once already (decided: limit diameter); crossfeed makes side tanks strictly better than stacked ones until structure exists | Payload to orbit: stack against boosted against crossfed at equal launch mass (3b step 2 measures this) |
 | Tech progression and unlock costs | A new capability every flight or two; never a wall | Nine nodes at 15–80 science; rewards 2–100 | "Science numbers… whether that feels rewarding is untested"; instruments could buy the tree out early | Science available at each milestone against the total cost of nodes then open; the fraction of the tree affordable at first orbit and first landing. 3b, 8, 18 |
 | Funds, science, reputation | Three currencies, each scarce at a different stage | Funds and science built; reputation not | A currency with nothing to buy; the funds floor as free rockets | Slack in each currency at each gate; whether any can be ignored. 14 |
