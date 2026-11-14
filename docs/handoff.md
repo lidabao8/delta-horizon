@@ -1,13 +1,14 @@
 # Handoff: where things stand
 
-Updated 2026-11-13, when the work paused. Read `CLAUDE.md` (rules and decisions), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). The milestone plans are `docs/milestone-1.md` and `docs/milestone-2.md`. `git log --oneline` has one commit per step.
+Updated 2026-11-14, after planning Milestone 3. Read `CLAUDE.md` (rules and decisions), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). The milestone plans are `docs/milestone-1.md`, `docs/milestone-2.md` and (proposed) `docs/milestone-3.md`; the order of the next milestones is in `docs/roadmap.md`. `git log --oneline` has one commit per step.
 
 ## State
 
 - **Milestone 1 (first flight to Lumen, full game shell):** built. Step 18 stays unticked until the user has flown the mission by hand and checked the frame rate on the reference machine.
 - **Milestone 2 (career and tech tree):** built, balanced by a scripted career, and waiting for the user to play a career by hand.
-- **Milestone 3:** not chosen. The next session should plan it with the user, using `docs/design-status.md` for what is left.
-- `npm test` (527 tests) and `npm run build` pass. Save format version 5.
+- **Milestone 3 (rocket design depth):** planned in `docs/milestone-3.md`, **waiting for the user's approval**. Nothing of it is built. It has four open questions for the user (one-sided attachment, struts deferred, a nose cone, legs always out). When built, it adds six hand checks (listed in that file), to be copied into the list below as each step lands.
+- **Roadmap:** `docs/roadmap.md` proposes Milestones 3–6 and reviews `DESIGN.md`; also waiting for approval.
+- `npm test` (527 tests) and `npm run build` pass (checked 2026-11-14). Save format version 5.
 
 ## What Milestone 2 added
 

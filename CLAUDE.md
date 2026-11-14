@@ -57,7 +57,7 @@ A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflig
 
 ```
 data/            bodies.json, parts.json, tuning.json, starter-rocket.json
-docs/            milestone plans, handoff notes for a new session
+docs/            roadmap, milestone plans, handoff notes for a new session
 src/sim/         pure TypeScript, no PixiJS or DOM
   math/          vec2, angles, root finding
   data/          Zod schemas, catalog loading
@@ -121,7 +121,7 @@ Run `npm test` before declaring any physics change done.
 
 ## Current milestone
 
-**None in progress: Milestone 3 is to be planned with the user.** Start from `docs/handoff.md` (state, hand checks waiting) and `docs/design-status.md` (what of `DESIGN.md` is built). Built so far:
+**None in progress. Milestone 3 (rocket design depth) is proposed in `docs/milestone-3.md` and waits for the user's approval: do not build it until the user approves.** The proposed order of Milestones 3–6 and a review of `DESIGN.md` are in `docs/roadmap.md`, also awaiting approval. Start from `docs/handoff.md` (state, hand checks waiting) and `docs/design-status.md` (what of `DESIGN.md` is built). Built so far:
 
 - **Milestone 1: First flight to Lumen** (`docs/milestone-1.md`): builder, flight physics, orbits, map and maneuver nodes, several flights, space centre and tracking station, saving, the game shell, settings, audio, tutorial and hints. Step 18 waits for the user's hand-flown mission and a frame-rate check on the reference machine.
 - **Milestone 2: Career and tech tree** (`docs/milestone-2.md`): Sandbox or Career, funds, science, milestones, a nine-node tech tree, launchpad upgrades. Waits for the user to play a career by hand.
@@ -221,3 +221,9 @@ One line per decision, newest at the bottom. Where a later decision replaced an 
 - 2026-11-13: The funds floor (chosen without asking the user): a launch costing up to the floor (₣9k, rising to ₣45k with milestones) is always possible; the programme pays only the shortfall, so nothing of it can be spent on upgrades and a career can never be stuck. Launching goes through `launchDesign`.
 - 2026-11-13: Return from Lumen needs a capsule that landed on Lumen. Orbit milestones need the low point at least 10 km up (`orbitMinPeriapsisM`), or above the air.
 - 2026-11-13: Left out of Milestone 2: reputation, generated contracts, crew, facilities other than the launchpad, a Science-only mode, Hardcore, experiments and biomes.
+
+**Roadmap (proposed 2026-11-14, awaiting the user's approval; not yet decisions)**
+
+- 2026-11-14: Proposed order (`docs/roadmap.md`): 3 rocket design depth, 4 rendezvous and docking, 5 heat and structure, 6 interplanetary (inner system only). The user's order, except that struts move to Milestone 5, where joint loads give them a purpose.
+- 2026-11-14: Proposed for Milestone 3 (`docs/milestone-3.md`): stack-only rockets must fly bit-for-bit as before (golden tests first); two-dimensional mass properties with thrust torque, one-sided attachment allowed with symmetry off; crossfeed inward only through radial decouplers; the tanks dropped soonest drain first; staging stored per part in blueprint format 2 (save format 6); legs always out; the new tech nodes need a first orbit.
+- 2026-11-14: Proposed `DESIGN.md` cuts and deferrals (`docs/roadmap.md`, review items 1–16), none applied yet: cap tanks near 5 m; one generic propellant (no boil-off); no signal delay, plasma blackout cosmetic; no burn under warp; no "splashed"; 30–45 tech nodes; inner planets only; autopilots deferred.

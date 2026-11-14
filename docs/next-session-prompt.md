@@ -1,19 +1,18 @@
 # Prompt for the next session
 
-Paste the text below into a new Claude Code session opened in this folder.
+Use this only after the user has approved `docs/milestone-3.md` (its top box will say "Approved"). Paste the text below into a new Claude Code session opened in this folder.
 
 ---
 
-Finish Milestone 1 of Delta Horizon. Steps 1 to 15 are done and committed; steps 16 (audio), 17 (tutorial and hints) and 18 (balance and full playthrough) remain, followed by the "Before calling the milestone done" list.
+Build Milestone 3 of Delta Horizon (rocket design depth). The plan in `docs/milestone-3.md` is approved.
 
-Start by reading, in this order: `CLAUDE.md` (the rules and decisions log), `docs/handoff.md` (where things stand, how to check the game in the browser, and notes for each remaining step), then the sections of `docs/milestone-1.md` for the step you are on. Run `npm test` and `npm run build` first to confirm the starting point is clean.
+Read, in this order: `CLAUDE.md`, `docs/handoff.md`, `docs/milestone-3.md`, then `docs/roadmap.md` for context. Run `npm test` and `npm run build` first to confirm a clean start.
 
-The plan in `docs/milestone-1.md` is approved, so work through the remaining steps in order without asking for approval. Ask me only if you need to depart from the plan or a decision in it turns out to be wrong. For each step: write the code and its tests, get `npm test` and `npm run build` passing, look at anything visible in the browser, tick the step in `docs/milestone-1.md`, add any decision to the log in `CLAUDE.md`, and commit.
+I can't play the game by hand for a while, so:
+- The scripted full-mission and full-career tests (`mission.test.ts`, `progression.test.ts`) and the golden tests from step 0 are regression checks that must keep passing.
+- Don't change existing flight feel or balance unless a test shows it's broken. If a step can't keep stack-only rockets bit-for-bit the same, stop and ask me.
+- Keep the "Waiting for hand checks" list in `docs/handoff.md` up to date as you add things.
 
-Use the advisor. There is an `advisor` subagent (it runs on Fable) defined in `.claude/agents/advisor.md`. Consult it with the Agent tool before changing the physics core, orbit code, coordinate system or save format, before settling each balance change in step 18, and before declaring the milestone done. Give it the specific question, the files involved and what you have tried. Treat its answer as advice to weigh, and tell me when you decide against it and why.
+Work through the steps in order without asking for approval. For each step: code and tests, `npm test` and `npm run build` passing, a look in the browser for anything visible, tick the step, log decisions in `CLAUDE.md`, commit. Consult the `advisor` subagent before every step marked Physics core or Save format, before settling any balance number, and before declaring the milestone done; tell me when you decide against its advice and why.
 
-Be straightforward about what you could not check. You cannot hear audio, and scripted flights are not the same as flying by hand. When a step's "done when" needs my ears or my hands, do everything you can check yourself, then tell me exactly what to listen for or fly, in plain steps. I am not a command-line expert: run commands yourself, and when I must do something, give me the exact clicks or keys.
-
-Step 18 needs two decisions from me, so raise them when you get there, each with your recommendation: how re-entry and the parachute should work now that drag depends on attitude (the fully fuelled starter lander still falls too fast tail-first), and whether steering torque should be capped or scaled (a bare capsule spins far too fast, the full rocket turns very slowly).
-
-When everything is ticked, finish with a short report: what was built in this session, what you verified and how, what is still unverified, and what you suggest for the next milestone.
+Be straightforward about what you could not check. When something needs my hands, give me exact clicks and keys. Finish with a short report: what was built, what you verified and how, and what is still unverified.
