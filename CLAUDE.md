@@ -257,6 +257,8 @@ One line per decision, newest at the bottom. Where a later decision replaced an 
 
 - 2026-11-14 (3b step 2): The scripted pilot stages by the engineer's panel's rule (`Pilot.stageDue`), which gives the old decision for every stack-only flight. Boosted, crossfed and legs flights are in `mission.test.ts`; boosters are compared with a stack by Δv left in orbit at the same launch mass, each flown with its best push east.
 
+- 2026-11-14 (3b step 3): Legs are drawn as a housing, strut and foot pad, folded within their mount and, fully out, with the foot exactly where the sim's contact shape has it; they swing evenly over the deploy time (drawing only). Every burning engine has its own plume. A dev scenario "Legs over Lumen".
+
 **Roadmap decisions (2026-11-14, after the planning session)**
 
 - 2026-11-14: The milestone order in `docs/roadmap.md` part 1 is approved (user): 3b finish rocket design depth; 4 flight interface, map and time warp; 5 builder pick up and place; 6 visual effects; S part sprites; 7 rendezvous and docking; 8 science depth, game rules and Science mode; 9 probes, power and comms; 10 atmosphere, heat and structure; 11 the inner system; 12 transfer planning and Era 4 propulsion; 13 crew, EVA and life support; 14 contracts, reputation and facilities; 15 reusability; 16 ISRU and depots; 17 Hardcore and Challenges; 18 whole-game balance. Older lines' "Milestone 4" (docking), "Milestone 5" (heat) and "Milestone 6" (interplanetary) are now 7, 10 and 11–12. Each milestone still needs its own approved plan.

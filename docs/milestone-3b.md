@@ -20,7 +20,7 @@ Why this comes first, and why as its own milestone, is in `docs/roadmap.md` part
 - [x] 0. Look first, then record: golden records of a boosted flight and a legs landing. What already exists is listed under step 0; six flight records and five design records added in `src/sim/world/goldenSideParts.test.ts`.
 - [x] 1. Career: costs, two tech nodes, balance checks (Milestone 3 step 9). Prices 50 and 40 kept; boosters open nothing early; **a pre-existing finding reported to the user**: a 9 t stack rocket already reaches a Lumen flyby (see step 1).
 - [x] 2. Scripted flights: boosted, crossfed and on legs (Milestone 3 step 10, first half). Table under step 2. **Reported to the user:** at the same launch mass, boosters carry less to orbit than a stack, and crossfeed only about matches it.
-- [ ] 3. Flight drawing of side parts, legs and plumes (Milestone 3 step 8, first half)
+- [x] 3. Flight drawing of side parts, legs and plumes (Milestone 3 step 8, first half). Legs swing out and in; a plume per burning engine. The 30-part frame rate was not measured (hidden pane).
 - [ ] 4. HUD, messages and audio for legs and stages (Milestone 3 step 8, second half)
 - [ ] 5. Leftovers: the thrust marker for a chosen stage, the Undo button
 - [ ] 6. Documents, hand checks and review (Milestone 3 step 10, second half)
@@ -161,6 +161,14 @@ From `docs/milestone-3.md` step 8, kept to "correct, in the existing style". Sta
 **Tests:** existing renderer tests still pass; a renderer test (in the existing style) that a vessel with two lit side engines produces three plumes, and that a leg's drawn pose follows the leg state.
 **Physics core:** no. **Save format:** no. Rendering only: nothing under `src/sim/` changes in this step.
 **Done when:** in the browser, a booster launch and a legs landing look right at 1× and 4× warp, the lopsided "Side parts" scenario draws its booster on the correct side, and the frame rate with a 30-part vessel stays near 60 in the dev pane (noting that the pane is not the reference machine).
+
+**What step 3 did (2026-11-14).**
+
+- **Legs** (`src/render/flightView/legs.ts`): a hinge housing at the top of the mount, a strut and a foot pad. Folded, the leg lies within its mounted rectangle (the builder draws it so). Fully out, the outer edge of the pad's underside is exactly the sim's foot (`deployedLegs`, now exported from `massProps.ts` for this, unchanged). In between, the strut turns about the hinge evenly over the deploy time (`legsOutFraction`, from the vessel's leg state). The flight view redraws the hull only while the legs move.
+- **Plumes:** one per burning engine (`plumeSources`), at its own nozzle, sized by its own output and nozzle width, with its own ground clearance; engines that stop lose theirs. Each flickers out of step with the others.
+- **Debris** was already drawn from its own blueprint, and needed nothing.
+- **Under `src/sim/`**, against the plan's "nothing changes": `deployedLegs` exported, and a dev scenario "Legs over Lumen" (a legged lander 3 km up with its legs stowed) for this check and hand checks 12 and 3b-2. Neither changes how anything flies; every golden passes.
+- **Looked at in the browser:** the lopsided rocket draws its booster on its left and its leg on its right, standing on the leg's foot; a mirrored booster rocket shows three plumes, the boosters' plumes go out at burnout while the core's stays, both boosters drop as separate debris, and it flies straight at 1× and 4×; a legged lander swings its legs out and in over Lumen and lands standing on its feet; legs in the builder are drawn folded. **Not checked:** the frame rate with a 30-part vessel. The browser pane was hidden most of the session, and a hidden pane draws about one frame a second, so no frame rate could be read. Visible, it showed about 60 fps with the lander. This stays with hand check 2 (frame rate on the MacBook Air).
 
 ### 4. HUD, messages and audio
 

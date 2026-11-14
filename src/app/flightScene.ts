@@ -1,5 +1,6 @@
 import { VerticalAlignment, DEFAULT_ZOOM, zoomByWheel, type Camera } from '../render/camera';
 import type { FlightFrame, FlightView, FrameVessel } from '../render/flightView/flightView';
+import { legsOutFraction } from '../render/flightView/legs';
 import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapVessel } from '../render/mapView/mapView';
 import { hexToNumber } from '../render/palette';
 import { elementsFromState } from '../sim/orbit/elements';
@@ -252,7 +253,8 @@ export class FlightScene {
         comM: props.comM,
         comAcrossM: props.comAcrossM,
         label: vessel.id !== this.world.activeVesselId && !vessel.isDebris ? vessel.name : null,
-        engineOutput: engineStatus(vessel, assembly).output,
+        engines: engineStatus(vessel, assembly).burningEngines.map(({ engine, output }) => ({ id: engine.part.instanceId, output })),
+        legsOut: legsOutFraction(vessel.legs, timeS, this.sim.catalog.tuning.legs.deployTimeS),
         pressureFraction: body.atmosphere
           ? airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa / body.atmosphere.seaLevelPressurePa
           : 0,

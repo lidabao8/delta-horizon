@@ -81,7 +81,7 @@ export interface ContactRect {
 export type ContactShape = readonly ContactRect[];
 
 /** A deployed leg, in the assembly's frame: from its foot up to its top, and across from its inner face out to its foot. */
-interface DeployedLeg {
+export interface DeployedLeg {
   readonly id: string;
   readonly footM: number;
   readonly topM: number;
@@ -93,8 +93,8 @@ interface DeployedLeg {
 
 const legCache = new WeakMap<Assembly, readonly DeployedLeg[]>();
 
-/** Every landing leg as it stands when deployed: reaching down and out from where it is mounted. */
-function deployedLegs(assembly: Assembly): readonly DeployedLeg[] {
+/** Every landing leg as it stands when deployed: reaching down and out from where it is mounted. The renderer draws the feet here. */
+export function deployedLegs(assembly: Assembly): readonly DeployedLeg[] {
   let legs = legCache.get(assembly);
   if (!legs) {
     const byId = new Map(assembly.allParts.map((part) => [part.instanceId, part]));

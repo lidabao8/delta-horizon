@@ -1,21 +1,42 @@
 import type { Graphics } from 'pixi.js';
 import type { Assembly, StackPart } from '../../sim/vessel/assemble';
 import { PALETTE } from '../palette';
+import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
 
 /**
  * Draws a vessel from its parts. Coordinates are metres with the origin at
  * the centre of the core column's base, x across and y up the axis, so the
- * drawing only needs to change when the parts do. The sim's "left" (positive
- * across, counter-clockwise from the axis) is −x here: with the nose up, it is
- * on the left of the screen.
+ * drawing only needs to change when the parts do (or the legs move). The
+ * sim's "left" (positive across, counter-clockwise from the axis) is −x here:
+ * with the nose up, it is on the left of the screen. Landing legs are drawn
+ * `legsOut` of the way out (0 folded, as the builder shows them; 1 fully out).
  */
-export function drawVessel(g: Graphics, assembly: Assembly): void {
+export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0): void {
   g.clear();
   // Side parts behind, then each column bottom first, so each part overlaps the one below it cleanly.
-  for (const part of assembly.sideParts) drawPart(g, part);
+  for (const part of assembly.sideParts) {
+    if (part.def.leg) drawLeg(g, legPose(assembly, part, legsOut));
+    else drawPart(g, part);
+  }
   for (const column of [...assembly.columns].reverse()) {
     for (let index = column.length - 1; index >= 0; index -= 1) drawPart(g, column[index]!);
   }
+}
+
+/** A landing leg: the hinge housing at the top of its mount, the strut, and the foot pad. */
+function drawLeg(g: Graphics, pose: LegPose): void {
+  const { hinge, foot, padWidthM, strutM } = pose;
+  const half = padWidthM / 2;
+  // The strut, a thick line from the hinge to the top of the pad.
+  const padTop = { x: foot.x, y: foot.y + LEG_PAD_M };
+  const dx = padTop.x - hinge.x;
+  const dy = padTop.y - hinge.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const nx = (-dy / length) * (strutM / 2);
+  const ny = (dx / length) * (strutM / 2);
+  g.poly([hinge.x + nx, hinge.y + ny, padTop.x + nx, padTop.y + ny, padTop.x - nx, padTop.y - ny, hinge.x - nx, hinge.y - ny]).fill(PALETTE.legStrut);
+  g.rect(foot.x - half, foot.y, padWidthM, LEG_PAD_M).fill(PALETTE.legPad);
+  g.rect(hinge.x - half, hinge.y - LEG_HOUSING_M / 2, padWidthM, LEG_HOUSING_M).fill(PALETTE.legHousing);
 }
 
 /** Where a part is drawn across: the sim's positive across is the drawing's −x. */
@@ -69,8 +90,33 @@ function drawPart(g: Graphics, part: StackPart): void {
   }
 }
 
-/** Width of the nozzle exit of the engine at the bottom of a stack, or 0 if there is none. */
-export function nozzleWidthM(assembly: Assembly): number {
-  const lowest = assembly.core.at(-1);
-  return lowest?.def.engine ? lowest.diameterM * 0.8 : 0;
+/** An engine burning now, and its output (throttle × thrust limit). */
+export interface BurningEngine {
+  readonly id: string;
+  readonly output: number;
+}
+
+/** Where a plume starts, in drawing metres, and how big it is. */
+export interface PlumeSource {
+  readonly id: string;
+  /** The centre of the nozzle exit: the middle of the engine's base. */
+  readonly x: number;
+  readonly y: number;
+  readonly nozzleWidthM: number;
+  readonly output: number;
+}
+
+/**
+ * One plume for each burning engine, at its own nozzle, sized by its own
+ * output and nozzle. An engine that is not burning (not lit, or with nothing
+ * left to draw) has none.
+ */
+export function plumeSources(assembly: Assembly, burning: readonly BurningEngine[]): PlumeSource[] {
+  const sources: PlumeSource[] = [];
+  for (const { id, output } of burning) {
+    const engine = assembly.allParts.find((part) => part.instanceId === id);
+    if (!engine?.def.engine || output <= 0) continue;
+    sources.push({ id, x: drawnX(engine), y: engine.bottomM, nozzleWidthM: engine.diameterM * 0.8, output });
+  }
+  return sources;
 }

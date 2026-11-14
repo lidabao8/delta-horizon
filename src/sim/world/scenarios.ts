@@ -156,6 +156,32 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    id: 'lumen-legs',
+    name: 'Legs over Lumen',
+    description: 'A lander with landing legs, stowed, 3 km above Lumen and falling slowly: for deploying the legs (G) and landing on them.',
+    build: (sim) => {
+      const lander: Blueprint = {
+        formatVersion: 2,
+        name: 'Legged lander',
+        parts: [
+          { id: 'capsule', partId: 'capsule', attachedTo: null },
+          { id: 'tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 2 }, attachedTo: { instanceId: 'capsule', node: 'bottom' } },
+          { id: 'engine', partId: 'engine-a', params: { thrustLimit: 0.1 }, attachedTo: { instanceId: 'tank', node: 'bottom' } },
+          { id: 'leg-l', partId: 'landing-leg', mirror: 'leg-r', attachedTo: { instanceId: 'tank', node: 'left', alongM: 2 } },
+          { id: 'leg-r', partId: 'landing-leg', mirror: 'leg-l', attachedTo: { instanceId: 'tank', node: 'right', alongM: 2 } },
+        ],
+      };
+      const lumen = getBody(sim.bodies, 'lumen');
+      const longitudeRad = 0.3;
+      const state = surfaceStateAt(lumen, longitudeRad, 0, 3000);
+      const radiusM = Math.hypot(state.r.x, state.r.y);
+      const up = { x: state.r.x / radiusM, y: state.r.y / radiusM };
+      const falling = { r: state.r, v: { x: state.v.x - 20 * up.x, y: state.v.y - 20 * up.y } };
+      const world = spawnInFlight(emptyWorld(), lander, 'lumen', falling, Math.atan2(state.r.y, state.r.x), sim).world;
+      return { ...world, vessels: world.vessels.map((vessel) => ({ ...vessel, legs: { deployed: false, changedAtS: null } })) };
+    },
+  },
+  {
     id: 'crowd',
     name: 'Many flights',
     description: 'The rocket on the pad, four landers falling nearby and eight vessels in orbit, for checking performance.',

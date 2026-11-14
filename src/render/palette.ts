@@ -13,6 +13,9 @@ export const PALETTE = {
   decoupler: 0x2d3139,
   decouplerStripe: 0xe0b23a,
   parachutePack: 0xd9662f,
+  legStrut: 0x6f7682,
+  legHousing: 0x4a505a,
+  legPad: 0x2d3139,
 
   plumeOuter: 0xff9a3c,
   plumeCore: 0xfff2c4,

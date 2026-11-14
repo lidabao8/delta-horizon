@@ -4,7 +4,7 @@ import type { BodyAppearance } from '../../sim/data/bodySchema';
 import type { Blueprint } from '../../sim/data/blueprintSchema';
 import type { Catalog } from '../../sim/data/catalog';
 import type { Vec2 } from '../../sim/math/vec2';
-import { assemble } from '../../sim/vessel/assemble';
+import { assemble, type Assembly } from '../../sim/vessel/assemble';
 import { viewRadiusM, worldToScreen, type Camera } from '../camera';
 import { hexToNumber } from '../palette';
 import type { ArcView } from './arc';
@@ -14,7 +14,7 @@ import { drawParachute } from './parachute';
 import { drawPlume } from './plume';
 import { SkyLayer } from './sky';
 import { StarLayer } from './stars';
-import { drawVessel, nozzleWidthM } from './vesselGraphic';
+import { drawVessel, plumeSources, type BurningEngine } from './vesselGraphic';
 
 /** One vessel as it should appear this frame. */
 export interface FrameVessel {
@@ -29,8 +29,10 @@ export interface FrameVessel {
   readonly comAcrossM: number;
   /** A name to show beside it, for vessels other than the one being flown. */
   readonly label: string | null;
-  /** Engine output (throttle × thrust limit) while burning, otherwise 0. */
-  readonly engineOutput: number;
+  /** The engines burning now, each with its output (throttle × thrust limit). */
+  readonly engines: readonly BurningEngine[];
+  /** How far out the landing legs are, 0 (folded) to 1 (out), for drawing them. */
+  readonly legsOut: number;
   /** Air pressure around the vessel as a fraction of the body's sea-level pressure. */
   readonly pressureFraction: number;
   /** The open parachute, or null when there is none to draw. */
@@ -54,11 +56,17 @@ export interface FlightFrame {
   readonly vessels: readonly FrameVessel[];
 }
 
-/** Distance from the nozzle to the ground along the direction the plume points. */
-function nozzleClearanceM(vessel: FrameVessel, bodyRadiusM: number): number {
-  // The core's base: down the axis by comM, and across by −comAcrossM (across is a quarter turn counter-clockwise).
-  const nozzleX = vessel.r.x - Math.cos(vessel.angleRad) * vessel.comM + Math.sin(vessel.angleRad) * vessel.comAcrossM;
-  const nozzleY = vessel.r.y - Math.sin(vessel.angleRad) * vessel.comM - Math.cos(vessel.angleRad) * vessel.comAcrossM;
+/**
+ * Distance from a nozzle to the ground along the direction the plume points.
+ * The nozzle is at (`drawX`, `drawY`) in the vessel's drawing (origin at the
+ * core's base, x across with the sim's left as −x).
+ */
+function nozzleClearanceM(vessel: FrameVessel, bodyRadiusM: number, drawX: number, drawY: number): number {
+  // From the centre of mass: along the axis, and across (a quarter turn counter-clockwise).
+  const alongM = drawY - vessel.comM;
+  const acrossM = -drawX - vessel.comAcrossM;
+  const nozzleX = vessel.r.x + Math.cos(vessel.angleRad) * alongM - Math.sin(vessel.angleRad) * acrossM;
+  const nozzleY = vessel.r.y + Math.sin(vessel.angleRad) * alongM + Math.cos(vessel.angleRad) * acrossM;
   const altitudeM = Math.hypot(nozzleX, nozzleY) - bodyRadiusM;
   // How directly the plume points at the ground: 1 straight down, 0 sideways.
   const downward =
@@ -77,12 +85,16 @@ function drawMarker(g: Graphics): void {
 interface VesselSprite {
   readonly container: Container;
   readonly hull: Graphics;
-  readonly plume: Graphics;
+  /** The plumes, behind the hull: one per burning engine, by engine id. */
+  readonly plumeLayer: Container;
+  readonly plumes: Map<string, Graphics>;
   readonly parachute: Graphics;
   /** Stands in for the hull when the vessel is too small to see. Always the same size on screen. */
   readonly marker: Graphics;
   blueprint: Blueprint | null;
-  nozzleWidthM: number;
+  assembly: Assembly | null;
+  /** How far out the legs were drawn. */
+  legsOut: number;
   heightM: number;
 }
 
@@ -173,6 +185,36 @@ export class FlightView {
     this.explosions.clear();
   }
 
+  /** One plume per burning engine, each at its own nozzle; plumes of engines that stopped are removed. */
+  private updatePlumes(sprite: VesselSprite, vessel: FrameVessel, frame: FlightFrame): void {
+    const sources = sprite.assembly && vessel.engines.length > 0 ? plumeSources(sprite.assembly, vessel.engines) : [];
+    const lit = new Set<string>();
+    sources.forEach((source, index) => {
+      lit.add(source.id);
+      let plume = sprite.plumes.get(source.id);
+      if (!plume) {
+        plume = new Graphics();
+        sprite.plumes.set(source.id, plume);
+        sprite.plumeLayer.addChild(plume);
+      }
+      plume.position.set(source.x, source.y);
+      drawPlume(plume, {
+        output: source.output,
+        vacuum: 1 - Math.min(1, vessel.pressureFraction),
+        nozzleWidthM: source.nozzleWidthM,
+        // Each engine's flame flickers out of step with the others.
+        timeS: frame.timeS + index * 0.37,
+        clearanceM: nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y),
+        flicker: this.flicker,
+      });
+    });
+    for (const [id, plume] of sprite.plumes) {
+      if (lit.has(id)) continue;
+      plume.destroy();
+      sprite.plumes.delete(id);
+    }
+  }
+
   private updateVessels(frame: FlightFrame): void {
     const seen = new Set<string>();
     for (const vessel of frame.vessels) {
@@ -181,26 +223,27 @@ export class FlightView {
       if (!sprite) {
         const container = new Container();
         const hull = new Graphics();
-        const plume = new Graphics();
+        const plumeLayer = new Container();
         const marker = new Graphics();
         const parachute = new Graphics();
         drawMarker(marker);
-        container.addChild(parachute, plume, hull, marker);
+        container.addChild(parachute, plumeLayer, hull, marker);
         this.vesselLayer.addChild(container);
-        sprite = { container, hull, plume, parachute, marker, blueprint: null, nozzleWidthM: 0, heightM: 0 };
+        sprite = { container, hull, plumeLayer, plumes: new Map(), parachute, marker, blueprint: null, assembly: null, legsOut: -1, heightM: 0 };
         this.sprites.set(vessel.id, sprite);
       }
-      if (sprite.blueprint !== vessel.blueprint) {
-        const assembly = assemble(vessel.blueprint, this.catalog);
-        drawVessel(sprite.hull, assembly);
-        sprite.nozzleWidthM = nozzleWidthM(assembly);
+      if (sprite.blueprint !== vessel.blueprint || sprite.legsOut !== vessel.legsOut) {
+        if (sprite.blueprint !== vessel.blueprint) sprite.assembly = assemble(vessel.blueprint, this.catalog);
+        const assembly = sprite.assembly!;
+        drawVessel(sprite.hull, assembly, vessel.legsOut);
         sprite.heightM = assembly.heightM;
         sprite.blueprint = vessel.blueprint;
+        sprite.legsOut = vessel.legsOut;
       }
 
       const tiny = sprite.heightM * frame.camera.zoom < MARKER_BELOW_PX;
       sprite.hull.visible = !tiny;
-      sprite.plume.visible = !tiny;
+      sprite.plumeLayer.visible = !tiny;
       sprite.marker.visible = tiny;
       sprite.marker.scale.set(1 / frame.camera.zoom);
 
@@ -210,7 +253,7 @@ export class FlightView {
       // The drawing's origin is the base of the core; the vessel's position is its centre of mass,
       // drawn at (−comAcrossM, comM) since the sim's left is the drawing's −x.
       sprite.hull.position.set(vessel.comAcrossM, -vessel.comM);
-      sprite.plume.position.set(vessel.comAcrossM, -vessel.comM);
+      sprite.plumeLayer.position.set(vessel.comAcrossM, -vessel.comM);
       // The parachute hangs from the nose and trails away from the oncoming air.
       sprite.parachute.visible = !tiny && vessel.parachute !== null;
       if (vessel.parachute) {
@@ -219,14 +262,7 @@ export class FlightView {
         drawParachute(sprite.parachute, vessel.parachute.dragAreaM2, vessel.parachute.open);
       }
 
-      drawPlume(sprite.plume, {
-        output: vessel.engineOutput,
-        vacuum: 1 - Math.min(1, vessel.pressureFraction),
-        nozzleWidthM: sprite.nozzleWidthM,
-        timeS: frame.timeS,
-        clearanceM: nozzleClearanceM(vessel, frame.body.radiusM),
-        flicker: this.flicker,
-      });
+      this.updatePlumes(sprite, vessel, frame);
     }
 
     for (const [id, sprite] of this.sprites) {
