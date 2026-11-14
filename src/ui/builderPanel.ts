@@ -18,21 +18,53 @@ export interface BuilderPanelActions {
   saveDesign(): void;
   openLibrary(): void;
   deleteSelected(): void;
+  toggleSymmetry(): void;
+  setCrossfeed(on: boolean): void;
+  /** Moves a part (and its twin) into a stage; one past the last makes a new stage. */
+  setStage(partId: string, stage: number): void;
+  resetStaging(): void;
+  setEngineerBody(bodyId: string): void;
   launch(): void;
   /** Back to the space centre. */
   back(): void;
 }
 
+/** One stage in the staging list, and the parts it fires (a twin pair once). */
+export interface StagingRow {
+  readonly stage: number;
+  readonly parts: readonly { readonly id: string; readonly label: string }[];
+}
+
+/** What the panel says about the selected part beyond its size. */
+export interface BuilderSelectionInfo {
+  readonly stage: number | null;
+  /** For an engine: the tanks it drains, soonest dropped first, each tier draining together. */
+  readonly drainOrder: readonly (readonly string[])[];
+  readonly crossfeed: boolean;
+  readonly mirrored: boolean;
+}
+
 export interface BuilderPanelState {
   readonly name: string;
   readonly selected: StackPart | null;
+  readonly selectedInfo: BuilderSelectionInfo | null;
   readonly canDeleteSelected: boolean;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   /** Reasons the design cannot be launched; empty when it can. */
   readonly issues: readonly string[];
+  /** Things that do not stop a launch but the player should know (thrust that will turn the rocket). */
+  readonly warnings: readonly string[];
   readonly stats: VesselStats;
   readonly engineerPanelOpen: boolean;
+  readonly engineerBodyId: string;
+  readonly engineerBodies: readonly { readonly id: string; readonly name: string }[];
+  readonly symmetric: boolean;
+  /** A short note to the player, or null. */
+  readonly notice: string | null;
+  readonly staging: readonly StagingRow[];
+  /** Whether the player has edited the staging (so it can be put back to automatic). */
+  readonly manualStaging: boolean;
   /** The lowest thrust limit research allows (0 in Sandbox). */
   readonly minThrustLimit: number;
   /** Parts not researched yet, which the palette shows as locked. */
@@ -56,6 +88,13 @@ export class BuilderPanel {
   private readonly name = el('input', 'builder-name');
   private readonly selection = el('div', 'builder-selection');
   private readonly issues = el('ul', 'builder-issues');
+  private readonly warnings = el('ul', 'builder-warnings');
+  private readonly notice = el('div', 'builder-notice');
+  private readonly symmetry: HTMLButtonElement;
+  private readonly staging = el('div', 'builder-staging');
+  private readonly resetStaging: HTMLButtonElement;
+  private stagingKey = '';
+  private warningsKey = '';
   private readonly paletteItems = new Map<string, HTMLButtonElement>();
   private lockedKey = '';
   /** Career only: the design's cost and mass against the funds and the launchpad. */
@@ -75,6 +114,10 @@ export class BuilderPanel {
       if (event.key === 'Enter') this.name.blur();
     });
 
+    this.symmetry = button('Mirror: on (R)', actions.toggleSymmetry);
+    this.symmetry.title = 'Side parts and booster parts go on in mirrored pairs';
+    this.resetStaging = button('Automatic', actions.resetStaging);
+    this.resetStaging.title = 'Put the staging back to the automatic sequence';
     const palette = el('div', 'builder-palette');
     for (const part of parts) {
       const item = el('button', 'button palette-part', part.name);
@@ -101,10 +144,16 @@ export class BuilderPanel {
       this.name,
       edit,
       el('div', 'panel-title', 'Parts'),
+      this.symmetry,
       palette,
+      this.notice,
       el('div', 'panel-title', 'Selected part'),
       this.selection,
+      el('div', 'panel-title', 'Staging'),
+      this.staging,
+      this.resetStaging,
       this.issues,
+      this.warnings,
       this.careerLine,
       this.launch,
       button('Back to space centre', actions.back, 'button builder-back'),
@@ -118,7 +167,19 @@ export class BuilderPanel {
     this.redo.disabled = !state.canRedo;
     this.launch.disabled = state.issues.length > 0;
     this.engineer.element.hidden = !state.engineerPanelOpen;
-    if (state.engineerPanelOpen) this.engineer.update(state.stats);
+    if (state.engineerPanelOpen) this.engineer.update(state.stats, state.engineerBodies, state.engineerBodyId, this.actions.setEngineerBody);
+    const mirrorText = `Mirror: ${state.symmetric ? 'on' : 'off'} (R)`;
+    if (this.symmetry.textContent !== mirrorText) this.symmetry.textContent = mirrorText;
+    this.symmetry.classList.toggle('button-active', state.symmetric);
+    this.notice.hidden = state.notice === null;
+    if (state.notice !== null && this.notice.textContent !== state.notice) this.notice.textContent = state.notice;
+    this.resetStaging.hidden = !state.manualStaging;
+    this.updateStaging(state.staging);
+    const warningsKey = state.warnings.join('\n');
+    if (warningsKey !== this.warningsKey) {
+      this.warningsKey = warningsKey;
+      this.warnings.replaceChildren(...state.warnings.map((warning) => el('li', undefined, warning)));
+    }
 
     const lockedKey = state.lockedParts.join(',');
     if (lockedKey !== this.lockedKey) {
@@ -138,11 +199,53 @@ export class BuilderPanel {
     this.updateSelection(state);
   }
 
+  /** The staging list: one row per stage; drag a part onto another row (or onto "New stage") to move it there. */
+  private updateStaging(rows: readonly StagingRow[]): void {
+    const key = JSON.stringify(rows);
+    if (key === this.stagingKey) return;
+    this.stagingKey = key;
+    this.staging.replaceChildren();
+    const dropZone = (row: HTMLElement, stage: number) => {
+      row.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        row.classList.add('staging-over');
+      });
+      row.addEventListener('dragleave', () => row.classList.remove('staging-over'));
+      row.addEventListener('drop', (event) => {
+        event.preventDefault();
+        row.classList.remove('staging-over');
+        const id = event.dataTransfer?.getData('text/plain');
+        if (id) this.actions.setStage(id, stage);
+      });
+    };
+    rows.forEach((row, index) => {
+      const line = el('div', 'staging-row');
+      line.append(el('span', 'staging-number', String(index + 1)));
+      for (const part of row.parts) {
+        const chip = el('span', 'staging-chip', part.label);
+        chip.draggable = true;
+        chip.title = 'Drag to another stage';
+        chip.addEventListener('dragstart', (event) => event.dataTransfer?.setData('text/plain', part.id));
+        line.append(chip);
+      }
+      dropZone(line, row.stage);
+      this.staging.append(line);
+    });
+    if (rows.length === 0) {
+      this.staging.append(el('div', 'builder-empty', 'Nothing to stage yet.'));
+      return;
+    }
+    const fresh = el('div', 'staging-row staging-new', 'New stage');
+    dropZone(fresh, rows.at(-1)!.stage + 1);
+    this.staging.append(fresh);
+  }
+
   private updateSelection(state: BuilderPanelState): void {
     const part = state.selected;
+    const info = state.selectedInfo;
     // Rebuild only when the selection or its size changes, so the slider keeps the pointer while dragging.
     const key = part
-      ? `${part.instanceId}/${part.diameterM}/${part.heightM}/${state.canDeleteSelected}/${part.def.engine ? 'engine' : ''}/${state.minThrustLimit}`
+      ? `${part.instanceId}/${part.diameterM}/${part.heightM}/${state.canDeleteSelected}/${part.def.engine ? 'engine' : ''}/${state.minThrustLimit}/${JSON.stringify(info)}`
       : '';
     if (key === this.selectionKey) return;
     this.selectionKey = key;
@@ -160,6 +263,8 @@ export class BuilderPanel {
       facts.append(row);
     };
     fact('Dry mass', formatMass(part.dryMassKg));
+    if (info?.stage !== null && info?.stage !== undefined) fact('Stage', String(state.staging.findIndex((row) => row.stage === info.stage) + 1));
+    if (info?.mirrored) fact('Mirrored', 'with its twin');
     if (part.def.tank) {
       fact('Propellant', formatMass(part.propellantCapacityKg));
       fact('Diameter', `${part.diameterM.toFixed(2)} m`);
@@ -186,6 +291,25 @@ export class BuilderPanel {
       head.append(el('span', 'readout-label', 'Thrust limit'), value);
       row.append(head, slider);
       this.selection.append(row);
+    }
+
+    if (part.def.radialDecoupler) {
+      const row = el('label', 'builder-check');
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = info?.crossfeed ?? false;
+      box.addEventListener('change', () => this.actions.setCrossfeed(box.checked));
+      row.append(box, el('span', undefined, 'Crossfeed: the booster feeds the core first'));
+      this.selection.append(row);
+    }
+    if (part.def.engine && info) {
+      if (info.drainOrder.length === 0) {
+        this.selection.append(el('div', 'builder-hint', 'Cannot fire here: something is attached below it.'));
+      } else {
+        const list = el('ol', 'builder-feed');
+        for (const tier of info.drainOrder) list.append(el('li', undefined, tier.join(', ')));
+        this.selection.append(el('div', 'readout-label', 'Draws on, in this order'), list);
+      }
     }
 
     const remove = button('Delete part', this.actions.deleteSelected);

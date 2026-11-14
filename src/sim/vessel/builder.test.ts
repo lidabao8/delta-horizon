@@ -43,7 +43,7 @@ describe('builder operations', () => {
     const design = starterRocket();
     const snapshot = JSON.stringify(design);
     addPart(design, catalog, 'tank', 3);
-    removePart(design, 'parachute');
+    removePart(design, catalog, 'parachute');
     movePart(design, 'parachute', 5);
     resizeTank(design, catalog, 'lander-tank', { lengthM: 5 });
     setThrustLimit(design, catalog, 'lander-engine', 0.5);
@@ -51,12 +51,12 @@ describe('builder operations', () => {
   });
 
   it('removes a part, but never the last one', () => {
-    const design = removePart(starterRocket(), 'decoupler-1');
+    const design = removePart(starterRocket(), catalog, 'decoupler-1');
     expect(ids(design)).not.toContain('decoupler-1');
     expect(ids(design)).toHaveLength(9);
-    expect(removePart(design, 'no-such-part')).toBe(design);
+    expect(removePart(design, catalog, 'no-such-part')).toBe(design);
     const single = newDesign('One', catalog);
-    expect(removePart(single, 'capsule-1')).toBe(single);
+    expect(removePart(single, catalog, 'capsule-1')).toBe(single);
   });
 
   it('reorders: the index is a gap in the stack as it was before the move', () => {
@@ -107,7 +107,7 @@ describe('builder operations', () => {
     design = addPart(design, catalog, 'tank', 4).blueprint;
     design = movePart(design, 'tank-1', 0);
     design = resizeTank(design, catalog, 'tank-1', { diameterM: 0.7 });
-    design = removePart(design, 'decoupler-2');
+    design = removePart(design, catalog, 'decoupler-2');
     expect(designIssues(design, catalog)).toEqual([]);
   });
 });
@@ -149,7 +149,7 @@ describe('undo and redo', () => {
   it('undoes builder operations on a real design', () => {
     const start = starterRocket();
     let history = startHistory(start);
-    history = record(history, removePart(history.present, 'parachute'));
+    history = record(history, removePart(history.present, catalog, 'parachute'));
     history = record(history, resizeTank(history.present, catalog, 'stage-1-tank', { lengthM: 6 }));
     expect(ids(history.present)).not.toContain('parachute');
     history = undo(undo(history));

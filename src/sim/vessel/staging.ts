@@ -164,6 +164,19 @@ export function stageContents(blueprint: Blueprint, catalog: Catalog, stage: num
   };
 }
 
+/** Whether the player has edited this design's staging: every part the stage key fires has a number. */
+export function hasManualStaging(blueprint: Blueprint, catalog: Catalog): boolean {
+  const stageable = blueprint.parts.filter((part) => {
+    const def = catalog.parts[part.partId];
+    return def !== undefined && isStageable(def);
+  });
+  return stageable.length > 0 && stageable.every((part) => part.stage !== undefined);
+}
+
+/** A design's staging as it will fly: its own stage numbers if the player set them, otherwise the automatic sequence. */
+export const withStages = (blueprint: Blueprint, catalog: Catalog): Blueprint =>
+  hasManualStaging(blueprint, catalog) ? blueprint : autoStage(blueprint, catalog);
+
 /** A part's stored stage number, or null if it has none. */
 export const stageOf = (blueprint: Blueprint, instanceId: string): number | null =>
   blueprint.parts.find((part) => part.id === instanceId)?.stage ?? null;

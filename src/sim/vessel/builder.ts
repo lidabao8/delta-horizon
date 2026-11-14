@@ -1,34 +1,148 @@
-import type { Blueprint, PartInstance, PartParams } from '../data/blueprintSchema';
+import type { AttachNode, Blueprint, PartInstance, PartParams } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
+import { isStageable } from '../data/partSchema';
 import { clamp } from '../math/angles';
-import { blueprintFromStack, type StackEntry } from './blueprint';
-import { coreColumn } from './tree';
+import { blueprintFromStack } from './blueprint';
+import { autoStage, hasManualStaging } from './staging';
+
+export { hasManualStaging };
+import { columnThrough, coreColumn, sideChildren } from './tree';
 
 /**
  * The builder's operations. Each takes a blueprint and returns a new one;
- * none changes its input. The stack is treated as a list, top first.
+ * none changes its input.
+ *
+ * A design is columns of main parts: the core column, and side columns held
+ * by radial decouplers. Within a column the parts are a list, top first, and
+ * the operations keep the list's links (top root for the core; for a side
+ * column, the held part stays held and the others chain up and down from it).
+ * Side parts (radial decouplers, legs) sit on the side nodes of tanks and
+ * capsules. Mirror twins are edited together.
+ *
+ * Staging: a design either has no stage numbers (the automatic sequence) or a
+ * stage number on every part the stage key fires (staging the player edited).
+ * Operations keep a manually staged design manually staged: new parts take the
+ * stage the automatic sequence would give them, and the numbers are closed up.
  */
 
 export const MIN_THRUST_LIMIT = 0.01;
 
-const toEntries = (blueprint: Blueprint): StackEntry[] =>
-  coreColumn(blueprint).map((part: PartInstance) => ({
-    id: part.id,
-    partId: part.partId,
-    ...(part.params ? { params: part.params } : {}),
-  }));
+/** Which column: the core (null), or the side column held by this radial decoupler. */
+export type ColumnKey = string | null;
 
-const rebuild = (blueprint: Blueprint, entries: readonly StackEntry[]): Blueprint =>
-  blueprintFromStack(blueprint.name, entries);
+const byId = (blueprint: Blueprint, id: string): PartInstance | undefined => blueprint.parts.find((part) => part.id === id);
+
+/** The part a radial decoupler holds in its side column, if any. */
+const heldBy = (blueprint: Blueprint, decouplerId: string): PartInstance | undefined => sideChildren(blueprint, decouplerId)[0];
+
+/** The parts of a column, top first. */
+export function columnParts(blueprint: Blueprint, column: ColumnKey): PartInstance[] {
+  if (column === null) return coreColumn(blueprint);
+  const held = heldBy(blueprint, column);
+  return held ? columnThrough(blueprint, held) : [];
+}
+
+/** The column a main part is in. */
+export function columnOfPart(blueprint: Blueprint, id: string): ColumnKey {
+  if (coreColumn(blueprint).some((part) => part.id === id)) return null;
+  for (const part of blueprint.parts) {
+    if (!part.attachedTo) continue;
+    const parent = byId(blueprint, part.attachedTo.instanceId);
+    if (parent && (part.attachedTo.node === 'left' || part.attachedTo.node === 'right') && columnThrough(blueprint, part).some((p) => p.id === id)) {
+      return parent.id;
+    }
+  }
+  return null;
+}
+
+/**
+ * Relinks a column's parts in the order given, top first. In the core the top
+ * part is the root. In a side column the held part stays held by the
+ * decoupler (or, if it has gone, the part now nearest where it was).
+ */
+function rechain(blueprint: Blueprint, column: ColumnKey, order: readonly PartInstance[], heldIndex = 0): Blueprint {
+  const links = new Map<string, PartInstance['attachedTo']>();
+  if (column === null) {
+    order.forEach((part, index) => links.set(part.id, index === 0 ? null : { instanceId: order[index - 1]!.id, node: 'bottom' }));
+  } else {
+    const decoupler = byId(blueprint, column)!;
+    const side = decoupler.attachedTo?.node === 'right' ? 'right' : decoupler.attachedTo?.node === 'left' ? 'left' : (heldBy(blueprint, column)?.attachedTo?.node ?? 'left');
+    const held = clamp(heldIndex, 0, order.length - 1);
+    order.forEach((part, index) => {
+      if (index === held) links.set(part.id, { instanceId: column, node: side as AttachNode });
+      else if (index < held) links.set(part.id, { instanceId: order[index + 1]!.id, node: 'top' });
+      else links.set(part.id, { instanceId: order[index - 1]!.id, node: 'bottom' });
+    });
+  }
+  const inColumn = new Set(order.map((part) => part.id));
+  const listed = column === null ? [...order, ...blueprint.parts.filter((part) => !inColumn.has(part.id))] : blueprint.parts;
+  return {
+    ...blueprint,
+    parts: listed.map((part) => (links.has(part.id) ? { ...part, attachedTo: links.get(part.id)! } : part)),
+  };
+}
+
+/** Index of the held part within its side column (0 for the core). */
+const heldIndexOf = (blueprint: Blueprint, column: ColumnKey): number => {
+  if (column === null) return 0;
+  const held = heldBy(blueprint, column);
+  return held ? columnParts(blueprint, column).findIndex((part) => part.id === held.id) : 0;
+};
 
 /** An instance id not yet used in the blueprint: "tank-1", "tank-2" and so on. */
-function freshId(blueprint: Blueprint, partId: string): string {
-  const used = new Set(blueprint.parts.map((part) => part.id));
+function freshId(blueprint: Blueprint, partId: string, taken: ReadonlySet<string> = new Set()): string {
+  const used = new Set([...blueprint.parts.map((part) => part.id), ...taken]);
   for (let n = 1; ; n += 1) {
     const id = `${partId}-${n}`;
     if (!used.has(id)) return id;
   }
 }
+
+/** A tank starts at its default size, an engine at full thrust. */
+const defaultParams = (catalog: Catalog, partId: string): PartParams | undefined => {
+  const def = catalog.parts[partId]!;
+  return def.tank ? { diameterM: def.diameterM, lengthM: def.heightM } : def.engine ? { thrustLimit: 1 } : undefined;
+};
+
+/** Closes up gaps in the stage numbers, keeping their order. */
+function compactStages(blueprint: Blueprint): Blueprint {
+  const used = [...new Set(blueprint.parts.flatMap((part) => (part.stage === undefined ? [] : [part.stage])))].sort((a, b) => a - b);
+  const renumber = new Map(used.map((stage, index) => [stage, index]));
+  return { ...blueprint, parts: blueprint.parts.map((part) => (part.stage === undefined ? part : { ...part, stage: renumber.get(part.stage)! })) };
+}
+
+/**
+ * After a structural change: a manually staged design gives its new parts the
+ * stage the automatic sequence would (within the stages there are, or one
+ * after them), and closes up the numbers. A design with automatic staging is
+ * left without numbers.
+ */
+function restage(before: Blueprint, after: Blueprint, catalog: Catalog): Blueprint {
+  if (!hasManualStaging(before, catalog)) return after;
+  const auto = autoStage(after, catalog);
+  const highest = Math.max(-1, ...after.parts.flatMap((part) => (part.stage === undefined ? [] : [part.stage])));
+  return compactStages({
+    ...after,
+    parts: after.parts.map((part) => {
+      const def = catalog.parts[part.partId];
+      if (!def || !isStageable(def) || part.stage !== undefined) return part;
+      return { ...part, stage: clamp(byId(auto, part.id)!.stage!, 0, highest + 1) };
+    }),
+  });
+}
+
+/** Drops mirror links that point at parts no longer there. */
+const tidyMirrors = (blueprint: Blueprint): Blueprint => {
+  const ids = new Set(blueprint.parts.map((part) => part.id));
+  return {
+    ...blueprint,
+    parts: blueprint.parts.map((part) => {
+      if (part.mirror === undefined || ids.has(part.mirror)) return part;
+      const { mirror: _gone, ...rest } = part;
+      return rest;
+    }),
+  };
+};
 
 /** A new design: a capsule on its own. */
 export function newDesign(name: string, catalog: Catalog): Blueprint {
@@ -39,70 +153,207 @@ export function newDesign(name: string, catalog: Catalog): Blueprint {
 
 export interface Added {
   readonly blueprint: Blueprint;
-  /** The instance id of the new part. */
+  /** The instance id of the new part (the first, when a twin was added too). */
   readonly id: string;
 }
 
 /**
- * Inserts a new part so that it ends up at position `index` in the stack
- * (0 is the top; the stack's length is below everything). A tank starts at
- * its default size and an engine at full thrust.
+ * Inserts a new main part so that it ends up at position `index` in a column
+ * (0 is the top; the column's length is below everything). Into a side
+ * column whose decoupler has a mirror twin, with `symmetric`, the same part
+ * goes into the twin's column too, as its mirror twin.
  */
-export function addPart(blueprint: Blueprint, catalog: Catalog, partId: string, index: number): Added {
+export function addPart(
+  blueprint: Blueprint,
+  catalog: Catalog,
+  partId: string,
+  index: number,
+  column: ColumnKey = null,
+  symmetric = true,
+): Added {
   const def = catalog.parts[partId];
   if (!def) throw new Error(`Unknown part "${partId}".`);
-  const entries = toEntries(blueprint);
+  if (def.sideMount) throw new Error(`"${def.name}" goes on the side of a part, not in a column.`);
+  const params = defaultParams(catalog, partId);
   const id = freshId(blueprint, partId);
-  const params: PartParams | undefined = def.tank
-    ? { diameterM: def.diameterM, lengthM: def.heightM }
-    : def.engine
-      ? { thrustLimit: 1 }
-      : undefined;
-  entries.splice(clamp(index, 0, entries.length), 0, { id, partId, ...(params ? { params } : {}) });
-  return { blueprint: rebuild(blueprint, entries), id };
+
+  const insert = (into: Blueprint, key: ColumnKey, newId: string, mirror?: string): Blueprint => {
+    const order = columnParts(into, key);
+    const held = heldIndexOf(into, key);
+    const at = clamp(index, 0, order.length);
+    const part: PartInstance = {
+      id: newId,
+      partId,
+      ...(params ? { params } : {}),
+      ...(mirror ? { mirror } : {}),
+      attachedTo: null,
+    };
+    const withPart: Blueprint = { ...into, parts: [...into.parts, part] };
+    order.splice(at, 0, part);
+    // A part put above the held one shifts it down the list; the held part stays held.
+    return rechain(withPart, key, order, order.length === 1 ? 0 : at <= held ? held + 1 : held);
+  };
+
+  const twinColumn = column !== null && symmetric ? byId(blueprint, column)?.mirror : undefined;
+  let next: Blueprint;
+  if (twinColumn) {
+    const twinId = freshId(blueprint, partId, new Set([id]));
+    next = insert(insert(blueprint, column, id, twinId), twinColumn, twinId, id);
+  } else {
+    next = insert(blueprint, column, id);
+  }
+  return { blueprint: restage(blueprint, next, catalog), id };
 }
 
-/** Removes a part. The last part cannot be removed: a blueprint is never empty. */
-export function removePart(blueprint: Blueprint, id: string): Blueprint {
-  const entries = toEntries(blueprint);
-  if (entries.length <= 1 || !entries.some((entry) => entry.id === id)) return blueprint;
-  return rebuild(blueprint, entries.filter((entry) => entry.id !== id));
+const opposite = (node: 'left' | 'right'): 'left' | 'right' => (node === 'left' ? 'right' : 'left');
+
+/**
+ * Puts a side part (a radial decoupler or a leg) on the `node` side of a tank
+ * or capsule, `alongM` below its top. With `symmetric`, a twin goes on the
+ * mirror place: the other side of the same part for the core, or the mirror
+ * side of the parent's own twin.
+ */
+export function addSidePart(
+  blueprint: Blueprint,
+  catalog: Catalog,
+  partId: string,
+  parentId: string,
+  node: 'left' | 'right',
+  alongM: number,
+  symmetric = true,
+): Added {
+  const def = catalog.parts[partId];
+  if (!def) throw new Error(`Unknown part "${partId}".`);
+  if (!def.sideMount) throw new Error(`"${def.name}" is not a side part.`);
+  const parent = byId(blueprint, parentId);
+  if (!parent) throw new Error(`No part "${parentId}".`);
+  const id = freshId(blueprint, partId);
+  const twinParent = symmetric ? (parent.mirror ?? parent.id) : null;
+  const twinId = twinParent ? freshId(blueprint, partId, new Set([id])) : null;
+  const parts: PartInstance[] = [
+    { id, partId, ...(twinId ? { mirror: twinId } : {}), attachedTo: { instanceId: parentId, node, alongM } },
+  ];
+  if (twinId && twinParent) {
+    parts.push({ id: twinId, partId, mirror: id, attachedTo: { instanceId: twinParent, node: opposite(node), alongM } });
+  }
+  return { blueprint: restage(blueprint, { ...blueprint, parts: [...blueprint.parts, ...parts] }, catalog), id };
+}
+
+/** Every part attached beyond `id` (away from the root), and `id` itself. */
+function subtree(blueprint: Blueprint, id: string): Set<string> {
+  const ids = new Set([id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const part of blueprint.parts) {
+      if (!ids.has(part.id) && part.attachedTo && ids.has(part.attachedTo.instanceId)) {
+        ids.add(part.id);
+        grew = true;
+      }
+    }
+  }
+  return ids;
 }
 
 /**
- * Moves a part to sit at position `index` of the stack as it is before the
- * move (so "between parts 2 and 3" is index 3 wherever the part started).
+ * Removes a part. A side part takes everything it holds (a radial decoupler,
+ * its whole side column); a main part takes the side parts on it; the held
+ * part of a side column takes the column and its decoupler. Twins go
+ * together. The last part of the core cannot be removed: a blueprint is never
+ * empty.
+ */
+export function removePart(blueprint: Blueprint, catalog: Catalog, id: string): Blueprint {
+  const part = byId(blueprint, id);
+  if (!part) return blueprint;
+  const core = coreColumn(blueprint);
+
+  const removing = new Set<string>();
+  const columnsToRechain = new Map<ColumnKey, PartInstance[]>();
+  const take = (targetId: string): void => {
+    const target = byId(blueprint, targetId);
+    if (!target) return;
+    const link = target.attachedTo;
+    const parent = link ? byId(blueprint, link.instanceId) : undefined;
+    const onSide = link?.node === 'left' || link?.node === 'right';
+    if (onSide && parent && catalog.parts[target.partId]?.sideMount) {
+      // A side part: it and all it holds.
+      for (const gone of subtree(blueprint, target.id)) removing.add(gone);
+      return;
+    }
+    if (onSide && parent) {
+      // The held part of a side column: the column goes with its decoupler.
+      take(parent.id);
+      return;
+    }
+    // A main part in a column: it and the side parts on it; the column closes up.
+    const column = core.some((p) => p.id === target.id) ? null : columnOfPart(blueprint, target.id);
+    removing.add(target.id);
+    for (const side of sideChildren(blueprint, target.id)) for (const gone of subtree(blueprint, side.id)) removing.add(gone);
+    columnsToRechain.set(column, columnParts(blueprint, column));
+  };
+  take(id);
+  if (part.mirror) take(part.mirror);
+  if (removing.size === 0 || core.every((p) => removing.has(p.id))) return blueprint;
+
+  let next: Blueprint = { ...blueprint, parts: blueprint.parts.filter((p) => !removing.has(p.id)) };
+  for (const [column, before] of columnsToRechain) {
+    if (column !== null && removing.has(column)) continue;
+    const held = heldIndexOf(blueprint, column);
+    const order = before.filter((p) => !removing.has(p.id)).map((p) => byId(next, p.id)!);
+    if (order.length === 0) continue;
+    // The held part is gone: the part below it (or above, if none) is held instead.
+    const heldId = before[held]?.id;
+    const newHeld = heldId && !removing.has(heldId) ? order.findIndex((p) => p.id === heldId) : Math.min(held, order.length - 1);
+    next = rechain(next, column, order, newHeld);
+  }
+  next = tidyMirrors(next);
+  return hasManualStaging(blueprint, catalog) ? compactStages(next) : next;
+}
+
+/**
+ * Moves a main part to sit at position `index` of its column as it is before
+ * the move (so "between parts 2 and 3" is index 3 wherever the part started).
+ * Parts on its sides go with it.
  */
 export function movePart(blueprint: Blueprint, id: string, index: number): Blueprint {
-  const entries = toEntries(blueprint);
-  const from = entries.findIndex((entry) => entry.id === id);
+  const column = columnOfPart(blueprint, id);
+  const order = columnParts(blueprint, column);
+  const from = order.findIndex((part) => part.id === id);
   if (from === -1) return blueprint;
-  const target = clamp(index, 0, entries.length);
+  const target = clamp(index, 0, order.length);
   const to = target > from ? target - 1 : target;
   if (to === from) return blueprint;
-  const [moved] = entries.splice(from, 1);
-  entries.splice(to, 0, moved!);
-  return rebuild(blueprint, entries);
+  const held = order[heldIndexOf(blueprint, column)]!.id;
+  const [moved] = order.splice(from, 1);
+  order.splice(to, 0, moved!);
+  return rechain(blueprint, column, order, order.findIndex((part) => part.id === held));
 }
 
+/** Moves a side part (and its twin) to `alongM` below the top of its parent. */
+export function moveSidePart(blueprint: Blueprint, id: string, alongM: number): Blueprint {
+  const part = byId(blueprint, id);
+  if (!part?.attachedTo || part.attachedTo.alongM === undefined || part.attachedTo.alongM === alongM) return blueprint;
+  const ids = new Set([id, ...(part.mirror ? [part.mirror] : [])]);
+  return {
+    ...blueprint,
+    parts: blueprint.parts.map((p) => (ids.has(p.id) && p.attachedTo ? { ...p, attachedTo: { ...p.attachedTo, alongM } } : p)),
+  };
+}
+
+/** Changes the params of a part and its twin. */
 function withParams(blueprint: Blueprint, id: string, change: (params: PartParams) => PartParams): Blueprint {
-  return rebuild(
-    blueprint,
-    toEntries(blueprint).map((entry) => (entry.id === id ? { ...entry, params: change(entry.params ?? {}) } : entry)),
-  );
+  const part = byId(blueprint, id);
+  const ids = new Set([id, ...(part?.mirror ? [part.mirror] : [])]);
+  return { ...blueprint, parts: blueprint.parts.map((p) => (ids.has(p.id) ? { ...p, params: change(p.params ?? {}) } : p)) };
 }
 
-const instance = (blueprint: Blueprint, id: string): PartInstance | undefined =>
-  blueprint.parts.find((part) => part.id === id);
-
-/** Sets a tank's size, kept within the range the part allows. Other parts are left alone. */
+/** Sets a tank's size (and its twin's), kept within the range the part allows. Other parts are left alone. */
 export function resizeTank(
   blueprint: Blueprint,
   catalog: Catalog,
   id: string,
   size: { readonly diameterM?: number; readonly lengthM?: number },
 ): Blueprint {
-  const part = instance(blueprint, id);
+  const part = byId(blueprint, id);
   const def = part ? catalog.parts[part.partId] : undefined;
   if (!part || !def?.tank) return blueprint;
   const tank = def.tank;
@@ -113,11 +364,37 @@ export function resizeTank(
   }));
 }
 
-/** Sets an engine's thrust limit, kept within 1–100%. Other parts are left alone. */
+/** Sets an engine's thrust limit (and its twin's), kept within 1–100%. Other parts are left alone. */
 export function setThrustLimit(blueprint: Blueprint, catalog: Catalog, id: string, thrustLimit: number): Blueprint {
-  const part = instance(blueprint, id);
+  const part = byId(blueprint, id);
   if (!part || !catalog.parts[part.partId]?.engine) return blueprint;
   return withParams(blueprint, id, (params) => ({ ...params, thrustLimit: clamp(thrustLimit, MIN_THRUST_LIMIT, 1) }));
+}
+
+/** Turns a radial decoupler's crossfeed (and its twin's) on or off. Other parts are left alone. */
+export function setCrossfeed(blueprint: Blueprint, catalog: Catalog, id: string, crossfeed: boolean): Blueprint {
+  const part = byId(blueprint, id);
+  if (!part || !catalog.parts[part.partId]?.radialDecoupler || Boolean(part.params?.crossfeed) === crossfeed) return blueprint;
+  return withParams(blueprint, id, (params) => ({ ...params, crossfeed }));
+}
+
+/**
+ * Moves a part the stage key fires (and its twin) into stage `stage`; one past
+ * the last stage makes a new last stage. The design keeps its stage numbers
+ * from then on (manual staging), closed up so there are no empty stages.
+ */
+export function setStage(blueprint: Blueprint, catalog: Catalog, id: string, stage: number): Blueprint {
+  const numbered = hasManualStaging(blueprint, catalog) ? blueprint : autoStage(blueprint, catalog);
+  const part = byId(numbered, id);
+  if (!part || part.stage === undefined) return blueprint;
+  const ids = new Set([id, ...(part.mirror ? [part.mirror] : [])]);
+  return compactStages({ ...numbered, parts: numbered.parts.map((p) => (ids.has(p.id) ? { ...p, stage: Math.max(0, stage) } : p)) });
+}
+
+/** Back to the automatic staging sequence: the design's stage numbers are dropped. */
+export function resetStaging(blueprint: Blueprint): Blueprint {
+  if (!blueprint.parts.some((part) => part.stage !== undefined)) return blueprint;
+  return { ...blueprint, parts: blueprint.parts.map(({ stage: _stage, ...part }) => part) };
 }
 
 /** Renames the design. A blank name is ignored. */

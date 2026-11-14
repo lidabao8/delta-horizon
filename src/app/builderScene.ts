@@ -1,10 +1,31 @@
-import type { BuilderHandle, BuilderView } from '../render/builderView/builderView';
+import type { BuilderHandle, BuilderMarkers, BuilderView, DropTarget } from '../render/builderView/builderView';
+import { drawnX } from '../render/flightView/vesselGraphic';
 import type { Blueprint } from '../sim/data/blueprintSchema';
 import { getBody } from '../sim/bodies/system';
 import { assemble, type Assembly } from '../sim/vessel/assemble';
 import { blueprintFromStack, designIssues } from '../sim/vessel/blueprint';
-import { addPart, movePart, newDesign, removePart, renameDesign, resizeTank, setThrustLimit } from '../sim/vessel/builder';
-import { staged, vesselStats } from '../sim/vessel/deltaV';
+import {
+  addPart,
+  addSidePart,
+  columnOfPart,
+  hasManualStaging,
+  movePart,
+  moveSidePart,
+  newDesign,
+  removePart,
+  renameDesign,
+  resetStaging,
+  resizeTank,
+  setCrossfeed,
+  setStage,
+  setThrustLimit,
+} from '../sim/vessel/builder';
+import { staged, vesselStats, type VesselStats } from '../sim/vessel/deltaV';
+import { drainOrder } from '../sim/vessel/feed';
+import { fullPropellant } from '../sim/vessel/assemble';
+import { massProps } from '../sim/vessel/massProps';
+import { overlapIssues } from '../sim/vessel/overlap';
+import type { BuilderSelectionInfo, StagingRow } from '../ui/builderPanel';
 import { amend, canRedo, canUndo, record, redo, startHistory, undo, type History } from '../sim/vessel/history';
 import type { SimContext } from '../sim/world/context';
 import type { BuilderPanel } from '../ui/builderPanel';
@@ -46,8 +67,13 @@ export class BuilderScene {
   private engineerPanelOpen = false;
   private active = false;
   private fitted = false;
-  private readonly gravityMS2: number;
-  /** What the game's research allows (everything in Sandbox). */
+  /** The body the engineer's panel measures TWR and sea-level figures against. */
+  private engineerBodyId: string;
+  /** Mirror symmetry: side parts and side-column parts go on in mirrored pairs. */
+  private symmetric = true;
+  /** A short note to the player (a placement refused, say), until the time given. */
+  private notice: { readonly text: string; readonly untilMs: number } | null = null;
+  /** What research allows (everything in Sandbox). */
   private rules: Allowed;
   /** Career only: why the design cannot be launched beyond research (too heavy, too dear). */
   private launchIssues: readonly string[] = [];
@@ -62,8 +88,7 @@ export class BuilderScene {
   ) {
     this.history = startHistory(design);
     this.rules = allowed(null, sim.catalog);
-    const root = getBody(sim.bodies, sim.bodies.rootId);
-    this.gravityMS2 = root.mu / root.radiusM ** 2;
+    this.engineerBodyId = sim.bodies.rootId;
 
     canvas.addEventListener('pointerdown', (event) => this.onCanvasDown(event));
     window.addEventListener('pointermove', (event) => this.onMove(event));
@@ -147,9 +172,30 @@ export class BuilderScene {
     this.afterHistoryJump();
   }
 
+  toggleSymmetry(): void {
+    this.symmetric = !this.symmetric;
+  }
+
+  setEngineerBody(bodyId: string): void {
+    if (this.sim.bodies.bodies[bodyId]) this.engineerBodyId = bodyId;
+  }
+
+  setCrossfeed(on: boolean): void {
+    if (this.selectedId) this.edit(setCrossfeed(this.design, this.sim.catalog, this.selectedId, on));
+  }
+
+  /** Moves a part (and its twin) to another stage; `stage` one past the last makes a new stage. */
+  setStage(partId: string, stage: number): void {
+    this.edit(setStage(this.design, this.sim.catalog, partId, stage));
+  }
+
+  resetStaging(): void {
+    this.edit(resetStaging(this.design));
+  }
+
   deleteSelected(): void {
     if (!this.selectedId) return;
-    const next = removePart(this.design, this.selectedId);
+    const next = removePart(this.design, this.sim.catalog, this.selectedId);
     if (next !== this.design) this.selectedId = null;
     this.edit(next);
   }
@@ -173,6 +219,9 @@ export class BuilderScene {
       case 'deleteSelected':
         this.deleteSelected();
         return true;
+      case 'toggleSymmetry':
+        this.toggleSymmetry();
+        return true;
       case 'toggleEngineerPanel':
         this.engineerPanelOpen = !this.engineerPanelOpen;
         return true;
@@ -190,35 +239,139 @@ export class BuilderScene {
       this.view.fit(assembly, screenHeight);
       this.fitted = true;
     }
-    const selected = assembly.core.find((part) => part.instanceId === this.selectedId) ?? null;
+    const selected = assembly.allParts.find((part) => part.instanceId === this.selectedId) ?? null;
     const point = this.view.toMetres(this.cursor.x, this.cursor.y);
     const dropping =
       this.gesture && (this.gesture.kind === 'move' || this.gesture.kind === 'palette') && this.gesture.dragging
         ? this.gesture
         : null;
+    const stats = this.stats();
 
     this.view.update({
       assembly,
       selectedId: this.selectedId,
       selectedIsTank: Boolean(selected?.def.tank),
-      insertionIndex: dropping && this.overCanvas() ? this.view.gapAt(assembly, point.y) : null,
+      dropTarget: dropping && this.overCanvas() ? this.dropTarget(dropping.partId, dropping.kind === 'move', point) : null,
       ghost: dropping?.kind === 'palette' ? { assembly: dropping.ghost, at: point } : null,
+      markers: this.markers(stats),
       screenWidth,
       screenHeight,
     });
 
+    if (this.notice && this.notice.untilMs < performance.now()) this.notice = null;
     this.panel.update({
       name: this.design.name,
       selected,
-      canDeleteSelected: selected !== null && assembly.core.length > 1,
+      selectedInfo: selected ? this.selectionInfo(selected.instanceId) : null,
+      canDeleteSelected: selected !== null && assembly.allParts.length > 1,
       canUndo: canUndo(this.history),
       canRedo: canRedo(this.history),
       issues: this.issues,
-      stats: vesselStats(staged(this.design, this.sim.catalog), this.sim.catalog, { gravityMS2: this.gravityMS2 }),
+      warnings: stats.stages.flatMap((stage) =>
+        stage.offCentre?.warning
+          ? [`Stage ${stage.stageNumber}: its thrust passes ${stage.offCentre.offsetM.toFixed(2)} m from the centre of mass and will turn the rocket.`]
+          : [],
+      ),
+      stats,
       engineerPanelOpen: this.engineerPanelOpen,
+      engineerBodyId: this.engineerBodyId,
+      engineerBodies: this.sim.bodies.list.filter((body) => body.radiusM > 0).map((body) => ({ id: body.id, name: body.name })),
       minThrustLimit: this.rules.minThrustLimit,
       lockedParts: this.rules.parts ? this.sim.catalog.partList.filter((part) => !this.rules.parts!.has(part.id)).map((part) => part.id) : [],
+      symmetric: this.symmetric,
+      notice: this.notice?.text ?? null,
+      staging: this.stagingRows(),
+      manualStaging: hasManualStaging(this.design, this.sim.catalog),
     });
+  }
+
+  /** The engineer's figures for the design, against the chosen body. */
+  private stats(): VesselStats {
+    const body = getBody(this.sim.bodies, this.engineerBodyId);
+    const tuning = this.sim.catalog.tuning;
+    return vesselStats(staged(this.design, this.sim.catalog), this.sim.catalog, {
+      gravityMS2: body.mu / body.radiusM ** 2,
+      seaLevelPressurePa: body.atmosphere?.seaLevelPressurePa ?? 0,
+      control: { minRadS2: tuning.turnAcceleration.minRadS2, maxRadS2: tuning.turnAcceleration.maxRadS2, warnFraction: tuning.thrustOffsetWarnFraction },
+    });
+  }
+
+  /** Centre of mass full and empty, and the first stage's centre of thrust, in drawing metres. */
+  private markers(stats: VesselStats): BuilderMarkers {
+    const assembly = assemble(this.design, this.sim.catalog);
+    const full = massProps(assembly, fullPropellant(assembly));
+    const empty = massProps(assembly, {});
+    const first = stats.stages[0];
+    const engines = first ? assembly.allParts.filter((part) => first.engineIds.includes(part.instanceId)) : [];
+    return {
+      comFull: { x: -full.comAcrossM, y: full.comM },
+      comEmpty: { x: -empty.comAcrossM, y: empty.comM },
+      thrust:
+        first && engines.length > 0
+          ? { at: { x: -first.thrustAcrossM, y: Math.min(...engines.map((part) => part.bottomM)) }, warning: first.offCentre?.warning ?? false }
+          : null,
+    };
+  }
+
+  /** Where a dragged part would go. A moved main part stays in its own column; a moved side part on its own parent. */
+  private dropTarget(partId: string, moving: boolean, point: { x: number; y: number }): DropTarget | null {
+    const assembly = assemble(this.design, this.sim.catalog);
+    const instance = moving ? this.design.parts.find((part) => part.id === partId) : undefined;
+    const def = this.sim.catalog.parts[instance?.partId ?? partId];
+    if (!def) return null;
+    if (def.sideMount) {
+      const target = this.view.sideTargetAt(assembly, point);
+      return target && (!instance || (target.kind === 'side' && target.parentId === instance.attachedTo?.instanceId)) ? target : null;
+    }
+    const target = this.view.columnTargetAt(assembly, point);
+    return !instance || (target.kind === 'column' && target.column === columnOfPart(this.design, partId)) ? target : null;
+  }
+
+  /** What the panel shows about the selected part beyond its size: its stage, its feed, its crossfeed. */
+  private selectionInfo(id: string): BuilderSelectionInfo {
+    const design = staged(this.design, this.sim.catalog);
+    const assembly = assemble(design, this.sim.catalog);
+    const names = new Map(assembly.allParts.map((part) => [part.instanceId, describePart(part)]));
+    const instance = design.parts.find((part) => part.id === id);
+    return {
+      stage: instance?.stage ?? null,
+      drainOrder: drainOrder(assembly, id).map((tier) => tier.map((tankId) => names.get(tankId) ?? tankId)),
+      crossfeed: instance?.params?.crossfeed ?? false,
+      mirrored: instance?.mirror !== undefined,
+    };
+  }
+
+  /** The staging list: each stage's parts, a twin pair shown once. */
+  private stagingRows(): StagingRow[] {
+    const design = staged(this.design, this.sim.catalog);
+    const stages = [...new Set(design.parts.flatMap((part) => (part.stage === undefined ? [] : [part.stage])))].sort((a, b) => a - b);
+    return stages.map((stage) => {
+      const parts = design.parts.filter((part) => part.stage === stage);
+      const shown = parts.filter((part) => !part.mirror || !parts.some((other) => other.id === part.mirror) || part.id < part.mirror);
+      return {
+        stage,
+        parts: shown.map((part) => ({
+          id: part.id,
+          label: `${this.sim.catalog.parts[part.partId]!.name}${part.mirror && parts.some((other) => other.id === part.mirror) ? ' ×2' : ''}`,
+        })),
+      };
+    });
+  }
+
+  /** Shows a short note in the panel. */
+  private say(text: string): void {
+    this.notice = { text, untilMs: performance.now() + 3500 };
+  }
+
+  /** Applies a placement, unless it would make parts overlap that did not before. */
+  private place(next: Blueprint): boolean {
+    const before = overlapIssues(assemble(this.design, this.sim.catalog)).length;
+    if (overlapIssues(assemble(next, this.sim.catalog)).length > before) {
+      this.say('There is no room there: parts would overlap.');
+      return false;
+    }
+    this.edit(next);
+    return true;
   }
 
   /** Applies a new version of the design. With a tag, repeated edits fold into one undo step. */
@@ -245,7 +398,7 @@ export class BuilderScene {
     const assembly = assemble(this.design, this.sim.catalog);
     const point = this.view.toMetres(event.clientX, event.clientY);
 
-    const selected = assembly.core.find((part) => part.instanceId === this.selectedId);
+    const selected = assembly.allParts.find((part) => part.instanceId === this.selectedId);
     const handle = selected?.def.tank ? this.view.handleAt(selected, point) : null;
     if (selected && handle) {
       this.gesture = { kind: 'resize', handle, partId: selected.instanceId };
@@ -274,13 +427,13 @@ export class BuilderScene {
       gesture.lastY = event.clientY;
     } else if (gesture.kind === 'resize') {
       const assembly = assemble(this.design, this.sim.catalog);
-      const part = assembly.core.find((candidate) => candidate.instanceId === gesture.partId);
+      const part = assembly.allParts.find((candidate) => candidate.instanceId === gesture.partId);
       if (!part) return;
       const point = this.view.toMetres(event.clientX, event.clientY);
       const size =
         gesture.handle === 'length'
           ? { lengthM: Math.min(snap(point.y - part.bottomM, LENGTH_SNAP_M), this.rules.tankMaxLengthM) }
-          : { diameterM: Math.min(snap(2 * Math.abs(point.x), DIAMETER_SNAP_M), this.rules.tankMaxDiameterM) };
+          : { diameterM: Math.min(snap(2 * Math.abs(point.x - drawnX(part)), DIAMETER_SNAP_M), this.rules.tankMaxDiameterM) };
       this.edit(resizeTank(this.design, this.sim.catalog, gesture.partId, size), `resize-${gesture.partId}`);
     } else if (!gesture.dragging) {
       gesture.dragging =
@@ -294,20 +447,46 @@ export class BuilderScene {
     if (!this.active || !gesture) return;
     this.cursor = { x: event.clientX, y: event.clientY };
     this.continuousTag = null;
-
-    const assembly = assemble(this.design, this.sim.catalog);
-    const gap = this.view.gapAt(assembly, this.view.toMetres(event.clientX, event.clientY).y);
+    const point = this.view.toMetres(event.clientX, event.clientY);
+    const catalog = this.sim.catalog;
 
     if (gesture.kind === 'move' && gesture.dragging && this.overCanvas()) {
-      this.edit(movePart(this.design, gesture.partId, gap));
+      const target = this.dropTarget(gesture.partId, true, point);
+      if (target?.kind === 'column') this.edit(movePart(this.design, gesture.partId, target.index));
+      if (target?.kind === 'side') this.place(moveSidePart(this.design, gesture.partId, target.alongM));
     } else if (gesture.kind === 'palette') {
-      // Dropped on the rocket: goes in that gap. Clicked, or dropped elsewhere on the panel: goes on the bottom.
       if (gesture.dragging && !this.overCanvas()) return;
       if (this.rules.parts && !this.rules.parts.has(gesture.partId)) return;
-      const index = gesture.dragging ? gap : assembly.core.length;
-      const added = addPart(this.design, this.sim.catalog, gesture.partId, index);
-      this.selectedId = added.id;
-      this.edit(added.blueprint);
+      const def = catalog.parts[gesture.partId]!;
+      if (def.sideMount) {
+        // A side part goes where it is dropped, or, clicked, beside the selected tank or capsule.
+        let target = gesture.dragging ? this.dropTarget(gesture.partId, false, point) : null;
+        if (!gesture.dragging) {
+          const parent = assemble(this.design, catalog).allParts.find((part) => part.instanceId === this.selectedId);
+          if (parent && (parent.def.tank || parent.def.command)) {
+            target = { kind: 'side', parentId: parent.instanceId, node: 'left', alongM: snap(parent.heightM / 2, 0.1), x: 0, y: 0 };
+          }
+        }
+        if (target?.kind !== 'side') {
+          this.say(`Drag the ${def.name.toLowerCase()} onto the side of a tank or the capsule.`);
+          return;
+        }
+        const added = addSidePart(this.design, catalog, gesture.partId, target.parentId, target.node, target.alongM, this.symmetric);
+        if (this.place(added.blueprint)) this.selectedId = added.id;
+        return;
+      }
+      // Dropped on the rocket: goes in that gap. Clicked, or dropped elsewhere on the panel: goes on the bottom of the core.
+      const target = gesture.dragging ? this.dropTarget(gesture.partId, false, point) : null;
+      const added =
+        target?.kind === 'column'
+          ? addPart(this.design, catalog, gesture.partId, target.index, target.column, this.symmetric)
+          : addPart(this.design, catalog, gesture.partId, assemble(this.design, catalog).core.length);
+      if (this.place(added.blueprint)) this.selectedId = added.id;
     }
   }
+}
+
+/** A tank's name with its size, so the fuel flow list tells tanks apart. */
+function describePart(part: { readonly def: { readonly name: string; readonly tank?: unknown }; readonly diameterM: number; readonly heightM: number }): string {
+  return part.def.tank ? `${part.def.name} ${part.diameterM.toFixed(2)} × ${part.heightM.toFixed(1)} m` : part.def.name;
 }

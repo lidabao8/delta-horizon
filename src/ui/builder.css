@@ -225,3 +225,96 @@
 .builder-career .over {
   color: var(--danger);
 }
+
+.builder-warnings {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--warn);
+  font-size: 12px;
+}
+
+.builder-warnings:empty {
+  display: none;
+}
+
+.builder-notice {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border: 1px solid var(--warn);
+  border-radius: 4px;
+  color: var(--warn);
+  font-size: 12px;
+}
+
+.button-active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.builder-staging {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.staging-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.staging-row.staging-over {
+  border-color: var(--accent);
+  background: rgb(111 179 255 / 0.12);
+}
+
+.staging-new {
+  border-style: dashed;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.staging-number {
+  min-width: 16px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.staging-chip {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--border);
+  font-size: 12px;
+  cursor: grab;
+}
+
+.builder-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+  font-size: 12px;
+}
+
+.builder-feed {
+  margin: 2px 0 6px;
+  padding-left: 20px;
+  font-size: 12px;
+}
+
+.engineer-body-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+/* The panel scrolls when it is long; its pieces keep their size rather than squashing into each other. */
+.builder-panel > * {
+  flex-shrink: 0;
+}

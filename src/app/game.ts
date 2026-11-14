@@ -531,9 +531,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       title,
     );
   };
-  // Side parts (radial decouplers, legs) join the palette when the builder can place them on a side.
-  const paletteParts = catalog.partList.filter((part) => !part.sideMount);
-  const builderPanel: BuilderPanel = new BuilderPanel(paletteParts, {
+  const builderPanel: BuilderPanel = new BuilderPanel(catalog.partList, {
     beginPaletteDrag: (partId, event) => builder.beginPaletteDrag(partId, event),
     rename: (name) => builder.rename(name),
     setThrustLimit: (fraction, done) => builder.setThrustLimit(fraction, done),
@@ -548,6 +546,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
     },
     openLibrary: () => openLibrary((design) => builder.open(design)),
     deleteSelected: () => builder.deleteSelected(),
+    toggleSymmetry: () => builder.toggleSymmetry(),
+    setCrossfeed: (on) => builder.setCrossfeed(on),
+    setStage: (partId, stage) => builder.setStage(partId, stage),
+    resetStaging: () => builder.resetStaging(),
+    setEngineerBody: (bodyId) => builder.setEngineerBody(bodyId),
     launch: () => {
       if (builder.issues.length === 0) launch(builder.design, 'builder');
     },

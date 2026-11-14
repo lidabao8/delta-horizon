@@ -6,7 +6,7 @@ import { assemble, type Assembly, type PropellantState, type StackPart } from '.
 import { fullMassFlowKgS, ispAt, thrustAt } from './engine';
 import { drainPools, feedPlan, fireableEngines } from './feed';
 import { massProps } from './massProps';
-import { autoStage, splitAtDecouplers } from './staging';
+import { splitAtDecouplers, withStages } from './staging';
 
 /** A stage's performance at one ambient pressure. */
 export interface StagePerformance {
@@ -101,7 +101,7 @@ export function enginesTogether(engines: readonly StackPart[], pressurePa: numbe
 
 const stagedCache = new WeakMap<Catalog, WeakMap<Blueprint, Blueprint>>();
 
-/** A design with its automatic stage numbers, cached per blueprint object so a design is staged once. */
+/** A design with its stage numbers (its own, or the automatic ones), cached per blueprint object. */
 export function staged(blueprint: Blueprint, catalog: Catalog): Blueprint {
   let perCatalog = stagedCache.get(catalog);
   if (!perCatalog) {
@@ -110,7 +110,7 @@ export function staged(blueprint: Blueprint, catalog: Catalog): Blueprint {
   }
   let result = perCatalog.get(blueprint);
   if (!result) {
-    result = autoStage(blueprint, catalog);
+    result = withStages(blueprint, catalog);
     perCatalog.set(blueprint, result);
   }
   return result;

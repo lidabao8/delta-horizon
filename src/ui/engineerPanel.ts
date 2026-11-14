@@ -45,6 +45,9 @@ export class EngineerPanel {
   readonly element = guideTarget(el('div', 'engineer'), 'engineer');
   private readonly body = el('tbody');
   private readonly totals = el('div', 'engineer-totals');
+  private readonly bodySelect = el('select', 'engineer-body');
+  private readonly note = el('div', 'engineer-note');
+  private onBody: (bodyId: string) => void = () => {};
   private last = '';
 
   constructor() {
@@ -57,14 +60,35 @@ export class EngineerPanel {
     const thead = el('thead');
     thead.append(head);
     table.append(thead, this.body);
-    this.element.append(table, this.totals, el('div', 'engineer-note', 'TWR is at ignition, against Cradle surface gravity.'));
+    this.bodySelect.setAttribute('aria-label', 'Body for TWR and sea level');
+    this.bodySelect.addEventListener('change', () => {
+      this.onBody(this.bodySelect.value);
+      this.bodySelect.blur();
+    });
+    const bodyRow = el('label', 'engineer-body-row');
+    bodyRow.append(el('span', 'readout-label', 'Measured on'), this.bodySelect);
+    this.element.append(bodyRow, table, this.totals, this.note);
   }
 
-  update(stats: VesselStats): void {
+  update(
+    stats: VesselStats,
+    bodies: readonly { readonly id: string; readonly name: string }[] = [],
+    bodyId = '',
+    onBody: (bodyId: string) => void = () => {},
+  ): void {
+    this.onBody = onBody;
+    const bodyKey = bodies.map((body) => body.id).join(',');
+    if (this.bodySelect.dataset['bodies'] !== bodyKey) {
+      this.bodySelect.dataset['bodies'] = bodyKey;
+      this.bodySelect.replaceChildren(...bodies.map((body) => Object.assign(el('option', undefined, body.name), { value: body.id })));
+    }
+    if (this.bodySelect.value !== bodyId) this.bodySelect.value = bodyId;
+    const bodyName = bodies.find((body) => body.id === bodyId)?.name ?? 'Cradle';
     const summary = engineerSummary(stats);
-    const key = JSON.stringify(summary);
+    const key = JSON.stringify([summary, bodyId]);
     if (key === this.last) return;
     this.last = key;
+    this.note.textContent = `TWR is at ignition, against ${bodyName}'s surface gravity; "sea" is at its surface pressure.`;
 
     this.body.replaceChildren();
     for (const row of summary.rows) {

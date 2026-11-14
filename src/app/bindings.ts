@@ -25,6 +25,7 @@ export const ACTION_LABELS = {
   quicksave: 'Quicksave',
   quickload: 'Quickload',
   deleteSelected: 'Delete the selected part or node',
+  toggleSymmetry: 'Mirror symmetry on or off (builder)',
   undo: 'Undo (builder)',
   redo: 'Redo (builder)',
 } as const;
@@ -66,6 +67,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   quicksave: [{ code: 'F5' }],
   quickload: [{ code: 'F9' }],
   deleteSelected: [{ code: 'Delete' }, { code: 'Backspace' }],
+  toggleSymmetry: [{ code: 'KeyR' }],
   undo: [{ code: 'KeyZ', meta: true }],
   redo: [{ code: 'KeyZ', meta: true, shift: true }],
 };

@@ -37,6 +37,7 @@ describe('default bindings', () => {
       quicksave: 'F5',
       quickload: 'F9',
       deleteSelected: 'Delete / Backspace',
+      toggleSymmetry: 'R',
       undo: 'Cmd+Z',
       redo: 'Shift+Cmd+Z',
     };
