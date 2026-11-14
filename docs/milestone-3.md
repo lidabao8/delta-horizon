@@ -23,9 +23,9 @@
 - [x] 5. Ground contact and landing legs (**Physics core**). Leg values changed (they did not reach below an engine) and both toggles are refused while landed; see Deploying and retracting legs.
 - [x] 6. Engineer's readouts: piecewise Δv, TWR by body, CoM and CoT, warnings. `vesselStats` now takes a staged blueprint (`staged()` caches `autoStage` per design) and flies the presses with the sim's feed rules; the warning fraction is `thrustOffsetWarnFraction` in the tuning file.
 - [x] 7. Builder: side attachment, mirror symmetry, staging editor, markers. Built with the mouse in the browser: mirrored radial decouplers and booster tanks; staging list, crossfeed switch, fuel flow for a selected engine, TWR body selector. Not done: the thrust marker shows the first stage only (not a chosen stage).
-- [ ] 8. Flight view, HUD and audio for the new parts. **Not started: set aside by the user on 2026-11-14**, to plan the rest of the game first.
-- [ ] 9. Career: costs, two tech nodes, balance checks with the new parts. **Not started (set aside, as step 8).** Until it is done, the new parts are Sandbox only.
-- [ ] 10. Scripted flights, hand-check list and documents. **Not started (set aside, as step 8).**
+- [x] 8. Flight view, HUD and audio for the new parts. Built as Milestone 3b steps 3–4 (`docs/milestone-3b.md`).
+- [x] 9. Career: costs, two tech nodes, balance checks with the new parts. Built as Milestone 3b step 1; the starting values (₣400, ₣700, ₣200; 50 and 40 science) were kept. One check found something to report (a 9 t stack reaches a Lumen flyby; see `docs/milestone-3b.md`).
+- [x] 10. Scripted flights, hand-check list and documents. Built as Milestone 3b steps 2 and 6. Boosters did not carry more than a stack of the same mass, as this plan expected; reported to the user (`docs/milestone-3b.md` step 2).
 
 ## Hard constraints
 

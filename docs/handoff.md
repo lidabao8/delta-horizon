@@ -1,17 +1,16 @@
 # Handoff: where things stand
 
-Updated 2026-11-14, after a planning session that followed the pause of Milestone 3 at step 7. Read `CLAUDE.md` (rules and decisions), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). The milestone plans are `docs/milestone-1.md`, `docs/milestone-2.md` and `docs/milestone-3.md` (steps 0–7 built, 8–10 set aside); `docs/roadmap.md` holds the approved order for everything not yet built (its "Decisions taken" list says what else is decided) and, in its part 10, the earlier order as history; `docs/milestone-3b.md` is the approved next milestone, not yet started. `git log --oneline` has one commit per step.
+Updated 2026-11-14, after the session that built Milestone 3b. Read `CLAUDE.md` (rules and decisions), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). The milestone plans are `docs/milestone-1.md`, `docs/milestone-2.md`, `docs/milestone-3.md` and `docs/milestone-3b.md` (all built); `docs/roadmap.md` holds the approved order for everything not yet built (its "Decisions taken" list says what else is decided); `docs/milestone-4.md` is the proposed next milestone, **not approved**. `git log --oneline` has one commit per step.
 
-## Planning state (2026-11-14)
+## Where things stand (after Milestone 3b, 2026-11-14)
 
-- **No code changed in the planning session.** It read the documents only, at the user's instruction: no source files were inspected and no tests or builds were run. The figures in this file (636 tests, build passing) are from the session before it.
-- **Approved by the user (2026-11-14):** the milestone order, Milestone 3b, part sprites, the "2.5D" look, rules per save with Hardcore as a preset, faster physics warp, pick-up-and-place building, and the additions from the KSP and Spaceflight Simulator comparison. They are in `CLAUDE.md`'s decisions log and at the top of `docs/roadmap.md`.
-- **Next:** build Milestone 3b (`docs/milestone-3b.md`), then write `docs/milestone-4.md` as a proposal and stop. `docs/next-session-prompt.md` is the prompt for that session (Opus, with the Fable advisor).
-- **Still waiting for the user:** the open decisions in `docs/roadmap.md` part 9, also listed in `CLAUDE.md` under "Proposed, not decided". None blocks Milestone 3b.
-- **Not done:** the code review that the earlier session prompt asked for (its text is in git history, commit `a938310`). Several of the roadmap's sizes rest on what the documents say exists, so the session building 3b should note here anything the code contradicts.
-- **Asked of the user:** which of the hand checks below have been done. The planning brief described things seen in play, but nothing here records a check as done, so none has been ticked.
-- **Hand checks to do before particular milestones** (`docs/roadmap.md` part 8): the frame rate (check 2) before Visual effects; the mission, boosters and legs by hand (checks 1, 11, 12) before docking is tuned; a career by hand (check 8) before science rewards change; everything before heat.
-- **Document issues found** are listed in `docs/roadmap.md` part 9. One was fixed here (the save format version under "Conventions" said 5). `docs/design-status.md` §13 still says "now version 5" and was left alone. `DESIGN.md` now also differs from the new decisions (it has no rule about sprites, and its §7 and §10 describe Hardcore as its own mode); `CLAUDE.md` wins, and `DESIGN.md` is changed only with the user's approval.
+- **Milestone 3b is built** (`docs/milestone-3b.md`, steps 0–6), which finishes Milestone 3: the new parts can be researched in a career, scripted tests fly boosted, crossfed and legged rockets, legs swing out and in when drawn, every burning engine has a plume, and the HUD has a legs line with a warning.
+- **Two balance findings wait for the user** (below). Neither was changed; both are pinned by tests named "REPORTED FINDING, awaiting the user".
+- **Next:** the user reviews `docs/milestone-4.md` (Flight interface, map and time warp), which is a proposal. Nothing of Milestone 4 is built.
+- **Still waiting for the user:** the open decisions in `CLAUDE.md` under "Proposed, not decided" (with the reasons in `docs/roadmap.md` part 9), the two findings below, and which hand checks have been done.
+- **Not done:** a full code review. The list under "What the code contradicted" below is the nearest thing to one.
+- **Hand checks to do before particular milestones** (`docs/roadmap.md` part 8): the frame rate (check 2) before Visual effects; the mission, boosters and legs by hand (checks 1, 11, 12, 14) before docking is tuned; a career by hand (checks 8, 16) before science rewards change; everything before heat.
+- **Document issues found** are listed in `docs/roadmap.md` part 9. `docs/design-status.md` §13 still says "now version 5" (the save format is 6). `DESIGN.md` differs from some decisions (no rule about sprites; its §7 and §10 describe Hardcore as its own mode); `CLAUDE.md` wins, and `DESIGN.md` is changed only with the user's approval.
 
 ### Findings for the user (Milestone 3b)
 
@@ -28,17 +27,23 @@ The planning documents were written without reading the code. Where the code say
 - **The engine sound already followed total thrust** of every burning engine.
 - **Side columns were already drawn in flight**, on the correct side; only the legs (a plain rectangle) and the plumes (one, the core engine's) were simple. A vessel whose core engine was not burning showed no plume at all, even with boosters burning.
 - **The HUD's stage propellant** read the tanks the core engine reaches, not the stage's pools.
+- **"A Lumen rocket needs the 30 t launchpad"** (`docs/milestone-2.md`, `progression.test.ts`) holds only for the one rocket the test refuses: a 9 t stack reaches a Lumen flyby (finding above).
+- **`docs/milestone-3.md` expected boosters to carry more than a stack;** at the same launch mass they carry less (finding above).
+- **There is no Δv readout in flight** (the roadmap's Milestone 4 entry asked; the code answers: none).
+- **Hints were shown in flight only.** The off-centre thrust hint is the first shown in the builder.
+- **The builder's Undo button** worked with quick real clicks (hand check 13's report was not reproduced).
+- **`docs/milestone-3b.md` step 4's test list** says the legs warning is "on above the height, off below it"; the rule ("descending toward a surface below 2,000 m") was built, and the tests follow the rule.
 - **The stack-only golden snapshots** recorded only the core column's parts, and neither the stage counter nor the legs. The new records use a fuller snapshot; the old ones are unchanged.
 
 ## State
 
 - **Milestone 1 (first flight to Lumen, full game shell):** built. Step 18 stays unticked until the user has flown the mission by hand and checked the frame rate on the reference machine.
 - **Milestone 2 (career and tech tree):** built, balanced by a scripted career, and waiting for the user to play a career by hand.
-- **Milestone 3 (rocket design depth): steps 0–7 built; steps 8–10 set aside by the user** to plan the rest of the game first.
-  - **Built:** golden regression tests; blueprint format 2 and save format 6; radial decoupler, landing legs (G to deploy or stow), nose cone; parts placed in two dimensions; several engines, feed pools, inward-only crossfeed and drain order; stored staging with side-stack separation; ground contact with legs; engineer's figures for boosted rockets; the builder (side parts, mirror symmetry with R, side columns, staging list, crossfeed switch, drain order, TWR body selector, CoM/CoT markers).
-  - **Not built (steps 8–10):** flight drawing of the new parts (legs are plain rectangles, only the core engine has a plume, no legs indicator or retracted-legs warning on the HUD); career costs and tech nodes for the new parts (in a career they are locked, so they are Sandbox only); the scripted booster and legs flights in `mission.test.ts`.
+- **Milestone 3 (rocket design depth): built**, steps 0–7 in Milestone 3 and steps 8–10 as Milestone 3b.
+  - **Built in Milestone 3:** golden regression tests; blueprint format 2 and save format 6; radial decoupler, landing legs (G to deploy or stow), nose cone; parts placed in two dimensions; several engines, feed pools, inward-only crossfeed and drain order; stored staging with side-stack separation; ground contact with legs; engineer's figures for boosted rockets; the builder (side parts, mirror symmetry with R, side columns, staging list, crossfeed switch, drain order, TWR body selector, CoM/CoT markers).
+  - **Built in Milestone 3b:** golden records of boosted, lopsided and legged flights; the Side boosters and Landing legs research (50 and 40 science); a builder hint for off-centre thrust; the scripted pilot staging by the engineer's rule; boosted, asparagus and legs flights in `mission.test.ts`; legs drawn swinging out and in, a plume for every burning engine; the HUD's legs line and warning, stage propellant over every lit engine, booster messages; the builder's thrust marker for a chosen stage.
 - **Roadmap:** the order in `docs/roadmap.md` part 1 is approved (Milestones 3b to 18, with part sprites after Visual effects). The earlier order (Milestones 3–6) is kept in its part 10 as history. See "Planning state" above.
-- `npm test` (636 tests) and `npm run build` pass. Save format version 6. Golden regression: `src/sim/world/golden.test.ts`; `npm run golden:update` only when a change to flight is meant.
+- `npm test` (684 tests) and `npm run build` pass. Save format version 6 (unchanged by 3b). Golden regression: `src/sim/world/golden.test.ts`; `npm run golden:update` only when a change to flight is meant.
 
 ## What Milestone 2 added
 
@@ -74,9 +79,13 @@ then open http://localhost:5173. The developer menu (top left, dev build only) t
 
 9. **Build a booster rocket with the mouse (Milestone 3).** Sandbox game → Builder. Drag Radial Decoupler from the parts list onto the side of a tank (with Mirror on, a twin appears on the other side). Drag a Propellant Tank onto a decoupler's outer face, then an Engine A below it, and a Nose Cone above. Press R and add one Landing Leg on one side only. Is it easy to aim at the side of a part? Do the markers (yellow circles: centre of mass full and empty; triangle: centre of thrust) make sense?
 10. **Edit the staging (Milestone 3).** In the builder's Staging list, drag a part onto another stage, or onto "New stage"; Automatic puts it back. Is it clear what each stage does? The HUD's Next stage line says what Space will do.
-11. **Fly boosters and a lopsided rocket (Milestone 3).** Launch the booster rocket: do the boosters drop cleanly (one press drops both) and does it fly straight? Developer menu → Side parts loads a lopsided rocket: Z, Space; it should swing right. Note the flight view still draws legs and side engines simply (step 8 not built).
+11. **Fly boosters and a lopsided rocket (Milestone 3).** Launch the booster rocket: do the boosters drop cleanly (one press drops both) and does it fly straight? Developer menu → Side parts loads a lopsided rocket: Z, Space; it should swing right.
 12. **Land on legs (Milestone 3).** Put legs at the foot of a lander's tank, retract them after launch (G) and deploy them on the way down (G). Do legs make a Lumen landing feel more forgiving?
 13. **The builder's Undo button (Milestone 3).** In an automated check the Undo button seemed not to respond to two quick clicks, while Cmd+Z worked. Click Undo and Redo a few times and say whether they work.
+
+14. **How the new parts look in flight (Milestone 3b).** Sandbox game → Builder → build check 9's booster rocket (or any with boosters) → Launch → Z, Space. Three flames should show. When "Boosters out of propellant" appears, press Space: one "Boosters separated" message and one bang, and both boosters fall away. Then developer menu (the ` key) → Legs over Lumen: press G and watch the legs swing out, G again to stow them. Do the legs read as out or in at a glance? Do the plumes and the separation look right?
+15. **The legs warning (Milestone 3b).** Developer menu → Legs over Lumen, and press nothing. Below 2 km the Legs line on the HUD (right panel) turns amber: "Stowed! Press G". Is it noticed in time? Press G (it clears at once), then land: Space lights the engine, T until SAS shows Retrograde, V until the speed reads Surface, Shift and Ctrl for throttle. Touch down on the legs.
+16. **The new parts in a career (Milestone 3b).** New game → Start a career. After a first orbit, research Heavy tanks and then Side boosters (50 science); after a Lumen flyby, research Lander engine and then Landing legs (40). Quicker: developer menu → Career: after a flyby → Esc → Space centre → Research. Do the prices feel fair beside the other nodes, and is a boosted rocket worth building? (See the finding above: on the 30 t launchpad a stack carries more.)
 
 Old test data: the browser pane holds a game called "My space programme" made under old career numbers. Start a fresh career rather than continuing it.
 
@@ -102,8 +111,8 @@ Old test data: the browser pane holds a game called "My space programme" made un
 
 ## Checking the game in the browser
 
-- Start it with the `dev` entry in `.claude/launch.json` (the preview tool), at http://localhost:5173.
-- The dev build exposes `window.__dh`: `world`, `readouts`, `audio`, `dispatch(command)`, `loadScenario(id)` (`pad`, `low-orbit`, `falling`, `transfer`, `career-pad`, `crowd`) and `advance(steps, heldActions)`.
+- Start it with the `dev` entry in `.claude/launch.json` (the preview tool), at http://localhost:5173. If another session holds that port, the `dev-alt` entry starts a second server on the next free port.
+- The dev build exposes `window.__dh`: `world`, `readouts`, `audio`, `dispatch(command)`, `loadScenario(id)` (`pad`, `low-orbit`, `falling`, `transfer`, `career-pad`, `career-late`, `side-parts`, `lumen-legs`, `crowd`) and `advance(steps, heldActions)`.
 - The game only steps when the page animates; a hidden pane runs at about one frame a second. Use `advance` to move time, real key presses for keys, and a real click to start audio.
 - Scope DOM button lookups to `.overlay` or the panel in question: the hidden main menu has buttons with the same names. Screen coordinates can drift when the pane is resized; DOM clicks are steadier for panel buttons.
 

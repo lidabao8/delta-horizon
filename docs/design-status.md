@@ -1,6 +1,6 @@
 # Design status
 
-What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1 and 2 built; Milestone 3 steps 0–7 built, steps 8–10 set aside). **Built**, **partly built** or **not built**, with one line on what exists. `CLAUDE.md`'s decisions override `DESIGN.md` where they differ.
+What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 2, 3 and 3b built; Milestone 3b finished Milestone 3's steps 8–10). **Built**, **partly built** or **not built**, with one line on what exists. `CLAUDE.md`'s decisions override `DESIGN.md` where they differ.
 
 ## 1. Design pillars
 
@@ -16,12 +16,12 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1 a
 - Surface-mounted small parts: **not built.**
 - Procedural tanks: **built** (0.6–2.5 m × 0.5–12 m; the agreed cap is 5 m). Procedural fairings and heat shields: **not built.** Nose cone: **built** (fixed size).
 - Solids of revolution for mass and drag: **built.**
-- Mirror symmetry, side boosters: **built** (Milestone 3): mirrored pairs, one-sided parts with symmetry off, crossfeed through radial decouplers, several engines, thrust torque when off-centre. Flight drawing of side parts is basic (legs drawn as plain rectangles, one plume): Milestone 3 step 8 was set aside.
-- Decouplers and radial decouplers: **built.** Landing legs that deploy and stow: **built.** Struts, docking ports, fairings, cargo bays: **not built.**
+- Mirror symmetry, side boosters: **built** (Milestone 3): mirrored pairs, one-sided parts with symmetry off, crossfeed through radial decouplers, several engines, thrust torque when off-centre. Drawn in flight (Milestone 3b): side columns on the correct side, legs that swing out and in, a plume for every burning engine, dropped boosters as debris. The HUD shows the legs and warns when they are stowed close above the ground.
+- Decouplers and radial decouplers: **built.** Landing legs that deploy and stow: **built** (in a career from Milestone 3b). Struts, docking ports, fairings, cargo bays: **not built.**
 - Undo and redo: **built.**
 - Per-engine thrust limit: **built.**
 - No wings or lift: **built** (by design).
-- Engineer's panel: **mostly built.** Δv, TWR, burn time per stage (burn segments for boosters), vacuum and sea level, TWR on a chosen body, total mass, cost in a career, CoM (full and empty) and CoT markers with an off-centre warning, drag-and-drop staging, an engine's drain order. Not built: a fuel flow map drawn on the rocket, structural load preview, part count limits.
+- Engineer's panel: **mostly built.** Δv, TWR, burn time per stage (burn segments for boosters), vacuum and sea level, TWR on a chosen body, total mass, cost in a career, CoM (full and empty) and CoT markers (for a stage chosen in the staging list) with an off-centre warning, drag-and-drop staging, an engine's drain order. Not built: a fuel flow map drawn on the rocket, structural load preview, part count limits.
 - Part damage (stress, heat, impact tolerances, joint loads): **partly built.** Touchdown speed tolerance per part only.
 
 ## 3. Flight physics
@@ -69,9 +69,9 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1 a
 
 ## 9. Tech tree
 
-- Nodes cost science: **built** (nine nodes in `data/tech.json`).
+- Nodes cost science: **built** (eleven nodes in `data/tech.json`; Side boosters and Landing legs added in Milestone 3b).
 - Milestone gates on research: **built** (orbit, reach space, Lumen flyby).
-- Eight branches, five eras, 100–130 nodes, breakthrough nodes: **not built.** The nine nodes roughly cover Era 0–1 (staging, tanks, SAS, maneuver nodes, deep throttling, vacuum and lander engines).
+- Eight branches, five eras, 100–130 nodes, breakthrough nodes: **not built.** The eleven nodes roughly cover Era 0–1 (staging, tanks, SAS, maneuver nodes, deep throttling, vacuum and lander engines, side boosters, landing legs).
 
 ## 10. Game modes
 
