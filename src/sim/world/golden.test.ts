@@ -127,6 +127,9 @@ const nodeBurn: Script = (tick, world) => {
   return [];
 };
 
+/** Stages right through on the pad with the throttle at zero: every separation starts from a landed vessel. */
+const padDrops: Script = (tick) => (tick % 60 === 0 && tick <= 180 ? [{ type: 'stage' }] : []);
+
 /** A capsule held down by an engine at its lowest thrust limit, over a small tank. */
 const staticFireRocket = (): Blueprint =>
   blueprintFromStack('Static fire', [
@@ -166,6 +169,7 @@ const flights: Record<string, () => { world: WorldState; script: () => Script; t
   'static-fire': () => ({ world: findScenario('pad').build(sim, staticFireRocket()), script: () => staticFire, ticks: 7200 }),
   'node-burn': () => ({ world: findScenario('low-orbit').build(sim, starterRocket()), script: () => nodeBurn, ticks: 3000 }),
   'three-tanks': () => ({ world: findScenario('pad').build(sim, threeTanks()), script: ascent, ticks: 6000 }),
+  'pad-drops': () => ({ world: findScenario('pad').build(sim, starterRocket()), script: () => padDrops, ticks: 1200 }),
 };
 
 describe('golden regression: stack-only flights fly exactly as before Milestone 3', () => {
