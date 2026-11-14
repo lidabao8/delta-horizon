@@ -13,6 +13,7 @@ import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
 import { flightReadouts } from './readouts';
+import { findScenario } from './scenarios';
 import { spawnInFlight, spawnOnPad } from './spawn';
 import { activeVessel, emptyWorld, findVessel, type VesselState, type WorldState } from './state';
 import { stepWorld } from './step';
@@ -437,4 +438,34 @@ describe('a suborbital hop', () => {
     expect(tailFirst).toBeLessThan(SAFE - 50);
     expect(noseFirst).toBeGreaterThan(tailFirst * 1.2);
   }, 30_000);
+});
+
+describe('coming home from orbit', () => {
+  it('re-enters from low orbit and lands under the armed parachute', () => {
+    let world = findScenario('low-orbit').build(sim, starterRocket());
+    const events: SimEvent[] = [];
+    const step = (commands: Command[] = []): void => {
+      const result = stepWorld(world, commands, sim);
+      world = result.world;
+      events.push(...result.events);
+    };
+    const read = () => flightReadouts(activeVessel(world)!, world.timeS, sim);
+    // Turn against the motion and burn until the low point is well inside the atmosphere.
+    step([{ type: 'setSasMode', mode: 'retrograde' }, { type: 'setVelocityReference', reference: 'orbit' }]);
+    for (let i = 0; i < 60 * 30; i += 1) step();
+    step([{ type: 'setThrottle', value: 1 }]);
+    for (let i = 0; i < 60 * 120 && (read().periapsisAltitudeM ?? 0) > 20_000; i += 1) step();
+    // Drop the spent stage, cut the engine and arm the parachute; SAS keeps the tail into the airflow.
+    step([{ type: 'setThrottle', value: 0 }, { type: 'stage' }]);
+    step([{ type: 'stage' }]);
+    expect(read().parachute).toBe('armed');
+    step([{ type: 'setSasMode', mode: 'retrograde' }, { type: 'setVelocityReference', reference: 'surface' }]);
+    for (let i = 0; i < 60 * 3000 && activeVessel(world) && !read().landed; i += 1) step();
+
+    const mine = events.filter((event) => event.vesselId === 'vessel-1');
+    const summary = mine.map((event) => event.type).join(', ');
+    expect(mine.some((event) => event.type === 'destroyed'), summary).toBe(false);
+    expect(mine.some((event) => event.type === 'parachuteDeployed'), summary).toBe(true);
+    expect(mine.some((event) => event.type === 'landed'), summary).toBe(true);
+  }, 60_000);
 });

@@ -30,8 +30,8 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 12. Maneuver nodes and the Lumen landing (built and tested; the hand-flown flight from pad to Lumen is still to do, in step 18)
 - [x] 13. Several flights, space centre and tracking station
 - [x] 14. Game saves and main menu (export and import are covered by tests, not yet tried with real files in the browser)
-- [x] 15. Settings, key rebinding and accessibility (usability at 75% and 200% scale not yet looked at)
-- [x] 16. Audio (every sound and the sliders checked by measuring the signal in the browser; not yet heard by a person)
+- [x] 15. Settings, key rebinding and accessibility (75% and 200% scale looked at in step 18; a rebound key in flight after a reload is unit-tested only)
+- [x] 16. Audio (every sound but the torn parachute triggered in the browser and measured on the audio buses, and the three sliders checked the same way; not yet heard by a person)
 - [x] 17. Tutorial and hints (played in the browser from the main menu to a parachute landing with real clicks and keys, waiting time fast-forwarded by script; not yet played by a person)
 - [ ] 18. Balance and full playthrough: built, awaiting the user's checks. Balance is settled and the whole mission is flown end to end by a scripted test. Still to do, by the user: fly the mission by hand, and check 60 fps on the reference machine.
 

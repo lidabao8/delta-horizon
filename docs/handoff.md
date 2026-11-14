@@ -4,13 +4,13 @@ Updated on 2026-11-13 at the end of the session that built steps 16 to 18. Read 
 
 ## State
 
-All 18 steps are built, tested and committed. `npm test` and `npm run build` pass. What is left is the user's: the checks that need a person's ears and hands, listed below, and choosing the next milestone.
+Steps 1 to 17 are ticked; step 18 is built and committed but left unticked until the user has flown the mission by hand. `npm test` and `npm run build` pass. What is left is the user's: the checks that need a person's ears and hands, listed below, and choosing the next milestone.
 
-Ticked with a caveat:
+Ticked with a caveat, or not yet ticked:
 
 - **Step 14:** export and import are covered by `src/app/storage/storage.test.ts` against an in-memory IndexedDB, not yet tried with real files in a browser.
 - **Step 15:** a rebound key in flight after a reload is unit-tested only. UI scale was looked at in the browser at 75% and 200% (the scale in use is capped to fit the window).
-- **Step 16:** every sound was checked by measuring the signal in the dev browser (`__dh.audio`), not by ear.
+- **Step 16:** every sound but the torn parachute was triggered in the dev browser and measured there (`__dh.audio`), not heard. An armed parachute only opens below its safe speed, so tearing one is rare; its sound is covered by `src/audio/audio.test.ts`.
 - **Step 17:** the tutorial was played in the browser with real clicks and key presses, with waiting time fast-forwarded by script; `src/app/tutorial.test.ts` also plays it against the real sim.
 - **Step 18 is left unticked** until the user has flown the whole mission by hand and checked the frame rate on the reference machine (the `crowd` dev scenario has 12 vessels). Everything else in it is done: `src/sim/world/mission.test.ts` flies the whole mission end to end.
 - **Watch for in the hand-flight:** hovering the lander on Lumen. Its engine at 10% gives 40 kN, so hovering takes about 10–17% throttle, and throttle moves 50% per second: a fifth of a second of Shift. If that proves twitchy, a lower thrust limit on the lander is the likely fix.

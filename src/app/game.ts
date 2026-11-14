@@ -629,6 +629,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       'Guided first launch',
       [
         'Would you like a short tutorial? It walks you through a first flight with the starter rocket: launching, dropping the stages and landing under the parachute.',
+        'It puts the starter rocket in the builder, in place of the design open there now: if you want to keep that design, choose No thanks, save it to your designs in the builder, then start a new game.',
         'You can turn the tutorial offer off in Settings.',
       ],
       [
