@@ -41,13 +41,15 @@ export function launchRefusal(world: WorldState, blueprint: Blueprint, sim: SimC
 }
 
 /**
- * Pays for a launch, first topping the funds up to the floor if they are
- * below it. Call only when `launchRefusal` gave null.
+ * Pays for a launch. When the funds fall short, the programme covers only the
+ * shortfall (up to the floor, which `launchRefusal` checks): the funds go to
+ * zero and nothing of the grant is left over to spend elsewhere. Call only
+ * when `launchRefusal` gave null.
  */
 export function payForLaunch(world: WorldState, blueprint: Blueprint, sim: SimContext): WorldState {
   if (!world.career) return world;
   const cost = designCost(blueprint, sim.catalog).totalFunds;
-  return { ...world, career: { ...world.career, funds: Math.max(0, launchFunds(world.career, sim) - cost) } };
+  return { ...world, career: { ...world.career, funds: Math.max(0, world.career.funds - cost) } };
 }
 
 /**

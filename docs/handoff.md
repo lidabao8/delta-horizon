@@ -1,6 +1,6 @@
-# Handoff: where Milestone 1 stands
+# Handoff: where things stand
 
-Updated on 2026-11-13 at the end of the session that built steps 16 to 18. Read `CLAUDE.md` first (the rules and decisions log), then this file, then the parts of `docs/milestone-1.md` you need. `git log --oneline` shows one commit per step.
+Updated on 2026-11-13. Milestone 1 is built (step 18 waits for the user's hand-flown mission). Milestone 2, career and tech tree, is built as described in `docs/milestone-2.md` and waits for the user to play a career by hand. Read `CLAUDE.md` first (the rules and decisions log), then this file, then the parts of `docs/milestone-1.md` you need. `git log --oneline` shows one commit per step.
 
 ## State
 
@@ -14,6 +14,13 @@ Ticked with a caveat, or not yet ticked:
 - **Step 17:** the tutorial was played in the browser with real clicks and key presses, with waiting time fast-forwarded by script; `src/app/tutorial.test.ts` also plays it against the real sim.
 - **Step 18 is left unticked** until the user has flown the whole mission by hand and checked the frame rate on the reference machine (the `crowd` dev scenario has 12 vessels). Everything else in it is done: `src/sim/world/mission.test.ts` flies the whole mission end to end.
 - **Watch for in the hand-flight:** hovering the lander on Lumen. Its engine at 10% gives 40 kN, so hovering takes about 10–17% throttle, and throttle moves 50% per second: a fifth of a second of Shift. If that proves twitchy, a lower thrust limit on the lander is the likely fix.
+
+## Milestone 2 in the code
+
+- `src/sim/career/`: the career's state, research rules (`tech.ts`), costs, science situations, milestones, the per-tick update (`update.ts`, run at the end of `tickWorld`; recovery is paid in `fleet.removeVessel`) and launching (`launch.ts`: `launchRefusal`, `launchDesign`, the funds floor, research and the launchpad).
+- Numbers: `data/career.json` and `data/tech.json`. Balance is checked by `src/sim/career/progression.test.ts`, which plays a career with the scripted pilot in `src/sim/testing/flights.ts`.
+- UI: `src/ui/careerScreens.ts` (Research, Mission control); the builder's locks and cost line; the mode choice in the main menu.
+- The dev menu's "Career: first hop" scenario starts a career with a sounding rocket on the pad.
 
 ## How the game is put together
 

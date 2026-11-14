@@ -2,7 +2,7 @@
 
 **Goal:** a Career mode in which the trip to Lumen is earned: early hops pay for and unlock what orbit needs, and orbit unlocks what Lumen needs. Sandbox stays as it is.
 
-Started 2026-11-13 at the user's request ("do career and tech tree, make sure the values and mechanics are balanced"). Milestone 1 step 18 still waits for the user's hand-flown check.
+Built 2026-11-13 at the user's request; waiting for the user to play a career by hand. Started ("do career and tech tree, make sure the values and mechanics are balanced"). Milestone 1 step 18 still waits for the user's hand-flown check.
 
 ## Status
 
@@ -34,14 +34,14 @@ Out (later): Reputation, repeatable or generated contracts, crew, facilities oth
 - **Launching** deducts the design's full cost. A launch the player cannot afford is refused, with the reason.
 - **Launchpad:** the launch mass is limited by the launchpad level, and this is the main gate on progress (2.7 t, 4.5 t, 9 t, 30 t, 100 t). Upgrades cost funds. Research limits tank diameter, not length: stacking tanks would get round a length limit anyway.
 - **Recovery** of a vessel landed on Cradle refunds a fraction of its parts' cost and of the propellant still in it, plus a **sponsorship** by the best place the capsule reached. Sponsorship is the one income paid again and again.
-- **Funds floor:** a launch is topped up to a floor that rises with milestones (₣9,000, then ₣12,000 after space, ₣30,000 after orbit, ₣45,000 after a Lumen flyby). It never lifts funds above the floor and does not pay for upgrades; recovery refunds only the share of a launch the career paid itself (`fundedShare`), so it cannot be farmed by launching and recovering, and a career can never be stuck with nothing to fly. After the first orbit it is the Lumen programme's budget: it covers a Lumen rocket.
+- **Funds floor:** a launch costing up to the floor (₣9,000, then ₣12,000 after space, ₣30,000 after orbit, ₣45,000 after a Lumen flyby) is always possible: when the funds fall short, the programme pays the shortfall and the funds go to zero. Nothing of the grant is left to spend, and recovery refunds only the share of a launch the career paid itself (`fundedShare`), so the floor cannot be turned into money for upgrades. A career can never be stuck with nothing to fly. After the first orbit it is the Lumen programme's budget: it covers a Lumen rocket.
 
 ### Science
 
 - A **situation** is a body plus a band: `landed`, `lowAir`, `highAir`, `lowSpace`, `highSpace`. Bands come from altitude: air bands only for bodies with an atmosphere, split at `lowAirBelowM`; space split at `lowSpaceBelowM`. Landed on the home body does not count.
 - A vessel with a capsule **records** each situation the first time it is in it. It is worth `base value × body multiplier`.
 - On recording, a fraction (`transmitFraction`) is credited at once (transmitted). The rest is credited when a vessel carrying that record is **recovered** on Cradle. Each situation pays its transmitted part once and its returned part once, over the whole game.
-- Records travel with the capsule: when stages separate, they stay with the half that has the capsule.
+- Records stay with the upper half when stages separate. The capsule is at the top of every sensible design; a capsule placed below a decoupler leaves its records with the upper half (accepted, as such a design cannot record anything useful anyway).
 - **Warp catch-up:** situations are sampled at the end of every loop tick. During rails warp a vessel can pass through a band between ticks without recording it; entering a sphere of influence always samples the new body. This is accepted: the player slows down near the places worth recording.
 
 ### Milestones
@@ -62,15 +62,13 @@ World firsts, each paid once (funds and science): reach 10 km, reach space, reac
 | 1. Sounder (2.7 t) | peak 37 km; Reach 10 km | ₣30.1k, 20 science |
 | 2. Space hopper (4.5 t) | peak 344 km; Reach space, Return from space | ₣45.5k, 70 |
 | 3. Orbiter (9 t, two stages) | 75 × 229 km orbit, then home; First orbit | ₣47.6k, 55 |
-| 4. Lumen flyby (30 t) | 29 km over Lumen; Lumen flyby | ₣30.1k, 102 |
-| 5. Lumen lander (30 t) | lands with 626 kg to spare; Orbit Lumen, Land on Lumen | ₣100k, 182 |
+| 4. Lumen flyby (30 t) | 29 km over Lumen; Lumen flyby | ₣25k, 102 |
+| 5. Lumen lander (30 t) | lands with 626 kg to spare; Orbit Lumen, Land on Lumen | ₣80.1k, 182 |
 
-Between flights it researches staging; stability and wider tanks; navigation; deep throttling; and buys three launchpad upgrades. Six flights is the efficient path; a new player with failures and detours should take about ten to twelve.
+Between flights it researches staging; stability and wider tanks; navigation; deep throttling; and buys three launchpad upgrades. Five flights is the efficient, scripted path (orbit on the third). A new player with failures and detours should take more; how many is not known until someone plays it. After buying the 30 t launchpad the scripted career has ₣7.6k, and the funds floor (₣30k after a first orbit) pays for the flyby rocket: the floor is the Lumen programme's budget. One consequence, accepted: a career with no funds launches a rocket up to the floor at no cost, while one with a little left pays what it has.
 
-## Balance targets
+## Balance checks in the tests
 
-- The first career launch is affordable and reaches 10 km with the starting parts.
-- Two or three early flights pay for staging and longer tanks; orbit is reachable within about six flights.
-- Lumen needs the maneuver node and deep throttling (or the lander engine), and enough funds for a launchpad upgrade.
-- A player who recovers vessels rarely runs out of money; one who never recovers can still progress, more slowly.
-- `src/sim/career/career.test.ts` (or a scripted test like `mission.test.ts`) plays a career from the first hop to landing on Lumen with the real data, and checks the funds never go negative and each step is affordable.
+- `career.test.ts`: the first launchpad's best rocket stays in the air (18–70 km); each situation pays once; launching and recovering on the floor's grant leaves nothing to spend.
+- `progression.test.ts`: the career above, with every step affordable when it comes; the 4.5 t launchpad's best rocket cannot reach orbit, however it is flown; navigation and deep throttling need a first orbit, and a Lumen rocket needs the 30 t launchpad.
+- Not checked: a person playing it. Pacing for a new player, and how often they run short of funds, need a hand-played career.

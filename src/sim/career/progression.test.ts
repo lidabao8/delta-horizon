@@ -177,6 +177,20 @@ describe('a career, played from the first flight', () => {
     expect(world.career!.milestones, log.join('\n')).toContain('lumenLanding');
   }, 600_000);
 
+  it('cannot skip a launchpad: the most the 4.5 t pad takes does not reach orbit, however it is flown', () => {
+    // No parachute and the longest tank that fits: everything for one stage.
+    const allOut = stack('All out', [['capsule', 'capsule'], ['tank', 'tank', { diameterM: 1, lengthM: 3.45 }], ['engine', 'engine-a']]);
+    const career = { ...newCareer(catalog), researched: ['basics', 'staging', 'sas'], launchpadLevel: 1, funds: 1e6 };
+    const world: WorldState = { ...emptyWorld(), career };
+    expect(designCost(allOut, catalog).massKg).toBeLessThanOrEqual(launchMassLimitKg(career, sim));
+    for (const kick of [100, 200, 300, 450]) {
+      const pilot = launch(world, allOut, []);
+      pilot.flyToOrbit(kick);
+      const lowPointM = pilot.flying ? (pilot.read().periapsisAltitudeM ?? -Infinity) : -Infinity;
+      expect(lowPointM, `push ${kick}: ${pilot.log.join(' | ')}`).toBeLessThan(70_000);
+    }
+  }, 600_000);
+
   it('cannot skip ahead: before orbit, deep throttling and navigation stay locked, and Lumen needs a bigger launchpad', () => {
     const career = { ...newCareer(catalog), science: 1000, researched: ['basics', 'staging', 'sas', 'tankage'] };
     const world: WorldState = { ...emptyWorld(), career };

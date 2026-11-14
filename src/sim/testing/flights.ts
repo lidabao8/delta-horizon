@@ -44,6 +44,10 @@ export class Pilot {
   }
 
   note(label: string): void {
+    if (!this.flying) {
+      this.log.push(`${label}: lost`);
+      return;
+    }
     const r = this.read();
     this.log.push(
       `${label}: t=${this.world.timeS.toFixed(0)}s ${r.bodyName} alt=${(r.altitudeM / 1000).toFixed(1)}km ` +
@@ -73,7 +77,7 @@ export class Pilot {
    */
   flyToOrbit(kickSteps: number): void {
     this.tick([{ type: 'stage' }, { type: 'setThrottle', value: 1 }]);
-    while (this.read().altitudeM < 1000) this.tick();
+    while (this.flying && this.read().altitudeM < 1000) this.tick();
     this.tick([{ type: 'setSteer', value: -1 }]);
     for (let i = 0; i < kickSteps; i += 1) this.tick();
     this.tick([{ type: 'setSteer', value: 0 }]);
@@ -83,7 +87,7 @@ export class Pilot {
     this.burn(() => (this.read().apoapsisAltitudeM ?? 0) >= 85_000, 60 * 600);
     this.tick([{ type: 'setThrottle', value: 0 }]);
     this.note('engine cut');
-    for (let i = 0; i < 60 * 1200 && (this.read().timeToApoapsisS ?? 0) > 12; i += 1) this.tick();
+    for (let i = 0; i < 60 * 1200 && this.flying && (this.read().timeToApoapsisS ?? 0) > 12; i += 1) this.tick();
     this.note('at apoapsis');
     this.tick([{ type: 'setThrottle', value: 1 }]);
     this.burn(() => (this.read().periapsisAltitudeM ?? -1) >= 75_000, 60 * 300);

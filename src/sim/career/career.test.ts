@@ -218,11 +218,22 @@ describe('a career hop', () => {
   }, 60_000);
 
   it('cannot turn the funds floor into funds by launching and recovering at once', () => {
-    // Nothing left: the floor pays for the launch, so recovery refunds nothing of it.
-    let world = launchDesign(careerWorld({ funds: 0 }), sounder(), 'cradle', sim);
-    expect(activeVessel(world)!.fundedShare).toBe(0);
-    world = applyCommand(world, { type: 'removeVessel', vesselId: activeVessel(world)!.id }, sim).world;
-    expect(world.career!.funds).toBeLessThanOrEqual(catalog.career.fundsFloor.base - designCost(sounder(), catalog).totalFunds + 1e-6);
+    const capsuleOnly = blueprintFromStack('Pod', [{ id: 'capsule', partId: 'capsule' }]);
+    const allMilestones = { milestones: ['reach10km', 'reachSpace', 'orbit', 'lumenFlyby'] };
+    for (const design of [sounder(), capsuleOnly]) {
+      // Nothing left: the programme covers the whole launch, and recovery refunds none of it.
+      let world = launchDesign(careerWorld({ funds: 0, ...allMilestones }), design, 'cradle', sim);
+      expect(activeVessel(world)!.fundedShare).toBe(0);
+      expect(world.career!.funds).toBe(0);
+      world = applyCommand(world, { type: 'removeVessel', vesselId: activeVessel(world)!.id }, sim).world;
+      expect(world.career!.funds, design.name).toBe(0);
+      expect(applyCommand(world, { type: 'upgradeLaunchpad' }, sim).world.career!.launchpadLevel).toBe(0);
+    }
+    // A little left: only the career's own share comes back.
+    const own = 2_000;
+    let partly = launchDesign(careerWorld({ funds: own }), sounder(), 'cradle', sim);
+    partly = applyCommand(partly, { type: 'removeVessel', vesselId: activeVessel(partly)!.id }, sim).world;
+    expect(partly.career!.funds).toBeLessThan(own);
     // With enough of its own, the career gets most of it back.
     let paid = launchDesign(careerWorld({ funds: 20_000 }), sounder(), 'cradle', sim);
     expect(activeVessel(paid)!.fundedShare).toBe(1);
