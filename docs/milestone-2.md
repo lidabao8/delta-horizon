@@ -6,14 +6,14 @@ Started 2026-11-13 at the user's request ("do career and tech tree, make sure th
 
 ## Status
 
-- [ ] 1. Plan and data: `data/career.json`, `data/tech.json`, part costs, two new engines
-- [ ] 2. Career state in the sim, save format version 4
-- [ ] 3. Science: situations, recording, transmission and return
-- [ ] 4. Funds: launch cost, launchpad limit, recovery refund
-- [ ] 5. Milestones: world firsts that pay funds and science
-- [ ] 6. Tech tree: research, locked parts, sizes, throttling, SAS modes and maneuver nodes
-- [ ] 7. UI: new game mode, space centre totals, R&D, milestones, builder costs and locks, flight messages
-- [ ] 8. Balance: a scripted career from the first hop to Lumen, with tuning
+- [x] 1. Plan and data: `data/career.json`, `data/tech.json`, part costs, two new engines
+- [x] 2. Career state in the sim, save format version 4
+- [x] 3. Science: situations, recording, transmission and return
+- [x] 4. Funds: launch cost, launchpad limit, recovery refund, sponsorship, the funds floor
+- [x] 5. Milestones: world firsts that pay funds and science
+- [x] 6. Tech tree: research (with milestone gates), locked parts, tank diameters, throttling, SAS modes and maneuver nodes
+- [x] 7. UI: new game mode, space centre totals, Research, Mission control, builder costs and locks, flight messages (looked at in the browser; not yet played by a person)
+- [x] 8. Balance: `src/sim/career/progression.test.ts` plays a career from the first hop to landing on Lumen (scripted; not yet played by hand)
 
 ## Scope
 
@@ -32,8 +32,9 @@ Out (later): Reputation, repeatable or generated contracts, crew, facilities oth
 
 - Every part has `costFunds`. A tank's cost is its dry structure (a cost per m³ of volume) plus its propellant (a cost per kg). Values live in `data/parts.json` and `data/career.json`.
 - **Launching** deducts the design's full cost. A launch the player cannot afford is refused, with the reason.
-- **Launchpad:** the launch mass is limited by the launchpad level. Upgrades cost funds.
-- **Recovery** of a vessel landed on Cradle refunds a fraction of its parts' cost and of the propellant still in it.
+- **Launchpad:** the launch mass is limited by the launchpad level, and this is the main gate on progress (2.7 t, 4.5 t, 9 t, 30 t, 100 t). Upgrades cost funds. Research limits tank diameter, not length: stacking tanks would get round a length limit anyway.
+- **Recovery** of a vessel landed on Cradle refunds a fraction of its parts' cost and of the propellant still in it, plus a **sponsorship** by the best place the capsule reached. Sponsorship is the one income paid again and again.
+- **Funds floor:** a launch is topped up to a floor that rises with milestones (₣9,000, then ₣12,000 after space, ₣30,000 after orbit, ₣45,000 after a Lumen flyby). It never lifts funds above the floor and does not pay for upgrades, so it cannot be farmed, and a career can never be stuck with nothing to fly. After the first orbit it is the Lumen programme's budget: it covers a Lumen rocket.
 
 ### Science
 
@@ -45,13 +46,26 @@ Out (later): Reputation, repeatable or generated contracts, crew, facilities oth
 
 ### Milestones
 
-World firsts, each paid once (funds and science): reach 10 km, reach space, reach orbit, return from space, Lumen flyby (enter its sphere of influence), Lumen orbit, land on Lumen, return from Lumen. Conditions are code; rewards are data.
+World firsts, each paid once (funds and science): reach 10 km, reach space, reach orbit, return from space, Lumen flyby (enter its sphere of influence), Lumen orbit, land on Lumen, return from Lumen (a recovered capsule that has landed on Lumen). Conditions are code; rewards are data.
 
 ### Tech tree
 
-- Nodes cost science and require earlier nodes. Unlocks are data: parts, tank size limits, the lowest thrust limit, SAS modes and the maneuver node.
+- Nodes cost science, require earlier nodes and may require milestones (navigation, deep throttling and heavy tanks need a first orbit; the vacuum engine needs space; the lander engine needs a Lumen flyby). Unlocks are data: parts, tank diameter, the lowest thrust limit, SAS modes and the maneuver node.
+- The parachute still turns SAS to retrograde when it opens, even before that mode is researched: it is the parachute's doing, not the player's.
 - Locked parts cannot be added in the builder and a design using them cannot be launched. Locked SAS modes are skipped by the SAS key. Maneuver nodes cannot be placed until researched.
 - The sim enforces the unlocks (commands are refused), so the readouts and the rules agree.
+
+## Balance as played by `progression.test.ts`
+
+| Flight | Result | After it |
+|---|---|---|
+| 1. Sounder (2.7 t) | peak 37 km; Reach 10 km | ₣30.1k, 20 science |
+| 2. Space hopper (4.5 t) | peak 344 km; Reach space, Return from space | ₣45.5k, 70 |
+| 3. Orbiter (9 t, two stages) | 75 × 229 km orbit, then home; First orbit | ₣47.6k, 55 |
+| 4. Lumen flyby (30 t) | 29 km over Lumen; Lumen flyby | ₣30.1k, 102 |
+| 5. Lumen lander (30 t) | lands with 626 kg to spare; Orbit Lumen, Land on Lumen | ₣100k, 182 |
+
+Between flights it researches staging; stability and wider tanks; navigation; deep throttling; and buys three launchpad upgrades. Six flights is the efficient path; a new player with failures and detours should take about ten to twelve.
 
 ## Balance targets
 

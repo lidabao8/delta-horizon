@@ -66,6 +66,8 @@ export interface MissionControlHost {
   career(): CareerState;
   readonly catalog: Catalog;
   upgradeLaunchpad(): void;
+  /** The least a launch can be paid from (see `fundsFloor`). */
+  fundsFloor(): number;
   close(): void;
 }
 
@@ -108,10 +110,19 @@ export function showMissionControl(overlay: Overlay, host: MissionControlHost): 
     if (!affordable) launchpad.append(el('div', 'career-item-blocker', `You have ${formatFunds(career.funds)}.`));
   }
 
+  const budget = el('div', 'career-item');
+  budget.append(
+    el('div', 'career-item-name', `Launch budget: at least ${formatFunds(host.fundsFloor())}`),
+    el(
+      'div',
+      'career-item-text',
+      'If your funds are lower, the programme tops them up when you launch, so you can always fly. Milestones raise this budget. It does not pay for upgrades.',
+    ),
+  );
   const heading = (text: string): HTMLElement => el('div', 'panel-title', text);
   overlay.show(
     'Mission control',
-    [careerSummary(career), heading('Milestones'), milestones, heading('Facilities'), launchpad],
+    [careerSummary(career), heading('Milestones'), milestones, heading('Facilities'), launchpad, budget],
     [{ label: 'Done', onClick: host.close, primary: true }],
   );
 }

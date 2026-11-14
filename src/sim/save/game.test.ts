@@ -10,6 +10,7 @@ import { spawnOnPad } from '../world/spawn';
 import { emptyWorld, type WorldState } from '../world/state';
 import { tickWorld } from '../world/warp';
 import { SAVE_FORMAT_VERSION, deserializeSave, serializeSave } from './game';
+import { newCareer } from '../career/state';
 
 const sim = testSim();
 const catalog = testCatalog();
@@ -131,6 +132,32 @@ describe('old save versions', () => {
     let world = loaded.world;
     for (let tick = 0; tick < 300; tick += 1) world = tickWorld(world, [], sim).world;
     expect(world.vessels.length).toBeGreaterThan(0);
+  });
+
+  it('keeps a career, and the science vessels carry, through saving and loading, and carries on bit for bit', () => {
+    const base = busyWorld();
+    const world: WorldState = {
+      ...base,
+      career: { ...newCareer(catalog), funds: 12_345.5, science: 17.25, milestones: ['reach10km'], recorded: ['cradle:lowAir'] },
+      vessels: base.vessels.map((vessel, i) => (i === 0 ? { ...vessel, records: ['cradle:lowAir', 'cradle:highAir'] } : vessel)),
+    };
+    const loaded = load(throughJson(serializeSave({ world, revertToLaunch: null, revertToBuilder: null }))).world;
+    expect(loaded).toEqual(world);
+    let original = world;
+    let restored = loaded;
+    for (let tick = 0; tick < 600; tick += 1) {
+      original = tickWorld(original, [], sim).world;
+      restored = tickWorld(restored, [], sim).world;
+    }
+    expect(restored).toEqual(original);
+  });
+
+  it('refuses a career that names research, milestones or a launchpad the game does not have', () => {
+    const world: WorldState = { ...emptyWorld(), career: { ...newCareer(catalog), researched: ['basics', 'warpDrive'], milestones: ['visitTheSun'], launchpadLevel: 99 } };
+    const message = messageOf(throughJson(serializeSave({ world, revertToLaunch: null, revertToBuilder: null })));
+    expect(message).toMatch(/unknown research "warpDrive"/);
+    expect(message).toMatch(/unknown milestone "visitTheSun"/);
+    expect(message).toMatch(/there is no launchpad level 99/);
   });
 
   it('keeps an armed parachute through saving and loading', () => {

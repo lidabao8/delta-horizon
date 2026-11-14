@@ -121,39 +121,11 @@ Run `npm test` before declaring any physics change done.
 
 ## Current milestone
 
-**Milestone 1: First flight to Lumen.** The full specification, physics reference, starting values and 18-step build order are in `docs/milestone-1.md`. That file also tracks which steps are done.
+**Milestone 2: Career and tech tree** (started 2026-11-13). The plan, the rules and the balance as played are in `docs/milestone-2.md`. Milestone 1 (`docs/milestone-1.md`) is built; its step 18 waits for the user's hand-flown mission.
 
-Goal: build a rocket, reach orbit around Cradle, transfer to Lumen, and land, inside a complete game shell.
+Goal: a Career mode in which the trip to Lumen is earned. Funds pay for rockets and launchpad upgrades; science from situations and milestones buys research; research and milestones unlock the parts and abilities each step needs. Sandbox stays as Milestone 1 left it.
 
-1. **Builder:** side-view grid, five parts (capsule, procedural tank, one engine, decoupler, parachute), stacking only, with undo and redo, a starter rocket and a per-engine thrust limit.
-2. **Engineer's panel (togglable):** Δv and TWR per stage, for vacuum and sea level, plus burn time and total mass.
-3. **Flight:** thrust with pressure-dependent Isp, gravity, drag that depends on the vessel's shape and attitude, staging, and basic SAS (hold, prograde, retrograde, following orbital or surface velocity).
-4. **Orbits:** Cradle and Lumen only, both rotating, patched conics, rails timewarp.
-5. **Map view:** maneuver nodes with prograde/retrograde and radial handles, the Lumen encounter patch, and a closest-approach marker.
-6. **Several flights at once:** vessels persist; you can switch between them, recover them or end them.
-7. **Space centre and tracking station:** the hub between flights.
-8. **Saving:** several named games, autosave with continue on reopening, quicksave and quickload, named manual saves, revert to launch or builder, a design library, and export/import to files.
-9. **Game shell:** main menu, pause menu on Esc, the flight HUD, event messages and a flight summary.
-10. **Settings:** key rebinding, UI scale, graphics quality, fullscreen, audio volumes and accessibility options.
-11. **Audio:** synthesized sound effects and generative background music.
-12. **Tutorial:** a guided first launch and one-time contextual hints.
-
-Details that the goal depends on:
-
-- The capsule has built-in reaction-wheel torque. There are no separate control parts.
-- Staging order is generated from the stack. No drag-and-drop staging.
-- Landing is a touchdown check: speed and tilt within tolerance means landed, otherwise a crash. No legs, no tipping physics.
-- The parachute is for test hops on Cradle. Lumen has no atmosphere, so that landing is under engine power.
-- Dropped stages keep flying until they hit the ground. Vessels do not collide with each other and cannot dock.
-- Only the active vessel is controlled. You can leave a flight or switch vessels only when the active vessel is landed or coasting above any atmosphere.
-- An unattended vessel whose path reaches an atmosphere or a surface is destroyed at that moment.
-- The game has one engine type, so each engine has a thrust limit set in the builder. Without it a lander is uncontrollable in Lumen's gravity.
-- The flight HUD shows an attitude indicator with prograde, retrograde and maneuver markers, altitude, vertical and horizontal speed, apoapsis and periapsis with time to each, mission time, throttle, propellant, SAS mode and warp level.
-- Bodies are perfect circles. No terrain.
-- Bad data files and corrupt saves produce a readable error screen, not a blank page.
-- Test scenarios (world states such as "in low Cradle orbit") are builder functions in `src/sim/world/scenarios.ts`, and a dev-only menu can load them.
-
-Out of scope for Milestone 1: career (funds, science, reputation, contracts), the tech tree, game modes other than a plain sandbox, heat, Mach effects, crew, resources, other planets, side attachment, symmetry, surface-mounted parts, docking, comms, the transfer window planner, terrain, and Hardcore features.
+Out of scope for Milestone 2: Reputation, generated or repeatable contracts, crew, facilities other than the launchpad, a Science-only mode, Hardcore, science parts and experiments, biomes, other planets.
 
 ## Design decisions (changes to DESIGN.md)
 
@@ -236,3 +208,7 @@ All agreed on 2026-11-11.
 - 2026-11-13: The tutorial is a pure step machine in `src/app/tutorial.ts`: each step finishes on game state (throttle, decouplers left, parachute armed, landed), not on one-off events, so pressing ahead or burning out still moves it on. Starting it opens the starter rocket in the builder. It is not saved: a reload ends it. Hint triggers are pure (`src/app/hints.ts`) and the hints seen are stored with the settings.
 - 2026-11-13: Step 18 kept the starter rocket and Lumen's start position unchanged; `mission.test.ts` now flies the whole mission end to end as the margin check. The interface scale in use is capped to fit the window. Map labels step aside rather than overlap.
 - 2026-11-13: On touchdown, SAS switches from a velocity-following mode to hold, so a vessel that landed under its parachute does not tip over when it lifts off again.
+- 2026-11-13: Milestone 2 (career and tech tree) started at the user's request. A game is Sandbox or Career (`world.career`, null in Sandbox); the save format is at version 4 with a version 3 fixture.
+- 2026-11-13: Career rules live in `src/sim/career/` and the numbers in `data/career.json` and `data/tech.json`. The launchpad mass limit is the main gate; research limits tank diameter, not length. Research may need milestones. Situations are sampled once per tick for the flown vessel only.
+- 2026-11-13: A career cannot get stuck: recovery pays a sponsorship every time, and a launch is topped up to a funds floor that rises with milestones (it never pays for upgrades). The tutorial is offered in Sandbox only, as it flies the starter rocket.
+- 2026-11-13: The parachute turns SAS to retrograde when it opens even before a career has researched that mode.

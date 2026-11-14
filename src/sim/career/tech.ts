@@ -2,7 +2,20 @@ import type { Blueprint } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import type { SasMode } from '../flight/sas';
 import { assemble } from '../vessel/assemble';
+import type { MilestoneId } from '../data/careerSchema';
 import type { CareerState } from './state';
+
+/** Milestone names, for the reasons research is not yet possible. */
+export const MILESTONE_LABELS: Readonly<Record<MilestoneId, string>> = {
+  reach10km: 'Reach 10 km',
+  reachSpace: 'Reach space',
+  orbit: 'First orbit',
+  returnFromSpace: 'Return from space',
+  lumenFlyby: 'Lumen flyby',
+  lumenOrbit: 'Orbit Lumen',
+  lumenLanding: 'Land on Lumen',
+  returnFromLumen: 'Return from Lumen',
+};
 
 /** What a game may use. In Sandbox (no career) everything is allowed. */
 export interface Allowed {
@@ -64,6 +77,8 @@ export function researchBlocker(career: CareerState, nodeId: string, catalog: Ca
     const names = missing.map((id) => catalog.tech.find((candidate) => candidate.id === id)?.name ?? id);
     return `Needs ${names.join(' and ')} first.`;
   }
+  const unreached = (node.requiresMilestones ?? []).filter((id) => !career.milestones.includes(id));
+  if (unreached.length > 0) return `Needs the milestone${unreached.length > 1 ? 's' : ''} ${unreached.map((id) => MILESTONE_LABELS[id]).join(' and ')} first.`;
   if (career.science < node.costScience) return `Needs ${node.costScience} science; you have ${Math.floor(career.science)}.`;
   return null;
 }

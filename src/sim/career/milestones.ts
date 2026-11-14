@@ -35,6 +35,7 @@ export function flightMilestones(readouts: FlightReadouts, body: Body, homeBodyI
 export function returnMilestones(records: readonly string[], homeBodyId: string): MilestoneId[] {
   const reached: MilestoneId[] = [];
   if (records.some((id) => id === `${homeBodyId}:lowSpace` || id === `${homeBodyId}:highSpace`)) reached.push('returnFromSpace');
-  if (records.some((id) => id.startsWith('lumen:'))) reached.push('returnFromLumen');
+  // Coming home from Lumen means having stood on it, not just flown past.
+  if (records.includes('lumen:landed')) reached.push('returnFromLumen');
   return reached;
 }

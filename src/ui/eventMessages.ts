@@ -1,18 +1,10 @@
 import type { SimEvent } from '../sim/world/events';
+import { MILESTONE_LABELS } from '../sim/career/tech';
 import { formatFunds, formatScience, formatSpeed } from './format';
 import type { MessageTone } from './messages';
 
 /** Milestone names as the player sees them. */
-export const MILESTONE_NAMES: Readonly<Record<string, string>> = {
-  reach10km: 'Reach 10 km',
-  reachSpace: 'Reach space',
-  orbit: 'First orbit',
-  returnFromSpace: 'Return from space',
-  lumenFlyby: 'Lumen flyby',
-  lumenOrbit: 'Orbit Lumen',
-  lumenLanding: 'Land on Lumen',
-  returnFromLumen: 'Return from Lumen',
-};
+export const MILESTONE_NAMES: Readonly<Record<string, string>> = MILESTONE_LABELS;
 
 const BAND_NAMES: Readonly<Record<string, string>> = {
   landed: 'landed on',

@@ -15,6 +15,17 @@ export type LaunchRefusal =
 export const launchMassLimitKg = (career: CareerState | null, sim: SimContext): number =>
   career ? (sim.catalog.career.launchpad[career.launchpadLevel]?.massLimitKg ?? Infinity) : Infinity;
 
+/** The least a launch can be paid from: the base floor, raised by each milestone reached. */
+export function fundsFloor(career: CareerState, sim: SimContext): number {
+  const floor = sim.catalog.career.fundsFloor;
+  let value = floor.base;
+  for (const id of career.milestones) value = Math.max(value, floor.afterMilestones[id as keyof typeof floor.afterMilestones] ?? 0);
+  return value;
+}
+
+/** The funds a launch can draw on: the career's own, or the floor if that is more. */
+export const launchFunds = (career: CareerState, sim: SimContext): number => Math.max(career.funds, fundsFloor(career, sim));
+
 export function launchRefusal(world: WorldState, blueprint: Blueprint, sim: SimContext): LaunchRefusal | null {
   const career = world.career;
   if (!career) return null;
@@ -23,15 +34,19 @@ export function launchRefusal(world: WorldState, blueprint: Blueprint, sim: SimC
   const cost = designCost(blueprint, sim.catalog);
   const limitKg = launchMassLimitKg(career, sim);
   if (cost.massKg > limitKg) return { kind: 'tooHeavy', massKg: cost.massKg, limitKg };
-  if (cost.totalFunds > career.funds) return { kind: 'tooExpensive', costFunds: cost.totalFunds, funds: career.funds };
+  const funds = launchFunds(career, sim);
+  if (cost.totalFunds > funds) return { kind: 'tooExpensive', costFunds: cost.totalFunds, funds };
   return null;
 }
 
-/** Pays for a launch. Call only when `launchRefusal` gave null. */
+/**
+ * Pays for a launch, first topping the funds up to the floor if they are
+ * below it. Call only when `launchRefusal` gave null.
+ */
 export function payForLaunch(world: WorldState, blueprint: Blueprint, sim: SimContext): WorldState {
   if (!world.career) return world;
   const cost = designCost(blueprint, sim.catalog).totalFunds;
-  return { ...world, career: { ...world.career, funds: Math.max(0, world.career.funds - cost) } };
+  return { ...world, career: { ...world.career, funds: Math.max(0, launchFunds(world.career, sim) - cost) } };
 }
 
 /** Researches a node if it can be; the world is unchanged otherwise. */

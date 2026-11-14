@@ -1,198 +1,190 @@
 import { describe, expect, it } from 'vitest';
 import type { Blueprint } from '../data/blueprintSchema';
-import { starterRocket } from '../testing/catalog';
+import { Pilot } from '../testing/flights';
 import { testSim } from '../testing/sim';
 import { blueprintFromStack } from '../vessel/blueprint';
-import type { Command } from '../world/commands';
 import type { SimEvent } from '../world/events';
-import { flightReadouts } from '../world/readouts';
 import { spawnOnPad } from '../world/spawn';
-import { activeVessel, emptyWorld, type WorldState } from '../world/state';
+import { emptyWorld, type WorldState } from '../world/state';
 import { tickWorld } from '../world/warp';
 import { designCost } from './costs';
-import { launchRefusal, payForLaunch } from './launch';
+import { launchMassLimitKg, launchRefusal, payForLaunch } from './launch';
 import { newCareer } from './state';
-import { situationValue } from './science';
 
 /**
- * A career played from the first flight, as a careful new player might: each
- * rocket is one the research so far allows, flown in the real sim, and every
- * capsule that can come home is landed under its parachute and recovered.
- * It checks the economy works out: every launch is affordable when it comes,
- * and the research needed for Lumen is reachable from Cradle alone.
+ * A career played from the first flight to standing on Lumen, as a careful
+ * player might: each rocket is the biggest the launchpad takes, built only
+ * from what has been researched, flown in the real sim by a scripted pilot.
+ * Capsules that can come home land under their parachutes and are recovered.
+ * It checks the economy works out: each upgrade is paid from funds earned,
+ * each launch is affordable, and each step needs the one before.
  */
 
 const sim = testSim();
 const catalog = sim.catalog;
 
-const stack = (name: string, parts: [string, string, Record<string, number>?][]): Blueprint =>
-  blueprintFromStack(
-    name,
-    parts.map(([id, partId, params]) => ({ id, partId, ...(params ? { params } : {}) })),
-  );
-
-/** The first rocket: everything the starting research allows. */
-const sounder = stack('Sounder', [
+type Part = [id: string, partId: string, params?: Record<string, number>];
+const stack = (name: string, parts: Part[]): Blueprint =>
+  blueprintFromStack(name, parts.map(([id, partId, params]) => ({ id, partId, ...(params ? { params } : {}) })));
+const capsule: Part[] = [
   ['chute', 'parachute'],
   ['capsule', 'capsule'],
-  ['tank', 'tank', { diameterM: 1, lengthM: 1.5 }],
-  ['engine', 'engine-a'],
-]);
+];
 
-/** With longer tanks: a hop into space. */
-const spaceHopper = stack('Space hopper', [
-  ['chute', 'parachute'],
-  ['capsule', 'capsule'],
-  ['tank', 'tank', { diameterM: 1.25, lengthM: 3 }],
-  ['engine', 'engine-a'],
-]);
-
-/** Two stages for orbit, within the first launchpad: the starter rocket's upper half, with its lander engine at 50%. */
+/** The first launchpad (2.7 t): the starting tank, as long as it fits. */
+const sounder = stack('Sounder', [...capsule, ['tank', 'tank', { diameterM: 1, lengthM: 1.25 }], ['engine', 'engine-a']]);
+/** The second launchpad (4.5 t): one stage, a longer tank. */
+const spaceHopper = stack('Space hopper', [...capsule, ['tank', 'tank', { diameterM: 1, lengthM: 3.3 }], ['engine', 'engine-a']]);
+/** The third launchpad (9 t): two stages, the upper one keeping enough to come home. */
 const orbiter = stack('Orbiter', [
-  ['chute', 'parachute'],
-  ['capsule', 'capsule'],
-  ['lander-tank', 'tank', { diameterM: 1.25, lengthM: 2 }],
+  ...capsule,
+  ['lander-tank', 'tank', { diameterM: 1.25, lengthM: 1.2 }],
   ['lander-engine', 'engine-a', { thrustLimit: 0.5 }],
   ['decoupler', 'decoupler'],
-  ['stage-tank', 'tank', { diameterM: 1.25, lengthM: 4 }],
+  ['stage-tank', 'tank', { diameterM: 1.25, lengthM: 3.7 }],
   ['stage-engine', 'engine-a'],
 ]);
+/** The fourth launchpad (30 t): the starter rocket's stages on 1.25 m tanks, with the lander engine at `landerThrust`. */
+const lumenRocket = (name: string, landerThrust: number): Blueprint =>
+  stack(name, [
+    ...capsule,
+    ['lander-tank', 'tank', { diameterM: 1.25, lengthM: 2 }],
+    ['lander-engine', 'engine-a', { thrustLimit: landerThrust }],
+    ['decoupler-2', 'decoupler'],
+    ['stage-2-tank', 'tank', { diameterM: 1.25, lengthM: 4 }],
+    ['stage-2-engine', 'engine-a'],
+    ['decoupler-1', 'decoupler'],
+    ['stage-1-tank', 'tank', { diameterM: 1.25, lengthM: 10 }],
+    ['stage-1-engine', 'engine-a'],
+  ]);
 
-interface Flight {
-  readonly world: WorldState;
-  readonly events: SimEvent[];
-  readonly log: string[];
-}
-
-/** Pays for and launches a design, failing the test if it is refused. */
-function launch(world: WorldState, design: Blueprint): WorldState {
+/** Launches a design, failing the test if the career cannot. */
+function launch(world: WorldState, design: Blueprint, log: string[]): Pilot {
   const refusal = launchRefusal(world, design, sim);
-  expect(refusal, `${design.name}: ${JSON.stringify(refusal)}`).toBeNull();
-  return spawnOnPad(payForLaunch(world, design, sim), design, 'cradle', sim).world;
+  const mass = designCost(design, catalog).massKg;
+  expect(refusal, `${log.join('\n')}\n${design.name} (${(mass / 1000).toFixed(2)} t): ${JSON.stringify(refusal)}`).toBeNull();
+  return new Pilot(spawnOnPad(payForLaunch(world, design, sim), design, 'cradle', sim).world, sim);
 }
 
-function flier(start: WorldState) {
-  let world = start;
-  const events: SimEvent[] = [];
-  const tick = (commands: Command[] = []): void => {
-    const result = tickWorld(world, commands, sim);
-    world = result.world;
-    events.push(...result.events);
-  };
-  const read = () => flightReadouts(activeVessel(world)!, world.timeS, sim);
-  /** Falls back to Cradle with the parachute armed and SAS keeping the tail into the airflow, then recovers it. */
-  const comeHome = (): void => {
-    tick([{ type: 'setThrottle', value: 0 }]);
-    // Stage until the parachute is armed (dropping anything left below the capsule).
-    for (let i = 0; i < 4 && activeVessel(world) && read().parachute === 'stowed'; i += 1) tick([{ type: 'stage' }]);
-    for (let i = 0; i < 60 * 60 * 40 && activeVessel(world) && !read().landed; i += 1) tick();
-    const vessel = activeVessel(world);
-    if (vessel && vessel.motion.kind === 'landed') tick([{ type: 'removeVessel', vesselId: vessel.id }]);
-  };
-  return { tick, read, comeHome, get world() { return world; }, events };
+/** Falls back to Cradle with the parachute armed and SAS keeping the tail into the airflow, then recovers it. */
+function comeHome(pilot: Pilot): void {
+  pilot.tick([{ type: 'setThrottle', value: 0 }]);
+  for (let i = 0; i < 4 && pilot.flying && pilot.read().parachute === 'stowed'; i += 1) pilot.tick([{ type: 'stage' }]);
+  for (let i = 0; i < 60 * 60 * 40 && pilot.flying && !pilot.read().landed; i += 1) pilot.tick();
+  if (pilot.flying && pilot.read().landed) pilot.tick([{ type: 'removeVessel', vesselId: pilot.vessel().id }]);
 }
 
-/** Straight up at full throttle until the engine is out, then home under the parachute. */
-function hop(start: WorldState, design: Blueprint): Flight {
-  const f = flier(launch(start, design));
-  f.tick([{ type: 'setThrottle', value: 1 }, { type: 'stage' }]);
+/** Straight up at full throttle until the engine is out, then home. */
+function hop(pilot: Pilot): string {
+  pilot.tick([{ type: 'setThrottle', value: 1 }, { type: 'stage' }]);
   let peakM = 0;
-  for (let i = 0; i < 60 * 600 && activeVessel(f.world) && f.read().thrusting; i += 1) f.tick();
-  for (let i = 0; i < 60 * 1200 && activeVessel(f.world) && f.read().verticalSpeedMS > 0; i += 1) {
-    peakM = Math.max(peakM, f.read().altitudeM);
-    f.tick();
+  for (let i = 0; i < 60 * 600 && pilot.flying && pilot.read().thrusting; i += 1) pilot.tick();
+  for (let i = 0; i < 60 * 3000 && pilot.flying && pilot.read().verticalSpeedMS > 0; i += 1) {
+    peakM = Math.max(peakM, pilot.read().altitudeM);
+    pilot.tick();
   }
-  f.comeHome();
-  return { world: f.world, events: f.events, log: [`${design.name}: peak ${(peakM / 1000).toFixed(0)} km`] };
+  comeHome(pilot);
+  return `peak ${(peakM / 1000).toFixed(0)} km`;
 }
 
-/** To orbit as in mission.test.ts, a lap, then a retrograde burn and home under the parachute. */
-function orbitAndReturn(start: WorldState, design: Blueprint, kickSteps = 100): Flight {
-  const f = flier(launch(start, design));
-  const log: string[] = [];
-  f.tick([{ type: 'stage' }, { type: 'setThrottle', value: 1 }]);
-  while (f.read().altitudeM < 1000) f.tick();
-  f.tick([{ type: 'setSteer', value: -1 }]);
-  for (let i = 0; i < kickSteps; i += 1) f.tick();
-  f.tick([{ type: 'setSteer', value: 0 }]);
-  for (let i = 0; i < 240; i += 1) f.tick();
-  f.tick([{ type: 'setSasMode', mode: 'prograde' }]);
-  for (let i = 0; i < 60 * 600 && (f.read().apoapsisAltitudeM ?? 0) < 85_000; i += 1) {
-    f.tick(f.read().stagePropellantKg <= 0 ? [{ type: 'stage' }] : []);
+/** To orbit, a lap, then a retrograde burn and home. */
+function orbitAndReturn(pilot: Pilot): string {
+  // A light rocket needs a longer push east than the heavy Lumen rocket.
+  pilot.flyToOrbit(200);
+  const orbit = pilot.read();
+  const text = `orbit ${((orbit.periapsisAltitudeM ?? 0) / 1000).toFixed(0)} × ${((orbit.apoapsisAltitudeM ?? 0) / 1000).toFixed(0)} km`;
+  for (let i = 0; i < 60 * 600; i += 1) pilot.tick();
+  pilot.tick([{ type: 'setSasMode', mode: 'retrograde' }]);
+  for (let i = 0; i < 60 * 30; i += 1) pilot.tick();
+  pilot.tick([{ type: 'setThrottle', value: 1 }]);
+  for (let i = 0; i < 60 * 300 && pilot.flying && (pilot.read().periapsisAltitudeM ?? 0) > 30_000; i += 1) {
+    pilot.tick(pilot.read().stagePropellantKg <= 0 ? [{ type: 'stage' }] : []);
   }
-  f.tick([{ type: 'setThrottle', value: 0 }]);
-  for (let i = 0; i < 60 * 1200 && (f.read().timeToApoapsisS ?? 0) > 12; i += 1) f.tick();
-  f.tick([{ type: 'setThrottle', value: 1 }]);
-  for (let i = 0; i < 60 * 300 && (f.read().periapsisAltitudeM ?? -1) < 75_000; i += 1) {
-    f.tick(f.read().stagePropellantKg <= 0 ? [{ type: 'stage' }] : []);
-  }
-  f.tick([{ type: 'setThrottle', value: 0 }]);
-  const inOrbit = f.read();
-  log.push(`${design.name}: orbit ${((inOrbit.periapsisAltitudeM ?? 0) / 1000).toFixed(0)} × ${((inOrbit.apoapsisAltitudeM ?? 0) / 1000).toFixed(0)} km, ${inOrbit.stagePropellantKg.toFixed(0)} kg left in the stage`);
-  // A lap, then turn round and lower the low point into the air.
-  for (let i = 0; i < 60 * 600; i += 1) f.tick();
-  f.tick([{ type: 'setSasMode', mode: 'retrograde' }]);
-  for (let i = 0; i < 60 * 30; i += 1) f.tick();
-  f.tick([{ type: 'setThrottle', value: 1 }]);
-  for (let i = 0; i < 60 * 300 && (f.read().periapsisAltitudeM ?? 0) > 30_000; i += 1) {
-    f.tick(f.read().stagePropellantKg <= 0 ? [{ type: 'stage' }] : []);
-  }
-  f.tick([{ type: 'setThrottle', value: 0 }, { type: 'setSasMode', mode: 'retrograde' }, { type: 'setVelocityReference', reference: 'surface' }]);
-  f.comeHome();
-  return { world: f.world, events: f.events, log };
+  pilot.tick([{ type: 'setSasMode', mode: 'retrograde' }, { type: 'setVelocityReference', reference: 'surface' }]);
+  comeHome(pilot);
+  return text;
 }
 
-const research = (world: WorldState, ...ids: string[]): WorldState => {
-  let next = world;
-  for (const id of ids) {
-    const result = tickWorld(next, [{ type: 'research', techId: id }], sim).world;
-    expect(result.career!.researched, `research ${id} with ${next.career!.science.toFixed(1)} science`).toContain(id);
-    next = result;
-  }
-  return next;
-};
+/** Out to Lumen and low past it (below 50 km, to record low space there), then the flight is ended. */
+function flyby(pilot: Pilot): string {
+  pilot.flyToOrbit(100);
+  pilot.transferToLumen();
+  pilot.arriveAtLumen(30_000);
+  pilot.descendTo(40_000);
+  const text = `flyby low point ${((pilot.read().periapsisAltitudeM ?? NaN) / 1000).toFixed(0)} km, ${pilot.propellantLeft()}`;
+  if (pilot.flying) pilot.tick([{ type: 'removeVessel', vesselId: pilot.vessel().id }]);
+  return text;
+}
 
-const ledger = (world: WorldState, label: string): string =>
-  `${label}: ₣${Math.round(world.career!.funds)}, ${world.career!.science.toFixed(1)} science`;
+/** Out to Lumen and down onto it. */
+function landing(pilot: Pilot): string {
+  pilot.flyToOrbit(100);
+  pilot.transferToLumen();
+  pilot.arriveAtLumen(30_000);
+  pilot.descendTo(150_000);
+  pilot.landUnderPower();
+  return pilot.flying ? `landed with ${pilot.propellantLeft()}` : 'lost on the way down';
+}
 
 describe('a career, played from the first flight', () => {
-  it('can afford every flight, and reaches the research for Lumen from Cradle alone', () => {
+  it('reaches Lumen through hops, orbit and a flyby, paying for each step from what the last one earned', () => {
     let world: WorldState = { ...emptyWorld(), career: newCareer(catalog) };
-    const log: string[] = [ledger(world, 'start')];
-    const lost = (flight: Flight): boolean =>
-      flight.events.some((event) => event.type === 'destroyed' && !event.isDebris);
-    const fly = (flight: Flight): void => {
-      world = flight.world;
-      log.push(...flight.log, ledger(world, `  after (${flight.events.filter((e) => e.type === 'milestoneReached').map((e) => (e.type === 'milestoneReached' ? e.milestone : '')).join(', ') || 'no milestones'})`));
-      expect(lost(flight), log.join('\n')).toBe(false);
+    const log: string[] = [];
+    const ledger = (label: string): void => {
+      const career = world.career!;
+      log.push(`${label}: ₣${Math.round(career.funds)}, ${career.science.toFixed(1)} science, pad ${(launchMassLimitKg(career, sim) / 1000).toFixed(1)} t`);
     };
+    const fly = (design: Blueprint, how: (pilot: Pilot) => string): SimEvent[] => {
+      const pilot = launch(world, design, log);
+      const text = how(pilot);
+      world = pilot.world;
+      const milestones = pilot.events.flatMap((event) => (event.type === 'milestoneReached' ? [event.milestone] : []));
+      ledger(`${design.name} (${text}; ${milestones.join(', ') || 'no milestones'})`);
+      return pilot.events;
+    };
+    const research = (...ids: string[]): void => {
+      for (const id of ids) {
+        const before = world.career!;
+        world = tickWorld(world, [{ type: 'research', techId: id }], sim).world;
+        expect(world.career!.researched, `${log.join('\n')}\nresearch ${id} with ${before.science.toFixed(1)} science`).toContain(id);
+      }
+      ledger(`researched ${ids.join(', ')}`);
+    };
+    const upgradePad = (): void => {
+      const before = world.career!.launchpadLevel;
+      world = tickWorld(world, [{ type: 'upgradeLaunchpad' }], sim).world;
+      expect(world.career!.launchpadLevel, `${log.join('\n')}\nlaunchpad upgrade from level ${before}`).toBe(before + 1);
+      ledger('upgraded the launchpad');
+    };
+    const crashed = (events: SimEvent[]): boolean => events.some((event) => event.type === 'destroyed' && !event.isDebris);
 
-    fly(hop(world, sounder));
-    world = research(world, 'staging', 'tankage');
-    log.push(ledger(world, 'researched staging, longer tanks'));
-    fly(hop(world, spaceHopper));
-    world = research(world, 'sas');
-    log.push(ledger(world, 'researched stability system'));
-    fly(orbitAndReturn(world, orbiter));
+    ledger('start');
+    expect(crashed(fly(sounder, hop)), log.join('\n')).toBe(false);
+    research('staging');
+    upgradePad();
+    expect(crashed(fly(spaceHopper, hop)), log.join('\n')).toBe(false);
+    research('sas', 'tankage');
+    upgradePad();
+    expect(crashed(fly(orbiter, orbitAndReturn)), log.join('\n')).toBe(false);
+    expect(world.career!.milestones, log.join('\n')).toEqual(expect.arrayContaining(['reach10km', 'reachSpace', 'returnFromSpace', 'orbit']));
+    research('navigation');
+    upgradePad();
+    expect(crashed(fly(lumenRocket('Lumen flyby', 0.5), flyby)), log.join('\n')).toBe(false);
+    expect(world.career!.milestones, log.join('\n')).toContain('lumenFlyby');
+    research('deepThrottle');
+    const landed = fly(lumenRocket('Lumen lander', 0.1), landing);
+    console.log(log.join('\n'));
+    expect(crashed(landed), log.join('\n')).toBe(false);
+    expect(world.career!.milestones, log.join('\n')).toContain('lumenLanding');
+  }, 600_000);
 
-    // Cradle's science pays for the research to fly to Lumen (heavy tanks, maneuver nodes), but not for
-    // deep throttling as well: landing on Lumen needs the science of a flyby first.
-    const cost = (id: string): number => catalog.tech.find((node) => node.id === id)!.costScience;
-    const toLumen = cost('heavyTankage') + cost('navigation');
-    const lumenRocket = designCost(starterRocket(), catalog).totalFunds;
-    const fundsNeeded = catalog.career.launchpad[1]!.costFunds + lumenRocket;
-    log.push(`Lumen needs ${toLumen} science (and ${cost('deepThrottle')} more to land) and ₣${Math.round(fundsNeeded)}`);
-    const summary = log.join('\n');
-    console.log(summary);
-
-    expect(world.career!.milestones, summary).toEqual(expect.arrayContaining(['reach10km', 'reachSpace', 'returnFromSpace', 'orbit']));
-    expect(world.career!.science, summary).toBeGreaterThanOrEqual(toLumen);
-    expect(world.career!.science, summary).toBeLessThan(toLumen + cost('deepThrottle'));
-    expect(world.career!.funds, summary).toBeGreaterThanOrEqual(fundsNeeded);
-    // A flyby (Lumen high and low space, transmitted, and the milestone) then pays for deep throttling.
-    const flyby =
-      (situationValue('lumen:highSpace', catalog) + situationValue('lumen:lowSpace', catalog)) * catalog.career.science.transmitFraction +
-      catalog.career.milestones.lumenFlyby.science;
-    expect(world.career!.science - toLumen + flyby, summary).toBeGreaterThanOrEqual(cost('deepThrottle'));
-  }, 240_000);
+  it('cannot skip ahead: before orbit, deep throttling and navigation stay locked, and Lumen needs a bigger launchpad', () => {
+    const career = { ...newCareer(catalog), science: 1000, researched: ['basics', 'staging', 'sas', 'tankage'] };
+    const world: WorldState = { ...emptyWorld(), career };
+    expect(tickWorld(world, [{ type: 'research', techId: 'deepThrottle' }], sim).world.career!.researched).not.toContain('deepThrottle');
+    expect(tickWorld(world, [{ type: 'research', techId: 'navigation' }], sim).world.career!.researched).not.toContain('navigation');
+    // The third launchpad cannot take a Lumen rocket.
+    const thirdPad: WorldState = { ...world, career: { ...career, launchpadLevel: 2, funds: 1e6 } };
+    expect(launchRefusal(thirdPad, lumenRocket('Too big', 0.5), sim)?.kind).toBe('tooHeavy');
+  });
 });

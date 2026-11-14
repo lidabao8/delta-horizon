@@ -39,6 +39,6 @@ Ticked with a caveat, or not yet ticked:
 ## Conventions that are easy to miss
 
 - Every step ends the same way: tests pass, build passes, a look in the browser for anything visible, tick the step in the milestone file, add any decision to the log in `CLAUDE.md`, commit.
-- A change to what is saved needs a new `SAVE_FORMAT_VERSION` (now 3), a migration in `src/sim/save/game.ts` and a fixture of the old version (`src/sim/save/fixtures/`). A new field on `VesselState` or `WorldState` is such a change and must also go in `src/sim/save/worldSchema.ts`.
+- A change to what is saved needs a new `SAVE_FORMAT_VERSION` (now 4), a migration in `src/sim/save/game.ts` and a fixture of the old version (`src/sim/save/fixtures/`). A new field on `VesselState` or `WorldState` is such a change and must also go in `src/sim/save/worldSchema.ts`.
 - New tuning constants go in `data/tuning.json`, `src/sim/data/tuningSchema.ts` and the table in `docs/milestone-1.md`.
 - The user is not a command-line expert. Explain setup plainly and run commands yourself.

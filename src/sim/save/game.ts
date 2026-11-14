@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Catalog } from '../data/catalog';
 import { DataError, parseData } from '../data/errors';
+import { MILESTONE_IDS } from '../data/careerSchema';
 import { stackIssues } from '../vessel/blueprint';
 import type { WorldState } from '../world/state';
 import { warpLevels } from '../world/warp';
@@ -95,6 +96,18 @@ function worldIssues(world: WorldState, label: string, catalog: Catalog): string
   });
   for (const bodyId of world.landedOn) {
     if (!catalog.bodies[bodyId]) issues.push(`${label}.landedOn: unknown body "${bodyId}"`);
+  }
+  const career = world.career;
+  if (career) {
+    for (const id of career.researched) {
+      if (!catalog.tech.some((node) => node.id === id)) issues.push(`${label}.career.researched: unknown research "${id}"`);
+    }
+    for (const id of career.milestones) {
+      if (!(MILESTONE_IDS as readonly string[]).includes(id)) issues.push(`${label}.career.milestones: unknown milestone "${id}"`);
+    }
+    if (career.launchpadLevel >= catalog.career.launchpad.length) {
+      issues.push(`${label}.career.launchpadLevel: there is no launchpad level ${career.launchpadLevel}`);
+    }
   }
   if (world.warpIndex >= warpLevels(catalog.tuning).length) {
     issues.push(`${label}.warpIndex: there is no warp level ${world.warpIndex}`);

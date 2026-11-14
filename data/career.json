@@ -1,5 +1,5 @@
 {
-  "startFunds": 30000,
+  "startFunds": 25000,
   "tankCostPerM3": 150,
   "propellantCostPerKg": 0.4,
   "recoveryPartFraction": 0.8,
@@ -35,19 +35,19 @@
   "milestoneAltitudeM": 10000,
   "milestones": {
     "reach10km": {
-      "funds": 5000,
+      "funds": 6000,
       "science": 5
     },
     "reachSpace": {
-      "funds": 10000,
+      "funds": 12000,
       "science": 10
     },
     "orbit": {
-      "funds": 20000,
+      "funds": 25000,
       "science": 20
     },
     "returnFromSpace": {
-      "funds": 8000,
+      "funds": 10000,
       "science": 10
     },
     "lumenFlyby": {
@@ -67,18 +67,34 @@
       "science": 60
     }
   },
+  "fundsFloor": {
+    "base": 9000,
+    "afterMilestones": {
+      "reachSpace": 12000,
+      "orbit": 30000,
+      "lumenFlyby": 45000
+    }
+  },
   "launchpad": [
     {
-      "massLimitKg": 12000,
+      "massLimitKg": 2700,
       "costFunds": 0
     },
     {
+      "massLimitKg": 4500,
+      "costFunds": 8000
+    },
+    {
+      "massLimitKg": 9000,
+      "costFunds": 18000
+    },
+    {
       "massLimitKg": 30000,
-      "costFunds": 25000
+      "costFunds": 40000
     },
     {
       "massLimitKg": 100000,
-      "costFunds": 60000
+      "costFunds": 100000
     }
   ]
 }

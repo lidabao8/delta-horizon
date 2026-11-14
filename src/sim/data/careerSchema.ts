@@ -69,6 +69,17 @@ export const CareerFileSchema = z.strictObject({
   /** The height that counts for the "reach 10 km" milestone. */
   milestoneAltitudeM: positive,
   milestones: z.strictObject(Object.fromEntries(MILESTONE_IDS.map((id) => [id, RewardSchema])) as Record<MilestoneId, typeof RewardSchema>),
+  /**
+   * The least a career can launch with. When the funds are below it, a launch
+   * is topped up to it, so a career can never be stuck with nothing to fly. It
+   * starts at `base` and rises to the value of each milestone reached.
+   */
+  fundsFloor: z.strictObject({
+    base: nonNegative,
+    afterMilestones: z.strictObject(
+      Object.fromEntries(MILESTONE_IDS.map((id) => [id, nonNegative.optional()])) as Record<MilestoneId, z.ZodOptional<z.ZodNumber>>,
+    ),
+  }),
   /** Launchpad levels in order; the first is the one a career starts with (its cost is ignored). */
   launchpad: z
     .array(z.strictObject({ massLimitKg: positive, costFunds: nonNegative }))
@@ -93,6 +104,8 @@ export const TechNodeSchema = z.strictObject({
   description: z.string().min(1),
   costScience: nonNegative,
   requires: z.array(z.string().min(1)),
+  /** Milestones that must be reached before the node can be researched. */
+  requiresMilestones: z.array(z.enum(MILESTONE_IDS)).optional(),
   unlocks: UnlocksSchema,
 });
 

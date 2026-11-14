@@ -14,7 +14,7 @@
           "engine-a"
         ],
         "tankMaxDiameterM": 1.0,
-        "tankMaxLengthM": 1.5,
+        "tankMaxLengthM": 12,
         "minThrustLimit": 0.5
       }
     },
@@ -22,7 +22,7 @@
       "id": "staging",
       "name": "Staging",
       "description": "The decoupler: drop empty tanks and engines on the way up.",
-      "costScience": 5,
+      "costScience": 15,
       "requires": [
         "basics"
       ],
@@ -34,22 +34,21 @@
     },
     {
       "id": "tankage",
-      "name": "Longer tanks",
-      "description": "Tanks up to 1.25 m across and 6 m long.",
-      "costScience": 10,
+      "name": "Wider tanks",
+      "description": "Tanks up to 1.25 m across, as wide as the capsule.",
+      "costScience": 20,
       "requires": [
         "basics"
       ],
       "unlocks": {
-        "tankMaxDiameterM": 1.25,
-        "tankMaxLengthM": 6
+        "tankMaxDiameterM": 1.25
       }
     },
     {
       "id": "sas",
       "name": "Stability system",
       "description": "SAS can follow your velocity: prograde and retrograde.",
-      "costScience": 10,
+      "costScience": 15,
       "requires": [
         "basics"
       ],
@@ -63,24 +62,29 @@
     {
       "id": "heavyTankage",
       "name": "Heavy tanks",
-      "description": "Tanks up to 2.5 m across and 12 m long.",
-      "costScience": 25,
+      "description": "Tanks up to 2.5 m across, for big first stages.",
+      "costScience": 60,
       "requires": [
         "tankage",
         "staging"
       ],
+      "requiresMilestones": [
+        "orbit"
+      ],
       "unlocks": {
-        "tankMaxDiameterM": 2.5,
-        "tankMaxLengthM": 12
+        "tankMaxDiameterM": 2.5
       }
     },
     {
       "id": "navigation",
       "name": "Orbital navigation",
       "description": "Plan burns with maneuver nodes on the map, and point SAS at them.",
-      "costScience": 20,
+      "costScience": 45,
       "requires": [
         "sas"
+      ],
+      "requiresMilestones": [
+        "orbit"
       ],
       "unlocks": {
         "maneuverNodes": true,
@@ -97,6 +101,9 @@
       "requires": [
         "sas"
       ],
+      "requiresMilestones": [
+        "orbit"
+      ],
       "unlocks": {
         "minThrustLimit": 0.1
       }
@@ -105,10 +112,13 @@
       "id": "vacuumEngine",
       "name": "Vacuum engine",
       "description": "A light engine with a long nozzle: weak in air, very efficient in space.",
-      "costScience": 30,
+      "costScience": 60,
       "requires": [
         "staging",
         "tankage"
+      ],
+      "requiresMilestones": [
+        "reachSpace"
       ],
       "unlocks": {
         "parts": [
@@ -120,9 +130,12 @@
       "id": "landerEngine",
       "name": "Lander engine",
       "description": "A small, light engine for landers.",
-      "costScience": 30,
+      "costScience": 80,
       "requires": [
         "deepThrottle"
+      ],
+      "requiresMilestones": [
+        "lumenFlyby"
       ],
       "unlocks": {
         "parts": [

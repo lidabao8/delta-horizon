@@ -10,7 +10,7 @@ import type { SimEvent } from '../sim/world/events';
 import type { MusicMood } from '../audio/music';
 import { BuilderView } from '../render/builderView/builderView';
 import { designCost } from '../sim/career/costs';
-import { launchMassLimitKg, launchRefusal, payForLaunch, type LaunchRefusal } from '../sim/career/launch';
+import { fundsFloor, launchFunds, launchMassLimitKg, launchRefusal, payForLaunch, type LaunchRefusal } from '../sim/career/launch';
 import { newCareer } from '../sim/career/state';
 import { allowed } from '../sim/career/tech';
 import { careerSummary, showMissionControl, showResearch } from '../ui/careerScreens';
@@ -569,6 +569,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
         career: () => scene.state.career!,
         catalog: sim.catalog,
         upgradeLaunchpad: () => scene.applyNow({ type: 'upgradeLaunchpad' }),
+        fundsFloor: () => fundsFloor(scene.state.career!, sim),
         close: () => {
           closeOverlay();
           autosave();
@@ -915,7 +916,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
         const career = scene.state.career;
         builder.setRules(allowed(career, sim.catalog));
         builder.frame(width, height);
-        const line = career ? builderCareerText(career.funds, launchMassLimitKg(career, sim)) : '';
+        const line = career ? builderCareerText(launchFunds(career, sim), launchMassLimitKg(career, sim)) : '';
         if (builderPanel.careerLine.textContent !== line) builderPanel.careerLine.textContent = line;
       } else if (mode === 'menu') {
         // Nothing moves on the main menu.

@@ -20,12 +20,12 @@ const catalog = sim.catalog;
 
 const careerWorld = (career: Partial<CareerState> = {}): WorldState => ({ ...emptyWorld(), career: { ...newCareer(catalog), ...career } });
 
-/** The biggest rocket the starting research allows: capsule, parachute, a 1 m × 1.5 m tank and the engine. */
+/** The biggest rocket the first launchpad takes: capsule, parachute, a 1 m × 1.25 m tank and the engine. */
 const sounder = (thrustLimit = 1): Blueprint =>
   blueprintFromStack('Sounder', [
     { id: 'chute', partId: 'parachute' },
     { id: 'capsule', partId: 'capsule' },
-    { id: 'tank', partId: 'tank', params: { diameterM: 1, lengthM: 1.5 } },
+    { id: 'tank', partId: 'tank', params: { diameterM: 1, lengthM: 1.25 } },
     { id: 'engine', partId: 'engine-a', params: { thrustLimit } },
   ]);
 
@@ -62,11 +62,14 @@ describe('a new career', () => {
   });
 
   it('refuses a launch it cannot afford, or one too heavy for the launchpad', () => {
-    expect(launchRefusal(careerWorld({ funds: 100 }), sounder(), sim)?.kind).toBe('tooExpensive');
-    const everything = careerWorld({ researched: catalog.tech.map((node) => node.id), funds: 1e9 });
-    const refusal = launchRefusal(everything, starterRocket(), sim);
-    expect(refusal).toMatchObject({ kind: 'tooHeavy', limitKg: catalog.career.launchpad[0]!.massLimitKg });
-    expect(launchRefusal({ ...everything, career: { ...everything.career!, launchpadLevel: 1 } }, starterRocket(), sim)).toBeNull();
+    // The funds floor covers a sounding rocket even when the career has nothing left...
+    expect(launchRefusal(careerWorld({ funds: 0 }), sounder(), sim)).toBeNull();
+    // ...but not anything dearer than the floor.
+    const everything = careerWorld({ researched: catalog.tech.map((node) => node.id), funds: 0, launchpadLevel: 3 });
+    expect(launchRefusal(everything, starterRocket(), sim)?.kind).toBe('tooExpensive');
+    const rich = careerWorld({ researched: catalog.tech.map((node) => node.id), funds: 1e9 });
+    expect(launchRefusal(rich, starterRocket(), sim)).toMatchObject({ kind: 'tooHeavy', limitKg: catalog.career.launchpad[0]!.massLimitKg });
+    expect(launchRefusal({ ...rich, career: { ...rich.career!, launchpadLevel: 3 } }, starterRocket(), sim)).toBeNull();
   });
 
   it('pays for a launch with the design’s full cost', () => {
@@ -80,19 +83,22 @@ describe('a new career', () => {
 
 describe('research', () => {
   it('spends science and unlocks what the node gives', () => {
-    const world = careerWorld({ science: 12 });
+    const world = careerWorld({ science: 20 });
     const after = applyCommand(world, { type: 'research', techId: 'staging' }, sim).world;
-    expect(after.career!.science).toBe(12 - 5);
+    expect(after.career!.science).toBe(20 - 15);
     expect(after.career!.researched).toContain('staging');
     expect(allowed(after.career, catalog).parts!.has('decoupler')).toBe(true);
   });
 
   it('is refused without the science or the earlier nodes, and changes nothing', () => {
     const poor = careerWorld({ science: 1 });
-    expect(researchBlocker(poor.career!, 'staging', catalog)).toMatch(/Needs 5 science/);
+    expect(researchBlocker(poor.career!, 'staging', catalog)).toMatch(/Needs 15 science/);
     expect(applyCommand(poor, { type: 'research', techId: 'staging' }, sim).world).toBe(poor);
     const rich = careerWorld({ science: 1000 });
-    expect(researchBlocker(rich.career!, 'heavyTankage', catalog)).toMatch(/Needs Longer tanks and Staging first/);
+    expect(researchBlocker(rich.career!, 'heavyTankage', catalog)).toMatch(/Needs Wider tanks and Staging first/);
+    const ready = careerWorld({ science: 1000, researched: ['basics', 'sas'] });
+    expect(researchBlocker(ready.career!, 'navigation', catalog)).toMatch(/Needs the milestone First orbit first/);
+    expect(researchBlocker({ ...ready.career!, milestones: ['orbit'] }, 'navigation', catalog)).toBeNull();
     expect(applyCommand(emptyWorld(), { type: 'research', techId: 'staging' }, sim).world).toEqual(emptyWorld());
   });
 
@@ -101,6 +107,7 @@ describe('research', () => {
     const after = applyCommand(world, { type: 'upgradeLaunchpad' }, sim).world;
     expect(after.career!.launchpadLevel).toBe(1);
     expect(after.career!.funds).toBe(25_000 - catalog.career.launchpad[1]!.costFunds);
+    // The funds floor is for launches only: it does not pay for upgrades.
     expect(applyCommand(careerWorld({ funds: 10 }), { type: 'upgradeLaunchpad' }, sim).world.career!.launchpadLevel).toBe(0);
   });
 });
