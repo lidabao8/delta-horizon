@@ -45,6 +45,7 @@ import '../ui/builder.css';
 import '../ui/shell.css';
 import '../ui/guide.css';
 import { describeAction, type Action } from './bindings';
+import { effectiveUiScale } from './settings';
 import { dueHints, hintText, type HintContext } from './hints';
 import { TUTORIAL_START, TUTORIAL_STEPS, advanceTutorial, currentStep, nextStep, type TutorialState } from './tutorial';
 import { BuilderScene } from './builderScene';
@@ -337,7 +338,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const input = new KeyboardInput(settings.bindings);
   /** Puts the settings into effect everywhere they matter. */
   const applySettings = (): void => {
-    document.documentElement.style.setProperty('--ui-scale', String(settings.uiScale));
+    document.documentElement.style.setProperty('--ui-scale', String(effectiveUiScale(settings.uiScale, window.innerWidth, window.innerHeight)));
     if (settings.colorSafe) document.documentElement.dataset['palette'] = 'safe';
     else delete document.documentElement.dataset['palette'];
     view.setOptions(settings.graphics, settings.reducedFlashing);
@@ -349,6 +350,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
     audio.setVolumes(settings.audio);
   };
   applySettings();
+  // A smaller window may not have room for the chosen interface size.
+  window.addEventListener('resize', () =>
+    document.documentElement.style.setProperty('--ui-scale', String(effectiveUiScale(settings.uiScale, window.innerWidth, window.innerHeight))),
+  );
   /** Opens the settings screen; `back` says where Done returns to. */
   const openSettings = (back: () => void): void => {
     showSettings(overlay, {
@@ -690,7 +695,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const checkHints = (readouts: FlightReadouts | null): void => {
     const events = eventsForHints;
     eventsForHints = [];
-    if (mode !== 'flight' || overlay.open || hintCard.open) return;
+    // One card at a time: hints wait while the tutorial is showing.
+    if (mode !== 'flight' || overlay.open || hintCard.open || tutorialCard.open) return;
     const context: HintContext = {
       readouts,
       homeBodyId: homeId,

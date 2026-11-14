@@ -26,6 +26,19 @@ export interface Settings {
 export const MIN_UI_SCALE = 0.75;
 export const MAX_UI_SCALE = 2;
 
+/** The flight HUD's width and the height the panels need at 100%, in CSS pixels. */
+const HUD_WIDTH_AT_1X_PX = 660;
+const LAYOUT_HEIGHT_AT_1X_PX = 460;
+
+/**
+ * The interface scale actually used: the player's choice, reduced if the
+ * window is too small for the panels at that size, but never below the minimum.
+ */
+export function effectiveUiScale(chosen: number, windowWidthPx: number, windowHeightPx: number): number {
+  const fits = Math.min(windowWidthPx / HUD_WIDTH_AT_1X_PX, windowHeightPx / LAYOUT_HEIGHT_AT_1X_PX);
+  return Math.max(MIN_UI_SCALE, Math.min(chosen, fits));
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   version: 1,
   bindings: DEFAULT_BINDINGS,

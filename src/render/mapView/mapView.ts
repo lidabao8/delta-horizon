@@ -104,6 +104,8 @@ export class MapView {
   private readonly labelLayer = new Container();
   private readonly labels: Text[] = [];
   private usedLabels = 0;
+  /** Screen boxes of the labels placed so far this frame, so later ones can step out of their way. */
+  private placedLabels: { x0: number; y0: number; x1: number; y1: number }[] = [];
   private zoom = 6e-5;
   private focus: MapFocus | null = null;
   /** Offset of the view centre from the focus, in metres. */
@@ -170,6 +172,7 @@ export class MapView {
     this.lines.clear();
     this.icons.clear();
     this.usedLabels = 0;
+    this.placedLabels = [];
 
     for (const body of frame.bodies) {
       if (body.orbit) this.drawConic(body.orbit, body.orbitCentre, Infinity, BODY_ORBIT_COLOR, 1);
@@ -375,7 +378,17 @@ export class MapView {
     }
     if (label.text !== text) label.text = text;
     label.anchor.set(anchorX, 0);
-    label.position.set(Math.round(x), Math.round(y));
+    // A label that would cover one already placed (the apsides of a near-circular
+    // orbit and of the planned one, say) steps down a line, a few times at most.
+    const width = label.width;
+    const height = label.height;
+    const x0 = x - anchorX * width;
+    let top = y;
+    const overlaps = (box: { x0: number; y0: number; x1: number; y1: number }): boolean =>
+      x0 < box.x1 && x0 + width > box.x0 && top < box.y1 && top + height > box.y0;
+    for (let tries = 0; tries < 4 && this.placedLabels.some(overlaps); tries += 1) top += height + 1;
+    this.placedLabels.push({ x0, y0: top, x1: x0 + width, y1: top + height });
+    label.position.set(Math.round(x), Math.round(top));
     label.visible = true;
     this.usedLabels += 1;
   }

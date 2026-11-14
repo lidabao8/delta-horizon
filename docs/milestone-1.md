@@ -33,7 +33,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 15. Settings, key rebinding and accessibility (usability at 75% and 200% scale not yet looked at)
 - [x] 16. Audio (every sound and the sliders checked by measuring the signal in the browser; not yet heard by a person)
 - [x] 17. Tutorial and hints (played in the browser from the main menu to a parachute landing with real clicks and keys, waiting time fast-forwarded by script; not yet played by a person)
-- [ ] 18. Balance and full playthrough
+- [x] 18. Balance and full playthrough (the whole mission is flown end to end by a scripted test and the tutorial hop in the browser; the hand-flown mission is still to do, by the user)
 
 ## Scope
 
@@ -517,12 +517,15 @@ The game must stop the browser's own action for bound keys (for example F5 reloa
 
 ### 18. Balance and full playthrough
 
-Things noticed while building that this step should settle:
+How the questions collected while building were settled (2026-11-13):
 
-- A capsule on its own has 5,000 N·m of torque against about 170 kg·m² of inertia, so it spins up far too fast to steer by hand. Consider a limit on angular acceleration.
-- The full starter rocket turns slowly on the same torque (about 1°/s²).
-- A parachute descent from high altitude is slow at 1× (many minutes).
-- Drag now depends on shape and attitude (changed in step 7 at the user's request). A lander falling tail-first from high altitude is slow enough for the parachute; nose-first it is not. The parachute's 350 m/s and 800 m² could now be revisited. Flown in the browser: the starter rocket's lander with full tanks, falling tail-first from 20 km, still passes 2 km at about 375 m/s and loses its parachute; turned partly side-on it passes at about 245 m/s and the parachute holds. It then has to be turned upright before touchdown.
+- **Steering (user decision):** the control torque is limited so that torque / inertia stays between 0.1 and 1.0 rad/s². A bare capsule (raw 29 rad/s²) is held to 1.0; the full starter rocket (raw 0.011 rad/s²) gets 0.1. The ascent's push east is now 1 to 2 seconds of steering (60 to 120 steps in `mission.test.ts`) instead of 5.
+- **Parachute and re-entry (user decision):** the parachute arms when staged and opens by itself once descending below 1,000 m, in air and slower than its safe speed; SAS then turns to surface retrograde. Retuned to 1,600 m² and 600 m/s (see Parts). This also settles slow descents: the canopy opens low, so a descent under it takes about 2 to 3 minutes at 1×, under a minute at 4× physics warp.
+- **The whole mission:** `mission.test.ts` flies the starter rocket from the pad to orbit, waits for the transfer window, burns for Lumen, corrects on arrival and lands, and keeps about a quarter of the lander's propellant (some 900 m/s) despite a wasteful approach. Longer tanks only added 100–190 kg at touchdown, so the starter rocket is unchanged.
+- **Lumen's start position:** no change needed. Seen from low orbit, the transfer window comes round once per orbit (about 32 minutes).
+- **Map clutter:** a map label that would cover one already drawn steps down a line.
+- **Performance:** with 12 vessels (4 in physics), a frame costs 2–6 ms of main-thread time in the flight view and the map, against 16.7 ms for 60 fps. Measured in the dev browser pane, not on the reference machine.
+- **Interface scale:** the scale in use is capped to what fits the window (the HUD is 660 px wide at 100%), so 200% is used in full only on a window about 1,320 px wide or more.
 
 - Tune the parts, the starter rocket and the tuning constants so the mission is achievable with margin by a new player, and landing on Lumen is controllable.
 - Fly the whole mission by hand in the browser, from a new game to standing on Lumen, using only what the game teaches.

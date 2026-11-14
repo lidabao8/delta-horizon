@@ -27,8 +27,6 @@
 
 .guide-hint {
   border-left-color: var(--warn);
-  top: auto;
-  bottom: 13.2rem;
   right: 0.9rem;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, actionsForKey } from './bindings';
-import { DEFAULT_SETTINGS, bindingConflicts, parseSettings, rebind } from './settings';
+import { DEFAULT_SETTINGS, bindingConflicts, effectiveUiScale, parseSettings, rebind } from './settings';
 import { loadSettings, saveSettings } from './storage/settingsStore';
 
 /** A stand-in for localStorage. */
@@ -113,5 +113,18 @@ describe('binding conflicts', () => {
     expect(settings.bindings.stage).toEqual([{ code: 'Enter' }]);
     expect(settings.bindings.pause).toBe(DEFAULT_BINDINGS.pause);
     expect(DEFAULT_SETTINGS.bindings.stage).toEqual([{ code: 'Space' }]);
+  });
+});
+
+describe('the interface scale in use', () => {
+  it('is the chosen scale when the window has room for it', () => {
+    expect(effectiveUiScale(2, 1470, 956)).toBe(2);
+    expect(effectiveUiScale(1.25, 1470, 956)).toBe(1.25);
+    expect(effectiveUiScale(0.75, 1024, 768)).toBe(0.75);
+  });
+
+  it('shrinks to fit a small window, but never below the minimum', () => {
+    expect(effectiveUiScale(2, 1024, 768) * 660).toBeLessThanOrEqual(1024);
+    expect(effectiveUiScale(2, 300, 200)).toBe(0.75);
   });
 });
