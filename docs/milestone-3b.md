@@ -22,7 +22,7 @@ Why this comes first, and why as its own milestone, is in `docs/roadmap.md` part
 - [x] 2. Scripted flights: boosted, crossfed and on legs (Milestone 3 step 10, first half). Table under step 2. **Reported to the user:** at the same launch mass, boosters carry less to orbit than a stack, and crossfeed only about matches it.
 - [x] 3. Flight drawing of side parts, legs and plumes (Milestone 3 step 8, first half). Legs swing out and in; a plume per burning engine. The 30-part frame rate was not measured (hidden pane).
 - [x] 4. HUD, messages and audio for legs and stages (Milestone 3 step 8, second half). Legs line and warning, stage propellant over every lit engine, booster wording.
-- [ ] 5. Leftovers: the thrust marker for a chosen stage, the Undo button
+- [x] 5. Leftovers: the thrust marker for a chosen stage, the Undo button. The marker follows a clicked stage; the Undo fault was not reproduced with real clicks (hand check 13 kept).
 - [ ] 6. Documents, hand checks and review (Milestone 3 step 10, second half)
 
 ## Hard constraints
@@ -199,6 +199,11 @@ The rest of `docs/milestone-3.md` step 8. Start from step 0's list.
 **Tests:** the marker follows the selected stage (a unit test of the function that picks the engines); an Undo test if a fault is found.
 **Physics core:** no. **Save format:** no.
 **Done when:** the marker follows the selection in the browser, and the Undo question has an answer written down.
+
+**What step 5 did (2026-11-14).**
+
+- **The thrust marker:** a click on a row of the staging list chooses that stage (the row is outlined); the centre-of-thrust triangle and its warning colour then show that stage's engines. Clicking the row again goes back to the first stage, and if an edit removes the chosen stage the marker falls back to the first. The choice is `markedStage` in `src/app/builderMarkers.ts`, tested. Dragging parts between rows still works as before. Seen in the browser: choosing stage 4 of a boosted Lumen Starter moved the marker up to its lander engine.
+- **The Undo button: not reproduced.** In the browser, with the pane drawing about one frame a second, two edits (palette clicks) were undone by two quick real clicks on Undo (a double-click), both redone by two quick clicks on Redo, and one Undo then removed exactly one edit. Undo and Redo were disabled and enabled correctly throughout. No fault was found and no code was changed; the earlier report probably came from a scripted click. Hand check 13 stays in the list.
 
 ### 6. Documents, hand checks and review
 

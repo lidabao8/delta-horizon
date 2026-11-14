@@ -23,6 +23,8 @@ export interface BuilderPanelActions {
   /** Moves a part (and its twin) into a stage; one past the last makes a new stage. */
   setStage(partId: string, stage: number): void;
   resetStaging(): void;
+  /** Chooses the stage whose centre of thrust the builder marks (again to go back to the first). */
+  selectStage(stage: number): void;
   setEngineerBody(bodyId: string): void;
   launch(): void;
   /** Back to the space centre. */
@@ -63,6 +65,8 @@ export interface BuilderPanelState {
   /** A short note to the player, or null. */
   readonly notice: string | null;
   readonly staging: readonly StagingRow[];
+  /** The stage chosen in the staging list (its press number), or null for none. */
+  readonly selectedStage: number | null;
   /** Whether the player has edited the staging (so it can be put back to automatic). */
   readonly manualStaging: boolean;
   /** The lowest thrust limit research allows (0 in Sandbox). */
@@ -174,7 +178,7 @@ export class BuilderPanel {
     this.notice.hidden = state.notice === null;
     if (state.notice !== null && this.notice.textContent !== state.notice) this.notice.textContent = state.notice;
     this.resetStaging.hidden = !state.manualStaging;
-    this.updateStaging(state.staging);
+    this.updateStaging(state.staging, state.selectedStage);
     const warningsKey = state.warnings.join('\n');
     if (warningsKey !== this.warningsKey) {
       this.warningsKey = warningsKey;
@@ -200,8 +204,8 @@ export class BuilderPanel {
   }
 
   /** The staging list: one row per stage; drag a part onto another row (or onto "New stage") to move it there. */
-  private updateStaging(rows: readonly StagingRow[]): void {
-    const key = JSON.stringify(rows);
+  private updateStaging(rows: readonly StagingRow[], selectedStage: number | null): void {
+    const key = JSON.stringify([rows, selectedStage]);
     if (key === this.stagingKey) return;
     this.stagingKey = key;
     this.staging.replaceChildren();
@@ -219,7 +223,9 @@ export class BuilderPanel {
       });
     };
     rows.forEach((row, index) => {
-      const line = el('div', 'staging-row');
+      const line = el('div', row.stage === selectedStage ? 'staging-row staging-selected' : 'staging-row');
+      line.title = 'Click to mark this stage’s centre of thrust on the rocket';
+      line.addEventListener('click', () => this.actions.selectStage(row.stage));
       line.append(el('span', 'staging-number', String(index + 1)));
       for (const part of row.parts) {
         const chip = el('span', 'staging-chip', part.label);

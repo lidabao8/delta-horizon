@@ -22,8 +22,6 @@ import {
 } from '../sim/vessel/builder';
 import { staged, vesselStats, type VesselStats } from '../sim/vessel/deltaV';
 import { drainOrder } from '../sim/vessel/feed';
-import { fullPropellant } from '../sim/vessel/assemble';
-import { massProps } from '../sim/vessel/massProps';
 import { overlapIssues } from '../sim/vessel/overlap';
 import type { BuilderSelectionInfo, StagingRow } from '../ui/builderPanel';
 import { amend, canRedo, canUndo, record, redo, startHistory, undo, type History } from '../sim/vessel/history';
@@ -31,6 +29,7 @@ import type { SimContext } from '../sim/world/context';
 import type { BuilderPanel } from '../ui/builderPanel';
 import type { Action } from './bindings';
 import { allowed, lockedIssues, type Allowed } from '../sim/career/tech';
+import { builderMarkers } from './builderMarkers';
 
 /** A press must move this far before it counts as a drag rather than a click. */
 const DRAG_THRESHOLD_PX = 5;
@@ -77,6 +76,8 @@ export class BuilderScene {
   private rules: Allowed;
   /** Whether the last frame's figures warned of off-centre thrust (for the one-time hint). */
   private offCentre = false;
+  /** The stage chosen in the staging list (its press number), whose centre of thrust is marked; null for the first. */
+  private selectedStage: number | null = null;
   /** Career only: why the design cannot be launched beyond research (too heavy, too dear). */
   private launchIssues: readonly string[] = [];
 
@@ -200,6 +201,11 @@ export class BuilderScene {
     this.edit(resetStaging(this.design));
   }
 
+  /** Chooses the stage whose centre of thrust is marked; choosing it again goes back to the first stage. */
+  selectStage(stage: number): void {
+    this.selectedStage = this.selectedStage === stage ? null : stage;
+  }
+
   deleteSelected(): void {
     if (!this.selectedId) return;
     const next = removePart(this.design, this.sim.catalog, this.selectedId);
@@ -253,6 +259,9 @@ export class BuilderScene {
         ? this.gesture
         : null;
     const stats = this.stats();
+    const staging = this.stagingRows();
+    // A chosen stage that an edit has removed falls back to the first.
+    if (this.selectedStage !== null && !staging.some((row) => row.stage === this.selectedStage)) this.selectedStage = null;
 
     this.view.update({
       assembly,
@@ -288,7 +297,8 @@ export class BuilderScene {
       lockedParts: this.rules.parts ? this.sim.catalog.partList.filter((part) => !this.rules.parts!.has(part.id)).map((part) => part.id) : [],
       symmetric: this.symmetric,
       notice: this.notice?.text ?? null,
-      staging: this.stagingRows(),
+      staging,
+      selectedStage: this.selectedStage,
       manualStaging: hasManualStaging(this.design, this.sim.catalog),
     });
   }
@@ -304,21 +314,9 @@ export class BuilderScene {
     });
   }
 
-  /** Centre of mass full and empty, and the first stage's centre of thrust, in drawing metres. */
+  /** Centre of mass full and empty, and the chosen stage's centre of thrust (the first stage's if none is chosen). */
   private markers(stats: VesselStats): BuilderMarkers {
-    const assembly = assemble(this.design, this.sim.catalog);
-    const full = massProps(assembly, fullPropellant(assembly));
-    const empty = massProps(assembly, {});
-    const first = stats.stages[0];
-    const engines = first ? assembly.allParts.filter((part) => first.engineIds.includes(part.instanceId)) : [];
-    return {
-      comFull: { x: -full.comAcrossM, y: full.comM },
-      comEmpty: { x: -empty.comAcrossM, y: empty.comM },
-      thrust:
-        first && engines.length > 0
-          ? { at: { x: -first.thrustAcrossM, y: Math.min(...engines.map((part) => part.bottomM)) }, warning: first.offCentre?.warning ?? false }
-          : null,
-    };
+    return builderMarkers(assemble(this.design, this.sim.catalog), stats, this.selectedStage);
   }
 
   /** Where a dragged part would go. A moved main part stays in its own column; a moved side part on its own parent. */

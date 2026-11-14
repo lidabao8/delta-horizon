@@ -558,6 +558,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     setCrossfeed: (on) => builder.setCrossfeed(on),
     setStage: (partId, stage) => builder.setStage(partId, stage),
     resetStaging: () => builder.resetStaging(),
+    selectStage: (stage) => builder.selectStage(stage),
     setEngineerBody: (bodyId) => builder.setEngineerBody(bodyId),
     launch: () => {
       if (builder.issues.length === 0) launch(builder.design, 'builder');

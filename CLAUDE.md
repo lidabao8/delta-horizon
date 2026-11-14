@@ -261,6 +261,8 @@ One line per decision, newest at the bottom. Where a later decision replaced an 
 
 - 2026-11-14 (3b step 4): The HUD has a Legs line (Out, Moving, Stowed) that warns "Stowed! Press G" from the readout `legsWarning` (legs stowed or stowing, descending, below `legs.warnBelowM`). Stage propellant counts every tank the lit engines reach, the old figure for a stack. Messages name boosters ("Boosters separated", "Boosters out of propellant") through `onBooster`; sim events are unchanged.
 
+- 2026-11-14 (3b step 5): Clicking a staging row chooses the stage whose centre of thrust the builder marks (again to go back to the first). The builder's Undo button was not found faulty with real clicks; hand check 13 stays.
+
 **Roadmap decisions (2026-11-14, after the planning session)**
 
 - 2026-11-14: The milestone order in `docs/roadmap.md` part 1 is approved (user): 3b finish rocket design depth; 4 flight interface, map and time warp; 5 builder pick up and place; 6 visual effects; S part sprites; 7 rendezvous and docking; 8 science depth, game rules and Science mode; 9 probes, power and comms; 10 atmosphere, heat and structure; 11 the inner system; 12 transfer planning and Era 4 propulsion; 13 crew, EVA and life support; 14 contracts, reputation and facilities; 15 reusability; 16 ISRU and depots; 17 Hardcore and Challenges; 18 whole-game balance. Older lines' "Milestone 4" (docking), "Milestone 5" (heat) and "Milestone 6" (interplanetary) are now 7, 10 and 11–12. Each milestone still needs its own approved plan.
