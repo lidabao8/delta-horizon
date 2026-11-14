@@ -3,18 +3,19 @@ import { longitudeAt, rotatingFrameVelocity } from '../bodies/rotation';
 import { getBody, type Body } from '../bodies/system';
 import { limitedTorqueNm, sasRestAngle } from '../flight/attitude';
 import { assessTouchdown, landedPose, liftsOff, lowestCornerAltitude } from '../flight/contact';
-import type { DragAreas, FlightParams, FlightVars } from '../flight/forces';
-import { integrateStep } from '../flight/integrator';
+import { enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
+import { integrateSegment } from '../flight/integrator';
 import { parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type ParachuteState, type ParachuteWait } from '../flight/parachute';
 import { attitudeControl, type SasMode, type VelocityReference } from '../flight/sas';
 import type { Tuning } from '../data/tuningSchema';
 import type { Vec2 } from '../math/vec2';
-import { assemble, type Assembly, type PropellantState, type StackPart } from '../vessel/assemble';
+import { assemble, type Assembly, type StackPart } from '../vessel/assemble';
 import { dragProfile } from '../vessel/drag';
 import { fullMassFlowKgS, thrustAt } from '../vessel/engine';
 import { NODE_DONE_BELOW_MS } from '../orbit/maneuver';
 import { contactShape, massProps, standingHeightM, type MassProps } from '../vessel/massProps';
-import { activeEngine, feedingTanks } from '../vessel/staging';
+import { activeEngine } from '../vessel/staging';
+import { drainPools, feedPlan, fireableEngines, type FeedPlan, type PlannedEngine } from '../vessel/feed';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { nodeInfo, nodeVector } from './maneuverInfo';
@@ -29,16 +30,20 @@ export interface VesselAdvance {
   readonly events: readonly SimEvent[];
 }
 
-/** What a vessel's engine is doing right now, worked out from its parts and state. */
+/** What a vessel's engines are doing right now, worked out from its parts and state. */
 export interface EngineStatus {
-  /** The engine at the bottom of the stack, or null if the lowest part is not an engine. */
-  readonly engine: StackPart | null;
-  readonly tanks: readonly StackPart[];
-  /** Propellant the engine can draw on (kg). */
-  readonly feedPropellantKg: number;
-  /** Throttle times thrust limit while burning, otherwise 0. */
-  readonly output: number;
+  /** Which tanks each engine that can fire would draw on now. */
+  readonly plan: FeedPlan;
+  /** The engines burning now: lit, throttle up, propellant to draw on. Output is throttle × thrust limit. */
+  readonly burningEngines: readonly { readonly engine: PlannedEngine; readonly output: number }[];
   readonly burning: boolean;
+  /** The engine at the bottom of the core column, or null if the lowest part is not an engine. */
+  readonly engine: StackPart | null;
+  /** Every tank that engine reaches, and the propellant in them (kg): the stage's propellant. */
+  readonly tanks: readonly StackPart[];
+  readonly feedPropellantKg: number;
+  /** The core engine's throttle × thrust limit while it burns, otherwise 0. */
+  readonly output: number;
 }
 
 /**
@@ -51,18 +56,59 @@ export const engineLit = (vessel: VesselState, engine: StackPart): boolean => {
   return stage !== undefined && stage < vessel.nextStage;
 };
 
+/** The engines of `plan` that burn: lit, with the throttle up and a pool to draw on. */
+function burningIn(vessel: VesselState, plan: FeedPlan): EngineStatus['burningEngines'] {
+  if (vessel.throttle <= 0) return [];
+  return plan.engines
+    .filter((engine) => engine.pool !== null && engineLit(vessel, engine.part))
+    .map((engine) => ({ engine, output: vessel.throttle * engine.part.thrustLimit }));
+}
+
 export function engineStatus(vessel: VesselState, assembly: Assembly): EngineStatus {
+  const plan = feedPlan(assembly, vessel.propellant);
+  const burningEngines = burningIn(vessel, plan);
   const engine = activeEngine(assembly);
-  const tanks = engine ? feedingTanks(assembly) : [];
+  const tanks = engine ? (fireableEngines(assembly).find((candidate) => candidate.part === engine)?.reach ?? []) : [];
   const feedPropellantKg = tanks.reduce((sum, tank) => sum + (vessel.propellant[tank.instanceId] ?? 0), 0);
-  const burning = engine !== null && engineLit(vessel, engine) && vessel.throttle > 0 && feedPropellantKg > 0;
+  const coreBurning = burningEngines.find((burning) => burning.engine.part === engine);
   return {
+    plan,
+    burningEngines,
+    burning: burningEngines.length > 0,
     engine,
     tanks,
     feedPropellantKg,
-    output: burning ? vessel.throttle * engine.thrustLimit : 0,
-    burning,
+    output: coreBurning ? coreBurning.output : 0,
   };
+}
+
+/** Total thrust of the burning engines at an ambient pressure (N). */
+export const totalThrustN = (burning: EngineStatus['burningEngines'], pressurePa: number): number => {
+  let thrustN = 0;
+  for (const { engine, output } of burning) thrustN += thrustAt(engine.part.def.engine!, pressurePa, output);
+  return thrustN;
+};
+
+/** The burning engines as the integrator wants them, with where each one's thrust passes the centre of mass. */
+function flightEngines(burning: EngineStatus['burningEngines'], comAcrossM: number) {
+  const engines: BurningEngine[] = burning.map(({ engine, output }) => ({
+    def: engine.part.def.engine!,
+    output,
+    pool: engine.pool!,
+    offsetM: engine.part.acrossM - comAcrossM,
+    centreM: engine.part.centreM,
+  }));
+  return { engines, ...enginesBySide(engines) };
+}
+
+/** Propellant in each pool of a plan (kg). */
+const poolAmounts = (plan: FeedPlan): number[] => plan.pools.map((pool) => pool.amountKg);
+
+/** Burnout events for engines that were burning and now have nothing to draw on. */
+function burnouts(vessel: VesselState, before: EngineStatus['burningEngines'], after: EngineStatus['burningEngines'], timeS: number): SimEvent[] {
+  return before
+    .filter(({ engine }) => !after.some((still) => still.engine.part === engine.part))
+    .map(({ engine }) => ({ type: 'engineBurnout', timeS, vesselId: vessel.id, engineId: engine.part.instanceId }) as const);
 }
 
 /** Reaction-wheel torque a vessel has available (N·m). Debris has none. */
@@ -102,15 +148,6 @@ function burnDirection(vessel: VesselState, timeS: number, sim: SimContext): num
   if (!vessel.node || vessel.sasMode !== 'maneuver') return null;
   const dv = nodeVector(vessel, vessel.node, timeS, sim);
   return Math.hypot(dv.x, dv.y) > 0 ? Math.atan2(dv.y, dv.x) : null;
-}
-
-/** Every feeding tank drains by the same fraction. */
-function drainTanks(propellant: PropellantState, status: EngineStatus, remainingKg: number): PropellantState {
-  if (status.feedPropellantKg <= 0) return propellant;
-  const fraction = Math.max(remainingKg, 0) / status.feedPropellantKg;
-  const drained: Record<string, number> = { ...propellant };
-  for (const tank of status.tanks) drained[tank.instanceId] = (propellant[tank.instanceId] ?? 0) * fraction;
-  return drained;
 }
 
 /** Advances one vessel by `dtS`, starting at world time `timeS`. */
@@ -166,13 +203,11 @@ function advanceFlying(
   }
 
   const torqueNm = controlTorqueNm(assembly, props.inertiaKgM2, tuning);
-  const params: FlightParams = {
+  // Held for the whole step, whatever the engines do within it: mass is tracked separately below.
+  const fixedParams = {
     body,
-    fixedMassKg: props.massKg - status.feedPropellantKg,
     inertiaKgM2: props.inertiaKgM2,
     drag: vesselDragAreas(assembly, tuning.sideDragCoefficient, parachute, timeS, tuning.parachuteOpeningTimeS),
-    engine: status.burning ? status.engine!.def.engine! : null,
-    engineOutput: status.output,
     control: attitudeControl(vessel.steer, torqueNm, tuning.sasNaturalFrequencyRadS, {
       mode: sasMode,
       holdAngleRad: vessel.sasHoldAngleRad,
@@ -181,32 +216,50 @@ function advanceFlying(
       burnDirectionRad: burnDirection(vessel, timeS, sim),
     }),
   };
-  const vars: FlightVars = {
+
+  // The step runs in segments: up to the moment a pool runs dry, then the feed is planned
+  // again (an engine may go on to its next tanks, or go out) for the rest of the step.
+  // Every pool is carried, burning or not, so the mass is always (mass − pools) + pools.
+  const startPressurePa = airAt(body, startAltitudeM).pressurePa;
+  let plan = status.plan;
+  let burning = status.burningEngines;
+  let propellant = vessel.propellant;
+  let massKg = props.massKg;
+  let elapsedS = 0;
+  let nodeGainMS = 0;
+  let next: FlightVars = {
     rx: r0.x,
     ry: r0.y,
     vx: v0.x,
     vy: v0.y,
     angleRad: vessel.angleRad,
     angularRateRadS: vessel.angularRateRadS,
-    feedPropellantKg: status.feedPropellantKg,
+    pools: poolAmounts(plan),
   };
-
-  const outcome = integrateStep(vars, params, dtS);
-  const next = outcome.vars;
-  if (status.burning && outcome.burnoutAfterS !== null) {
-    events.push({
-      type: 'engineBurnout',
-      timeS: timeS + outcome.burnoutAfterS,
-      vesselId: vessel.id,
-      engineId: status.engine!.instanceId,
-    });
+  for (;;) {
+    let poolsKg = 0;
+    for (const kg of next.pools) poolsKg += kg;
+    const params: FlightParams = { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM) };
+    const segment = integrateSegment(next, params, dtS - elapsedS);
+    next = segment.vars;
+    if (burning.length > 0) {
+      propellant = drainPools(propellant, plan.pools, next.pools);
+      nodeGainMS += (totalThrustN(burning, startPressurePa) / props.massKg) * segment.elapsedS;
+    }
+    let endPoolsKg = 0;
+    for (const kg of next.pools) endPoolsKg += kg;
+    massKg = params.fixedMassKg + endPoolsKg;
+    elapsedS += segment.elapsedS;
+    if (segment.emptied.length === 0) break;
+    plan = feedPlan(assembly, propellant);
+    const after = burningIn(vessel, plan);
+    events.push(...burnouts(vessel, burning, after, timeS + elapsedS));
+    burning = after;
+    next = { ...next, pools: poolAmounts(plan) };
   }
 
   const r = { x: next.rx, y: next.ry };
   const v = { x: next.vx, y: next.vy };
-  const propellant = status.burning
-    ? drainTanks(vessel.propellant, status, next.feedPropellantKg)
-    : vessel.propellant;
   const endTimeS = timeS + dtS;
 
   if (checkContact && lowestCornerAltitude(body, r, next.angleRad, contactShape(assembly, props)) <= 0) {
@@ -286,12 +339,9 @@ function advanceFlying(
       if (info && (info.startInS ?? info.timeToNodeS) <= NODE_BURN_WINDOW_S) node = { ...node, remaining: info.deltaV };
     }
     if (node.remaining) {
-      const thrustN = thrustAt(status.engine!.def.engine!, airAt(body, startAltitudeM).pressurePa, status.output);
-      const burnedS = outcome.burnoutAfterS ?? dtS;
-      const gainMS = (thrustN / props.massKg) * burnedS;
       const remaining = {
-        x: node.remaining.x - Math.cos(vessel.angleRad) * gainMS,
-        y: node.remaining.y - Math.sin(vessel.angleRad) * gainMS,
+        x: node.remaining.x - Math.cos(vessel.angleRad) * nodeGainMS,
+        y: node.remaining.y - Math.sin(vessel.angleRad) * nodeGainMS,
       };
       if (Math.hypot(remaining.x, remaining.y) < NODE_DONE_BELOW_MS) {
         node = null;
@@ -367,7 +417,7 @@ function advanceLanded(
   const pose = landedPose(body, longitudeRad, standingHeightM(assembly, props), timeS);
 
   if (status.burning) {
-    const thrustN = thrustAt(status.engine!.def.engine!, airAt(body, 0).pressurePa, status.output);
+    const thrustN = totalThrustN(status.burningEngines, airAt(body, 0).pressurePa);
     if (liftsOff(thrustN, props.massKg, body, pose.r)) {
       // Released: it starts with the ground's velocity and flies this step.
       const released: VesselState = {
@@ -386,21 +436,32 @@ function advanceLanded(
     }
   }
 
-  // Held down. A static fire still drains the tanks.
+  // Held down. A static fire still drains the tanks, pool by pool, re-planned whenever one runs dry.
   const events: SimEvent[] = [];
   let propellant = vessel.propellant;
-  if (status.burning) {
-    const flowKgS = fullMassFlowKgS(status.engine!.def.engine!) * status.output;
-    const remainingKg = status.feedPropellantKg - flowKgS * dtS;
-    propellant = drainTanks(vessel.propellant, status, remainingKg);
-    if (remainingKg <= 0) {
-      events.push({
-        type: 'engineBurnout',
-        timeS: timeS + status.feedPropellantKg / flowKgS,
-        vesselId: vessel.id,
-        engineId: status.engine!.instanceId,
-      });
-    }
+  let plan = status.plan;
+  let burning = status.burningEngines;
+  let elapsedS = 0;
+  while (burning.length > 0) {
+    const flows = plan.pools.map(() => 0);
+    for (const { engine, output } of burning) flows[engine.pool!] = flows[engine.pool!]! + fullMassFlowKgS(engine.part.def.engine!) * output;
+    const restS = dtS - elapsedS;
+    // The first pool to run dry within the rest of the step, if any.
+    let firstS = Infinity;
+    plan.pools.forEach((pool, index) => {
+      if (flows[index]! > 0 && pool.amountKg - flows[index]! * restS <= 0) firstS = Math.min(firstS, pool.amountKg / flows[index]!);
+    });
+    const runS = Math.min(firstS, restS);
+    const remaining = plan.pools.map((pool, index) =>
+      firstS <= restS && pool.amountKg / flows[index]! === firstS ? 0 : pool.amountKg - flows[index]! * runS,
+    );
+    propellant = drainPools(propellant, plan.pools, remaining);
+    if (firstS > restS) break;
+    elapsedS += firstS;
+    plan = feedPlan(assembly, propellant);
+    const after = burningIn(vessel, plan);
+    events.push(...burnouts(vessel, burning, after, timeS + elapsedS));
+    burning = after;
   }
 
   const after = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant)), timeS + dtS);

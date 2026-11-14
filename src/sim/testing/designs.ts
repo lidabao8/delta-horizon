@@ -1,4 +1,4 @@
-import type { Blueprint } from '../data/blueprintSchema';
+import type { Blueprint, PartInstance } from '../data/blueprintSchema';
 import { blueprintFromStack } from '../vessel/blueprint';
 
 /**
@@ -50,3 +50,55 @@ export const lumenRocket = (name: string, landerThrust: number): Blueprint =>
     ['stage-1-tank', 'tank', { diameterM: 1.25, lengthM: 10 }],
     ['stage-1-engine', 'engine-a'],
   ]);
+
+export interface BoosterOptions {
+  /** Radial decouplers let the boosters' propellant flow to the core. */
+  readonly crossfeed?: boolean;
+  /** Which sides get a booster. Both sides are mirrored twins. */
+  readonly sides?: readonly ('left' | 'right')[];
+  readonly coreLengthM?: number;
+  readonly boosterLengthM?: number;
+  /** A second core stage above a stack decoupler (upper tank and engine). */
+  readonly upperStage?: boolean;
+}
+
+/**
+ * A core (capsule, optional upper stage, 1.25 m tank, Engine A) with boosters
+ * on radial decouplers 2 m below the top of the core tank: each a nose cone,
+ * a 1 m tank and an Engine A.
+ */
+export function boosterRocket({
+  crossfeed = false,
+  sides = ['left', 'right'],
+  coreLengthM = 4,
+  boosterLengthM = 3,
+  upperStage = false,
+}: BoosterOptions = {}): Blueprint {
+  const parts: PartInstance[] = [{ id: 'capsule', partId: 'capsule', attachedTo: null }];
+  let above = 'capsule';
+  if (upperStage) {
+    parts.push(
+      { id: 'upper-tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 1.5 }, attachedTo: { instanceId: above, node: 'bottom' } },
+      { id: 'upper-engine', partId: 'engine-a', params: { thrustLimit: 0.5 }, attachedTo: { instanceId: 'upper-tank', node: 'bottom' } },
+      { id: 'decoupler', partId: 'decoupler', attachedTo: { instanceId: 'upper-engine', node: 'bottom' } },
+    );
+    above = 'decoupler';
+  }
+  parts.push(
+    { id: 'core', partId: 'tank', params: { diameterM: 1.25, lengthM: coreLengthM }, attachedTo: { instanceId: above, node: 'bottom' } },
+    { id: 'engine', partId: 'engine-a', attachedTo: { instanceId: 'core', node: 'bottom' } },
+  );
+  const both = sides.length === 2;
+  for (const side of sides) {
+    const s = side === 'left' ? 'l' : 'r';
+    const o = side === 'left' ? 'r' : 'l';
+    const twin = (id: string) => (both ? { mirror: `${id}-${o}` } : {});
+    parts.push(
+      { id: `rd-${s}`, partId: 'radial-decoupler', ...twin('rd'), ...(crossfeed ? { params: { crossfeed: true } } : {}), attachedTo: { instanceId: 'core', node: side, alongM: 2 } },
+      { id: `bt-${s}`, partId: 'tank', ...twin('bt'), params: { diameterM: 1, lengthM: boosterLengthM }, attachedTo: { instanceId: `rd-${s}`, node: side } },
+      { id: `be-${s}`, partId: 'engine-a', ...twin('be'), attachedTo: { instanceId: `bt-${s}`, node: 'bottom' } },
+      { id: `nc-${s}`, partId: 'nose-cone', ...twin('nc'), attachedTo: { instanceId: `bt-${s}`, node: 'top' } },
+    );
+  }
+  return { formatVersion: 2, name: 'Boosters', parts };
+}

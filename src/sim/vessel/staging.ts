@@ -92,22 +92,47 @@ export function stageList(assembly: Assembly): StageAction[] {
 
 /**
  * Gives every part the stage key fires its stage number, replacing any it
- * had. For a stack this is the sequence `stageList` describes, one press per
- * action: light the lowest engine; drop the lowest decoupler with everything
- * below it, lighting the engine that exposes in the same press; finally the
- * parachutes. An engine that nothing exposes joins the first stage (it can
- * never fire). Anything else left over (side parts, until side staging
- * exists) fires after the parachutes.
+ * had. The core column follows the sequence `stageList` describes, one press
+ * per action: light the lowest engine; drop the lowest decoupler with
+ * everything below it, lighting the engine that exposes in the same press;
+ * finally the parachutes. Side stacks fit around that: their engines light
+ * with the first press, and their radial decouplers drop on the presses
+ * straight after it, outermost ring first (twins together), before the core
+ * drops anything. An engine nothing exposes joins the first stage (it can
+ * never fire); side-column parachutes open with the core's; anything else
+ * left over fires last. A single stack gets exactly the `stageList` sequence.
  */
 export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
+  const byId = new Map(blueprint.parts.map((part) => [part.id, part]));
+  const isRadial = (id: string) => Boolean(catalog.parts[byId.get(id)?.partId ?? '']?.radialDecoupler);
+  /** How many radial decouplers lie between a part and the root, the part itself included: its ring. */
+  const ringOf = (id: string): number => {
+    let ring = 0;
+    for (let current = byId.get(id); current; current = current.attachedTo ? byId.get(current.attachedTo.instanceId) : undefined) {
+      if (isRadial(current.id)) ring += 1;
+    }
+    return ring;
+  };
+  const rings = blueprint.parts.filter((part) => isRadial(part.id)).map((part) => ringOf(part.id));
+  const outermost = rings.length > 0 ? Math.max(...rings) : 0;
+
   const stageById = new Map<string, number>();
-  stageList(assemble(blueprint, catalog)).forEach((action, stage) => {
+  let parachuteStage: number | null = null;
+  // The core's sequence, with room after the first press for the side rings.
+  stageList(assemble(blueprint, catalog)).forEach((action, index) => {
+    const stage = index === 0 ? 0 : index + outermost;
     if (action.kind === 'ignite') stageById.set(action.engineId, stage);
     else if (action.kind === 'decouple') {
       stageById.set(action.decouplerId, stage);
       if (action.igniteEngineId !== null) stageById.set(action.igniteEngineId, stage);
-    } else for (const id of action.parachuteIds) stageById.set(id, stage);
+    } else {
+      parachuteStage = stage;
+      for (const id of action.parachuteIds) stageById.set(id, stage);
+    }
   });
+  for (const part of blueprint.parts) {
+    if (isRadial(part.id)) stageById.set(part.id, 1 + outermost - ringOf(part.id));
+  }
   const last = stageById.size === 0 ? -1 : Math.max(...stageById.values());
   return {
     ...blueprint,
@@ -115,7 +140,8 @@ export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
       const { stage: _old, ...rest } = part;
       const def = catalog.parts[part.partId];
       if (!def || !isStageable(def)) return rest;
-      return { ...rest, stage: stageById.get(part.id) ?? (def.engine ? 0 : last + 1) };
+      const fallback = def.engine ? 0 : def.parachute && parachuteStage !== null ? parachuteStage : last + 1;
+      return { ...rest, stage: stageById.get(part.id) ?? fallback };
     }),
   };
 }

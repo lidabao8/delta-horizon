@@ -20,6 +20,12 @@ export interface StackPart {
   readonly propellantCapacityKg: number;
   /** Fraction of full thrust an engine may use, 0.01–1. Always 1 for other parts. */
   readonly thrustLimit: number;
+  /** The part it is attached to, or null for the root. */
+  readonly parentId: string | null;
+  /** Its stored stage number, or null (parts the stage key does not fire, and designs not yet staged). */
+  readonly stage: number | null;
+  /** Radial decouplers: whether propellant flows inward through it. False for every other part. */
+  readonly crossfeed: boolean;
   /** Height of the part's lower face above the base of the core column (negative below it). */
   readonly bottomM: number;
   /** Height of the part's centre above the base of the core column. */
@@ -99,6 +105,9 @@ function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: Catalog
     dryMassKg,
     propellantCapacityKg,
     thrustLimit: def.engine ? (params.thrustLimit ?? 1) : 1,
+    parentId: instance.attachedTo?.instanceId ?? null,
+    stage: instance.stage ?? null,
+    crossfeed: Boolean(def.radialDecoupler && params.crossfeed),
   };
 }
 

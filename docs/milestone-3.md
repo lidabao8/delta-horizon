@@ -18,7 +18,7 @@
 - [x] 0. Golden regression: record today's stack-only behaviour (`src/sim/world/golden.test.ts`; `npm run golden:update` rewrites the records, never the old-format fixtures)
 - [x] 1. Blueprint format 2, save format 6, new part definitions (**Save format**). Stage numbers are optional in designs and every spawn auto-stages (see Data and save formats); the overlap check moved to step 2.
 - [x] 2. Assembly in two dimensions: positions, mass properties, drag (**Physics core**). `Assembly.parts` became `core` and `allParts`; the dev menu's "Side parts" scenario shows a one-sided booster drawn on the correct side.
-- [ ] 3. Several engines, feed pools, crossfeed and drain order (**Physics core**)
+- [x] 3. Several engines, feed pools, crossfeed and drain order (**Physics core**). `autoStage`'s side-stack rule (boosters light with the first press, rings drop next) was brought forward from step 4, because the drain order depends on it. Three more golden flights (static fire, node burn, three-tank stage) were recorded first.
 - [ ] 4. Stored staging and separation of side stacks (**Physics core**)
 - [ ] 5. Ground contact and landing legs (**Physics core**)
 - [ ] 6. Engineer's readouts: piecewise Δv, TWR by body, CoM and CoT, warnings
@@ -299,7 +299,7 @@ Record today's behaviour before anything changes, so later steps can prove they 
 - Engine plumes for every lit engine; dropped boosters drawn as debris.
 - The HUD's stage propellant shows the current stage's pools; the "Next stage" line.
 - Audio: the engine rumble follows total thrust; booster separation uses the staging sound.
-- Messages for flameout and booster separation, if events were added.
+- Messages for flameout and booster separation, if events were added. Several engines burning out (or lighting) in the same instant give one message and one sound, not one each.
 
 **Tests:** existing renderer tests still pass; event switches handle any new event types.
 **Touches:** rendering and UI.

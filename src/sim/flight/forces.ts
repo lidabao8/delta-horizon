@@ -7,7 +7,8 @@ import { angularAcceleration, type AttitudeControl } from './attitude';
 /**
  * The quantities RK4 integrates for one vessel: position and velocity
  * relative to the parent body's centre, the direction of the nose and its
- * rate, and the propellant the running engine can draw on.
+ * rate, and the propellant in each pool the engines draw on (see
+ * `vessel/feed.ts`). Pools of engines not burning are carried too, unchanged.
  */
 export interface FlightVars {
   readonly rx: number;
@@ -16,7 +17,7 @@ export interface FlightVars {
   readonly vy: number;
   readonly angleRad: number;
   readonly angularRateRadS: number;
-  readonly feedPropellantKg: number;
+  readonly pools: readonly number[];
 }
 
 /**
@@ -58,22 +59,57 @@ export interface FlightParams {
   readonly fixedMassKg: number;
   readonly inertiaKgM2: number;
   readonly drag: DragAreas;
-  /** The running engine, or null when nothing is burning. */
-  readonly engine: EngineDef | null;
-  /** Throttle times thrust limit, 0–1. */
-  readonly engineOutput: number;
+  /** The engines burning, each drawing on one pool. Empty when nothing burns. */
+  readonly engines: readonly BurningEngine[];
+  /**
+   * Indices into `engines` of those whose thrust passes to the left and to the
+   * right of the centre of mass, each list in order of distance (then height).
+   * Twins of a mirrored design sit at the same place in both lists, so their
+   * turning effects cancel exactly. Both empty when every engine is on the line.
+   */
+  readonly leftEngines: readonly number[];
+  readonly rightEngines: readonly number[];
   readonly control: AttitudeControl;
 }
 
-/** Propellant flow (kg/s) of the running engine at its current output. */
-export const propellantFlowKgS = (params: FlightParams): number =>
-  params.engine ? fullMassFlowKgS(params.engine) * params.engineOutput : 0;
+/** One burning engine. */
+export interface BurningEngine {
+  readonly def: EngineDef;
+  /** Throttle times thrust limit, 0–1. */
+  readonly output: number;
+  /** Index of the pool it draws on. */
+  readonly pool: number;
+  /** How far its line of thrust passes to the left of the centre of mass (m). */
+  readonly offsetM: number;
+  /** Its height along the axis, to order engines at equal offsets. */
+  readonly centreM: number;
+}
+
+/** The left and right lists for `FlightParams`, from the engines' offsets. */
+export function enginesBySide(engines: readonly BurningEngine[]): { leftEngines: number[]; rightEngines: number[] } {
+  const order = (a: number, b: number) =>
+    Math.abs(engines[a]!.offsetM) - Math.abs(engines[b]!.offsetM) || engines[a]!.centreM - engines[b]!.centreM;
+  const indices = engines.map((_, index) => index);
+  return {
+    leftEngines: indices.filter((index) => engines[index]!.offsetM > 0).sort(order),
+    rightEngines: indices.filter((index) => engines[index]!.offsetM < 0).sort(order),
+  };
+}
+
+/** Propellant flow (kg/s) out of each pool, at the engines' current output. */
+export function poolFlowsKgS(params: FlightParams, poolCount: number): number[] {
+  const flows = new Array<number>(poolCount).fill(0);
+  for (const engine of params.engines) flows[engine.pool] = flows[engine.pool]! + fullMassFlowKgS(engine.def) * engine.output;
+  return flows;
+}
 
 /** Time derivative of the flight variables: the right-hand side of the equations of motion. */
 export function flightDerivative(vars: FlightVars, params: FlightParams): FlightVars {
   const { body } = params;
   const radiusM = Math.hypot(vars.rx, vars.ry);
-  const massKg = params.fixedMassKg + vars.feedPropellantKg;
+  let poolsKg = 0;
+  for (const kg of vars.pools) poolsKg += kg;
+  const massKg = params.fixedMassKg + poolsKg;
 
   // Gravity from the parent body only.
   const gravity = -body.mu / radiusM ** 3;
@@ -82,13 +118,26 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
 
   const air = airAt(body, radiusM - body.radiusM);
 
-  let propellantRate = 0;
-  if (params.engine) {
-    // Thrust acts along the vessel's axis, through the centre of mass.
-    const thrustN = thrustAt(params.engine, air.pressurePa, params.engineOutput);
+  const poolRates = vars.pools.map(() => 0);
+  let thrustTorqueNm = 0;
+  if (params.engines.length > 0) {
+    // Every engine pushes along the vessel's axis; together they push the vessel along it.
+    const thrusts = params.engines.map((engine) => thrustAt(engine.def, air.pressurePa, engine.output));
+    let thrustN = 0;
+    for (const engineThrustN of thrusts) thrustN += engineThrustN;
     ax += (thrustN * Math.cos(vars.angleRad)) / massKg;
     ay += (thrustN * Math.sin(vars.angleRad)) / massKg;
-    propellantRate = -propellantFlowKgS(params);
+    for (const engine of params.engines) {
+      poolRates[engine.pool] = poolRates[engine.pool]! - fullMassFlowKgS(engine.def) * engine.output;
+    }
+    // An engine whose thrust passes beside the centre of mass also turns the vessel: one on the left
+    // turns it clockwise (torque −offset × thrust). Each side is summed in the same order, so mirrored
+    // engines cancel exactly.
+    if (params.leftEngines.length > 0 || params.rightEngines.length > 0) {
+      const moment = (side: readonly number[]) =>
+        side.reduce((sum, index) => sum + Math.abs(params.engines[index]!.offsetM) * thrusts[index]!, 0);
+      thrustTorqueNm = -(moment(params.leftEngines) - moment(params.rightEngines));
+    }
   }
 
   if (air.densityKgM3 > 0) {
@@ -112,7 +161,10 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
     vx: ax,
     vy: ay,
     angleRad: vars.angularRateRadS,
-    angularRateRadS: angularAcceleration(params.control, vars.angleRad, vars.angularRateRadS, params.inertiaKgM2),
-    feedPropellantKg: propellantRate,
+    angularRateRadS:
+      thrustTorqueNm === 0
+        ? angularAcceleration(params.control, vars.angleRad, vars.angularRateRadS, params.inertiaKgM2)
+        : angularAcceleration(params.control, vars.angleRad, vars.angularRateRadS, params.inertiaKgM2) + thrustTorqueNm / params.inertiaKgM2,
+    pools: poolRates,
   };
 }

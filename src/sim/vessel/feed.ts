@@ -1,0 +1,178 @@
+import type { Assembly, PropellantState, StackPart } from './assemble';
+
+/**
+ * Which tanks feed which engines, and in what order.
+ *
+ * - **Fire:** an engine can fire only when it is the last part of its column
+ *   (nothing below it).
+ * - **Reach:** an engine draws on every tank it reaches by walking the
+ *   attachment tree. A stack decoupler is a wall. A radial decoupler with
+ *   crossfeed on lets propellant flow inward only: an engine on its parent's
+ *   side reaches the side column beyond it, never the other way round.
+ * - **Drain order:** each tank has a drop number, the soonest stage at which a
+ *   decoupler between it and the root fires (never, for tanks that stay). An
+ *   engine draws only on the reachable tanks with the soonest drop number that
+ *   still hold propellant: its tier.
+ * - **Pools:** engines whose tiers share a tank draw on one pool, the union of
+ *   their tiers, which drains by the same fraction in every tank.
+ *
+ * For a single stack there is one engine that can fire, its reach is the
+ * tanks above it up to the next decoupler, and they all share one drop
+ * number: one pool, exactly as the stack rules always had.
+ */
+
+/** What never changes for an assembly: the engines that can fire, and what each reaches. */
+interface Topology {
+  readonly engines: readonly { readonly part: StackPart; readonly reach: readonly StackPart[] }[];
+  readonly dropStage: ReadonlyMap<string, number>;
+}
+
+const topologies = new WeakMap<Assembly, Topology>();
+
+function topology(assembly: Assembly): Topology {
+  let found = topologies.get(assembly);
+  if (found) return found;
+
+  const byId = new Map(assembly.allParts.map((part) => [part.instanceId, part]));
+  const children = new Map<string, StackPart[]>();
+  for (const part of assembly.allParts) {
+    if (part.parentId === null) continue;
+    const list = children.get(part.parentId) ?? [];
+    list.push(part);
+    children.set(part.parentId, list);
+  }
+
+  /** Tanks reachable from `engine`, in walk order: up its column first, so a stack lists them bottom to top. */
+  const reachOf = (engine: StackPart): StackPart[] => {
+    const reach: StackPart[] = [];
+    const seen = new Set<string>([engine.instanceId]);
+    const queue: { part: StackPart; from: string | null }[] = [{ part: engine, from: null }];
+    while (queue.length > 0) {
+      const { part, from } = queue.shift()!;
+      if (part.propellantCapacityKg > 0) reach.push(part);
+      let next: StackPart[];
+      if (part.def.decoupler && part !== engine) next = [];
+      else if (part.def.radialDecoupler) {
+        // Inward only: arriving from the part it is mounted on, crossfeed opens the way out to its side column.
+        next = from === part.parentId && part.crossfeed ? (children.get(part.instanceId) ?? []) : [];
+      } else {
+        const parent = part.parentId === null ? undefined : byId.get(part.parentId);
+        next = [...(parent ? [parent] : []), ...(children.get(part.instanceId) ?? [])];
+      }
+      for (const neighbour of next) {
+        if (seen.has(neighbour.instanceId)) continue;
+        seen.add(neighbour.instanceId);
+        queue.push({ part: neighbour, from: part.instanceId });
+      }
+    }
+    return reach;
+  };
+
+  const engines = assembly.columns
+    .map((column) => column.at(-1))
+    .filter((part): part is StackPart => part?.def.engine !== undefined)
+    .map((part) => ({ part, reach: reachOf(part) }));
+
+  const dropStage = new Map<string, number>();
+  for (const tank of assembly.allParts) {
+    if (tank.propellantCapacityKg <= 0) continue;
+    let soonest = Infinity;
+    for (let current: StackPart | undefined = tank; current; current = current.parentId === null ? undefined : byId.get(current.parentId)) {
+      if ((current.def.decoupler || current.def.radialDecoupler) && current.stage !== null) soonest = Math.min(soonest, current.stage);
+    }
+    dropStage.set(tank.instanceId, soonest);
+  }
+
+  found = { engines, dropStage };
+  topologies.set(assembly, found);
+  return found;
+}
+
+/** The engines that can fire (the last part of a column), each with the tanks it reaches in walk order. */
+export const fireableEngines = (assembly: Assembly): Topology['engines'] => topology(assembly).engines;
+
+/** The stage at which a tank leaves the vessel, or Infinity if it stays to the end. */
+export const tankDropStage = (assembly: Assembly, tankId: string): number => topology(assembly).dropStage.get(tankId) ?? Infinity;
+
+/** One pool: tanks drained together, by the same fraction, at the combined flow of its engines. */
+export interface Pool {
+  readonly tanks: readonly StackPart[];
+  /** Propellant in the pool's tanks (kg), summed in tank order. */
+  readonly amountKg: number;
+}
+
+export interface PlannedEngine {
+  readonly part: StackPart;
+  /** Index into `FeedPlan.pools`, or null when nothing it reaches holds propellant. */
+  readonly pool: number | null;
+  /** The tanks it would draw on now: the soonest-dropped reachable tanks with propellant left. */
+  readonly tier: readonly StackPart[];
+}
+
+export interface FeedPlan {
+  readonly pools: readonly Pool[];
+  /** Every engine that can fire, in assembly order. */
+  readonly engines: readonly PlannedEngine[];
+}
+
+/** Which tanks each engine that can fire draws on right now, given what the tanks hold. */
+export function feedPlan(assembly: Assembly, propellant: PropellantState): FeedPlan {
+  const { engines, dropStage } = topology(assembly);
+  const held = (tank: StackPart) => propellant[tank.instanceId] ?? 0;
+
+  const tiers = engines.map(({ reach }) => {
+    const full = reach.filter((tank) => held(tank) > 0);
+    const soonest = full.reduce((lowest, tank) => Math.min(lowest, dropStage.get(tank.instanceId) ?? Infinity), Infinity);
+    return full.filter((tank) => (dropStage.get(tank.instanceId) ?? Infinity) === soonest);
+  });
+
+  // Engines whose tiers share a tank join one pool.
+  const group = engines.map((_, index) => index);
+  const find = (index: number): number => (group[index] === index ? index : (group[index] = find(group[index]!)));
+  const firstUser = new Map<string, number>();
+  tiers.forEach((tier, index) => {
+    for (const tank of tier) {
+      const other = firstUser.get(tank.instanceId);
+      if (other === undefined) firstUser.set(tank.instanceId, index);
+      else group[find(index)] = find(other);
+    }
+  });
+
+  const pools: { tanks: StackPart[]; ids: Set<string> }[] = [];
+  const poolOfGroup = new Map<number, number>();
+  const planned = engines.map(({ part }, index): PlannedEngine => {
+    const tier = tiers[index]!;
+    if (tier.length === 0) return { part, pool: null, tier };
+    const root = find(index);
+    let pool = poolOfGroup.get(root);
+    if (pool === undefined) {
+      pool = pools.length;
+      poolOfGroup.set(root, pool);
+      pools.push({ tanks: [], ids: new Set() });
+    }
+    const target = pools[pool]!;
+    for (const tank of tier) {
+      if (!target.ids.has(tank.instanceId)) {
+        target.ids.add(tank.instanceId);
+        target.tanks.push(tank);
+      }
+    }
+    return { part, pool, tier };
+  });
+
+  return {
+    pools: pools.map(({ tanks }) => ({ tanks, amountKg: tanks.reduce((sum, tank) => sum + held(tank), 0) })),
+    engines: planned,
+  };
+}
+
+/** Drains each pool to `remainingKg[i]`, every tank of a pool by the same fraction. */
+export function drainPools(propellant: PropellantState, pools: readonly Pool[], remainingKg: readonly number[]): PropellantState {
+  const drained: Record<string, number> = { ...propellant };
+  pools.forEach((pool, index) => {
+    if (pool.amountKg <= 0) return;
+    const fraction = Math.max(remainingKg[index]!, 0) / pool.amountKg;
+    for (const tank of pool.tanks) drained[tank.instanceId] = (propellant[tank.instanceId] ?? 0) * fraction;
+  });
+  return drained;
+}

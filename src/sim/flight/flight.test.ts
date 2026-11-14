@@ -7,7 +7,7 @@ import { relativeError } from '../testing/orbits';
 import { testSim } from '../testing/sim';
 import { NO_CONTROL, steeringControl } from './attitude';
 import { dragAreaAt, flightDerivative, uniformDrag, type DragAreas, type FlightParams, type FlightVars } from './forces';
-import { integrateStep, rk4Step } from './integrator';
+import { integrateSegment, rk4Step } from './integrator';
 
 const sim = testSim();
 const cradle = sim.bodies.bodies['cradle']!;
@@ -18,11 +18,15 @@ const coasting = (body: Body, overrides: Partial<FlightParams> = {}): FlightPara
   fixedMassKg: 1000,
   inertiaKgM2: 500,
   drag: uniformDrag(0),
-  engine: null,
-  engineOutput: 0,
+  engines: [],
+  leftEngines: [],
+  rightEngines: [],
   control: NO_CONTROL,
   ...overrides,
 });
+
+/** Engine A burning at `output`, drawing on pool 0, its thrust through the centre of mass. */
+const burningAt = (output: number): Partial<FlightParams> => ({ engines: [{ def: engine, output, pool: 0, offsetM: 0, centreM: 0 }] });
 
 const at = (rx: number, ry: number, vx = 0, vy = 0, overrides: Partial<FlightVars> = {}): FlightVars => ({
   rx,
@@ -31,7 +35,7 @@ const at = (rx: number, ry: number, vx = 0, vy = 0, overrides: Partial<FlightVar
   vy,
   angleRad: 0,
   angularRateRadS: 0,
-  feedPropellantKg: 0,
+  pools: [],
   ...overrides,
 });
 
@@ -49,8 +53,8 @@ describe('forces', () => {
 
   it('sea-level thrust is lower than vacuum thrust by the Isp ratio', () => {
     const noGravity: Body = { ...cradle, mu: 0, rotationRateRadS: 0 };
-    const burning = coasting(noGravity, { engine, engineOutput: 1, fixedMassKg: 5000 });
-    const vars = { feedPropellantKg: 1000, angleRad: 0.4 };
+    const burning = coasting(noGravity, { ...burningAt(1), fixedMassKg: 5000 });
+    const vars = { pools: [1000], angleRad: 0.4 };
     const seaLevel = flightDerivative(at(cradle.radiusM, 0, 0, 0, vars), burning);
     const vacuum = flightDerivative(at(cradle.radiusM + 80_000, 0, 0, 0, vars), burning);
     const thrustOf = (d: FlightVars): number => Math.hypot(d.vx, d.vy) * 6000;
@@ -59,18 +63,18 @@ describe('forces', () => {
     // Thrust points along the nose.
     expect(Math.atan2(vacuum.vy, vacuum.vx)).toBeCloseTo(0.4, 12);
     // Propellant flow does not depend on pressure.
-    expect(seaLevel.feedPropellantKg).toBe(vacuum.feedPropellantKg);
-    expect(vacuum.feedPropellantKg).toBeCloseTo(-400_000 / (320 * G0_MS2), 9);
+    expect(seaLevel.pools[0]).toBe(vacuum.pools[0]);
+    expect(vacuum.pools[0]).toBeCloseTo(-400_000 / (320 * G0_MS2), 9);
   });
 
   it('thrust and flow scale with engine output', () => {
     const noGravity: Body = { ...cradle, mu: 0, atmosphere: null };
     const half = flightDerivative(
-      at(1e7, 0, 0, 0, { feedPropellantKg: 1000 }),
-      coasting(noGravity, { engine, engineOutput: 0.5, fixedMassKg: 1000 }),
+      at(1e7, 0, 0, 0, { pools: [1000] }),
+      coasting(noGravity, { ...burningAt(0.5), fixedMassKg: 1000 }),
     );
     expect(half.vx).toBeCloseTo(200_000 / 2000, 9);
-    expect(half.feedPropellantKg).toBeCloseTo(-200_000 / (320 * G0_MS2), 9);
+    expect(half.pools[0]).toBeCloseTo(-200_000 / (320 * G0_MS2), 9);
   });
 
   it('drag opposes velocity relative to the rotating air', () => {
@@ -237,32 +241,35 @@ describe('RK4 integration', () => {
   });
 });
 
-describe('integrateStep and burnout', () => {
+describe('integrateSegment and burnout', () => {
   const noGravity: Body = { ...cradle, mu: 0, atmosphere: null };
   const flow = 400_000 / (320 * G0_MS2);
 
   it('burns normally when there is propellant to spare', () => {
-    const params = coasting(noGravity, { engine, engineOutput: 1 });
-    const outcome = integrateStep(at(1e7, 0, 0, 0, { feedPropellantKg: 100 }), params, FIXED_DT_S);
-    expect(outcome.burnoutAfterS).toBeNull();
-    expect(outcome.vars.feedPropellantKg).toBeCloseTo(100 - flow * FIXED_DT_S, 9);
+    const params = coasting(noGravity, burningAt(1));
+    const outcome = integrateSegment(at(1e7, 0, 0, 0, { pools: [100] }), params, FIXED_DT_S);
+    expect(outcome.elapsedS).toBe(FIXED_DT_S);
+    expect(outcome.emptied).toEqual([]);
+    expect(outcome.vars.pools[0]).toBeCloseTo(100 - flow * FIXED_DT_S, 9);
   });
 
   it('splits the step where the propellant runs out', () => {
-    const params = coasting(noGravity, { engine, engineOutput: 1, fixedMassKg: 2000 });
+    const params = coasting(noGravity, { ...burningAt(1), fixedMassKg: 2000 });
     const propellant = flow * FIXED_DT_S * 0.25; // a quarter of a step's worth
-    const outcome = integrateStep(at(1e7, 0, 0, 0, { feedPropellantKg: propellant }), params, FIXED_DT_S);
-    expect(outcome.burnoutAfterS).toBeCloseTo(FIXED_DT_S * 0.25, 12);
-    expect(outcome.vars.feedPropellantKg).toBe(0);
+    const outcome = integrateSegment(at(1e7, 0, 0, 0, { pools: [propellant] }), params, FIXED_DT_S);
+    expect(outcome.elapsedS).toBeCloseTo(FIXED_DT_S * 0.25, 12);
+    expect(outcome.emptied).toEqual([0]);
+    expect(outcome.vars.pools[0]).toBe(0);
     // Exactly the Δv that propellant is worth, not a whole step of thrust.
     const expected = 320 * G0_MS2 * Math.log((2000 + propellant) / 2000);
     expect(relativeError(outcome.vars.vx, expected)).toBeLessThan(1e-9);
   });
 
   it('does not thrust on an empty tank', () => {
-    const params = coasting(noGravity, { engine, engineOutput: 1 });
-    const outcome = integrateStep(at(1e7, 0, 5, 0), params, FIXED_DT_S);
+    const params = coasting(noGravity, burningAt(1));
+    const outcome = integrateSegment(at(1e7, 0, 5, 0, { pools: [0] }), params, FIXED_DT_S);
     expect(outcome.vars.vx).toBe(5);
-    expect(outcome.vars.feedPropellantKg).toBe(0);
+    expect(outcome.elapsedS).toBe(0);
+    expect(outcome.vars.pools[0]).toBe(0);
   });
 });

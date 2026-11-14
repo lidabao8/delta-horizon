@@ -1,4 +1,4 @@
-import { flightDerivative, propellantFlowKgS, type FlightParams, type FlightVars } from './forces';
+import { flightDerivative, poolFlowsKgS, type FlightParams, type FlightVars } from './forces';
 
 /** y + k·h, component by component. */
 const advance = (y: FlightVars, k: FlightVars, h: number): FlightVars => ({
@@ -8,7 +8,7 @@ const advance = (y: FlightVars, k: FlightVars, h: number): FlightVars => ({
   vy: y.vy + k.vy * h,
   angleRad: y.angleRad + k.angleRad * h,
   angularRateRadS: y.angularRateRadS + k.angularRateRadS * h,
-  feedPropellantKg: y.feedPropellantKg + k.feedPropellantKg * h,
+  pools: y.pools.map((kg, index) => kg + k.pools[index]! * h),
 });
 
 /** One classical fourth-order Runge–Kutta step of length `dtS`. */
@@ -27,34 +27,39 @@ export function rk4Step(y: FlightVars, params: FlightParams, dtS: number): Fligh
     angularRateRadS:
       y.angularRateRadS +
       sixth * (k1.angularRateRadS + 2 * k2.angularRateRadS + 2 * k3.angularRateRadS + k4.angularRateRadS),
-    feedPropellantKg:
-      y.feedPropellantKg +
-      sixth * (k1.feedPropellantKg + 2 * k2.feedPropellantKg + 2 * k3.feedPropellantKg + k4.feedPropellantKg),
+    pools: y.pools.map(
+      (kg, index) => kg + sixth * (k1.pools[index]! + 2 * k2.pools[index]! + 2 * k3.pools[index]! + k4.pools[index]!),
+    ),
   };
 }
 
-export interface StepOutcome {
+export interface SegmentOutcome {
   readonly vars: FlightVars;
-  /** Seconds into the step at which the engine ran dry, or null if it did not. */
-  readonly burnoutAfterS: number | null;
+  /** How long the segment ran: all of `dtS`, or up to the moment the first pool ran dry. */
+  readonly elapsedS: number;
+  /** Pools that ran dry at the end of the segment (set to exactly 0). Empty if it ran all of `dtS`. */
+  readonly emptied: readonly number[];
 }
 
 /**
- * Integrates one step. If the engine would run out of propellant part-way
- * through, the step is split at that moment: thrust up to it, none after it.
- * Without the split the last step of a burn would thrust on propellant that
- * does not exist.
+ * Integrates for up to `dtS`. If a pool would run dry part-way through, the
+ * segment stops at that moment, so no engine thrusts on propellant that does
+ * not exist; the caller re-plans the feed (an engine may move on to its next
+ * tanks, or go out) and integrates the rest of the step.
  */
-export function integrateStep(y: FlightVars, params: FlightParams, dtS: number): StepOutcome {
-  const flowKgS = propellantFlowKgS(params);
-  if (flowKgS <= 0) return { vars: rk4Step(y, params, dtS), burnoutAfterS: null };
+export function integrateSegment(y: FlightVars, params: FlightParams, dtS: number): SegmentOutcome {
+  const flows = poolFlowsKgS(params, y.pools.length);
+  let firstS = Infinity;
+  flows.forEach((flowKgS, index) => {
+    if (flowKgS > 0) firstS = Math.min(firstS, y.pools[index]! / flowKgS);
+  });
+  if (firstS > dtS) return { vars: rk4Step(y, params, dtS), elapsedS: dtS, emptied: [] };
 
-  const coasting: FlightParams = { ...params, engine: null };
-  if (y.feedPropellantKg <= 0) return { vars: rk4Step(y, coasting, dtS), burnoutAfterS: 0 };
-
-  const burnoutAfterS = y.feedPropellantKg / flowKgS;
-  if (burnoutAfterS > dtS) return { vars: rk4Step(y, params, dtS), burnoutAfterS: null };
-
-  const atBurnout: FlightVars = { ...rk4Step(y, params, burnoutAfterS), feedPropellantKg: 0 };
-  return { vars: rk4Step(atBurnout, coasting, dtS - burnoutAfterS), burnoutAfterS };
+  const emptied = flows.flatMap((flowKgS, index) => (flowKgS > 0 && y.pools[index]! / flowKgS === firstS ? [index] : []));
+  const atBurnout = rk4Step(y, params, firstS);
+  return {
+    vars: { ...atBurnout, pools: atBurnout.pools.map((kg, index) => (emptied.includes(index) ? 0 : kg)) },
+    elapsedS: firstS,
+    emptied,
+  };
 }
