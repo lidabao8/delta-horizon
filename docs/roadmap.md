@@ -1,8 +1,38 @@
 # Roadmap
 
-> **PROPOSED — NOT APPROVED.** Written on 2026-11-14 in a planning session that read the documents only: no source code was inspected and no tests or builds were run, at the user's instruction. Nothing in parts 1–9 is decided until the user approves it.
+> **Partly approved on 2026-11-14.** This file was written as a proposal in a planning session that read the documents only (no source code was inspected and no tests or builds were run). The user then approved the parts listed in "Decisions taken" below. Everything else in parts 1–9 is still a proposal.
 >
-> **Still in force until then:** the order the user approved earlier on 2026-11-14 (rocket design depth, then docking, then heat and structure, then interplanetary) and the `DESIGN.md` review. Both are kept unchanged in part 10.
+> The order approved earlier the same day, and the `DESIGN.md` review, are kept unchanged in part 10 as history. The order in part 1 replaces that earlier order.
+
+## Decisions taken (user, 2026-11-14, after reading the proposal)
+
+Where parts 1–9 below still say "needs approval" or "proposed" about one of these, this list wins.
+
+1. **The milestone order in part 1 is approved**, as written (Visual effects before docking; Reusability after the Era 4 milestones). Every milestone still needs its own detailed plan and approval before it is built.
+2. **Milestone 3b is approved** (`docs/milestone-3b.md`) and is built next.
+3. **Part sprites are approved** ("do sprites anyway"). The "no asset files" rule in `CLAUDE.md` now covers audio only. Milestone S is no longer optional and sits after Visual effects (Milestone 6). Open: where the images come from and under what licence.
+4. **"2.5D" is approved** as defined in part 4.
+5. **Rules per save are approved, with Hardcore as a preset.** Failures are off unless a game's rules switch them on.
+6. **Faster physics warp is approved as recommended** in part 4, proposal C.
+7. **The builder places parts by pick up and place:** click a part and it follows the cursor, snapping to a valid place when near one; click again to place it. This replaces "drag and drop" in Milestone 5 and settles how the builder is meant to work.
+8. **The additions from part 5 are included** ("include the KSP/SFS features if not already included"). Read as: every item in groups 1, 2 and 4; nothing from group 3. Named by the user: Δv during flight, the Δv budget in the builder, the flight report, the transfer planner. Where each goes:
+
+| Addition (part 5 item) | Milestone |
+|---|---|
+| Warp to a point (1) | 4 |
+| Δv shown in flight (6) | 4 |
+| Flight report with graphs (17): altitude, speed and propellant first | 4; dynamic pressure and temperature added in 10 |
+| A record of what a flight achieved, in every mode (11) | 4, on the same screen as the flight report |
+| Transfer planner that places the burn (3) | 12; a small Lumen helper (marks the next window, can place the node) in 4 |
+| Δv budget in the builder (16) | 5 for Cradle and Lumen; every body in 12 |
+| Upcoming events for every flight (2), propellant pumping (7) | 7 |
+| Experiments and regions (4), rules and presets (5), Sandbox aids (8: endless propellant, no crash damage, no heat damage), map from an orbiting camera (13) | 8 (the heat aid in 10) |
+| Action groups (9), comm link (14) | 9 |
+| Scorch marks (12) | 10 |
+| Launch escape system (10) | 13 |
+| Player-made parts and planets (15) | After 18 |
+
+Still open (part 9): which hand checks have been done; the spelling scope; Science mode's launchpad gate; whether a Lumen return needs a heat shield; several maneuver nodes; whether a lost link blocks control; hull collisions; corrections to `DESIGN.md` and `docs/design-status.md`; where sprite art comes from.
 
 Built: Milestone 1 (first flight to Lumen and the game shell), Milestone 2 (career and tech tree) and Milestone 3 steps 0–7 (rocket design depth). What of `DESIGN.md` exists is in `docs/design-status.md`; what waits for a person's hands is in `docs/handoff.md`.
 
@@ -15,14 +45,15 @@ Contents: 1 the order · 2 finishing Milestone 3 · 3 the milestones · 4 the us
 
 ---
 
-## 1. Proposed order
+## 1. The order (approved 2026-11-14)
 
 | No. | Name | Objective | Size | Changes existing flight or balance? | Old number |
 |---|---|---|---|---|---|
 | 3b | Finish rocket design depth | Milestone 3 steps 8–10: the new parts drawn properly, usable in a career, flown by scripted tests | Small–medium | No (one check may report a finding) | Milestone 3, steps 8–10 |
-| 4 | Flight interface, map and time warp | SAS icons, atmosphere bar, warp indicator, better maneuver nodes, warp to a point, faster physics warp, "program" spelling | Medium–large | No flight change; adds warp levels | new |
-| 5 | Builder: drag and drop | Pick up, move and drop parts and whole sections; snapping; fuel flow drawn on the rocket | Medium (uncertain) | No | new |
+| 4 | Flight interface, map and time warp | SAS icons, atmosphere bar, warp indicator, better maneuver nodes, warp to a point, faster physics warp, Δv in flight, a flight report, "program" spelling | Medium–large | No flight change; adds warp levels | new |
+| 5 | Builder: pick up and place | Click a part, it follows the cursor and snaps, click to place; move whole sections; fuel flow drawn on the rocket; a Δv budget | Medium (uncertain) | No | new |
 | 6 | Visual effects (graphics stage 1) | Exhaust particles, smooth sky, planet shading and halo, stars, cosmetic re-entry glow, engine shrouds, shaded parts | Medium | No (drawing only) | new |
+| S | Part sprites (graphics stage 2) | Image sprites for parts, three-piece resizable tanks | Medium, plus the art | No | new; approved 2026-11-14 |
 | 7 | Rendezvous and docking | Targets, target and radial SAS modes, RCS, docking ports, refuelling, several capsules | Large | No: only adds | Milestone 4 |
 | 8 | Science depth, game rules and Science mode | Small surface-mounted parts, experiments, regions, sample return, per-save rules and presets, Science mode | Large | **Yes: career science rewards** | from "later" |
 | 9 | Probes, power and comms | Uncrewed probe cores, electricity, solar panels and batteries, antennas, relays, the comm overlay | Medium–large | Adds; power must not burden existing designs | from "later" |
@@ -35,7 +66,6 @@ Contents: 1 the order · 2 finishing Milestone 3 · 3 the milestones · 4 the us
 | 16 | ISRU and depots | Drills, refineries, propellant made away from Cradle, depots and tankers | Medium–large | Adds; changes late-game Δv budgets | from "later" |
 | 17 | Hardcore and Challenges | Reliability and prototypes, limited ignitions, permadeath, hand-made challenge scenarios | Medium | Only in Hardcore | from "later" |
 | 18 | Whole-game balance and the finished tech tree | The 30–45 node tree settled, every part and reward re-checked end to end | Medium | **Yes: a tuning pass** | new |
-| S | Part sprites (graphics stage 2), optional | Image sprites for parts, three-piece resizable tanks | Medium, plus the art | No | new; **contradicts a decision** |
 
 ### Why this order
 
@@ -53,7 +83,7 @@ Dependencies that fix the order (each is used in part 3):
 
 Choices that are judgement, not dependency:
 
-- **Visual effects (graphics stage 1) has no dependency in either direction.** It only draws, so it can go anywhere. It is placed sixth because (a) it cannot break a flight or a save, (b) a session can check it by looking at the game, (c) every later milestone's new parts and bodies then use the effects that exist. It is **not** placed first, because Milestone 3's unfinished work and the map tools are worth more to play. **This slot is the user's call.** The realistic alternative is after docking (7 and 6 swapped) if gameplay depth matters more than looks right now.
+- **Visual effects (graphics stage 1) has no dependency in either direction.** It only draws, so it can go anywhere. It is placed sixth because (a) it cannot break a flight or a save, (b) a session can check it by looking at the game, (c) every later milestone's new parts and bodies then use the effects that exist. It is **not** placed first, because Milestone 3's unfinished work and the map tools are worth more to play. The user approved this slot on 2026-11-14.
 - **Interface before graphics** because the interface work includes things docking needs; graphics includes nothing anything needs.
 - **Reusability (Era 3) after Era 4's milestones.** This keeps the approved order's deliberate skip (part 10, review item 16). Booster fly-back is the riskiest feature in the design, and it needs heat first. It does not need the planets. If the user would rather the eras arrive in order, Reusability can move to just after Atmosphere, heat and structure; nothing else has to change.
 - **One fact would change the first half of this order: whether the user can play now.** `docs/handoff.md` lists all 13 hand checks as waiting, but the proposals in this session's brief describe things only seen in play (the sky's visible colour layers, the landed screen appearing at once). If the checks are being done, docking can come sooner. If they cannot be done for a long time, milestones 3b–6 are the safest work, because none of them depends on tuned feel. See part 8.
@@ -70,7 +100,7 @@ Choices that are judgement, not dependency:
 - **Left over from step 7:** the centre-of-thrust marker shows the first stage only, not a chosen stage.
 - **Hand check 13:** the builder's Undo button seemed not to respond to two quick clicks in an automated check.
 
-**Recommended: finish it as its own small milestone, 3b, before anything else.** Planned in `docs/milestone-3b.md`.
+**Approved on 2026-11-14: finish it as its own small milestone, 3b, before anything else.** Planned in `docs/milestone-3b.md`.
 
 - **Keep steps 8–10 together.** Each is small, they share one goal ("Milestone 3 is done"), and Milestone 3's own "before calling it done" list cannot be met without all three.
 - **Change their order: career first, scripted flights second, drawing last.** The first two are checked by tests alone. Drawing needs the browser, and the scripted flights give it something to show.
@@ -99,7 +129,9 @@ Step outline (to be turned into a full plan once 3b is done):
 3. **SAS icon menu** beside the attitude indicator: one clickable icon per mode, the current one lit, locked ones (in a career) shown locked with the node that unlocks them. It sends the same commands the T key does.
 4. **Atmosphere bar** near the attitude indicator: a horizontal bar from blue (surface) to black (space) with an arrow at the vessel's place. Hidden around airless bodies.
 5. **Warp indicator** in the KSP style: a row of arrows, lit up to the current level, clickable; physics and rails levels look different; when a level is refused it says why (thrusting, in air, about to hit).
-6. **Readouts:** time to impact, the latest moment to start a braking burn, and Δv left in the current stage during flight. `DESIGN.md` §3 already says these readouts come before any autopilot. Pure functions in the sim's readouts, so they match the sim.
+6. **Readouts:** time to impact, the latest moment to start a braking burn, and Δv left in the current stage and in the whole vessel during flight. `DESIGN.md` §3 already says these readouts come before any autopilot. Pure functions in the sim's readouts, so they match the sim.
+   - **Flight report and flight record** (approved additions): when a flight ends, graphs of altitude, speed and propellant against time with events marked, and a list of what the flight achieved, in every mode. The samples are gathered by the app from the readouts; the sim is not changed.
+   - **Lumen transfer helper** (the approved planner in small form): the map marks the next transfer window and can place the node for it.
 7. **A short pause between touchdown and the landed screen** (proposal A): the vessel is seen to settle before the summary appears. App-side only; the sim's `landed` event and its timing do not change.
 8. **Maneuver node editing:** select a node; fine steps by mouse wheel or +/− buttons on each handle; a small panel with the numbers (prograde, radial, total Δv, time to node, burn time); move the node earlier or later, and by a whole orbit; a delete button and key; clearer handles. Still one node per vessel (decision 10 asks about more).
 9. **Warp to a point:** "warp to node" (stops at the burn lead time, as warp already does), "warp to here" on a clicked point of the orbit, and "warp to next" apoapsis, periapsis or change of sphere of influence. The chosen time becomes one more entry for the shared event finder, so warp still never passes an earlier event; if it stops early it says what stopped it.
@@ -109,20 +141,21 @@ Step outline (to be turned into a full plan once 3b is done):
 - **Depends on:** 3b (the HUD items it adds are placed here too).
 - **Touches the sim:** steps 6 (readouts), 9 (a warp command and the event finder) and 10 (the loop). Steps 9 and 10 need the advisor. Step 9 may add a field to the saved world (a warp target), which would be a save format change.
 - **Changes flight or balance:** no. The goldens, `mission.test.ts` and `progression.test.ts` must pass unchanged. Faster warp changes how long things take in real time, not what happens.
-- **Size:** medium–large.
-- **Hand checks (about 6):** the SAS icons and bar read at a glance; node fine-editing with a mouse; warp-to stops where expected; control at the new warp levels; the touchdown pause feels right; nothing overlaps at 75% and 200% interface size.
+- **Size:** large, now that the approved additions are in it. If its plan runs past about twelve steps, split it in two: the flight screen first, the map and warp second.
+- **Hand checks (about 7):** the flight report read after a crash; the SAS icons and bar read at a glance; node fine-editing with a mouse; warp-to stops where expected; control at the new warp levels; the touchdown pause feels right; nothing overlaps at 75% and 200% interface size.
 - **Risks and questions:** warp-to interacting with several vessels' events (documented: rails warp takes the next event across all vessels); HUD crowding on a 13-inch screen; faster warp making the already twitchy hover throttle worse (`docs/handoff.md`); whether Δv-left is already on the HUD (not documented either way).
 
-### 5. Builder: drag and drop
+### 5. Builder: pick up and place
 
-**Objective:** building feels like KSP's editor, in two dimensions: pick a part up, see where it will go, drop it.
+**Objective:** building feels like KSP's editor, in two dimensions.
 
-- **Additions:** drag any part from the palette with a ghost under the pointer; every valid attachment place highlights while dragging; drop onto a node or between two parts; pick up a part already placed, with everything attached beyond it, and move or re-attach it; drag to a bin or press Delete to remove; copy a section (Alt-drag); snapping to attachment nodes, side parts to the existing 0.1 m step, tank length and diameter to steps with a key held for free sizing; clearer refusals ("overlaps the engine"); the fuel flow drawn on the rocket (the one engineer's-panel item `docs/design-status.md` lists as not built that belongs here); hover and selection feedback throughout.
+- **How it works (user decision, 2026-11-14):** click a part in the palette and it attaches to the cursor and follows it. Every valid place highlights. When the part comes near one it snaps there, shown in place; a click sets it down. Clicking a part already on the rocket picks it up, with everything attached beyond it, in the same way. Esc or a right-click cancels and puts a picked-up part back where it was. The mouse button is never held down to move a part. (Read from the user's words "the part then follows the cursor until you click again or it snaps": snapping shows where it will go and a click confirms. To be checked with the user when the milestone is planned.)
+- **Additions:** the interaction above for every part type, core and side; removing by Delete or by clicking a bin while holding a part; copying a section (Alt-click); snapping to attachment nodes, side parts to the existing 0.1 m step, tank length and diameter to steps with a key held for free sizing; clearer refusals ("overlaps the engine"); the fuel flow drawn on the rocket (the one engineer's-panel item `docs/design-status.md` lists as not built that belongs here); hover and selection feedback throughout; **a mission Δv budget** for Cradle and Lumen (approved addition): pick a destination and the panel lists each leg's Δv against each stage's, with the margin.
 - **Depends on:** 3b. Uses Milestone 3's tree operations, so the design format should not change.
 - **Changes flight or balance:** no. Designs already saved must load and fly exactly as before; size snapping applies only when the player resizes.
-- **Size:** medium, **uncertain**. The documents disagree on what exists: `docs/milestone-1.md` step 8 says "drag to stack with snapping", hand check 8 says "click parts to add them at the bottom", hand check 9 says side parts are dragged. The plan's first step is to find out.
-- **Hand checks (about 3):** build the starter rocket from nothing by dragging; rearrange a boosted rocket; resize with and without snapping.
-- **Risks and questions:** should a part be allowed to sit loose in the build area, unattached (KSP allows it)? Recommended: only while the builder is open, never in a saved design, so the format and `designIssues` stay as they are. Undo must cover every drag.
+- **Size:** medium, **uncertain**. The documents disagree on what exists today: `docs/milestone-1.md` step 8 says "drag to stack with snapping", hand check 8 says "click parts to add them at the bottom", hand check 9 says side parts are dragged. The plan's first step is to find out.
+- **Hand checks (about 4):** build the starter rocket from nothing; rearrange a boosted rocket; resize with and without snapping; read the Δv budget for a Lumen landing and see whether the flight agrees.
+- **Risks and questions:** a part held on the cursor is not part of the design, so nothing loose is ever saved and the format and `designIssues` stay as they are. Undo must cover every pick-up and placement. The Δv budget's leg figures (ascent, transfer, capture, landing) must come from the same body data and formulas the sim uses, and say what they assume (the ascent figure depends on how the rocket is flown).
 
 ### 6. Visual effects (graphics stage 1)
 
@@ -287,16 +320,18 @@ Step outline (to be turned into a full plan once 3b is done):
 - **Hand checks:** a whole career, by hand, from the first sounding rocket to Rust.
 - **Risks and questions:** a tuning pass this late can undo values the user has already played and liked, so each change is reported against the scripted career before and after; trimming the tree means some built parts lose their node and must be re-homed.
 
-### S. Part sprites (graphics stage 2) — optional, needs a decision first
+### S. Part sprites (graphics stage 2)
+
+**Approved by the user on 2026-11-14** ("do sprites anyway"). Built after Visual effects (Milestone 6), before docking. It keeps its letter so the other numbers do not move.
 
 **Objective:** parts drawn from images instead of generated shapes.
 
-- **Additions:** an optional `sprite` entry in a part's JSON (image, the pixels-per-metre it was drawn at, where its attachment faces are); resizable tanks from a top cap, a repeating middle and a bottom cap; the generated drawing kept as the fallback for any part without a sprite; a check that a sprite's outline matches the part's size.
-- **Depends on:** 6 (so the look is settled first). **Blocked by a written decision:** `CLAUDE.md` says "No asset files: vector graphics and synthesized audio only, so nothing needs sourcing or licensing" (2026-11-11). Sprites are image files. See part 4 and decision 5.
-- **Changes flight or balance:** no. The part's metres stay the truth; the image is fitted to them.
-- **Size:** medium for the code. The art is a separate, larger cost: every part needs drawing, by someone, with a licence.
+- **Additions:** an optional `sprite` entry in a part's JSON (image, the pixels-per-metre it was drawn at, where its attachment faces are); resizable tanks from a top cap, a repeating middle and a bottom cap; the generated drawing kept as the fallback for any part without a sprite; a check that a sprite's outline matches the part's size; sprites shaded to match the "2.5D" look of Milestone 6.
+- **Depends on:** 6 (so the look is settled first). The "no asset files" rule was changed for this: it now covers audio only.
+- **Changes flight or balance:** no. The part's metres stay the truth; the image is fitted to them. Nothing under `src/sim/` reads a sprite.
+- **Size:** medium for the code. The art is a separate, larger cost: every part needs drawing.
 - **Hand checks (about 2):** tanks at extreme sizes; sprites beside generated parts.
-- **Risks and questions:** who draws the art and under what licence; every part added afterwards needs an image or looks different from its neighbours; a sprite that does not match its part's size makes the contact shape lie to the eye; texture memory and load time on the reference machine.
+- **Risks and questions:** **where the images come from and under what licence is not decided** and must be before this is planned (drawn for the project, generated, or bought); every part added afterwards needs an image or looks different from its neighbours; a sprite that does not match its part's size makes the contact shape lie to the eye; texture memory and load time on the reference machine.
 
 ---
 
@@ -317,22 +352,22 @@ Every item has a disposition. **Placed** means it is in the proposed roadmap and
 | Sky colours consistent with the map's atmosphere | Placed | 6 | One colour source per body for both views. |
 | Decouplers shroud engines | Placed, as a drawing | 6 | Must not change drag or mass (goldens). A real interstage part is in Milestone 10. |
 | Short delay before the landed screen | Placed | 4 | It is screen flow, not drawing. The sim's event is unchanged. |
-| `sprite` field in part JSON | **Needs its own approval** | S | Contradicts "No asset files". |
-| Three-piece resizable tanks | **Needs its own approval** | S | Technically ordinary in PixiJS (two cap sprites and a tiling middle). The installed PixiJS version was not checked. |
+| `sprite` field in part JSON | **Approved 2026-11-14** | S | The "no asset files" rule now covers audio only. |
+| Three-piece resizable tanks | **Approved 2026-11-14** | S | Technically ordinary in PixiJS (two cap sprites and a tiling middle). The installed PixiJS version was not checked. |
 | Sprites alongside generated drawing | Placed within S | S | Generated drawing is the fallback for parts without a sprite. |
 | Scale, rotation, attachment, consistency | Placed within S | S | The sprite declares its scale and faces; a test compares its outline with the part's size. |
-| A more polished "2.5D" feel | Placed as the art direction of 6, **subject to approval of the definition below** | 6 | |
+| A more polished "2.5D" feel | **Approved 2026-11-14** as the art direction of 6, with the definition below | 6 | |
 | Separate visual improvements from rendering architecture | Followed | 6 | See the milestone's "architecture changes". |
 
 **What "2.5D" means here (recommended definition).** The game stays a 2D side view with 2D physics. "2.5D" is depth shown by drawing: parts shaded as round bodies (they already are solids of revolution in the sim) with a lit side and a shadowed side; planets shaded as spheres with a soft edge of atmosphere; several star layers that shift slightly against each other; glow and particles that sit in front of or behind the vessel. It does **not** mean a 3D renderer, 3D models, a tilted camera or anything in the sim. This is achievable with gradients and generated textures in PixiJS.
 
-**On sprites and the "no asset files" rule.** There is a middle path that keeps the rule: generate each part's detailed look once, in code, into a texture at start-up (panel lines, bands, shading). That gives most of the polish of sprites, including three-piece tanks, with nothing to source. Recommended: do that inside Milestone 6, look at the result, and only then decide whether image files are wanted.
+**On sprites and the "no asset files" rule.** (Decided since: the user chose image sprites. The idea below is still useful inside Milestone 6, as the fallback look for parts without a sprite.) There is a middle path that keeps the rule: generate each part's detailed look once, in code, into a texture at start-up (panel lines, bands, shading). That gives most of the polish of sprites, including three-piece tanks, with nothing to source. Recommended: do that inside Milestone 6, look at the result, and only then decide whether image files are wanted.
 
 ### B. Builder and interface
 
 | Proposal | Disposition | Where | Depends on | Dedicated UI milestone, or with its system? |
 |---|---|---|---|---|
-| Genuine drag-and-drop in the builder | Placed | 5 | 3b; Milestone 3's tree operations | Dedicated: it is a rework of mouse handling across every part type |
+| Genuine drag-and-drop in the builder | **Decided 2026-11-14 as pick up and place** (click, the part follows the cursor and snaps, click to place) | 5 | 3b; Milestone 3's tree operations | Dedicated: it is a rework of mouse handling across every part type |
 | Grid snapping for parts and scaling | Placed | 5 | the same | With the builder rework |
 | General interaction and feedback | Placed, spread | 4 (flight, map), 5 (builder) | — | With each screen; the Undo button check is in 3b |
 | SAS icon menu beside the attitude indicator | Placed | 4 | — | Dedicated UI; target and radial modes join it in Milestone 7 |
@@ -352,7 +387,7 @@ Every item has a disposition. **Placed** means it is in the proposed roadmap and
 
 ### C. Faster time warp inside an atmosphere
 
-**Disposition: placed in Milestone 4 as its own step, with a decision for the user (decision 4). Not approved.**
+**Disposition: placed in Milestone 4 as its own step. Approved by the user on 2026-11-14 as recommended below.**
 
 Documented facts:
 
@@ -409,7 +444,7 @@ Is the planned mode deep enough beside KSP's? **Not as built today; yes once `DE
 | Limited ignitions, spool-up | Switch | 17 | **Contradicts a decision** |
 | Sandbox aids: endless propellant, no crash damage, no heat damage | Switch | 8 and 10 | **Contradicts a decision**; see part 5, item 8 |
 
-**The contradiction.** `CLAUDE.md` records: "Reliability, prototype status and random part failures exist in Hardcore only" and "Sandbox is everything unlocked, no money; there are no physics toggles". Offering failures and heating as settings on any save changes both. **Recommended:** Hardcore becomes a preset of the rules, not a separate mode in the code; failures are off in every other preset but can be switched on under Custom; the "no physics toggles" line is reworded to "rules are chosen when a game is created, not flipped during play". This is decision 6.
+**The contradiction (resolved 2026-11-14: the user chose the recommendation below, and `CLAUDE.md` was updated).** `CLAUDE.md` recorded: "Reliability, prototype status and random part failures exist in Hardcore only" and "Sandbox is everything unlocked, no money; there are no physics toggles". Offering failures and heating as settings on any save changes both. **Recommended:** Hardcore becomes a preset of the rules, not a separate mode in the code; failures are off in every other preset but can be switched on under Custom; the "no physics toggles" line is reworded to "rules are chosen when a game is created, not flipped during play". This is decision 6.
 
 ### E. Comparison with KSP and Spaceflight Simulator
 
@@ -462,7 +497,7 @@ Sizes: S small, M medium, L large.
 
 ### Group 4: could set Delta Horizon apart
 
-These are the session's own proposals. No source was found saying either game has or lacks them, so no comparison is claimed. **All need approval.**
+These are the session's own proposals. No source was found saying either game has or lacks them, so no comparison is claimed. **All approved on 2026-11-14** (see "Decisions taken").
 
 | # | Feature | What it does | Why it fits | Size | Depends on | Balance | Where |
 |---|---|---|---|---|---|---|---|
@@ -645,7 +680,6 @@ Found by reading `DESIGN.md`'s era lists against the status file.
 | Player-made parts and planets | Needs loading, validation messages and trust rules | After 18 |
 | Hull-to-hull collision between vessels | Docking needs only ports to meet | Planning 7 (decision 16) |
 | More than one maneuver node per vessel | Decided as one in Milestone 1 | Planning 12 (decision 10) |
-| Part sprites | Contradicts "no asset files" | After 6 (decision 5) |
 | Titanus, Aster, the outer reaches; Eras 5–12; several propellants; boil-off; signal delay; the splashed situation; wings and lift; N-body | Cut or not planned (decided) | Not scheduled |
 
 ---
@@ -671,7 +705,7 @@ Milestones 3b, 4, 5 and 6 are the safest to build while checks wait: none depend
 
 ### Decisions for the user
 
-Each with a recommendation. None is taken.
+Each with a recommendation. **Decided on 2026-11-14: 1, 3, 4, 5, 6, 12, 13 and 17** (see "Decisions taken" at the top; decision 5 went against the recommendation: the user chose image sprites). **Still open: 2, 7, 8, 9, 10, 11, 14, 15, 16**, plus where sprite art comes from.
 
 1. **The order in part 1.** Recommended as written. The one open slot is Visual effects (Milestone 6): before docking as proposed, or after it.
 2. **Which hand checks have been done?** So the list in `docs/handoff.md` can be made true and the risks in part 8 re-judged.

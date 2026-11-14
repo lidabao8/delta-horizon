@@ -1,6 +1,6 @@
 # Milestone 3b: Finish rocket design depth
 
-> **PROPOSED — NOT APPROVED.** Written on 2026-11-14 from the documents alone; no code was read. Steps 8–10 of `docs/milestone-3.md` were approved with Milestone 3 and then set aside by the user. This plan brings them back in a different order with a few additions, so it needs approving again before anything is built.
+> **Approved by the user on 2026-11-14.** Build it step by step without asking again. Written from the documents alone (no code was read), so step 0 begins by looking. Steps 8–10 of `docs/milestone-3.md` were set aside by the user; this plan brings them back in a different order with a few additions.
 
 **Goal:** Milestone 3 is finished. The radial decoupler, landing legs and nose cone can be researched and bought in a career; scripted tests fly a boosted rocket, a crossfed rocket and a lander on legs; and the flight view and HUD show the new parts correctly. Nothing that flies today flies differently.
 
@@ -48,7 +48,7 @@ Out (other milestones in `docs/roadmap.md`):
 
 - Exhaust particles, engine shrouds, shaded parts, any new visual effect: Visual effects (Milestone 6).
 - SAS icons, the atmosphere bar, the warp indicator, node editing, new readouts: Flight interface, map and time warp (Milestone 4).
-- Drag-and-drop rework of the builder; the fuel flow drawn on the rocket: Builder (Milestone 5).
+- The pick-up-and-place rework of the builder; the fuel flow drawn on the rocket: Builder (Milestone 5).
 - Solid motors, struts, fairings: Atmosphere, heat and structure (Milestone 10).
 - Any change to a part's stats, to a launchpad limit, or to an existing tech node.
 
@@ -190,4 +190,5 @@ After this milestone about 16 checks wait. `docs/roadmap.md` part 8 says which s
 - The results table from step 2 is in this file.
 - The advisor has reviewed the milestone.
 - `docs/handoff.md` lists the new hand checks; `CLAUDE.md` is updated; `docs/design-status.md` is updated.
-- The user has been told what could not be checked by a session, and asked whether to plan Milestone 4 (Flight interface, map and time warp).
+- The user has been told what could not be checked by a session.
+- Then, and not before: `docs/milestone-4.md` (Flight interface, map and time warp) is written as a **proposal** from `docs/roadmap.md` part 3 and its "Decisions taken" list, and the session stops for the user's approval. Milestone 4 is not built in the same breath.
