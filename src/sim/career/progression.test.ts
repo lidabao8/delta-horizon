@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Blueprint } from '../data/blueprintSchema';
 import { Pilot } from '../testing/flights';
 import { testSim } from '../testing/sim';
-import { blueprintFromStack } from '../vessel/blueprint';
+import { capsuleParts, lumenRocket, orbiter, sounder, spaceHopper, stack } from '../testing/designs';
 import type { SimEvent } from '../world/events';
 import { emptyWorld, type WorldState } from '../world/state';
 import { tickWorld } from '../world/warp';
@@ -23,41 +23,6 @@ import { newCareer } from './state';
 
 const sim = testSim();
 const catalog = sim.catalog;
-
-type Part = [id: string, partId: string, params?: Record<string, number>];
-const stack = (name: string, parts: Part[]): Blueprint =>
-  blueprintFromStack(name, parts.map(([id, partId, params]) => ({ id, partId, ...(params ? { params } : {}) })));
-const capsule: Part[] = [
-  ['chute', 'parachute'],
-  ['capsule', 'capsule'],
-];
-
-/** The first launchpad (2.7 t): the starting tank, as long as it fits. */
-const sounder = stack('Sounder', [...capsule, ['tank', 'tank', { diameterM: 1, lengthM: 1.25 }], ['engine', 'engine-a']]);
-/** The second launchpad (4.5 t): one stage, a longer tank. */
-const spaceHopper = stack('Space hopper', [...capsule, ['tank', 'tank', { diameterM: 1, lengthM: 3.3 }], ['engine', 'engine-a']]);
-/** The third launchpad (9 t): two stages, the upper one keeping enough to come home. */
-const orbiter = stack('Orbiter', [
-  ...capsule,
-  ['lander-tank', 'tank', { diameterM: 1.25, lengthM: 1.2 }],
-  ['lander-engine', 'engine-a', { thrustLimit: 0.5 }],
-  ['decoupler', 'decoupler'],
-  ['stage-tank', 'tank', { diameterM: 1.25, lengthM: 3.7 }],
-  ['stage-engine', 'engine-a'],
-]);
-/** The fourth launchpad (30 t): the starter rocket's stages on 1.25 m tanks, with the lander engine at `landerThrust`. */
-const lumenRocket = (name: string, landerThrust: number): Blueprint =>
-  stack(name, [
-    ...capsule,
-    ['lander-tank', 'tank', { diameterM: 1.25, lengthM: 2 }],
-    ['lander-engine', 'engine-a', { thrustLimit: landerThrust }],
-    ['decoupler-2', 'decoupler'],
-    ['stage-2-tank', 'tank', { diameterM: 1.25, lengthM: 4 }],
-    ['stage-2-engine', 'engine-a'],
-    ['decoupler-1', 'decoupler'],
-    ['stage-1-tank', 'tank', { diameterM: 1.25, lengthM: 10 }],
-    ['stage-1-engine', 'engine-a'],
-  ]);
 
 /** Launches a design, failing the test if the career cannot. */
 function launch(world: WorldState, design: Blueprint, log: string[]): Pilot {
@@ -183,7 +148,7 @@ describe('a career, played from the first flight', () => {
     // Booster, a vacuum-engine transfer stage, a descent stage, and an ascent stage on the lander engine that brings the capsule home.
     const tank = (d: number, l: number) => ({ diameterM: d, lengthM: l });
     const returner = stack('Lumen return', [
-      ...capsule,
+      ...capsuleParts,
       ['ascent-tank', 'tank', tank(1.25, 1.2)],
       ['ascent-engine', 'engine-l'],
       ['d3', 'decoupler'],
@@ -211,7 +176,7 @@ describe('a career, played from the first flight', () => {
   it('flies the Lumen return: lands, lifts off, comes home under the parachute, and earns the last milestone', () => {
     const tank = (d: number, l: number) => ({ diameterM: d, lengthM: l });
     const returner = stack('Lumen return', [
-      ...capsule,
+      ...capsuleParts,
       ['ascent-tank', 'tank', tank(1.25, 1.2)],
       ['ascent-engine', 'engine-l'],
       ['d3', 'decoupler'],

@@ -15,7 +15,7 @@
 
 ## Status
 
-- [ ] 0. Golden regression: record today's stack-only behaviour
+- [x] 0. Golden regression: record today's stack-only behaviour (`src/sim/world/golden.test.ts`; `npm run golden:update` rewrites the records, never the old-format fixtures)
 - [ ] 1. Blueprint format 2, save format 6, new part definitions (**Save format**)
 - [ ] 2. Assembly in two dimensions: positions, mass properties, drag (**Physics core**)
 - [ ] 3. Several engines, feed pools, crossfeed and drain order (**Physics core**)

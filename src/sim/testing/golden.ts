@@ -1,0 +1,112 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Command } from '../world/commands';
+import type { SimContext } from '../world/context';
+import type { SimEvent } from '../world/events';
+import { stackOrder } from '../vessel/blueprint';
+import type { VesselState, WorldState } from '../world/state';
+import { tickWorld } from '../world/warp';
+
+/**
+ * Test support: golden regression records. A golden record is what the sim
+ * did on a fixed script, stored as JSON and compared bit-for-bit (JSON keeps
+ * every double exactly). They were recorded before Milestone 3 changed the
+ * vessel model, so they prove stack-only rockets still fly exactly as before.
+ *
+ * Records are written only when the environment variable UPDATE_GOLDEN is 1
+ * (`npm run golden:update`). Do that only when a change to flight is meant,
+ * and say so in the commit.
+ */
+
+export const UPDATING_GOLDEN = process.env['UPDATE_GOLDEN'] === '1';
+
+/**
+ * The parts of a vessel that describe how it flies. Format details that may
+ * change shape (how staging is stored, how the blueprint is linked) are left
+ * out; the parts it has are listed by id, top first.
+ */
+export function vesselSnapshot(vessel: VesselState) {
+  return {
+    id: vessel.id,
+    name: vessel.name,
+    parts: stackOrder(vessel.blueprint).map((part) => part.id),
+    propellant: vessel.propellant,
+    bodyId: vessel.bodyId,
+    motion: vessel.motion,
+    angleRad: vessel.angleRad,
+    angularRateRadS: vessel.angularRateRadS,
+    throttle: vessel.throttle,
+    steer: vessel.steer,
+    launchedAtS: vessel.launchedAtS,
+    isDebris: vessel.isDebris,
+    sasMode: vessel.sasMode,
+    sasHoldAngleRad: vessel.sasHoldAngleRad,
+    velocityReference: vessel.velocityReference,
+    parachute: vessel.parachute,
+    node: vessel.node,
+    records: vessel.records,
+    fundedShare: vessel.fundedShare,
+  };
+}
+
+export function worldSnapshot(world: WorldState) {
+  return {
+    timeS: world.timeS,
+    activeVesselId: world.activeVesselId,
+    nextVesselNumber: world.nextVesselNumber,
+    warpIndex: world.warpIndex,
+    landedOn: world.landedOn,
+    career: world.career,
+    vessels: world.vessels.map(vesselSnapshot),
+  };
+}
+
+const eventSnapshot = (event: SimEvent) => ({
+  type: event.type,
+  timeS: event.timeS,
+  ...('vesselId' in event ? { vesselId: event.vesselId } : {}),
+});
+
+/** What the script sees each tick: the tick number and the world. */
+export type Script = (tick: number, world: WorldState) => Command[];
+
+export interface Recording {
+  readonly checkpoints: unknown[];
+  readonly events: unknown[];
+  readonly final: WorldState;
+}
+
+/** Runs `script` for `ticks` loop ticks, taking a snapshot every `every` ticks and at the end. */
+export function record(world: WorldState, sim: SimContext, script: Script, ticks: number, every: number): Recording {
+  const checkpoints: unknown[] = [worldSnapshot(world)];
+  const events: unknown[] = [];
+  let current = world;
+  for (let tick = 0; tick < ticks; tick += 1) {
+    const result = tickWorld(current, script(tick, current), sim);
+    current = result.world;
+    events.push(...result.events.map(eventSnapshot));
+    if ((tick + 1) % every === 0 || tick === ticks - 1) checkpoints.push(worldSnapshot(current));
+  }
+  return { checkpoints, events, final: current };
+}
+
+/** Round-trips through JSON, so a fresh result compares like one read from a file (−0 becomes 0, undefined goes). */
+export const normalise = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+const pathOf = (relative: string): string => fileURLToPath(new URL(relative, import.meta.url));
+
+/**
+ * Reads a golden file (path relative to this module), first writing `fresh`
+ * to it when updating. When `writeOnce` is set the file is never replaced
+ * once it exists: it is a record of an old format that cannot be made again.
+ */
+export function golden<T>(relative: string, fresh: () => T, { writeOnce = false } = {}): T {
+  const path = pathOf(relative);
+  if (UPDATING_GOLDEN && !(writeOnce && existsSync(path))) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, `${JSON.stringify(fresh(), null, 1)}\n`);
+  }
+  if (!existsSync(path)) throw new Error(`Golden file ${relative} is missing. Run npm run golden:update.`);
+  return JSON.parse(readFileSync(path, 'utf8')) as T;
+}

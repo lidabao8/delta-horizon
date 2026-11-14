@@ -1,0 +1,106 @@
+{
+ "checkpoints": [
+  {
+   "timeS": 0,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 2454.369260617026
+     },
+     "bodyId": "lumen",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": -171968.21073452212,
+       "y": -53196.00136069436
+      },
+      "v": {
+       "x": 8.729726284142309,
+       "y": 12.385528495770359
+      }
+     },
+     "angleRad": -2.8415926535897937,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": -2.8415926535897937,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 1.9999999999999978,
+   "activeVesselId": null,
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": []
+  },
+  {
+   "timeS": 3.9999999999999907,
+   "activeVesselId": null,
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": []
+  },
+  {
+   "timeS": 5.999999999999984,
+   "activeVesselId": null,
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": []
+  },
+  {
+   "timeS": 7.999999999999977,
+   "activeVesselId": null,
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": []
+  },
+  {
+   "timeS": 10.000000000000076,
+   "activeVesselId": null,
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": []
+  }
+ ],
+ "events": [
+  {
+   "type": "destroyed",
+   "timeS": 0.44999999999999996,
+   "vesselId": "vessel-1"
+  }
+ ]
+}

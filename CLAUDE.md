@@ -26,6 +26,7 @@ A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflig
 - `npm run typecheck`: type-check without building
 - `npm run build`: type-check, then make the production build in `dist/`
 - `npm run preview`: serve the production build locally
+- `npm run golden:update`: re-record the golden regression files (only when a change to flight is meant)
 
 `.claude/launch.json` has a `dev` entry, so a session can open the game in its browser pane.
 
