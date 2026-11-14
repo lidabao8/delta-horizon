@@ -21,7 +21,7 @@
 - [x] 3. Several engines, feed pools, crossfeed and drain order (**Physics core**). `autoStage`'s side-stack rule (boosters light with the first press, rings drop next) was brought forward from step 4, because the drain order depends on it. Three more golden flights (static fire, node burn, three-tank stage) were recorded first.
 - [x] 4. Stored staging and separation of side stacks (**Physics core**). All decouplers of a stage separate at the same instant; one event per press (with lists of engines, pieces and decouplers). A golden of separations on the pad was recorded first.
 - [x] 5. Ground contact and landing legs (**Physics core**). Leg values changed (they did not reach below an engine) and both toggles are refused while landed; see Deploying and retracting legs.
-- [ ] 6. Engineer's readouts: piecewise Δv, TWR by body, CoM and CoT, warnings
+- [x] 6. Engineer's readouts: piecewise Δv, TWR by body, CoM and CoT, warnings. `vesselStats` now takes a staged blueprint (`staged()` caches `autoStage` per design) and flies the presses with the sim's feed rules; the warning fraction is `thrustOffsetWarnFraction` in the tuning file.
 - [ ] 7. Builder: side attachment, mirror symmetry, staging editor, markers
 - [ ] 8. Flight view, HUD and audio for the new parts
 - [ ] 9. Career: costs, two tech nodes, balance checks with the new parts
@@ -182,7 +182,7 @@ Out (later milestones):
 | Legs: time to deploy or retract | 1.5 s (`legs.deployTimeS`) |
 | Legs: warning below, when retracted and descending | 2,000 m above the ground |
 | Side attachment snap | 0.1 m |
-| Off-centre thrust warning | thrust torque above 0.5 × available control torque |
+| Off-centre thrust warning | thrust torque above 0.5 × available control torque (`thrustOffsetWarnFraction`) |
 
 ## Data and save formats
 

@@ -39,6 +39,8 @@ export const TuningSchema = z
     turnAcceleration: z.strictObject({ minRadS2: positive, maxRadS2: positive }),
     /** Landing legs: how long they take to swing out or in, the most tilt a touchdown on them survives, and the height below which a descent with them stowed is warned about. */
     legs: z.strictObject({ deployTimeS: positive, maxTiltRad: positive, warnBelowM: positive }),
+    /** The engineer's panel warns when a stage's thrust turns the vessel with more than this fraction of the control torque. */
+    thrustOffsetWarnFraction: positive,
     autosaveIntervalS: positive,
     camera: z.strictObject({
       /** Below this altitude the camera is fully aligned to local vertical. */

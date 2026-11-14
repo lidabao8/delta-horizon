@@ -7,7 +7,7 @@ import { relativeError } from '../testing/orbits';
 import { assemble, fullPropellant } from './assemble';
 import { blueprintFromStack, designIssues, parseDesign, stackIssues } from './blueprint';
 import { coreColumn } from './tree';
-import { burnTimeFor, rocketEquation, vesselStats } from './deltaV';
+import { burnTimeFor, rocketEquation, staged, vesselStats } from './deltaV';
 import { fullMassFlowKgS, ispAt, thrustAt } from './engine';
 import { contactShape, massProps, standingHeightM } from './massProps';
 import { activeEngine, feedingTanks, nextStageAction, splitAtDecoupler, stageList } from './staging';
@@ -244,8 +244,7 @@ describe('engine', () => {
 
 describe('vesselStats', () => {
   it('matches the rocket equation for a known stage', () => {
-    const assembly = assemble(singleStage(), catalog);
-    const stats = vesselStats(assembly, { gravityMS2: CRADLE_GRAVITY });
+    const stats = vesselStats(staged(singleStage(), catalog), catalog, { gravityMS2: CRADLE_GRAVITY });
     const propellant = Math.PI * 0.625 ** 2 * 2 * 1000;
     const dry = 800 + 700 + propellant * 0.1;
 
@@ -260,7 +259,7 @@ describe('vesselStats', () => {
   });
 
   it('gives thrust-to-weight at ignition and burnout, and the burn time', () => {
-    const stage = vesselStats(assemble(singleStage(), catalog), { gravityMS2: CRADLE_GRAVITY }).stages[0]!;
+    const stage = vesselStats(staged(singleStage(), catalog), catalog, { gravityMS2: CRADLE_GRAVITY }).stages[0]!;
     expect(stage.vacuum.twrAtIgnition).toBeCloseTo(400_000 / (stage.startMassKg * CRADLE_GRAVITY), 9);
     expect(stage.vacuum.twrAtBurnout).toBeCloseTo(400_000 / (stage.endMassKg * CRADLE_GRAVITY), 9);
     expect(stage.seaLevel.twrAtIgnition).toBeCloseTo(350_000 / (stage.startMassKg * CRADLE_GRAVITY), 9);
@@ -272,7 +271,7 @@ describe('vesselStats', () => {
   });
 
   it('adds up a two-stage rocket, carrying the upper stage as dead weight', () => {
-    const stats = vesselStats(assemble(twoStage(), catalog), { gravityMS2: CRADLE_GRAVITY });
+    const stats = vesselStats(staged(twoStage(), catalog), catalog, { gravityMS2: CRADLE_GRAVITY });
     const upperProp = Math.PI * 0.625 ** 2 * 2 * 1000;
     const lowerProp = 2 * upperProp;
     const upperWet = 800 + 700 + upperProp * 1.1;
@@ -294,8 +293,8 @@ describe('vesselStats', () => {
       tank('tank', 1.25, 2),
       { id: 'engine', partId: 'engine-a', params: { thrustLimit: 0.25 } },
     ]);
-    const full = vesselStats(assemble(singleStage(), catalog), { gravityMS2: CRADLE_GRAVITY }).stages[0]!;
-    const quarter = vesselStats(assemble(limited, catalog), { gravityMS2: CRADLE_GRAVITY }).stages[0]!;
+    const full = vesselStats(staged(singleStage(), catalog), catalog, { gravityMS2: CRADLE_GRAVITY }).stages[0]!;
+    const quarter = vesselStats(staged(limited, catalog), catalog, { gravityMS2: CRADLE_GRAVITY }).stages[0]!;
     expect(quarter.vacuum.deltaVMS).toBeCloseTo(full.vacuum.deltaVMS, 9);
     expect(quarter.vacuum.thrustN).toBeCloseTo(full.vacuum.thrustN / 4, 6);
     expect(quarter.vacuum.twrAtIgnition).toBeCloseTo(full.vacuum.twrAtIgnition / 4, 9);
@@ -304,22 +303,21 @@ describe('vesselStats', () => {
   });
 
   it('uses the propellant actually on board when given', () => {
-    const assembly = assemble(singleStage(), catalog);
-    const half = vesselStats(assembly, { gravityMS2: CRADLE_GRAVITY, propellant: { tank: 1000 } }).stages[0]!;
+    const half = vesselStats(staged(singleStage(), catalog), catalog, { gravityMS2: CRADLE_GRAVITY, propellant: { tank: 1000 } }).stages[0]!;
     expect(half.propellantKg).toBe(1000);
     expect(half.vacuum.deltaVMS).toBeCloseTo(rocketEquation(320, half.endMassKg + 1000, half.endMassKg), 9);
   });
 
   it('reports no stages for a stack that cannot burn', () => {
     const glider = blueprintFromStack('Pod', [{ id: 'chute', partId: 'parachute' }, { id: 'capsule', partId: 'capsule' }]);
-    const stats = vesselStats(assemble(glider, catalog), { gravityMS2: CRADLE_GRAVITY });
+    const stats = vesselStats(staged(glider, catalog), catalog, { gravityMS2: CRADLE_GRAVITY });
     expect(stats.stages).toEqual([]);
     expect(stats.totalVacuumDeltaVMS).toBe(0);
     expect(stats.totalMassKg).toBe(900);
   });
 
   it('gives the starter rocket the figures in the Milestone 1 plan', () => {
-    const stats = vesselStats(assemble(starterRocket(), catalog), { gravityMS2: CRADLE_GRAVITY });
+    const stats = vesselStats(staged(starterRocket(), catalog), catalog, { gravityMS2: CRADLE_GRAVITY });
     expect(stats.stages.map((stage) => stage.engineId)).toEqual([
       'stage-1-engine',
       'stage-2-engine',

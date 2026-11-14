@@ -7,8 +7,7 @@ import type { SimEvent } from '../world/events';
 import { emptyWorld, type WorldState } from '../world/state';
 import { tickWorld } from '../world/warp';
 import { designCost } from './costs';
-import { assemble } from '../vessel/assemble';
-import { vesselStats } from '../vessel/deltaV';
+import { staged, vesselStats } from '../vessel/deltaV';
 import { launchDesign, launchMassLimitKg, launchRefusal } from './launch';
 import { newCareer } from './state';
 
@@ -163,7 +162,7 @@ describe('a career, played from the first flight', () => {
     ]);
     const everything = { ...newCareer(catalog), researched: catalog.tech.map((node) => node.id), launchpadLevel: 3, funds: 1e6 };
     expect(launchRefusal({ ...emptyWorld(), career: everything }, returner, sim)).toBeNull();
-    const stats = vesselStats(assemble(returner, catalog), { gravityMS2: 9.81 });
+    const stats = vesselStats(staged(returner, catalog), catalog, { gravityMS2: 9.81 });
     // About 3.4 km/s to orbit, 0.9 to Lumen, 1.0 to capture and land, 0.65 back up to orbit and 0.35 home: 6.3 km/s, plus 15%.
     expect(stats.totalVacuumDeltaVMS).toBeGreaterThan(6_300 * 1.15);
     // The ascent stage alone can lift off Lumen and head home: over 1 km/s, with thrust to spare in Lumen's gravity.

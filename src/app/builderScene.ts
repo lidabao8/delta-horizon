@@ -4,7 +4,7 @@ import { getBody } from '../sim/bodies/system';
 import { assemble, type Assembly } from '../sim/vessel/assemble';
 import { blueprintFromStack, designIssues } from '../sim/vessel/blueprint';
 import { addPart, movePart, newDesign, removePart, renameDesign, resizeTank, setThrustLimit } from '../sim/vessel/builder';
-import { vesselStats } from '../sim/vessel/deltaV';
+import { staged, vesselStats } from '../sim/vessel/deltaV';
 import { amend, canRedo, canUndo, record, redo, startHistory, undo, type History } from '../sim/vessel/history';
 import type { SimContext } from '../sim/world/context';
 import type { BuilderPanel } from '../ui/builderPanel';
@@ -214,7 +214,7 @@ export class BuilderScene {
       canUndo: canUndo(this.history),
       canRedo: canRedo(this.history),
       issues: this.issues,
-      stats: vesselStats(assembly, { gravityMS2: this.gravityMS2 }),
+      stats: vesselStats(staged(this.design, this.sim.catalog), this.sim.catalog, { gravityMS2: this.gravityMS2 }),
       engineerPanelOpen: this.engineerPanelOpen,
       minThrustLimit: this.rules.minThrustLimit,
       lockedParts: this.rules.parts ? this.sim.catalog.partList.filter((part) => !this.rules.parts!.has(part.id)).map((part) => part.id) : [],

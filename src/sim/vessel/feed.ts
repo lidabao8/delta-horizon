@@ -94,6 +94,23 @@ export const fireableEngines = (assembly: Assembly): Topology['engines'] => topo
 /** The stage at which a tank leaves the vessel, or Infinity if it stays to the end. */
 export const tankDropStage = (assembly: Assembly, tankId: string): number => topology(assembly).dropStage.get(tankId) ?? Infinity;
 
+/**
+ * The order an engine drains the tanks it reaches: tiers of tank ids, soonest
+ * dropped first (each tier drains together). Empty for an engine that cannot
+ * fire. This is what the engineer's panel's fuel flow view shows.
+ */
+export function drainOrder(assembly: Assembly, engineId: string): string[][] {
+  const { engines, dropStage } = topology(assembly);
+  const engine = engines.find((candidate) => candidate.part.instanceId === engineId);
+  if (!engine) return [];
+  const tiers = new Map<number, string[]>();
+  for (const tank of engine.reach) {
+    const drop = dropStage.get(tank.instanceId) ?? Infinity;
+    tiers.set(drop, [...(tiers.get(drop) ?? []), tank.instanceId]);
+  }
+  return [...tiers.entries()].sort(([a], [b]) => a - b).map(([, ids]) => ids);
+}
+
 /** One pool: tanks drained together, by the same fraction, at the combined flow of its engines. */
 export interface Pool {
   readonly tanks: readonly StackPart[];

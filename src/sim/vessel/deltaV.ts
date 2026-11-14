@@ -1,10 +1,16 @@
 import { G0_MS2, STANDARD_PRESSURE_PA } from '../constants';
-import type { Assembly, PropellantState, StackPart } from './assemble';
+import type { Blueprint } from '../data/blueprintSchema';
+import type { Catalog } from '../data/catalog';
+import { limitedTorqueNm } from '../flight/attitude';
+import { assemble, type Assembly, type PropellantState, type StackPart } from './assemble';
 import { fullMassFlowKgS, ispAt, thrustAt } from './engine';
-import { activeEngine, feedingTanks } from './staging';
+import { drainPools, feedPlan, fireableEngines } from './feed';
+import { massProps } from './massProps';
+import { autoStage, splitAtDecouplers } from './staging';
 
 /** A stage's performance at one ambient pressure. */
 export interface StagePerformance {
+  /** The stage's specific impulse: of its engine, or the thrust-weighted mix of several. */
   readonly ispS: number;
   readonly thrustN: number;
   readonly deltaVMS: number;
@@ -14,19 +20,39 @@ export interface StagePerformance {
   readonly twrAtBurnout: number;
 }
 
+/** How hard the stage's thrust turns the vessel because it misses the centre of mass. */
+export interface OffCentreThrust {
+  /** The larger turning torque of the stage's thrust about the centre of mass, at ignition or burnout (N·m). */
+  readonly torqueNm: number;
+  /** How far the line of thrust passes from the centre of mass at that moment (m). */
+  readonly offsetM: number;
+  /** The torque steering and SAS can apply against it (N·m). */
+  readonly controlTorqueNm: number;
+  /** True when the thrust's torque exceeds the warning fraction of the control torque. */
+  readonly warning: boolean;
+}
+
 export interface StageStats {
-  /** 1 for the stage that fires first. */
+  /** 1 for the first stage that burns. */
   readonly stageNumber: number;
+  /** The press of the stage key that starts it (the stored stage number). */
+  readonly stage: number;
+  /** The engines burning when it starts, the core's first. `engineId` is the first of them. */
   readonly engineId: string;
-  /** Thrust limit applied to this stage's engine, 0.01–1. */
+  readonly engineIds: readonly string[];
+  /** Thrust limit of `engineId`, 0.01–1. */
   readonly thrustLimit: number;
   readonly startMassKg: number;
   readonly endMassKg: number;
   readonly propellantKg: number;
-  /** Seconds of burn at full throttle (with the thrust limit applied). */
+  /** Seconds of burn at full throttle (with the thrust limits applied). */
   readonly burnTimeS: number;
   readonly vacuum: StagePerformance;
   readonly seaLevel: StagePerformance;
+  /** Across position of the stage's centre of thrust at ignition, from the core's axis (m). */
+  readonly thrustAcrossM: number;
+  /** Null unless `StatsOptions.control` is given. */
+  readonly offCentre: OffCentreThrust | null;
 }
 
 export interface VesselStats {
@@ -44,6 +70,8 @@ export interface StatsOptions {
   readonly seaLevelPressurePa?: number;
   /** Propellant on board. Defaults to full tanks. */
   readonly propellant?: PropellantState;
+  /** For the off-centre thrust check: the turn-rate limits and the warning fraction from the tuning. */
+  readonly control?: { readonly minRadS2: number; readonly maxRadS2: number; readonly warnFraction: number };
 }
 
 /** Δv from the rocket equation: Isp · g₀ · ln(m₀ / m_f). */
@@ -57,76 +85,203 @@ export const rocketEquation = (ispS: number, startMassKg: number, endMassKg: num
 export const burnTimeFor = (deltaVMS: number, startMassKg: number, ispS: number, massFlowKgS: number): number =>
   (startMassKg * (1 - Math.exp(-deltaVMS / (ispS * G0_MS2)))) / massFlowKgS;
 
-/**
- * Δv, thrust-to-weight and burn time for every stage, flying the stack the
- * way the staging rules will: the lowest engine burns the tanks above it up
- * to the next decoupler, then that decoupler and everything below it drop.
- */
-export function vesselStats(assembly: Assembly, options: StatsOptions): VesselStats {
-  const seaLevelPressurePa = options.seaLevelPressurePa ?? STANDARD_PRESSURE_PA;
-
-  // Propellant left in each tank as the stages are flown.
-  const remaining = new Map<string, number>();
-  for (const part of assembly.core) {
-    if (part.propellantCapacityKg === 0) continue;
-    const held = options.propellant ? (options.propellant[part.instanceId] ?? 0) : part.propellantCapacityKg;
-    remaining.set(part.instanceId, held);
+/** The engines burning together, at full throttle: their thrust, flow and combined Isp at a pressure. */
+export function enginesTogether(engines: readonly StackPart[], pressurePa: number): { thrustN: number; flowKgS: number; ispS: number } {
+  let thrustN = 0;
+  let flowKgS = 0;
+  for (const engine of engines) {
+    thrustN += thrustAt(engine.def.engine!, pressurePa, engine.thrustLimit);
+    flowKgS += fullMassFlowKgS(engine.def.engine!) * engine.thrustLimit;
   }
-  const massOf = (parts: readonly StackPart[]): number =>
-    parts.reduce((sum, part) => sum + part.dryMassKg + (remaining.get(part.instanceId) ?? 0), 0);
+  // Engines of one Isp give exactly that Isp; a mix gives the thrust-weighted one, ΣF / (g₀ Σṁ).
+  const isps = engines.map((engine) => ispAt(engine.def.engine!, pressurePa));
+  const ispS = isps.length > 0 && isps.every((isp) => isp === isps[0]) ? isps[0]! : thrustN / (G0_MS2 * flowKgS);
+  return { thrustN, flowKgS, ispS };
+}
 
-  const totalMassKg = massOf(assembly.core);
-  const stages: StageStats[] = [];
-  let parts = assembly.core;
+const stagedCache = new WeakMap<Catalog, WeakMap<Blueprint, Blueprint>>();
 
-  for (;;) {
-    const stack: Assembly = { ...assembly, core: parts };
-    const engine = activeEngine(stack);
-    if (engine?.def.engine) {
-      const def = engine.def.engine;
-      const tanks = feedingTanks(stack);
-      const startMassKg = massOf(parts);
-      const propellantKg = tanks.reduce((sum, tank) => sum + (remaining.get(tank.instanceId) ?? 0), 0);
-      const endMassKg = startMassKg - propellantKg;
-      const massFlowKgS = fullMassFlowKgS(def) * engine.thrustLimit;
+/** A design with its automatic stage numbers, cached per blueprint object so a design is staged once. */
+export function staged(blueprint: Blueprint, catalog: Catalog): Blueprint {
+  let perCatalog = stagedCache.get(catalog);
+  if (!perCatalog) {
+    perCatalog = new WeakMap();
+    stagedCache.set(catalog, perCatalog);
+  }
+  let result = perCatalog.get(blueprint);
+  if (!result) {
+    result = autoStage(blueprint, catalog);
+    perCatalog.set(blueprint, result);
+  }
+  return result;
+}
 
-      const performanceAt = (pressurePa: number): StagePerformance => {
-        const ispS = ispAt(def, pressurePa);
-        const thrustN = thrustAt(def, pressurePa, engine.thrustLimit);
-        return {
-          ispS,
-          thrustN,
-          deltaVMS: rocketEquation(ispS, startMassKg, endMassKg),
-          twrAtIgnition: thrustN / (startMassKg * options.gravityMS2),
-          twrAtBurnout: thrustN / (endMassKg * options.gravityMS2),
-        };
-      };
+/** Total mass with the given propellant, summed over the parts in assembly order. */
+const massOf = (assembly: Assembly, propellant: PropellantState): number =>
+  assembly.allParts.reduce((sum, part) => sum + part.dryMassKg + (propellant[part.instanceId] ?? 0), 0);
 
-      stages.push({
-        stageNumber: stages.length + 1,
-        engineId: engine.instanceId,
-        thrustLimit: engine.thrustLimit,
-        startMassKg,
-        endMassKg,
-        propellantKg,
-        burnTimeS: propellantKg / massFlowKgS,
-        vacuum: performanceAt(0),
-        seaLevel: performanceAt(seaLevelPressurePa),
-      });
-      for (const tank of tanks) remaining.set(tank.instanceId, 0);
-    }
-
-    // Drop the lowest decoupler and everything below it.
-    let decouplerIndex = -1;
-    for (let index = parts.length - 1; index >= 0; index -= 1) {
-      if (parts[index]!.def.decoupler) {
-        decouplerIndex = index;
-        break;
+/** The ids of a part and everything attached beyond it. */
+function beyond(blueprint: Blueprint, rootId: string): Set<string> {
+  const ids = new Set<string>([rootId]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const part of blueprint.parts) {
+      if (!ids.has(part.id) && part.attachedTo && ids.has(part.attachedTo.instanceId)) {
+        ids.add(part.id);
+        grew = true;
       }
     }
-    if (decouplerIndex <= 0) break;
-    parts = parts.slice(0, decouplerIndex);
   }
+  return ids;
+}
+
+/** Turning torque of `engines`' vacuum thrust about a centre of mass `comAcrossM` from the axis (N·m, positive counter-clockwise). */
+const thrustTorqueNm = (engines: readonly StackPart[], comAcrossM: number): number =>
+  engines.reduce((sum, engine) => sum - (engine.acrossM - comAcrossM) * thrustAt(engine.def.engine!, 0, engine.thrustLimit), 0);
+
+/**
+ * Δv, thrust-to-weight and burn time for every stage, flying the stage key's
+ * sequence the way the sim does: each press drops its decouplers and lights
+ * its engines; the lit engines burn their feed pools in segments, re-planned
+ * whenever a pool runs dry (see `feed.ts`), and each segment adds the rocket
+ * equation at the burning engines' combined Isp. The next press comes when
+ * every burning engine that press would drop has run dry, or, if it drops none
+ * of them, when all have. A stage that lights nothing and burns nothing makes
+ * no row. `blueprint` must have its stage numbers (see `staged`).
+ */
+export function vesselStats(blueprint: Blueprint, catalog: Catalog, options: StatsOptions): VesselStats {
+  const seaLevelPressurePa = options.seaLevelPressurePa ?? STANDARD_PRESSURE_PA;
+  let current = blueprint;
+  let assembly = assemble(current, catalog);
+  const propellant: Record<string, number> = {};
+  for (const part of assembly.allParts) {
+    if (part.propellantCapacityKg > 0) propellant[part.instanceId] = options.propellant ? (options.propellant[part.instanceId] ?? 0) : part.propellantCapacityKg;
+  }
+  const totalMassKg = massOf(assembly, propellant);
+  const presses = [...new Set(blueprint.parts.flatMap((part) => (part.stage === undefined ? [] : [part.stage])))].sort((a, b) => a - b);
+  const stages: StageStats[] = [];
+
+  presses.forEach((press, index) => {
+    const firing = current.parts.filter((part) => part.stage === press);
+    const decouplers = firing.filter((part) => catalog.parts[part.partId]?.decoupler || catalog.parts[part.partId]?.radialDecoupler);
+    if (decouplers.length > 0) {
+      current = splitAtDecouplers(current, decouplers.map((part) => part.id)).kept;
+      assembly = assemble(current, catalog);
+    }
+    const lit = fireableEngines(assembly)
+      .map(({ part }) => part)
+      .filter((part) => part.stage !== null && part.stage <= press);
+    const lights = lit.some((part) => part.stage === press);
+    const burningNow = () => {
+      const plan = feedPlan(assembly, propellant);
+      return { plan, engines: lit.filter((part) => plan.engines.find((engine) => engine.part === part)!.pool !== null) };
+    };
+    const start = burningNow();
+    if (!lights && start.engines.length === 0) return;
+
+    // When the next press comes: once the burning engines it would drop are dry, or all of them if it drops none.
+    const nextPress = presses[index + 1];
+    const dropped = new Set<string>();
+    if (nextPress !== undefined) {
+      for (const part of current.parts) {
+        const def = catalog.parts[part.partId];
+        if (part.stage === nextPress && (def?.decoupler || def?.radialDecoupler)) for (const id of beyond(current, part.id)) dropped.add(id);
+      }
+    }
+    const watched = start.engines.filter((part) => dropped.has(part.instanceId));
+    const waitFor = watched.length > 0 ? watched : start.engines;
+
+    const igniting = start.engines.length > 0 ? start.engines : lit.filter((part) => part.stage === press);
+    const startMassKg = massOf(assembly, propellant);
+    const startProps = massProps(assembly, propellant);
+    let massKg = startMassKg;
+    let vacuumDeltaVMS = 0;
+    let seaLevelDeltaVMS = 0;
+    let burnTimeS = 0;
+    let burnedKg = 0;
+    let last = igniting;
+
+    for (let segment = 0; segment < 64; segment += 1) {
+      const { plan, engines } = segment === 0 ? start : burningNow();
+      if (engines.length === 0 || !waitFor.some((part) => engines.includes(part))) break;
+      last = engines;
+      const flows = plan.pools.map(() => 0);
+      for (const part of engines) {
+        const pool = plan.engines.find((engine) => engine.part === part)!.pool!;
+        flows[pool] = flows[pool]! + fullMassFlowKgS(part.def.engine!) * part.thrustLimit;
+      }
+      let durationS = Infinity;
+      plan.pools.forEach((pool, poolIndex) => {
+        if (flows[poolIndex]! > 0) durationS = Math.min(durationS, pool.amountKg / flows[poolIndex]!);
+      });
+      // Pools that run dry now give up exactly what they held; the rest what flowed in the time.
+      let segmentKg = 0;
+      const remaining = plan.pools.map((pool, poolIndex) => {
+        const flow = flows[poolIndex]!;
+        if (flow > 0 && pool.amountKg / flow === durationS) {
+          segmentKg += pool.amountKg;
+          return 0;
+        }
+        segmentKg += flow * durationS;
+        return pool.amountKg - flow * durationS;
+      });
+      Object.assign(propellant, drainPools(propellant, plan.pools, remaining));
+      const endKg = massKg - segmentKg;
+      vacuumDeltaVMS += rocketEquation(enginesTogether(engines, 0).ispS, massKg, endKg);
+      seaLevelDeltaVMS += rocketEquation(enginesTogether(engines, seaLevelPressurePa).ispS, massKg, endKg);
+      burnTimeS += durationS;
+      burnedKg += segmentKg;
+      massKg = endKg;
+    }
+
+    const endProps = massProps(assembly, propellant);
+    const performanceAt = (pressurePa: number, deltaVMS: number): StagePerformance => {
+      const atStart = enginesTogether(igniting, pressurePa);
+      const atEnd = enginesTogether(last, pressurePa);
+      return {
+        ispS: atStart.ispS,
+        thrustN: atStart.thrustN,
+        deltaVMS,
+        twrAtIgnition: atStart.thrustN / (startMassKg * options.gravityMS2),
+        twrAtBurnout: atEnd.thrustN / (massKg * options.gravityMS2),
+      };
+    };
+
+    const vacuumThrustN = enginesTogether(igniting, 0).thrustN;
+    let offCentre: OffCentreThrust | null = null;
+    if (options.control) {
+      const atStart = thrustTorqueNm(igniting, startProps.comAcrossM);
+      const atEnd = thrustTorqueNm(igniting, endProps.comAcrossM);
+      const torqueNm = Math.abs(atEnd) > Math.abs(atStart) ? atEnd : atStart;
+      const rawTorqueNm = assembly.allParts.reduce((sum, part) => sum + (part.def.command?.torqueNm ?? 0), 0);
+      const controlTorqueNm = limitedTorqueNm(rawTorqueNm, startProps.inertiaKgM2, options.control.minRadS2, options.control.maxRadS2);
+      offCentre = {
+        torqueNm,
+        offsetM: vacuumThrustN > 0 ? Math.abs(torqueNm) / vacuumThrustN : 0,
+        controlTorqueNm,
+        warning: Math.abs(torqueNm) > options.control.warnFraction * controlTorqueNm,
+      };
+    }
+
+    stages.push({
+      stageNumber: stages.length + 1,
+      stage: press,
+      engineId: igniting[0]!.instanceId,
+      engineIds: igniting.map((part) => part.instanceId),
+      thrustLimit: igniting[0]!.thrustLimit,
+      startMassKg,
+      endMassKg: massKg,
+      propellantKg: burnedKg,
+      burnTimeS,
+      vacuum: performanceAt(0, vacuumDeltaVMS),
+      seaLevel: performanceAt(seaLevelPressurePa, seaLevelDeltaVMS),
+      thrustAcrossM:
+        vacuumThrustN > 0
+          ? igniting.reduce((sum, part) => sum + part.acrossM * thrustAt(part.def.engine!, 0, part.thrustLimit), 0) / vacuumThrustN
+          : 0,
+      offCentre,
+    });
+  });
 
   return {
     stages,

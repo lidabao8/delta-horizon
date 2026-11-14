@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { starterRocket, testCatalog } from '../sim/testing/catalog';
-import { assemble } from '../sim/vessel/assemble';
-import { vesselStats } from '../sim/vessel/deltaV';
+import { staged, vesselStats } from '../sim/vessel/deltaV';
 import { engineerSummary } from './engineerPanel';
 import { formatClock, formatMass, formatSpeed } from './format';
 
 describe("the engineer's panel", () => {
-  const stats = vesselStats(assemble(starterRocket(), testCatalog()), { gravityMS2: 9.81 });
+  const stats = vesselStats(staged(starterRocket(), testCatalog()), testCatalog(), { gravityMS2: 9.81 });
   const summary = engineerSummary(stats);
 
   it('shows exactly the figures the Δv calculation gives for the same blueprint', () => {

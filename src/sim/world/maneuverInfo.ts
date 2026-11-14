@@ -3,8 +3,8 @@ import type { Vec2 } from '../math/vec2';
 import { propagateKepler } from '../orbit/kepler';
 import { nodeDeltaV, type ManeuverNode } from '../orbit/maneuver';
 import { assemble } from '../vessel/assemble';
-import { burnTimeFor } from '../vessel/deltaV';
-import { fullMassFlowKgS } from '../vessel/engine';
+import { burnTimeFor, enginesTogether } from '../vessel/deltaV';
+import { feedPlan } from '../vessel/feed';
 import { massProps } from '../vessel/massProps';
 import { activeEngine } from '../vessel/staging';
 import type { SimContext } from './context';
@@ -39,12 +39,20 @@ export function nodeInfo(vessel: VesselState, timeS: number, sim: SimContext): N
   const deltaV = nodeVector(vessel, node, timeS, sim);
   const deltaVMS = Math.hypot(deltaV.x, deltaV.y);
 
+  // The engines that would burn at full throttle: those lit with propellant to draw on, or, before any is
+  // lit, the engine at the bottom of the core.
   const assembly = assemble(vessel.blueprint, sim.catalog);
-  const engine = activeEngine(assembly);
+  const lit = vessel.isDebris
+    ? []
+    : feedPlan(assembly, vessel.propellant)
+        .engines.filter((engine) => engine.pool !== null && engine.part.stage !== null && engine.part.stage < vessel.nextStage)
+        .map((engine) => engine.part);
+  const bottom = activeEngine(assembly);
+  const engines = lit.length > 0 ? lit : bottom ? [bottom] : [];
   let burnTimeS: number | null = null;
-  if (engine?.def.engine) {
-    const flowKgS = fullMassFlowKgS(engine.def.engine) * engine.thrustLimit;
-    burnTimeS = burnTimeFor(deltaVMS, massProps(assembly, vessel.propellant).massKg, engine.def.engine.ispVacS, flowKgS);
+  if (engines.length > 0) {
+    const { flowKgS, ispS } = enginesTogether(engines, 0);
+    burnTimeS = burnTimeFor(deltaVMS, massProps(assembly, vessel.propellant).massKg, ispS, flowKgS);
   }
   const timeToNodeS = node.timeS - timeS;
   return {

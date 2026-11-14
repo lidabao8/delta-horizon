@@ -10,7 +10,7 @@ import { golden, normalise, record, worldSnapshot, type Script } from '../testin
 import { singleStageRocket, testSim } from '../testing/sim';
 import { blueprintFromStack } from '../vessel/blueprint';
 import { assemble, fullPropellant } from '../vessel/assemble';
-import { vesselStats } from '../vessel/deltaV';
+import { staged, vesselStats, type VesselStats } from '../vessel/deltaV';
 import { dragProfile, type DragProfile } from '../vessel/drag';
 import { massProps, standingHeightM, type MassProps } from '../vessel/massProps';
 import { splitAtDecoupler, stageList } from '../vessel/staging';
@@ -198,6 +198,22 @@ const designs: Record<string, () => Blueprint> = {
 /** The figures a single stack had before Milestone 3; later fields (all zero for a stack) are checked separately. */
 const stackMass = ({ massKg, propellantKg, comM, inertiaKgM2 }: MassProps) => ({ massKg, propellantKg, comM, inertiaKgM2 });
 const stackDrag = ({ noseFirstM2, tailFirstM2, sideAreaM2 }: DragProfile) => ({ noseFirstM2, tailFirstM2, sideAreaM2 });
+const stackStats = ({ stages, totalMassKg, totalVacuumDeltaVMS, totalSeaLevelDeltaVMS }: VesselStats) => ({
+  stages: stages.map(({ stageNumber, engineId, thrustLimit, startMassKg, endMassKg, propellantKg, burnTimeS, vacuum, seaLevel }) => ({
+    stageNumber,
+    engineId,
+    thrustLimit,
+    startMassKg,
+    endMassKg,
+    propellantKg,
+    burnTimeS,
+    vacuum,
+    seaLevel,
+  })),
+  totalMassKg,
+  totalVacuumDeltaVMS,
+  totalSeaLevelDeltaVMS,
+});
 
 /** Everything the readouts and the sim derive from a design before it flies. */
 function designFigures(blueprint: Blueprint) {
@@ -220,8 +236,8 @@ function designFigures(blueprint: Blueprint) {
     massEmpty: stackMass(massProps(assembly, empty)),
     drag: stackDrag(dragProfile(assembly)),
     stages: stageList(assembly),
-    statsCradle: vesselStats(assembly, { gravityMS2: 9.80665 }),
-    statsLumen: vesselStats(assembly, { gravityMS2: 1.6, seaLevelPressurePa: 0 }),
+    statsCradle: stackStats(vesselStats(staged(blueprint, sim.catalog), sim.catalog, { gravityMS2: 9.80665 })),
+    statsLumen: stackStats(vesselStats(staged(blueprint, sim.catalog), sim.catalog, { gravityMS2: 1.6, seaLevelPressurePa: 0 })),
   };
 }
 

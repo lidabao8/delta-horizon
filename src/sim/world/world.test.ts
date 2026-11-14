@@ -6,7 +6,7 @@ import { relativeError } from '../testing/orbits';
 import { capsuleOnly, simWithRootBody, singleStageRocket, testSim } from '../testing/sim';
 import { assemble, fullPropellant } from '../vessel/assemble';
 import { blueprintFromStack } from '../vessel/blueprint';
-import { rocketEquation, vesselStats } from '../vessel/deltaV';
+import { rocketEquation, staged, vesselStats } from '../vessel/deltaV';
 import { massProps } from '../vessel/massProps';
 import type { Command } from './commands';
 import type { SimContext } from './context';
@@ -49,7 +49,7 @@ describe('a burn with no gravity', () => {
 
   it('reaches the rocket-equation Δv to 1 part in 10⁶', () => {
     const blueprint = singleStageRocket();
-    const stage = vesselStats(assemble(blueprint, catalog), { gravityMS2: 9.81 }).stages[0]!;
+    const stage = vesselStats(staged(blueprint, catalog), catalog, { gravityMS2: 9.81 }).stages[0]!;
     const steps = Math.ceil(stage.burnTimeS / FIXED_DT_S) + 30;
     const { world, events } = run(inSpace(blueprint), noGravity, steps, fullThrottleFrom);
 
@@ -71,14 +71,14 @@ describe('a burn with no gravity', () => {
       { id: 'tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 1 } },
       { id: 'engine', partId: engineId },
     ]);
-    const stage = vesselStats(assemble(blueprint, catalog), { gravityMS2: 9.81 }).stages[0]!;
+    const stage = vesselStats(staged(blueprint, catalog), catalog, { gravityMS2: 9.81 }).stages[0]!;
     const { world } = run(inSpace(blueprint), noGravity, Math.ceil(stage.burnTimeS / FIXED_DT_S) + 30, fullThrottleFrom);
     const isp = catalog.parts[engineId]!.engine!.ispVacS;
     expect(relativeError(vlen(flying(activeVessel(world)!).v), rocketEquation(isp, stage.startMassKg, stage.endMassKg))).toBeLessThan(1e-6);
   });
 
   it('gives the same Δv at half throttle and with a thrust limit, taking longer', () => {
-    const expected = vesselStats(assemble(singleStageRocket(), catalog), { gravityMS2: 9.81 }).stages[0]!;
+    const expected = vesselStats(staged(singleStageRocket(), catalog), catalog, { gravityMS2: 9.81 }).stages[0]!;
     const steps = Math.ceil((expected.burnTimeS * 2) / FIXED_DT_S) + 30;
 
     const halfThrottle = run(inSpace(), noGravity, steps, (step) =>
