@@ -42,3 +42,14 @@ export function recoveryFunds(blueprint: Blueprint, propellant: PropellantState,
     leftKg * catalog.career.propellantCostPerKg * catalog.career.recoveryPropellantFraction
   );
 }
+
+/** The sponsorship a recovered capsule earns: the best of the places it carries records of. */
+export function sponsorshipFunds(records: readonly string[], catalog: Catalog): number {
+  let best = 0;
+  for (const record of records) {
+    const [bodyId = '', band = ''] = record.split(':');
+    const value = catalog.career.sponsorship[band as keyof typeof catalog.career.sponsorship] ?? 0;
+    best = Math.max(best, value * (catalog.career.science.bodies[bodyId]?.multiplier ?? 0));
+  }
+  return best;
+}

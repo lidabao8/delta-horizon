@@ -42,6 +42,18 @@ export const CareerFileSchema = z.strictObject({
   recoveryPartFraction: fraction,
   /** The share of the propellant left in a recovered vessel that comes back. */
   recoveryPropellantFraction: fraction,
+  /**
+   * Funds paid for every capsule brought home, by the best place it reached
+   * (that band's value times the body's science multiplier). Unlike milestones
+   * this is paid on every recovery, so a career can always earn its way back.
+   */
+  sponsorship: z.strictObject({
+    landed: nonNegative,
+    lowAir: nonNegative,
+    highAir: nonNegative,
+    lowSpace: nonNegative,
+    highSpace: nonNegative,
+  }),
   science: z.strictObject({
     /** The share of a situation's value credited when it is first recorded; the rest comes on recovery. */
     transmitFraction: fraction,

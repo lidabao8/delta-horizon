@@ -4,28 +4,81 @@
   "propellantCostPerKg": 0.4,
   "recoveryPartFraction": 0.8,
   "recoveryPropellantFraction": 0.8,
+  "sponsorship": {
+    "landed": 3000,
+    "lowAir": 0,
+    "highAir": 1000,
+    "lowSpace": 3000,
+    "highSpace": 4000
+  },
   "science": {
     "transmitFraction": 0.4,
-    "bands": { "landed": 25, "lowAir": 5, "highAir": 10, "lowSpace": 25, "highSpace": 20 },
+    "bands": {
+      "landed": 25,
+      "lowAir": 5,
+      "highAir": 10,
+      "lowSpace": 25,
+      "highSpace": 20
+    },
     "bodies": {
-      "cradle": { "multiplier": 1, "lowAirBelowM": 18000, "lowSpaceBelowM": 250000 },
-      "lumen": { "multiplier": 4, "lowSpaceBelowM": 50000 }
+      "cradle": {
+        "multiplier": 1,
+        "lowAirBelowM": 18000,
+        "lowSpaceBelowM": 250000
+      },
+      "lumen": {
+        "multiplier": 4,
+        "lowSpaceBelowM": 50000
+      }
     }
   },
   "milestoneAltitudeM": 10000,
   "milestones": {
-    "reach10km": { "funds": 6000, "science": 5 },
-    "reachSpace": { "funds": 12000, "science": 10 },
-    "orbit": { "funds": 25000, "science": 20 },
-    "returnFromSpace": { "funds": 10000, "science": 10 },
-    "lumenFlyby": { "funds": 25000, "science": 20 },
-    "lumenOrbit": { "funds": 30000, "science": 30 },
-    "lumenLanding": { "funds": 50000, "science": 50 },
-    "returnFromLumen": { "funds": 80000, "science": 60 }
+    "reach10km": {
+      "funds": 5000,
+      "science": 5
+    },
+    "reachSpace": {
+      "funds": 10000,
+      "science": 10
+    },
+    "orbit": {
+      "funds": 20000,
+      "science": 20
+    },
+    "returnFromSpace": {
+      "funds": 8000,
+      "science": 10
+    },
+    "lumenFlyby": {
+      "funds": 25000,
+      "science": 20
+    },
+    "lumenOrbit": {
+      "funds": 30000,
+      "science": 30
+    },
+    "lumenLanding": {
+      "funds": 50000,
+      "science": 50
+    },
+    "returnFromLumen": {
+      "funds": 80000,
+      "science": 60
+    }
   },
   "launchpad": [
-    { "massLimitKg": 12000, "costFunds": 0 },
-    { "massLimitKg": 30000, "costFunds": 20000 },
-    { "massLimitKg": 100000, "costFunds": 60000 }
+    {
+      "massLimitKg": 12000,
+      "costFunds": 0
+    },
+    {
+      "massLimitKg": 30000,
+      "costFunds": 25000
+    },
+    {
+      "massLimitKg": 100000,
+      "costFunds": 60000
+    }
   ]
 }

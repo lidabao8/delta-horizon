@@ -9,7 +9,7 @@ import { spawnOnPad } from '../world/spawn';
 import { activeVessel, emptyWorld, type WorldState } from '../world/state';
 import { tickWorld } from '../world/warp';
 import { applyCommand } from '../world/commands';
-import { designCost, recoveryFunds } from './costs';
+import { designCost, recoveryFunds, sponsorshipFunds } from './costs';
 import { launchRefusal, payForLaunch } from './launch';
 import { scienceShares, situationValue } from './science';
 import { newCareer, type CareerState } from './state';
@@ -178,6 +178,7 @@ describe('a career hop', () => {
       situationValue('cradle:lowAir', catalog) + situationValue('cradle:highAir', catalog) + catalog.career.milestones.reach10km.science;
     expect(career.science, summary).toBeCloseTo(scienceEarned, 6);
     const refund = events.find((event) => event.type === 'recoveryPaid');
+    expect(refund?.type === 'recoveryPaid' && refund.funds, summary).toBeGreaterThan(catalog.career.sponsorship.highAir);
     expect(refund, summary).toBeDefined();
     const cost = designCost(sounder(), catalog).totalFunds;
     expect(career.funds, summary).toBeCloseTo(
@@ -191,6 +192,21 @@ describe('a career hop', () => {
     const second = hop(first);
     expect(second.world.career!.science).toBeCloseTo(first.career!.science, 9);
     expect(second.events.some((event) => event.type === 'scienceRecorded' || event.type === 'milestoneReached')).toBe(false);
+  }, 60_000);
+
+  it('pays sponsorship on every recovery, by the best place the capsule reached', () => {
+    const { sponsorship, science } = catalog.career;
+    expect(sponsorshipFunds([], catalog)).toBe(0);
+    expect(sponsorshipFunds(['cradle:lowAir', 'cradle:highAir'], catalog)).toBe(sponsorship.highAir);
+    expect(sponsorshipFunds(['cradle:highSpace', 'lumen:landed'], catalog)).toBe(sponsorship.landed * science.bodies['lumen']!.multiplier);
+  });
+
+  it('makes a second, identical hop pay only its refund and sponsorship', () => {
+    const first = hop(careerWorld()).world;
+    const second = hop(first);
+    const paid = second.events.find((event) => event.type === 'recoveryPaid');
+    expect(paid?.type === 'recoveryPaid' && paid.science).toBe(0);
+    expect(paid?.type === 'recoveryPaid' && paid.funds).toBeGreaterThan(sponsorshipFunds(['cradle:highAir'], catalog));
   }, 60_000);
 
   it('refunds a recovered vessel by its parts and the propellant left', () => {

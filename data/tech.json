@@ -6,71 +6,129 @@
       "description": "A capsule with a parachute, small tanks and one engine. Fly up, come down.",
       "costScience": 0,
       "requires": [],
-      "unlocks": { "parts": ["capsule", "parachute", "tank", "engine-a"], "tankMaxDiameterM": 1.0, "tankMaxLengthM": 1.5, "minThrustLimit": 0.5 }
+      "unlocks": {
+        "parts": [
+          "capsule",
+          "parachute",
+          "tank",
+          "engine-a"
+        ],
+        "tankMaxDiameterM": 1.0,
+        "tankMaxLengthM": 1.5,
+        "minThrustLimit": 0.5
+      }
     },
     {
       "id": "staging",
       "name": "Staging",
       "description": "The decoupler: drop empty tanks and engines on the way up.",
       "costScience": 5,
-      "requires": ["basics"],
-      "unlocks": { "parts": ["decoupler"] }
+      "requires": [
+        "basics"
+      ],
+      "unlocks": {
+        "parts": [
+          "decoupler"
+        ]
+      }
     },
     {
       "id": "tankage",
       "name": "Longer tanks",
       "description": "Tanks up to 1.25 m across and 6 m long.",
       "costScience": 10,
-      "requires": ["basics"],
-      "unlocks": { "tankMaxDiameterM": 1.25, "tankMaxLengthM": 6 }
+      "requires": [
+        "basics"
+      ],
+      "unlocks": {
+        "tankMaxDiameterM": 1.25,
+        "tankMaxLengthM": 6
+      }
     },
     {
       "id": "sas",
       "name": "Stability system",
       "description": "SAS can follow your velocity: prograde and retrograde.",
       "costScience": 10,
-      "requires": ["basics"],
-      "unlocks": { "sasModes": ["prograde", "retrograde"] }
+      "requires": [
+        "basics"
+      ],
+      "unlocks": {
+        "sasModes": [
+          "prograde",
+          "retrograde"
+        ]
+      }
     },
     {
       "id": "heavyTankage",
       "name": "Heavy tanks",
       "description": "Tanks up to 2.5 m across and 12 m long.",
       "costScience": 25,
-      "requires": ["tankage", "staging"],
-      "unlocks": { "tankMaxDiameterM": 2.5, "tankMaxLengthM": 12 }
+      "requires": [
+        "tankage",
+        "staging"
+      ],
+      "unlocks": {
+        "tankMaxDiameterM": 2.5,
+        "tankMaxLengthM": 12
+      }
     },
     {
       "id": "navigation",
       "name": "Orbital navigation",
       "description": "Plan burns with maneuver nodes on the map, and point SAS at them.",
       "costScience": 20,
-      "requires": ["sas"],
-      "unlocks": { "maneuverNodes": true, "sasModes": ["maneuver"] }
+      "requires": [
+        "sas"
+      ],
+      "unlocks": {
+        "maneuverNodes": true,
+        "sasModes": [
+          "maneuver"
+        ]
+      }
     },
     {
       "id": "deepThrottle",
       "name": "Deep throttling",
       "description": "Engines can be limited down to 10% thrust: gentle enough to land on Lumen.",
-      "costScience": 20,
-      "requires": ["sas"],
-      "unlocks": { "minThrustLimit": 0.1 }
+      "costScience": 40,
+      "requires": [
+        "sas"
+      ],
+      "unlocks": {
+        "minThrustLimit": 0.1
+      }
     },
     {
       "id": "vacuumEngine",
       "name": "Vacuum engine",
       "description": "A light engine with a long nozzle: weak in air, very efficient in space.",
       "costScience": 30,
-      "requires": ["staging", "tankage"],
-      "unlocks": { "parts": ["engine-v"] }
+      "requires": [
+        "staging",
+        "tankage"
+      ],
+      "unlocks": {
+        "parts": [
+          "engine-v"
+        ]
+      }
     },
     {
       "id": "landerEngine",
       "name": "Lander engine",
       "description": "A small, light engine for landers.",
-      "costScience": 25,
-      "requires": ["deepThrottle"],
-      "unlocks": { "parts": ["engine-l"] }
+      "costScience": 30,
+      "requires": [
+        "deepThrottle"
+      ],
+      "unlocks": {
+        "parts": [
+          "engine-l"
+        ]
+      }
     }
   ]
 }
