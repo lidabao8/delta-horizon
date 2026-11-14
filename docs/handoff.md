@@ -1,14 +1,16 @@
 # Handoff: where things stand
 
-Updated 2026-11-14, after planning Milestone 3. Read `CLAUDE.md` (rules and decisions), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). The milestone plans are `docs/milestone-1.md`, `docs/milestone-2.md` and `docs/milestone-3.md` (approved, not started); the order of the next milestones is in `docs/roadmap.md`. `git log --oneline` has one commit per step.
+Updated 2026-11-14, when Milestone 3 was paused after step 7. Read `CLAUDE.md` (rules and decisions), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). The milestone plans are `docs/milestone-1.md`, `docs/milestone-2.md` and `docs/milestone-3.md` (steps 0–7 built, 8–10 set aside); the order of the next milestones is in `docs/roadmap.md`. `git log --oneline` has one commit per step.
 
 ## State
 
 - **Milestone 1 (first flight to Lumen, full game shell):** built. Step 18 stays unticked until the user has flown the mission by hand and checked the frame rate on the reference machine.
 - **Milestone 2 (career and tech tree):** built, balanced by a scripted career, and waiting for the user to play a career by hand.
-- **Milestone 3 (rocket design depth):** planned in `docs/milestone-3.md` and **approved on 2026-11-14** (one-sided attachment allowed, struts deferred to Milestone 5, a nose cone, deployable legs). Nothing of it is built yet; start at step 0. It adds six hand checks (listed in that file), to be copied into the list below as each step lands.
-- **Roadmap:** `docs/roadmap.md` (approved) orders Milestones 3–6. Its `DESIGN.md` review was agreed and applied to `DESIGN.md`.
-- `npm test` (527 tests) and `npm run build` pass (checked 2026-11-14). Save format version 6 (Milestone 3 step 1).
+- **Milestone 3 (rocket design depth): steps 0–7 built; steps 8–10 set aside by the user** to plan the rest of the game first.
+  - **Built:** golden regression tests; blueprint format 2 and save format 6; radial decoupler, landing legs (G to deploy or stow), nose cone; parts placed in two dimensions; several engines, feed pools, inward-only crossfeed and drain order; stored staging with side-stack separation; ground contact with legs; engineer's figures for boosted rockets; the builder (side parts, mirror symmetry with R, side columns, staging list, crossfeed switch, drain order, TWR body selector, CoM/CoT markers).
+  - **Not built (steps 8–10):** flight drawing of the new parts (legs are plain rectangles, only the core engine has a plume, no legs indicator or retracted-legs warning on the HUD); career costs and tech nodes for the new parts (in a career they are locked, so they are Sandbox only); the scripted booster and legs flights in `mission.test.ts`.
+- **Roadmap:** `docs/roadmap.md` (approved 2026-11-14) orders Milestones 3–6. The next session is to review the code and write a roadmap for everything still missing (see `docs/next-session-prompt.md`).
+- `npm test` (636 tests) and `npm run build` pass. Save format version 6. Golden regression: `src/sim/world/golden.test.ts`; `npm run golden:update` only when a change to flight is meant.
 
 ## What Milestone 2 added
 
@@ -41,6 +43,12 @@ then open http://localhost:5173. The developer menu (top left, dev build only) t
 6. **Interface size on the MacBook (step 15).** Esc → Settings → Interface size at 75% and 200%. The size in use is capped to fit the window.
 7. **Export and import with real files (step 14).** Main menu → Import and export → export a game, then import the file.
 8. **Play a career (Milestone 2).** New game → Start a career. In the builder: New, then click parts to add them at the bottom; drag a tank's square handles to resize it (the first tanks must be at most 1 m wide). Fly, recover capsules (Recover vessel after landing), spend science in Research, upgrade the launchpad in Mission control. Note how many flights orbit and Lumen take, and whether money runs short.
+
+9. **Build a booster rocket with the mouse (Milestone 3).** Sandbox game → Builder. Drag Radial Decoupler from the parts list onto the side of a tank (with Mirror on, a twin appears on the other side). Drag a Propellant Tank onto a decoupler's outer face, then an Engine A below it, and a Nose Cone above. Press R and add one Landing Leg on one side only. Is it easy to aim at the side of a part? Do the markers (yellow circles: centre of mass full and empty; triangle: centre of thrust) make sense?
+10. **Edit the staging (Milestone 3).** In the builder's Staging list, drag a part onto another stage, or onto "New stage"; Automatic puts it back. Is it clear what each stage does? The HUD's Next stage line says what Space will do.
+11. **Fly boosters and a lopsided rocket (Milestone 3).** Launch the booster rocket: do the boosters drop cleanly (one press drops both) and does it fly straight? Developer menu → Side parts loads a lopsided rocket: Z, Space; it should swing right. Note the flight view still draws legs and side engines simply (step 8 not built).
+12. **Land on legs (Milestone 3).** Put legs at the foot of a lander's tank, retract them after launch (G) and deploy them on the way down (G). Do legs make a Lumen landing feel more forgiving?
+13. **The builder's Undo button (Milestone 3).** In an automated check the Undo button seemed not to respond to two quick clicks, while Cmd+Z worked. Click Undo and Redo a few times and say whether they work.
 
 Old test data: the browser pane holds a game called "My space programme" made under old career numbers. Start a fresh career rather than continuing it.
 

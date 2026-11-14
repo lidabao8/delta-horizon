@@ -1,27 +1,27 @@
 # Design status
 
-What of `DESIGN.md` exists, section by section, as of 2026-11-13 (Milestones 1 and 2 built). **Built**, **partly built** or **not built**, with one line on what exists. `CLAUDE.md`'s decisions override `DESIGN.md` where they differ.
+What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1 and 2 built; Milestone 3 steps 0–7 built, steps 8–10 set aside). **Built**, **partly built** or **not built**, with one line on what exists. `CLAUDE.md`'s decisions override `DESIGN.md` where they differ.
 
 ## 1. Design pillars
 
 - Easy to start, deep to master: **partly built.** Tutorial, hints and a starter rocket; the deep systems (heat, crew, resources) are not built.
 - The numbers are the gameplay: **built.** Engineer's panel and HUD readouts come from the same sim code.
 - Fun before realism: **built.** Tuned values throughout (parachute, steering limits, 1/10 scale).
-- Each era changes the game: **not built.** Only Era 0–1 content exists (two bodies, seven parts).
+- Each era changes the game: **not built.** Only Era 0–2 content exists (two bodies, ten parts).
 - Infrastructure builds up: **not built.**
 
 ## 2. Vehicle Assembly
 
-- Side-view grid, snapping stack: **partly built.** Stacking top to bottom only; no side nodes.
+- Side-view grid, snapping stack: **built.** Stacking in columns, side nodes on tanks and the capsule, side columns on radial decouplers.
 - Surface-mounted small parts: **not built.**
-- Procedural tanks: **built** (0.6–2.5 m × 0.5–12 m). Procedural fairings and heat shields: **not built.**
+- Procedural tanks: **built** (0.6–2.5 m × 0.5–12 m; the agreed cap is 5 m). Procedural fairings and heat shields: **not built.** Nose cone: **built** (fixed size).
 - Solids of revolution for mass and drag: **built.**
-- Mirror symmetry, side boosters: **not built.**
-- Decouplers: **built.** Separators, struts, docking ports, fairings, cargo bays: **not built.**
+- Mirror symmetry, side boosters: **built** (Milestone 3): mirrored pairs, one-sided parts with symmetry off, crossfeed through radial decouplers, several engines, thrust torque when off-centre. Flight drawing of side parts is basic (legs drawn as plain rectangles, one plume): Milestone 3 step 8 was set aside.
+- Decouplers and radial decouplers: **built.** Landing legs that deploy and stow: **built.** Struts, docking ports, fairings, cargo bays: **not built.**
 - Undo and redo: **built.**
 - Per-engine thrust limit: **built.**
 - No wings or lift: **built** (by design).
-- Engineer's panel: **partly built.** Δv, TWR, burn time per stage, vacuum and sea level, total mass, and cost in a career. Not built: per-planet figures, CoM/CoT markers, drag-and-drop staging (staging is generated from the stack), fuel flow map, structural load preview, part count limits.
+- Engineer's panel: **mostly built.** Δv, TWR, burn time per stage (burn segments for boosters), vacuum and sea level, TWR on a chosen body, total mass, cost in a career, CoM (full and empty) and CoT markers with an off-centre warning, drag-and-drop staging, an engine's drain order. Not built: a fuel flow map drawn on the rocket, structural load preview, part count limits.
 - Part damage (stress, heat, impact tolerances, joint loads): **partly built.** Touchdown speed tolerance per part only.
 
 ## 3. Flight physics
