@@ -1,6 +1,7 @@
 import { bodyRootStateAt } from '../bodies/system';
 import { angleDelta } from '../math/angles';
-import { predictPatches } from '../orbit/patches';
+import { elementsFromState } from '../orbit/elements';
+import { predictPatches, predictWithNode } from '../orbit/patches';
 import { stackOrder } from '../vessel/blueprint';
 import type { Command } from '../world/commands';
 import type { SimContext } from '../world/context';
@@ -75,22 +76,25 @@ export class Pilot {
    * prograde lets gravity turn the rocket; it coasts to apoapsis and burns
    * there until the orbit clears the atmosphere.
    */
-  flyToOrbit(kickSteps: number): void {
+  flyToOrbit(
+    kickSteps: number,
+    { apoapsisM = 85_000, periapsisM = 75_000, kickAboveM = 1000 }: { apoapsisM?: number; periapsisM?: number; kickAboveM?: number } = {},
+  ): void {
     this.tick([{ type: 'stage' }, { type: 'setThrottle', value: 1 }]);
-    while (this.flying && this.read().altitudeM < 1000) this.tick();
+    while (this.flying && this.read().altitudeM < kickAboveM) this.tick();
     this.tick([{ type: 'setSteer', value: -1 }]);
     for (let i = 0; i < kickSteps; i += 1) this.tick();
     this.tick([{ type: 'setSteer', value: 0 }]);
     for (let i = 0; i < 240; i += 1) this.tick();
     this.tick([{ type: 'setSasMode', mode: 'prograde' }]);
     this.note('turn started');
-    this.burn(() => (this.read().apoapsisAltitudeM ?? 0) >= 85_000, 60 * 600);
+    this.burn(() => (this.read().apoapsisAltitudeM ?? 0) >= apoapsisM, 60 * 600);
     this.tick([{ type: 'setThrottle', value: 0 }]);
     this.note('engine cut');
     for (let i = 0; i < 60 * 1200 && this.flying && (this.read().timeToApoapsisS ?? 0) > 12; i += 1) this.tick();
     this.note('at apoapsis');
     this.tick([{ type: 'setThrottle', value: 1 }]);
-    this.burn(() => (this.read().periapsisAltitudeM ?? -1) >= 75_000, 60 * 300);
+    this.burn(() => (this.read().periapsisAltitudeM ?? -1) >= periapsisM, 60 * 300);
     this.tick([{ type: 'setThrottle', value: 0 }]);
     this.note('in orbit');
   }
@@ -161,6 +165,64 @@ export class Pilot {
     }
   }
 
+  /**
+   * From orbit around Lumen, the way a player plans it on the map: tries
+   * maneuver nodes around the orbit and picks the smallest prograde burn whose
+   * predicted path comes back into Cradle's sphere with its low point between
+   * `entryM` − 25 km and `entryM` (inside the air). Then flies the node with
+   * SAS on Maneuver and warps home until the air is near.
+   */
+  headHome(entryM: number): void {
+    const sim = this.sim;
+    const cradle = sim.bodies.bodies[sim.bodies.rootId]!;
+    const vessel = this.vessel();
+    const { r, v } = vesselKinematics(vessel, this.world.timeS, sim);
+    const options = { clearanceM: groundClearanceM(vessel, sim), searchOrbits: 1, maxPatches: 3 };
+    const lumen = sim.bodies.bodies[vessel.bodyId]!;
+    const radiusM = Math.hypot(r.x, r.y);
+    const speedMS = Math.hypot(v.x, v.y);
+    const semiMajorM = 1 / (2 / radiusM - (speedMS * speedMS) / lumen.mu);
+    const periodS = 2 * Math.PI * Math.sqrt(semiMajorM ** 3 / lumen.mu);
+    const homeLowPointM = (node: { timeS: number; progradeMS: number; radialMS: number }): number => {
+      const prediction = predictWithNode({ r, v }, vessel.bodyId, this.world.timeS, node, sim.bodies, options);
+      const home = prediction.after.find((patch) => patch.bodyId === cradle.id);
+      return home ? elementsFromState(home.state, cradle.mu).periapsisRadiusM - cradle.radiusM : Infinity;
+    };
+    let best: { timeS: number; progradeMS: number; radialMS: number } | null = null;
+    for (let progradeMS = 150; progradeMS <= 700 && !best; progradeMS += 10) {
+      for (let k = 1; k <= 72 && !best; k += 1) {
+        const node = { timeS: this.world.timeS + 60 + (periodS * k) / 72, progradeMS, radialMS: 0 };
+        const lowM = homeLowPointM(node);
+        if (lowM < entryM && lowM > entryM - 25_000) best = node;
+      }
+    }
+    this.log.push(best ? `home burn planned: ${best.progradeMS} m/s` : 'no way home found');
+    if (!best) return;
+    this.tick([{ type: 'setNode', ...best }, { type: 'setSasMode', mode: 'maneuver' }]);
+    const levels = warpLevels(sim.catalog.tuning);
+    this.tick([{ type: 'setWarp', index: levels.length - 1 }]);
+    for (let i = 0; i < 40_000 && this.flying && this.world.warpIndex > 0; i += 1) this.tick();
+    // Start the burn when half of it falls before the node.
+    for (let i = 0; i < 60 * 600 && this.flying; i += 1) {
+      const info = this.read().node;
+      if (!info || (info.startInS ?? 0) <= 0) break;
+      this.tick();
+    }
+    this.tick([{ type: 'setThrottle', value: 1 }]);
+    for (let i = 0; i < 60 * 600 && this.flying && this.vessel().node; i += 1) this.tick();
+    this.tick([{ type: 'setThrottle', value: 0 }]);
+    this.note('burnt for home');
+    // Warp home; warp stops on the way (leaving Lumen's sphere, reaching the air), so pick it up again until the air is near.
+    const airTopM = cradle.atmosphere?.topAltitudeM ?? 0;
+    for (let i = 0; i < 40_000 && this.flying; i += 1) {
+      const now = this.read();
+      if (now.bodyId === cradle.id && now.altitudeM < airTopM + 2_000) break;
+      this.tick(this.world.warpIndex === 0 ? [{ type: 'setWarp', index: levels.length - 1 }] : []);
+    }
+    this.tick([{ type: 'setWarp', index: 0 }]);
+    this.note('home');
+  }
+
   /** Warps down towards Lumen until `altitudeM`, then back to normal speed. */
   descendTo(altitudeM: number): void {
     const levels = warpLevels(this.sim.catalog.tuning);
@@ -194,7 +256,12 @@ export class Pilot {
       const off = Math.abs(r.noseFromVerticalRad - (r.progradeFromVerticalRad ?? 0));
       const aligned = Math.abs(Math.min(off, 2 * Math.PI - off) - Math.PI) < 0.3 || r.surfaceSpeedMS < 3;
       if (i % 60 === 0) trace.push(`pe=${((r.periapsisAltitudeM ?? NaN) / 1000).toFixed(0)}km alt=${r.altitudeM.toFixed(0)} v=${r.surfaceSpeedMS.toFixed(1)} allowed=${allowedMS.toFixed(1)} thr=${wanted.toFixed(2)}`);
-      this.tick([{ type: 'setThrottle', value: aligned ? Math.min(1, Math.max(0, wanted)) : 0 }]);
+      // A stage that runs dry is dropped, and the next one carries on.
+      const commands: Command[] = [{ type: 'setThrottle', value: aligned ? Math.min(1, Math.max(0, wanted)) : 0 }];
+      if (r.stagePropellantKg <= 0 && this.vessel().blueprint.parts.some((part) => this.sim.catalog.parts[part.partId]?.decoupler)) {
+        commands.push({ type: 'stage' });
+      }
+      this.tick(commands);
     }
   }
 }
