@@ -24,10 +24,11 @@ import { DataError } from '../sim/data/errors';
 import type { SaveContents } from '../sim/save/game';
 import { TWO_PI } from '../sim/math/angles';
 import { parseDesign } from '../sim/vessel/blueprint';
+import { applyCommand } from '../sim/world/commands';
 import { createSimContext } from '../sim/world/context';
 import { canRecover, leaveBlocker, vesselOnPad } from '../sim/world/fleet';
 import { flightReadouts, type FlightReadouts } from '../sim/world/readouts';
-import { activeVessel, emptyWorld, withoutVessel, type VesselState, type WorldState } from '../sim/world/state';
+import { activeVessel, emptyWorld, type VesselState, type WorldState } from '../sim/world/state';
 import { isRailsWarp, warpFactor } from '../sim/world/warp';
 import { BuilderPanel } from '../ui/builderPanel';
 import type { DevMenu } from '../ui/devMenu';
@@ -461,19 +462,21 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   /** Puts a design on the pad and starts the flight, offering to recover a vessel already standing there. */
   const launch = (design: Blueprint, from: Mode): void => {
-    const refusal = launchRefusal(scene.state, design, sim);
+    const world = scene.state;
+    const onPad = vesselOnPad(world, homeId, sim);
+    // Recovering what stands on the pad pays for it in a career, which may make the launch affordable.
+    const cleared = onPad ? applyCommand(world, { type: 'removeVessel', vesselId: onPad.id }, sim).world : world;
+    const refusal = launchRefusal(cleared, design, sim);
     if (refusal) {
       overlay.show('Cannot launch', [refusalText(refusal)], [{ label: 'Back', onClick: closeOverlay, primary: true }]);
       return;
     }
-    const go = (world: WorldState): void => {
+    const go = (start: WorldState): void => {
+      // Reverting to the builder returns to the world as it was, money and all.
       beforeLaunch = from === 'builder' ? world : null;
-      // In a career the launch is paid for now; reverting to the builder gives the money back.
-      scene.load(launchDesign(world, design, homeId, sim));
+      scene.load(launchDesign(start, design, homeId, sim));
       setMode('flight');
     };
-    const world = scene.state;
-    const onPad = vesselOnPad(world, homeId, sim);
     if (!onPad) {
       go(world);
       return;
@@ -482,7 +485,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       'The launch pad is in use',
       [`${onPad.name} is standing on the pad. Recover it to make room for ${design.name}?`],
       [
-        { label: `Recover ${onPad.name} and launch`, onClick: () => go(withoutVessel(world, onPad.id)), primary: true },
+        { label: `Recover ${onPad.name} and launch`, onClick: () => go(cleared), primary: true },
         { label: 'Cancel', onClick: closeOverlay },
       ],
     );
@@ -538,6 +541,14 @@ export async function startGame(root: HTMLElement): Promise<void> {
   });
   const builder = new BuilderScene(sim, openingDesign, builderView, builderPanel, pixi.canvas, saveWorkbenchSoon);
 
+  /** Why the open design cannot be launched in this career, beyond research: its mass and its cost. */
+  const launchIssues = (funds: number, limitKg: number): string[] => {
+    const cost = designCost(builder.design, sim.catalog);
+    const issues: string[] = [];
+    if (cost.massKg > limitKg) issues.push(`Too heavy for the launchpad: ${formatMass(cost.massKg)}, and it takes ${formatMass(limitKg)}. Upgrade it in Mission control.`);
+    if (cost.totalFunds > funds) issues.push(`Costs ${formatFunds(Math.ceil(cost.totalFunds))}, and you can spend ${formatFunds(Math.floor(funds))}.`);
+    return issues;
+  };
   /** The design's cost and mass against the funds and the launchpad, for the builder in a career. */
   const builderCareerText = (funds: number, limitKg: number): string => {
     const cost = designCost(builder.design, sim.catalog);
@@ -915,6 +926,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (mode === 'builder') {
         const career = scene.state.career;
         builder.setRules(allowed(career, sim.catalog));
+        builder.setLaunchIssues(career ? launchIssues(launchFunds(career, sim), launchMassLimitKg(career, sim)) : []);
         builder.frame(width, height);
         const line = career ? builderCareerText(launchFunds(career, sim), launchMassLimitKg(career, sim)) : '';
         if (builderPanel.careerLine.textContent !== line) builderPanel.careerLine.textContent = line;

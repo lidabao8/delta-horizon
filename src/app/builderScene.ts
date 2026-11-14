@@ -49,6 +49,8 @@ export class BuilderScene {
   private readonly gravityMS2: number;
   /** What the game's research allows (everything in Sandbox). */
   private rules: Allowed;
+  /** Career only: why the design cannot be launched beyond research (too heavy, too dear). */
+  private launchIssues: readonly string[] = [];
 
   constructor(
     private readonly sim: SimContext,
@@ -81,7 +83,16 @@ export class BuilderScene {
 
   /** Why the design cannot be launched: problems with the stack, and anything not researched yet. */
   get issues(): string[] {
-    return [...designIssues(this.design, this.sim.catalog), ...lockedIssues(this.design, this.rules, this.sim.catalog)];
+    return [
+      ...designIssues(this.design, this.sim.catalog),
+      ...lockedIssues(this.design, this.rules, this.sim.catalog),
+      ...this.launchIssues,
+    ];
+  }
+
+  /** Sets the career's reasons the design cannot be launched (its mass and cost), recomputed every frame. */
+  setLaunchIssues(issues: readonly string[]): void {
+    this.launchIssues = issues;
   }
 
   /** Sets what research allows. Locked parts cannot be added; sizes and thrust limits stay within reach. */
