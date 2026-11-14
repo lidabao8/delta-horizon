@@ -170,6 +170,23 @@ describe('the guided first launch', () => {
     expect(currentStep(advanceTutorial(midFlight, placeContext('spaceCentre')))?.id).toBe('welcome');
   });
 
+  it('stays on its last step wherever the player goes after landing', () => {
+    const finished: TutorialState = { index: stepIndex('finished'), lost: false };
+    expect(currentStep(advanceTutorial(finished, placeContext('spaceCentre')))?.id).toBe('finished');
+    expect(currentStep(advanceTutorial(finished, placeContext('builder')))?.id).toBe('finished');
+  });
+
+  it('carries on from the pad if the player launches before the builder steps are done', () => {
+    const pad = spawnOnPad(emptyWorld(), starterRocket(), 'cradle', sim).world;
+    for (const id of ['welcome', 'engineer', 'engineerRead']) {
+      expect(currentStep(advanceTutorial({ index: stepIndex(id), lost: false }, flightContext(pad, [])))?.id).toBe('throttle');
+    }
+  });
+
+  it('starts again from the space centre if the player goes there after losing the rocket', () => {
+    expect(currentStep(advanceTutorial({ index: stepIndex('descent'), lost: true }, placeContext('spaceCentre')))?.id).toBe('welcome');
+  });
+
   it('has a step for each part of the flight the plan asks for, each with words and somewhere to be', () => {
     const ids = TUTORIAL_STEPS.map((step) => step.id);
     for (const id of ['launch', 'ignite', 'stage1', 'parachute', 'descent', 'finished']) expect(ids).toContain(id);

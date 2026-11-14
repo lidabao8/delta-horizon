@@ -248,7 +248,9 @@ function advanceFlying(
         angleRad: pose.angleRad,
         angularRateRadS: pose.angularRateRadS,
         sasHoldAngleRad: pose.angleRad,
-        sasMode,
+        // Standing on the ground, SAS holds the vessel upright rather than following a velocity it no
+        // longer has, so a later lift-off does not tip it over (as after a parachute landing).
+        sasMode: sasMode === 'off' ? 'off' : 'hold',
         velocityReference: startReference,
         propellant,
         parachute,

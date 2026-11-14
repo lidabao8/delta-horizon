@@ -216,11 +216,18 @@ export function advanceTutorial(state: TutorialState, context: TutorialContext):
     // Reverting puts a fresh rocket on the pad.
     if (context.mode === 'flight' && context.readouts && !launched) return { index: stepIndex('throttle'), lost: false };
     if (context.mode === 'builder') return { index: stepIndex('launch'), lost: false };
+    if (context.mode === 'spaceCentre') return { index: stepIndex('welcome'), lost: false };
     return state;
   }
 
   const step = TUTORIAL_STEPS[state.index];
   if (!step) return state;
+  // The last step stays put wherever the player goes after landing; Finish ends it.
+  if (step.id === 'finished') return state;
+  // Launched before the builder steps were done (Launch early, or the launchpad): carry on from the pad.
+  if (step.place !== 'flight' && context.mode === 'flight' && context.readouts && !launched) {
+    return { index: stepIndex('throttle'), lost: false };
+  }
   // Back in the builder or the space centre while a flight step is showing: carry on from there.
   if (step.place === 'flight' && context.mode === 'builder') return { index: stepIndex('launch'), lost: false };
   if (step.place !== 'spaceCentre' && context.mode === 'spaceCentre') return { index: stepIndex('welcome'), lost: false };

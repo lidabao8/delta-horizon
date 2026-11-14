@@ -137,12 +137,14 @@ function warpAndLandOnLumen(start: WorldState): { world: WorldState; events: Sim
   note('at 150 km');
 
   tick([{ type: 'setSasMode', mode: 'retrograde' }, { type: 'setVelocityReference', reference: 'surface' }]);
-  const lumenGravity = 1.6;
+  const lumenBody = sim.bodies.bodies['lumen']!;
+  const lumenGravity = lumenBody.mu / lumenBody.radiusM ** 2;
   for (let i = 0; i < 60 * 1500 && activeVessel(world) && !read().landed; i += 1) {
     const r = read();
     // The engine at the bottom, at its thrust limit (the lander's is set low for Lumen).
     const bottom = stackOrder(activeVessel(world)!.blueprint).at(-1)!;
-    const fullThrustAccel = (400_000 * (bottom.params?.thrustLimit ?? 1)) / r.massKg;
+    const thrustVacN = sim.catalog.parts[bottom.partId]!.engine!.thrustVacN;
+    const fullThrustAccel = (thrustVacN * (bottom.params?.thrustLimit ?? 1)) / r.massKg;
     const heightM = Math.max(r.altitudeM - 3, 0.1);
     // The speed it could still stop from at half thrust, plus a slow final approach.
     const allowedMS = Math.sqrt(2 * (0.5 * fullThrustAccel - lumenGravity) * heightM) + 1.5;

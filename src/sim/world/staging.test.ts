@@ -406,6 +406,8 @@ describe('a suborbital hop', () => {
     expect(landed.type === 'landed' && landed.descentSpeedMS).toBeGreaterThan(2);
     const vessel = activeVessel(landing.world)!;
     expect(vessel.motion.kind).toBe('landed');
+    // The parachute had SAS following retrograde; standing on the ground it holds upright instead.
+    expect(vessel.sasMode).toBe('hold');
     expect(vessel.propellant['tank']).toBeGreaterThan(100);
     expect(findVessel(landing.world, 'vessel-1')).toBeDefined();
   }, 30_000);

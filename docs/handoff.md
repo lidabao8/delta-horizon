@@ -12,7 +12,8 @@ Ticked with a caveat:
 - **Step 15:** a rebound key in flight after a reload is unit-tested only. UI scale was looked at in the browser at 75% and 200% (the scale in use is capped to fit the window).
 - **Step 16:** every sound was checked by measuring the signal in the dev browser (`__dh.audio`), not by ear.
 - **Step 17:** the tutorial was played in the browser with real clicks and key presses, with waiting time fast-forwarded by script; `src/app/tutorial.test.ts` also plays it against the real sim.
-- **Step 18:** the whole mission is flown end to end by `src/sim/world/mission.test.ts`. Nobody has flown it by hand yet.
+- **Step 18 is left unticked** until the user has flown the whole mission by hand and checked the frame rate on the reference machine (the `crowd` dev scenario has 12 vessels). Everything else in it is done: `src/sim/world/mission.test.ts` flies the whole mission end to end.
+- **Watch for in the hand-flight:** hovering the lander on Lumen. Its engine at 10% gives 40 kN, so hovering takes about 10–17% throttle, and throttle moves 50% per second: a fifth of a second of Shift. If that proves twitchy, a lower thrust limit on the lander is the likely fix.
 
 ## How the game is put together
 

@@ -56,8 +56,11 @@ export class MusicPlayer {
   private fadeOutAll(fadeS: number): void {
     const now = this.ctx.currentTime;
     for (const item of this.scheduled) {
-      item.gain.gain.cancelScheduledValues(now);
-      item.gain.gain.setTargetAtTime(0, now, fadeS / 4);
+      // Hold whatever level the note has reached (mid-swell, or silent if not yet started), then fade from there.
+      const param = item.gain.gain;
+      if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(now);
+      else param.cancelScheduledValues(now);
+      param.setTargetAtTime(0, now, fadeS / 4);
       for (const source of item.sources) {
         try {
           source.stop(now + fadeS);
@@ -72,6 +75,8 @@ export class MusicPlayer {
   private schedule(note: MusicNote, at: number): void {
     const ctx = this.ctx;
     const gain = ctx.createGain();
+    // Silent until its start, so cancelling it early (a pause, a new mood) can never let it sound loud.
+    gain.gain.value = 0;
     const end = at + note.durationS;
     gain.gain.setValueAtTime(0, at);
     const sources: OscillatorNode[] = [];

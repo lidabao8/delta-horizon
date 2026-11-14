@@ -33,7 +33,7 @@ This file is the full specification and build order for Milestone 1. It is writt
 - [x] 15. Settings, key rebinding and accessibility (usability at 75% and 200% scale not yet looked at)
 - [x] 16. Audio (every sound and the sliders checked by measuring the signal in the browser; not yet heard by a person)
 - [x] 17. Tutorial and hints (played in the browser from the main menu to a parachute landing with real clicks and keys, waiting time fast-forwarded by script; not yet played by a person)
-- [x] 18. Balance and full playthrough (the whole mission is flown end to end by a scripted test and the tutorial hop in the browser; the hand-flown mission is still to do, by the user)
+- [ ] 18. Balance and full playthrough: built, awaiting the user's checks. Balance is settled and the whole mission is flown end to end by a scripted test. Still to do, by the user: fly the mission by hand, and check 60 fps on the reference machine.
 
 ## Scope
 
@@ -525,7 +525,7 @@ How the questions collected while building were settled (2026-11-13):
 - **Lumen's start position:** no change needed. Seen from low orbit, the transfer window comes round once per orbit (about 32 minutes).
 - **Map clutter:** a map label that would cover one already drawn steps down a line.
 - **Performance:** with 12 vessels (4 in physics), a frame costs 2–6 ms of main-thread time in the flight view and the map, against 16.7 ms for 60 fps. Measured in the dev browser pane, not on the reference machine.
-- **Interface scale:** the scale in use is capped to what fits the window (the HUD is 660 px wide at 100%), so 200% is used in full only on a window about 1,320 px wide or more.
+- **Interface scale:** the scale in use is capped to what fits the window (660 px wide and 460 px high at 100%), so 200% is used in full only in a window at least 1,320 × 920 px; the slider still shows the chosen value.
 
 - Tune the parts, the starter rocket and the tuning constants so the mission is achievable with margin by a new player, and landing on Lumen is controllable.
 - Fly the whole mission by hand in the browser, from a new game to standing on Lumen, using only what the game teaches.

@@ -693,10 +693,14 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   /** Shows the next hint that is due, if any, and remembers it so it is never shown again. */
   const checkHints = (readouts: FlightReadouts | null): void => {
+    // One card at a time: hints wait while the tutorial is showing. Events wait with them
+    // (all but the latest few hundred), so a moment that passed meanwhile is not missed.
+    if (mode !== 'flight' || overlay.open || hintCard.open || tutorialCard.open) {
+      if (eventsForHints.length > 500) eventsForHints = eventsForHints.slice(-500);
+      return;
+    }
     const events = eventsForHints;
     eventsForHints = [];
-    // One card at a time: hints wait while the tutorial is showing.
-    if (mode !== 'flight' || overlay.open || hintCard.open || tutorialCard.open) return;
     const context: HintContext = {
       readouts,
       homeBodyId: homeId,
