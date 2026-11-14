@@ -65,6 +65,18 @@ describe('a burn with no gravity', () => {
     expect(events[1]!.timeS).toBeCloseTo(stage.burnTimeS, 6);
   });
 
+  it.each(['engine-v', 'engine-l'])('reaches the rocket-equation Δv with the %s too', (engineId) => {
+    const blueprint = blueprintFromStack('Probe', [
+      { id: 'capsule', partId: 'capsule' },
+      { id: 'tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 1 } },
+      { id: 'engine', partId: engineId },
+    ]);
+    const stage = vesselStats(assemble(blueprint, catalog), { gravityMS2: 9.81 }).stages[0]!;
+    const { world } = run(inSpace(blueprint), noGravity, Math.ceil(stage.burnTimeS / FIXED_DT_S) + 30, fullThrottleFrom);
+    const isp = catalog.parts[engineId]!.engine!.ispVacS;
+    expect(relativeError(vlen(flying(activeVessel(world)!).v), rocketEquation(isp, stage.startMassKg, stage.endMassKg))).toBeLessThan(1e-6);
+  });
+
   it('gives the same Δv at half throttle and with a thrust limit, taking longer', () => {
     const expected = vesselStats(assemble(singleStageRocket(), catalog), { gravityMS2: 9.81 }).stages[0]!;
     const steps = Math.ceil((expected.burnTimeS * 2) / FIXED_DT_S) + 30;
