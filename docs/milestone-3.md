@@ -63,7 +63,7 @@ Out (later milestones):
 
 These are settled here as recommendations. The user's answers replace them.
 
-- **A. One-sided attachment.** Recommended: allow it. Symmetry is on by default; with it off, a single part can be attached on one side. Thrust that misses the centre of mass then turns the vessel, the panel warns about it, and SAS must fight it. Without this, the centre of mass could never leave the axis and the CoM/CoT markers and warnings would never show anything. Docking (Milestone 4) will make lopsided vessels anyway, so the sim needs two-dimensional mass properties either way.
+- **A. One-sided attachment.** Recommended: allow it. Symmetry is on by default; with it off, a single part can be attached on one side. Thrust that misses the centre of mass then turns the vessel, the panel warns about it, and SAS must fight it. Without this, the centre of mass could never leave the axis and the CoM/CoT markers and warnings would never show anything. Docking (Milestone 4) will make lopsided vessels anyway, so the sim needs two-dimensional mass properties either way. If the answer is no, these drop: thrust torque (step 3), the off-centre warning (step 6) and the symmetry toggle (step 7); the markers stay but always sit on the axis.
 - **B. Struts deferred** to Milestone 5 (see Out).
 - **C. A nose cone** (proposed addition, not in the user's list). Side boosters end in a blunt tank top, which makes noticeable drag; a nose cone gives them a pointed end. It is one small part with no new code. Drop it if not wanted.
 - **D. Legs are always out.** No deploy key and no extra state. Recommended for simplicity; deployable legs can come later.
@@ -74,6 +74,7 @@ These are settled here as recommendations. The user's answers replace them.
 
 - **Main parts** (capsule, tanks, engines, stack decoupler, parachute, nose cone) keep their `top` and `bottom` nodes. Tanks and the capsule also have **side nodes**, `left` and `right`, which accept only **side parts**: the radial decoupler and the landing leg.
 - A side part is placed at a height along its parent's side, `alongM`: the distance from the parent's top face down to the side part's centre. It snaps to 0.1 m and must lie within the parent's height.
+- **A side node takes several parts** (a leg and a radial decoupler on the same side of a tank, say). The schema's "one child per node" check (`usedNodes` in `blueprintSchema.ts`) applies to `top` and `bottom` only; side parts are kept apart by the overlap rule instead.
 - A **side column** hangs from a radial decoupler's outer face: the first main part attaches by its side to the decoupler and is centred on it vertically; further main parts stack on its top and bottom nodes as in a normal stack.
 - The **core column** is the column that holds the root part. Today every vessel is one core column.
 - **No overlaps.** The rectangles of two parts may touch but not overlap. The builder refuses such a placement, and `designIssues` reports it.
@@ -110,6 +111,8 @@ These are settled here as recommendations. The user's answers replace them.
 - The player can move a part to another stage or into a new stage in the builder. Empty stages disappear.
 - **Vessel state:** `engineIgnited` is replaced by `nextStage`, the number of the next stage to fire. The engines that are lit are those with a stage below `nextStage`, still attached, and with nothing on their bottom node. The parachute arms when its stage fires (unchanged behaviour).
 - One press fires every part in stage `nextStage`, then increments it. A press with nothing left does nothing (as today).
+- **Debris never burns.** A dropped piece keeps its parts' stage numbers but none of its engines is lit, even with propellant left (today the dropped half gets `engineIgnited: false`).
+- Several engines lighting on one press give one message and one sound, not one per engine.
 
 ### Separation
 
@@ -171,7 +174,7 @@ These are settled here as recommendations. The user's answers replace them.
 
 - **Parts:** two new capability blocks in `partSchema.ts`: `radialDecoupler` (`ejectImpulseNs`) and `leg` (`reachBelowM`). A `sideMount: true` flag marks parts that attach only to side nodes.
 - **Blueprint format 2:** `attachedTo.node` gains `left` and `right`, with `alongM` for side links. Instances gain optional `mirror` (partner id), `stage` (integer) and, for radial decouplers, `params.crossfeed` (boolean). Format 1 blueprints migrate by adding automatic stage numbers; nothing else changes.
-- **Save format 6:** vessel `engineIgnited` becomes `nextStage`, and saved blueprints become format 2. Migration from 5: run automatic staging on each vessel's current blueprint, then set `nextStage` from `engineIgnited` and the parachute state (armed or deployed means the parachute's stage has fired). The two revert points migrate the same way. Keep `save-v5.json` as a fixture.
+- **Save format 6:** vessel `engineIgnited` becomes `nextStage`, and saved blueprints become format 2. Migration from 5: run automatic staging on each vessel's current blueprint, then set `nextStage` from `engineIgnited` and the parachute state (any status but `stowed` means the parachute's stage has fired). The two revert points migrate the same way. Keep `save-v5.json` as a fixture.
 - **Design files:** version 2 wraps a format 2 blueprint. Keep a version 1 design file as a fixture, and migrate the library's stored designs on load.
 - **`data/starter-rocket.json`:** rewritten as format 2. It must give the same assembly, stages and flight as before (step 0's golden tests).
 
@@ -184,7 +187,9 @@ Record today's behaviour before anything changes, so later steps can prove they 
 - A test that flies the starter rocket from the pad with a fixed scripted input (lift-off, a turn, two stagings, parachute) for a few thousand steps and compares the full vessel state at checkpoints with a stored fixture, bit-for-bit.
 - The same for one career design from `progression.test.ts` and for a tilted touchdown on Lumen.
 - Golden values for `vesselStats`, `massProps`, `dragProfile` and `stageList` of every design used in tests.
-- The fixtures live in `src/sim/testing/golden/` and are generated once by a script that is not run by `npm test`.
+- A golden case that stages early, dropping a stage with propellant left, so a later step cannot make debris relight.
+- **Fixtures that cannot be made after step 1:** a `save-v5.json` recorded mid-flight (engine lit, parachute armed, both revert points present) together with the world state it reaches after a fixed number of further steps on today's code, and a version 1 design file. Step 1's migration tests compare against these.
+- The fixtures live in `src/sim/testing/golden/` (the save and design fixtures in `src/sim/save/fixtures/`) and are generated once by a script that is not run by `npm test`.
 
 **Tests:** the golden tests themselves, passing on the current code.
 **Touches:** tests only.
@@ -197,10 +202,12 @@ Record today's behaviour before anything changes, so later steps can prove they 
 - `designIssues` gains the overlap check, side nodes accepting only side parts, `alongM` within the parent, twins matching.
 - Migrations for saves (5 → 6, including revert points), design files (1 → 2) and the starter rocket. Fixtures of the old versions.
 - The radial decoupler, landing leg (and nose cone) in `data/parts.json`, Sandbox only for now (career locks come in step 9).
-- `stackOrder` and friends keep working on stack-only blueprints; nothing in flight changes yet.
+- **Stack-only staging moves onto stored stages in this step.** Replacing `engineIgnited` with `nextStage` means the stage command and everything that reads it (`commands.ts`, `advanceVessel.ts`, `separation.ts`, `spawn.ts`, `readouts.ts`) switch now, with debris never burning. The golden tests prove a stack-only flight is unchanged. Step 4 then adds only stages with several parts and side separation.
+- `stackOrder` and friends keep working on stack-only blueprints.
+- The new parts are in no tech node yet, so a career treats them as locked (`tech.ts` allows only listed parts); they appear in Sandbox only until step 9.
 
-**Tests:** `autoStage` reproduces `stageList` for every stack-only design in tests and fixtures; a migrated v5 save loads and continues bit-for-bit like the v5 original; a v1 design migrates; overlap, wrong-node and bad-`alongM` blueprints are rejected with readable messages; golden tests still pass.
-**Touches:** **Save format.** Consult the advisor on the schema and migration before writing them.
+**Tests:** `autoStage` reproduces `stageList` for every stack-only design in tests and fixtures; a migrated v5 save loads and continues bit-for-bit like the v5 original; a v1 design migrates; a stack-only flight staged through `nextStage` matches the golden fixtures, including the early-dropped stage that must not relight; overlap, wrong-node and bad-`alongM` blueprints are rejected with readable messages; golden tests still pass.
+**Touches:** **Save format**, and the stage command in the vessel state. Consult the advisor on the schema, the migration and the switch to `nextStage` before writing them.
 **Done when:** old saves and designs load, the starter rocket is format 2, and the golden tests pass.
 
 ### 2. Assembly in two dimensions
@@ -228,7 +235,7 @@ Record today's behaviour before anything changes, so later steps can prove they 
 
 ### 4. Stored staging and separation of side stacks
 
-- The stage command fires stage `nextStage`; engines light by the rules above.
+- Stages with several parts: one press lights several engines, or drops several decouplers; engines light by the rules above. (The switch to `nextStage` itself happened in step 1.)
 - `splitAtDecoupler` becomes a split by subtree; one press can make several debris vessels, each with its own impulse.
 - Debris boosters go on rails or are removed by the existing debris rules.
 - The HUD gains a "Next stage" line saying what the next press does (for example "Drop 2 boosters").
@@ -261,7 +268,7 @@ Record today's behaviour before anything changes, so later steps can prove they 
 ### 7. Builder
 
 - Builder operations become tree operations: add to a side node at a height (with the twin when symmetry is on), add above or below within any column (list semantics within a column, as today), move, remove (a side part takes its column and its twin), resize and thrust limit (applied to twins), crossfeed switch, move a part between stages.
-- A symmetry toggle (key binding `toggleSymmetry`, default `X` in the builder; rebindable) shown in the builder panel.
+- A symmetry toggle (a new `toggleSymmetry` action, rebindable) shown in the builder panel. Bindings are one table for every scene and the settings flag clashes, so its default must be a key no other action uses (not `X`, which is Cut throttle; `KeyR` is free).
 - Placement refused, with a reason, where parts would overlap or a side part has no side node.
 - Drawing: side nodes highlighted while dragging a side part; centre of mass (full and empty) and centre of thrust markers; the off-centre warning; the staging list with drag-and-drop between stages; the fuel flow view for the selected stage; the body selector for TWR.
 - Undo and redo cover every operation.
@@ -288,7 +295,7 @@ Record today's behaviour before anything changes, so later steps can prove they 
 - A hint the first time a design has off-centre thrust.
 - Balance checks in `progression.test.ts`, with the new parts allowed where the tech tree allows them:
   - the existing career flights are unchanged;
-  - the 9 t launchpad's best rocket with boosters still cannot reach a Lumen flyby (today a Lumen rocket needs the 30 t launchpad);
+  - the 9 t launchpad and a Lumen flyby. Today's test only refuses one particular Lumen rocket on that launchpad by mass; it does not show that no 9 t rocket can reach Lumen. So compute, by Δv budget with the same 15% margin as the Lumen-return check, the best 9 t stack rocket and the best 9 t boosted rocket against the Δv a Lumen flyby needs. If boosters newly make a flyby possible on the 9 t launchpad, that is a balance change: report it;
   - the 2.7 t and 4.5 t checks still hold (the new nodes need a first orbit, so they cannot help there).
 - If any check fails, stop and report it to the user with a recommendation: that would be a balance change.
 
