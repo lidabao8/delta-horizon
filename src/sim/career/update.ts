@@ -85,7 +85,8 @@ export function updateCareer(world: WorldState, sim: SimContext): { world: World
 export function payRecovery(world: WorldState, vessel: VesselState, sim: SimContext): { world: WorldState; events: SimEvent[] } {
   const career = world.career;
   if (!career) return { world, events: [] };
-  const funds = recoveryFunds(vessel.blueprint, vessel.propellant, sim.catalog) + sponsorshipFunds(vessel.records, sim.catalog);
+  // Only the share the career paid for itself comes back; sponsorship is earned by flying.
+  const funds = recoveryFunds(vessel.blueprint, vessel.propellant, sim.catalog) * vessel.fundedShare + sponsorshipFunds(vessel.records, sim.catalog);
   let science = 0;
   const returned = [...career.returned];
   for (const situation of vessel.records) {

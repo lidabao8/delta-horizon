@@ -93,6 +93,7 @@ export function separateStage(
     parachute: STOWED,
     node: null,
     records: [],
+    fundedShare: vessel.fundedShare,
   };
 
   const events: SimEvent[] = [

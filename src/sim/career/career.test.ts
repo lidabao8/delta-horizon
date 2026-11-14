@@ -10,7 +10,8 @@ import { activeVessel, emptyWorld, type WorldState } from '../world/state';
 import { tickWorld } from '../world/warp';
 import { applyCommand } from '../world/commands';
 import { designCost, recoveryFunds, sponsorshipFunds } from './costs';
-import { launchRefusal, payForLaunch } from './launch';
+import { launchDesign, launchRefusal, payForLaunch } from './launch';
+import { assemble, fullPropellant } from '../vessel/assemble';
 import { scienceShares, situationValue } from './science';
 import { newCareer, type CareerState } from './state';
 import { allowed, lockedIssues, researchBlocker } from './tech';
@@ -215,6 +216,19 @@ describe('a career hop', () => {
     expect(paid?.type === 'recoveryPaid' && paid.science).toBe(0);
     expect(paid?.type === 'recoveryPaid' && paid.funds).toBeGreaterThan(sponsorshipFunds(['cradle:highAir'], catalog));
   }, 60_000);
+
+  it('cannot turn the funds floor into funds by launching and recovering at once', () => {
+    // Nothing left: the floor pays for the launch, so recovery refunds nothing of it.
+    let world = launchDesign(careerWorld({ funds: 0 }), sounder(), 'cradle', sim);
+    expect(activeVessel(world)!.fundedShare).toBe(0);
+    world = applyCommand(world, { type: 'removeVessel', vesselId: activeVessel(world)!.id }, sim).world;
+    expect(world.career!.funds).toBeLessThanOrEqual(catalog.career.fundsFloor.base - designCost(sounder(), catalog).totalFunds + 1e-6);
+    // With enough of its own, the career gets most of it back.
+    let paid = launchDesign(careerWorld({ funds: 20_000 }), sounder(), 'cradle', sim);
+    expect(activeVessel(paid)!.fundedShare).toBe(1);
+    paid = applyCommand(paid, { type: 'removeVessel', vesselId: activeVessel(paid)!.id }, sim).world;
+    expect(paid.career!.funds).toBeCloseTo(20_000 - designCost(sounder(), catalog).totalFunds + recoveryFunds(sounder(), fullPropellant(assemble(sounder(), catalog)), catalog), 6);
+  });
 
   it('refunds a recovered vessel by its parts and the propellant left', () => {
     const blueprint = sounder();

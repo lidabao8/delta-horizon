@@ -34,7 +34,7 @@ Out (later): Reputation, repeatable or generated contracts, crew, facilities oth
 - **Launching** deducts the design's full cost. A launch the player cannot afford is refused, with the reason.
 - **Launchpad:** the launch mass is limited by the launchpad level, and this is the main gate on progress (2.7 t, 4.5 t, 9 t, 30 t, 100 t). Upgrades cost funds. Research limits tank diameter, not length: stacking tanks would get round a length limit anyway.
 - **Recovery** of a vessel landed on Cradle refunds a fraction of its parts' cost and of the propellant still in it, plus a **sponsorship** by the best place the capsule reached. Sponsorship is the one income paid again and again.
-- **Funds floor:** a launch is topped up to a floor that rises with milestones (₣9,000, then ₣12,000 after space, ₣30,000 after orbit, ₣45,000 after a Lumen flyby). It never lifts funds above the floor and does not pay for upgrades, so it cannot be farmed, and a career can never be stuck with nothing to fly. After the first orbit it is the Lumen programme's budget: it covers a Lumen rocket.
+- **Funds floor:** a launch is topped up to a floor that rises with milestones (₣9,000, then ₣12,000 after space, ₣30,000 after orbit, ₣45,000 after a Lumen flyby). It never lifts funds above the floor and does not pay for upgrades; recovery refunds only the share of a launch the career paid itself (`fundedShare`), so it cannot be farmed by launching and recovering, and a career can never be stuck with nothing to fly. After the first orbit it is the Lumen programme's budget: it covers a Lumen rocket.
 
 ### Science
 

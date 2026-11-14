@@ -117,7 +117,7 @@ describe('old save versions', () => {
 
   /** What versions before 4 lacked: no career (a Sandbox game) and no science records on vessels. */
   const withCareerDefaults = (world: any): any =>
-    world && { ...world, career: null, vessels: world.vessels.map((vessel: any) => ({ ...vessel, records: [] })) };
+    world && { ...world, career: null, vessels: world.vessels.map((vessel: any) => ({ ...vessel, records: [], fundedShare: 1 })) };
 
   it.each([2, 3])('the version %i fixture migrates to the current format as a Sandbox game', (version) => {
     const raw = JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/save-v${version}.json`, import.meta.url)), 'utf8'));
@@ -132,6 +132,15 @@ describe('old save versions', () => {
     let world = loaded.world;
     for (let tick = 0; tick < 300; tick += 1) world = tickWorld(world, [], sim).world;
     expect(world.vessels.length).toBeGreaterThan(0);
+  });
+
+  it('the version 4 fixture (a career hop) migrates, with every vessel fully paid for', () => {
+    const raw = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/save-v4.json', import.meta.url)), 'utf8'));
+    expect(raw.formatVersion).toBe(4);
+    const loaded = load(raw);
+    expect(loaded.world.career).toEqual(raw.world.career);
+    expect(loaded.world.vessels.map((vessel) => vessel.fundedShare)).toEqual(raw.world.vessels.map(() => 1));
+    expect(loaded.world.vessels.map((vessel) => vessel.records)).toEqual(raw.world.vessels.map((vessel: any) => vessel.records));
   });
 
   it('keeps a career, and the science vessels carry, through saving and loading, and carries on bit for bit', () => {

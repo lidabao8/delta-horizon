@@ -4,11 +4,10 @@ import { Pilot } from '../testing/flights';
 import { testSim } from '../testing/sim';
 import { blueprintFromStack } from '../vessel/blueprint';
 import type { SimEvent } from '../world/events';
-import { spawnOnPad } from '../world/spawn';
 import { emptyWorld, type WorldState } from '../world/state';
 import { tickWorld } from '../world/warp';
 import { designCost } from './costs';
-import { launchMassLimitKg, launchRefusal, payForLaunch } from './launch';
+import { launchDesign, launchMassLimitKg, launchRefusal } from './launch';
 import { newCareer } from './state';
 
 /**
@@ -63,7 +62,7 @@ function launch(world: WorldState, design: Blueprint, log: string[]): Pilot {
   const refusal = launchRefusal(world, design, sim);
   const mass = designCost(design, catalog).massKg;
   expect(refusal, `${log.join('\n')}\n${design.name} (${(mass / 1000).toFixed(2)} t): ${JSON.stringify(refusal)}`).toBeNull();
-  return new Pilot(spawnOnPad(payForLaunch(world, design, sim), design, 'cradle', sim).world, sim);
+  return new Pilot(launchDesign(world, design, 'cradle', sim), sim);
 }
 
 /** Falls back to Cradle with the parachute armed and SAS keeping the tail into the airflow, then recovers it. */

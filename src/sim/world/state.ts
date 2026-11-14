@@ -53,6 +53,12 @@ export interface VesselState {
   readonly node: ManeuverNode | null;
   /** Science situations this vessel has recorded and carries (`body:band`). Paid in full when it is recovered. */
   readonly records: readonly string[];
+  /**
+   * The share (0–1) of its launch cost paid from the career's own funds rather
+   * than topped up from the funds floor. Recovery refunds only this share, so
+   * the floor cannot be turned into funds by launching and recovering.
+   */
+  readonly fundedShare: number;
 }
 
 /** The whole simulated world. Plain, serializable data and nothing else. */

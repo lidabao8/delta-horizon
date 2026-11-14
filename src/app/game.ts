@@ -10,7 +10,7 @@ import type { SimEvent } from '../sim/world/events';
 import type { MusicMood } from '../audio/music';
 import { BuilderView } from '../render/builderView/builderView';
 import { designCost } from '../sim/career/costs';
-import { fundsFloor, launchFunds, launchMassLimitKg, launchRefusal, payForLaunch, type LaunchRefusal } from '../sim/career/launch';
+import { fundsFloor, launchDesign, launchFunds, launchMassLimitKg, launchRefusal, type LaunchRefusal } from '../sim/career/launch';
 import { newCareer } from '../sim/career/state';
 import { allowed } from '../sim/career/tech';
 import { careerSummary, showMissionControl, showResearch } from '../ui/careerScreens';
@@ -27,7 +27,6 @@ import { parseDesign } from '../sim/vessel/blueprint';
 import { createSimContext } from '../sim/world/context';
 import { canRecover, leaveBlocker, vesselOnPad } from '../sim/world/fleet';
 import { flightReadouts, type FlightReadouts } from '../sim/world/readouts';
-import { spawnOnPad } from '../sim/world/spawn';
 import { activeVessel, emptyWorld, withoutVessel, type VesselState, type WorldState } from '../sim/world/state';
 import { isRailsWarp, warpFactor } from '../sim/world/warp';
 import { BuilderPanel } from '../ui/builderPanel';
@@ -470,7 +469,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const go = (world: WorldState): void => {
       beforeLaunch = from === 'builder' ? world : null;
       // In a career the launch is paid for now; reverting to the builder gives the money back.
-      scene.load(spawnOnPad(payForLaunch(world, design, sim), design, homeId, sim).world);
+      scene.load(launchDesign(world, design, homeId, sim));
       setMode('flight');
     };
     const world = scene.state;

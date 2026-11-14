@@ -50,6 +50,7 @@ export const VesselSchema = z.strictObject({
   parachute: ParachuteSchema,
   node: NodeSchema.nullable(),
   records: z.array(z.string()),
+  fundedShare: finite.min(0).max(1),
 });
 
 const CareerSchema = z.strictObject({

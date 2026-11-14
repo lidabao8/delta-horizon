@@ -13,7 +13,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 4;
+export const SAVE_FORMAT_VERSION = 5;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -74,6 +74,14 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw) => Raw>> = {
       career: world['career'] ?? null,
       vessels: Array.isArray(world['vessels'])
         ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? { ...vessel, records: vessel['records'] ?? [] } : vessel))
+        : world['vessels'],
+    })),
+  // Version 5 records how much of each vessel's launch was paid from the career's own funds; before it, all of it was.
+  4: (file) =>
+    eachWorld(file, (world) => ({
+      ...world,
+      vessels: Array.isArray(world['vessels'])
+        ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? { ...vessel, fundedShare: vessel['fundedShare'] ?? 1 } : vessel))
         : world['vessels'],
     })),
 };

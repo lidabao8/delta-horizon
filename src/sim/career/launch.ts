@@ -1,6 +1,7 @@
 import type { Blueprint } from '../data/blueprintSchema';
 import type { SimContext } from '../world/context';
 import type { WorldState } from '../world/state';
+import { spawnOnPad } from '../world/spawn';
 import { designCost } from './costs';
 import { allowed, lockedIssues, researchBlocker } from './tech';
 import type { CareerState } from './state';
@@ -47,6 +48,24 @@ export function payForLaunch(world: WorldState, blueprint: Blueprint, sim: SimCo
   if (!world.career) return world;
   const cost = designCost(blueprint, sim.catalog).totalFunds;
   return { ...world, career: { ...world.career, funds: Math.max(0, launchFunds(world.career, sim) - cost) } };
+}
+
+/**
+ * Launches a design from the pad of `bodyId`: pays for it (topping up to the
+ * funds floor if needed) and records how much of the cost the career paid
+ * itself. In Sandbox it simply spawns. Call only when `launchRefusal` gave null.
+ */
+export function launchDesign(world: WorldState, blueprint: Blueprint, bodyId: string, sim: SimContext): WorldState {
+  const paid = payForLaunch(world, blueprint, sim);
+  const spawned = spawnOnPad(paid, blueprint, bodyId, sim);
+  const career = world.career;
+  if (!career) return spawned.world;
+  const cost = designCost(blueprint, sim.catalog).totalFunds;
+  const fundedShare = cost > 0 ? Math.min(1, Math.max(0, career.funds / cost)) : 1;
+  return {
+    ...spawned.world,
+    vessels: spawned.world.vessels.map((vessel) => (vessel.id === spawned.vesselId ? { ...vessel, fundedShare } : vessel)),
+  };
 }
 
 /** Researches a node if it can be; the world is unchanged otherwise. */

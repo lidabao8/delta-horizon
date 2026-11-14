@@ -48,6 +48,7 @@ function addVessel(
     parachute: STOWED,
     node: null,
     records: [],
+    fundedShare: 1,
   };
   return {
     world: {
