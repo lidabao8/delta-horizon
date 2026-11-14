@@ -1,10 +1,21 @@
 import { z } from 'zod';
 import { parseData } from './errors';
 
-export const BLUEPRINT_FORMAT_VERSION = 1;
+/**
+ * Version 2 (Milestone 3) added side nodes, mirror twins, stored stage
+ * numbers and crossfeed. A version 1 blueprint is a valid version 2 one once
+ * its version number is changed: saves and design files migrate that way.
+ */
+export const BLUEPRINT_FORMAT_VERSION = 2;
 
-/** The attachment points a part offers. Milestone 1 stacks parts, so only these two exist. */
-export const AttachNodeSchema = z.enum(['top', 'bottom']);
+/**
+ * The attachment points a part offers. Main parts stack on `top` and
+ * `bottom`. Tanks and capsules also have `left` and `right` side nodes for
+ * side parts; a radial decoupler's `left` or `right` node (the side facing
+ * away from what it is mounted on) holds a side column. Left is a quarter
+ * turn counter-clockwise from the vessel's axis.
+ */
+export const AttachNodeSchema = z.enum(['top', 'bottom', 'left', 'right']);
 export type AttachNode = z.infer<typeof AttachNodeSchema>;
 
 const PartParamsSchema = z.strictObject({
@@ -13,6 +24,8 @@ const PartParamsSchema = z.strictObject({
   lengthM: z.number().positive().optional(),
   /** Engine thrust limit as a fraction, 0.01 to 1 (shown to the player as 1–100%). */
   thrustLimit: z.number().min(0.01).max(1).optional(),
+  /** Radial decouplers only: let propellant flow inward through it, from the side column to the part it is mounted on. */
+  crossfeed: z.boolean().optional(),
 });
 
 const PartInstanceSchema = z.strictObject({
@@ -29,8 +42,17 @@ const PartInstanceSchema = z.strictObject({
     .strictObject({
       instanceId: z.string().min(1),
       node: AttachNodeSchema,
+      /** On a side node of a tank or capsule: distance from the parent's top face down to this part's centre (m). */
+      alongM: z.number().nonnegative().optional(),
     })
     .nullable(),
+  /** The other part of a mirrored pair. The builder edits twins together; the sim ignores this. */
+  mirror: z.string().min(1).optional(),
+  /**
+   * The stage this part fires in (0 is the first press). Only for parts the
+   * stage key fires. Optional in designs; every flying vessel has them.
+   */
+  stage: z.number().int().nonnegative().optional(),
 });
 
 /**
@@ -72,8 +94,9 @@ export const BlueprintSchema = z
         ctx.addIssue({ code: 'custom', path, message: `attached to unknown instance "${link.instanceId}"` });
         return;
       }
+      // A side node can hold several side parts (they are kept apart by not overlapping); top and bottom hold one.
       const nodeKey = `${link.instanceId}/${link.node}`;
-      if (usedNodes.has(nodeKey)) {
+      if ((link.node === 'top' || link.node === 'bottom') && usedNodes.has(nodeKey)) {
         ctx.addIssue({
           code: 'custom',
           path,
@@ -83,6 +106,7 @@ export const BlueprintSchema = z
       usedNodes.add(nodeKey);
 
       // Follow the links up; meeting a part twice means they form a loop.
+      // (Mirror links are checked after this loop.)
       const visited = new Set<string>([part.id]);
       let current: string | undefined = link.instanceId;
       while (current !== undefined) {
@@ -94,9 +118,25 @@ export const BlueprintSchema = z
         current = parentOf.get(current);
       }
     });
+
+    // Mirror twins name each other and are the same kind of part.
+    const byId = new Map(blueprint.parts.map((part) => [part.id, part]));
+    blueprint.parts.forEach((part, index) => {
+      if (part.mirror === undefined) return;
+      const path = ['parts', index, 'mirror'];
+      const twin = byId.get(part.mirror);
+      if (!twin || twin.id === part.id) {
+        ctx.addIssue({ code: 'custom', path, message: `mirror twin "${part.mirror}" is not another part of this design` });
+      } else if (twin.mirror !== part.id) {
+        ctx.addIssue({ code: 'custom', path, message: `mirror twin "${twin.id}" does not name "${part.id}" back` });
+      } else if (twin.partId !== part.partId) {
+        ctx.addIssue({ code: 'custom', path, message: `mirror twin "${twin.id}" is a different part` });
+      }
+    });
   });
 
 export type Blueprint = z.infer<typeof BlueprintSchema>;
+export type AttachLink = NonNullable<z.infer<typeof PartInstanceSchema>['attachedTo']>;
 export type PartInstance = z.infer<typeof PartInstanceSchema>;
 export type PartParams = z.infer<typeof PartParamsSchema>;
 

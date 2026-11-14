@@ -115,9 +115,26 @@ describe('old save versions', () => {
     expect(world.vessels.length).toBe(3);
   });
 
-  /** What versions before 4 lacked: no career (a Sandbox game) and no science records on vessels. */
+  /**
+   * What versions before 4 lacked: no career (a Sandbox game) and no science
+   * records on vessels. Version 6's own changes (stage numbers, `nextStage`
+   * and legs in place of `engineIgnited`) are checked by `asBefore6` below.
+   */
   const withCareerDefaults = (world: any): any =>
-    world && { ...world, career: null, vessels: world.vessels.map((vessel: any) => ({ ...vessel, records: [], fundedShare: 1 })) };
+    world && {
+      ...world,
+      career: null,
+      vessels: world.vessels.map(({ engineIgnited: _gone, ...vessel }: any) => ({ ...vessel, records: [], fundedShare: 1 })),
+    };
+  /** A loaded world with version 6's additions taken out again: no stage numbers, `nextStage` or legs, format 1 blueprints. */
+  const asBefore6 = (world: any): any =>
+    world && {
+      ...world,
+      vessels: world.vessels.map(({ nextStage: _n, legs: _l, ...vessel }: any) => ({
+        ...vessel,
+        blueprint: { ...vessel.blueprint, formatVersion: 1, parts: vessel.blueprint.parts.map(({ stage: _s, ...part }: any) => part) },
+      })),
+    };
 
   it.each([2, 3])('the version %i fixture migrates to the current format as a Sandbox game', (version) => {
     const raw = JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/save-v${version}.json`, import.meta.url)), 'utf8'));
@@ -125,9 +142,16 @@ describe('old save versions', () => {
     expect(raw.world.career).toBeUndefined();
     const loaded = load(raw);
     // Later versions only added things, so everything else is kept as it was.
-    expect(loaded.world).toEqual(withCareerDefaults(raw.world));
-    expect(loaded.revertToLaunch).toEqual(withCareerDefaults(raw.revertToLaunch));
-    expect(loaded.revertToBuilder).toEqual(withCareerDefaults(raw.revertToBuilder));
+    expect(asBefore6(loaded.world)).toEqual(withCareerDefaults(raw.world));
+    expect(asBefore6(loaded.revertToLaunch)).toEqual(withCareerDefaults(raw.revertToLaunch));
+    expect(asBefore6(loaded.revertToBuilder)).toEqual(withCareerDefaults(raw.revertToBuilder));
+    // A vessel whose engine was lit is past that engine's stage; debris is at 0.
+    raw.world.vessels.forEach((vessel: any, index: number) => {
+      const migrated = loaded.world.vessels[index]!;
+      if (vessel.isDebris) expect(migrated.nextStage).toBe(0);
+      else if (vessel.engineIgnited) expect(migrated.nextStage).toBeGreaterThan(0);
+      expect(migrated.legs).toEqual({ deployed: true, changedAtS: null });
+    });
     expect(loaded.world.vessels.length).toBeGreaterThan(1);
     let world = loaded.world;
     for (let tick = 0; tick < 300; tick += 1) world = tickWorld(world, [], sim).world;

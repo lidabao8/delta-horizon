@@ -123,6 +123,54 @@
         "ispVacS": 315,
         "ispSlS": 270
       }
+    },
+    {
+      "id": "radial-decoupler",
+      "name": "Radial Decoupler",
+      "dryMassKg": 60,
+      "diameterM": 0.3,
+      "heightM": 0.8,
+      "crashToleranceMS": 8,
+      "costFunds": 400,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 0.8
+      },
+      "sideMount": true,
+      "radialDecoupler": {
+        "ejectImpulseNs": 1500
+      }
+    },
+    {
+      "id": "landing-leg",
+      "name": "Landing Leg",
+      "dryMassKg": 90,
+      "diameterM": 0.4,
+      "heightM": 2.0,
+      "crashToleranceMS": 14,
+      "costFunds": 700,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 0.8
+      },
+      "sideMount": true,
+      "leg": {
+        "reachBelowM": 1.2
+      }
+    },
+    {
+      "id": "nose-cone",
+      "name": "Nose Cone",
+      "dryMassKg": 40,
+      "diameterM": 1.25,
+      "heightM": 1.0,
+      "crashToleranceMS": 8,
+      "costFunds": 200,
+      "drag": {
+        "topCd": 0.15,
+        "bottomCd": 0.8
+      },
+      "shape": "cone"
     }
   ]
 }

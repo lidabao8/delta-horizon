@@ -199,7 +199,7 @@ describe('the launch pad', () => {
     expect(vessel.id).toBe('vessel-1');
     expect(vessel.name).toBe('Lumen Starter');
     expect(vessel.throttle).toBe(0);
-    expect(vessel.engineIgnited).toBe(false);
+    expect(vessel.nextStage).toBe(0);
     expect(Object.keys(vessel.propellant)).toHaveLength(3);
   });
 

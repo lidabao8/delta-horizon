@@ -8,7 +8,7 @@ Updated 2026-11-14, after planning Milestone 3. Read `CLAUDE.md` (rules and deci
 - **Milestone 2 (career and tech tree):** built, balanced by a scripted career, and waiting for the user to play a career by hand.
 - **Milestone 3 (rocket design depth):** planned in `docs/milestone-3.md` and **approved on 2026-11-14** (one-sided attachment allowed, struts deferred to Milestone 5, a nose cone, deployable legs). Nothing of it is built yet; start at step 0. It adds six hand checks (listed in that file), to be copied into the list below as each step lands.
 - **Roadmap:** `docs/roadmap.md` (approved) orders Milestones 3–6. Its `DESIGN.md` review was agreed and applied to `DESIGN.md`.
-- `npm test` (527 tests) and `npm run build` pass (checked 2026-11-14). Save format version 5.
+- `npm test` (527 tests) and `npm run build` pass (checked 2026-11-14). Save format version 6 (Milestone 3 step 1).
 
 ## What Milestone 2 added
 

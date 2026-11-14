@@ -16,7 +16,7 @@
 ## Status
 
 - [x] 0. Golden regression: record today's stack-only behaviour (`src/sim/world/golden.test.ts`; `npm run golden:update` rewrites the records, never the old-format fixtures)
-- [ ] 1. Blueprint format 2, save format 6, new part definitions (**Save format**)
+- [x] 1. Blueprint format 2, save format 6, new part definitions (**Save format**). Stage numbers are optional in designs and every spawn auto-stages (see Data and save formats); the overlap check moved to step 2.
 - [ ] 2. Assembly in two dimensions: positions, mass properties, drag (**Physics core**)
 - [ ] 3. Several engines, feed pools, crossfeed and drain order (**Physics core**)
 - [ ] 4. Stored staging and separation of side stacks (**Physics core**)
@@ -183,8 +183,8 @@ Out (later milestones):
 
 ## Data and save formats
 
-- **Parts:** two new capability blocks in `partSchema.ts`: `radialDecoupler` (`ejectImpulseNs`) and `leg` (`reachBelowM`). A `sideMount: true` flag marks parts that attach only to side nodes.
-- **Blueprint format 2:** `attachedTo.node` gains `left` and `right`, with `alongM` for side links. Instances gain optional `mirror` (partner id), `stage` (integer) and, for radial decouplers, `params.crossfeed` (boolean). Format 1 blueprints migrate by adding automatic stage numbers; nothing else changes.
+- **Parts:** two new capability blocks in `partSchema.ts`: `radialDecoupler` (`ejectImpulseNs`) and `leg` (`reachBelowM`). A `sideMount: true` flag marks parts that attach only to side nodes. `shape: "cone"` tells the renderer to draw the nose cone pointed (looks only).
+- **Blueprint format 2:** `attachedTo.node` gains `left` and `right`, with `alongM` for side links. Instances gain optional `mirror` (partner id), `stage` (integer) and, for radial decouplers, `params.crossfeed` (boolean). Format 1 blueprints migrate by changing only their version number. **Stage numbers are optional in designs** (the builder makes none yet); **every vessel gets them from `autoStage` when it spawns**, whatever the design said, and a saved vessel must have them. Until the engineer's panel reads stored stages (step 6) and the builder edits them (step 7), this keeps the sim and the readouts on the same sequence. Step 7 changes spawning to keep a design's own stage numbers.
 - **Save format 6:** vessel `engineIgnited` becomes `nextStage`, vessels gain `legs`, and saved blueprints become format 2. Migration from 5: run automatic staging on each vessel's current blueprint, then set `nextStage` from `engineIgnited` and the parachute state (any status but `stowed` means the parachute's stage has fired). Migrated vessels get `legs: { deployed: true, changedAtS: 0 }` (no saved vessel has legs yet). The two revert points migrate the same way. Keep `save-v5.json` as a fixture.
 - **Design files:** version 2 wraps a format 2 blueprint. Keep a version 1 design file as a fixture, and migrate the library's stored designs on load.
 - **`data/starter-rocket.json`:** rewritten as format 2. It must give the same assembly, stages and flight as before (step 0's golden tests).
@@ -210,7 +210,7 @@ Record today's behaviour before anything changes, so later steps can prove they 
 
 - The schema changes listed under "Data and save formats".
 - `autoStage(blueprint, catalog)` in `src/sim/vessel/`: gives stage numbers by the rules above.
-- `designIssues` gains the overlap check, side nodes accepting only side parts, `alongM` within the parent, twins matching.
+- `stackIssues` gains: side nodes accepting only side parts, `alongM` within the parent, main parts on a side only from a radial decoupler's outer face, twins matching (in the schema). The overlap check needs part positions, so it is in step 2.
 - Migrations for saves (5 → 6, including revert points), design files (1 → 2) and the starter rocket. Fixtures of the old versions.
 - The radial decoupler, landing leg and nose cone in `data/parts.json`, Sandbox only for now (career locks come in step 9).
 - **Stack-only staging moves onto stored stages in this step.** Replacing `engineIgnited` with `nextStage` means the stage command and everything that reads it (`commands.ts`, `advanceVessel.ts`, `separation.ts`, `spawn.ts`, `readouts.ts`) switch now, with debris never burning. The golden tests prove a stack-only flight is unchanged. Step 4 then adds only stages with several parts and side separation.
@@ -224,6 +224,7 @@ Record today's behaviour before anything changes, so later steps can prove they 
 ### 2. Assembly in two dimensions
 
 - `assemble.ts`: every part gets `alongM` and `acrossM` for its centre, and belongs to a column. The core column is placed exactly as today.
+- The overlap check (moved here from step 1): `designIssues` reports parts whose rectangles overlap.
 - `massProps.ts`: two-dimensional centre of mass and inertia, by the rules above.
 - `drag.ts`: per-column end-on drag.
 - `Bounds` becomes the contact shape (core rectangle plus side rectangles); readouts and rails code that use bounds switch to it.

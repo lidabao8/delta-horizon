@@ -19,6 +19,18 @@ export type Motion =
   | { readonly kind: 'rails'; readonly r0: Vec2; readonly v0: Vec2; readonly t0: number }
   | { readonly kind: 'landed'; readonly longitudeRad: number };
 
+/**
+ * The landing legs, all moved together. They swing out or in over the tuned
+ * deploy time from `changedAtS`; null means they have been where they are
+ * since the vessel was made. Vessels without legs carry it too, unused.
+ */
+export interface LegsState {
+  readonly deployed: boolean;
+  readonly changedAtS: number | null;
+}
+
+export const LEGS_OUT: LegsState = { deployed: true, changedAtS: null };
+
 /** One vessel or piece of debris. Plain data: everything here is saved. */
 export interface VesselState {
   readonly id: string;
@@ -37,8 +49,13 @@ export interface VesselState {
   readonly throttle: number;
   /** −1 to 1. Positive turns counter-clockwise. */
   readonly steer: number;
-  /** True once the lowest engine has been lit. It stays true after the engine runs dry. */
-  readonly engineIgnited: boolean;
+  /**
+   * The stage the stage key fires next (stage numbers are stored on the parts
+   * of the blueprint). The engine at the bottom burns once its stage is below
+   * this, and it stays lit after it runs dry. Always 0 on debris.
+   */
+  readonly nextStage: number;
+  readonly legs: LegsState;
   /** World time of its first lift-off, from which mission time is counted. Null until then. */
   readonly launchedAtS: number | null;
   /** A dropped stage rather than a vessel the player flies. */

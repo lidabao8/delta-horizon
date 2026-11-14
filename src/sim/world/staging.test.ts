@@ -157,10 +157,11 @@ describe('stage separation', () => {
     expect(Object.keys(kept.propellant)).toEqual(['lander-tank', 'stage-2-tank']);
 
     expect(kept.id).toBe('vessel-1');
-    expect(kept.engineIgnited).toBe(true);
+    // The first stage had fired; this press fired the second, which also lights stage 2's engine.
+    expect(kept.nextStage).toBe(2);
     expect(debris.id).toBe('vessel-2');
     expect(debris.name).toBe('Lumen Starter debris');
-    expect(debris.engineIgnited).toBe(false);
+    expect(debris.nextStage).toBe(0);
     expect(debris.throttle).toBe(0);
     expect(world.activeVesselId).toBe('vessel-1');
 
@@ -189,7 +190,7 @@ describe('stage separation', () => {
 
   it('stages through the whole starter rocket in order', () => {
     let world = coasting();
-    world = { ...world, vessels: [{ ...activeVessel(world)!, engineIgnited: false }] };
+    world = { ...world, vessels: [{ ...activeVessel(world)!, nextStage: 0 }] };
     const types: string[] = [];
     for (let press = 0; press < 5; press += 1) {
       const result = stepWorld(world, [{ type: 'stage' }], noGravity);

@@ -1,15 +1,16 @@
 import { z } from 'zod';
-import type { Blueprint } from '../data/blueprintSchema';
+import { BLUEPRINT_FORMAT_VERSION, type Blueprint } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import { DataError, parseData } from '../data/errors';
 import { parseDesign } from '../vessel/blueprint';
 
 /**
  * The design file format: a rocket design as it is stored in the library and
- * exported to a file. Version 1 wraps a blueprint. A later format bumps the
- * version and adds a step to `MIGRATIONS`.
+ * exported to a file. Version 1 wraps a format 1 blueprint; version 2 wraps a
+ * format 2 blueprint (side nodes, mirror twins, stage numbers). A later format
+ * bumps the version and adds a step to `MIGRATIONS`.
  */
-export const DESIGN_FORMAT_VERSION = 1;
+export const DESIGN_FORMAT_VERSION = 2;
 const DESIGN_KIND = 'delta-horizon-design';
 
 export interface DesignFile {
@@ -24,7 +25,20 @@ const EnvelopeSchema = z.looseObject({
 });
 
 /** Each entry upgrades a file from the version of its key to the next one. */
-const MIGRATIONS: Readonly<Record<number, (file: Record<string, unknown>) => Record<string, unknown>>> = {};
+const MIGRATIONS: Readonly<Record<number, (file: Record<string, unknown>) => Record<string, unknown>>> = {
+  // A format 1 blueprint is a valid format 2 one: only its version changes. Stage numbers stay optional in designs.
+  1: (file) => {
+    const blueprint = file['blueprint'];
+    return {
+      ...file,
+      formatVersion: 2,
+      blueprint:
+        typeof blueprint === 'object' && blueprint !== null && !Array.isArray(blueprint)
+          ? { ...blueprint, formatVersion: BLUEPRINT_FORMAT_VERSION }
+          : blueprint,
+    };
+  },
+};
 
 export const serializeDesign = (blueprint: Blueprint): DesignFile => ({
   kind: DESIGN_KIND,

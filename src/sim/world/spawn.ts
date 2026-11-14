@@ -5,17 +5,25 @@ import { STOWED } from '../flight/parachute';
 import type { StateVector } from '../orbit/kepler';
 import { assemble, fullPropellant } from '../vessel/assemble';
 import { massProps } from '../vessel/massProps';
+import { activeEngine, autoStage } from '../vessel/staging';
 import type { SimContext } from './context';
-import type { Motion, VesselState, WorldState } from './state';
+import { LEGS_OUT, type Motion, type VesselState, type WorldState } from './state';
 
 export interface Spawned {
   readonly world: WorldState;
   readonly vesselId: string;
 }
 
+/**
+ * Makes a new vessel. Its parts are given their stage numbers by `autoStage`,
+ * whatever the design said: until the engineer's panel reads stored stages,
+ * every vessel flies the automatic sequence the panel describes. With
+ * `engineIgnited`, the engine at the bottom is already lit (its stage has
+ * fired); with no engine there, nothing is.
+ */
 function addVessel(
   world: WorldState,
-  blueprint: Blueprint,
+  design: Blueprint,
   bodyId: string,
   motion: Motion,
   angleRad: number,
@@ -23,6 +31,9 @@ function addVessel(
   engineIgnited: boolean,
   sim: SimContext,
 ): Spawned {
+  const blueprint = autoStage(design, sim.catalog);
+  const engine = activeEngine(assemble(blueprint, sim.catalog));
+  const engineStage = engine ? blueprint.parts.find((part) => part.id === engine.instanceId)?.stage : undefined;
   const vessel: VesselState = {
     id: `vessel-${world.nextVesselNumber}`,
     name: blueprint.name,
@@ -34,7 +45,8 @@ function addVessel(
     angularRateRadS,
     throttle: 0,
     steer: 0,
-    engineIgnited,
+    nextStage: engineIgnited && engineStage !== undefined ? engineStage + 1 : 0,
+    legs: LEGS_OUT,
     launchedAtS: motion.kind === 'landed' ? null : world.timeS,
     isDebris: false,
     sasMode: 'hold',

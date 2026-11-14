@@ -2,7 +2,10 @@ import { z } from 'zod';
 import type { Catalog } from '../data/catalog';
 import { DataError, parseData } from '../data/errors';
 import { MILESTONE_IDS } from '../data/careerSchema';
-import { stackIssues } from '../vessel/blueprint';
+import { BLUEPRINT_FORMAT_VERSION, BlueprintSchema } from '../data/blueprintSchema';
+import { stackIssues, stagingIssues } from '../vessel/blueprint';
+import { activeEngine, autoStage } from '../vessel/staging';
+import { assemble } from '../vessel/assemble';
 import type { WorldState } from '../world/state';
 import { warpLevels } from '../world/warp';
 import { WorldSchema } from './worldSchema';
@@ -13,7 +16,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 5;
+export const SAVE_FORMAT_VERSION = 6;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -54,8 +57,39 @@ const eachWorld = (file: Raw, change: (world: Raw) => Raw): Raw => ({
   revertToBuilder: isRecord(file['revertToBuilder']) ? change(file['revertToBuilder']) : (file['revertToBuilder'] ?? null),
 });
 
+/**
+ * Version 6 (Milestone 3) stores staging on the parts. Each vessel's
+ * blueprint becomes format 2 and gets the automatic stage numbers of what is
+ * left of it; `engineIgnited` becomes `nextStage`: past the stage of the
+ * engine at the bottom if it was lit, and past the parachutes' stage if they
+ * are no longer stowed. Debris gets 0. Legs are out. A blueprint that cannot
+ * be read is left alone, so the full validation afterwards reports it.
+ */
+function migrateVesselTo6(vessel: Raw, catalog: Catalog): Raw {
+  const { engineIgnited, ...rest } = vessel;
+  const base: Raw = { ...rest, nextStage: 0, legs: { deployed: true, changedAtS: null } };
+  if (!isRecord(vessel['blueprint'])) return base;
+  const parsed = BlueprintSchema.safeParse({ ...vessel['blueprint'], formatVersion: BLUEPRINT_FORMAT_VERSION });
+  if (!parsed.success || stackIssues(parsed.data, catalog).length > 0) {
+    return { ...base, blueprint: { ...vessel['blueprint'], formatVersion: BLUEPRINT_FORMAT_VERSION } };
+  }
+  const blueprint = autoStage(parsed.data, catalog);
+  if (vessel['isDebris'] === true) return { ...base, blueprint };
+  const stageOf = (id: string) => blueprint.parts.find((part) => part.id === id)?.stage ?? -1;
+  let nextStage = 0;
+  const engine = activeEngine(assemble(blueprint, catalog));
+  if (engineIgnited === true && engine) nextStage = stageOf(engine.instanceId) + 1;
+  const parachute = vessel['parachute'];
+  if (isRecord(parachute) && parachute['status'] !== 'stowed') {
+    for (const part of blueprint.parts) {
+      if (catalog.parts[part.partId]?.parachute) nextStage = Math.max(nextStage, stageOf(part.id) + 1);
+    }
+  }
+  return { ...base, blueprint, nextStage };
+}
+
 /** Each entry upgrades a save from the version of its key to the next one. */
-const MIGRATIONS: Readonly<Record<number, (file: Raw) => Raw>> = {
+const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>> = {
   // Version 1 had no record of first landings, no maneuver nodes, and held only the current world.
   1: (file) =>
     eachWorld(file, (world) => ({
@@ -84,6 +118,13 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw) => Raw>> = {
         ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? { ...vessel, fundedShare: vessel['fundedShare'] ?? 1 } : vessel))
         : world['vessels'],
     })),
+  5: (file, catalog) =>
+    eachWorld(file, (world) => ({
+      ...world,
+      vessels: Array.isArray(world['vessels'])
+        ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo6(vessel, catalog) : vessel))
+        : world['vessels'],
+    })),
 };
 
 export const serializeSave = (contents: SaveContents): SaveFile => ({
@@ -100,7 +141,9 @@ function worldIssues(world: WorldState, label: string, catalog: Catalog): string
   world.vessels.forEach((vessel, index) => {
     const where = `${label}.vessels[${index}] (${vessel.name})`;
     if (!catalog.bodies[vessel.bodyId]) issues.push(`${where}.bodyId: unknown body "${vessel.bodyId}"`);
-    for (const issue of stackIssues(vessel.blueprint, catalog)) issues.push(`${where}.blueprint.${issue}`);
+    for (const issue of [...stackIssues(vessel.blueprint, catalog), ...stagingIssues(vessel.blueprint, catalog)]) {
+      issues.push(`${where}.blueprint.${issue}`);
+    }
   });
   for (const bodyId of world.landedOn) {
     if (!catalog.bodies[bodyId]) issues.push(`${label}.landedOn: unknown body "${bodyId}"`);
@@ -139,7 +182,7 @@ export function deserializeSave(raw: unknown, catalog: Catalog, source: string):
   for (let version = envelope.formatVersion; version < SAVE_FORMAT_VERSION; version += 1) {
     const migrate = MIGRATIONS[version];
     if (!migrate) throw new DataError(source, [`save format ${version} can no longer be read`]);
-    file = { ...migrate(file), formatVersion: version + 1 };
+    file = { ...migrate(file, catalog), formatVersion: version + 1 };
   }
 
   const parsed = parseData(ContentsSchema, file, source);

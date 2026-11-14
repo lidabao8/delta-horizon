@@ -1,5 +1,7 @@
 import type { Blueprint } from '../data/blueprintSchema';
-import type { Assembly, StackPart } from './assemble';
+import type { Catalog } from '../data/catalog';
+import { isStageable } from '../data/partSchema';
+import { assemble, type Assembly, type StackPart } from './assemble';
 import { blueprintFromStack, stackOrder } from './blueprint';
 
 /** What one press of the stage key does. */
@@ -88,6 +90,49 @@ export function stageList(assembly: Assembly): StageAction[] {
 }
 
 /**
+ * Gives every part the stage key fires its stage number, replacing any it
+ * had. For a stack this is the sequence `stageList` describes, one press per
+ * action: light the lowest engine; drop the lowest decoupler with everything
+ * below it, lighting the engine that exposes in the same press; finally the
+ * parachutes. An engine that nothing exposes joins the first stage (it can
+ * never fire). Anything else left over (side parts, until side staging
+ * exists) fires after the parachutes.
+ */
+export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
+  const stageById = new Map<string, number>();
+  stageList(assemble(blueprint, catalog)).forEach((action, stage) => {
+    if (action.kind === 'ignite') stageById.set(action.engineId, stage);
+    else if (action.kind === 'decouple') {
+      stageById.set(action.decouplerId, stage);
+      if (action.igniteEngineId !== null) stageById.set(action.igniteEngineId, stage);
+    } else for (const id of action.parachuteIds) stageById.set(id, stage);
+  });
+  const last = stageById.size === 0 ? -1 : Math.max(...stageById.values());
+  return {
+    ...blueprint,
+    parts: blueprint.parts.map((part) => {
+      const { stage: _old, ...rest } = part;
+      const def = catalog.parts[part.partId];
+      if (!def || !isStageable(def)) return rest;
+      return { ...rest, stage: stageById.get(part.id) ?? (def.engine ? 0 : last + 1) };
+    }),
+  };
+}
+
+/** A part's stored stage number, or null if it has none. */
+export const stageOf = (blueprint: Blueprint, instanceId: string): number | null =>
+  blueprint.parts.find((part) => part.id === instanceId)?.stage ?? null;
+
+/** The stage the next press fires: the lowest stage number at or after `nextStage` that some part has, or null. */
+export function nextStageToFire(blueprint: Blueprint, nextStage: number): number | null {
+  let lowest: number | null = null;
+  for (const part of blueprint.parts) {
+    if (part.stage !== undefined && part.stage >= nextStage && (lowest === null || part.stage < lowest)) lowest = part.stage;
+  }
+  return lowest;
+}
+
+/**
  * Splits a blueprint at a decoupler. The decoupler and everything below it
  * become `lower`; everything above stays as `upper` and keeps the name.
  */
@@ -100,8 +145,14 @@ export function splitAtDecoupler(
   if (index <= 0) {
     throw new Error(`Cannot split "${blueprint.name}" at "${decouplerId}": nothing would remain above it.`);
   }
+  const entries = stack.map((part) => ({
+    id: part.id,
+    partId: part.partId,
+    ...(part.params ? { params: part.params } : {}),
+    ...(part.stage !== undefined ? { stage: part.stage } : {}),
+  }));
   return {
-    upper: blueprintFromStack(blueprint.name, stack.slice(0, index)),
-    lower: blueprintFromStack(`${blueprint.name} debris`, stack.slice(index)),
+    upper: blueprintFromStack(blueprint.name, entries.slice(0, index)),
+    lower: blueprintFromStack(`${blueprint.name} debris`, entries.slice(index)),
   };
 }

@@ -42,6 +42,17 @@ function drawPart(g: Graphics, part: StackPart): void {
   } else if (part.def.parachute) {
     g.roundRect(-half, y, d, h, Math.min(half, h) * 0.6).fill(PALETTE.parachutePack);
     g.rect(-half, y, d, h * 0.25).fill(PALETTE.capsuleShade);
+  } else if (part.def.shape === 'cone') {
+    // An ogive: curved sides closing to a small rounded tip.
+    const points: number[] = [];
+    const steps = 10;
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i / steps;
+      points.push(half * (0.06 + 0.94 * (1 - t) ** 0.62), y + h * t);
+    }
+    for (let i = steps; i >= 0; i -= 1) points.push(-points[i * 2]!, points[i * 2 + 1]!);
+    g.poly(points).fill(PALETTE.capsule);
+    g.rect(-half, y, d, Math.min(0.1, h * 0.1)).fill(PALETTE.tankBand);
   } else {
     g.rect(-half, y, d, h).fill(PALETTE.tankBand);
   }

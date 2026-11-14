@@ -41,11 +41,21 @@ export interface EngineStatus {
   readonly burning: boolean;
 }
 
+/**
+ * Whether an engine has been lit: its stage has fired. Debris never burns,
+ * even with propellant left.
+ */
+export const engineLit = (vessel: VesselState, engine: StackPart): boolean => {
+  if (vessel.isDebris) return false;
+  const stage = vessel.blueprint.parts.find((part) => part.id === engine.instanceId)?.stage;
+  return stage !== undefined && stage < vessel.nextStage;
+};
+
 export function engineStatus(vessel: VesselState, assembly: Assembly): EngineStatus {
   const engine = activeEngine(assembly);
   const tanks = engine ? feedingTanks(assembly) : [];
   const feedPropellantKg = tanks.reduce((sum, tank) => sum + (vessel.propellant[tank.instanceId] ?? 0), 0);
-  const burning = engine !== null && vessel.engineIgnited && vessel.throttle > 0 && feedPropellantKg > 0;
+  const burning = engine !== null && engineLit(vessel, engine) && vessel.throttle > 0 && feedPropellantKg > 0;
   return {
     engine,
     tanks,

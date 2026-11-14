@@ -270,7 +270,8 @@ describe('scenarios', () => {
   it('low orbit is a circular orbit above the atmosphere, flying east, engine ready', () => {
     let world = findScenario('low-orbit').build(sim, starterRocket());
     const vessel = activeVessel(world)!;
-    expect(vessel.engineIgnited).toBe(true);
+    // Its engine's stage (the first) has fired.
+    expect(vessel.nextStage).toBe(1);
     expect(vessel.blueprint.parts.map((part) => part.id)).not.toContain('stage-1-engine');
     const readouts = flightReadouts(vessel, 0, sim);
     expect(readouts.altitudeM).toBeGreaterThan(79_000);

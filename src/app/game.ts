@@ -531,7 +531,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
       title,
     );
   };
-  const builderPanel: BuilderPanel = new BuilderPanel(catalog.partList, {
+  // Side parts (radial decouplers, legs) join the palette when the builder can place them on a side.
+  const paletteParts = catalog.partList.filter((part) => !part.sideMount);
+  const builderPanel: BuilderPanel = new BuilderPanel(paletteParts, {
     beginPaletteDrag: (partId, event) => builder.beginPaletteDrag(partId, event),
     rename: (name) => builder.rename(name),
     setThrustLimit: (fraction, done) => builder.setThrustLimit(fraction, done),

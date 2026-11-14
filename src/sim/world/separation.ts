@@ -26,16 +26,10 @@ const propellantFor = (assembly: Assembly, propellant: PropellantState): Record<
  * everything below become a new piece of debris. Each half starts where it
  * was within the whole vessel, moving as that part of the vessel was moving,
  * and the eject impulse then pushes the two apart along the axis. Momentum
- * is conserved exactly. If an engine is left at the bottom of the upper
- * half, it lights in the same instant.
+ * is conserved exactly. Whether an engine left at the bottom lights is up to
+ * the stage being fired (see the stage command); debris never burns.
  */
-export function separateStage(
-  world: WorldState,
-  vessel: VesselState,
-  decouplerId: string,
-  igniteEngineId: string | null,
-  sim: SimContext,
-): Separation {
+export function separateStage(world: WorldState, vessel: VesselState, decouplerId: string, sim: SimContext): Separation {
   const catalog = sim.catalog;
   const whole = assemble(vessel.blueprint, catalog);
   const wholeProps = massProps(whole, vessel.propellant);
@@ -71,7 +65,6 @@ export function separateStage(
     motion: { kind: 'physics', ...upperState },
     angleRad,
     angularRateRadS,
-    engineIgnited: igniteEngineId !== null,
   };
   const debris: VesselState = {
     id: `vessel-${world.nextVesselNumber}`,
@@ -84,7 +77,8 @@ export function separateStage(
     angularRateRadS,
     throttle: 0,
     steer: 0,
-    engineIgnited: false,
+    nextStage: 0,
+    legs: vessel.legs,
     launchedAtS: vessel.launchedAtS,
     isDebris: true,
     sasMode: 'off',
@@ -99,9 +93,6 @@ export function separateStage(
   const events: SimEvent[] = [
     { type: 'stageSeparated', timeS: world.timeS, vesselId: vessel.id, debrisId: debris.id, decouplerId },
   ];
-  if (igniteEngineId !== null) {
-    events.push({ type: 'engineIgnited', timeS: world.timeS, vesselId: vessel.id, engineId: igniteEngineId });
-  }
 
   return {
     world: {

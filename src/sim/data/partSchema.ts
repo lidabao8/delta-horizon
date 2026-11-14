@@ -54,6 +54,18 @@ const DecouplerSchema = z.strictObject({
   ejectImpulseNs: nonNegative,
 });
 
+/** A decoupler mounted on the side of a part, holding a side column (a booster) on its outer face. */
+const RadialDecouplerSchema = z.strictObject({
+  /** Impulse shared between the side column and the rest at separation, pushing outward (N·s). */
+  ejectImpulseNs: nonNegative,
+});
+
+/** A landing leg, mounted on the side of a part. */
+const LegSchema = z.strictObject({
+  /** How far below its attach point a deployed leg's foot reaches (m). */
+  reachBelowM: positive,
+});
+
 const ParachuteSchema = z.strictObject({
   /** Drag coefficient times area when fully open (m²). */
   deployedDragAreaM2: positive,
@@ -65,22 +77,44 @@ const ParachuteSchema = z.strictObject({
  * `diameterM` and `heightM` are the size it has when first placed; its real
  * size comes from the blueprint, within the tank block's ranges.
  */
-export const PartSchema = z.strictObject({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  dryMassKg: nonNegative,
-  diameterM: positive,
-  heightM: positive,
-  crashToleranceMS: positive,
-  /** What the part costs in a career. A tank's propellant and structure are priced separately (data/career.json). */
-  costFunds: nonNegative,
-  drag: DragSchema,
-  command: CommandSchema.optional(),
-  tank: TankSchema.optional(),
-  engine: EngineSchema.optional(),
-  decoupler: DecouplerSchema.optional(),
-  parachute: ParachuteSchema.optional(),
-});
+export const PartSchema = z
+  .strictObject({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    dryMassKg: nonNegative,
+    diameterM: positive,
+    heightM: positive,
+    crashToleranceMS: positive,
+    /** What the part costs in a career. A tank's propellant and structure are priced separately (data/career.json). */
+    costFunds: nonNegative,
+    drag: DragSchema,
+    command: CommandSchema.optional(),
+    tank: TankSchema.optional(),
+    engine: EngineSchema.optional(),
+    decoupler: DecouplerSchema.optional(),
+    parachute: ParachuteSchema.optional(),
+    /**
+     * Mounted on the side of a tank or capsule, never stacked. Radial
+     * decouplers and legs are side parts.
+     */
+    sideMount: z.boolean().optional(),
+    radialDecoupler: RadialDecouplerSchema.optional(),
+    leg: LegSchema.optional(),
+    /** How a part with no capability block is drawn: `cone` tapers to a point. Looks only; drag comes from `drag`. */
+    shape: z.enum(['cone']).optional(),
+  })
+  .superRefine((part, ctx) => {
+    if ((part.radialDecoupler || part.leg) && !part.sideMount) {
+      ctx.addIssue({ code: 'custom', path: ['sideMount'], message: 'radial decouplers and legs must be side parts (sideMount: true)' });
+    }
+    if (part.sideMount && (part.command || part.tank || part.engine || part.decoupler || part.parachute)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sideMount'],
+        message: 'a side part cannot be a capsule, tank, engine, stack decoupler or parachute',
+      });
+    }
+  });
 
 export const PartsFileSchema = z
   .strictObject({
@@ -116,3 +150,10 @@ export const PartsFileSchema = z
 export type PartDef = z.infer<typeof PartSchema>;
 export type TankDef = z.infer<typeof TankSchema>;
 export type EngineDef = z.infer<typeof EngineSchema>;
+
+/** Parts the stage key fires: engines light, decouplers separate, parachutes arm. */
+export const isStageable = (part: PartDef): boolean =>
+  Boolean(part.engine || part.decoupler || part.radialDecoupler || part.parachute);
+
+/** Main parts that offer left and right side nodes for side parts. */
+export const hasSideNodes = (part: PartDef): boolean => Boolean(part.tank || part.command);

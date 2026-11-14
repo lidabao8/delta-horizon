@@ -6,12 +6,13 @@ import {
   type PartParams,
 } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
+import { hasSideNodes, isStageable } from '../data/partSchema';
 import { DataError } from '../data/errors';
 
 /**
- * The parts of a blueprint in stack order, top first. Milestone 1 vessels are
- * a single vertical stack, so this order is all the sim needs to know about
- * how the parts are joined.
+ * The core column of a blueprint in stack order, top first: the root and
+ * everything stacked on its top and bottom nodes, but nothing on side nodes.
+ * For a vessel with no side parts this is every part.
  */
 export function stackOrder(blueprint: Blueprint): PartInstance[] {
   const root = blueprint.parts.find((part) => part.attachedTo === null);
@@ -33,6 +34,7 @@ export interface StackEntry {
   readonly id: string;
   readonly partId: string;
   readonly params?: PartParams;
+  readonly stage?: number;
 }
 
 /** Builds a blueprint from parts listed top first. The top part is the root; each other part hangs below the one before. */
@@ -44,6 +46,7 @@ export function blueprintFromStack(name: string, entries: readonly StackEntry[])
       id: entry.id,
       partId: entry.partId,
       ...(entry.params ? { params: entry.params } : {}),
+      ...(entry.stage !== undefined ? { stage: entry.stage } : {}),
       attachedTo: index === 0 ? null : { instanceId: entries[index - 1]!.id, node: 'bottom' as const },
     })),
   };
@@ -87,19 +90,75 @@ export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
     if (params.thrustLimit !== undefined && !def.engine) {
       issues.push(`${where}.params.thrustLimit: only engines have a thrust limit, and "${def.name}" is not an engine`);
     }
+    if (params.crossfeed !== undefined && !def.radialDecoupler) {
+      issues.push(`${where}.params.crossfeed: only radial decouplers have crossfeed, and "${def.name}" is not one`);
+    }
+    if (part.stage !== undefined && !isStageable(def)) {
+      issues.push(`${where}.stage: "${def.name}" is not fired by the stage key, so it has no stage`);
+    }
 
+    const link = part.attachedTo;
+    if (!link) {
+      if (def.sideMount) issues.push(`${where}.attachedTo: a side part cannot be the root of a design`);
+      return;
+    }
+    const parent = byId.get(link.instanceId);
+    const parentDef = parent ? catalog.parts[parent.partId] : undefined;
+    if (!parent || !parentDef) return;
+    const onSide = link.node === 'left' || link.node === 'right';
+
+    if (def.sideMount) {
+      // A side part sits on a side node of a tank or capsule, at a height within it.
+      if (!onSide || !hasSideNodes(parentDef)) {
+        issues.push(`${where}.attachedTo: a side part goes on the left or right of a tank or capsule`);
+      } else if (link.alongM === undefined) {
+        issues.push(`${where}.attachedTo.alongM: a side part needs its height along "${parent.id}"`);
+      } else {
+        const parentHeightM = parentDef.tank ? (parent.params?.lengthM ?? parentDef.heightM) : parentDef.heightM;
+        if (link.alongM > parentHeightM) {
+          issues.push(`${where}.attachedTo.alongM: must be within "${parent.id}" (0 to ${parentHeightM} m, got ${link.alongM})`);
+        }
+      }
+      return;
+    }
+
+    if (link.alongM !== undefined) issues.push(`${where}.attachedTo.alongM: only side parts on a tank or capsule have a height`);
+    if (onSide) {
+      // A main part on a side node hangs from a radial decoupler's outer face, facing the way the decoupler does.
+      if (!parentDef.radialDecoupler) {
+        issues.push(`${where}.attachedTo: only a radial decoupler holds a part on its side`);
+      } else if (parent.attachedTo?.node !== link.node) {
+        issues.push(`${where}.attachedTo: "${parent.id}" faces ${parent.attachedTo?.node ?? 'nowhere'}, so its outer node is ${parent.attachedTo?.node ?? 'none'}`);
+      }
+      return;
+    }
+    if (parentDef.sideMount) {
+      issues.push(`${where}.attachedTo: nothing stacks on the ${link.node} of side part "${parent.id}"`);
+      return;
+    }
     // A part hanging below its parent is joined by its own top, so anything
     // attached to it must go on its bottom, and the reverse above the root.
-    const link = part.attachedTo;
-    const parent = link ? byId.get(link.instanceId) : undefined;
-    if (link && parent?.attachedTo && parent.attachedTo.node !== link.node) {
-      issues.push(
-        `${where}.attachedTo: the ${link.node} node of "${parent.id}" is where it joins "${parent.attachedTo.instanceId}"`,
-      );
+    // A part held on its side (by a radial decoupler) takes parts on both ends.
+    const parentLink = parent.attachedTo;
+    if (parentLink && (parentLink.node === 'top' || parentLink.node === 'bottom') && parentLink.node !== link.node) {
+      issues.push(`${where}.attachedTo: the ${link.node} node of "${parent.id}" is where it joins "${parentLink.instanceId}"`);
     }
   });
 
   return issues;
+}
+
+/**
+ * Every part the stage key fires has a stage number, or none has. A flying
+ * vessel always has them (spawning gives them; see `autoStage`).
+ */
+export function stagingIssues(blueprint: Blueprint, catalog: Catalog): string[] {
+  const stageable = blueprint.parts.filter((part) => {
+    const def = catalog.parts[part.partId];
+    return def !== undefined && isStageable(def);
+  });
+  const missing = stageable.filter((part) => part.stage === undefined);
+  return missing.length === 0 ? [] : [`stage: ${missing.map((part) => `"${part.id}"`).join(', ')} has no stage number`];
 }
 
 /** The extra rule for something the player can launch: exactly one capsule. */

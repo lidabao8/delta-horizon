@@ -3,14 +3,16 @@ import type { SasMode, VelocityReference } from '../flight/sas';
 import { clamp } from '../math/angles';
 import { assemble } from '../vessel/assemble';
 import { massProps } from '../vessel/massProps';
-import { nextStageAction } from '../vessel/staging';
+import type { PartDef } from '../data/partSchema';
+import { stackOrder } from '../vessel/blueprint';
+import { activeEngine, nextStageToFire } from '../vessel/staging';
 import { controlTorqueNm } from './advanceVessel';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { leaveFlight, removeVessel, switchVessel } from './fleet';
 import { separateStage } from './separation';
 import { isRailsWarp, setWarp } from './warp';
-import { activeVessel, withVessel, type VesselState, type WorldState } from './state';
+import { activeVessel, findVessel, withVessel, type VesselState, type WorldState } from './state';
 import { research, upgradeLaunchpad } from '../career/launch';
 import { allowed } from '../career/tech';
 
@@ -125,27 +127,40 @@ export function applyCommand(world: WorldState, command: Command, sim: SimContex
   return unchanged(world);
 }
 
+/**
+ * One press of the stage key fires the next stage stored on the parts: its
+ * decouplers separate (lowest first), then an engine of that stage left at
+ * the bottom lights, then its parachutes arm. Events come in that order.
+ */
 function stage(world: WorldState, vessel: VesselState, sim: SimContext): CommandResult {
-  const assembly = assemble(vessel.blueprint, sim.catalog);
-  const action = nextStageAction(assembly, {
-    engineIgnited: vessel.engineIgnited,
-    parachuteStowed: vessel.parachute.status === 'stowed',
-  });
-  if (!action) return unchanged(world);
+  const firing = nextStageToFire(vessel.blueprint, vessel.nextStage);
+  if (firing === null) return unchanged(world);
+  const inStage = (partOf: (def: PartDef) => unknown) =>
+    stackOrder(vessel.blueprint).filter((part) => part.stage === firing && partOf(sim.catalog.parts[part.partId]!));
 
-  switch (action.kind) {
-    case 'ignite':
-      return updated(world, { ...vessel, engineIgnited: true }, [
-        { type: 'engineIgnited', timeS: world.timeS, vesselId: vessel.id, engineId: action.engineId },
-      ]);
+  let current = world;
+  let kept: VesselState = { ...vessel, nextStage: firing + 1 };
+  current = withVessel(current, kept);
+  const events: SimEvent[] = [];
 
-    case 'decouple':
-      return separateStage(world, vessel, action.decouplerId, action.igniteEngineId, sim);
-
-    case 'parachute':
-      // It waits, and opens by itself when it is low, descending and slow enough (see advanceVessel).
-      return updated(world, { ...vessel, parachute: { status: 'armed' } }, [
-        { type: 'parachuteArmed', timeS: world.timeS, vesselId: vessel.id },
-      ]);
+  for (const decoupler of inStage((def) => def.decoupler).reverse()) {
+    if (!kept.blueprint.parts.some((part) => part.id === decoupler.id)) continue;
+    const separation = separateStage(current, kept, decoupler.id, sim);
+    current = separation.world;
+    events.push(...separation.events);
+    kept = findVessel(current, vessel.id)!;
   }
+
+  const engine = activeEngine(assemble(kept.blueprint, sim.catalog));
+  if (engine && kept.blueprint.parts.find((part) => part.id === engine.instanceId)?.stage === firing) {
+    events.push({ type: 'engineIgnited', timeS: world.timeS, vesselId: vessel.id, engineId: engine.instanceId });
+  }
+
+  // A parachute waits, and opens by itself when it is low, descending and slow enough (see advanceVessel).
+  if (inStage((def) => def.parachute).length > 0 && kept.parachute.status === 'stowed') {
+    kept = { ...kept, parachute: { status: 'armed' } };
+    current = withVessel(current, kept);
+    events.push({ type: 'parachuteArmed', timeS: world.timeS, vesselId: vessel.id });
+  }
+  return { world: current, events };
 }
