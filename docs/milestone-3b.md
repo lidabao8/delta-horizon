@@ -1,0 +1,193 @@
+# Milestone 3b: Finish rocket design depth
+
+> **PROPOSED — NOT APPROVED.** Written on 2026-11-14 from the documents alone; no code was read. Steps 8–10 of `docs/milestone-3.md` were approved with Milestone 3 and then set aside by the user. This plan brings them back in a different order with a few additions, so it needs approving again before anything is built.
+
+**Goal:** Milestone 3 is finished. The radial decoupler, landing legs and nose cone can be researched and bought in a career; scripted tests fly a boosted rocket, a crossfed rocket and a lander on legs; and the flight view and HUD show the new parts correctly. Nothing that flies today flies differently.
+
+Why this comes first, and why as its own milestone, is in `docs/roadmap.md` part 2.
+
+## How to pick this up
+
+1. Read `CLAUDE.md` (the rules), `docs/handoff.md`, `docs/milestone-3.md` (the rules for every part and system here; they are not repeated) and then this file.
+2. Look at the status list below and at `git log`. Continue from the first unticked step.
+3. Once approved, work through the steps in order without asking again. Ask the user only to depart from the plan, when a step says "stop and report", or when a decision here turns out to be wrong.
+4. Finish each step completely: code, tests passing (`npm test`), `npm run build` passing, a look at the game in the browser for anything visible, then tick the step below, log any decision in `CLAUDE.md`, and commit.
+5. **Consult the advisor** (`advisor` subagent) before step 2 settles any career number, before any step that turns out to need the physics core or the save format after all, and before declaring the milestone done.
+6. Numbers marked as starting values are hand estimates. Tests decide the final values; record changes here in the same commit.
+
+## Status
+
+- [ ] 0. Look first, then record: golden records of a boosted flight and a legs landing
+- [ ] 1. Career: costs, two tech nodes, balance checks (Milestone 3 step 9)
+- [ ] 2. Scripted flights: boosted, crossfed and on legs (Milestone 3 step 10, first half)
+- [ ] 3. Flight drawing of side parts, legs and plumes (Milestone 3 step 8, first half)
+- [ ] 4. HUD, messages and audio for legs and stages (Milestone 3 step 8, second half)
+- [ ] 5. Leftovers: the thrust marker for a chosen stage, the Undo button
+- [ ] 6. Documents, hand checks and review (Milestone 3 step 10, second half)
+
+## Hard constraints
+
+- **Nothing that flies today changes.** Every golden record, `mission.test.ts` and `progression.test.ts` pass with their current designs, margins and expected values. If a step cannot keep that, stop and ask the user: it would be a balance change.
+- **No step is expected to touch the physics core or the save format.** Each step says so below. If one finds that it must, stop, consult the advisor and ask the user before going on.
+- Existing golden records and old-format fixtures are never re-recorded here. Step 0 only adds records.
+- The rules in `docs/milestone-3.md` stand as written (attachment, feed, staging, separation, legs, career).
+- The sim stays pure, deterministic and plain data (`CLAUDE.md`).
+
+## Scope
+
+In:
+
+- Career costs and the two tech nodes for the new parts, with the balance checks from `docs/milestone-3.md` step 9.
+- A scripted pilot that can fly boosted rockets, and three scripted flights.
+- Correct drawing of side columns, legs (out, in and moving), a plume for every lit engine, and dropped boosters.
+- The HUD's legs indicator and retracted-legs warning; one message and one sound per group of engines.
+- The centre-of-thrust marker for a chosen stage; the Undo button looked into.
+- Golden records for boosted and legged vessels.
+
+Out (other milestones in `docs/roadmap.md`):
+
+- Exhaust particles, engine shrouds, shaded parts, any new visual effect: Visual effects (Milestone 6).
+- SAS icons, the atmosphere bar, the warp indicator, node editing, new readouts: Flight interface, map and time warp (Milestone 4).
+- Drag-and-drop rework of the builder; the fuel flow drawn on the rocket: Builder (Milestone 5).
+- Solid motors, struts, fairings: Atmosphere, heat and structure (Milestone 10).
+- Any change to a part's stats, to a launchpad limit, or to an existing tech node.
+
+## Steps
+
+### 0. Look first, then record
+
+The documents disagree a little about what already exists, so begin by finding out, and pin today's behaviour before anything is touched.
+
+- **Look.** Read the flight view, HUD, event messages and audio code for the new parts and list, in this file, what of steps 3 and 4 already exists. (Documented as built in Milestone 3 step 4: the HUD's "Next stage" line. Documented as missing in `docs/handoff.md`: legs drawn as plain rectangles, only the core engine has a plume, no legs indicator or warning.) Check whether the new parts already have `costFunds` in `data/parts.json`.
+- **Record.** Add golden records, bit-for-bit like the existing ones, for behaviour built in Milestone 3 steps 2–5 that the documents do not show as pinned:
+  - a mirrored two-booster rocket from the pad through booster burnout and separation, crossfeed off;
+  - the same with crossfeed on;
+  - a one-sided rocket (the "Side parts" scenario) for a few hundred steps, to pin thrust torque;
+  - a lander deploying its legs and touching down on Lumen, and one touching down with them stowed;
+  - `vesselStats`, `massProps`, `dragProfile` and the stage list for each of those designs.
+- The new records are added beside the existing ones. Run the recording so that existing record files are not rewritten, and confirm with `git diff` that none changed.
+
+**Tests:** the new golden tests, passing on today's code.
+**Physics core:** no. **Save format:** no. Tests and test support only.
+**Done when:** the new records pass on today's code, fail when a physics constant is nudged (check once by hand, then revert), and no existing record or fixture has changed.
+
+### 1. Career: costs, two tech nodes, balance checks
+
+From `docs/milestone-3.md` step 9, with a measuring step put in front of the pricing.
+
+- **Measure before pricing.** From the scripted career, write down the science a career holds when each node becomes available, and the total cost of every other node open at that moment. (Documented: 55 science after the first orbit, 102 after the Lumen flyby, 182 after the landing; existing nodes cost 15–80.) Price the two nodes so that neither is free and neither delays the scripted career's existing purchases.
+- **Costs** for the radial decoupler, landing leg and nose cone. Starting values (`docs/milestone-3.md`): ₣400, ₣700, ₣200.
+- **Two nodes** in `data/tech.json`. Starting values (`docs/milestone-3.md`):
+  - **Side boosters:** radial decoupler and nose cone. Requires staging, heavy tanks and the First orbit milestone. 50 science.
+  - **Landing legs:** requires the lander engine node (so a Lumen flyby). 40 science.
+- The builder's locks for the new parts; refusal at launch for a design that uses a locked one.
+- A hint the first time a design has off-centre thrust.
+- **Balance checks** in `progression.test.ts`, with the new parts allowed where the tree allows them:
+  - the existing career flights are unchanged, row for row, against the table in `docs/milestone-2.md`;
+  - the 2.7 t and 4.5 t launchpad checks still hold (the new nodes need a first orbit, so they cannot help there);
+  - **the 9 t launchpad and a Lumen flyby.** Today's test only refuses one particular Lumen rocket on that launchpad by mass. Compute, by Δv budget with the same 15% margin as the Lumen-return check, the best 9 t stack rocket and the best 9 t boosted rocket against what a flyby needs.
+- **Stop and report** to the user, with a recommendation, if any existing row changes, or if boosters newly make a Lumen flyby possible on the 9 t launchpad. Either would be a balance change. Do not change a part, a limit or an existing node to make a check pass.
+
+**Tests:** the checks above; locked parts refused in the builder and at launch; a save made before this step loads with the two nodes unresearched and nothing else different.
+**Physics core:** no. **Save format:** none expected: nodes and costs are data, and a saved career lists the nodes it has researched. If loading an older career save needs a migration after all, stop and treat it as a save format change (new version, migration, fixture, advisor).
+**Advisor:** before settling the two node costs.
+**Done when:** the scripted career passes unchanged, the new checks pass or have been reported, and in the browser a career can research both nodes and launch a boosted rocket.
+
+### 2. Scripted flights
+
+From `docs/milestone-3.md` step 10.
+
+- The `Pilot` in `src/sim/testing/flights.ts` learns to fly boosted rockets: it presses the stage key when the engines the next press would drop have run dry. It still uses only the controls a player has.
+- `mission.test.ts` gains three flights:
+  - a boosted rocket on the 30 t launchpad reaches orbit, **and its payload is compared** with a stack rocket of the same launch mass;
+  - a crossfed ("asparagus") rocket reaches orbit;
+  - a lander on legs lands on Lumen at a speed and tilt that the golden record from step 0 shows destroys the same lander without them.
+- Write the results in this file as a table (design, launch mass, payload or margin), in the style of `docs/milestone-2.md`. They are the first entries for boosted rockets in the balance plan (`docs/roadmap.md` part 6).
+- **Report, do not tune,** if the boosted rocket does *not* carry more than the stack, or if crossfeed carries far more than either. `docs/milestone-3.md` expects boosters to win; if the flights say otherwise that is a finding about the game for the user, not a reason to change part stats here.
+
+**Tests:** the three flights; every existing flight unchanged.
+**Physics core:** no (test support only). **Save format:** no.
+**Done when:** the three flights pass repeatably, their figures are in this file, and anything surprising has been reported.
+
+### 3. Flight drawing
+
+From `docs/milestone-3.md` step 8, kept to "correct, in the existing style". Start from step 0's list of what exists.
+
+- Side columns and side parts drawn in flight from the two-dimensional assembly, on the correct side, at every attitude.
+- Legs drawn splayed when out, folded when in, and moving between over the deploy time, from the vessel's leg state. The same drawing in the builder (stowed, as mounted).
+- A plume for every lit engine, each scaled by that engine's thrust. A flamed-out engine has none while the others keep theirs.
+- Dropped boosters drawn as debris, each from its own blueprint.
+- No particles, shrouds, shading or glow: those are Visual effects (Milestone 6).
+
+**Tests:** existing renderer tests still pass; a renderer test (in the existing style) that a vessel with two lit side engines produces three plumes, and that a leg's drawn pose follows the leg state.
+**Physics core:** no. **Save format:** no. Rendering only: nothing under `src/sim/` changes in this step.
+**Done when:** in the browser, a booster launch and a legs landing look right at 1× and 4× warp, the lopsided "Side parts" scenario draws its booster on the correct side, and the frame rate with a 30-part vessel stays near 60 in the dev pane (noting that the pane is not the reference machine).
+
+### 4. HUD, messages and audio
+
+The rest of `docs/milestone-3.md` step 8. Start from step 0's list.
+
+- **Legs indicator** on the HUD: out, moving, in. Hidden for a vessel without legs.
+- **Retracted-legs warning** when descending toward a surface below `legWarnBelowM` (2,000 m) with legs in. Whether to warn is a pure readout in the sim's readouts, so the HUD and any test agree.
+- **Stage propellant** on the HUD shows the current stage's pools, not one tank set.
+- **Messages and sounds:** legs moving, a refused toggle (with the reason), booster separation, an engine flaming out while others burn. Several engines lighting, burning out or separating in the same instant give one message and one sound. Both event switches stay exhaustive.
+- **Audio:** the engine rumble follows total thrust of all lit engines; booster separation uses the staging sound.
+
+**Tests:** the warning readout (on above the height, off below it, off with legs out, off when climbing, off without legs); event message and sound tests for each event, including the grouped cases.
+**Physics core:** no. A new readout is read-only: it must not change any state. **Save format:** no.
+**Done when:** in the browser, a legs landing shows the indicator change and the warning appear and clear, and a booster launch gives one separation message and sound.
+
+### 5. Leftovers
+
+- **Centre of thrust for a chosen stage.** Milestone 3 step 7 left the builder's thrust marker showing the first stage only. Selecting a stage in the staging list moves the marker (and the off-centre warning's highlight) to that stage's engines.
+- **The Undo button** (hand check 13). In an automated check it seemed not to respond to two quick clicks, while Cmd+Z worked. Reproduce it with real clicks in the browser. If it is a fault, fix it and add a test; if it cannot be reproduced, say so in `docs/handoff.md` and leave the hand check in place.
+
+**Tests:** the marker follows the selected stage (a unit test of the function that picks the engines); an Undo test if a fault is found.
+**Physics core:** no. **Save format:** no.
+**Done when:** the marker follows the selection in the browser, and the Undo question has an answer written down.
+
+### 6. Documents, hand checks and review
+
+- `docs/milestone-3.md`: tick steps 8–10 with a line pointing here; update its values if steps 1–2 changed any.
+- `docs/handoff.md`: state, and the hand checks below. Remove "Note the flight view still draws legs and side engines simply" from hand check 11.
+- `docs/design-status.md`: §2 (flight drawing of side parts) and §9 (eleven nodes). **This file may be edited only with the user's approval** (`docs/roadmap.md`, decision 14).
+- `CLAUDE.md`: the current-milestone section and any decisions.
+- The advisor reviews the milestone.
+
+**Tests:** all of them.
+**Physics core:** no. **Save format:** no.
+**Done when:** every step is ticked and the list below is satisfied.
+
+## Golden and fixture records
+
+| Record | When | Why |
+|---|---|---|
+| Boosted flight, crossfeed off and on | Step 0, before any change | Pins Milestone 3 steps 2–4 for boosted rockets; later milestones touch warp and the vessel model |
+| One-sided rocket | Step 0 | Pins thrust torque |
+| Legs landing, deployed and stowed | Step 0 | Pins Milestone 3 step 5; step 2's landing flight is measured against it |
+| Readouts for those designs | Step 0 | Pins the engineer's figures for boosted rockets |
+| A career save from before step 1 | Step 1, before `data/tech.json` changes | Shows an older career loads with the new nodes unresearched |
+
+Existing records (`src/sim/world/golden.test.ts` and the old-format save and design fixtures) are not re-recorded.
+
+## Hand checks this milestone adds
+
+Hand checks 9–13 in `docs/handoff.md` already cover building, staging, flying and landing the new parts. This milestone adds:
+
+1. **How the new parts look in flight.** Launch a booster rocket and land a lander on legs. Do the legs read as out or in at a glance? Do the boosters' plumes and the separation look right?
+2. **The legs warning.** Descend toward Lumen with the legs in. Is the warning noticed in time to press G?
+3. **The new parts in a career.** After a first orbit, research Side boosters; after a Lumen flyby, research Landing legs. Do the prices feel fair beside the other nodes, and is a boosted rocket worth building?
+
+After this milestone about 16 checks wait. `docs/roadmap.md` part 8 says which should be done before which later milestone.
+
+## Before calling the milestone done
+
+- Every step above is ticked, and steps 8–10 of `docs/milestone-3.md` are ticked with it.
+- `npm test` and `npm run build` pass. The existing golden tests, `mission.test.ts` and `progression.test.ts` pass **unchanged**; the new golden records and flights pass.
+- `git diff` shows no existing golden record or old-format fixture rewritten.
+- Every test listed in `CLAUDE.md` still exists and passes.
+- Anything a step said to "stop and report" has been reported to the user and answered.
+- The results table from step 2 is in this file.
+- The advisor has reviewed the milestone.
+- `docs/handoff.md` lists the new hand checks; `CLAUDE.md` is updated; `docs/design-status.md` is updated if the user has allowed it.
+- The user has been told what could not be checked by a session, and asked whether to plan Milestone 4 (Flight interface, map and time warp).

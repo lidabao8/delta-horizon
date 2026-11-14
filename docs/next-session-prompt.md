@@ -1,5 +1,7 @@
 # Prompt for the next session
 
+> **Partly used, 2026-11-14.** A planning session did Job 2 (the roadmap, now a proposal in `docs/roadmap.md`, and a proposed next milestone in `docs/milestone-3b.md`) from the documents alone. **Job 1, the code review, has not been done.** The text below is kept as written for whoever does it.
+
 For a new Claude Code session opened in this folder, with the model set to **Fable 5.2** (choose it in the app's model picker before sending). Paste the text below the line.
 
 ---

@@ -1,6 +1,15 @@
 # Handoff: where things stand
 
-Updated 2026-11-14, when Milestone 3 was paused after step 7. Read `CLAUDE.md` (rules and decisions), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). The milestone plans are `docs/milestone-1.md`, `docs/milestone-2.md` and `docs/milestone-3.md` (steps 0–7 built, 8–10 set aside); the order of the next milestones is in `docs/roadmap.md`. `git log --oneline` has one commit per step.
+Updated 2026-11-14, after a planning session that followed the pause of Milestone 3 at step 7. Read `CLAUDE.md` (rules and decisions), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). The milestone plans are `docs/milestone-1.md`, `docs/milestone-2.md` and `docs/milestone-3.md` (steps 0–7 built, 8–10 set aside); `docs/roadmap.md` holds a **proposed** order for everything not yet built and, in its part 10, the order approved earlier; `docs/milestone-3b.md` is the **proposed** next milestone. `git log --oneline` has one commit per step.
+
+## Planning state (2026-11-14)
+
+- **No code changed in the planning session.** It read the documents only, at the user's instruction: no source files were inspected and no tests or builds were run. The figures in this file (636 tests, build passing) are from the session before it.
+- **Waiting for the user:** approval of the proposed order (`docs/roadmap.md` part 1), of Milestone 3b (`docs/milestone-3b.md`), and the numbered decisions in `docs/roadmap.md` part 9. Nothing is to be built until then. The proposals are also listed in `CLAUDE.md` under "Proposed, not decided".
+- **Not done:** the code review that `docs/next-session-prompt.md` asked for. It is still worth doing before Milestone 4 is planned in detail, because several of the roadmap's sizes rest on what the documents say exists.
+- **Asked of the user:** which of the hand checks below have been done. The planning brief described things seen in play, but nothing here records a check as done, so none has been ticked.
+- **Hand checks to do before particular milestones** (`docs/roadmap.md` part 8): the frame rate (check 2) before Visual effects; the mission, boosters and legs by hand (checks 1, 11, 12) before docking is tuned; a career by hand (check 8) before science rewards change; everything before heat.
+- **Document issues found** are listed in `docs/roadmap.md` part 9. One was fixed here (the save format version under "Conventions" said 5). `docs/design-status.md` §13 still says "now version 5" and was left alone: that file and `DESIGN.md` are changed only with the user's approval.
 
 ## State
 
@@ -9,7 +18,7 @@ Updated 2026-11-14, when Milestone 3 was paused after step 7. Read `CLAUDE.md` (
 - **Milestone 3 (rocket design depth): steps 0–7 built; steps 8–10 set aside by the user** to plan the rest of the game first.
   - **Built:** golden regression tests; blueprint format 2 and save format 6; radial decoupler, landing legs (G to deploy or stow), nose cone; parts placed in two dimensions; several engines, feed pools, inward-only crossfeed and drain order; stored staging with side-stack separation; ground contact with legs; engineer's figures for boosted rockets; the builder (side parts, mirror symmetry with R, side columns, staging list, crossfeed switch, drain order, TWR body selector, CoM/CoT markers).
   - **Not built (steps 8–10):** flight drawing of the new parts (legs are plain rectangles, only the core engine has a plume, no legs indicator or retracted-legs warning on the HUD); career costs and tech nodes for the new parts (in a career they are locked, so they are Sandbox only); the scripted booster and legs flights in `mission.test.ts`.
-- **Roadmap:** `docs/roadmap.md` (approved 2026-11-14) orders Milestones 3–6. The next session is to review the code and write a roadmap for everything still missing (see `docs/next-session-prompt.md`).
+- **Roadmap:** the order approved on 2026-11-14 (Milestones 3–6) is kept in `docs/roadmap.md` part 10 and stands until the user approves the proposal in parts 1–9 of that file. See "Planning state" above.
 - `npm test` (636 tests) and `npm run build` pass. Save format version 6. Golden regression: `src/sim/world/golden.test.ts`; `npm run golden:update` only when a change to flight is meant.
 
 ## What Milestone 2 added
@@ -82,7 +91,7 @@ Old test data: the browser pane holds a game called "My space programme" made un
 ## Conventions that are easy to miss
 
 - Each step: code and tests, `npm test` and `npm run build` pass, a look in the browser for anything visible, tick the step, log any decision in `CLAUDE.md`, commit.
-- A change to what is saved needs a new `SAVE_FORMAT_VERSION` (now 5), a migration in `src/sim/save/game.ts`, a fixture of the old version and the schema in `src/sim/save/worldSchema.ts`.
+- A change to what is saved needs a new `SAVE_FORMAT_VERSION` (now 6), a migration in `src/sim/save/game.ts`, a fixture of the old version and the schema in `src/sim/save/worldSchema.ts`.
 - New tuning constants go in `data/tuning.json`, `src/sim/data/tuningSchema.ts` and the milestone file's table. Career numbers go in `data/career.json` and `data/tech.json`; rerun `progression.test.ts` after changing them.
 - Consult the `advisor` subagent (Fable) before physics, orbit, coordinate or save changes, before settling balance, and before declaring a milestone done.
 - The user is not a command-line expert: run commands yourself and give exact clicks and keys.

@@ -122,7 +122,7 @@ Run `npm test` before declaring any physics change done.
 
 ## Current milestone
 
-**None in progress.** Milestone 3 (rocket design depth, `docs/milestone-3.md`) is built to step 7; steps 8–10 (flight drawing of the new parts, their career costs and tech nodes, scripted booster flights) were set aside by the user on 2026-11-14. The next session reviews the code and writes a roadmap for everything not yet built (`docs/next-session-prompt.md`); do not start new building until the user approves it. The earlier order of Milestones 3–6 is in `docs/roadmap.md`. Start from `docs/handoff.md` (state, hand checks waiting) and `docs/design-status.md` (what of `DESIGN.md` is built). Built so far:
+**None in progress.** Milestone 3 (rocket design depth, `docs/milestone-3.md`) is built to step 7; steps 8–10 (flight drawing of the new parts, their career costs and tech nodes, scripted booster flights) were set aside by the user on 2026-11-14. A planning session on 2026-11-14 rewrote `docs/roadmap.md` as a **proposal** covering everything not yet built, and wrote a **proposed** plan for the next milestone, `docs/milestone-3b.md` (finish Milestone 3). **Neither is approved: do not start building until the user approves them.** Until then the order approved earlier that day (kept in `docs/roadmap.md` part 10) stands. The code review asked for in `docs/next-session-prompt.md` was **not done** (that session was told to read documents only). Start from `docs/handoff.md` (state, hand checks waiting) and `docs/design-status.md` (what of `DESIGN.md` is built). Built so far:
 
 - **Milestone 1: First flight to Lumen** (`docs/milestone-1.md`): builder, flight physics, orbits, map and maneuver nodes, several flights, space centre and tracking station, saving, the game shell, settings, audio, tutorial and hints. Step 18 waits for the user's hand-flown mission and a frame-rate check on the reference machine.
 - **Milestone 2: Career and tech tree** (`docs/milestone-2.md`): Sandbox or Career, funds, science, milestones, a nine-node tech tree, launchpad upgrades. Waits for the user to play a career by hand.
@@ -252,3 +252,23 @@ One line per decision, newest at the bottom. Where a later decision replaced an 
 - 2026-11-14: Milestone 3 steps 8–10 set aside (user): the next session reviews the code and writes a roadmap for the rest of `DESIGN.md` before more building.
 - 2026-11-14: Landing legs (G, rebindable) take 1.5 s to swing and count only when fully out; they are refused both ways while landed (changing user decision D's detail, reported to the user), and settle at touchdown so a landed vessel's legs never change. Deployed feet reach 2.6 m down and 0.8 m out; the touching part's own crash tolerance applies; on legs with feet on both sides the tilt limit is the tip-over angle, between 20° and 34°. The crash cause comes from the same limits.
 - 2026-11-14: The engineer's panel flies the stage key's sequence with the sim's own feed rules: burn segments split at each pool burnout, each at the burning engines' combined Isp; the next press comes when the burning engines it would drop are dry (or all are, if it drops none). A single-engine stage computes exactly as before. Stages report several engines, the centre of thrust, and an off-centre warning when thrust torque exceeds half the control torque.
+
+## Proposed, not decided (planning session, 2026-11-14)
+
+Nothing in this section is a decision. Each line is a proposal waiting for the user; the reasons, alternatives and numbered decisions are in `docs/roadmap.md` (part 9). When the user decides one, move it to the decisions log above as a dated line and delete it here.
+
+- Proposed: a new milestone order (`docs/roadmap.md` part 1): 3b finish rocket design depth; 4 flight interface, map and time warp; 5 builder drag and drop; 6 visual effects; 7 rendezvous and docking; 8 science depth, game rules and Science mode; 9 probes, power and comms; 10 atmosphere, heat and structure; 11 the inner system; 12 transfer planning and Era 4 propulsion; 13 crew, EVA and life support; 14 contracts, reputation and facilities; 15 reusability; 16 ISRU and depots; 17 Hardcore and Challenges; 18 whole-game balance. Old "Milestone 4" (docking) would become 7, old "Milestone 5" (heat) 10, old "Milestone 6" (interplanetary) 11 and 12.
+- Proposed: Milestone 3b (`docs/milestone-3b.md`) finishes Milestone 3's steps 8–10 as its own milestone, career first and drawing last, with golden records of a boosted flight and a legs landing taken first.
+- Proposed: faster physics warp by running more fixed steps per frame, never a larger step; the top level set by measurement on the reference machine; engines off above 4×; an automatic drop near the ground.
+- Proposed: warp to a point (a node, a clicked point on the orbit, the next apsis or change of sphere of influence), as one more event for the shared event finder.
+- Proposed: user-facing "programme" becomes "program". Open: whether all user-facing text changes to American spelling.
+- Proposed: "2.5D" means depth shown by drawing (shaded round parts, shaded planets, layered stars), with no 3D renderer and no change to the sim.
+- Proposed, **contradicts "No asset files"**: image sprites for parts (a `sprite` entry in part JSON, three-piece tanks). Recommended instead for now: richer part textures generated in code; decide on image files after that.
+- Proposed, **contradicts "Hardcore only" and "no physics toggles"**: rules chosen when a game is created and stored in the save (presets plus individual settings); Hardcore becomes a preset; failures off in other presets but available under Custom.
+- Proposed: Science mode is built after experiments (Milestone 8), with launchpad levels opened by milestones because it has no funds.
+- Proposed: regions (named arcs of a body's surface) as the 2D form of biomes; each situation still pays once.
+- Proposed: a lost comm link never stops the player controlling a probe; it stops transmission only.
+- Proposed: docking ports capture; hulls of different vessels do not collide.
+- Proposed additions from the comparison with KSP and Spaceflight Simulator (`docs/roadmap.md` part 5): a list of upcoming events for every flight, Δv shown in flight, propellant pumping, action groups, a launch escape system, a flight record in every mode, a mission Δv budget in the builder, a flight report with graphs.
+- Proposed deferrals: rovers and terrain, radiation dose, player-made parts and planets.
+- Open since the approved roadmap: should a Lumen return need a heat shield?
