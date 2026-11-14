@@ -7,7 +7,8 @@ import type { SasMode, VelocityReference } from '../flight/sas';
 import { angleDelta } from '../math/angles';
 import { elementsFromState, timeToApoapsis, timeToPeriapsis } from '../orbit/elements';
 import { assemble } from '../vessel/assemble';
-import { contactShape, massProps } from '../vessel/massProps';
+import { contactShape, hasLegs, massProps } from '../vessel/massProps';
+import { legsMoving, legsOut } from './legs';
 import { armedParachuteWait, engineStatus, totalThrustN } from './advanceVessel';
 import { nextStageToFire, stageContents, type StageContents } from '../vessel/staging';
 import type { SimContext } from './context';
@@ -46,6 +47,8 @@ export interface FlightReadouts {
   readonly thrusting: boolean;
   readonly thrustN: number;
   readonly massKg: number;
+  /** Where the landing legs are, or null for a vessel without legs. */
+  readonly legs: 'out' | 'moving' | 'stowed' | null;
   /** What the next press of the stage key fires, or null when nothing is left to stage. */
   readonly nextStage: StageContents | null;
   /** Propellant the current engine can draw on, and how much those tanks hold when full. */
@@ -90,6 +93,9 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
   const props = massProps(assembly, vessel.propellant);
   const status = engineStatus(vessel, assembly);
   const nextStage = vessel.isDebris ? null : nextStageToFire(vessel.blueprint, vessel.nextStage);
+  const tuning = sim.catalog.tuning;
+  const withLegs = hasLegs(assembly);
+  const legsAreOut = withLegs && legsOut(vessel.legs, timeS, tuning);
   const { r, v, angleRad } = vesselKinematics(vessel, timeS, sim);
 
   const radiusM = Math.hypot(r.x, r.y);
@@ -113,7 +119,7 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     bodyId: body.id,
     bodyName: body.name,
     landed,
-    altitudeM: landed ? 0 : Math.max(0, lowestCornerAltitude(body, r, angleRad, contactShape(assembly, props))),
+    altitudeM: landed ? 0 : Math.max(0, lowestCornerAltitude(body, r, angleRad, contactShape(assembly, props, legsAreOut))),
     verticalSpeedMS: relX * upX + relY * upY,
     horizontalSpeedMS: Math.abs(relX * -upY + relY * upX),
     surfaceSpeedMS,
@@ -128,6 +134,7 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     thrusting: status.burning,
     thrustN: status.burning ? totalThrustN(status.burningEngines, air.pressurePa) : 0,
     nextStage: nextStage === null ? null : stageContents(vessel.blueprint, sim.catalog, nextStage),
+    legs: !withLegs ? null : legsMoving(vessel.legs, timeS, tuning) ? 'moving' : legsAreOut ? 'out' : 'stowed',
     massKg: props.massKg,
     stagePropellantKg: status.feedPropellantKg,
     stagePropellantCapacityKg: status.tanks.reduce((sum, tank) => sum + tank.propellantCapacityKg, 0),
@@ -146,7 +153,7 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     hasParachute: fullParachuteAreaM2(assembly) > 0,
     parachuteOpenBelowM: sim.catalog.tuning.parachuteOpenBelowM,
     parachuteWait:
-      vessel.parachute.status === 'armed' && !landed ? armedParachuteWait(vessel, r, v, assembly, props, sim) : null,
+      vessel.parachute.status === 'armed' && !landed ? armedParachuteWait(vessel, r, v, assembly, props, legsAreOut, sim) : null,
     parachuteOpenFraction: parachuteOpenFraction(vessel.parachute, timeS, sim.catalog.tuning.parachuteOpeningTimeS),
     apoapsisAltitudeM: elements && closed ? elements.apoapsisRadiusM - body.radiusM : null,
     periapsisAltitudeM: elements ? elements.periapsisRadiusM - body.radiusM : null,

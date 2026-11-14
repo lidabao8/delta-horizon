@@ -62,8 +62,10 @@ const RadialDecouplerSchema = z.strictObject({
 
 /** A landing leg, mounted on the side of a part. */
 const LegSchema = z.strictObject({
-  /** How far below its attach point a deployed leg's foot reaches (m). */
+  /** How far below its attach point (its centre) a deployed leg's foot reaches (m). */
   reachBelowM: positive,
+  /** How far beyond its outer face a deployed leg's foot reaches (m). */
+  reachOutM: nonNegative,
 });
 
 const ParachuteSchema = z.strictObject({

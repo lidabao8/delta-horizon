@@ -3,7 +3,8 @@ import { landedPose } from '../flight/contact';
 import type { Vec2 } from '../math/vec2';
 import { propagateKepler } from '../orbit/kepler';
 import { assemble } from '../vessel/assemble';
-import { massProps, standingHeightM } from '../vessel/massProps';
+import { hasLegs, massProps, standingHeightM } from '../vessel/massProps';
+import { legsOut } from './legs';
 import type { SimContext } from './context';
 import type { VesselState } from './state';
 
@@ -32,5 +33,6 @@ export function vesselKinematics(vessel: VesselState, timeS: number, sim: SimCon
     return { r: state.r, v: state.v, angleRad: vessel.angleRad, angularRateRadS: 0 };
   }
   const assembly = assemble(vessel.blueprint, sim.catalog);
-  return landedPose(body, vessel.motion.longitudeRad, standingHeightM(assembly, massProps(assembly, vessel.propellant)), timeS);
+  const legsAreOut = hasLegs(assembly) && legsOut(vessel.legs, timeS, sim.catalog.tuning);
+  return landedPose(body, vessel.motion.longitudeRad, standingHeightM(assembly, massProps(assembly, vessel.propellant), legsAreOut), timeS);
 }

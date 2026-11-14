@@ -2,7 +2,7 @@ import { airAt } from '../bodies/atmosphere';
 import { longitudeAt, rotatingFrameVelocity } from '../bodies/rotation';
 import { getBody, type Body } from '../bodies/system';
 import { limitedTorqueNm, sasRestAngle } from '../flight/attitude';
-import { assessTouchdown, landedPose, liftsOff, lowestCornerAltitude } from '../flight/contact';
+import { assessTouchdown, landedPose, liftsOff, lowestCorner, lowestCornerAltitude } from '../flight/contact';
 import { enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
 import { integrateSegment } from '../flight/integrator';
 import { parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type ParachuteState, type ParachuteWait } from '../flight/parachute';
@@ -13,7 +13,8 @@ import { assemble, type Assembly, type StackPart } from '../vessel/assemble';
 import { dragProfile } from '../vessel/drag';
 import { fullMassFlowKgS, thrustAt } from '../vessel/engine';
 import { NODE_DONE_BELOW_MS } from '../orbit/maneuver';
-import { contactShape, massProps, standingHeightM, type MassProps } from '../vessel/massProps';
+import { contactShape, hasLegs, legTipAngleRad, massProps, standingHeightM, type MassProps } from '../vessel/massProps';
+import { legsOut, settledLegs } from './legs';
 import { activeEngine } from '../vessel/staging';
 import { drainPools, feedPlan, fireableEngines, type FeedPlan, type PlannedEngine } from '../vessel/feed';
 import type { SimContext } from './context';
@@ -127,18 +128,20 @@ export function referenceVelocity(body: Body, r: Vec2, v: Vec2, reference: Veloc
   return { x: v.x - ground.x, y: v.y - ground.y };
 }
 
-/** A vessel's drag areas right now: its shape from each direction, plus its parachute as far as it has opened. */
+/** A vessel's drag areas right now: its shape from each direction (legs only when out), plus its parachute as far as it has opened. */
 export function vesselDragAreas(
   assembly: Assembly,
   sideDragCoefficient: number,
   parachute: ParachuteState,
   timeS: number,
   parachuteOpeningTimeS: number,
+  legsAreOut = false,
 ): DragAreas {
   const profile = dragProfile(assembly);
+  const legs = legsAreOut && profile.legsNoseFirstM2 > 0;
   return {
-    noseFirstM2: profile.noseFirstM2,
-    tailFirstM2: profile.tailFirstM2,
+    noseFirstM2: legs ? profile.noseFirstM2 + profile.legsNoseFirstM2 : profile.noseFirstM2,
+    tailFirstM2: legs ? profile.tailFirstM2 + profile.legsTailFirstM2 : profile.tailFirstM2,
     sideM2: sideDragCoefficient * profile.sideAreaM2,
     fixedM2: parachuteDragAreaM2(assembly, parachute, timeS, parachuteOpeningTimeS),
   };
@@ -162,6 +165,25 @@ export function advanceVessel(vessel: VesselState, timeS: number, dtS: number, s
     : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true);
 }
 
+/**
+ * The limits a touchdown must stay within, for the part that touches first.
+ * On deployed legs with feet on both sides, the tilt limit is the vessel's
+ * tip-over angle, kept between the normal limit and the legs' maximum.
+ */
+function touchdownLimits(assembly: Assembly, props: MassProps, touchingId: string, legsAreOut: boolean, tuning: Tuning) {
+  const part = assembly.allParts.find((candidate) => candidate.instanceId === touchingId) ?? assembly.core.at(-1)!;
+  let maxTiltRad = tuning.touchdown.maxTiltRad;
+  if (legsAreOut && part.def.leg) {
+    const tipRad = legTipAngleRad(assembly, props);
+    if (tipRad !== null) maxTiltRad = Math.min(tuning.legs.maxTiltRad, Math.max(maxTiltRad, tipRad));
+  }
+  return {
+    maxVerticalSpeedMS: part.def.crashToleranceMS,
+    maxHorizontalSpeedMS: tuning.touchdown.maxHorizontalSpeedMS,
+    maxTiltRad,
+  };
+}
+
 function advanceFlying(
   vessel: VesselState,
   r0: Vec2,
@@ -177,6 +199,8 @@ function advanceFlying(
   const tuning = sim.catalog.tuning;
   const props = massProps(assembly, vessel.propellant);
   const events: SimEvent[] = [];
+  // Where the legs are, decided once for the whole step.
+  const legsAreOut = hasLegs(assembly) && legsOut(vessel.legs, timeS, tuning);
 
   let parachute: ParachuteState = vessel.parachute;
   let sasMode: SasMode = vessel.sasMode;
@@ -185,7 +209,7 @@ function advanceFlying(
 
   // An armed parachute opens by itself once low, descending and slow enough.
   // SAS then hangs the vessel tail-down under it, so it lands upright.
-  if (parachute.status === 'armed' && armedParachuteWait(vessel, r0, v0, assembly, props, sim) === null) {
+  if (parachute.status === 'armed' && armedParachuteWait(vessel, r0, v0, assembly, props, legsAreOut, sim) === null) {
     parachute = { status: 'deployed', deployedAtS: timeS };
     sasMode = 'retrograde';
     startReference = 'surface';
@@ -208,7 +232,7 @@ function advanceFlying(
   const fixedParams = {
     body,
     inertiaKgM2: props.inertiaKgM2,
-    drag: vesselDragAreas(assembly, tuning.sideDragCoefficient, parachute, timeS, tuning.parachuteOpeningTimeS),
+    drag: vesselDragAreas(assembly, tuning.sideDragCoefficient, parachute, timeS, tuning.parachuteOpeningTimeS, legsAreOut),
     control: attitudeControl(vessel.steer, torqueNm, tuning.sasNaturalFrequencyRadS, {
       mode: sasMode,
       holdAngleRad: vessel.sasHoldAngleRad,
@@ -263,13 +287,10 @@ function advanceFlying(
   const v = { x: next.vx, y: next.vy };
   const endTimeS = timeS + dtS;
 
-  if (checkContact && lowestCornerAltitude(body, r, next.angleRad, contactShape(assembly, props)) <= 0) {
-    const limits = tuning.touchdown;
-    const touchdown = assessTouchdown(body, r, v, next.angleRad, {
-      maxVerticalSpeedMS: assembly.core.at(-1)!.def.crashToleranceMS,
-      maxHorizontalSpeedMS: limits.maxHorizontalSpeedMS,
-      maxTiltRad: limits.maxTiltRad,
-    });
+  const contact = checkContact ? lowestCorner(body, r, next.angleRad, contactShape(assembly, props, legsAreOut)) : null;
+  if (contact && contact.altitudeM <= 0) {
+    const limits = touchdownLimits(assembly, props, contact.partId, legsAreOut, tuning);
+    const touchdown = assessTouchdown(body, r, v, next.angleRad, limits);
     const longitudeRad = longitudeAt(body, r, endTimeS);
 
     if (!touchdown.safe) {
@@ -296,7 +317,8 @@ function advanceFlying(
     }
 
     // Safe: it settles upright on the spot and turns with the ground.
-    const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant)), endTimeS);
+    // The legs settle where they count: a landed vessel's legs never move under it.
+    const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legsAreOut), endTimeS);
     events.push({
       type: 'landed',
       timeS: endTimeS,
@@ -318,6 +340,7 @@ function advanceFlying(
         velocityReference: startReference,
         propellant,
         parachute,
+        legs: settledLegs(legsAreOut),
         node: null,
       },
       events,
@@ -389,6 +412,7 @@ export function armedParachuteWait(
   v: Vec2,
   assembly: Assembly,
   props: MassProps,
+  legsAreOut: boolean,
   sim: SimContext,
 ): ParachuteWait | null {
   const body = getBody(sim.bodies, vessel.bodyId);
@@ -396,7 +420,7 @@ export function armedParachuteWait(
   const air = referenceVelocity(body, r, v, 'surface');
   return parachuteWait({
     densityKgM3: airAt(body, radiusM - body.radiusM).densityKgM3,
-    heightM: lowestCornerAltitude(body, r, vessel.angleRad, contactShape(assembly, props)),
+    heightM: lowestCornerAltitude(body, r, vessel.angleRad, contactShape(assembly, props, legsAreOut)),
     airspeedMS: Math.hypot(air.x, air.y),
     verticalSpeedMS: (air.x * r.x + air.y * r.y) / radiusM,
     safeSpeedMS: safeParachuteSpeedMS(assembly),
@@ -415,7 +439,9 @@ function advanceLanded(
 ): VesselAdvance {
   const body = getBody(sim.bodies, vessel.bodyId);
   const props = massProps(assembly, vessel.propellant);
-  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, props), timeS);
+  // A landed vessel's legs are settled (see the touchdown), so this does not change while it stands.
+  const legsAreOut = hasLegs(assembly) && legsOut(vessel.legs, timeS, sim.catalog.tuning);
+  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, props, legsAreOut), timeS);
 
   if (status.burning) {
     const thrustN = totalThrustN(status.burningEngines, airAt(body, 0).pressurePa);
@@ -465,7 +491,7 @@ function advanceLanded(
     burning = after;
   }
 
-  const after = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant)), timeS + dtS);
+  const after = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legsAreOut), timeS + dtS);
   return {
     vessel: {
       ...vessel,

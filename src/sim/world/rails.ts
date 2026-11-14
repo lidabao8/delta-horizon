@@ -45,8 +45,12 @@ export function railsBlocker(vessel: VesselState, sim: SimContext): 'thrusting' 
   return inAtmosphere(body, Math.hypot(r.x, r.y) - body.radiusM) ? 'atmosphere' : null;
 }
 
-/** How far above the surface a vessel's centre of mass is when its lowest point touches the ground. */
+/**
+ * How far above the surface a vessel's centre of mass is when its lowest
+ * point touches the ground. For predictions, legs count where they are
+ * heading: out if they are deployed or deploying.
+ */
 export const groundClearanceM = (vessel: VesselState, sim: SimContext): number => {
   const assembly = assemble(vessel.blueprint, sim.catalog);
-  return standingHeightM(assembly, massProps(assembly, vessel.propellant));
+  return standingHeightM(assembly, massProps(assembly, vessel.propellant), vessel.legs.deployed);
 };

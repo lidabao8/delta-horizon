@@ -155,7 +155,8 @@
       },
       "sideMount": true,
       "leg": {
-        "reachBelowM": 1.2
+        "reachBelowM": 2.6,
+        "reachOutM": 0.8
       }
     },
     {

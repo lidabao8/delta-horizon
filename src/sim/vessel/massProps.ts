@@ -80,7 +80,68 @@ export interface ContactRect {
  */
 export type ContactShape = readonly ContactRect[];
 
-export function contactShape(assembly: Assembly, props: Pick<MassProps, 'comM' | 'comAcrossM'>): ContactShape {
+/** A deployed leg, in the assembly's frame: from its foot up to its top, and across from its inner face out to its foot. */
+interface DeployedLeg {
+  readonly id: string;
+  readonly footM: number;
+  readonly topM: number;
+  readonly acrossMinM: number;
+  readonly acrossMaxM: number;
+  /** Across position of the foot's outer edge. */
+  readonly footAcrossM: number;
+}
+
+const legCache = new WeakMap<Assembly, readonly DeployedLeg[]>();
+
+/** Every landing leg as it stands when deployed: reaching down and out from where it is mounted. */
+function deployedLegs(assembly: Assembly): readonly DeployedLeg[] {
+  let legs = legCache.get(assembly);
+  if (!legs) {
+    const byId = new Map(assembly.allParts.map((part) => [part.instanceId, part]));
+    legs = assembly.sideParts
+      .filter((part) => part.def.leg)
+      .map((part) => {
+        const parent = part.parentId === null ? undefined : byId.get(part.parentId);
+        const outward = Math.sign(part.acrossM - (parent?.acrossM ?? 0)) || 1;
+        const inner = part.acrossM - (outward * part.diameterM) / 2;
+        const footAcrossM = part.acrossM + outward * (part.diameterM / 2 + part.def.leg!.reachOutM);
+        return {
+          id: part.instanceId,
+          footM: part.centreM - part.def.leg!.reachBelowM,
+          topM: part.bottomM + part.heightM,
+          acrossMinM: Math.min(inner, footAcrossM),
+          acrossMaxM: Math.max(inner, footAcrossM),
+          footAcrossM,
+        };
+      });
+    legCache.set(assembly, legs);
+  }
+  return legs;
+}
+
+/** Whether the vessel has landing legs at all. */
+export const hasLegs = (assembly: Assembly): boolean => deployedLegs(assembly).length > 0;
+
+/**
+ * The tilt a touchdown on deployed legs survives before the vessel would tip
+ * over: atan(stance / height of the centre of mass above the feet), where the
+ * stance is the across distance from the centre of mass to the nearer foot.
+ * Null unless there are feet on both sides of the centre of mass.
+ */
+export function legTipAngleRad(assembly: Assembly, props: Pick<MassProps, 'comM' | 'comAcrossM'>): number | null {
+  const legs = deployedLegs(assembly);
+  const offsets = legs.map((leg) => leg.footAcrossM - props.comAcrossM);
+  if (!offsets.some((offset) => offset > 0) || !offsets.some((offset) => offset < 0)) return null;
+  const stanceM = Math.min(...offsets.map(Math.abs));
+  const heightM = props.comM - Math.min(...legs.map((leg) => leg.footM));
+  return Math.atan2(stanceM, heightM);
+}
+
+/**
+ * The vessel's contact shape. With `legsOut`, landing legs reach down and out
+ * to their feet; otherwise they sit folded where they are mounted.
+ */
+export function contactShape(assembly: Assembly, props: Pick<MassProps, 'comM' | 'comAcrossM'>, legsOut = false): ContactShape {
   const { comM, comAcrossM } = props;
   const half = assembly.maxDiameterM / 2;
   const rects: ContactRect[] = [
@@ -104,7 +165,19 @@ export function contactShape(assembly: Assembly, props: Pick<MassProps, 'comM' |
       bottomPartId: bottom.instanceId,
     });
   }
+  const deployed = legsOut ? new Map(deployedLegs(assembly).map((leg) => [leg.id, leg])) : null;
   for (const part of assembly.sideParts) {
+    const leg = deployed?.get(part.instanceId);
+    if (leg) {
+      rects.push({
+        alongMinM: leg.footM - comM,
+        alongMaxM: leg.topM - comM,
+        acrossMinM: leg.acrossMinM - comAcrossM,
+        acrossMaxM: leg.acrossMaxM - comAcrossM,
+        bottomPartId: part.instanceId,
+      });
+      continue;
+    }
     rects.push({
       alongMinM: part.bottomM - comM,
       alongMaxM: part.bottomM + part.heightM - comM,
@@ -118,6 +191,11 @@ export function contactShape(assembly: Assembly, props: Pick<MassProps, 'comM' |
 
 /**
  * How high the centre of mass stands above the ground when the vessel stands
- * upright on its lowest point. For a single stack it is `comM`.
+ * upright on its lowest point (its feet, with `legsOut`). For a single stack
+ * it is `comM`.
  */
-export const standingHeightM = (assembly: Assembly, props: Pick<MassProps, 'comM'>): number => props.comM - assembly.lowestM;
+export function standingHeightM(assembly: Assembly, props: Pick<MassProps, 'comM'>, legsOut = false): number {
+  if (!legsOut || !hasLegs(assembly)) return props.comM - assembly.lowestM;
+  const feetM = Math.min(...deployedLegs(assembly).map((leg) => leg.footM));
+  return props.comM - Math.min(assembly.lowestM, feetM);
+}

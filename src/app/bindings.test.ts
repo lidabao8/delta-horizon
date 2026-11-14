@@ -24,6 +24,7 @@ describe('default bindings', () => {
       throttleCut: 'X',
       stage: 'Space',
       cycleSas: 'T',
+      toggleLegs: 'G',
       toggleVelocityReference: 'V',
       toggleMap: 'M',
       warpDown: ',',

@@ -20,7 +20,7 @@
 - [x] 2. Assembly in two dimensions: positions, mass properties, drag (**Physics core**). `Assembly.parts` became `core` and `allParts`; the dev menu's "Side parts" scenario shows a one-sided booster drawn on the correct side.
 - [x] 3. Several engines, feed pools, crossfeed and drain order (**Physics core**). `autoStage`'s side-stack rule (boosters light with the first press, rings drop next) was brought forward from step 4, because the drain order depends on it. Three more golden flights (static fire, node burn, three-tank stage) were recorded first.
 - [x] 4. Stored staging and separation of side stacks (**Physics core**). All decouplers of a stage separate at the same instant; one event per press (with lists of engines, pieces and decouplers). A golden of separations on the pad was recorded first.
-- [ ] 5. Ground contact and landing legs (**Physics core**)
+- [x] 5. Ground contact and landing legs (**Physics core**). Leg values changed (they did not reach below an engine) and both toggles are refused while landed; see Deploying and retracting legs.
 - [ ] 6. Engineer's readouts: piecewise Δv, TWR by body, CoM and CoT, warnings
 - [ ] 7. Builder: side attachment, mirror symmetry, staging editor, markers
 - [ ] 8. Flight view, HUD and audio for the new parts
@@ -64,7 +64,7 @@ Out (later milestones):
 - **A. One-sided attachment: allowed.** Symmetry is on by default; with it off, a single part can be attached on one side. Thrust that misses the centre of mass then turns the vessel, the panel warns about it, and SAS must fight it. Without this, the centre of mass could never leave the axis and the CoM/CoT markers and warnings would never show anything. Docking (Milestone 4) will make lopsided vessels anyway, so the sim needs two-dimensional mass properties either way.
 - **B. Struts deferred** to Milestone 5 (see Out). Agreed.
 - **C. A nose cone: added.** Side boosters end in a blunt tank top, which makes noticeable drag; a nose cone gives them a pointed end. It is one small part with no new code.
-- **D. Legs deploy and retract** (the user chose this over "always out"). A key toggles every leg on the vessel; see "Landing legs" under Rules.
+- **D. Legs deploy and retract** (the user chose this over "always out"). A key toggles every leg on the vessel; see "Landing legs" under Rules. While landed, the key is refused both ways (stowing would drop the vessel onto its engine, deploying would lift it a metre in one step).
 
 ## Rules
 
@@ -139,11 +139,14 @@ Out (later milestones):
 - **One toggle for the whole vessel:** a `toggleLegs` action (default `KeyG`, which no action uses; rebindable) sends a `toggleLegs` command. Legs are not part of staging and `autoStage` ignores them.
 - **Vessel state:** `legs: { deployed: boolean; changedAtS: number }` (absent, or ignored, on vessels without legs). A vessel spawns with its legs **deployed**, so a design with legs stands on them on the pad.
 - **Moving takes time:** legs swing over `legDeployTimeS`. They count as deployed for contact, drag and the tilt limit only once fully out; while moving, and when retracted, they count as retracted. The renderer animates between the two from `changedAtS`.
-- **Retracting is refused while landed** (the vessel would drop onto its engine). The refusal is reported as an event, so the HUD can say why.
+- **Moving the legs is refused while landed**, both ways: stowing would drop the vessel onto its engine, deploying would lift it a metre in one step. The refusal is reported as an event (`legsRefused`), so the HUD can say why.
+- **Touchdown settles the legs:** out if they were fully out, otherwise stowed (even if they were on their way out), with no movement left. A landed vessel's legs therefore never change under it, on the ground or through a rails warp.
+- **One answer per step:** whether the legs are out is decided at the start of each step and used for contact, touchdown limits, standing height and drag throughout it. Predictions (rails warp's impact stop) count legs where they are heading.
+- **Overlap:** the design's overlap check uses legs as mounted (stowed); a deployed leg may swing through a neighbouring part. Parts of one vessel never collide.
 - **Drag:** deployed legs add their face to the end-on drag (as other side parts do); retracted legs add none, as they sit flush. Their side area is the same either way.
 - **Warp catch-up:** the state is a time stamp, so a rails-warp step needs nothing: after it, legs that were moving are fully out or in.
 - **HUD:** a legs indicator (out, moving, in), and a warning when descending toward a surface below 2,000 m (`legWarnBelowM`) with retracted legs.
-- **Events:** `legsDeployed`, `legsRetracted` and `legsRetractRefused`; both event switches (`eventMessages.ts`, `eventSounds.ts`) handle them.
+- **Events:** `legsMoving` (with `deploying`) and `legsRefused`; both event switches (`eventMessages.ts`, `eventSounds.ts`) handle them. On a vessel without legs the key does nothing and makes no event.
 
 ### Engineer's panel
 
@@ -168,7 +171,7 @@ Out (later milestones):
 | Part | Size (across × along) | Dry mass | Key stats | Cost | Drag (top / bottom Cd) | Crash tolerance |
 |---|---|---|---|---|---|---|
 | Radial decoupler | 0.3 m × 0.8 m | 60 kg | Eject impulse 1,500 N·s outward; crossfeed off by default | ₣400 | 0.6 / 0.8 | 8 m/s |
-| Landing leg | 0.4 m × 2.0 m (reaches 1.2 m below its attach point) | 90 kg | Stance from its outer edge | ₣700 | 0.6 / 0.8 | 14 m/s |
+| Landing leg | 0.4 m × 2.0 m; deployed, its foot reaches 2.6 m below its attach point (its centre) and 0.8 m beyond its outer face | 90 kg | Mounted at the very foot of a tank, its feet sit 1.1 m below an Engine A | ₣700 | 0.6 / 0.8 | 14 m/s |
 | Nose cone | 1.25 m × 1.0 m | 40 kg | none | ₣200 | 0.15 / 0.8 | 8 m/s |
 
 ### New tuning constants (`data/tuning.json`)
@@ -176,7 +179,7 @@ Out (later milestones):
 | Constant | Value |
 |---|---|
 | Legs: maximum touchdown tilt | 0.6 rad (34°) |
-| Legs: time to deploy or retract | 1.5 s |
+| Legs: time to deploy or retract | 1.5 s (`legs.deployTimeS`) |
 | Legs: warning below, when retracted and descending | 2,000 m above the ground |
 | Side attachment snap | 0.1 m |
 | Off-centre thrust warning | thrust torque above 0.5 × available control torque |

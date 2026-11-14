@@ -32,6 +32,10 @@ export type SimEvent =
       readonly decouplerIds: readonly string[];
     }
   | { readonly type: 'parachuteArmed'; readonly timeS: number; readonly vesselId: string }
+  /** The landing legs started to swing out, or in. */
+  | { readonly type: 'legsMoving'; readonly timeS: number; readonly vesselId: string; readonly deploying: boolean }
+  /** The legs key was pressed while landed: legs do not move while the vessel stands on the ground. */
+  | { readonly type: 'legsRefused'; readonly timeS: number; readonly vesselId: string }
   | { readonly type: 'parachuteDeployed'; readonly timeS: number; readonly vesselId: string }
   | {
       readonly type: 'parachuteDestroyed';

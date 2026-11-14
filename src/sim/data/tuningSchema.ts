@@ -37,6 +37,8 @@ export const TuningSchema = z
      * at the maximum for light ones. A vessel with no torque gets none.
      */
     turnAcceleration: z.strictObject({ minRadS2: positive, maxRadS2: positive }),
+    /** Landing legs: how long they take to swing out or in, the most tilt a touchdown on them survives, and the height below which a descent with them stowed is warned about. */
+    legs: z.strictObject({ deployTimeS: positive, maxTiltRad: positive, warnBelowM: positive }),
     autosaveIntervalS: positive,
     camera: z.strictObject({
       /** Below this altitude the camera is fully aligned to local vertical. */

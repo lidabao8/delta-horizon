@@ -64,6 +64,7 @@ export function flightCommands(
   let reference = vessel.velocityReference;
   for (const action of pressed) {
     if (action === 'stage') commands.push({ type: 'stage' });
+    if (action === 'toggleLegs') commands.push({ type: 'toggleLegs' });
     if (action === 'cycleSas') {
       sasMode = nextSasMode(sasMode, vessel.hasNode ?? false, vessel.sasModes);
       commands.push({ type: 'setSasMode', mode: sasMode });

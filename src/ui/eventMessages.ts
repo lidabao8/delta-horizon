@@ -62,6 +62,10 @@ export function eventMessage(
       return concernsActive ? { text: 'Stage separated', tone: 'info' } : null;
     case 'parachuteArmed':
       return concernsActive ? { text: 'Parachute armed', tone: 'info' } : null;
+    case 'legsMoving':
+      return concernsActive ? { text: event.deploying ? 'Legs deploying' : 'Legs stowing', tone: 'info' } : null;
+    case 'legsRefused':
+      return concernsActive ? { text: 'Legs cannot move while landed', tone: 'info' } : null;
     case 'parachuteDeployed':
       return concernsActive ? { text: 'Parachute deployed', tone: 'good' } : null;
     case 'parachuteDestroyed':

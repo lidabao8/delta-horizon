@@ -16,6 +16,7 @@
   "parachuteOpeningTimeS": 2,
   "parachuteOpenBelowM": 1000,
   "turnAcceleration": { "minRadS2": 0.1, "maxRadS2": 1.0 },
+  "legs": { "deployTimeS": 1.5, "maxTiltRad": 0.6, "warnBelowM": 2000 },
   "autosaveIntervalS": 180,
   "camera": {
     "alignToVerticalBelowM": 30000,

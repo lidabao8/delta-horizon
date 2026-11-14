@@ -2,7 +2,7 @@ import { sasRestAngle } from '../flight/attitude';
 import type { SasMode, VelocityReference } from '../flight/sas';
 import { clamp } from '../math/angles';
 import { assemble } from '../vessel/assemble';
-import { massProps } from '../vessel/massProps';
+import { hasLegs, massProps } from '../vessel/massProps';
 import type { PartDef } from '../data/partSchema';
 import { nextStageToFire } from '../vessel/staging';
 import { fireableEngines } from '../vessel/feed';
@@ -41,7 +41,9 @@ export type Command =
   /** Career: research a tech node, paying its science. Refused if it is not available or affordable. */
   | { readonly type: 'research'; readonly techId: string }
   /** Career: buy the next launchpad level. Refused if there is none or it is not affordable. */
-  | { readonly type: 'upgradeLaunchpad' };
+  | { readonly type: 'upgradeLaunchpad' }
+  /** Swings the landing legs out, or in. Refused while landed; nothing happens on a vessel without legs. */
+  | { readonly type: 'toggleLegs' };
 
 export interface CommandResult {
   readonly world: WorldState;
@@ -123,6 +125,17 @@ export function applyCommand(world: WorldState, command: Command, sim: SimContex
 
     case 'stage':
       return stage(world, vessel, sim);
+
+    case 'toggleLegs': {
+      if (!hasLegs(assemble(vessel.blueprint, sim.catalog))) return unchanged(world);
+      if (vessel.motion.kind === 'landed') {
+        return { world, events: [{ type: 'legsRefused', timeS: world.timeS, vesselId: vessel.id }] };
+      }
+      const deploying = !vessel.legs.deployed;
+      return updated(world, { ...vessel, legs: { deployed: deploying, changedAtS: world.timeS } }, [
+        { type: 'legsMoving', timeS: world.timeS, vesselId: vessel.id, deploying },
+      ]);
+    }
   }
   return unchanged(world);
 }
