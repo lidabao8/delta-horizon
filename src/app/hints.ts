@@ -8,7 +8,7 @@ import type { Action } from './bindings';
  * without a browser. The player's settings remember which have been shown.
  */
 
-export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach'] as const;
+export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust'] as const;
 export type HintId = (typeof HINT_IDS)[number];
 
 /** Below this height over another body's surface, the landing hint is due. */
@@ -32,9 +32,13 @@ export interface HintContext {
   readonly maneuverNodes?: boolean;
   /** Whether SAS can follow the velocity (prograde and retrograde; in a career, once researched). Defaults to true. */
   readonly sasFollowsVelocity?: boolean;
+  /** In the builder: the design has a stage whose thrust misses the centre of mass (the engineer's panel warns of it). */
+  readonly offCentreThrust?: boolean;
 }
 
 function isDue(id: HintId, context: HintContext): boolean {
+  // The one builder hint: it needs no flight.
+  if (id === 'offCentreThrust') return context.offCentreThrust === true;
   const flight = context.readouts;
   if (!flight) return false;
   const flying = !flight.landed;
@@ -138,5 +142,13 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
           '(about 8 m/s for an engine), with almost no sideways speed. Watch the vertical and horizontal speed readouts.',
       };
     }
+    case 'offCentreThrust':
+      return {
+        title: 'Thrust off centre',
+        body:
+          "One of this rocket's stages pushes along a line that misses its centre of mass (the yellow circles; the triangle marks the thrust), " +
+          'so it will turn the rocket when it fires, and SAS may not be able to hold it straight. The warning under the parts list names the stage. ' +
+          `Put the same parts on both sides (turn mirror symmetry on with ${key('toggleSymmetry')}) and their pushes cancel.`,
+      };
   }
 }

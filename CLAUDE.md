@@ -253,6 +253,8 @@ One line per decision, newest at the bottom. Where a later decision replaced an 
 - 2026-11-14: Landing legs (G, rebindable) take 1.5 s to swing and count only when fully out; they are refused both ways while landed (changing user decision D's detail, reported to the user), and settle at touchdown so a landed vessel's legs never change. Deployed feet reach 2.6 m down and 0.8 m out; the touching part's own crash tolerance applies; on legs with feet on both sides the tilt limit is the tip-over angle, between 20° and 34°. The crash cause comes from the same limits.
 - 2026-11-14: The engineer's panel flies the stage key's sequence with the sim's own feed rules: burn segments split at each pool burnout, each at the burning engines' combined Isp; the next press comes when the burning engines it would drop are dry (or all are, if it drops none). A single-engine stage computes exactly as before. Stages report several engines, the centre of thrust, and an off-centre warning when thrust torque exceeds half the control torque.
 
+- 2026-11-14 (3b step 1): Side boosters (radial decoupler, nose cone; needs staging, heavy tanks and a first orbit; 50 science) and Landing legs (needs the lander engine; 40 science) added to `data/tech.json` at the plan's starting prices (advisor agreed). A builder hint, "Thrust off centre", is the one hint shown outside flight. The scripted pilot steers by hand on Hold when a career refuses SAS Prograde or Retrograde. A dev scenario "Career: after a flyby", and a second launch entry (`dev-alt`) for when port 5173 is taken.
+
 **Roadmap decisions (2026-11-14, after the planning session)**
 
 - 2026-11-14: The milestone order in `docs/roadmap.md` part 1 is approved (user): 3b finish rocket design depth; 4 flight interface, map and time warp; 5 builder pick up and place; 6 visual effects; S part sprites; 7 rendezvous and docking; 8 science depth, game rules and Science mode; 9 probes, power and comms; 10 atmosphere, heat and structure; 11 the inner system; 12 transfer planning and Era 4 propulsion; 13 crew, EVA and life support; 14 contracts, reputation and facilities; 15 reusability; 16 ISRU and depots; 17 Hardcore and Challenges; 18 whole-game balance. Older lines' "Milestone 4" (docking), "Milestone 5" (heat) and "Milestone 6" (interplanetary) are now 7, 10 and 11–12. Each milestone still needs its own approved plan.
@@ -269,6 +271,7 @@ One line per decision, newest at the bottom. Where a later decision replaced an 
 Nothing in this section is a decision. Each line waits for the user; the reasons are in `docs/roadmap.md` part 9. When the user decides one, move it to the decisions log above as a dated line and delete it here.
 
 - Open: which of the hand checks in `docs/handoff.md` have been done.
+- Open (found in 3b step 1): a 9 t stack rocket (Engine A, then Vacuum Engine) already reaches a Lumen flyby, so the 30 t launchpad is not needed for it. Accept, gate the vacuum engine behind First orbit, or lower the 9 t launchpad? Nothing changed yet.
 - Proposed: user-facing "programme" becomes "program" (placed in Milestone 4). Open: whether all user-facing text changes to American spelling.
 - Proposed: Science mode's launchpad levels open with milestones, because it has no funds.
 - Proposed: regions (named arcs of a body's surface) as the 2D form of biomes; each situation still pays once.

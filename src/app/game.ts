@@ -795,28 +795,33 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const checkHints = (readouts: FlightReadouts | null): void => {
     // One card at a time: hints wait while the tutorial is showing. Events wait with them
     // (all but the latest few hundred), so a moment that passed meanwhile is not missed.
-    if (mode !== 'flight' || overlay.open || hintCard.open || tutorialCard.open) {
+    if ((mode !== 'flight' && mode !== 'builder') || overlay.open || hintCard.open || tutorialCard.open) {
       if (eventsForHints.length > 500) eventsForHints = eventsForHints.slice(-500);
       return;
     }
-    const events = eventsForHints;
-    eventsForHints = [];
+    // In the builder only the builder's own hint can be due; flight events wait for the next flight check.
+    const inFlight = mode === 'flight';
+    const events = inFlight ? eventsForHints : [];
+    if (inFlight) eventsForHints = [];
     const context: HintContext = {
       readouts,
       homeBodyId: homeId,
       atmosphereTopM: readouts ? (getBody(sim.bodies, readouts.bodyId).atmosphere?.topAltitudeM ?? null) : null,
-      mapOpen,
-      encounterBodyId: mapOpen ? scene.plannedEncounter() : null,
+      mapOpen: inFlight && mapOpen,
+      encounterBodyId: inFlight && mapOpen ? scene.plannedEncounter() : null,
       events,
       activeVesselId: scene.state.activeVesselId,
       maneuverNodes: allowed(scene.state.career, sim.catalog).maneuverNodes,
       sasFollowsVelocity: allowed(scene.state.career, sim.catalog).sasModes.includes('prograde'),
+      offCentreThrust: mode === 'builder' && builder.offCentreWarning,
     };
     const next = dueHints(context, settings.hintsSeen, settings.hints)[0];
     if (!next) return;
     settings = { ...settings, hintsSeen: [...settings.hintsSeen, next] };
     saveSettings(settings);
     const text = hintText(next, (action) => `[${describeAction(settings.bindings, action)}]`, bodyName, context);
+    // In the builder the panel is on the right, so the card goes to the left (as the tutorial's does).
+    hintCard.element.classList.toggle('guide-left', mode === 'builder');
     hintCard.show({
       kicker: 'Hint',
       title: text.title,

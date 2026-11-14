@@ -18,7 +18,7 @@ Why this comes first, and why as its own milestone, is in `docs/roadmap.md` part
 ## Status
 
 - [x] 0. Look first, then record: golden records of a boosted flight and a legs landing. What already exists is listed under step 0; six flight records and five design records added in `src/sim/world/goldenSideParts.test.ts`.
-- [ ] 1. Career: costs, two tech nodes, balance checks (Milestone 3 step 9)
+- [x] 1. Career: costs, two tech nodes, balance checks (Milestone 3 step 9). Prices 50 and 40 kept; boosters open nothing early; **a pre-existing finding reported to the user**: a 9 t stack rocket already reaches a Lumen flyby (see step 1).
 - [ ] 2. Scripted flights: boosted, crossfed and on legs (Milestone 3 step 10, first half)
 - [ ] 3. Flight drawing of side parts, legs and plumes (Milestone 3 step 8, first half)
 - [ ] 4. HUD, messages and audio for legs and stages (Milestone 3 step 8, second half)
@@ -98,6 +98,18 @@ From `docs/milestone-3.md` step 9, with a measuring step put in front of the pri
   - the 2.7 t and 4.5 t launchpad checks still hold (the new nodes need a first orbit, so they cannot help there);
   - **the 9 t launchpad and a Lumen flyby.** Today's test only refuses one particular Lumen rocket on that launchpad by mass. Compute, by Δv budget with the same 15% margin as the Lumen-return check, the best 9 t stack rocket and the best 9 t boosted rocket against what a flyby needs.
 - **Stop and report** to the user, with a recommendation, if any existing row changes, or if boosters newly make a Lumen flyby possible on the 9 t launchpad. Either would be a balance change. Do not change a part, a limit or an existing node to make a check pass.
+
+**What step 1 found and did (2026-11-14).**
+
+- **Measured** from the scripted career (unchanged): 55 science after the first orbit, 102 after the Lumen flyby, 182 after the landing, as documented. Cradle gives at most 105 science before any Lumen flight (its four situations, 60, and the four milestones that need no Lumen, 45).
+- **Prices kept at the starting values** (advisor agreed): Side boosters 50 science (it needs staging and heavy tanks: 145 with its prerequisites), Landing legs 40 (it needs the lander engine: 120 with what the scripted career lacks after the flyby). The scripted career buys neither, so none of its purchases moves. Part costs were already in `data/parts.json` (₣400, ₣700, ₣200; see step 0).
+- **Pacing, for the user:** on the scripted path, Side boosters cannot be owned before Lumen science exists (145 > 105), and Landing legs cannot be bought before the first landing (62 science left after deep throttling, against 120 for the lander engine and legs). After the landing, 182 science buys one new branch, not both (230). All eleven nodes cost 425; the scripted career has earned 317 by the landing, and the return from Lumen adds more (not totalled here).
+- **Locks:** none needed in code. A part is locked unless a researched node lists it, so the palette greys the three parts and `lockedIssues` names the node ("Radial Decoupler is not researched yet (Side boosters)"); launch refuses.
+- **Hint:** "Thrust off centre", shown once in the builder when the engineer's off-centre warning is on (`offCentreThrust` in `src/app/hints.ts`). It is the one hint shown outside flight; in the builder it sits on the left, like the tutorial's card.
+- **The 9 t launchpad** (Δv budget: 3.4 km/s to orbit and 0.9 to Lumen, plus 15%: 4,945 m/s). Best stack: **5,382 m/s** (Engine A first stage with 2,830 kg, Vacuum Engine upper stage with 3,625 kg). Best boosted: **5,352 m/s** (one pair of 575 kg drop tanks with crossfeed on an Engine A core, Vacuum Engine upper stage). **Boosters do not newly make a flyby possible**, so step 1's stop condition did not fire.
+- **Reported to the user, not changed: a 9 t stack already reaches Lumen.** The budget passes, and the scripted pilot flies it: a career with only what Cradle's science buys (staging, wider tanks, vacuum engine: 95 of 105; no Stability system, so the pilot points by hand on SAS Hold) launches a 8.9 t two-stage stack with a parachute through the ₣30k funds floor (it costs ₣15.8k), reaches orbit and passes into Lumen's sphere with about 360 kg to spare. The documents' "a Lumen rocket needs the 30 t launchpad" holds only for the particular rocket the test refuses. This predates 3b. It is pinned by a test named "REPORTED FINDING, awaiting the user", meant to fail if the balance changes.
+- **The scripted pilot** points the vessel by hand (steering with SAS on Hold) when a career refuses SAS Prograde or Retrograde. It never does so when those modes are allowed, so every earlier scripted flight is flown exactly as before.
+- **A dev scenario**, "Career: after a flyby", loads a career with everything researched but the two new nodes and 200 science, for checking them in the browser.
 
 **Tests:** the checks above; locked parts refused in the builder and at launch; a save made before this step loads with the two nodes unresearched and nothing else different.
 **Physics core:** no. **Save format:** none expected: nodes and costs are data, and a saved career lists the nodes it has researched. If loading an older career save needs a migration after all, stop and treat it as a save format change (new version, migration, fixture, advisor).

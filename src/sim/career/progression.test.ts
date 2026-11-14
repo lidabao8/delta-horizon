@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Blueprint } from '../data/blueprintSchema';
 import { Pilot } from '../testing/flights';
 import { testSim } from '../testing/sim';
-import { capsuleParts, lumenRocket, orbiter, sounder, spaceHopper, stack } from '../testing/designs';
+import { boosterRocket, capsuleParts, lumenRocket, orbiter, sounder, spaceHopper, stack } from '../testing/designs';
+import { legLander } from '../testing/landers';
 import type { SimEvent } from '../world/events';
 import { emptyWorld, type WorldState } from '../world/state';
 import { tickWorld } from '../world/warp';
@@ -10,6 +11,8 @@ import { designCost } from './costs';
 import { staged, vesselStats } from '../vessel/deltaV';
 import { launchDesign, launchMassLimitKg, launchRefusal } from './launch';
 import { newCareer } from './state';
+import { researchBlocker } from './tech';
+import { G0_MS2 } from '../constants';
 
 /**
  * A career played from the first flight to standing on Lumen, as a careful
@@ -141,6 +144,20 @@ describe('a career, played from the first flight', () => {
     console.log(log.join('\n'));
     expect(crashed(landed), log.join('\n')).toBe(false);
     expect(world.career!.milestones, log.join('\n')).toContain('lumenLanding');
+    // Row for row, the table in docs/milestone-2.md: funds to the nearest ₣100 and science after each flight.
+    const rows = log
+      .filter((line) => /^(Sounder|Space hopper|Orbiter|Lumen flyby|Lumen lander) /.test(line))
+      .map((line) => {
+        const [, funds, science] = /: ₣(\d+), ([\d.]+) science/.exec(line)!;
+        return [Math.round(Number(funds) / 100) / 10, Number(science)];
+      });
+    expect(rows, log.join('\n')).toEqual([
+      [30.1, 20],
+      [45.5, 70],
+      [47.6, 55],
+      [25, 102],
+      [80.1, 182],
+    ]);
   }, 600_000);
 
   it('leaves the last milestone, returning from Lumen, within reach of the 30 t launchpad (by Δv budget, not flown)', () => {
@@ -249,4 +266,186 @@ describe('a career, played from the first flight', () => {
     const thirdPad: WorldState = { ...world, career: { ...career, launchpadLevel: 2, funds: 1e6 } };
     expect(launchRefusal(thirdPad, lumenRocket('Too big', 0.5), sim)?.kind).toBe('tooHeavy');
   });
+});
+
+/**
+ * Milestone 3b: the Side boosters and Landing legs nodes. The scripted career
+ * above buys neither, so it is unchanged; these checks say what the new nodes
+ * can and cannot open early.
+ */
+describe('the new parts in a career (Milestone 3b)', () => {
+  /** Every node a node needs, itself included, with their total cost in science. */
+  const costWithPrerequisites = (nodeId: string): number => {
+    const seen = new Set<string>();
+    const visit = (id: string): void => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      for (const required of catalog.tech.find((node) => node.id === id)!.requires) visit(required);
+    };
+    visit(nodeId);
+    return [...seen].reduce((sum, id) => sum + catalog.tech.find((node) => node.id === id)!.costScience, 0);
+  };
+
+  /** All the science a career can earn before any flight to Lumen: Cradle's situations and the milestones that need no Lumen. */
+  const cradleScience = (): number => {
+    const science = catalog.career.science;
+    const multiplier = science.bodies['cradle']!.multiplier;
+    // Landed on the home body does not count (docs/milestone-2.md).
+    const bands = Object.entries(science.bands).reduce((sum, [band, value]) => sum + (band === 'landed' ? 0 : value * multiplier), 0);
+    const milestones = (['reach10km', 'reachSpace', 'orbit', 'returnFromSpace'] as const).reduce(
+      (sum, id) => sum + catalog.career.milestones[id].science,
+      0,
+    );
+    return bands + milestones;
+  };
+
+  it('need a first orbit and a Lumen flyby, and cost science', () => {
+    const boosters = catalog.tech.find((node) => node.id === 'sideBoosters')!;
+    const legs = catalog.tech.find((node) => node.id === 'landingLegs')!;
+    expect(boosters.unlocks.parts).toEqual(['radial-decoupler', 'nose-cone']);
+    expect(legs.unlocks.parts).toEqual(['landing-leg']);
+    expect(boosters.costScience).toBeGreaterThan(0);
+    expect(legs.costScience).toBeGreaterThan(0);
+    const beforeOrbit = { ...newCareer(catalog), science: 1000, researched: catalog.tech.map((node) => node.id).filter((id) => id !== 'sideBoosters' && id !== 'landingLegs'), milestones: ['reach10km', 'reachSpace', 'returnFromSpace'] as ('reach10km' | 'reachSpace' | 'returnFromSpace')[] };
+    expect(researchBlocker(beforeOrbit, 'sideBoosters', catalog)).toMatch(/First orbit/);
+    expect(researchBlocker({ ...beforeOrbit, researched: ['basics', 'staging', 'sas', 'deepThrottle'] }, 'landingLegs', catalog)).toMatch(/Lander engine/);
+  });
+
+  it('cannot help reach Lumen the first time: Side boosters and what it needs cost more science than Cradle gives', () => {
+    // 105 science from Cradle; staging, wider and heavy tanks and Side boosters cost 145.
+    expect(cradleScience()).toBe(105);
+    expect(costWithPrerequisites('sideBoosters')).toBeGreaterThan(cradleScience());
+    // Landing legs need the lander engine, which needs a Lumen flyby.
+    expect(costWithPrerequisites('landingLegs')).toBeGreaterThan(cradleScience());
+  });
+
+  it('refuses a design with a part not yet researched, in the builder’s checks and at launch', () => {
+    const booster = boosterRocket();
+    const legsDesign = legLander(true);
+    const career = { ...newCareer(catalog), funds: 1e6, launchpadLevel: 3, researched: catalog.tech.map((node) => node.id).filter((id) => id !== 'sideBoosters' && id !== 'landingLegs') };
+    const world: WorldState = { ...emptyWorld(), career };
+    const refusal = launchRefusal(world, booster, sim);
+    expect(refusal?.kind).toBe('locked');
+    expect(refusal?.kind === 'locked' && refusal.issues.join(' ')).toMatch(/Radial Decoupler is not researched yet \(Side boosters\)/);
+    expect(launchRefusal(world, legsDesign, sim)?.kind).toBe('locked');
+    const researched = { ...world, career: { ...career, researched: catalog.tech.map((node) => node.id) } };
+    expect(launchRefusal(researched, booster, sim)).toBeNull();
+    expect(launchRefusal(researched, legsDesign, sim)).toBeNull();
+  });
+
+  /**
+   * The 9 t launchpad and a Lumen flyby, by Δv budget: about 3.4 km/s to
+   * orbit and 0.9 to Lumen (as in the Lumen-return check), plus the same 15%.
+   * Vacuum Δv from the rocket equation, with masses and Isp from the
+   * catalog. Engine-less drop tanks are computed segment by segment here (the
+   * engineer's panel presses a stage that drops no engine only when every
+   * engine is dry, so it would carry the tanks to core burnout).
+   */
+  const FLYBY_NEED_MS = (3_400 + 900) * 1.15;
+  const LIMIT_KG = catalog.career.launchpad[2]!.massLimitKg;
+  const part = (id: string) => catalog.parts[id]!;
+  const capsuleKg = part('capsule').dryMassKg;
+  const decouplerKg = part('decoupler').dryMassKg;
+  const radialKg = part('radial-decoupler').dryMassKg;
+  const tankDry = part('tank').tank!.dryMassFraction;
+  const engines = (['engine-a', 'engine-v'] as const).map((id) => ({ id, massKg: part(id).dryMassKg, ispS: part(id).engine!.ispVacS }));
+  const engineA = engines[0]!;
+  const dv = (ispS: number, m0: number, m1: number): number => ispS * G0_MS2 * Math.log(m0 / m1);
+  const STEP_KG = 25;
+  const steps = (maxKg: number): number[] => Array.from({ length: Math.floor(maxKg / STEP_KG) + 1 }, (_, i) => i * STEP_KG);
+  /** An optional upper stage above a stack decoupler: none, or each engine with each amount of propellant. */
+  const uppers = [{ massKg: 0, deltaV: () => 0, label: 'none' }, ...engines.flatMap((engine) => steps(6000).map((kg) => ({
+    massKg: engine.massKg + (1 + tankDry) * kg + decouplerKg,
+    deltaV: () => dv(engine.ispS, capsuleKg + engine.massKg + (1 + tankDry) * kg, capsuleKg + engine.massKg + tankDry * kg),
+    label: `${engine.id} ${kg} kg`,
+  })))];
+
+  /** The best two-stage stack (an Engine A first stage below any upper stage) that the 9 t launchpad takes. */
+  function bestStack(): { deltaVMS: number; label: string } {
+    let best = { deltaVMS: 0, label: '' };
+    for (const upper of uppers) {
+      const firstKg = (LIMIT_KG - capsuleKg - upper.massKg - engineA.massKg) / (1 + tankDry);
+      if (firstKg <= 0) continue;
+      const deltaVMS = dv(engineA.ispS, LIMIT_KG, LIMIT_KG - firstKg) + upper.deltaV();
+      if (deltaVMS > best.deltaVMS) best = { deltaVMS, label: `first stage ${firstKg.toFixed(0)} kg, upper ${upper.label}` };
+    }
+    return best;
+  }
+
+  /**
+   * The best boosted rocket: an Engine A core with one or two mirrored pairs
+   * of side tanks on radial decouplers (the second pair hung on the first),
+   * with or without an Engine A on each, crossfeed on (the side tanks drain
+   * first, the outer pair before the inner), and any upper stage.
+   */
+  function bestBoosted(): { deltaVMS: number; label: string } {
+    let best = { deltaVMS: 0, label: '' };
+    for (const upper of uppers.filter((_, i) => i % 4 === 0)) {
+      for (const pairs of [1, 2]) {
+        for (const withEngines of [false, true]) {
+          const sideKg = radialKg + (withEngines ? engineA.massKg : 0);
+          for (const tankKg of steps(3000).filter((kg) => kg > 0)) {
+            const coreKg = (LIMIT_KG - capsuleKg - upper.massKg - engineA.massKg - pairs * 2 * (sideKg + (1 + tankDry) * tankKg)) / (1 + tankDry);
+            if (coreKg <= 0) continue;
+            let massKg = LIMIT_KG;
+            let deltaVMS = 0;
+            for (let pair = 0; pair < pairs; pair += 1) {
+              deltaVMS += dv(engineA.ispS, massKg, massKg - 2 * tankKg);
+              massKg -= 2 * tankKg + 2 * (sideKg + tankDry * tankKg);
+            }
+            deltaVMS += dv(engineA.ispS, massKg, massKg - coreKg) + upper.deltaV();
+            if (deltaVMS > best.deltaVMS) best = { deltaVMS, label: `${pairs} pair(s) of ${tankKg} kg tanks${withEngines ? ' with engines' : ''}, core ${coreKg.toFixed(0)} kg, upper ${upper.label}` };
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  it('the 9 t launchpad: boosters do not newly make a Lumen flyby possible (by Δv budget)', () => {
+    const stack = bestStack();
+    const boosted = bestBoosted();
+    console.log(`9 t, need ${FLYBY_NEED_MS.toFixed(0)} m/s: best stack ${stack.deltaVMS.toFixed(0)} m/s (${stack.label}); best boosted ${boosted.deltaVMS.toFixed(0)} m/s (${boosted.label})`);
+    // Whatever boosters reach, a stack reaches too: they open nothing a stack did not. (They come within 1% of it.)
+    expect(boosted.deltaVMS >= FLYBY_NEED_MS && stack.deltaVMS < FLYBY_NEED_MS).toBe(false);
+    expect(boosted.deltaVMS).toBeLessThan(stack.deltaVMS * 1.01);
+  });
+
+  /**
+   * REPORTED FINDING, AWAITING THE USER (Milestone 3b step 1, 2026-11-14). Not
+   * caused by 3b: a 9 t stack rocket already has the Δv for a Lumen flyby,
+   * and flies one. The career below has only what Cradle's 105 science can buy
+   * besides the 9 t launchpad (staging, wider tanks and the vacuum engine: 95;
+   * no Stability system, so the pilot points by hand on SAS Hold), and pays
+   * through the funds floor. If the user changes the balance so that this no
+   * longer holds, this test is meant to fail: replace it with the new rule.
+   */
+  it('REPORTED FINDING, awaiting the user: a 9 t stack rocket can already fly a Lumen flyby', () => {
+    expect(bestStack().deltaVMS).toBeGreaterThan(FLYBY_NEED_MS);
+    const length = (kg: number): number => kg / part('tank').tank!.propellantDensityKgM3 / (Math.PI * 0.625 ** 2);
+    const rocket = stack('9 t flyby', [
+      ...capsuleParts,
+      ['upper-tank', 'tank', { diameterM: 1.25, lengthM: length(3650) }],
+      ['upper-engine', 'engine-v'],
+      ['decoupler', 'decoupler'],
+      ['first-tank', 'tank', { diameterM: 1.25, lengthM: length(2650) }],
+      ['first-engine', 'engine-a'],
+    ]);
+    const career = {
+      ...newCareer(catalog),
+      funds: 0,
+      science: cradleScience() - 95,
+      researched: ['basics', 'staging', 'tankage', 'vacuumEngine'],
+      milestones: ['reach10km', 'reachSpace', 'returnFromSpace', 'orbit'] as ('reach10km' | 'reachSpace' | 'returnFromSpace' | 'orbit')[],
+      launchpadLevel: 2,
+    };
+    const pilot = launch({ ...emptyWorld(), career }, rocket, []);
+    pilot.flyToOrbit(150);
+    expect(pilot.vessel().sasMode).toBe('hold');
+    pilot.transferToLumen();
+    for (let i = 0; i < 20_000 && pilot.flying && pilot.read().bodyName !== 'Lumen'; i += 1) pilot.tick(i === 0 ? [{ type: 'setWarp', index: 8 }] : []);
+    const reached = pilot.events.flatMap((event) => (event.type === 'milestoneReached' ? [event.milestone] : []));
+    expect(reached, pilot.log.join('\n')).toContain('lumenFlyby');
+    console.log(`9 t flyby: ${pilot.log.join(' | ')}`);
+  }, 600_000);
 });

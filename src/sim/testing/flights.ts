@@ -1,4 +1,5 @@
 import { bodyRootStateAt } from '../bodies/system';
+import { allowed } from '../career/tech';
 import { angleDelta } from '../math/angles';
 import { elementsFromState } from '../orbit/elements';
 import { predictPatches, predictWithNode } from '../orbit/patches';
@@ -26,10 +27,38 @@ export class Pilot {
     private readonly sim: SimContext,
   ) {}
 
+  /**
+   * Set when the career refused SAS prograde or retrograde (the Stability
+   * system is not researched): the pilot then points the vessel along (or
+   * against) its motion by hand, steering with SAS on Hold, as such a player
+   * must. Never set when the modes are allowed, so flights that have them
+   * are flown exactly as before.
+   */
+  private handMode: 'prograde' | 'retrograde' | null = null;
+
   tick(commands: Command[] = []): void {
+    if (this.flying) {
+      for (const command of commands) {
+        if (command.type !== 'setSasMode') continue;
+        const refused = !allowed(this.world.career, this.sim.catalog).sasModes.includes(command.mode);
+        this.handMode = refused && (command.mode === 'prograde' || command.mode === 'retrograde') ? command.mode : null;
+      }
+      if (this.handMode) commands = [...commands.filter((command) => command.type !== 'setSteer'), this.handSteer(this.handMode)];
+    }
     const result = tickWorld(this.world, commands, this.sim);
     this.world = result.world;
     this.events.push(...result.events);
+  }
+
+  /** Steering towards the velocity marker (or away from it), damped by the turn rate. Zero once there, so Hold keeps it. */
+  private handSteer(mode: 'prograde' | 'retrograde'): Command {
+    const r = this.read();
+    if (r.progradeFromVerticalRad === null) return { type: 'setSteer', value: 0 };
+    const target = mode === 'prograde' ? r.progradeFromVerticalRad : r.progradeFromVerticalRad + Math.PI;
+    const errorRad = angleDelta(r.noseFromVerticalRad, target);
+    const rateRadS = this.vessel().angularRateRadS;
+    if (Math.abs(errorRad) < 0.003 && Math.abs(rateRadS) < 0.003) return { type: 'setSteer', value: 0 };
+    return { type: 'setSteer', value: Math.max(-1, Math.min(1, 3 * errorRad - 3 * rateRadS)) };
   }
 
   get flying(): boolean {

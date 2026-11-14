@@ -142,6 +142,39 @@
           "engine-l"
         ]
       }
+    },
+    {
+      "id": "sideBoosters",
+      "name": "Side boosters",
+      "description": "The radial decoupler and the nose cone: hang boosters on the sides of the core, and drop them when they run dry.",
+      "costScience": 50,
+      "requires": [
+        "staging",
+        "heavyTankage"
+      ],
+      "requiresMilestones": [
+        "orbit"
+      ],
+      "unlocks": {
+        "parts": [
+          "radial-decoupler",
+          "nose-cone"
+        ]
+      }
+    },
+    {
+      "id": "landingLegs",
+      "name": "Landing legs",
+      "description": "Legs that swing out for a softer, steadier landing on Lumen.",
+      "costScience": 40,
+      "requires": [
+        "landerEngine"
+      ],
+      "unlocks": {
+        "parts": [
+          "landing-leg"
+        ]
+      }
     }
   ]
 }

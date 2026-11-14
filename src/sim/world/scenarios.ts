@@ -117,6 +117,23 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    id: 'career-late',
+    name: 'Career: after a flyby',
+    description: 'A career just after its Lumen flyby: everything researched but Side boosters and Landing legs, with science to buy both, and the 30 t launchpad.',
+    build: (sim, rocket) => {
+      const fresh = newCareer(sim.catalog);
+      const career = {
+        ...fresh,
+        funds: 200_000,
+        science: 200,
+        researched: sim.catalog.tech.map((node) => node.id).filter((id) => id !== 'sideBoosters' && id !== 'landingLegs'),
+        milestones: [...fresh.milestones, 'reach10km' as const, 'reachSpace' as const, 'returnFromSpace' as const, 'orbit' as const, 'lumenFlyby' as const],
+        launchpadLevel: 3,
+      };
+      return spawnOnPad({ ...emptyWorld(), career }, rocket, sim.bodies.rootId, sim).world;
+    },
+  },
+  {
     id: 'side-parts',
     name: 'Side parts',
     description: 'A rocket with one booster on its left only and a landing leg on its right, on the pad: checks side parts sit where the sim has them.',

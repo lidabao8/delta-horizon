@@ -13,6 +13,10 @@ Updated 2026-11-14, after a planning session that followed the pause of Mileston
 - **Hand checks to do before particular milestones** (`docs/roadmap.md` part 8): the frame rate (check 2) before Visual effects; the mission, boosters and legs by hand (checks 1, 11, 12) before docking is tuned; a career by hand (check 8) before science rewards change; everything before heat.
 - **Document issues found** are listed in `docs/roadmap.md` part 9. One was fixed here (the save format version under "Conventions" said 5). `docs/design-status.md` §13 still says "now version 5" and was left alone. `DESIGN.md` now also differs from the new decisions (it has no rule about sprites, and its §7 and §10 describe Hardcore as its own mode); `CLAUDE.md` wins, and `DESIGN.md` is changed only with the user's approval.
 
+### Findings for the user (Milestone 3b)
+
+- **A 9 t stack rocket already reaches a Lumen flyby** (step 1, `docs/milestone-3b.md`). Found by the check 3b added, not caused by 3b: boosters do no better. A career that has spent Cradle's science on staging, wider tanks and the vacuum engine (no Stability system needed) can fly a two-stage stack (Engine A, then Vacuum Engine) from the 9 t launchpad into Lumen's sphere, skipping the 30 t launchpad for the flyby. Options: accept it as a skilled player's shortcut; make the vacuum engine need the First orbit milestone or more science; or lower the 9 t launchpad. Nothing was changed. A test named "REPORTED FINDING, awaiting the user" pins it.
+
 ### What the code contradicted (found while building Milestone 3b)
 
 The planning documents were written without reading the code. Where the code says otherwise, it is written here (a code review was never done; this is the nearest thing to one):

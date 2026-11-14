@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { deserializeSave, serializeSave } from '../save/game';
+import { orbiter } from '../testing/designs';
+import { golden } from '../testing/golden';
+import { testSim } from '../testing/sim';
+import { emptyWorld } from '../world/state';
+import { launchDesign } from './launch';
+import { newCareer } from './state';
+import { allowed, researchBlocker } from './tech';
+
+/**
+ * Milestone 3b step 1 adds two tech nodes. A career saved before that (a
+ * version 6 save, written once before `data/tech.json` changed) must load
+ * with the new nodes unresearched and nothing else different: research is
+ * stored as the list of nodes a career has, so no migration is needed.
+ */
+
+const sim = testSim();
+
+/** A career just after its first orbit, with an orbiter on the pad, as saved before the new nodes existed. */
+const careerSave = () =>
+  golden(
+    '../save/fixtures/save-v6-career-before-3b.json',
+    () => {
+      const career = {
+        ...newCareer(sim.catalog),
+        funds: 47_624,
+        science: 55,
+        researched: ['basics', 'staging', 'sas', 'tankage'],
+        milestones: ['reach10km', 'reachSpace', 'returnFromSpace', 'orbit'] as const,
+        launchpadLevel: 2,
+      };
+      const world = launchDesign({ ...emptyWorld(), career: { ...career, milestones: [...career.milestones] } }, orbiter, 'cradle', sim);
+      return serializeSave({ world, revertToLaunch: null, revertToBuilder: null });
+    },
+    { writeOnce: true },
+  );
+
+describe('a career saved before Milestone 3b', () => {
+  it('loads with the new nodes unresearched and everything else as saved', () => {
+    const raw = careerSave();
+    const loaded = deserializeSave(raw, sim.catalog, 'save-v6-career-before-3b.json');
+    // Nothing is added, dropped or changed on the way in: saving it again gives the same file.
+    expect(serializeSave({ world: loaded.world, revertToLaunch: null, revertToBuilder: null })).toEqual(raw);
+    const career = loaded.world.career!;
+    expect(career.researched).toEqual(['basics', 'staging', 'sas', 'tankage']);
+    const rules = allowed(career, sim.catalog);
+    for (const part of ['radial-decoupler', 'landing-leg', 'nose-cone']) expect(rules.parts!.has(part)).toBe(false);
+  });
+
+  it('offers the new nodes once their requirements are met', () => {
+    const career = deserializeSave(careerSave(), sim.catalog, 'save-v6-career-before-3b.json').world.career!;
+    // Side boosters needs heavy tanks first; landing legs needs the lander engine.
+    expect(researchBlocker(career, 'sideBoosters', sim.catalog)).toMatch(/Heavy tanks/);
+    expect(researchBlocker(career, 'landingLegs', sim.catalog)).toMatch(/Lander engine/);
+    const later = { ...career, science: 1000, researched: [...career.researched, 'heavyTankage', 'deepThrottle', 'landerEngine'], milestones: [...career.milestones, 'lumenFlyby' as const] };
+    expect(researchBlocker(later, 'sideBoosters', sim.catalog)).toBeNull();
+    expect(researchBlocker(later, 'landingLegs', sim.catalog)).toBeNull();
+  });
+});

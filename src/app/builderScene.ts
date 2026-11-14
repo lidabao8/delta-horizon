@@ -75,6 +75,8 @@ export class BuilderScene {
   private notice: { readonly text: string; readonly untilMs: number } | null = null;
   /** What research allows (everything in Sandbox). */
   private rules: Allowed;
+  /** Whether the last frame's figures warned of off-centre thrust (for the one-time hint). */
+  private offCentre = false;
   /** Career only: why the design cannot be launched beyond research (too heavy, too dear). */
   private launchIssues: readonly string[] = [];
 
@@ -127,6 +129,11 @@ export class BuilderScene {
 
   get allowed(): Allowed {
     return this.rules;
+  }
+
+  /** Whether the design, as last drawn, has a stage whose thrust misses the centre of mass. */
+  get offCentreWarning(): boolean {
+    return this.offCentre;
   }
 
   /** Whether the engineer's panel is showing. */
@@ -259,6 +266,7 @@ export class BuilderScene {
     });
 
     if (this.notice && this.notice.untilMs < performance.now()) this.notice = null;
+    this.offCentre = stats.stages.some((stage) => stage.offCentre?.warning === true);
     this.panel.update({
       name: this.design.name,
       selected,

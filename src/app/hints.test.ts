@@ -102,6 +102,18 @@ describe('one-time hints', () => {
     expect(dueHints(context({ events: [{ ...soiIntoLumen, vesselId: 'debris' }] }), [], true)).not.toContain('encounter');
   });
 
+  it('warn once, in the builder, about a design whose thrust misses its centre of mass', () => {
+    const builder = context({ readouts: null, offCentreThrust: true });
+    expect(dueHints(builder, [], true)).toEqual(['offCentreThrust']);
+    expect(dueHints(context({ readouts: null, offCentreThrust: false }), [], true)).toEqual([]);
+    expect(dueHints(builder, ['offCentreThrust'], true)).toEqual([]);
+    expect(dueHints(builder, [], false)).toEqual([]);
+    // A flight never makes it due.
+    expect(dueHints(context(), [], true)).not.toContain('offCentreThrust');
+    const key = (action: Parameters<typeof describeAction>[1]) => describeAction(DEFAULT_BINDINGS, action);
+    expect(hintText('offCentreThrust', key, () => '', builder).body).toContain('R');
+  });
+
   it('do not tell a career without the research to place maneuver nodes', () => {
     const key = (action: Parameters<typeof describeAction>[1]) => describeAction(DEFAULT_BINDINGS, action);
     expect(hintText('mapOpened', key, () => 'Cradle', context({ maneuverNodes: false })).body).toMatch(/Orbital navigation/);
