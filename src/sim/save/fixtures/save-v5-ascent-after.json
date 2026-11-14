@@ -1,0 +1,1715 @@
+{
+ "checkpoints": [
+  {
+   "timeS": 20.000000000000146,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine",
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "lander-tank": 2454.369260617026,
+      "stage-2-tank": 4908.738521234052,
+      "stage-1-tank": 10017.080081914306
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 3719.6840352211293,
+       "y": 640944.1418683812
+      },
+      "v": {
+       "x": 185.61633213708706,
+       "y": 99.15466632146673
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591915234e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 24.99999999999986,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine",
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "lander-tank": 2454.369260617026,
+      "stage-2-tank": 4908.738521234052,
+      "stage-1-tank": 9379.75744880309
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 4647.042789267709,
+       "y": 641514.3387412692
+      },
+      "v": {
+       "x": 185.31763761535188,
+       "y": 129.31786423202624
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 29.999999999999577,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 0,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine",
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "lander-tank": 2454.369260617026,
+      "stage-2-tank": 4908.738521234052,
+      "stage-1-tank": 8742.434815691873
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 5572.769342474456,
+       "y": 642241.4264786736
+      },
+      "v": {
+       "x": 184.9642814648204,
+       "y": 161.94696145730921
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 49.999999999998444,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine",
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "lander-tank": 2454.369260617026,
+      "stage-2-tank": 4908.738521234052,
+      "stage-1-tank": 6193.1442832470075
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 9254.348168697383,
+       "y": 647002.2071468844
+      },
+      "v": {
+       "x": 183.06784200344617,
+       "y": 323.51411536150044
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 69.99999999999731,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine",
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "lander-tank": 2454.369260617026,
+      "stage-2-tank": 4908.738521234052,
+      "stage-1-tank": 3643.853750802142
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 12889.844964948788,
+       "y": 655674.0401100146
+      },
+      "v": {
+       "x": 180.3151477785818,
+       "y": 559.1295613709198
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 89.99999999999618,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 2,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine",
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "lander-tank": 2454.369260617026,
+      "stage-2-tank": 4908.738521234052,
+      "stage-1-tank": 1094.5632183572761
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 16459.733292899527,
+       "y": 670092.563612854
+      },
+      "v": {
+       "x": 176.50271651433602,
+       "y": 902.9429789527534
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 109.99999999999504,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "lander-tank": 2454.369260617026,
+      "stage-2-tank": 3455.642917740479
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 19944.651814487162,
+       "y": 693125.24634419
+      },
+      "v": {
+       "x": 171.90240219442722,
+       "y": 1462.479506097691
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 19945.1124837257,
+       "y": 690466.2839803816
+      },
+      "v": {
+       "x": 171.95747754109877,
+       "y": 988.1054416568394
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.570796326794894,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 129.9999999999956,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine",
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "lander-tank": 2454.369260617026,
+      "stage-2-tank": 906.3523852956132
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 23334.271722079797,
+       "y": 730631.9039800144
+      },
+      "v": {
+       "x": 167.06040100074193,
+       "y": 2348.948146443084
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 150.0000000000115,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 2290.36490302988
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 26628.602963321366,
+       "y": 784739.8834340025
+      },
+      "v": {
+       "x": 162.43815598529696,
+       "y": 2806.822008369936
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-3",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "stage-2-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 26628.592240316306,
+       "y": 783920.0096503198
+      },
+      "v": {
+       "x": 162.43500242234919,
+       "y": 2682.1256121618444
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.570796326794894,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 170.00000000002743,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 2035.4358497855983
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 29834.521468745454,
+       "y": 841608.2996512689
+      },
+      "v": {
+       "x": 158.22140673079784,
+       "y": 2884.9721297392884
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-3",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "stage-2-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 29689.054379811798,
+       "y": 833964.2315066335
+      },
+      "v0": {
+       "x": 158.36438030690914,
+       "y": 2565.100536497704
+      },
+      "t0": 169.08333333336003
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.570796326794894,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 190.00000000004334,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 1780.5067965410572
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 32960.12647887107,
+       "y": 900333.0287543925
+      },
+      "v": {
+       "x": 154.4044997415107,
+       "y": 2992.29743360804
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-3",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "stage-2-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 29689.054379811798,
+       "y": 833964.2315066335
+      },
+      "v0": {
+       "x": 158.36438030690914,
+       "y": 2565.100536497704
+      },
+      "t0": 169.08333333336003
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.570796326794894,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 210.00000000005926,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 1525.577743296516
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 36013.25569405987,
+       "y": 961491.6957060775
+      },
+      "v": {
+       "x": 150.97059394037046,
+       "y": 3128.3799244115266
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-3",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "stage-2-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 29689.054379811798,
+       "y": 833964.2315066335
+      },
+      "v0": {
+       "x": 158.36438030690914,
+       "y": 2565.100536497704
+      },
+      "t0": 169.08333333336003
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.570796326794894,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 230.00000000007518,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 1270.6486900519749
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 39001.36384331356,
+       "y": 1025663.5101963865
+      },
+      "v": {
+       "x": 147.8986585987476,
+       "y": 3293.787884215867
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-3",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "stage-2-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 29689.054379811798,
+       "y": 833964.2315066335
+      },
+      "v0": {
+       "x": 158.36438030690914,
+       "y": 2565.100536497704
+      },
+      "t0": 169.08333333336003
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.570796326794894,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 250.0000000000911,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 1015.7196368074337
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 41931.46049002518,
+       "y": 1093448.9094539564
+      },
+      "v": {
+       "x": 145.1654594978631,
+       "y": 3490.0878522112093
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-3",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "stage-2-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 29689.054379811798,
+       "y": 833964.2315066335
+      },
+      "v0": {
+       "x": 158.36438030690914,
+       "y": 2565.100536497704
+      },
+      "t0": 169.08333333336003
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.570796326794894,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 270.0000000000831,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 760.7905835628926
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 44810.078980956554,
+       "y": 1165490.670138721
+      },
+      "v": {
+       "x": 142.74676800544967,
+       "y": 3719.981324399018
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-3",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "stage-2-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 29689.054379811798,
+       "y": 833964.2315066335
+      },
+      "v0": {
+       "x": 158.36438030690914,
+       "y": 2565.100536497704
+      },
+      "t0": 169.08333333336003
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.570796326794894,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 290.0000000000649,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 505.8615303183531
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 47643.264931812664,
+       "y": 1242499.2029571182
+      },
+      "v": {
+       "x": 140.61814640507737,
+       "y": 3987.594103194593
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-3",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "stage-2-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 29689.054379811798,
+       "y": 833964.2315066335
+      },
+      "v0": {
+       "x": 158.36438030690914,
+       "y": 2565.100536497704
+      },
+      "t0": 169.08333333336003
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.570796326794894,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 310.0000000000467,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 250.9324770738802
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 50436.57777273462,
+       "y": 1325285.7174854318
+      },
+      "v": {
+       "x": 138.75548971072752,
+       "y": 4298.991234911033
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-3",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "stage-2-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 29689.054379811798,
+       "y": 833964.2315066335
+      },
+      "v0": {
+       "x": 158.36438030690914,
+       "y": 2565.100536497704
+      },
+      "t0": 169.08333333336003
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.570796326794894,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 330.00000000002854,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 53195.10153086119,
+       "y": 1414808.0556995152
+      },
+      "v": {
+       "x": 137.13541895995158,
+       "y": 4656.267928179823
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-3",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "stage-2-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 29689.054379811798,
+       "y": 833964.2315066335
+      },
+      "v0": {
+       "x": 158.36438030690914,
+       "y": 2565.100536497704
+      },
+      "t0": 169.08333333336003
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.570796326794894,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 350.00000000001035,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 55923.440165774264,
+       "y": 1507549.497273372
+      },
+      "v": {
+       "x": 135.73129579595258,
+       "y": 4618.671449824021
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-3",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "stage-2-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 29689.054379811798,
+       "y": 833964.2315066335
+      },
+      "v0": {
+       "x": 158.36438030690914,
+       "y": 2565.100536497704
+      },
+      "t0": 169.08333333336003
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.570796326794894,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 369.99999999999216,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 58625.53692593896,
+       "y": 1599583.8033320117
+      },
+      "v": {
+       "x": 134.5050548686645,
+       "y": 4585.415691833278
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-3",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "stage-2-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 29689.054379811798,
+       "y": 833964.2315066335
+      },
+      "v0": {
+       "x": 158.36438030690914,
+       "y": 2565.100536497704
+      },
+      "t0": 169.08333333336003
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.570796326794894,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  },
+  {
+   "timeS": 389.99999999997397,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 4,
+   "warpIndex": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Lumen Starter",
+     "parts": [
+      "parachute",
+      "capsule",
+      "lander-tank",
+      "lander-engine"
+     ],
+     "propellant": {
+      "lander-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 61304.61033267873,
+       "y": 1690990.1293016176
+      },
+      "v": {
+       "x": 133.4242564293455,
+       "y": 4555.765852583951
+      }
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 2.6645352591003785e-15,
+     "throttle": 1,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.5707963267948966,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-3",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-2",
+      "stage-2-tank",
+      "stage-2-engine"
+     ],
+     "propellant": {
+      "stage-2-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 29689.054379811798,
+       "y": 833964.2315066335
+      },
+      "v0": {
+       "x": 158.36438030690914,
+       "y": 2565.100536497704
+      },
+      "t0": 169.08333333336003
+     },
+     "angleRad": 1.570796326794894,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.570796326794894,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    }
+   ]
+  }
+ ],
+ "events": [
+  {
+   "type": "engineBurnout",
+   "timeS": 98.58719870823833,
+   "vesselId": "vessel-1"
+  },
+  {
+   "type": "stageSeparated",
+   "timeS": 98.59999999999569,
+   "vesselId": "vessel-1"
+  },
+  {
+   "type": "engineIgnited",
+   "timeS": 98.59999999999569,
+   "vesselId": "vessel-1"
+  },
+  {
+   "type": "debrisRemoved",
+   "timeS": 114.13333333332814,
+   "vesselId": "vessel-2"
+  },
+  {
+   "type": "engineBurnout",
+   "timeS": 137.1106244954086,
+   "vesselId": "vessel-1"
+  },
+  {
+   "type": "stageSeparated",
+   "timeS": 137.1333333333346,
+   "vesselId": "vessel-1"
+  },
+  {
+   "type": "engineIgnited",
+   "timeS": 137.1333333333346,
+   "vesselId": "vessel-1"
+  },
+  {
+   "type": "engineBurnout",
+   "timeS": 329.6864558104016,
+   "vesselId": "vessel-1"
+  },
+  {
+   "type": "parachuteArmed",
+   "timeS": 329.7333333333621,
+   "vesselId": "vessel-1"
+  }
+ ]
+}

@@ -107,6 +107,14 @@ function lumenTouchdown(descentMS: number, tiltRad: number): WorldState {
 
 const coast: Script = () => [];
 
+/** After loading mid-ascent: stage whenever the stage runs dry, at 4× warp from tick 600. */
+const stageWhenDry: Script = (tick, world) => {
+  const commands: Command[] = [];
+  if (tick === 600) commands.push({ type: 'setWarp', index: 3 });
+  if (stagePropellant(world) <= 0) commands.push({ type: 'stage' });
+  return commands;
+};
+
 const flights: Record<string, () => { world: WorldState; script: () => Script; ticks: number }> = {
   'starter-ascent': () => ({ world: findScenario('pad').build(sim, starterRocket()), script: ascent, ticks: 9000 }),
   'starter-early-drops': () => ({ world: findScenario('pad').build(sim, starterRocket()), script: () => earlyDrops, ticks: 2400 }),
@@ -201,6 +209,33 @@ describe('golden regression: old formats', () => {
     const loaded = deserializeSave(save, sim.catalog, 'save-v5.json');
     expect(normalise(record(loaded.world, sim, coast, continueTicks, 300).checkpoints)).toEqual(after);
     expect(loaded.revertToLaunch && worldSnapshot(loaded.revertToLaunch).vessels.length).toBe(1);
+  }, 60_000);
+
+  it('a version 5 save taken mid-ascent, every stage still to fire, stages on exactly as recorded', () => {
+    const save = golden(
+      '../save/fixtures/save-v5-ascent.json',
+      () => {
+        const pad = findScenario('pad').build(sim, starterRocket());
+        const { final } = record(pad, sim, ascent(), 1200, 1200);
+        return serializeSave({ world: final, revertToLaunch: pad, revertToBuilder: emptyWorld() });
+      },
+      { writeOnce: true },
+    );
+    const fly = () => record(deserializeSave(save, sim.catalog, 'save-v5-ascent.json').world, sim, stageWhenDry, 6000, 300);
+    const after = golden('../save/fixtures/save-v5-ascent-after.json', () => normalise({ checkpoints: fly().checkpoints, events: fly().events }), {
+      writeOnce: true,
+    });
+    const flown = fly();
+    expect(normalise({ checkpoints: flown.checkpoints, events: flown.events })).toEqual(after);
+  }, 60_000);
+
+  it('the revert point of a version 5 save, loaded, flies the early drops exactly as recorded', () => {
+    const save = golden('../save/fixtures/save-v5.json', () => {
+      throw new Error('save-v5.json must already exist');
+    }, { writeOnce: true });
+    const pad = deserializeSave(save, sim.catalog, 'save-v5.json').revertToLaunch!;
+    const { checkpoints, events } = record(pad, sim, earlyDrops, 2400, EVERY);
+    expect(normalise({ checkpoints, events })).toEqual(golden('golden/flight-starter-early-drops.json', () => ({ checkpoints, events })));
   }, 60_000);
 
   it('a version 1 design file is kept', () => {
