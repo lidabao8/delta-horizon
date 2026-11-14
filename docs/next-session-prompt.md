@@ -1,6 +1,6 @@
 # Prompt for the next session
 
-Use this only after the user has approved `docs/milestone-3.md` (its top box will say "Approved"). Paste the text below into a new Claude Code session opened in this folder.
+The user approved `docs/milestone-3.md` on 2026-11-14. Paste the text below into a new Claude Code session opened in this folder.
 
 ---
 

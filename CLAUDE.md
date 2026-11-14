@@ -121,7 +121,7 @@ Run `npm test` before declaring any physics change done.
 
 ## Current milestone
 
-**None in progress. Milestone 3 (rocket design depth) is proposed in `docs/milestone-3.md` and waits for the user's approval: do not build it until the user approves.** The proposed order of Milestones 3–6 and a review of `DESIGN.md` are in `docs/roadmap.md`, also awaiting approval. Start from `docs/handoff.md` (state, hand checks waiting) and `docs/design-status.md` (what of `DESIGN.md` is built). Built so far:
+**Milestone 3: Rocket design depth** (`docs/milestone-3.md`), approved on 2026-11-14 and not yet started. Build it step by step from its status list. The order of Milestones 3–6 is in `docs/roadmap.md`. Start from `docs/handoff.md` (state, hand checks waiting) and `docs/design-status.md` (what of `DESIGN.md` is built). Built so far:
 
 - **Milestone 1: First flight to Lumen** (`docs/milestone-1.md`): builder, flight physics, orbits, map and maneuver nodes, several flights, space centre and tracking station, saving, the game shell, settings, audio, tutorial and hints. Step 18 waits for the user's hand-flown mission and a frame-rate check on the reference machine.
 - **Milestone 2: Career and tech tree** (`docs/milestone-2.md`): Sandbox or Career, funds, science, milestones, a nine-node tech tree, launchpad upgrades. Waits for the user to play a career by hand.
@@ -163,8 +163,21 @@ All agreed on 2026-11-11.
 - EVA suits and the first-spacewalk milestone move to Era 2.
 - Signal delay affects data such as research transmission, never player controls.
 - Builder: main parts (capsules, tanks, engines) sit only in the screen plane and have no depth. Small surface-mounted parts (science modules, power, life support) attach on top of main parts.
-- Booster landing (Era 3) works by fly-back: after the main flight, the player jumps back to separation and flies the booster.
+- Booster landing (Era 3) works by fly-back: after the main flight, the player jumps back to separation and flies the booster. High-risk: it needs its own design pass before Era 3 is planned.
 - The system is about 1/10 real size with real surface gravity, and bodies rotate.
+
+**Agreed on 2026-11-14 (review in `docs/roadmap.md`)**
+
+- Tank diameters are capped at 5 m, raised by research and launchpad upgrades (not 10 m).
+- Drag comes from per-part coefficients; shape comes from parts such as the nose cone.
+- One generic propellant: no boil-off, ISRU makes "propellant", RCS burns it, engines differ by Isp and thrust only.
+- No signal delay; comms (if built) are range and line of sight only. Plasma blackout is cosmetic.
+- No burning under rails warp; ion engines are tuned so their burns take minutes at physics warp.
+- No "splashed" science situation (no oceans).
+- The tech tree aims at 30–45 nodes over Eras 0–4.
+- Only the inner system is planned: Ember, Vesper, Cradle (Lumen, Pip), Rust, optionally the Shards. Titanus, Aster and the outer reaches are not planned.
+- Deferred: gimbal and vernier engines, autopilots (readouts first). The structural preview uses a stated reference condition, not "the expected max Q".
+- Sandbox is everything unlocked, no money; there are no physics toggles.
 
 **Recorded in case later eras return**
 
@@ -222,8 +235,9 @@ One line per decision, newest at the bottom. Where a later decision replaced an 
 - 2026-11-13: Return from Lumen needs a capsule that landed on Lumen. Orbit milestones need the low point at least 10 km up (`orbitMinPeriapsisM`), or above the air.
 - 2026-11-13: Left out of Milestone 2: reputation, generated contracts, crew, facilities other than the launchpad, a Science-only mode, Hardcore, experiments and biomes.
 
-**Roadmap (proposed 2026-11-14, awaiting the user's approval; not yet decisions)**
+**Roadmap and Milestone 3**
 
-- 2026-11-14: Proposed order (`docs/roadmap.md`): 3 rocket design depth, 4 rendezvous and docking, 5 heat and structure, 6 interplanetary (inner system only). The user's order, except that struts move to Milestone 5, where joint loads give them a purpose.
-- 2026-11-14: Proposed for Milestone 3 (`docs/milestone-3.md`): stack-only rockets must fly bit-for-bit as before (golden tests first); two-dimensional mass properties with thrust torque, one-sided attachment allowed with symmetry off; crossfeed inward only through radial decouplers; the tanks dropped soonest drain first; staging stored per part in blueprint format 2 (save format 6); legs always out; the new tech nodes need a first orbit.
-- 2026-11-14: Proposed `DESIGN.md` cuts and deferrals (`docs/roadmap.md`, review items 1–16), none applied yet: cap tanks near 5 m; one generic propellant (no boil-off); no signal delay, plasma blackout cosmetic; no burn under warp; no "splashed"; 30–45 tech nodes; inner planets only; autopilots deferred.
+- 2026-11-14: Roadmap (`docs/roadmap.md`, user approved): 3 rocket design depth, 4 rendezvous and docking, 5 heat and structure, 6 interplanetary (inner system only). Struts move to Milestone 5, where joint loads give them a purpose.
+- 2026-11-14: Milestone 3 approved (user): stack-only rockets fly bit-for-bit as before (golden tests first); two-dimensional mass properties with thrust torque, one-sided attachment allowed with symmetry off; crossfeed inward only through radial decouplers; the tanks dropped soonest drain first; staging stored per part in blueprint format 2 (save format 6); a nose cone; the new tech nodes need a first orbit.
+- 2026-11-14: Landing legs deploy and retract (user decision, over "always out"): one `toggleLegs` key (G) for the whole vessel, 1.5 s to move, counted only when fully out, refused while landed, spawned deployed.
+- 2026-11-14: The `DESIGN.md` review's recommendations were all agreed (user) and applied to `DESIGN.md`; see "Agreed on 2026-11-14" above.

@@ -1,6 +1,6 @@
 # Milestone 3: Rocket design depth
 
-> **Status: proposed, not approved.** Written 2026-11-14 for the user to review. Do not build from this file until the user has approved it. When they do, replace this box with "Approved on <date>", record that in `CLAUDE.md`, and resolve the open questions below as they decided them.
+> **Approved on 2026-11-14** by the user, with one change to the proposal: landing legs deploy and retract (decision D below). Build it step by step without asking again.
 
 **Goal:** rockets that are designed, not just stacked. Side boosters hung on radial decouplers and built in mirrored pairs; several engines firing at once; crossfeed with a sensible drain order; staging that the player can edit; landing legs; and an engineer's panel that shows where the centre of mass and the thrust are and warns when they disagree. Every stack-only rocket that flies today flies exactly as before.
 
@@ -40,12 +40,13 @@
 In:
 
 - Side attachment of parts on the left and right of main parts, at any height along the side.
-- Mirror symmetry in the builder (on by default), plus one-sided attachment with symmetry off (see open question A).
+- Mirror symmetry in the builder (on by default), plus one-sided attachment with symmetry off (decision A).
 - Radial decoupler, with a crossfeed switch.
 - Several engines burning at once, each with its own thrust limit.
 - Fuel flow: which tanks feed which engines, crossfeed through radial decouplers, and an automatic drain order.
 - Staging stored in the design and editable in the builder, generated automatically by default.
-- Landing legs.
+- Landing legs that deploy and retract.
+- A nose cone.
 - Engineer's panel: Δv, TWR and burn time for parallel stages; TWR on a chosen body; centre of mass (full and empty) and centre of thrust markers; a warning when thrust is off-centre; a fuel flow view.
 - Flight: drawing side parts and legs, booster separation, a "next stage" line on the HUD.
 - Career: costs for the new parts and two tech nodes.
@@ -57,16 +58,13 @@ Out (later milestones):
 - Docking ports, RCS, several capsules in one vessel (Milestone 4).
 - Surface-mounted small parts, fairings, cargo bays, solid rocket motors, gimbal.
 - Manual drain priorities per tank (the automatic order covers the common cases; the flow view shows it).
-- Leg deployment and retraction: legs are always out.
 
-## Open questions for the user
+## Decisions (user, 2026-11-14)
 
-These are settled here as recommendations. The user's answers replace them.
-
-- **A. One-sided attachment.** Recommended: allow it. Symmetry is on by default; with it off, a single part can be attached on one side. Thrust that misses the centre of mass then turns the vessel, the panel warns about it, and SAS must fight it. Without this, the centre of mass could never leave the axis and the CoM/CoT markers and warnings would never show anything. Docking (Milestone 4) will make lopsided vessels anyway, so the sim needs two-dimensional mass properties either way. If the answer is no, these drop: thrust torque (step 3), the off-centre warning (step 6) and the symmetry toggle (step 7); the markers stay but always sit on the axis.
-- **B. Struts deferred** to Milestone 5 (see Out).
-- **C. A nose cone** (proposed addition, not in the user's list). Side boosters end in a blunt tank top, which makes noticeable drag; a nose cone gives them a pointed end. It is one small part with no new code. Drop it if not wanted.
-- **D. Legs are always out.** No deploy key and no extra state. Recommended for simplicity; deployable legs can come later.
+- **A. One-sided attachment: allowed.** Symmetry is on by default; with it off, a single part can be attached on one side. Thrust that misses the centre of mass then turns the vessel, the panel warns about it, and SAS must fight it. Without this, the centre of mass could never leave the axis and the CoM/CoT markers and warnings would never show anything. Docking (Milestone 4) will make lopsided vessels anyway, so the sim needs two-dimensional mass properties either way.
+- **B. Struts deferred** to Milestone 5 (see Out). Agreed.
+- **C. A nose cone: added.** Side boosters end in a blunt tank top, which makes noticeable drag; a nose cone gives them a pointed end. It is one small part with no new code.
+- **D. Legs deploy and retract** (the user chose this over "always out"). A key toggles every leg on the vessel; see "Landing legs" under Rules.
 
 ## Rules
 
@@ -79,7 +77,7 @@ These are settled here as recommendations. The user's answers replace them.
 - The **core column** is the column that holds the root part. Today every vessel is one core column.
 - **No overlaps.** The rectangles of two parts may touch but not overlap. The builder refuses such a placement, and `designIssues` reports it.
 - **Mirror symmetry.** With symmetry on, placing a side part also places its twin on the other side at the same height, and everything added to one side column is added to its twin. Twins are linked in the blueprint (`mirror`, naming the partner instance). Resizing, thrust limits, crossfeed and staging changes apply to both. Removing either removes both. Symmetry is a builder setting, not part of the design; the sim ignores `mirror`.
-- **One-sided parts** (symmetry off) are allowed (open question A).
+- **One-sided parts** (symmetry off) are allowed (decision A).
 
 ### Mass properties
 
@@ -131,10 +129,21 @@ These are settled here as recommendations. The user's answers replace them.
 
 - **Contact shape:** the core column's bounding rectangle exactly as today (so stack-only vessels are unchanged), plus one rectangle per side column and per side part. A vessel touches the ground when the lowest corner of any rectangle reaches it.
 - **Crash tolerance** is that of the part that owns the lowest corner (today: always the bottom part of the stack).
-- **Landing legs** are side parts whose rectangle reaches below their attach point, so placed low on a tank they extend below the engine and touch first. They carry a higher crash tolerance.
-- **Tilt limit:** when legs touch first, the touchdown tilt limit becomes the vessel's tip-over angle, atan(half the stance width / height of the centre of mass above the feet), but never less than the normal limit (20°) and never more than `legMaxTiltRad`. The stance is the across-axis distance from the centre of mass to the nearer leg foot. Without legs the limit stays 20°.
+- **Landing legs** are side parts. Deployed, a leg's rectangle reaches `reachBelowM` below its attach point, so placed low on a tank it extends below the engine and touches first. Retracted, it folds flush against its parent and reaches no lower than its attach point plus half its height. Legs carry a higher crash tolerance either way, but only reach the ground first when deployed.
+- **Tilt limit:** when deployed legs touch first, the touchdown tilt limit becomes the vessel's tip-over angle, atan(half the stance width / height of the centre of mass above the feet), but never less than the normal limit (20°) and never more than `legMaxTiltRad`. The stance is the across-axis distance from the centre of mass to the nearer leg foot. Without legs the limit stays 20°.
 - **Landed pose:** a landed vessel still stands upright; its centre of mass sits at its height above the lowest point of the contact shape.
 - Lift-off and the pad hold are unchanged.
+
+### Deploying and retracting legs
+
+- **One toggle for the whole vessel:** a `toggleLegs` action (default `KeyG`, which no action uses; rebindable) sends a `toggleLegs` command. Legs are not part of staging and `autoStage` ignores them.
+- **Vessel state:** `legs: { deployed: boolean; changedAtS: number }` (absent, or ignored, on vessels without legs). A vessel spawns with its legs **deployed**, so a design with legs stands on them on the pad.
+- **Moving takes time:** legs swing over `legDeployTimeS`. They count as deployed for contact, drag and the tilt limit only once fully out; while moving, and when retracted, they count as retracted. The renderer animates between the two from `changedAtS`.
+- **Retracting is refused while landed** (the vessel would drop onto its engine). The refusal is reported as an event, so the HUD can say why.
+- **Drag:** deployed legs add their face to the end-on drag (as other side parts do); retracted legs add none, as they sit flush. Their side area is the same either way.
+- **Warp catch-up:** the state is a time stamp, so a rails-warp step needs nothing: after it, legs that were moving are fully out or in.
+- **HUD:** a legs indicator (out, moving, in), and a warning when descending toward a surface below 2,000 m (`legWarnBelowM`) with retracted legs.
+- **Events:** `legsDeployed`, `legsRetracted` and `legsRetractRefused`; both event switches (`eventMessages.ts`, `eventSounds.ts`) handle them.
 
 ### Engineer's panel
 
@@ -148,7 +157,7 @@ These are settled here as recommendations. The user's answers replace them.
 ### Career
 
 - New parts cost funds like the others.
-- **Side boosters** node: radial decoupler (and nose cone, if approved). Requires staging and heavy tanks, and the First orbit milestone, so nothing before orbit changes. Starting cost 50 science.
+- **Side boosters** node: radial decoupler and nose cone. Requires staging and heavy tanks, and the First orbit milestone, so nothing before orbit changes. Starting cost 50 science.
 - **Landing legs** node: requires the lander engine node (so a Lumen flyby). Starting cost 40 science.
 - The launchpad mass limits are unchanged and stay the main gate.
 
@@ -160,13 +169,15 @@ These are settled here as recommendations. The user's answers replace them.
 |---|---|---|---|---|---|---|
 | Radial decoupler | 0.3 m × 0.8 m | 60 kg | Eject impulse 1,500 N·s outward; crossfeed off by default | ₣400 | 0.6 / 0.8 | 8 m/s |
 | Landing leg | 0.4 m × 2.0 m (reaches 1.2 m below its attach point) | 90 kg | Stance from its outer edge | ₣700 | 0.6 / 0.8 | 14 m/s |
-| Nose cone (open question C) | 1.25 m × 1.0 m | 40 kg | none | ₣200 | 0.15 / 0.8 | 8 m/s |
+| Nose cone | 1.25 m × 1.0 m | 40 kg | none | ₣200 | 0.15 / 0.8 | 8 m/s |
 
 ### New tuning constants (`data/tuning.json`)
 
 | Constant | Value |
 |---|---|
 | Legs: maximum touchdown tilt | 0.6 rad (34°) |
+| Legs: time to deploy or retract | 1.5 s |
+| Legs: warning below, when retracted and descending | 2,000 m above the ground |
 | Side attachment snap | 0.1 m |
 | Off-centre thrust warning | thrust torque above 0.5 × available control torque |
 
@@ -174,7 +185,7 @@ These are settled here as recommendations. The user's answers replace them.
 
 - **Parts:** two new capability blocks in `partSchema.ts`: `radialDecoupler` (`ejectImpulseNs`) and `leg` (`reachBelowM`). A `sideMount: true` flag marks parts that attach only to side nodes.
 - **Blueprint format 2:** `attachedTo.node` gains `left` and `right`, with `alongM` for side links. Instances gain optional `mirror` (partner id), `stage` (integer) and, for radial decouplers, `params.crossfeed` (boolean). Format 1 blueprints migrate by adding automatic stage numbers; nothing else changes.
-- **Save format 6:** vessel `engineIgnited` becomes `nextStage`, and saved blueprints become format 2. Migration from 5: run automatic staging on each vessel's current blueprint, then set `nextStage` from `engineIgnited` and the parachute state (any status but `stowed` means the parachute's stage has fired). The two revert points migrate the same way. Keep `save-v5.json` as a fixture.
+- **Save format 6:** vessel `engineIgnited` becomes `nextStage`, vessels gain `legs`, and saved blueprints become format 2. Migration from 5: run automatic staging on each vessel's current blueprint, then set `nextStage` from `engineIgnited` and the parachute state (any status but `stowed` means the parachute's stage has fired). Migrated vessels get `legs: { deployed: true, changedAtS: 0 }` (no saved vessel has legs yet). The two revert points migrate the same way. Keep `save-v5.json` as a fixture.
 - **Design files:** version 2 wraps a format 2 blueprint. Keep a version 1 design file as a fixture, and migrate the library's stored designs on load.
 - **`data/starter-rocket.json`:** rewritten as format 2. It must give the same assembly, stages and flight as before (step 0's golden tests).
 
@@ -201,7 +212,7 @@ Record today's behaviour before anything changes, so later steps can prove they 
 - `autoStage(blueprint, catalog)` in `src/sim/vessel/`: gives stage numbers by the rules above.
 - `designIssues` gains the overlap check, side nodes accepting only side parts, `alongM` within the parent, twins matching.
 - Migrations for saves (5 → 6, including revert points), design files (1 → 2) and the starter rocket. Fixtures of the old versions.
-- The radial decoupler, landing leg (and nose cone) in `data/parts.json`, Sandbox only for now (career locks come in step 9).
+- The radial decoupler, landing leg and nose cone in `data/parts.json`, Sandbox only for now (career locks come in step 9).
 - **Stack-only staging moves onto stored stages in this step.** Replacing `engineIgnited` with `nextStage` means the stage command and everything that reads it (`commands.ts`, `advanceVessel.ts`, `separation.ts`, `spawn.ts`, `readouts.ts`) switch now, with debris never burning. The golden tests prove a stack-only flight is unchanged. Step 4 then adds only stages with several parts and side separation.
 - `stackOrder` and friends keep working on stack-only blueprints.
 - The new parts are in no tech node yet, so a career treats them as locked (`tech.ts` allows only listed parts); they appear in Sandbox only until step 9.
@@ -249,10 +260,11 @@ Record today's behaviour before anything changes, so later steps can prove they 
 - The contact shape from step 2 in `lowestCornerAltitude`, the touchdown check and the landed pose.
 - Crash tolerance of the part owning the lowest corner.
 - The legs' tilt limit.
+- Deploying and retracting by the rules above: the `toggleLegs` command, its binding, the deploy time, the refusal while landed, drag by leg state, and the events.
 
-**Tests:** a vessel on legs touches first with its feet; a 12 m/s touchdown destroys a legless lander and not one on legs; a 25° touchdown is survived on legs with a wide enough stance and fails without; a landed vessel on legs stays on its surface point through rails warp; lift-off from legs; a stack-only touchdown is unchanged (golden).
+**Tests:** a vessel on deployed legs touches first with its feet, and on retracted legs touches with its engine; legs count only after `legDeployTimeS`; retracting while landed is refused with its event; a rails-warp step across a deployment leaves the legs fully out; deployed legs add the expected end-on drag and retracted ones none; a save mid-deployment loads and continues bit-for-bit; a 12 m/s touchdown destroys a legless lander and not one on legs; a 25° touchdown is survived on legs with a wide enough stance and fails without; a landed vessel on legs stays on its surface point through rails warp; lift-off from legs; a stack-only touchdown is unchanged (golden).
 **Touches:** **Physics core.**
-**Done when:** a lander with legs lands on Lumen in a headless test at a speed and tilt that would destroy it without them.
+**Done when:** a lander deploys its legs on the way down and lands on Lumen in a headless test at a speed and tilt that would destroy it without them.
 
 ### 6. Engineer's readouts
 
@@ -279,7 +291,8 @@ Record today's behaviour before anything changes, so later steps can prove they 
 
 ### 8. Flight view, HUD and audio
 
-- Side parts, legs (drawn splayed) and side columns drawn in flight and in the builder from the two-dimensional assembly.
+- Side parts, legs (drawn splayed when out, folded when in, animated between) and side columns drawn in flight and in the builder from the two-dimensional assembly.
+- The HUD's legs indicator and retracted-legs warning; a sound and message for legs moving and for a refused retraction.
 - Engine plumes for every lit engine; dropped boosters drawn as debris.
 - The HUD's stage propellant shows the current stage's pools; the "Next stage" line.
 - Audio: the engine rumble follows total thrust; booster separation uses the staging sound.
@@ -321,7 +334,7 @@ To be added to "Waiting for hand checks" in `docs/handoff.md` as each step lands
 2. Edit the staging by dragging parts between stages. Is it clear what each stage does?
 3. Fly a booster rocket: do the boosters drop cleanly, and does the rocket keep flying straight?
 4. Fly a deliberately lopsided rocket: is the warning clear, and does it feel fair that SAS cannot hold it?
-5. Land on Lumen on legs: do legs make the landing feel more forgiving?
+5. Land on Lumen on legs: retract them after launch (G), deploy them on the way down (G). Is the warning noticed in time, and do legs make the landing feel more forgiving?
 6. Frame rate on the MacBook Air with a large boosted rocket.
 
 ## Before calling the milestone done

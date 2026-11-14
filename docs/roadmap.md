@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: proposed, not approved.** Written 2026-11-14. The user approves the order and the cuts; until then nothing here is a decision. Detailed plans are written one milestone at a time: only Milestone 3 has one (`docs/milestone-3.md`).
+> **Approved by the user on 2026-11-14:** the order, the Milestone 3 plan (with deployable legs) and every recommendation in the DESIGN.md review. The agreed cuts are recorded in `CLAUDE.md` and `DESIGN.md`. Detailed plans are written one milestone at a time: only Milestone 3 has one (`docs/milestone-3.md`).
 
 Built: Milestone 1 (first flight to Lumen and the game shell) and Milestone 2 (career and tech tree). Both wait for the user's hand checks (`docs/handoff.md`). What of `DESIGN.md` exists is in `docs/design-status.md`.
 
@@ -26,7 +26,7 @@ Risk across all four: **hand-check debt.** Every milestone adds checks only a pe
 
 ## Milestone 3: Rocket design depth
 
-Planned in detail in `docs/milestone-3.md` (proposed). In short: side attachment at any height on tanks and the capsule, mirror symmetry on by default (one-sided parts allowed with it off), a radial decoupler with an inward-only crossfeed switch, several engines with thrust torque when off-centre, feed pools with an automatic drain order (tanks dropped soonest drain first), staging stored in the design and editable, landing legs that touch first and widen the tilt limit, and an engineer's panel with burn-segment Δv, TWR on a chosen body, CoM/CoT markers, an off-centre warning and a fuel flow view. Two career tech nodes, gated so nothing before a first orbit changes.
+Planned in detail in `docs/milestone-3.md` (approved). In short: side attachment at any height on tanks and the capsule, mirror symmetry on by default (one-sided parts allowed with it off), a radial decoupler with an inward-only crossfeed switch, several engines with thrust torque when off-centre, feed pools with an automatic drain order (tanks dropped soonest drain first), staging stored in the design and editable, landing legs that deploy and retract (G), touch first and widen the tilt limit, a nose cone, and an engineer's panel with burn-segment Δv, TWR on a chosen body, CoM/CoT markers, an off-centre warning and a fuel flow view. Two career tech nodes, gated so nothing before a first orbit changes.
 
 ## Milestone 4: Rendezvous and docking
 
@@ -67,16 +67,16 @@ Planned in detail in `docs/milestone-3.md` (proposed). In short: side attachment
 
 ## Later, not scheduled
 
-Crew and EVA; reputation and generated contracts; surface-mounted parts and science experiments with biomes; comms by range and line of sight; ISRU and depots; reusability and booster fly-back; Hardcore reliability; Titanus, Aster and the outer reaches; fairings and cargo bays; deployable legs; manual drain priorities.
+Crew and EVA; reputation and generated contracts; surface-mounted parts and science experiments with biomes; comms by range and line of sight; ISRU and depots; reusability and booster fly-back; Hardcore reliability; Titanus, Aster and the outer reaches; fairings and cargo bays; manual drain priorities.
 
 ## DESIGN.md review: what is unrealistic or contradicts what is built
 
-Each item names a line of `DESIGN.md`, the fact it runs into, and a recommendation. None is applied until the user agrees; agreed items go into `CLAUDE.md`'s design decisions and `DESIGN.md` is edited to match.
+Each item names a line of `DESIGN.md`, the fact it runs into, and a recommendation. **The user agreed to every recommendation on 2026-11-14**; they are recorded in `CLAUDE.md`'s design decisions and `DESIGN.md` was edited to match.
 
 1. **Tank sizes up to 10 m** (§2: "0.5 m to 10 m"; Era 2: "larger diameters (up to 10 m)").
    - Built: tanks are 0.6–2.5 m wide, and the largest launchpad takes 100 t.
    - A 10 m × 10 m tank holds about 785 t of propellant, nearly eight times what any launchpad allows.
-   - **Recommend:** cap diameters at 5 m (or 3.75 m) and tie the cap to the launchpad levels.
+   - **Recommend:** cap diameters at 5 m and tie the cap to the launchpad levels.
 2. **Drag from nose shape (cone, ogive, blunt)** (§3 Atmosphere).
    - Built: drag comes from per-part `topCd` and `bottomCd` and the rings each part adds.
    - **Recommend:** reword to "per-part drag coefficients", and add shape through parts: the nose cone proposed in Milestone 3.
@@ -109,7 +109,7 @@ Each item names a line of `DESIGN.md`, the fact it runs into, and a recommendati
    - **Recommend:** cut signal delay. If comms are built, make them range and line of sight only.
 10. **Plasma blackout** (§3 Thermal).
     - It "cuts data transmission", which has no gameplay effect for the reasons in item 9.
-    - **Recommend:** cosmetic only (a HUD notice and a visual), or cut.
+    - **Recommend:** cosmetic only (a HUD notice and a visual).
 11. **Boil-off and named propellants** (§3 realism toggles; §8: "LH₂/LOX", "methalox"; Era 1 "hypergolics").
     - The game has one propellant (1,000 kg/m³) everywhere.
     - Several propellants would touch tanks, engines, feed rules, costs and the career at once.

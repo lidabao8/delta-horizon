@@ -26,7 +26,7 @@ A 2D rocketry sandbox for desktop, played with keyboard and mouse. You build on 
 
 - Main parts (capsules, tanks, engines) snap on a side-view grid with attachment nodes on top, bottom and sides. They sit only in the plane of the screen and have no depth.
 - Small surface-mounted parts (science modules, power, life support, antennas) attach on top of main parts. They add mass and function but do not change the stack's shape.
-- Tanks, fairings and heat shields are procedural. Drag to set length and diameter (0.5 m to 10 m), and mass and capacity scale with size.
+- Tanks, fairings and heat shields are procedural. Drag to set length and diameter (diameters up to 5 m, raised by research and launchpad upgrades), and mass and capacity scale with size.
 - Parts are treated as solids of revolution: motion is 2D, but mass, volume and drag area come from the 3D shape.
 - Mirror symmetry builds boosters and side pods in left and right pairs.
 - Decouplers, separators, struts, docking ports and payload fairings that you can attach inside.
@@ -45,7 +45,7 @@ A 2D rocketry sandbox for desktop, played with keyboard and mouse. You build on 
 | CoM / CoT markers | Thrust misalignment warnings |
 | Staging stack | Drag-and-drop staging groups |
 | Fuel flow map | Shows crossfeed and drain priority, with a warning for asymmetric draining |
-| Structural load preview | Joints over their load limit highlighted for the expected Max Q |
+| Structural load preview | Joints over their load limit highlighted at a stated reference condition (full thrust at sea level, plus drag at a stated speed and height). Live load margins are shown in flight |
 | Cost / mass / part count | Career limits come from launchpad upgrades |
 
 ### Part damage
@@ -68,7 +68,7 @@ A 2D rocketry sandbox for desktop, played with keyboard and mouse. You build on 
 ### Atmosphere
 
 - Pressure, temperature and density profiles per planet.
-- Drag comes from the vehicle's frontal area and nose shape (cone, ogive, blunt).
+- Drag comes from the vehicle's frontal and side areas and each part's drag coefficients, end-on and side-on. Nose cones lower it.
 - Mach effects: a transonic drag spike and shock heating.
 - Dynamic pressure (Q) bar. Exceed a part's rating and it fails.
 
@@ -77,7 +77,7 @@ A 2D rocketry sandbox for desktop, played with keyboard and mouse. You build on 
 - Per-part temperature with conduction between neighbors.
 - Reentry heating scales as $\dot{q} \propto v^{3}\,\rho^{1/2}$ (velocity cubed times the square root of density), with constants tuned for the game's scale. Ablative shields wear away visibly.
 - Engines produce heat. Nuclear engines and reactors produce a lot of waste heat, so radiators become a core design element in Era 4.
-- Plasma blackout during reentry cuts data transmission.
+- Plasma blackout during reentry is cosmetic: a HUD notice and a visual.
 
 ### Propulsion
 
@@ -86,13 +86,12 @@ A 2D rocketry sandbox for desktop, played with keyboard and mouse. You build on 
 Realism toggles (on by default in Hardcore):
 
 - Limited ignitions: some engines have 1–3 restarts.
-- Throttle range limits, gimbal range and spool-up time.
-- Propellant boil-off (cryogenic fuel needs insulation or cryocoolers).
+- Throttle range limits and spool-up time.
 
 ### Control
 
-- Reaction wheels, RCS, gimbal and vernier engines.
-- SAS modes: hold, prograde, retrograde, radial, target, maneuver node and anti-target. Prograde and retrograde can follow orbital or surface velocity. Late unlocks add autopilots: ascent, suicide burn and docking.
+- Reaction wheels and RCS. Gimbal and vernier engines are deferred.
+- SAS modes: hold, prograde, retrograde, radial, target, maneuver node and anti-target. Prograde and retrograde can follow orbital or surface velocity. Autopilots are deferred; readouts such as time to impact and the suicide-burn start come first.
 
 ---
 
@@ -102,7 +101,7 @@ Realism toggles (on by default in Hardcore):
 - Transfer window planner: a porkchop plot with launch date against travel time, colored by Δv.
 - Encounter prediction, closest-approach markers and gravity-assist previews.
 - Aerobraking and aerocapture predictions using atmosphere data.
-- Comm network overlay showing range, line of sight, relay chains and signal delay. Delay applies to data such as research transmission. It never delays the player's controls.
+- Comm network overlay showing range, line of sight and relay chains. There is no signal delay: at the game's scale it would have no effect on play.
 - Two map scales:
   - **Local:** the flight view.
   - **System:** the star and its planets.
@@ -113,15 +112,17 @@ Realism toggles (on by default in Hardcore):
 
 | Body | Type | Gameplay hook |
 |---|---|---|
-| Halcyon | G-type star | Solar power falls off with distance |
+| Halcyon | G-type star | Solar power falls off with distance (once a power system exists) |
 | Ember | Hot, airless, tidally locked | Thermal challenge. Day side melts parts. Rich metals |
 | Vesper | Crushing CO₂/acid atmosphere | Landers get crushed, but aerobraking is very effective |
 | Cradle | Home planet | Moons: Lumen (large, first landing target) and Pip (tiny captured asteroid, practice docking with a body) |
 | Rust | Thin atmosphere, dusty | Parachutes barely work, so you need retro-propulsion. Dust storms block solar. Two moons |
 | The Shards | Asteroid belt | Mining, plus the dwarf planet Hearth (water ice) |
-| Titanus | Ringed gas giant | Radiation belts damage electronics and crew. Moons: Glass (subsurface ocean), Cinder (volcanic, sulfur), Haze (thick atmosphere and low gravity, so parachute landings are gentle) |
-| Aster | Ice giant | Moon Thule orbits retrograde. The most distant major target |
-| Outer reaches | Comets, scattered disk | Comets on long elliptical orbits make one-time missions |
+| Titanus (not planned) | Ringed gas giant | Radiation belts damage electronics and crew. Moons: Glass (subsurface ocean), Cinder (volcanic, sulfur), Haze (thick atmosphere and low gravity, so parachute landings are gentle) |
+| Aster (not planned) | Ice giant | Moon Thule orbits retrograde. The most distant major target |
+| Outer reaches (not planned) | Comets, scattered disk | Comets on long elliptical orbits make one-time missions |
+
+The game builds the inner system: Halcyon, Ember, Vesper, Cradle with Lumen and Pip, Rust, and optionally the Shards. At 1/10 scale with real surface gravity, a trip to the outer planets would take most of an hour of real time even at full warp, and they are beyond Era 4 propulsion.
 
 ---
 
@@ -132,7 +133,7 @@ Realism toggles (on by default in Hardcore):
 - **Facilities:** launchpad (mass limit), VAB (part count and size), tracking station, astronaut complex, R&D. Later: deep-space network.
 - **Crew:** roles (Pilot, Engineer, Scientist, Medic). They gain XP and traits, receive radiation dose, and become fatigued on long missions. They can die, and that is permanent in Hardcore.
 - **Life support (toggle):** O₂, water, food and CO₂ scrubbing. Systems go from consumables to recycling.
-- **Science:** experiments per situation (landed, splashed, low or high atmosphere, low or high orbit, flyby) × biome. Sample return gives bonus science.
+- **Science:** experiments per situation (landed, low or high atmosphere, low or high orbit, flyby) × biome. There is no "splashed": no body has oceans. Sample return gives bonus science.
 
 ---
 
@@ -153,14 +154,16 @@ This makes testing a real step before relying on a new engine, and it rewards fl
 | Stage | Mechanic |
 |---|---|
 | Early | Fixed fuel only. Everything launches from Cradle |
-| ISRU | Drills plus refineries: water ice → LH₂/LOX, CO₂ → methalox (Sabatier) |
+| ISRU | Drills plus refineries turn water ice or CO₂ into propellant |
 | Depots | Orbital propellant depots, tankers, automated refueling |
+
+There is one generic propellant. Engine names such as kerolox, hydrolox and methalox describe their Isp and thrust only, and nothing boils off.
 
 ---
 
 ## 9. Tech tree
 
-**Structure:** five eras (0–4) with roughly 100–130 nodes across eight branches:
+**Structure:** five eras (0–4) with roughly 30–45 nodes, each unlocking something that changes play. These themes group them:
 
 Propulsion · Structures · Aero/Thermal · Power · Control & Computing · Science & Sensors · Habitation & Life · Industry
 
@@ -197,7 +200,7 @@ Propulsion · Structures · Aero/Thermal · Power · Control & Computing · Scie
 *Theme: other worlds.*
 
 - **Propulsion:** hydrolox, deep-throttle landing engines, RCS thrusters
-- **Structures:** ★Docking ports, landing legs, larger diameters (up to 10 m)
+- **Structures:** ★Docking ports, landing legs, larger diameters (up to 5 m)
 - **Power:** fuel cells, deployable solar arrays
 - **Control:** flight computers, rendezvous radar, ★Maneuver node planner
 - **Habitation:** 3-crew capsule, lander cans, EVA suits
@@ -215,26 +218,26 @@ Propulsion · Structures · Aero/Thermal · Power · Control & Computing · Scie
 - **Control:** autonomous landing, telemetry
 - **Milestones:** land a booster, fly a reusable vehicle 5 times
 
-Booster landing works by fly-back: after the main flight, you jump back to the moment of separation and fly the booster down.
+Booster landing works by fly-back: after the main flight, you jump back to the moment of separation and fly the booster down. This is high-risk: the world has one timeline, so the booster's flight would be flown from a snapshot and its outcome merged back. It needs its own design pass.
 
 ### Era 4: Interplanetary
 
 *Theme: windows and logistics. This is the final era.*
 
-- **Propulsion:** nuclear thermal rocket (NTR), ★Ion/Hall thrusters (very low thrust, burns run during timewarp), resistojets
+- **Propulsion:** nuclear thermal rocket (NTR), ★Ion/Hall thrusters (low thrust, tuned so burns take minutes at physics warp), resistojets
 - **Power:** RTGs, compact fission reactors, ★Heat radiators (introduces waste heat)
 - **Aero/Thermal:** inflatable heat shields, ★Aerocapture
 - **Industry:** ★ISRU drills & refineries, propellant depots
 - **Habitation:** long-duration modules, recycling life support, radiation shelters
 - **Science:** rovers, atmospheric probes, ★Transfer window planner
-- **Control:** deep-space relays, ★Signal delay (research and other data take time to arrive)
+- **Control:** deep-space relays
 - **Milestones:** land on Rust, crewed mission beyond Lumen
 
 ---
 
 ## 10. Game modes
 
-- **Sandbox:** everything unlocked, infinite funds, physics toggles.
+- **Sandbox:** everything unlocked, no money.
 - **Science:** tech tree only, no money.
 - **Career:** full systems.
 - **Hardcore Career:** permadeath, realism toggles on, failure-prone prototypes.
@@ -248,7 +251,7 @@ Booster landing works by fly-back: after the main flight, you jump back to the m
 - **Physics:** double-precision positions with a floating origin (move the world around the player) to avoid floating-point jitter.
 - **Integrators:** RK4 for the active vessel. Unloaded vessels move "on rails" analytically (Kepler's equations).
 - **Rigid bodies:** one rigid body per vessel. Joint loads are computed, not simulated with springs.
-- **Timewarp:** physics timewarp up to 4×. Rails timewarp up to 100,000×+ when not thrusting. Ion engines need a "burn under warp" mode.
+- **Timewarp:** physics timewarp up to 4×. Rails timewarp up to 100,000× around Cradle and about 1,000,000× between planets, only when not thrusting. There is no burning under rails warp.
 - **Warp catch-up:** every system that changes over time (heat, boil-off, life support, crew fatigue) defines how it advances across a large timewarp step.
 - **Moddability:** define parts, planets and tech nodes in JSON from day one.
 
