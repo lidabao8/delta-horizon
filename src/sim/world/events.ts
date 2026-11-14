@@ -87,6 +87,31 @@ export type SimEvent =
       readonly descentSpeedMS: number;
       readonly horizontalSpeedMS: number;
       readonly tiltRad: number;
+    }
+  | {
+      /** The flown vessel recorded a situation nobody had recorded before; its transmitted share was paid. */
+      readonly type: 'scienceRecorded';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly situation: string;
+      readonly science: number;
+    }
+  | {
+      readonly type: 'milestoneReached';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly milestone: string;
+      readonly funds: number;
+      readonly science: number;
+    }
+  | {
+      /** A recovered vessel paid back part of its cost, and the science it brought home. */
+      readonly type: 'recoveryPaid';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly vesselName: string;
+      readonly funds: number;
+      readonly science: number;
     };
 
 export type SimEventType = SimEvent['type'];

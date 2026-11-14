@@ -1,5 +1,5 @@
 {
-  "startFunds": 25000,
+  "startFunds": 30000,
   "tankCostPerM3": 150,
   "propellantCostPerKg": 0.4,
   "recoveryPartFraction": 0.8,

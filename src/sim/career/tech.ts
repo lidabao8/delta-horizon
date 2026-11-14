@@ -1,0 +1,100 @@
+import type { Blueprint } from '../data/blueprintSchema';
+import type { Catalog } from '../data/catalog';
+import type { SasMode } from '../flight/sas';
+import { assemble } from '../vessel/assemble';
+import type { CareerState } from './state';
+
+/** What a game may use. In Sandbox (no career) everything is allowed. */
+export interface Allowed {
+  /** Part ids, or null for every part. */
+  readonly parts: ReadonlySet<string> | null;
+  readonly tankMaxDiameterM: number;
+  readonly tankMaxLengthM: number;
+  /** The lowest thrust limit an engine may be set to. */
+  readonly minThrustLimit: number;
+  readonly sasModes: readonly SasMode[];
+  readonly maneuverNodes: boolean;
+}
+
+/** SAS modes that need no research: off and hold. */
+const BASIC_SAS: readonly SasMode[] = ['off', 'hold'];
+const ALL_SAS: readonly SasMode[] = ['off', 'hold', 'prograde', 'retrograde', 'maneuver'];
+
+/**
+ * Everything the researched nodes allow, combined. Sizes take the largest any
+ * node gives; the thrust limit takes the lowest.
+ */
+export function allowed(career: CareerState | null, catalog: Catalog): Allowed {
+  if (!career) {
+    return { parts: null, tankMaxDiameterM: Infinity, tankMaxLengthM: Infinity, minThrustLimit: 0, sasModes: ALL_SAS, maneuverNodes: true };
+  }
+  const parts = new Set<string>();
+  const sas = new Set<SasMode>(BASIC_SAS);
+  let tankMaxDiameterM = 0;
+  let tankMaxLengthM = 0;
+  let minThrustLimit = 1;
+  let maneuverNodes = false;
+  for (const node of catalog.tech) {
+    if (!career.researched.includes(node.id)) continue;
+    const unlocks = node.unlocks;
+    for (const part of unlocks.parts ?? []) parts.add(part);
+    for (const mode of unlocks.sasModes ?? []) sas.add(mode);
+    tankMaxDiameterM = Math.max(tankMaxDiameterM, unlocks.tankMaxDiameterM ?? 0);
+    tankMaxLengthM = Math.max(tankMaxLengthM, unlocks.tankMaxLengthM ?? 0);
+    minThrustLimit = Math.min(minThrustLimit, unlocks.minThrustLimit ?? 1);
+    maneuverNodes ||= unlocks.maneuverNodes ?? false;
+  }
+  return {
+    parts,
+    tankMaxDiameterM,
+    tankMaxLengthM,
+    minThrustLimit,
+    sasModes: ALL_SAS.filter((mode) => sas.has(mode)),
+    maneuverNodes,
+  };
+}
+
+/** Why a node cannot be researched now, or null if it can. */
+export function researchBlocker(career: CareerState, nodeId: string, catalog: Catalog): string | null {
+  const node = catalog.tech.find((candidate) => candidate.id === nodeId);
+  if (!node) return 'There is no such research.';
+  if (career.researched.includes(node.id)) return 'Already researched.';
+  const missing = node.requires.filter((id) => !career.researched.includes(id));
+  if (missing.length > 0) {
+    const names = missing.map((id) => catalog.tech.find((candidate) => candidate.id === id)?.name ?? id);
+    return `Needs ${names.join(' and ')} first.`;
+  }
+  if (career.science < node.costScience) return `Needs ${node.costScience} science; you have ${Math.floor(career.science)}.`;
+  return null;
+}
+
+/** The node that unlocks a part, for telling the player what to research. */
+export const nodeUnlockingPart = (partId: string, catalog: Catalog): string | null =>
+  catalog.tech.find((node) => node.unlocks.parts?.includes(partId))?.name ?? null;
+
+const TOLERANCE = 1e-6;
+
+/** What in a design is not allowed yet, in words. Empty when it may be launched. */
+export function lockedIssues(blueprint: Blueprint, rules: Allowed, catalog: Catalog): string[] {
+  const issues: string[] = [];
+  for (const part of assemble(blueprint, catalog).parts) {
+    const name = part.def.name;
+    if (rules.parts && !rules.parts.has(part.def.id)) {
+      const node = nodeUnlockingPart(part.def.id, catalog);
+      issues.push(`${name} is not researched yet${node ? ` (${node})` : ''}.`);
+      continue;
+    }
+    if (part.def.tank) {
+      if (part.diameterM > rules.tankMaxDiameterM + TOLERANCE) {
+        issues.push(`Tanks wider than ${rules.tankMaxDiameterM} m need more research.`);
+      }
+      if (part.heightM > rules.tankMaxLengthM + TOLERANCE) {
+        issues.push(`Tanks longer than ${rules.tankMaxLengthM} m need more research.`);
+      }
+    }
+    if (part.def.engine && part.thrustLimit < rules.minThrustLimit - TOLERANCE) {
+      issues.push(`Thrust limits below ${Math.round(rules.minThrustLimit * 100)}% need more research.`);
+    }
+  }
+  return [...new Set(issues)];
+}

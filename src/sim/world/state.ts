@@ -4,6 +4,7 @@ import type { ParachuteState } from '../flight/parachute';
 import type { ManeuverNode } from '../orbit/maneuver';
 import type { SasMode, VelocityReference } from '../flight/sas';
 import type { PropellantState } from '../vessel/assemble';
+import type { CareerState } from '../career/state';
 
 /**
  * How a vessel's position is tracked.
@@ -50,6 +51,8 @@ export interface VesselState {
   readonly parachute: ParachuteState;
   /** The planned burn, if there is one. */
   readonly node: ManeuverNode | null;
+  /** Science situations this vessel has recorded and carries (`body:band`). Paid in full when it is recovered. */
+  readonly records: readonly string[];
 }
 
 /** The whole simulated world. Plain, serializable data and nothing else. */
@@ -65,6 +68,8 @@ export interface WorldState {
   readonly warpIndex: number;
   /** Bodies a vessel has landed on, other than the one launched from. Each is announced once. */
   readonly landedOn: readonly string[];
+  /** A career's funds, science and research; null in a Sandbox game. */
+  readonly career: CareerState | null;
 }
 
 export const emptyWorld = (): WorldState => ({
@@ -74,6 +79,7 @@ export const emptyWorld = (): WorldState => ({
   nextVesselNumber: 1,
   warpIndex: 0,
   landedOn: [],
+  career: null,
 });
 
 export const findVessel = (world: WorldState, id: string | null): VesselState | undefined =>

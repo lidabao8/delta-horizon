@@ -49,6 +49,17 @@ export const VesselSchema = z.strictObject({
   velocityReference: z.enum(['orbit', 'surface']),
   parachute: ParachuteSchema,
   node: NodeSchema.nullable(),
+  records: z.array(z.string()),
+});
+
+const CareerSchema = z.strictObject({
+  funds: finite.nonnegative(),
+  science: finite.nonnegative(),
+  researched: z.array(z.string()),
+  milestones: z.array(z.string()),
+  recorded: z.array(z.string()),
+  returned: z.array(z.string()),
+  launchpadLevel: z.number().int().nonnegative(),
 });
 
 export const WorldSchema = z
@@ -59,6 +70,7 @@ export const WorldSchema = z
     nextVesselNumber: z.number().int().positive(),
     warpIndex: z.number().int().nonnegative(),
     landedOn: z.array(z.string()),
+    career: CareerSchema.nullable(),
   })
   .superRefine((world, ctx) => {
     const ids = new Set<string>();

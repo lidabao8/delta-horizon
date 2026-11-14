@@ -11,6 +11,8 @@ import { leaveFlight, removeVessel, switchVessel } from './fleet';
 import { separateStage } from './separation';
 import { isRailsWarp, setWarp } from './warp';
 import { activeVessel, withVessel, type VesselState, type WorldState } from './state';
+import { research, upgradeLaunchpad } from '../career/launch';
+import { allowed } from '../career/tech';
 
 /**
  * Everything the player can tell the sim to do. Commands are the only way
@@ -33,7 +35,11 @@ export type Command =
   /** Removes a vessel: recovers it if it is landed at home, otherwise ends its flight. */
   | { readonly type: 'removeVessel'; readonly vesselId: string }
   /** Chooses a warp level by its position in the list of levels (0 is normal speed). */
-  | { readonly type: 'setWarp'; readonly index: number };
+  | { readonly type: 'setWarp'; readonly index: number }
+  /** Career: research a tech node, paying its science. Refused if it is not available or affordable. */
+  | { readonly type: 'research'; readonly techId: string }
+  /** Career: buy the next launchpad level. Refused if there is none or it is not affordable. */
+  | { readonly type: 'upgradeLaunchpad' };
 
 export interface CommandResult {
   readonly world: WorldState;
@@ -48,6 +54,8 @@ const updated = (world: WorldState, vessel: VesselState, events: readonly SimEve
 
 export function applyCommand(world: WorldState, command: Command, sim: SimContext): CommandResult {
   if (command.type === 'setWarp') return setWarp(world, command.index, sim);
+  if (command.type === 'research') return unchanged(research(world, command.techId, sim));
+  if (command.type === 'upgradeLaunchpad') return unchanged(upgradeLaunchpad(world, sim));
   if (command.type === 'switchVessel' || command.type === 'leaveFlight' || command.type === 'removeVessel') {
     // These need every vessel in a definite place, so rails warp ends first.
     const base = isRailsWarp(world, sim.catalog.tuning) ? setWarp(world, 0, sim) : { world, events: [] };
@@ -79,6 +87,8 @@ export function applyCommand(world: WorldState, command: Command, sim: SimContex
       return updated(world, { ...vessel, steer: clamp(command.value, -1, 1) });
 
     case 'setSasMode': {
+      // A career only has the modes it has researched.
+      if (!allowed(world.career, sim.catalog).sasModes.includes(command.mode)) return unchanged(world);
       if (command.mode !== 'hold') return updated(world, { ...vessel, sasMode: command.mode });
       // Hold where the vessel will come to rest, not where it happens to point mid-turn.
       const assembly = assemble(vessel.blueprint, sim.catalog);
@@ -99,6 +109,7 @@ export function applyCommand(world: WorldState, command: Command, sim: SimContex
       return updated(world, { ...vessel, velocityReference: command.reference });
 
     case 'setNode':
+      if (!allowed(world.career, sim.catalog).maneuverNodes) return unchanged(world);
       if (vessel.motion.kind === 'landed' || command.timeS <= world.timeS) return unchanged(world);
       return updated(world, {
         ...vessel,

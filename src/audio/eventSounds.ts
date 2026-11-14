@@ -57,7 +57,11 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
     case 'soiChanged':
     case 'nodeCompleted':
     case 'firstLanding':
+    case 'milestoneReached':
       return active ? cue('chime') : null;
+    case 'scienceRecorded':
+    case 'recoveryPaid':
+      return active ? cue('click') : null;
     case 'liftoff':
     case 'debrisRemoved':
     case 'vesselSwitched':

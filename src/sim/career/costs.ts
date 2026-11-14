@@ -1,0 +1,44 @@
+import type { Blueprint } from '../data/blueprintSchema';
+import type { Catalog } from '../data/catalog';
+import { assemble, type PropellantState, type StackPart } from '../vessel/assemble';
+import { massProps } from '../vessel/massProps';
+import { fullPropellant } from '../vessel/assemble';
+
+/** A part's cost without its propellant: the catalog price, plus a tank's structure by volume. */
+export function partCostFunds(part: StackPart, catalog: Catalog): number {
+  const structure = part.def.tank ? Math.PI * (part.diameterM / 2) ** 2 * part.heightM * catalog.career.tankCostPerM3 : 0;
+  return part.def.costFunds + structure;
+}
+
+/** What launching a design costs: every part, and full tanks. */
+export interface DesignCost {
+  readonly partsFunds: number;
+  readonly propellantFunds: number;
+  readonly totalFunds: number;
+  readonly massKg: number;
+}
+
+export function designCost(blueprint: Blueprint, catalog: Catalog): DesignCost {
+  const assembly = assemble(blueprint, catalog);
+  const partsFunds = assembly.parts.reduce((sum, part) => sum + partCostFunds(part, catalog), 0);
+  const full = fullPropellant(assembly);
+  const propellantKg = Object.values(full).reduce((sum, kg) => sum + kg, 0);
+  const propellantFunds = propellantKg * catalog.career.propellantCostPerKg;
+  return {
+    partsFunds,
+    propellantFunds,
+    totalFunds: partsFunds + propellantFunds,
+    massKg: massProps(assembly, full).massKg,
+  };
+}
+
+/** What recovering a vessel pays back: a share of its parts and of the propellant left in it. */
+export function recoveryFunds(blueprint: Blueprint, propellant: PropellantState, catalog: Catalog): number {
+  const assembly = assemble(blueprint, catalog);
+  const partsFunds = assembly.parts.reduce((sum, part) => sum + partCostFunds(part, catalog), 0);
+  const leftKg = Object.values(propellant).reduce((sum, kg) => sum + kg, 0);
+  return (
+    partsFunds * catalog.career.recoveryPartFraction +
+    leftKg * catalog.career.propellantCostPerKg * catalog.career.recoveryPropellantFraction
+  );
+}

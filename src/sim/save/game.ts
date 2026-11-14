@@ -12,7 +12,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 3;
+export const SAVE_FORMAT_VERSION = 4;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -66,6 +66,15 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw) => Raw>> = {
     })),
   // Version 3 added the armed parachute. Nothing in a version 2 save needs to change.
   2: (file) => file,
+  // Version 4 added careers: games saved before it are Sandbox games, and no vessel carries science yet.
+  3: (file) =>
+    eachWorld(file, (world) => ({
+      ...world,
+      career: world['career'] ?? null,
+      vessels: Array.isArray(world['vessels'])
+        ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? { ...vessel, records: vessel['records'] ?? [] } : vessel))
+        : world['vessels'],
+    })),
 };
 
 export const serializeSave = (contents: SaveContents): SaveFile => ({

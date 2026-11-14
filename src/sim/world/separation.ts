@@ -92,6 +92,7 @@ export function separateStage(
     velocityReference: vessel.velocityReference,
     parachute: STOWED,
     node: null,
+    records: [],
   };
 
   const events: SimEvent[] = [

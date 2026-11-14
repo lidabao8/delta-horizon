@@ -10,6 +10,7 @@ import { groundClearanceM, railsBlocker, railsStateAt, toPhysics, toRails } from
 import { changeBody, soiChangedEvent } from './soi';
 import { activeVessel, type VesselState, type WorldState } from './state';
 import { stepPhysics, type StepResult } from './step';
+import { updateCareer } from '../career/update';
 
 /** Every warp level in order: the physics levels, then the rails levels. */
 export const warpLevels = (tuning: Tuning): number[] => [...tuning.physicsWarpLevels, ...tuning.railsWarpLevels];
@@ -189,7 +190,8 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
 
   if (isRailsWarp(current, tuning)) {
     const result = railsTick(current, warpFactor(current, tuning) * FIXED_DT_S, sim);
-    return { world: result.world, events: [...events, ...result.events] };
+    const career = updateCareer(result.world, sim);
+    return { world: career.world, events: [...events, ...result.events, ...career.events] };
   }
 
   const steps = warpFactor(current, tuning);
@@ -199,5 +201,6 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     events.push(...result.events);
     if (!activeVessel(current)) break;
   }
-  return { world: current, events };
+  const career = updateCareer(current, sim);
+  return { world: career.world, events: [...events, ...career.events] };
 }

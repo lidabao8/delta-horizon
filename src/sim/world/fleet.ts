@@ -9,6 +9,7 @@ import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
 import { toPhysics, toRails } from './rails';
 import { activeVessel, findVessel, type VesselState, type WorldState } from './state';
+import { payRecovery } from '../career/update';
 
 /** Why the active vessel cannot be left on its own right now. */
 export type StayReason = 'thrusting' | 'atmosphere' | 'falling';
@@ -92,19 +93,23 @@ export const canRecover = (vessel: VesselState, sim: SimContext): boolean =>
 export function removeVessel(world: WorldState, vesselId: string, sim: SimContext): FleetResult {
   const vessel = findVessel(world, vesselId);
   if (!vessel) return { world, events: [] };
+  const recovered = canRecover(vessel, sim);
+  // In a career, recovery pays back part of the cost and the science on board.
+  const paid = recovered ? payRecovery(world, vessel, sim) : { world, events: [] };
   return {
     world: {
-      ...world,
+      ...paid.world,
       vessels: world.vessels.filter((other) => other.id !== vesselId),
       activeVesselId: world.activeVesselId === vesselId ? null : world.activeVesselId,
     },
     events: [
       {
-        type: canRecover(vessel, sim) ? 'vesselRecovered' : 'flightEnded',
+        type: recovered ? 'vesselRecovered' : 'flightEnded',
         timeS: world.timeS,
         vesselId,
         vesselName: vessel.name,
       },
+      ...paid.events,
     ],
   };
 }

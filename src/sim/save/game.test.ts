@@ -114,14 +114,19 @@ describe('old save versions', () => {
     expect(world.vessels.length).toBe(3);
   });
 
-  it('the version 2 fixture migrates to the current format unchanged', () => {
-    const raw = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/save-v2.json', import.meta.url)), 'utf8'));
-    expect(raw.formatVersion).toBe(2);
+  /** What versions before 4 lacked: no career (a Sandbox game) and no science records on vessels. */
+  const withCareerDefaults = (world: any): any =>
+    world && { ...world, career: null, vessels: world.vessels.map((vessel: any) => ({ ...vessel, records: [] })) };
+
+  it.each([2, 3])('the version %i fixture migrates to the current format as a Sandbox game', (version) => {
+    const raw = JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/save-v${version}.json`, import.meta.url)), 'utf8'));
+    expect(raw.formatVersion).toBe(version);
+    expect(raw.world.career).toBeUndefined();
     const loaded = load(raw);
-    // Version 3 only added the armed parachute, so everything is kept as it was.
-    expect(loaded.world).toEqual(raw.world);
-    expect(loaded.revertToLaunch).toEqual(raw.revertToLaunch);
-    expect(loaded.revertToBuilder).toEqual(raw.revertToBuilder);
+    // Later versions only added things, so everything else is kept as it was.
+    expect(loaded.world).toEqual(withCareerDefaults(raw.world));
+    expect(loaded.revertToLaunch).toEqual(withCareerDefaults(raw.revertToLaunch));
+    expect(loaded.revertToBuilder).toEqual(withCareerDefaults(raw.revertToBuilder));
     expect(loaded.world.vessels.length).toBeGreaterThan(1);
     let world = loaded.world;
     for (let tick = 0; tick < 300; tick += 1) world = tickWorld(world, [], sim).world;

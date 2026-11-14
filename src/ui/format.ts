@@ -49,3 +49,12 @@ export function formatGameDate(timeS: number, dayLengthS: number): string {
   const day = Math.floor(timeS / dayLengthS);
   return `Day ${grouped(day + 1, 0)}  ${formatClock(timeS - day * dayLengthS)}`;
 }
+
+/** Funds, rounded to whole units: "₣12,500". */
+export const formatFunds = (funds: number): string => `₣${Math.round(funds).toLocaleString('en-US')}`;
+
+/** Science, to one decimal place when it has a fraction: "12 science", "4.5 science". */
+export const formatScience = (science: number): string => {
+  const rounded = Math.round(science * 10) / 10;
+  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)} science`;
+};
