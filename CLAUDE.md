@@ -279,6 +279,7 @@ One line per decision, newest at the bottom. Where a later decision replaced an 
 
 Nothing in this section is a decision. Each line waits for the user; the reasons are in `docs/roadmap.md` part 9. When the user decides one, move it to the decisions log above as a dated line and delete it here.
 
+- Proposed (2026-11-14): Milestone 4, flight interface, map and time warp (`docs/milestone-4.md`), split into 4a (flight screen) and 4b (map, nodes and warp), with its own questions (spelling, flight report storage, the warp drop, the top warp level). Not approved; nothing of it is built.
 - Open: which of the hand checks in `docs/handoff.md` have been done.
 - Open (found in 3b step 2): at the same launch mass on the 30 t launchpad, boosters carry less to orbit than a stack (4.0 against 4.6 km/s left), and crossfeed only matches it. Accept (boosters are for rockets above ~36 t), or give boosters a lighter engine or solid motors? Nothing changed yet.
 - Open (found in 3b step 1): a 9 t stack rocket (Engine A, then Vacuum Engine) already reaches a Lumen flyby, for a player who skips the Stability system, so the 30 t launchpad is not needed for it. Accept; price the vacuum engine above 70 science; make it also need Stability; or lower the 9 t launchpad? (Gating it behind First orbit would not close it.) Nothing changed yet.

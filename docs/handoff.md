@@ -32,6 +32,8 @@ The planning documents were written without reading the code. Where the code say
 - **There is no Δv readout in flight** (the roadmap's Milestone 4 entry asked; the code answers: none).
 - **Hints were shown in flight only.** The off-centre thrust hint is the first shown in the builder.
 - **The builder's Undo button** worked with quick real clicks (hand check 13's report was not reproduced).
+- **The maneuver node's warp stop is not in the shared event finder.** `CLAUDE.md` lists the node among `findNextEvent`'s events; the code computes the node's stop in `railsTick` (`world/warp.ts`), beside the finder's events. Warp still never passes it. Milestone 4's step B3 keeps it there and corrects the wording.
+- **Saves store the warp level as an index** into the list of levels (`warpIndex`). Adding physics levels (Milestone 4, B5) would shift every rails index, so the Milestone 4 plan saves kind and factor instead (format 7, in B3).
 - **`docs/milestone-3b.md` step 4's test list** says the legs warning is "on above the height, off below it"; the rule ("descending toward a surface below 2,000 m") was built, and the tests follow the rule.
 - **The stack-only golden snapshots** recorded only the core column's parts, and neither the stage counter nor the legs. The new records use a fuller snapshot; the old ones are unchanged.
 

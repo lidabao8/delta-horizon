@@ -40,8 +40,11 @@ describe('a career saved before Milestone 3b', () => {
   it('loads with the new nodes unresearched and everything else as saved', () => {
     const raw = careerSave();
     const loaded = deserializeSave(raw, sim.catalog, 'save-v6-career-before-3b.json');
-    // Nothing is added, dropped or changed on the way in: saving it again gives the same file.
-    expect(serializeSave({ world: loaded.world, revertToLaunch: null, revertToBuilder: null })).toEqual(raw);
+    // Nothing is added, dropped or changed on the way in: saved again, its career, vessels and clock are as they were.
+    // (Compared field by field rather than as a whole file, so a later save format can still pass.)
+    const again = serializeSave({ world: loaded.world, revertToLaunch: null, revertToBuilder: null }) as unknown as { world: Record<string, unknown> };
+    const before = raw as unknown as { world: Record<string, unknown> };
+    for (const field of ['career', 'vessels', 'timeS', 'activeVesselId', 'landedOn']) expect(again.world[field], field).toEqual(before.world[field]);
     const career = loaded.world.career!;
     expect(career.researched).toEqual(['basics', 'staging', 'sas', 'tankage']);
     const rules = allowed(career, sim.catalog);

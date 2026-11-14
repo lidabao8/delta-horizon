@@ -6,7 +6,7 @@ import { boosterRocket, capsuleParts, lumenRocket, orbiter, sounder, spaceHopper
 import { legLander } from '../testing/landers';
 import type { SimEvent } from '../world/events';
 import { emptyWorld, type WorldState } from '../world/state';
-import { tickWorld } from '../world/warp';
+import { tickWorld, warpLevels } from '../world/warp';
 import { designCost } from './costs';
 import { staged, vesselStats } from '../vessel/deltaV';
 import { launchDesign, launchMassLimitKg, launchRefusal } from './launch';
@@ -458,7 +458,8 @@ describe('the new parts in a career (Milestone 3b)', () => {
     pilot.flyToOrbit(150);
     expect(pilot.vessel().sasMode).toBe('hold');
     pilot.transferToLumen();
-    for (let i = 0; i < 20_000 && pilot.flying && pilot.read().bodyName !== 'Lumen'; i += 1) pilot.tick(i === 0 ? [{ type: 'setWarp', index: 8 }] : []);
+    const topWarp = warpLevels(catalog.tuning).length - 1;
+    for (let i = 0; i < 20_000 && pilot.flying && pilot.read().bodyName !== 'Lumen'; i += 1) pilot.tick(i === 0 ? [{ type: 'setWarp', index: topWarp }] : []);
     const reached = pilot.events.flatMap((event) => (event.type === 'milestoneReached' ? [event.milestone] : []));
     expect(reached, pilot.log.join('\n')).toContain('lumenFlyby');
     console.log(`9 t flyby: ${pilot.log.join(' | ')}`);
