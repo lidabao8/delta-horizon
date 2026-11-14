@@ -106,6 +106,8 @@ describe('one-time hints', () => {
     const key = (action: Parameters<typeof describeAction>[1]) => describeAction(DEFAULT_BINDINGS, action);
     expect(hintText('mapOpened', key, () => 'Cradle', context({ maneuverNodes: false })).body).toMatch(/Orbital navigation/);
     expect(hintText('mapOpened', key, () => 'Cradle', context()).body).toMatch(/place a maneuver node/);
+    expect(hintText('aboveAtmosphere', key, () => 'Cradle', context({ sasFollowsVelocity: false })).body).toMatch(/Stability system/);
+    expect(hintText('aboveAtmosphere', key, () => 'Cradle', context()).body).toMatch(/point prograde/);
   });
 
   it('name the keys the player has bound', () => {

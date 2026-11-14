@@ -68,6 +68,8 @@ export const CareerFileSchema = z.strictObject({
   }),
   /** The height that counts for the "reach 10 km" milestone. */
   milestoneAltitudeM: positive,
+  /** An orbit milestone needs the low point at least this high (or above the atmosphere, if that is higher). */
+  orbitMinPeriapsisM: positive,
   milestones: z.strictObject(Object.fromEntries(MILESTONE_IDS.map((id) => [id, RewardSchema])) as Record<MilestoneId, typeof RewardSchema>),
   /**
    * The least a career can launch with. When the funds are below it, a launch

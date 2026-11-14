@@ -177,6 +177,24 @@ describe('a career, played from the first flight', () => {
     expect(world.career!.milestones, log.join('\n')).toContain('lumenLanding');
   }, 600_000);
 
+  it('cannot skip a launchpad: the most the 2.7 t pad takes does not reach space, at full or half thrust', () => {
+    const career = { ...newCareer(catalog), funds: 1e6 };
+    const world: WorldState = { ...emptyWorld(), career };
+    for (const thrustLimit of [1, 0.5]) {
+      const allOut = stack('All out', [['capsule', 'capsule'], ['tank', 'tank', { diameterM: 1, lengthM: 1.38 }], ['engine', 'engine-a', { thrustLimit }]]);
+      expect(designCost(allOut, catalog).massKg).toBeLessThanOrEqual(launchMassLimitKg(career, sim));
+      const pilot = launch(world, allOut, []);
+      pilot.tick([{ type: 'setThrottle', value: 1 }, { type: 'stage' }]);
+      let peakM = 0;
+      for (let i = 0; i < 60 * 900 && pilot.flying; i += 1) {
+        peakM = Math.max(peakM, pilot.read().altitudeM);
+        if (!pilot.read().thrusting && pilot.read().verticalSpeedMS < 0) break;
+        pilot.tick();
+      }
+      expect(peakM, `thrust limit ${thrustLimit}`).toBeLessThan(catalog.bodies['cradle']!.atmosphere!.topAltitudeM);
+    }
+  }, 600_000);
+
   it('cannot skip a launchpad: the most the 4.5 t pad takes does not reach orbit, however it is flown', () => {
     // No parachute and the longest tank that fits: everything for one stage.
     const allOut = stack('All out', [['capsule', 'capsule'], ['tank', 'tank', { diameterM: 1, lengthM: 3.45 }], ['engine', 'engine-a']]);

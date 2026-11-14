@@ -36,7 +36,7 @@ import { el } from '../ui/dom';
 import { GuideCard } from '../ui/guide';
 import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
 import { flightStatsTable } from '../ui/flightSummary';
-import { formatDistance, formatFunds, formatGameDate, formatMass, formatSpeed } from '../ui/format';
+import { formatDistance, formatFunds, formatGameDate, formatMass, formatScience, formatSpeed } from '../ui/format';
 import { FlightHud } from '../ui/hud/flightHud';
 import { showLibrary } from '../ui/libraryDialog';
 import { MainMenu, savesList } from '../ui/mainMenu';
@@ -432,9 +432,20 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (vessel) scene.applyNow({ type: 'removeVessel', vesselId: vessel.id });
     leaveTo('spaceCentre');
   };
+  /** Says what a recovery paid, after a change of place has cleared the messages. */
+  const announcePayout = (before: WorldState, after: WorldState): void => {
+    if (!before.career || !after.career) return;
+    const funds = after.career.funds - before.career.funds;
+    const science = after.career.science - before.career.science;
+    if (funds <= 0 && science <= 0) return;
+    messages.show(`Recovery paid ${formatFunds(funds)}${science > 0 ? ` and ${formatScience(science)}` : ''}`, 'good');
+  };
   const recoverAndLeave = (vesselId: string): void => {
+    const before = scene.state;
     scene.applyNow({ type: 'removeVessel', vesselId });
+    const after = scene.state;
     leaveTo('spaceCentre');
+    announcePayout(before, after);
   };
   const revertToLaunch = (): void => {
     scene.revertToLaunch();
@@ -476,6 +487,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       beforeLaunch = from === 'builder' ? world : null;
       scene.load(launchDesign(start, design, homeId, sim));
       setMode('flight');
+      announcePayout(world, start);
     };
     if (!onPad) {
       go(world);
@@ -793,6 +805,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       events,
       activeVesselId: scene.state.activeVesselId,
       maneuverNodes: allowed(scene.state.career, sim.catalog).maneuverNodes,
+      sasFollowsVelocity: allowed(scene.state.career, sim.catalog).sasModes.includes('prograde'),
     };
     const next = dueHints(context, settings.hintsSeen, settings.hints)[0];
     if (!next) return;

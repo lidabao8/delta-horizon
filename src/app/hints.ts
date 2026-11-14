@@ -30,6 +30,8 @@ export interface HintContext {
   readonly activeVesselId: string | null;
   /** Whether maneuver nodes can be placed (in a career, once researched). Defaults to true. */
   readonly maneuverNodes?: boolean;
+  /** Whether SAS can follow the velocity (prograde and retrograde; in a career, once researched). Defaults to true. */
+  readonly sasFollowsVelocity?: boolean;
 }
 
 function isDue(id: HintId, context: HintContext): boolean {
@@ -85,7 +87,10 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
         body:
           `There is no air up here: no drag, and the engine runs at its best efficiency. ` +
           `To stay up you need to go sideways fast, not just high. Coast up to the apoapsis (Ap), ` +
-          `point prograde (cycle SAS with ${key('cycleSas')}) and burn until the periapsis (Pe) is above the atmosphere. ` +
+          (context.sasFollowsVelocity === false
+            ? `point along your motion (steer with ${key('rotateLeft')} and ${key('rotateRight')}; the Stability system research lets SAS do it) `
+            : `point prograde (cycle SAS with ${key('cycleSas')}) `) +
+          'and burn until the periapsis (Pe) is above the atmosphere. ' +
           `With the engine off, ${key('warpUp')} speeds up time.`,
       };
     case 'stableOrbit':

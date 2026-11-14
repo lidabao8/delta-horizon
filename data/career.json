@@ -33,6 +33,7 @@
     }
   },
   "milestoneAltitudeM": 10000,
+  "orbitMinPeriapsisM": 10000,
   "milestones": {
     "reach10km": {
       "funds": 6000,

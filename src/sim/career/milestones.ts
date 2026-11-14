@@ -11,6 +11,7 @@ import type { FlightReadouts } from '../world/readouts';
 export function flightMilestones(readouts: FlightReadouts, body: Body, homeBodyId: string, catalog: Catalog): MilestoneId[] {
   const reached: MilestoneId[] = [];
   const airTopM = body.atmosphere?.topAltitudeM ?? 0;
+  const orbitAboveM = Math.max(airTopM, catalog.career.orbitMinPeriapsisM);
   const flying = !readouts.landed;
   const closedOrbitAbove = (minimumM: number): boolean =>
     flying &&
@@ -22,10 +23,10 @@ export function flightMilestones(readouts: FlightReadouts, body: Body, homeBodyI
   if (body.id === homeBodyId) {
     if (flying && readouts.altitudeM >= catalog.career.milestoneAltitudeM) reached.push('reach10km');
     if (flying && readouts.altitudeM >= airTopM) reached.push('reachSpace');
-    if (closedOrbitAbove(airTopM)) reached.push('orbit');
+    if (closedOrbitAbove(orbitAboveM)) reached.push('orbit');
   } else if (body.id === 'lumen') {
     reached.push('lumenFlyby');
-    if (closedOrbitAbove(0)) reached.push('lumenOrbit');
+    if (closedOrbitAbove(orbitAboveM)) reached.push('lumenOrbit');
     if (readouts.landed) reached.push('lumenLanding');
   }
   return reached;
