@@ -6,7 +6,8 @@ import type { Overlay } from './overlay';
 export interface MainMenuActions {
   /** Continues the most recently played game from its latest save. */
   continueGame(): void;
-  newGame(name: string): void;
+  /** Starts a game: a Career (funds, science, research) or a Sandbox (everything unlocked). */
+  newGame(name: string, career: boolean): void;
   openSettings(): void;
   listGames(): Promise<GameRecord[]>;
   listSaves(gameId: string): Promise<SaveSummary[]>;
@@ -114,18 +115,22 @@ export class MainMenu {
     input.type = 'text';
     input.maxLength = 40;
     input.value = 'My space programme';
-    const start = (): void => {
+    const start = (career: boolean): void => {
       this.overlay.hide();
-      this.actions.newGame(input.value);
+      this.actions.newGame(input.value, career);
     };
     input.addEventListener('keydown', (event) => {
       event.stopPropagation();
-      if (event.key === 'Enter') start();
+      if (event.key === 'Enter') start(true);
     });
     const label = el('label', 'overlay-field');
     label.append(el('span', 'readout-label', 'Name of the game'), input);
-    this.overlay.show('New game', [label], [
-      { label: 'Start', onClick: start, primary: true },
+    this.overlay.show('New game', [
+      label,
+      'Career: earn funds and science by flying, and research new parts on the way to Lumen. Sandbox: every part unlocked and nothing costs anything.',
+    ], [
+      { label: 'Start a career', onClick: () => start(true), primary: true },
+      { label: 'Start a sandbox game', onClick: () => start(false) },
       { label: 'Cancel', onClick: this.close },
     ]);
     input.focus();

@@ -9,6 +9,11 @@ import { cuesForEvents } from '../audio/eventSounds';
 import type { SimEvent } from '../sim/world/events';
 import type { MusicMood } from '../audio/music';
 import { BuilderView } from '../render/builderView/builderView';
+import { designCost } from '../sim/career/costs';
+import { launchMassLimitKg, launchRefusal, payForLaunch, type LaunchRefusal } from '../sim/career/launch';
+import { newCareer } from '../sim/career/state';
+import { allowed } from '../sim/career/tech';
+import { careerSummary, showMissionControl, showResearch } from '../ui/careerScreens';
 import { FlightView } from '../render/flightView/flightView';
 import { MapView } from '../render/mapView/mapView';
 import { createPixiApp } from '../render/pixiApp';
@@ -31,7 +36,7 @@ import { el } from '../ui/dom';
 import { GuideCard } from '../ui/guide';
 import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
 import { flightStatsTable } from '../ui/flightSummary';
-import { formatDistance, formatGameDate, formatSpeed } from '../ui/format';
+import { formatDistance, formatFunds, formatGameDate, formatMass, formatSpeed } from '../ui/format';
 import { FlightHud } from '../ui/hud/flightHud';
 import { showLibrary } from '../ui/libraryDialog';
 import { MainMenu, savesList } from '../ui/mainMenu';
@@ -388,6 +393,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
       const bodyId = activeVessel(scene.state)?.bodyId ?? homeId;
       mapView.setFocus({ kind: 'body', id: bodyId });
       mapView.frameRadius(getBody(sim.bodies, bodyId).radiusM * 2.2, pixi.screen.width, pixi.screen.height);
+      if (mode === 'flight' && !allowed(scene.state.career, sim.catalog).maneuverNodes) {
+        messages.show('Planning burns with maneuver nodes needs the Orbital navigation research.');
+      }
     }
   };
 
@@ -440,11 +448,29 @@ export async function startGame(root: HTMLElement): Promise<void> {
     setMode('builder');
   };
 
+  /** Why a launch was refused, in words. */
+  const refusalText = (refusal: LaunchRefusal): string => {
+    switch (refusal.kind) {
+      case 'locked':
+        return refusal.issues.join(' ');
+      case 'tooHeavy':
+        return `It weighs ${formatMass(refusal.massKg)}, but the launchpad takes at most ${formatMass(refusal.limitKg)}. Upgrade it in Mission control.`;
+      case 'tooExpensive':
+        return `It costs ${formatFunds(refusal.costFunds)}, and you have ${formatFunds(refusal.funds)}. Recover vessels and reach milestones to earn more.`;
+    }
+  };
+
   /** Puts a design on the pad and starts the flight, offering to recover a vessel already standing there. */
   const launch = (design: Blueprint, from: Mode): void => {
+    const refusal = launchRefusal(scene.state, design, sim);
+    if (refusal) {
+      overlay.show('Cannot launch', [refusalText(refusal)], [{ label: 'Back', onClick: closeOverlay, primary: true }]);
+      return;
+    }
     const go = (world: WorldState): void => {
       beforeLaunch = from === 'builder' ? world : null;
-      scene.load(spawnOnPad(world, design, homeId, sim).world);
+      // In a career the launch is paid for now; reverting to the builder gives the money back.
+      scene.load(spawnOnPad(payForLaunch(world, design, sim), design, homeId, sim).world);
       setMode('flight');
     };
     const world = scene.state;
@@ -513,12 +539,42 @@ export async function startGame(root: HTMLElement): Promise<void> {
   });
   const builder = new BuilderScene(sim, openingDesign, builderView, builderPanel, pixi.canvas, saveWorkbenchSoon);
 
+  /** The design's cost and mass against the funds and the launchpad, for the builder in a career. */
+  const builderCareerText = (funds: number, limitKg: number): string => {
+    const cost = designCost(builder.design, sim.catalog);
+    return `Cost ${formatFunds(cost.totalFunds)} of ${formatFunds(funds)} · Mass ${formatMass(cost.massKg)} of ${formatMass(limitKg)}`;
+  };
+
   // ---- The space centre and the tracking station ----------------------------------------
 
   const spaceCentre = new SpaceCentre({
     openBuilder: () => setMode('builder'),
     openLaunchpad: () => openLibrary((design) => launch(design, 'spaceCentre'), 'Choose a design to launch'),
     openTrackingStation: () => setMode('tracking'),
+    openResearch: () => {
+      if (!scene.state.career) return;
+      showResearch(overlay, {
+        career: () => scene.state.career!,
+        catalog: sim.catalog,
+        research: (techId) => scene.applyNow({ type: 'research', techId }),
+        close: () => {
+          closeOverlay();
+          autosave();
+        },
+      });
+    },
+    openMissionControl: () => {
+      if (!scene.state.career) return;
+      showMissionControl(overlay, {
+        career: () => scene.state.career!,
+        catalog: sim.catalog,
+        upgradeLaunchpad: () => scene.applyNow({ type: 'upgradeLaunchpad' }),
+        close: () => {
+          closeOverlay();
+          autosave();
+        },
+      });
+    },
     saveGame: () => showSaveDialog(closeOverlay),
     loadGame: () => showLoadDialog(closeOverlay),
     mainMenu: quitToMenu,
@@ -526,16 +582,29 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   // ---- The main menu ----------------------------------------------------------------------
 
-  const startNewGame = (name: string): void => {
+  const startNewGame = (name: string, career: boolean): void => {
     store.createGame(name).then(
       (game) => {
         currentGame = game;
-        scene.load(emptyWorld());
+        scene.load(career ? { ...emptyWorld(), career: newCareer(sim.catalog) } : emptyWorld());
         beforeLaunch = null;
         setMode('spaceCentre');
-        if (settings.tutorial) offerTutorial();
+        // The tutorial flies the starter rocket, which a new career has not researched.
+        if (career) showCareerIntro();
+        else if (settings.tutorial) offerTutorial();
       },
       (error: unknown) => messages.show(`Could not start a game: ${errorText(error)}`, 'bad'),
+    );
+  };
+  const showCareerIntro = (): void => {
+    overlay.show(
+      'A new career',
+      [
+        `You have ${formatFunds(sim.catalog.career.startFunds)} and a small rocket's worth of research: a capsule, a parachute, small tanks and one engine.`,
+        'Fly to earn science and reach milestones for funds. Bring capsules home under the parachute: recovery pays back most of a rocket, and the science it carries.',
+        'Spend science in Research, and see the milestones in Mission control. New to the game? The tutorial is offered in a Sandbox game.',
+      ],
+      [{ label: 'To the space centre', onClick: closeOverlay, primary: true }],
     );
   };
   const mainMenu = new MainMenu(overlay, dayLengthS, {
@@ -750,7 +819,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   );
   const mapControls = new MapControls(pixi.canvas, mapView, scene, () => ({
     open: mapOpen && (mode === 'flight' || mode === 'tracking'),
-    canEditNode: mode === 'flight',
+    canEditNode: mode === 'flight' && allowed(scene.state.career, sim.catalog).maneuverNodes,
   }));
 
   if (import.meta.env.DEV) {
@@ -843,13 +912,18 @@ export async function startGame(root: HTMLElement): Promise<void> {
       const width = pixi.screen.width;
       const height = pixi.screen.height;
       if (mode === 'builder') {
+        const career = scene.state.career;
+        builder.setRules(allowed(career, sim.catalog));
         builder.frame(width, height);
+        const line = career ? builderCareerText(career.funds, launchMassLimitKg(career, sim)) : '';
+        if (builderPanel.careerLine.textContent !== line) builderPanel.careerLine.textContent = line;
       } else if (mode === 'menu') {
         // Nothing moves on the main menu.
       } else if (mode === 'spaceCentre') {
         spaceCentre.update(
           formatGameDate(scene.state.timeS, dayLengthS),
           scene.state.vessels.filter((vessel) => !vessel.isDebris).length,
+          scene.state.career ? careerSummary(scene.state.career) : null,
         );
       } else {
         if (mapOpen) {

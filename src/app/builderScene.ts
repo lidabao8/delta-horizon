@@ -9,6 +9,7 @@ import { amend, canRedo, canUndo, record, redo, startHistory, undo, type History
 import type { SimContext } from '../sim/world/context';
 import type { BuilderPanel } from '../ui/builderPanel';
 import type { Action } from './bindings';
+import { allowed, lockedIssues, type Allowed } from '../sim/career/tech';
 
 /** A press must move this far before it counts as a drag rather than a click. */
 const DRAG_THRESHOLD_PX = 5;
@@ -46,6 +47,8 @@ export class BuilderScene {
   private active = false;
   private fitted = false;
   private readonly gravityMS2: number;
+  /** What the game's research allows (everything in Sandbox). */
+  private rules: Allowed;
 
   constructor(
     private readonly sim: SimContext,
@@ -56,6 +59,7 @@ export class BuilderScene {
     private readonly onChange: (design: Blueprint) => void,
   ) {
     this.history = startHistory(design);
+    this.rules = allowed(null, sim.catalog);
     const root = getBody(sim.bodies, sim.bodies.rootId);
     this.gravityMS2 = root.mu / root.radiusM ** 2;
 
@@ -75,9 +79,18 @@ export class BuilderScene {
     return this.history.present;
   }
 
-  /** Whether the design can be launched. */
+  /** Why the design cannot be launched: problems with the stack, and anything not researched yet. */
   get issues(): string[] {
-    return designIssues(this.design, this.sim.catalog);
+    return [...designIssues(this.design, this.sim.catalog), ...lockedIssues(this.design, this.rules, this.sim.catalog)];
+  }
+
+  /** Sets what research allows. Locked parts cannot be added; sizes and thrust limits stay within reach. */
+  setRules(rules: Allowed): void {
+    this.rules = rules;
+  }
+
+  get allowed(): Allowed {
+    return this.rules;
   }
 
   /** Whether the engineer's panel is showing. */
@@ -108,7 +121,8 @@ export class BuilderScene {
   }
 
   setThrustLimit(fraction: number, done: boolean): void {
-    if (this.selectedId) this.edit(setThrustLimit(this.design, this.sim.catalog, this.selectedId, fraction), 'thrust');
+    const limited = Math.max(fraction, this.rules.minThrustLimit);
+    if (this.selectedId) this.edit(setThrustLimit(this.design, this.sim.catalog, this.selectedId, limited), 'thrust');
     if (done) this.continuousTag = null;
   }
 
@@ -191,6 +205,8 @@ export class BuilderScene {
       issues: this.issues,
       stats: vesselStats(assembly, { gravityMS2: this.gravityMS2 }),
       engineerPanelOpen: this.engineerPanelOpen,
+      minThrustLimit: this.rules.minThrustLimit,
+      lockedParts: this.rules.parts ? this.sim.catalog.partList.filter((part) => !this.rules.parts!.has(part.id)).map((part) => part.id) : [],
     });
   }
 
@@ -252,8 +268,8 @@ export class BuilderScene {
       const point = this.view.toMetres(event.clientX, event.clientY);
       const size =
         gesture.handle === 'length'
-          ? { lengthM: snap(point.y - part.bottomM, LENGTH_SNAP_M) }
-          : { diameterM: snap(2 * Math.abs(point.x), DIAMETER_SNAP_M) };
+          ? { lengthM: Math.min(snap(point.y - part.bottomM, LENGTH_SNAP_M), this.rules.tankMaxLengthM) }
+          : { diameterM: Math.min(snap(2 * Math.abs(point.x), DIAMETER_SNAP_M), this.rules.tankMaxDiameterM) };
       this.edit(resizeTank(this.design, this.sim.catalog, gesture.partId, size), `resize-${gesture.partId}`);
     } else if (!gesture.dragging) {
       gesture.dragging =
@@ -276,6 +292,7 @@ export class BuilderScene {
     } else if (gesture.kind === 'palette') {
       // Dropped on the rocket: goes in that gap. Clicked, or dropped elsewhere on the panel: goes on the bottom.
       if (gesture.dragging && !this.overCanvas()) return;
+      if (this.rules.parts && !this.rules.parts.has(gesture.partId)) return;
       const index = gesture.dragging ? gap : assembly.parts.length;
       const added = addPart(this.design, this.sim.catalog, gesture.partId, index);
       this.selectedId = added.id;

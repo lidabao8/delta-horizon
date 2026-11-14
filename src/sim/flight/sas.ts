@@ -6,9 +6,13 @@ export type SasMode = 'off' | 'hold' | 'prograde' | 'retrograde' | 'maneuver';
 /** The order the SAS key steps through. */
 export const SAS_MODES: readonly SasMode[] = ['off', 'hold', 'prograde', 'retrograde', 'maneuver'];
 
-/** The mode after `mode`. Maneuver mode is only offered while there is a maneuver node to point at. */
-export function nextSasMode(mode: SasMode, hasNode = false): SasMode {
-  const modes = hasNode ? SAS_MODES : SAS_MODES.filter((candidate) => candidate !== 'maneuver');
+/**
+ * The mode after `mode`. Maneuver mode is only offered while there is a
+ * maneuver node to point at, and only the modes in `allowed` (what a career
+ * has researched) are offered at all.
+ */
+export function nextSasMode(mode: SasMode, hasNode = false, allowed: readonly SasMode[] = SAS_MODES): SasMode {
+  const modes = SAS_MODES.filter((candidate) => allowed.includes(candidate) && (hasNode || candidate !== 'maneuver'));
   return modes[(modes.indexOf(mode) + 1) % modes.length] ?? 'off';
 }
 

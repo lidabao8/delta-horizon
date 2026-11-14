@@ -33,6 +33,10 @@ export interface BuilderPanelState {
   readonly issues: readonly string[];
   readonly stats: VesselStats;
   readonly engineerPanelOpen: boolean;
+  /** The lowest thrust limit research allows (0 in Sandbox). */
+  readonly minThrustLimit: number;
+  /** Parts not researched yet, which the palette shows as locked. */
+  readonly lockedParts: readonly string[];
 }
 
 const button = (label: string, onClick: () => void, className = 'button button-small'): HTMLButtonElement => {
@@ -52,6 +56,10 @@ export class BuilderPanel {
   private readonly name = el('input', 'builder-name');
   private readonly selection = el('div', 'builder-selection');
   private readonly issues = el('ul', 'builder-issues');
+  private readonly paletteItems = new Map<string, HTMLButtonElement>();
+  private lockedKey = '';
+  /** Career only: the design's cost and mass against the funds and the launchpad. */
+  readonly careerLine = el('div', 'builder-career');
   private readonly undo: HTMLButtonElement;
   private readonly redo: HTMLButtonElement;
   private readonly launch: HTMLButtonElement;
@@ -74,8 +82,10 @@ export class BuilderPanel {
       item.title = 'Drag onto the rocket, or click to add at the bottom';
       item.addEventListener('pointerdown', (event) => {
         event.preventDefault();
+        if (item.classList.contains('palette-locked')) return;
         actions.beginPaletteDrag(part.id, event);
       });
+      this.paletteItems.set(part.id, item);
       palette.append(item);
     }
 
@@ -95,6 +105,7 @@ export class BuilderPanel {
       el('div', 'panel-title', 'Selected part'),
       this.selection,
       this.issues,
+      this.careerLine,
       this.launch,
       button('Back to space centre', actions.back, 'button builder-back'),
       el('div', 'builder-hint', 'Tab shows the engineer’s panel. Drag parts to reorder; Delete removes the selected part.'),
@@ -109,6 +120,16 @@ export class BuilderPanel {
     this.engineer.element.hidden = !state.engineerPanelOpen;
     if (state.engineerPanelOpen) this.engineer.update(state.stats);
 
+    const lockedKey = state.lockedParts.join(',');
+    if (lockedKey !== this.lockedKey) {
+      this.lockedKey = lockedKey;
+      for (const [id, item] of this.paletteItems) {
+        const locked = state.lockedParts.includes(id);
+        item.classList.toggle('palette-locked', locked);
+        item.title = locked ? 'Not researched yet: see Research at the space centre' : 'Drag onto the rocket, or click to add at the bottom';
+      }
+    }
+
     const issuesKey = state.issues.join('\n');
     if (issuesKey !== this.issuesKey) {
       this.issuesKey = issuesKey;
@@ -121,7 +142,7 @@ export class BuilderPanel {
     const part = state.selected;
     // Rebuild only when the selection or its size changes, so the slider keeps the pointer while dragging.
     const key = part
-      ? `${part.instanceId}/${part.diameterM}/${part.heightM}/${state.canDeleteSelected}/${part.def.engine ? 'engine' : ''}`
+      ? `${part.instanceId}/${part.diameterM}/${part.heightM}/${state.canDeleteSelected}/${part.def.engine ? 'engine' : ''}/${state.minThrustLimit}`
       : '';
     if (key === this.selectionKey) return;
     this.selectionKey = key;
@@ -152,7 +173,7 @@ export class BuilderPanel {
       const value = el('span', 'readout-value', `${Math.round(part.thrustLimit * 100)}%`);
       const slider = el('input');
       slider.type = 'range';
-      slider.min = '1';
+      slider.min = String(Math.max(1, Math.round(state.minThrustLimit * 100)));
       slider.max = '100';
       slider.step = '1';
       slider.value = String(Math.round(part.thrustLimit * 100));

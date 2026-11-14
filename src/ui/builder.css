@@ -205,3 +205,23 @@
   font-size: 0.75rem;
   color: var(--text-dim);
 }
+
+.palette-locked {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.builder-career {
+  font-size: 0.9rem;
+  color: var(--text-dim);
+  line-height: 1.5;
+  margin: 0.4rem 0;
+}
+
+.builder-career:empty {
+  display: none;
+}
+
+.builder-career .over {
+  color: var(--danger);
+}

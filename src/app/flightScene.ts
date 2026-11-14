@@ -31,6 +31,7 @@ import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
 import type { Action } from './bindings';
 import { flightCommands, warpCommands } from './flightControls';
+import { allowed } from '../sim/career/tech';
 
 /** A step's events, with the vessel that was being flown when they happened. */
 export type EventListener = (events: readonly SimEvent[], activeVesselId: string | null) => void;
@@ -164,7 +165,14 @@ export class FlightScene {
   /** Advances the world by one fixed step, with the keys held and pressed during it. */
   step(held: ReadonlySet<Action>, pressed: readonly Action[]): void {
     const flown0 = activeVessel(this.world);
-    const controls = flown0 ? { ...flown0, warpIndex: this.world.warpIndex, hasNode: flown0.node !== null } : undefined;
+    const controls = flown0
+      ? {
+          ...flown0,
+          warpIndex: this.world.warpIndex,
+          hasNode: flown0.node !== null,
+          sasModes: allowed(this.world.career, this.sim.catalog).sasModes,
+        }
+      : undefined;
     const keyed = controls
       ? flightCommands(held, pressed, controls, FIXED_DT_S)
       : warpCommands(pressed, this.world.warpIndex);

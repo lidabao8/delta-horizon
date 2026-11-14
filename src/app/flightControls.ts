@@ -15,6 +15,8 @@ export interface ControlState {
   readonly warpIndex: number;
   /** Whether there is a maneuver node, which makes SAS maneuver mode available. */
   readonly hasNode?: boolean;
+  /** The SAS modes the SAS key steps through (in a career, only those researched). */
+  readonly sasModes?: readonly SasMode[];
 }
 
 /** The timewarp keys. These work whether or not a vessel is being flown. */
@@ -63,7 +65,7 @@ export function flightCommands(
   for (const action of pressed) {
     if (action === 'stage') commands.push({ type: 'stage' });
     if (action === 'cycleSas') {
-      sasMode = nextSasMode(sasMode, vessel.hasNode ?? false);
+      sasMode = nextSasMode(sasMode, vessel.hasNode ?? false, vessel.sasModes);
       commands.push({ type: 'setSasMode', mode: sasMode });
     }
     if (action === 'toggleVelocityReference') {

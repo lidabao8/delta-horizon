@@ -1,0 +1,117 @@
+import type { Catalog } from '../sim/data/catalog';
+import { MILESTONE_IDS, type TechNode } from '../sim/data/careerSchema';
+import type { CareerState } from '../sim/career/state';
+import { researchBlocker } from '../sim/career/tech';
+import { el } from './dom';
+import { MILESTONE_NAMES } from './eventMessages';
+import { formatFunds, formatMass, formatScience } from './format';
+import type { Overlay } from './overlay';
+
+/** Funds and science in one line, for the space centre and the career screens. */
+export const careerSummary = (career: CareerState): string =>
+  `${formatFunds(career.funds)} · ${formatScience(career.science)}`;
+
+/** What a node unlocks, in a few words. */
+function unlockSummary(node: TechNode, catalog: Catalog): string {
+  const unlocks = node.unlocks;
+  const items: string[] = [];
+  for (const id of unlocks.parts ?? []) items.push(catalog.parts[id]?.name ?? id);
+  if (unlocks.tankMaxDiameterM || unlocks.tankMaxLengthM) {
+    items.push(`tanks up to ${unlocks.tankMaxDiameterM ?? '…'} m × ${unlocks.tankMaxLengthM ?? '…'} m`);
+  }
+  if (unlocks.minThrustLimit !== undefined) items.push(`thrust limits down to ${Math.round(unlocks.minThrustLimit * 100)}%`);
+  for (const mode of unlocks.sasModes ?? []) items.push(`SAS ${mode}`);
+  if (unlocks.maneuverNodes) items.push('maneuver nodes');
+  return items.join(', ');
+}
+
+export interface ResearchHost {
+  career(): CareerState;
+  readonly catalog: Catalog;
+  research(nodeId: string): void;
+  close(): void;
+}
+
+/** The research screen: every node, what it gives, what it costs, and a button for those that can be researched now. */
+export function showResearch(overlay: Overlay, host: ResearchHost): void {
+  const career = host.career();
+  const list = el('div', 'career-list');
+  for (const node of host.catalog.tech) {
+    const done = career.researched.includes(node.id);
+    const blocker = done ? null : researchBlocker(career, node.id, host.catalog);
+    const row = el('div', `career-item${done ? ' career-done' : ''}`);
+    const head = el('div', 'career-item-head');
+    head.append(el('span', 'career-item-name', `${done ? '✓ ' : ''}${node.name}`));
+    head.append(el('span', 'career-item-cost', done ? 'Researched' : formatScience(node.costScience)));
+    row.append(head, el('div', 'career-item-text', node.description), el('div', 'career-item-unlocks', `Unlocks: ${unlockSummary(node, host.catalog)}`));
+    if (!done) {
+      if (blocker) {
+        row.append(el('div', 'career-item-blocker', blocker));
+      } else {
+        const button = el('button', 'button button-small button-primary', `Research for ${formatScience(node.costScience)}`);
+        button.type = 'button';
+        button.addEventListener('click', () => {
+          host.research(node.id);
+          showResearch(overlay, host);
+        });
+        row.append(button);
+      }
+    }
+    list.append(row);
+  }
+  overlay.show('Research', [careerSummary(career), list], [{ label: 'Done', onClick: host.close, primary: true }]);
+}
+
+export interface MissionControlHost {
+  career(): CareerState;
+  readonly catalog: Catalog;
+  upgradeLaunchpad(): void;
+  close(): void;
+}
+
+/** Mission control: the milestones and their rewards, and the launchpad with its next upgrade. */
+export function showMissionControl(overlay: Overlay, host: MissionControlHost): void {
+  const career = host.career();
+  const catalog = host.catalog;
+  const milestones = el('div', 'career-list');
+  for (const id of MILESTONE_IDS) {
+    const reached = career.milestones.includes(id);
+    const reward = catalog.career.milestones[id];
+    const row = el('div', `career-item${reached ? ' career-done' : ''}`);
+    const head = el('div', 'career-item-head');
+    head.append(
+      el('span', 'career-item-name', `${reached ? '✓ ' : ''}${MILESTONE_NAMES[id] ?? id}`),
+      el('span', 'career-item-cost', reached ? 'Reached' : `${formatFunds(reward.funds)} · ${formatScience(reward.science)}`),
+    );
+    row.append(head);
+    milestones.append(row);
+  }
+
+  const pads = catalog.career.launchpad;
+  const pad = pads[career.launchpadLevel]!;
+  const next = pads[career.launchpadLevel + 1];
+  const launchpad = el('div', 'career-item');
+  launchpad.append(
+    el('div', 'career-item-name', `Launchpad, level ${career.launchpadLevel + 1} of ${pads.length}`),
+    el('div', 'career-item-text', `Launches up to ${formatMass(pad.massLimitKg)}.`),
+  );
+  if (next) {
+    const affordable = career.funds >= next.costFunds;
+    const button = el('button', 'button button-small button-primary', `Upgrade to ${formatMass(next.massLimitKg)} for ${formatFunds(next.costFunds)}`);
+    button.type = 'button';
+    button.disabled = !affordable;
+    button.addEventListener('click', () => {
+      host.upgradeLaunchpad();
+      showMissionControl(overlay, host);
+    });
+    launchpad.append(button);
+    if (!affordable) launchpad.append(el('div', 'career-item-blocker', `You have ${formatFunds(career.funds)}.`));
+  }
+
+  const heading = (text: string): HTMLElement => el('div', 'panel-title', text);
+  overlay.show(
+    'Mission control',
+    [careerSummary(career), heading('Milestones'), milestones, heading('Facilities'), launchpad],
+    [{ label: 'Done', onClick: host.close, primary: true }],
+  );
+}
