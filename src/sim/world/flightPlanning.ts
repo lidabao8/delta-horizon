@@ -241,27 +241,51 @@ export function brakingStart(
   return brakingStartFor(altitudeM, surfaceSpeedMS, thrustN, massKg, body.mu / body.radiusM ** 2);
 }
 
+/**
+ * The braking start assumes a vertical fall, so it is only given when the
+ * fall is close to vertical: sideways speed at most this fraction of the
+ * downward speed (within about 27° of straight down). On a shallower path a
+ * retrograde burn spends much of its effort sideways, and the vertical model
+ * would call a safe descent too late.
+ */
+export const NEAR_VERTICAL_SIDEWAYS_RATIO = 0.5;
+
+/** True when the fall is close enough to vertical for the braking start to apply. */
+export const fallIsNearlyVertical = (horizontalSpeedMS: number, verticalSpeedMS: number): boolean =>
+  verticalSpeedMS < 0 && horizontalSpeedMS <= NEAR_VERTICAL_SIDEWAYS_RATIO * -verticalSpeedMS;
+
 /** All three planning readouts for the HUD. */
 export interface PlanningReadouts {
   readonly deltaV: DeltaVLeft;
   readonly impact: ImpactTime | null;
+  /** Null with no lit engine to brake with, when climbing, or when the fall is not close to vertical (`sideways`). */
   readonly braking: BrakingStart | null;
+  /** Descending, but moving sideways too fast for the vertical-fall braking start. */
+  readonly sideways: boolean;
 }
 
 /** The planning readouts for the flown vessel, given the figures `flightReadouts` already worked out. */
 export function planningReadouts(
   vessel: VesselState,
   timeS: number,
-  readouts: { readonly altitudeM: number; readonly verticalSpeedMS: number; readonly surfaceSpeedMS: number; readonly massKg: number },
+  readouts: {
+    readonly altitudeM: number;
+    readonly verticalSpeedMS: number;
+    readonly horizontalSpeedMS: number;
+    readonly surfaceSpeedMS: number;
+    readonly massKg: number;
+  },
   sim: SimContext,
 ): PlanningReadouts {
   const body = getBody(sim.bodies, vessel.bodyId);
   const { r } = vesselKinematics(vessel, timeS, sim);
   const pressurePa = airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa;
+  const sideways = readouts.verticalSpeedMS < 0 && !fallIsNearlyVertical(readouts.horizontalSpeedMS, readouts.verticalSpeedMS);
   return {
     deltaV: cachedDeltaVLeft(vessel, pressurePa, readouts.massKg, sim),
     impact: timeToImpact(vessel, timeS, sim),
-    braking: brakingStart(vessel, readouts.altitudeM, readouts.verticalSpeedMS, readouts.surfaceSpeedMS, readouts.massKg, timeS, sim),
+    braking: sideways ? null : brakingStart(vessel, readouts.altitudeM, readouts.verticalSpeedMS, readouts.surfaceSpeedMS, readouts.massKg, timeS, sim),
+    sideways,
   };
 }
 

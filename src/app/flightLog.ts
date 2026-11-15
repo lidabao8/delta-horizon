@@ -89,6 +89,8 @@ export class FlightLog {
     readonly startedAtS: number,
     public launchedAtS: number | null,
     private readonly career: boolean,
+    /** The vessel this log follows; null when nothing was being flown. */
+    readonly vesselId: string | null = null,
   ) {}
 
   /** True when the flight was under way before the log began, so the report misses its start. */
@@ -181,7 +183,18 @@ export class FlightLog {
 
 /** A new log for the world as it is now: a launch, a load, or a reload part way through a flight. */
 export function logFor(world: WorldState): FlightLog {
-  return new FlightLog(world.timeS, activeVessel(world)?.launchedAtS ?? null, world.career !== null);
+  return new FlightLog(world.timeS, activeVessel(world)?.launchedAtS ?? null, world.career !== null, world.activeVesselId);
+}
+
+/**
+ * The log to keep for `world`: the same one while it follows the flown
+ * vessel, a new one when another vessel is taken over (a switch, or flying a
+ * different vessel from the tracking station). With nothing flown (after a
+ * loss, or on leaving the flight) the last log stays, for its report.
+ */
+export function logForWorld(log: FlightLog, world: WorldState): FlightLog {
+  if (world.activeVesselId === null || world.activeVesselId === log.vesselId) return log;
+  return logFor(world);
 }
 
 /**

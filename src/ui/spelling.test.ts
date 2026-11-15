@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * All text the player reads is in American spelling (user decision,
  * 2026-11-14). This looks at every string literal in the interface, app,
- * drawing and audio code, and every string value in the data files.
+ * drawing, audio and sim code (not test support), and every string value in the data files.
  * Identifiers (`spaceCentre`), comments and object keys are not text the
  * player reads and are left alone.
  */
@@ -38,11 +38,12 @@ function stringValues(value: unknown): string[] {
 }
 
 describe('American spelling in what the player reads', () => {
-  it('finds no British spelling in the interface, app, drawing or audio strings', () => {
+  it('finds no British spelling in the strings of the interface, app, drawing, audio and sim code', () => {
     const found: string[] = [];
-    const sources = ['src/ui', 'src/app', 'src/render', 'src/audio']
+    // The sim holds text the player reads too (refusals, design issues, scenario descriptions); its test support does not.
+    const sources = ['src/ui', 'src/app', 'src/render', 'src/audio', 'src/sim']
       .flatMap(files)
-      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'));
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts') && !file.includes('/testing/'));
     for (const file of sources) {
       for (const literal of stringLiterals(readFileSync(file, 'utf8'))) {
         if (PATTERN.test(literal)) found.push(`${file}: ${literal}`);

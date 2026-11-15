@@ -25,7 +25,7 @@ const OrbitSchema = z.strictObject({
   direction: DirectionSchema,
 });
 
-const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a colour like "#3fa9f5"');
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a color like "#3fa9f5"');
 
 /** How the body is drawn. The sim never reads this. */
 const AppearanceSchema = z.strictObject({

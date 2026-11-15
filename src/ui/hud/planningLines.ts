@@ -20,8 +20,13 @@ export function impactText(impact: ImpactTime): string {
   return impact.exact ? formatClock(impact.inS) : `about ${formatClock(impact.inS)}`;
 }
 
-/** When to start braking: "00:00:12 · 2.31 km", "Now", "Now: too late", or why there is no figure. */
-export function brakingText(braking: BrakingStart | null): { text: string; warning: boolean } {
+/**
+ * When to start braking: "00:00:12 · 2.31 km", "Now", "Now: too late", or why
+ * there is no figure (no engine lit; or moving sideways too fast for the
+ * vertical-fall figure to mean anything).
+ */
+export function brakingText(braking: BrakingStart | null, sideways = false): { text: string; warning: boolean } {
+  if (sideways) return { text: 'Slow sideways speed first', warning: false };
   if (braking === null) return { text: 'No engine lit', warning: false };
   if (braking.late) return { text: 'Now: too late', warning: true };
   if (braking.inS < 1) return { text: 'Now', warning: true };

@@ -33,7 +33,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     id: 'pad',
     name: 'On the pad',
-    description: 'The rocket on the launch pad, fuelled and ready.',
+    description: 'The rocket on the launch pad, fueled and ready.',
     build: (sim, rocket) => spawnOnPad(emptyWorld(), rocket, sim.bodies.rootId, sim).world,
   },
   {

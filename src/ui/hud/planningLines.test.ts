@@ -25,5 +25,6 @@ describe('the HUD’s impact and braking lines', () => {
     expect(brakingText({ inS: 0.4, altitudeM: 900, late: false })).toEqual({ text: 'Now', warning: true });
     expect(brakingText({ inS: 0, altitudeM: 100, late: true })).toEqual({ text: 'Now: too late', warning: true });
     expect(brakingText(null)).toEqual({ text: 'No engine lit', warning: false });
+    expect(brakingText({ inS: 0, altitudeM: 100, late: true }, true)).toEqual({ text: 'Slow sideways speed first', warning: false });
   });
 });

@@ -324,7 +324,7 @@ export class FlightHud {
     if (!shown || !planning.impact) return;
     this.impact.value.set(impactText(planning.impact));
     this.impact.row.title = planning.impact.exact ? '' : 'Drag is ignored, so this is only roughly when';
-    const braking = brakingText(planning.braking);
+    const braking = brakingText(planning.braking, planning.sideways);
     this.braking.value.set(braking.text);
     this.braking.row.title = 'The last moment a full-thrust burn straight up still stops you at the ground (assumes a vertical fall)';
     if (this.braking.row.classList.contains('readout-warning') !== braking.warning) this.braking.row.classList.toggle('readout-warning', braking.warning);

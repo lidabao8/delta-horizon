@@ -220,6 +220,8 @@ The rules above, as pure functions with their tests. `FlightReadouts` gains fiel
 
 ### A5. The new readouts on the HUD
 
+> **Changed after the advisor's review of 4a:** the braking start is given only when the fall is within about 27° of vertical (sideways speed at most half the downward speed); otherwise the line reads "Slow sideways speed first", because a vertical model calls a shallow descent from orbit "too late".
+
 - Δv left: stage and vessel, in the right-hand column under the propellant gauge.
 - Time to impact and braking start: shown only when descending towards the ground below a height (starting value 20 km) or when the time to impact is under a few minutes; otherwise hidden, so the HUD does not fill up in orbit.
 

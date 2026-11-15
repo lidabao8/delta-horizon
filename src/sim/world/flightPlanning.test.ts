@@ -16,6 +16,7 @@ import {
   brakingStartFor,
   cachedDeltaVLeft,
   deltaVLeft,
+  fallIsNearlyVertical,
   planningReadouts,
   timeToImpact,
 } from './flightPlanning';
@@ -254,6 +255,30 @@ describe('latest braking start', () => {
     expect(brakingStart(lit, r.altitudeM, 5, r.surfaceSpeedMS, r.massKg, world.timeS, sim)).toBeNull();
     const pad = activeVessel(spawnOnPad(emptyWorld(), starterRocket(), 'cradle', sim).world)!;
     expect(brakingStart({ ...pad, nextStage: 99 }, 0, -1, 1, 1000, 0, sim)).toBeNull();
+  });
+});
+
+describe('the braking start on a shallow descent', () => {
+  it('is not given while the vessel moves sideways faster than half its fall, where a vertical model would cry "too late"', () => {
+    // Coming down from a low Lumen orbit: 10 km up, 460 m/s sideways, 60 m/s down.
+    const lumen = getBody(sim.bodies, 'lumen');
+    const radiusM = lumen.radiusM + 10_000;
+    const lander = legLander(false);
+    let world = spawnInFlight(emptyWorld(), lander, 'lumen', { r: { x: radiusM, y: 0 }, v: { x: -60, y: -460 } }, 0, sim).world;
+    world = { ...world, vessels: [{ ...activeVessel(world)!, nextStage: 99 }] };
+    const vessel = activeVessel(world)!;
+    const r = flightReadouts(vessel, world.timeS, sim);
+    // The vertical-fall figure alone would say too late, though a retrograde burn spends most of its effort sideways.
+    expect(brakingStart(vessel, r.altitudeM, r.verticalSpeedMS, r.surfaceSpeedMS, r.massKg, world.timeS, sim)!.late).toBe(true);
+    const planning = planningReadouts(vessel, world.timeS, r, sim);
+    expect(planning.sideways).toBe(true);
+    expect(planning.braking).toBeNull();
+  });
+
+  it('applies within about 27° of straight down', () => {
+    expect(fallIsNearlyVertical(5, -10)).toBe(true);
+    expect(fallIsNearlyVertical(5.1, -10)).toBe(false);
+    expect(fallIsNearlyVertical(0, 3)).toBe(false);
   });
 });
 

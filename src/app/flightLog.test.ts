@@ -9,7 +9,7 @@ import { applyCommand, type Command } from '../sim/world/commands';
 import { flightReadouts } from '../sim/world/readouts';
 import { activeVessel, emptyWorld, type WorldState } from '../sim/world/state';
 import { tickWorld } from '../sim/world/warp';
-import { FlightLog, MAX_SAMPLES, SAMPLE_EVERY_ON_RAILS_S, logFor, logTick, thinned, type FlightSample } from './flightLog';
+import { FlightLog, MAX_SAMPLES, SAMPLE_EVERY_ON_RAILS_S, logFor, logForWorld, logTick, thinned, type FlightSample } from './flightLog';
 
 const sim = testSim();
 
@@ -115,5 +115,23 @@ describe('the flight record', () => {
     expect(sandbox.science).toBeNull();
     expect(sandbox.highestAltitudeM).toBe(career.highestAltitudeM);
     expect(sandbox.deltaVUsedMS).toBe(career.deltaVUsedMS);
+  });
+});
+
+describe('the flight log and the flown vessel', () => {
+  it('starts afresh when another vessel is taken over, and stays after a loss or on leaving', () => {
+    const world = launchDesign(emptyWorld(), sounder, 'cradle', sim);
+    const log = logFor(world);
+    log.mark(1, 'Lift-off');
+    expect(logForWorld(log, world)).toBe(log);
+    // Nothing flown (lost, or left for the tracking station): the report of the last flight stays.
+    expect(logForWorld(log, { ...world, activeVesselId: null })).toBe(log);
+    // Another vessel taken over: its own report, empty.
+    const other = { ...world, activeVesselId: 'another', timeS: world.timeS + 50 };
+    const fresh = logForWorld(log, other);
+    expect(fresh).not.toBe(log);
+    expect(fresh.vesselId).toBe('another');
+    expect(fresh.marks).toEqual([]);
+    expect(fresh.startedAtS).toBe(other.timeS);
   });
 });

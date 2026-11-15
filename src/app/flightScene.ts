@@ -35,7 +35,7 @@ import { flightCommands, warpCommands } from './flightControls';
 import { allowed, sasModeUnlocks } from '../sim/career/tech';
 import type { AtmosphereBarInput } from '../ui/hud/atmosphereBar';
 import { planningReadouts } from '../sim/world/flightPlanning';
-import { logFor, logTick, type FlightLog } from './flightLog';
+import { logFor, logForWorld, logTick, type FlightLog } from './flightLog';
 import type { BodyAppearance } from '../sim/data/bodySchema';
 
 /** A step's events, with the vessel that was being flown when they happened. */
@@ -165,6 +165,7 @@ export class FlightScene {
     const result = applyCommand(before, command, this.sim);
     this.world = result.world;
     this.previous = result.world;
+    this.log = logForWorld(this.log, this.world);
     this.log.events(result.events, before.activeVesselId);
     if (result.events.length > 0) this.onEvents(result.events, before.activeVesselId);
   }
@@ -221,6 +222,7 @@ export class FlightScene {
       this.lastFlightTimeS = readouts.missionTimeS;
     }
 
+    this.log = logForWorld(this.log, this.world);
     logTick(this.log, before, this.world, result.events, this.sim);
 
     // Once the sim has the node the player set (or has finished or dropped it), stop overriding it.
