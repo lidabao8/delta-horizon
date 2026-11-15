@@ -36,6 +36,8 @@ import { el } from '../ui/dom';
 import { GuideCard } from '../ui/guide';
 import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
 import { flightReport } from '../ui/flightReport';
+import { NodePanel } from '../ui/nodePanel';
+import { nodePanelFigures, nodeStepMS, nudgeNode, periodAtNode, shiftNode, type EditedNode } from './nodeEditing';
 import type { WarpRefusalReason } from '../ui/hud/warpIndicator';
 import { noTouchdown, touchedDown, waitAfterTouchdown } from './touchdownPause';
 import { FIXED_DT_S } from '../sim/constants';
@@ -894,6 +896,16 @@ export async function startGame(root: HTMLElement): Promise<void> {
     (event) => {
       event.preventDefault();
       if (mode !== 'flight' && mode !== 'tracking') return;
+      // Over a node handle, the wheel changes that part of the burn instead of zooming.
+      const handle = mapOpen ? mapControls.handleAt(event.clientX, event.clientY) : null;
+      if (handle) {
+        const component = handle === 'prograde' || handle === 'retrograde' ? 'prograde' : 'radial';
+        const along = handle === 'retrograde' || handle === 'radialIn' ? -1 : 1;
+        const sign = (event.deltaY < 0 ? 1 : -1) * along;
+        editNode((node) => nudgeNode(node, component, sign * nodeStepMS(event)));
+        mapControls.nodeSelected = true;
+        return;
+      }
       if (mapOpen) mapView.zoomBy(event.deltaY);
       else scene.zoomBy(event.deltaY);
     },
@@ -903,6 +915,40 @@ export async function startGame(root: HTMLElement): Promise<void> {
     open: mapOpen && (mode === 'flight' || mode === 'tracking'),
     canEditNode: mode === 'flight' && allowed(scene.state.career, sim.catalog).maneuverNodes,
   }));
+  /** Applies an edit to the node being edited, if there is one. */
+  const editNode = (change: (node: EditedNode) => EditedNode | null): void => {
+    const node = scene.editedNode;
+    const next = node ? change(node) : null;
+    if (next) scene.editNode(next);
+  };
+  const nodePanel = new NodePanel({
+    nudge: (component, sign, modifiers) => editNode((node) => nudgeNode(node, component, sign * nodeStepMS(modifiers))),
+    shift: (seconds) => editNode((node) => shiftNode(node, seconds, scene.state.timeS)),
+    shiftOrbits: (count) =>
+      editNode((node) => {
+        const vessel = activeVessel(scene.state);
+        const periodS = vessel ? periodAtNode(scene.nodePrediction, vessel.bodyId, sim) : null;
+        return periodS === null ? null : shiftNode(node, count * periodS, scene.state.timeS);
+      }),
+    remove: () => {
+      scene.removeNode();
+      mapControls.nodeSelected = false;
+    },
+    close: () => {
+      mapControls.nodeSelected = false;
+    },
+  });
+  ui.append(nodePanel.element);
+  /** The node panel's figures for this frame, or null when it should not show. */
+  const updateNodePanel = (): void => {
+    const vessel = activeVessel(scene.state);
+    const node = scene.editedNode;
+    const show = mapOpen && mode === 'flight' && mapControls.nodeSelected && vessel !== undefined && node !== null && !overlay.open;
+    if (!node) mapControls.nodeSelected = false;
+    mapView.setNodeSelected(show);
+    const figures = show ? nodePanelFigures(vessel, node, scene.state.timeS, scene.nodePrediction, sim) : null;
+    nodePanel.update(figures, figures !== null && periodAtNode(scene.nodePrediction, vessel!.bodyId, sim) !== null, bodyName);
+  };
 
   if (import.meta.env.DEV) {
     const { installDevTools } = await import('./devTools');
@@ -981,7 +1027,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
         } else if (action === 'toggleMap') {
           if (!overlay.open) setMapOpen(!mapOpen);
         } else if (action === 'deleteSelected') {
-          if (!overlay.open && mapOpen) scene.removeNode();
+          if (!overlay.open && mapOpen) {
+            scene.removeNode();
+            mapControls.nodeSelected = false;
+          }
         } else if (!overlay.open) {
           pressedForStep.push(action);
         }
@@ -996,6 +1045,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     frame(alpha, frameS) {
       /** The flown vessel's readouts, which the engine and wind sounds follow. */
       let flying: FlightReadouts | null = null;
+      updateNodePanel();
       // Autosave at the interval set in the tuning file, counted in real time while playing.
       sinceAutosaveS += frameS;
       if (sinceAutosaveS >= sim.catalog.tuning.autosaveIntervalS && mode !== 'menu' && !overlay.open) autosave();

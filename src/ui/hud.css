@@ -229,8 +229,8 @@
 
 .dev-menu {
   position: absolute;
-  top: 9rem;
-  left: 0.9rem;
+  top: 12rem;
+  right: 0.9rem;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -454,4 +454,98 @@
 /* A small gap where the physics levels end and the rails levels begin. */
 .warp-physics + .warp-rails {
   margin-left: 0.35rem;
+}
+
+/* The maneuver node's panel, beside the map at the left, under the clock (hints use the top right). */
+.node-panel {
+  position: absolute;
+  top: 7.6rem;
+  left: 0.9rem;
+  width: 17.5rem;
+  padding: 0.7rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  pointer-events: auto;
+}
+
+.node-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.node-title {
+  font-weight: 600;
+}
+
+.node-row {
+  display: grid;
+  grid-template-columns: 1fr auto 6.2rem auto;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.node-value {
+  text-align: center;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.node-button,
+.node-close,
+.node-delete {
+  font: inherit;
+  color: var(--text);
+  background: #172033;
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  cursor: pointer;
+}
+
+.node-button {
+  min-width: 1.7rem;
+  padding: 0.1rem 0.3rem;
+  font-size: 0.8rem;
+}
+
+.node-button:hover:not(:disabled),
+.node-delete:hover,
+.node-close:hover {
+  border-color: var(--accent);
+}
+
+.node-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.node-close {
+  border: none;
+  background: none;
+  font-size: 1.1rem;
+  padding: 0 0.2rem;
+}
+
+.node-time-label {
+  margin-top: 0.2rem;
+}
+
+.node-time {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.25rem;
+}
+
+.node-extras:empty {
+  display: none;
+}
+
+.node-delete {
+  margin-top: 0.2rem;
+  padding: 0.3rem;
+  color: var(--danger);
 }

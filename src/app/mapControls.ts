@@ -14,6 +14,8 @@ type MapGesture =
 export class MapControls {
   /** The frame last drawn, which is what the mouse is pointing at. */
   frame: MapFrame | null = null;
+  /** Whether the node is selected, which opens its panel. Clicking the node or placing it selects it. */
+  nodeSelected = false;
   private gesture: MapGesture | null = null;
 
   constructor(
@@ -47,15 +49,31 @@ export class MapControls {
     if (!open || event.button !== 0) return;
     const part =
       canEditNode && this.frame?.node ? this.mapView.pickNode(this.frame.node, event.clientX, event.clientY) : null;
+    if (part) this.nodeSelected = true;
     if (part === 'node') this.gesture = { kind: 'node' };
     else if (part) {
       this.gesture = { kind: 'handle', part, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY };
     } else this.gesture = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false };
   }
 
+  /** The node's handle under a screen position, if any (for the mouse wheel). */
+  handleAt(screenX: number, screenY: number): Exclude<NodePart, 'node'> | null {
+    const { open, canEditNode } = this.state();
+    const node = this.frame?.node;
+    if (!open || !canEditNode || !node) return null;
+    const part = this.mapView.pickNode(node, screenX, screenY);
+    return part === 'node' ? null : part;
+  }
+
   private onMove(event: PointerEvent): void {
     const gesture = this.gesture;
-    if (!gesture) return;
+    if (!gesture) {
+      // Hovering: the handle under the pointer is highlighted and named.
+      const { open, canEditNode } = this.state();
+      const node = this.frame?.node;
+      this.mapView.setHovered(open && canEditNode && node ? this.mapView.pickNode(node, event.clientX, event.clientY) : null);
+      return;
+    }
     if (gesture.kind === 'pan') {
       const dx = event.clientX - gesture.x;
       const dy = event.clientY - gesture.y;
@@ -82,6 +100,9 @@ export class MapControls {
     }
     if (!this.state().canEditNode) return;
     const nu = this.mapView.pickOrbit(event.clientX, event.clientY);
-    if (nu !== null) this.scene.placeNodeAt(nu);
+    if (nu !== null) {
+      this.scene.placeNodeAt(nu);
+      this.nodeSelected = true;
+    }
   }
 }

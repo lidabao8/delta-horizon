@@ -1,0 +1,120 @@
+import type { NodeComponent, NodePanelFigures } from '../app/nodeEditing';
+import { el, TextCell } from './dom';
+import { formatClock, formatDistance, formatSpeed } from './format';
+
+/** What the node panel's buttons ask for. */
+export interface NodePanelActions {
+  /** Change one Δv component by a step in the given direction; Shift and Alt choose the step. */
+  nudge(component: NodeComponent, sign: 1 | -1, modifiers: { shiftKey: boolean; altKey: boolean }): void;
+  /** Move the node later (positive) or earlier by seconds. */
+  shift(seconds: number): void;
+  /** Move the node by whole orbits. */
+  shiftOrbits(count: 1 | -1): void;
+  remove(): void;
+  close(): void;
+}
+
+/** "in 00:12:30", or "00:00:05 ago" once passed. */
+const timeText = (seconds: number): string => (seconds >= 0 ? formatClock(seconds) : `${formatClock(-seconds)} ago`);
+
+/** A button that keeps keyboard focus where it was, so Space still stages. */
+function button(label: string, title: string, onClick: (event: MouseEvent) => void, className = 'node-button'): HTMLButtonElement {
+  const element = el('button', className, label);
+  element.type = 'button';
+  element.tabIndex = -1;
+  element.title = title;
+  element.addEventListener('mousedown', (event) => event.preventDefault());
+  element.addEventListener('click', onClick);
+  return element;
+}
+
+/** The maneuver node's panel beside the map: its figures, fine Δv steps, moving it in time, and deleting it. */
+export class NodePanel {
+  readonly element = el('div', 'node-panel');
+  private readonly prograde: TextCell;
+  private readonly radial: TextCell;
+  private readonly total: TextCell;
+  private readonly when: TextCell;
+  private readonly burn: TextCell;
+  private readonly start: TextCell;
+  private readonly outcome: TextCell;
+  private readonly orbitButtons: HTMLButtonElement[] = [];
+  /** Extra controls added by later steps (warp to the node). */
+  readonly extras = el('div', 'node-extras');
+
+  constructor(actions: NodePanelActions) {
+    this.element.hidden = true;
+    const head = el('div', 'node-head');
+    head.append(el('span', 'node-title', 'Maneuver node'), button('×', 'Close (the node stays)', () => actions.close(), 'node-close'));
+    this.element.append(head);
+
+    const stepper = (label: string, component: NodeComponent): TextCell => {
+      const row = el('div', 'node-row');
+      const value = el('span', 'node-value', '—');
+      const hint = 'Click: 10 m/s · Shift: 100 m/s · Alt: 1 m/s. The mouse wheel over its handle on the map works too.';
+      row.append(
+        el('span', 'readout-label', label),
+        button('−', `Less ${label.toLowerCase()} Δv. ${hint}`, (event) => actions.nudge(component, -1, event)),
+        value,
+        button('+', `More ${label.toLowerCase()} Δv. ${hint}`, (event) => actions.nudge(component, 1, event)),
+      );
+      this.element.append(row);
+      return new TextCell(value);
+    };
+    this.prograde = stepper('Prograde', 'prograde');
+    this.radial = stepper('Radial', 'radial');
+
+    const line = (label: string): TextCell => {
+      const row = el('div', 'readout');
+      const value = el('span', 'readout-value', '—');
+      row.append(el('span', 'readout-label', label), value);
+      this.element.append(row);
+      return new TextCell(value);
+    };
+    this.total = line('Total Δv');
+    this.when = line('Node in');
+    this.burn = line('Burn');
+    this.start = line('Start burn in');
+    this.outcome = line('After');
+
+    const time = el('div', 'node-time');
+    const orbit = (count: 1 | -1) => {
+      const b = button(count < 0 ? '−orbit' : '+orbit', count < 0 ? 'One orbit earlier' : 'One orbit later', () => actions.shiftOrbits(count));
+      this.orbitButtons.push(b);
+      return b;
+    };
+    time.append(
+      orbit(-1),
+      button('−1m', 'One minute earlier', () => actions.shift(-60)),
+      button('−10s', 'Ten seconds earlier', () => actions.shift(-10)),
+      button('−1s', 'One second earlier', () => actions.shift(-1)),
+      button('+1s', 'One second later', () => actions.shift(1)),
+      button('+10s', 'Ten seconds later', () => actions.shift(10)),
+      button('+1m', 'One minute later', () => actions.shift(60)),
+      orbit(1),
+    );
+    this.element.append(el('div', 'readout-label node-time-label', 'Move the node'), time, this.extras);
+    this.element.append(button('Delete node', 'Remove the node (Delete key)', () => actions.remove(), 'node-delete'));
+  }
+
+  /** Shows the figures, or hides the panel with null. `closedOrbit` enables moving by whole orbits. */
+  update(figures: NodePanelFigures | null, closedOrbit: boolean, bodyName: (id: string) => string): void {
+    this.element.hidden = figures === null;
+    if (!figures) return;
+    this.prograde.set(formatSpeed(figures.progradeMS));
+    this.radial.set(formatSpeed(figures.radialMS));
+    this.total.set(formatSpeed(figures.totalMS));
+    this.when.set(timeText(figures.timeToNodeS));
+    this.burn.set(figures.burnTimeS === null ? 'No engine' : formatClock(figures.burnTimeS));
+    this.start.set(figures.startInS === null ? '—' : figures.startInS > 0 ? formatClock(figures.startInS) : 'Now');
+    const outcome = figures.outcome;
+    this.outcome.set(
+      outcome === null
+        ? '—'
+        : outcome.kind === 'encounter'
+          ? `Meets ${bodyName(outcome.bodyId)}`
+          : `Ap ${outcome.apoapsisAltitudeM === null ? 'escape' : formatDistance(outcome.apoapsisAltitudeM)} · Pe ${formatDistance(outcome.periapsisAltitudeM)}`,
+    );
+    for (const b of this.orbitButtons) b.disabled = !closedOrbit;
+  }
+}

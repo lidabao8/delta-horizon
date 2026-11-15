@@ -487,6 +487,17 @@ export class FlightScene {
     this.setNode({ ...current, progradeMS: current.progradeMS + progradeMS, radialMS: current.radialMS + radialMS });
   }
 
+  /** Sets the node being edited to `node` (the node panel's buttons). */
+  editNode(node: { timeS: number; progradeMS: number; radialMS: number }): void {
+    if (!activeVessel(this.world)) return;
+    this.setNode(node);
+  }
+
+  /** The map's last prediction for the flown vessel and its node, or null before the map has been drawn. */
+  get nodePrediction(): NodePrediction | null {
+    return this.prediction;
+  }
+
   removeNode(): void {
     this.plannedNode = null;
     this.queue({ type: 'removeNode' });

@@ -79,6 +79,9 @@ export interface MapFrame {
 }
 
 const HANDLE_DISTANCE_PX = 40;
+/** How close the pointer must be to a handle's centre to grab it (the handles are drawn 7 px across). */
+const HANDLE_HIT_PX = 16;
+const HANDLE_NAMES = { node: 'Node', prograde: 'Prograde', retrograde: 'Retrograde', radialOut: 'Radial out', radialIn: 'Radial in' } as const;
 const NODE_COLOR = 0xf2c14e;
 const STYLE_COLORS = { current: 0x6fb3ff, later: 0x4f86c4, planned: 0xf2c14e } as const;
 
@@ -108,6 +111,8 @@ export class MapView {
   private placedLabels: { x0: number; y0: number; x1: number; y1: number }[] = [];
   private zoom = 6e-5;
   private focus: MapFocus | null = null;
+  private hovered: NodePart | null = null;
+  private nodeSelected = false;
   /** Offset of the view centre from the focus, in metres. */
   private pan: Vec2 = { x: 0, y: 0 };
   private centre: Vec2 = { x: 0, y: 0 };
@@ -245,9 +250,19 @@ export class MapView {
   pickNode(node: MapNode, screenX: number, screenY: number): NodePart | null {
     const centre = this.toScreen(node.position);
     for (const [part, at] of Object.entries(this.handlePositions(node, centre)) as [NodePart, Vec2][]) {
-      if (Math.hypot(at.x - screenX, at.y - screenY) <= 11) return part;
+      if (Math.hypot(at.x - screenX, at.y - screenY) <= HANDLE_HIT_PX) return part;
     }
-    return Math.hypot(centre.x - screenX, centre.y - screenY) <= 11 ? 'node' : null;
+    return Math.hypot(centre.x - screenX, centre.y - screenY) <= HANDLE_HIT_PX ? 'node' : null;
+  }
+
+  /** The node part under the pointer, drawn highlighted and named; null for none. */
+  setHovered(part: NodePart | null): void {
+    this.hovered = part;
+  }
+
+  /** Whether the node is selected (its panel open), drawn with a heavier ring. */
+  setNodeSelected(selected: boolean): void {
+    this.nodeSelected = selected;
   }
 
   /** The screen direction (unit vector, y down) a handle pulls in, for measuring a drag along it. */
@@ -272,6 +287,10 @@ export class MapView {
     const g = this.icons;
     for (const at of Object.values(handles)) g.moveTo(centre.x, centre.y).lineTo(at.x, at.y);
     g.stroke({ width: 1, color: NODE_COLOR, alpha: 0.6 });
+    // The hovered part gets a soft ring behind it; a selected node a second ring.
+    const hoveredAt = this.hovered === null ? null : this.hovered === 'node' ? centre : handles[this.hovered];
+    if (hoveredAt) g.circle(hoveredAt.x, hoveredAt.y, 13).fill({ color: 0xffffff, alpha: 0.14 }).stroke({ width: 1.5, color: 0xffffff, alpha: 0.7 });
+    if (this.nodeSelected) g.circle(centre.x, centre.y, 11).stroke({ width: 1.5, color: NODE_COLOR });
     g.circle(centre.x, centre.y, 7).fill(0x0b0f17).stroke({ width: 2.5, color: NODE_COLOR });
 
     // Prograde: a ring with a dot. Retrograde: a ring with a cross. Radial: squares, filled for outward.
@@ -287,6 +306,7 @@ export class MapView {
     const inward = handles.radialIn;
     g.rect(inward.x - 6, inward.y - 6, 12, 12).fill(0x0b0f17).stroke({ width: 2, color: 0x7fd0e8 });
     this.label(node.label, centre.x + 12, centre.y + 10, 0);
+    if (this.hovered && this.hovered !== 'node' && hoveredAt) this.label(HANDLE_NAMES[this.hovered], hoveredAt.x + 14, hoveredAt.y - 18, 0);
   }
 
   private toScreen(point: Vec2): Vec2 {
