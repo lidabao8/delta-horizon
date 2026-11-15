@@ -16,6 +16,10 @@ export function controlsReference(bindings: Bindings): HTMLElement {
   };
   mouse('Mouse wheel', 'Zoom');
   mouse('Click an SAS icon', 'Set the SAS mode (the menu beside the attitude dial)');
+  mouse('Click a warp arrow', 'Set that timewarp level (the row under the clock)');
+  mouse('Click the path (map)', 'Place the maneuver node there, or warp there');
+  mouse('Click the node (map)', 'Open its panel: fine steps, move it in time, warp to it, delete it');
+  mouse('Wheel over a node handle', 'Change that part of the burn (10 m/s; Shift 100, Alt 1)');
   const wrapper = el('div', 'controls-scroll');
   wrapper.append(table);
   return wrapper;

@@ -43,7 +43,7 @@
 - [x] B4. Measure what a warp tick costs
 - [x] B5. Faster physics warp (**the tick and the loop**)
 - [x] B6. Lumen transfer helper
-- [ ] B7. Hints, controls reference and tutorial for 4b
+- [x] B7. Hints, controls reference and tutorial for 4b
 - [ ] B8. Documents, hand checks and review
 
 ## Hard constraints

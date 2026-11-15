@@ -95,14 +95,16 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
             ? `point along your motion (steer with ${key('rotateLeft')} and ${key('rotateRight')}; the Stability system research lets SAS do it) `
             : `point prograde (click Prograde in the SAS menu beside the dial, or cycle SAS with ${key('cycleSas')}) `) +
           'and burn until the periapsis (Pe) is above the atmosphere. ' +
-          `With the engine off, ${key('warpUp')} speeds up time.`,
+          `${key('warpUp')} speeds up time: in the air up to 16×, but only up to 4× while an engine runs or close to the ground, and above the air much faster. ` +
+          `${key('warpToApoapsis')} warps straight to the apoapsis.`,
       };
     case 'stableOrbit':
       return {
         title: 'In orbit',
         body:
           'Your lowest point is above the atmosphere, so you will keep going round without using any propellant. ' +
-          `Open the map with ${key('toggleMap')} to see your orbit and plan where to go next.`,
+          `Open the map with ${key('toggleMap')} to see your orbit and plan where to go next. ` +
+          `To skip ahead, warp to your next apoapsis or periapsis: the Ap and Pe buttons under the clock, or ${key('warpToApoapsis')} and ${key('warpToPeriapsis')}.`,
       };
     case 'mapOpened':
       return {
@@ -110,8 +112,8 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
         body:
           'The solid line is your path; Ap and Pe mark its highest and lowest points. ' +
           (context.maneuverNodes === false
-            ? 'Planning burns on the map comes with the Orbital navigation research. '
-            : 'Click on your path to place a maneuver node, then drag its handles to plan a burn: prograde and retrograde change the far side of the orbit, radial tilts it. ') +
+            ? 'Click on your path to warp to that point. Planning burns on the map comes with the Orbital navigation research. '
+            : 'Click on your path to place a maneuver node there (or to warp there). Click the node to open its panel: its buttons, or the mouse wheel over a handle, set the burn exactly; dragging a handle works too. Prograde and retrograde change the far side of the orbit, radial tilts it. Around Cradle, the Lumen transfer panel places the node for Lumen with one click. ') +
           `Scroll to zoom and drag to look around. ${key('toggleMap')} goes back to the flight view.`,
       };
     case 'firstNode':
@@ -119,7 +121,7 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
         title: 'Planning a burn',
         body:
           'The dashed line is your path after the planned burn. The flight view shows its size and the time until it. ' +
-          `Timewarp stops just before it. Set SAS to Maneuver (the diamond in the SAS menu, or ${key('cycleSas')}), wait for the vessel to turn, ` +
+          `"Warp to node" in its panel warps there; timewarp always stops just before it. Set SAS to Maneuver (the diamond in the SAS menu, or ${key('cycleSas')}), wait for the vessel to turn, ` +
           'then burn until the remaining Δv reaches zero. Start a long burn a little early, so half of it falls before the node.',
       };
     case 'encounter': {
@@ -129,7 +131,8 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
         body:
           `Your path now reaches ${name}'s sphere of influence, where its gravity takes over. ` +
           `Without a burn you will swing past it and fly on. To stay, plan a retrograde burn at your lowest point over ${name}: ` +
-          'that is the capture burn. Lower that point first if it is high, with a small burn well before you arrive.',
+          'that is the capture burn. Lower that point first if it is high, with a small burn well before you arrive. ' +
+          `${key('warpToSoi')} (or SOI under the clock) warps to the moment you enter ${name}'s sphere.`,
       };
     }
     case 'approach': {

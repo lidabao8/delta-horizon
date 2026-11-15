@@ -199,4 +199,9 @@ describe('the tutorial’s words for Milestone 4', () => {
     const climb = TUTORIAL_STEPS.find((step) => step.id === 'climb')!;
     expect(climb.body(() => 'X').join(' ')).toMatch(/SAS menu/);
   });
+
+  it('gives the faster warp levels and when they slow by themselves', () => {
+    const descent = TUTORIAL_STEPS.find((step) => step.id === 'descent')!;
+    expect(descent.body(() => 'X').join(' ')).toMatch(/up to 16× in the air, slowing to 4× by itself/);
+  });
 });

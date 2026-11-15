@@ -160,7 +160,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     title: 'Coming down',
     body: (key) => [
       'To land safely you must touch down upright, slowly and without sliding sideways. When the parachute opens, SAS turns to Retrograde: the lander hangs tail-down beneath it and lands upright.',
-      `Watch Vertical speed: below 8 m/s at touchdown is safe for the engine. ${key('warpUp')} speeds up time (up to 4× in the air) and ${key('warpDown')} slows it again.`,
+      `Watch Vertical speed: below 8 m/s at touchdown is safe for the engine. ${key('warpUp')} speeds up time (up to 16× in the air, slowing to 4× by itself near the ground and under the parachute) and ${key('warpDown')} slows it again.`,
     ],
     target: 'vertical',
     done: (context) => context.readouts !== null && context.readouts.landed,
