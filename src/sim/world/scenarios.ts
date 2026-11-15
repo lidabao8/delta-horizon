@@ -182,6 +182,30 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    id: 'rendezvous',
+    name: 'Two vessels in orbit',
+    description: 'Flying one vessel 80 km up, with another 2 km ahead of it in the same orbit: for targets and for meeting it.',
+    build: (sim, rocket) => {
+      const body = rootBody(sim);
+      const radiusM = body.radiusM + 80_000;
+      const speedMS = Math.sqrt(body.mu / radiusM);
+      const direction = Math.sign(body.rotationRateRadS) || 1;
+      const upper = withoutFirstStage(rocket, sim);
+      const at = (aheadM: number) => {
+        const angle = Math.PI / 2 + (direction * aheadM) / radiusM;
+        const heading = angle + (direction * Math.PI) / 2;
+        return {
+          state: { r: { x: radiusM * Math.cos(angle), y: radiusM * Math.sin(angle) }, v: { x: speedMS * Math.cos(heading), y: speedMS * Math.sin(heading) } },
+          heading,
+        };
+      };
+      const ahead = at(2000);
+      const behind = at(0);
+      const first = spawnInFlight(emptyWorld(), { ...upper, name: `${upper.name} (target)` }, body.id, ahead.state, ahead.heading, sim, true).world;
+      return spawnInFlight(first, upper, body.id, behind.state, behind.heading, sim, true).world;
+    },
+  },
+  {
     id: 'crowd',
     name: 'Many flights',
     description: 'The rocket on the pad, four landers falling nearby and eight vessels in orbit, for checking performance.',

@@ -18,6 +18,7 @@ import { WarpIndicator, type WarpIndicatorInput } from './warpIndicator';
 import { SAS_MODES, type SasMode } from '../../sim/flight/sas';
 import type { Command } from '../../sim/world/commands';
 import type { PlanningReadouts } from '../../sim/world/flightPlanning';
+import type { TargetReadouts } from '../../sim/world/target';
 import { brakingText, descentLinesShown, impactText } from './planningLines';
 
 export interface HudState {
@@ -37,6 +38,10 @@ export interface HudState {
   readonly sasUnlocks?: Partial<Record<SasMode, string>>;
   /** The key that cycles SAS, for the menu's tooltips. */
   readonly sasKey?: string;
+  /** The flown vessel's target, or null or left out with none. */
+  readonly target?: TargetReadouts | null;
+  /** The key that chooses the next target, for the strip's tooltip. */
+  readonly targetKey?: string;
   /** The air around the flown vessel's body, for the atmosphere bar; null or left out without air. */
   readonly atmosphere?: AtmosphereBarInput | null;
 }
@@ -133,6 +138,12 @@ function parachuteText(readouts: FlightReadouts): string {
   }
 }
 
+/** The closing rate in words: "Closing 1.2 m/s", "Parting 0.4 m/s", "Steady". */
+export function closingText(closingRateMS: number): string {
+  if (Math.abs(closingRateMS) < 0.05) return 'Steady';
+  return `${closingRateMS > 0 ? 'Closing' : 'Parting'} ${formatSpeed(Math.abs(closingRateMS))}`;
+}
+
 /** The flight HUD: clock, flight readouts, attitude indicator and engine gauges. */
 export class FlightHud {
   readonly element = el('div', 'hud');
@@ -165,6 +176,11 @@ export class FlightHud {
   private readonly nodeBurn = readout('Burn');
   private readonly nodeStart = readout('Start burn in');
   private readonly warp: WarpIndicator;
+  private readonly targetPanel = el('div', 'hud-panel hud-node hud-target');
+  private readonly targetName = readout('Target');
+  private readonly targetDistance = readout('Distance');
+  private readonly targetSpeed = readout('Relative speed');
+  private readonly targetClosing = readout('Along the line');
 
   /** `onCommand` receives the commands the HUD's own controls send (the SAS menu). */
   constructor(onCommand: (command: Command) => void = () => {}) {
@@ -224,7 +240,10 @@ export class FlightHud {
     this.nodePanel.hidden = true;
     // The node panel sits in one column with the cluster, so it stays just above it whatever the cluster's height.
     const bottom = el('div', 'hud-bottom');
-    bottom.append(this.nodePanel, cluster);
+    this.targetPanel.append(this.targetName.row, this.targetDistance.row, this.targetSpeed.row, this.targetClosing.row);
+    this.targetPanel.hidden = true;
+    guideTarget(this.targetPanel, 'target');
+    bottom.append(this.targetPanel, this.nodePanel, cluster);
     this.element.append(clock, bottom);
   }
 
@@ -242,6 +261,15 @@ export class FlightHud {
       this.nodeStart.value.set(
         node.startInS === null ? '—' : node.startInS > 0 ? formatClock(node.startInS) : 'Now',
       );
+    }
+    const target = readouts ? (state.target ?? null) : null;
+    this.targetPanel.hidden = target === null;
+    if (target) {
+      this.targetName.value.set(target.name);
+      this.targetDistance.value.set(formatDistance(target.distanceM));
+      this.targetSpeed.value.set(formatSpeed(target.relativeSpeedMS));
+      this.targetClosing.value.set(closingText(target.closingRateMS));
+      this.targetPanel.title = `${target.kind === 'body' ? 'Distance is to the surface. ' : ''}${state.targetKey ? `${state.targetKey} chooses the next target.` : ''}`;
     }
     if (!readouts) {
       this.missionTime.set('No vessel');
@@ -291,6 +319,7 @@ export class FlightHud {
       readouts.noseFromVerticalRad,
       readouts.progradeFromVerticalRad,
       readouts.node?.directionFromVerticalRad ?? null,
+      target?.directionFromVerticalRad ?? null,
     );
     this.atmosphereBar.update(readouts.altitudeM, state.atmosphere ?? null);
     this.reference.set(

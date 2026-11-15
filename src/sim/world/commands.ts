@@ -47,6 +47,13 @@ export type Command =
    * point ahead. `kind: null` clears the target and leaves the warp level.
    */
   | { readonly type: 'setWarpTarget'; readonly kind: Exclude<WarpTargetKind, 'event'> | null; readonly timeS?: number }
+  /**
+   * Aims the flown vessel at another vessel or a body (Milestone 7): the
+   * target readouts, the closest approach and the target SAS modes use it.
+   * `kind: null` clears it. Refused for the vessel itself, a vessel that does
+   * not exist, or an unknown body.
+   */
+  | { readonly type: 'setTarget'; readonly kind: 'vessel' | 'body' | null; readonly id?: string }
   /** Career: research a tech node, paying its science. Refused if it is not available or affordable. */
   | { readonly type: 'research'; readonly techId: string }
   /** Career: buy the next launchpad level. Refused if there is none or it is not affordable. */
@@ -132,6 +139,13 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
         ...vessel,
         nodes: [{ timeS: command.timeS, progradeMS: command.progradeMS, radialMS: command.radialMS, remaining: null, bodyId: vessel.bodyId, spheresAhead: 0 }],
       });
+
+    case 'setTarget': {
+      if (command.kind === null) return unchanged(world.target ? { ...world, target: null } : world);
+      const id = command.id ?? '';
+      const exists = command.kind === 'vessel' ? id !== vessel.id && findVessel(world, id) !== undefined : sim.bodies.bodies[id] !== undefined;
+      return exists ? unchanged({ ...world, target: { vesselId: vessel.id, kind: command.kind, id } }) : unchanged(world);
+    }
 
     case 'removeNode':
       return firstNode(vessel) ? updated(world, { ...vessel, nodes: [] }) : unchanged(world);

@@ -173,10 +173,25 @@
   stroke-width: 1;
 }
 
+.attitude-target path {
+  fill: none;
+  stroke: #e58cff;
+  stroke-width: 2;
+}
+
+.attitude-target circle {
+  fill: #e58cff;
+}
+
 .hud-node {
   display: flex;
   gap: 1.6rem;
   padding: 0.5rem 0.9rem;
+}
+
+/* The target strip: the same shape as the node strip, marked with the target's color. */
+.hud-target {
+  border-color: #6d4a7a;
 }
 
 .hud-reference {

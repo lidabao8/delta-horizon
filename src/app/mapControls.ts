@@ -1,4 +1,4 @@
-import type { MapFrame, MapView, NodePart } from '../render/mapView/mapView';
+import type { MapFocus, MapFrame, MapView, NodePart } from '../render/mapView/mapView';
 import type { FlightScene } from './flightScene';
 
 type MapGesture =
@@ -26,6 +26,8 @@ export class MapControls {
     private readonly state: () => { open: boolean; canEditNode: boolean },
     /** A click on the orbit being flown (not a drag): the app offers what can be done there. */
     private readonly onOrbitClick: (nu: number, screenX: number, screenY: number) => void = (nu) => this.scene.placeNodeAt(nu),
+    /** A click on a body or vessel: the app centers on it, or offers to target it. */
+    private readonly onPick: (picked: MapFocus, screenX: number, screenY: number) => void = (picked) => this.mapView.setFocus(picked),
   ) {
     canvas.addEventListener('pointerdown', (event) => this.onDown(event));
     window.addEventListener('pointermove', (event) => this.onMove(event));
@@ -97,7 +99,7 @@ export class MapControls {
     if (gesture?.kind !== 'pan' || gesture.moved || !this.frame) return;
     const picked = this.mapView.pick(this.frame, event.clientX, event.clientY);
     if (picked) {
-      this.mapView.setFocus(picked);
+      this.onPick(picked, event.clientX, event.clientY);
       return;
     }
     const nu = this.mapView.pickOrbit(event.clientX, event.clientY);

@@ -23,6 +23,8 @@ export interface MapBody {
   /** The body's own orbit, drawn around `orbitCentre`. */
   readonly orbit: ConicShape | null;
   readonly orbitCentre: Vec2;
+  /** The flown vessel's target: drawn with a target ring. */
+  readonly target?: boolean;
 }
 
 export interface MapVessel {
@@ -32,6 +34,8 @@ export interface MapVessel {
   readonly angleRad: number;
   readonly active: boolean;
   readonly debris: boolean;
+  /** The flown vessel's target: drawn with a target ring. */
+  readonly target?: boolean;
 }
 
 /** A conic drawn around a body, with optional apoapsis and periapsis markers. */
@@ -83,6 +87,8 @@ const HANDLE_DISTANCE_PX = 40;
 const HANDLE_HIT_PX = 16;
 const HANDLE_NAMES = { node: 'Node', prograde: 'Prograde', retrograde: 'Retrograde', radialOut: 'Radial out', radialIn: 'Radial in' } as const;
 const NODE_COLOR = 0xf2c14e;
+/** The target's ring, here and on the HUD's dial. */
+const TARGET_COLOR = 0xe58cff;
 const STYLE_COLORS = { current: 0x6fb3ff, later: 0x4f86c4, planned: 0xf2c14e } as const;
 
 /** Marker colours: the usual set, and one that stays distinct with the common forms of colour blindness. */
@@ -198,6 +204,7 @@ export class MapView {
         this.icons.circle(at.x, at.y, radiusPx + body.atmosphereM * this.zoom).fill({ color: body.skyColor, alpha: 0.35 });
       }
       this.icons.circle(at.x, at.y, radiusPx).fill(body.color);
+      if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
       this.label(body.name, at.x, at.y + radiusPx + 6, 0.5);
     }
 
@@ -209,6 +216,7 @@ export class MapView {
 
     for (const vessel of frame.vessels) {
       const at = this.toScreen(vessel.position);
+      if (vessel.target) this.targetRing(at.x, at.y, 15);
       if (vessel.debris) {
         // Debris: a small grey diamond.
         this.icons.poly([at.x, at.y - 4, at.x + 4, at.y, at.x, at.y + 4, at.x - 4, at.y]).fill(0x8a94a6);
@@ -358,6 +366,19 @@ export class MapView {
       started = true;
     }
     this.lines.stroke({ width, color });
+  }
+
+  /** The target's mark: a ring broken into four arcs with ticks pointing inward, unlike any other marker. */
+  private targetRing(x: number, y: number, radiusPx: number): void {
+    const g = this.icons;
+    for (let quarter = 0; quarter < 4; quarter += 1) {
+      const from = (quarter * Math.PI) / 2 + 0.35;
+      const to = ((quarter + 1) * Math.PI) / 2 - 0.35;
+      g.moveTo(x + radiusPx * Math.cos(from), y + radiusPx * Math.sin(from)).arc(x, y, radiusPx, from, to);
+      const tick = (quarter * Math.PI) / 2;
+      g.moveTo(x + radiusPx * Math.cos(tick), y + radiusPx * Math.sin(tick)).lineTo(x + (radiusPx - 5) * Math.cos(tick), y + (radiusPx - 5) * Math.sin(tick));
+    }
+    g.stroke({ width: 2, color: TARGET_COLOR });
   }
 
   /** Apoapsis is a triangle pointing up, periapsis one pointing down: different shapes, not just colours. */

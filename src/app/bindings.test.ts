@@ -36,6 +36,7 @@ describe('default bindings', () => {
       toggleEngineerPanel: 'Tab',
       previousVessel: '[',
       nextVessel: ']',
+      cycleTarget: 'Y',
       pause: 'Esc',
       quicksave: 'F5',
       quickload: 'F9',

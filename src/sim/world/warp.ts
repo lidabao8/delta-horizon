@@ -13,6 +13,7 @@ import { stepPhysics, type StepResult } from './step';
 import { updateCareer } from '../career/update';
 import { stopsAtItsTime } from './warpTarget';
 import { fastWarpBlocker, isFastPhysicsWarp, physicsIndexAtMost } from './fastWarp';
+import { withLiveWorldTarget } from './target';
 
 /** Every warp level in order: the physics levels, then the rails levels. */
 export const warpLevels = (tuning: Tuning): number[] => [...tuning.physicsWarpLevels, ...tuning.railsWarpLevels];
@@ -270,7 +271,7 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     current = result.world;
     events.push(...result.events);
   }
-  current = withLiveTarget(current);
+  current = withLiveWorldTarget(withLiveTarget(current));
   // A command may have lit an engine (or the throttle opened one) above 4×: drop before stepping.
   const dropped = dropFastWarp(current, sim);
   if (dropped) {

@@ -23,7 +23,7 @@
 
 - [x] A0. Look first; records of two vessels flying close together; version 7 saves with two vessels and at 10× rails warp
 - [x] A1. Warp levels: physics to 16×, rails from 100× (no 10×) (**orbit code: warp; save format**)
-- [ ] A2. Save format 8, whole; targets and target readouts (**save format**)
+- [x] A2. Save format 8, whole; targets and target readouts (**save format**)
 - [ ] A3. Several chained maneuver nodes (**orbit code: prediction and warp stops**)
 - [ ] A4. Closest approach between two vessels on the map
 - [ ] A5. SAS target, anti-target, radial in and radial out
@@ -199,6 +199,8 @@ Distance, relative speed and closing rate as pure functions; a target strip on t
 **Tests:** the readouts against hand-worked cases; closing rate positive when closing; nothing shown without a target; the readouts change nothing in the world.
 **Physics core:** no. **Save format:** no.
 **Done when:** in the browser, the strip follows a target vessel during an approach.
+
+**Built (2026-11-15):** format 8 was defined in A1; A2 uses it. `setTarget` (a vessel other than the flown one, or a body; `kind: null` clears). `src/sim/world/target.ts`: `liveTarget` (what every reader uses: null once the vessel it was set for is not flown, or the target vessel is gone), the per-tick clearing beside the warp target's, `targetReadouts` (distance between centers of mass, or to a body's surface; relative speed; closing rate, positive while closing; direction for the dial) and `nextTargetInRange` (the Y key: each vessel in physics range in turn, then none). The HUD shows a target strip above the cluster and a hexagon marker on the dial; the map rings the target and a click on a body or another vessel offers "Center here" and "Set as target" (or "Clear target"). A developer scenario "Two vessels in orbit". **Not built: choosing a target from the tracking station's list.** A target belongs to the flown vessel (the advisor's change to the format), and nothing is flown there. Checked in the browser: Y targets the vessel 2 km ahead and the strip reads 2.00 km and 6.6 m/s; the map's menu targets Cradle. A save and load of the target is checked by test, not in the browser.
 
 ### A3. Several chained maneuver nodes
 

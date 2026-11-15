@@ -69,6 +69,7 @@ import { FlightScene, type EventListener } from './flightScene';
 import { KeyboardInput } from './input';
 import { startLoop } from './loop';
 import { MapControls } from './mapControls';
+import { liveTarget } from '../sim/world/target';
 import { requestPersistentStorage } from './storage/db';
 import { downloadJson, pickJsonFile } from './storage/files';
 import { GameStore, type GameRecord, type SaveSlot } from './storage/gameStore';
@@ -949,6 +950,22 @@ export async function startGame(root: HTMLElement): Promise<void> {
       canEditNode: mode === 'flight' && allowed(scene.state.career, sim.catalog).maneuverNodes,
     }),
     onOrbitClick,
+    (picked, screenX, screenY) => {
+      // In flight a click on a body or another vessel offers to center on it or to target it; elsewhere it centers.
+      const flown = activeVessel(scene.state);
+      if (mode !== 'flight' || !flown || (picked.kind === 'vessel' && picked.id === flown.id)) {
+        mapView.setFocus(picked);
+        return;
+      }
+      const target = liveTarget(scene.state);
+      const isTarget = target !== null && target.kind === picked.kind && target.id === picked.id;
+      orbitMenu.show(screenX, screenY, [
+        { label: 'Center here', onChoose: () => mapView.setFocus(picked) },
+        isTarget
+          ? { label: 'Clear target', onChoose: () => scene.queue({ type: 'setTarget', kind: null }) }
+          : { label: 'Set as target', onChoose: () => scene.queue({ type: 'setTarget', kind: picked.kind, id: picked.id }) },
+      ]);
+    },
   );
   /** Applies an edit to the node being edited, if there is one. */
   const editNode = (change: (node: EditedNode) => EditedNode | null): void => {
@@ -1179,6 +1196,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
               },
             },
             legsKey: describeAction(settings.bindings, 'toggleLegs'),
+            targetKey: describeAction(settings.bindings, 'cycleTarget'),
             sasKey: describeAction(settings.bindings, 'cycleSas'),
           };
           const hudStartMs = performance.now();

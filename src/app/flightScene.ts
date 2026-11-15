@@ -37,6 +37,7 @@ import type { AtmosphereBarInput } from '../ui/hud/atmosphereBar';
 import { planningReadouts } from '../sim/world/flightPlanning';
 import { transferWindow, type TransferWindow } from '../sim/orbit/transfer';
 import { logFor, logForWorld, logTick, type FlightLog } from './flightLog';
+import { liveTarget, nextTargetInRange, targetReadouts } from '../sim/world/target';
 import type { BodyAppearance } from '../sim/data/bodySchema';
 
 /** A step's events, with the vessel that was being flown when they happened. */
@@ -207,6 +208,11 @@ export class FlightScene {
       const target = action === 'nextVessel' ? others[0] : others.at(-1);
       if (target) keyed.push({ type: 'switchVessel', vesselId: target.id });
     }
+    // Y aims at the next vessel in range, then at nothing.
+    if (controls && pressed.includes('cycleTarget')) {
+      const next = nextTargetInRange(this.world, this.sim);
+      keyed.push(next ? { type: 'setTarget', ...next } : { type: 'setTarget', kind: null });
+    }
     const commands = [...this.queued, ...keyed];
     this.queued = [];
 
@@ -318,6 +324,7 @@ export class FlightScene {
   /** Everything the map should show right now. */
   mapFrame(screenWidth: number, screenHeight: number): MapFrame {
     const timeS = this.world.timeS;
+    const target = liveTarget(this.world);
     const bodies: MapBody[] = this.sim.bodies.list.map((body) => {
       const appearance = this.sim.catalog.bodies[body.id]!.appearance;
       const parentPosition = body.parentId ? bodyRootStateAt(this.sim.bodies, body.parentId, timeS).r : { x: 0, y: 0 };
@@ -332,6 +339,7 @@ export class FlightScene {
         soiRadiusM: body.soiRadiusM,
         orbit: body.orbit ? elementsFromState(body.orbit.epochState, body.orbit.parentMu) : null,
         orbitCentre: parentPosition,
+        target: target?.kind === 'body' && target.id === body.id,
       };
     });
 
@@ -350,6 +358,7 @@ export class FlightScene {
         angleRad,
         active,
         debris: vessel.isDebris,
+        target: target?.kind === 'vessel' && target.id === vessel.id,
       });
       if (!active || vessel.motion.kind === 'landed') continue;
       const predicted = this.predictedOrbits(vessel, { r, v }, timeS);
@@ -558,6 +567,7 @@ export class FlightScene {
     return {
       readouts,
       planning: vessel && readouts ? planningReadouts(vessel, this.world.timeS, readouts, this.sim) : null,
+      target: targetReadouts(this.world, this.sim),
       gameTimeS: this.world.timeS,
       dayLengthS: TWO_PI / Math.abs(root.rotationRateRadS),
       sasModes: allowed(this.world.career, this.sim.catalog).sasModes,
