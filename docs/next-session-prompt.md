@@ -14,7 +14,7 @@ In this order:
 4. `docs/milestone-4.md` (map, node, warp, save format 7) and `docs/milestone-3.md` / `docs/milestone-3b.md` (attachment tree, feed pools, side columns, separation), as far as the step in hand needs them.
 5. `docs/roadmap.md`: the "Decisions taken" list, and the entry for Milestone 5 in part 3, for the proposal at the end.
 
-Then run `npm install` if needed, `npm test` and `npm run build` to confirm a clean start (851 tests passed when the last session stopped), and `git log --oneline` to see how the work has gone. Tell me if anything fails before you change a thing.
+Then run `npm install` if needed, `npm test` and `npm run build` to confirm a clean start (846 tests passed when the last session stopped), and `git log --oneline` to see how the work has gone. Tell me if anything fails before you change a thing.
 
 ## Job 1: finish Milestone 7
 

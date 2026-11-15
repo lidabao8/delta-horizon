@@ -10,7 +10,7 @@ Updated 2026-11-15, after the session that built Milestone 4 (4a and 4b) and pla
 
 ## Milestone 7a: rendezvous and the parts (in progress; the session stopped after A3, 2026-11-15)
 
-**Where it stands.** Steps **A0, A1, A2 and A3 are built, ticked and committed**; `docs/milestone-7.md` has a "Built" note under each. **Continue from A4.** `npm test` (851 tests) and `npm run build` pass; no golden record or old-format fixture has changed. Nothing is pushed. `docs/next-session-prompt.md` is the prompt for the session that continues (written for Opus, with the Fable `advisor` subagent).
+**Where it stands.** Steps **A0, A1, A2 and A3 are built, ticked and committed**; `docs/milestone-7.md` has a "Built" note under each. **Continue from A4.** `npm test` (846 tests) and `npm run build` pass; no golden record or old-format fixture has changed. Nothing is pushed. `docs/next-session-prompt.md` is the prompt for the session that continues (written for Opus, with the Fable `advisor` subagent).
 
 - **A4 is started, not ticked.** `src/sim/orbit/approach.ts` (`closestApproach`: samples both orbits, narrows every dip, returns the lowest) and its test are committed and pass. Still to do for A4: call it for the flown vessel and a target vessel around the same body (span: `encounterSearchOrbits` × the flown vessel's period, cut at the end of either vessel's first patch; say so when they are in different spheres), draw two markers on the map with distance and time, give "Closest to target 1.2 km" in the node panel's "After" line when a node is set (use the path after the selected node), cache it like the map's prediction (`FlightScene.predictedOrbits`), and check in the browser that moving a node moves the markers.
 - **A5–A10 and all of 7b are not started.**
