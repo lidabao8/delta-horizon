@@ -241,6 +241,7 @@ function worldIssues(world: SavedWorld, label: string, catalog: Catalog): string
     }
     vessel.nodes.forEach((node, at) => {
       if (!catalog.bodies[node.bodyId]) issues.push(`${where}.nodes[${at}].bodyId: unknown body "${node.bodyId}"`);
+      if (at > 0 && node.timeS <= vessel.nodes[at - 1]!.timeS) issues.push(`${where}.nodes[${at}].timeS: must be later than the node before it`);
     });
   });
   if (world.target?.kind === 'body' && !catalog.bodies[world.target.id]) {

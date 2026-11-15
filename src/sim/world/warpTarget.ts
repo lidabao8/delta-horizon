@@ -21,7 +21,8 @@ export function warpTargetTime(vessel: VesselState, kind: Exclude<WarpTargetKind
   if (kind === 'point') return pointTimeS !== null && pointTimeS > nowS ? { timeS: pointTimeS } : { refused: 'notAhead' };
   if (kind === 'node') {
     const burn = nodeInfo(vessel, nowS, sim);
-    if (!burn) return { refused: 'noNode' };
+    // A first node planned beyond a change of sphere cannot be warped to yet: warp to the change first.
+    if (!burn) return { refused: vessel.nodes.length > 0 ? 'nodeBeyondSphere' : 'noNode' };
     const stopAtS = nowS + (burn.startInS ?? burn.timeToNodeS) - sim.catalog.tuning.warpStopBeforeBurnS;
     // Warp stops this long before the burn should start; once that moment has come, it is time to burn.
     return stopAtS > nowS ? { timeS: stopAtS } : { refused: 'burnNow' };

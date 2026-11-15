@@ -8,7 +8,8 @@ import type { SimEvent } from './events';
 import { nodeInfo } from './maneuverInfo';
 import { groundClearanceM, railsBlocker, railsStateAt, toPhysics, toRails } from './rails';
 import { changeBody, soiChangedEvent } from './soi';
-import { activeVessel, firstNode, type VesselState, type WorldState } from './state';
+import { activeVessel, type VesselState, type WorldState } from './state';
+import { burnNode } from './nodes';
 import { stepPhysics, type StepResult } from './step';
 import { updateCareer } from '../career/update';
 import { stopsAtItsTime } from './warpTarget';
@@ -217,6 +218,16 @@ function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResul
       });
       return { world: dropped.world, events };
     }
+    // A node planned in the new sphere may already be due (it lies just inside, or its burn is long): warp
+    // stops here, since the stop before the burn can no longer be reached by waiting for it.
+    if (first.active) {
+      const due = nodeInfo(moved, endS, sim);
+      if (due && (due.startInS ?? due.timeToNodeS) - tuning.warpStopBeforeBurnS <= 0) {
+        const dropped = setWarp(next, 0, sim);
+        events.push(...dropped.events, { type: 'warpStopped', timeS: endS, vesselId: vessel.id, reason: 'maneuver' });
+        return { world: dropped.world, events };
+      }
+    }
     return { world: next, events };
   }
 
@@ -240,7 +251,7 @@ function withLiveTarget(world: WorldState): WorldState {
   const target = world.warpTarget;
   if (!target) return world;
   const flown = activeVessel(world);
-  const live = flown !== undefined && flown.id === target.vesselId && (target.kind !== 'node' || firstNode(flown) !== null);
+  const live = flown !== undefined && flown.id === target.vesselId && (target.kind !== 'node' || burnNode(flown) !== null);
   return live ? world : { ...world, warpTarget: null };
 }
 

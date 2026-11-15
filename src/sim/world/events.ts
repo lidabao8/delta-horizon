@@ -160,6 +160,7 @@ export type WarpRefusedReason =
   | 'ground'
   | 'parachute'
   | 'noNode'
+  | 'nodeBeyondSphere'
   | 'noApoapsis'
   | 'noPeriapsis'
   | 'noSoiChange'

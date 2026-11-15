@@ -165,6 +165,8 @@ export function warpRefusedText(reason: WarpRefusedReason): string {
       return 'Faster timewarp is not possible inside an atmosphere';
     case 'noNode':
       return 'There is no maneuver node to warp to';
+    case 'nodeBeyondSphere':
+      return 'The next node lies beyond a change of sphere: warp to the change of sphere first';
     case 'noApoapsis':
       return 'No apoapsis ahead: this path leaves the sphere of influence first';
     case 'noPeriapsis':

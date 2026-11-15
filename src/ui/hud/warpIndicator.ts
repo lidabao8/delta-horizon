@@ -65,6 +65,8 @@ export function warpRefusalText(reason: WarpRefusalReason): string {
       return 'Not inside the atmosphere';
     case 'noNode':
       return 'No node to warp to';
+    case 'nodeBeyondSphere':
+      return 'Node is past a sphere change';
     case 'noApoapsis':
       return 'No apoapsis ahead';
     case 'noPeriapsis':

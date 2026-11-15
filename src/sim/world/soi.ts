@@ -2,6 +2,7 @@ import { bodyStateAt, getBody } from '../bodies/system';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
+import { nodesAfterSphereChange } from './nodes';
 import type { VesselState } from './state';
 
 /**
@@ -35,8 +36,8 @@ export function changeBody(vessel: VesselState, toBodyId: string, timeS: number,
   return {
     ...vessel,
     bodyId: toBodyId,
-    // A node belongs to the orbit it was placed on, around the old body.
-    nodes: [],
+    // A node belongs to the orbit it was placed on: those planned around the old body go, those planned beyond this change stay.
+    nodes: nodesAfterSphereChange(vessel.nodes, toBodyId),
     motion:
       vessel.motion.kind === 'rails'
         ? { kind: 'rails', r0: newR, v0: newV, t0: timeS }

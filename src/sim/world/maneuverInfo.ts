@@ -9,7 +9,8 @@ import { massProps } from '../vessel/massProps';
 import { activeEngine } from '../vessel/staging';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
-import { firstNode, type VesselState } from './state';
+import { burnNode } from './nodes';
+import type { VesselState } from './state';
 
 /** Everything worth knowing about a vessel's planned burn. */
 export interface NodeInfo {
@@ -34,7 +35,8 @@ export function nodeVector(vessel: VesselState, node: ManeuverNode, timeS: numbe
 }
 
 export function nodeInfo(vessel: VesselState, timeS: number, sim: SimContext): NodeInfo | null {
-  const node = firstNode(vessel);
+  // The node that can be burned now; one planned beyond a change of sphere has no figures until the vessel is there.
+  const node = burnNode(vessel);
   if (!node) return null;
   const deltaV = nodeVector(vessel, node, timeS, sim);
   const deltaVMS = Math.hypot(deltaV.x, deltaV.y);

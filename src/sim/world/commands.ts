@@ -12,8 +12,9 @@ import type { SimEvent } from './events';
 import { leaveFlight, removeVessel, switchVessel } from './fleet';
 import { separateStage } from './separation';
 import { isRailsWarp, setWarp } from './warp';
-import { activeVessel, findVessel, firstNode, withVessel, type VesselState, type WarpTargetKind, type WorldState } from './state';
+import { activeVessel, findVessel, withVessel, type VesselState, type WarpTargetKind, type WorldState } from './state';
 import { warpTargetTime } from './warpTarget';
+import { placeNode, withoutNode } from './nodes';
 import { research, upgradeLaunchpad } from '../career/launch';
 import { allowed } from '../career/tech';
 
@@ -28,9 +29,15 @@ export type Command =
   | { readonly type: 'stage' }
   | { readonly type: 'setSasMode'; readonly mode: SasMode }
   | { readonly type: 'setVelocityReference'; readonly reference: VelocityReference }
-  /** Places or changes the maneuver node. Any burn in progress starts again from the new plan. */
-  | { readonly type: 'setNode'; readonly timeS: number; readonly progradeMS: number; readonly radialMS: number }
-  | { readonly type: 'removeNode' }
+  /**
+   * Places or changes a maneuver node: the first unless `index` says
+   * otherwise; an index one past the last adds a node after the others. Each
+   * node is planned on the path the one before it leaves. Changing the first
+   * starts any burn in progress again from the new plan.
+   */
+  | { readonly type: 'setNode'; readonly timeS: number; readonly progradeMS: number; readonly radialMS: number; readonly index?: number }
+  /** Removes one node of the chain (the first unless `index` says otherwise); the others stay. */
+  | { readonly type: 'removeNode'; readonly index?: number }
   /** Makes another vessel the one being flown. Refused while the current one cannot be left. */
   | { readonly type: 'switchVessel'; readonly vesselId: string }
   /** Stops flying any vessel, as when going back to the space centre. */
@@ -134,11 +141,10 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
 
     case 'setNode':
       if (!allowed(world.career, sim.catalog).maneuverNodes) return unchanged(world);
-      if (vessel.motion.kind === 'landed' || command.timeS <= world.timeS) return unchanged(world);
-      return updated(world, {
-        ...vessel,
-        nodes: [{ timeS: command.timeS, progradeMS: command.progradeMS, radialMS: command.radialMS, remaining: null, bodyId: vessel.bodyId, spheresAhead: 0 }],
-      });
+      {
+        const nodes = placeNode(vessel, command.index ?? 0, command, world.timeS, sim);
+        return nodes ? updated(world, { ...vessel, nodes }) : unchanged(world);
+      }
 
     case 'setTarget': {
       if (command.kind === null) return unchanged(world.target ? { ...world, target: null } : world);
@@ -148,7 +154,10 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
     }
 
     case 'removeNode':
-      return firstNode(vessel) ? updated(world, { ...vessel, nodes: [] }) : unchanged(world);
+      {
+        const nodes = withoutNode(vessel, command.index ?? 0, world.timeS, sim);
+        return nodes ? updated(world, { ...vessel, nodes }) : unchanged(world);
+      }
 
     case 'stage':
       return stage(world, vessel, sim);
