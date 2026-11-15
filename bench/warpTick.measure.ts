@@ -1,0 +1,107 @@
+import { it } from 'vitest';
+import { parseBlueprint, type Blueprint } from '../src/sim/data/blueprintSchema';
+import { starterRocket } from '../src/sim/testing/catalog';
+import { testSim } from '../src/sim/testing/sim';
+import { designIssues } from '../src/sim/vessel/blueprint';
+import type { Command } from '../src/sim/world/commands';
+import type { SimContext } from '../src/sim/world/context';
+import { findScenario } from '../src/sim/world/scenarios';
+import { spawnOnPad } from '../src/sim/world/spawn';
+import { activeVessel, emptyWorld, type WorldState } from '../src/sim/world/state';
+import { tickWorld } from '../src/sim/world/warp';
+
+/**
+ * Milestone 4 step B4: what one loop tick costs at physics warp of 1, 4, 8
+ * and 16 steps per tick, on busy scenes. Measurement only: the levels 8 and
+ * 16 are put into a copy of the tuning here; the game's own levels are not
+ * changed. Reports the median, 99th percentile and worst tick in
+ * milliseconds. A frame at 60 Hz has 16.7 ms for everything (sim, drawing,
+ * HUD); the sim's share should leave most of it free.
+ */
+
+const base = testSim();
+const sim: SimContext = { ...base, catalog: { ...base.catalog, tuning: { ...base.catalog.tuning, physicsWarpLevels: [1, 2, 3, 4, 8, 16] } } };
+const LEVEL_INDEX: Record<number, number> = { 1: 0, 4: 3, 8: 4, 16: 5 };
+
+/** A booster rocket of about thirty parts: a two-stage core with four stacked tanks and two pairs of boosters with stacked tanks. */
+function thirtyPartRocket(): Blueprint {
+  const parts: Record<string, unknown>[] = [
+    { id: 'capsule', partId: 'capsule', attachedTo: null },
+    { id: 'upper-tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 2 }, attachedTo: { instanceId: 'capsule', node: 'bottom' } },
+    { id: 'upper-engine', partId: 'engine-a', params: { thrustLimit: 0.5 }, attachedTo: { instanceId: 'upper-tank', node: 'bottom' } },
+    { id: 'decoupler', partId: 'decoupler', attachedTo: { instanceId: 'upper-engine', node: 'bottom' } },
+  ];
+  let above = 'decoupler';
+  for (let i = 0; i < 4; i += 1) {
+    parts.push({ id: `core-${i}`, partId: 'tank', params: { diameterM: 1.25, lengthM: 2 }, attachedTo: { instanceId: above, node: 'bottom' } });
+    above = `core-${i}`;
+  }
+  parts.push({ id: 'engine', partId: 'engine-a', attachedTo: { instanceId: above, node: 'bottom' } });
+  for (const [pair, coreTank, alongM] of [['a', 'core-0', 0.2], ['b', 'core-2', 1.5]] as const) {
+    for (const [s, o, side] of [['l', 'r', 'left'], ['r', 'l', 'right']] as const) {
+      const id = (name: string, x = s) => `${pair}${name}-${x}`;
+      parts.push(
+        { id: id('rd'), partId: 'radial-decoupler', mirror: id('rd', o), attachedTo: { instanceId: coreTank, node: side, alongM } },
+        { id: id('t1'), partId: 'tank', mirror: id('t1', o), params: { diameterM: 1, lengthM: 1 }, attachedTo: { instanceId: id('rd'), node: side } },
+        { id: id('t2'), partId: 'tank', mirror: id('t2', o), params: { diameterM: 1, lengthM: 1 }, attachedTo: { instanceId: id('t1'), node: 'bottom' } },
+        { id: id('e'), partId: 'engine-a', mirror: id('e', o), attachedTo: { instanceId: id('t2'), node: 'bottom' } },
+        { id: id('nc'), partId: 'nose-cone', mirror: id('nc', o), attachedTo: { instanceId: id('t1'), node: 'top' } },
+      );
+    }
+  }
+  return parseBlueprint({ formatVersion: 2, name: 'Thirty parts', parts }, 'bench');
+}
+
+/** Ticks a world with the given commands on the first tick. */
+function fly(world: WorldState, ticks: number, first: Command[] = [], each: (world: WorldState) => Command[] = () => []): WorldState {
+  let current = world;
+  for (let tick = 0; tick < ticks; tick += 1) current = tickWorld(current, [...(tick === 0 ? first : []), ...each(current)], sim).world;
+  return current;
+}
+
+/** The scenes measured, each prepared to the moment worth timing. */
+function scenes(): { name: string; world: WorldState }[] {
+  const rocket = thirtyPartRocket();
+  const issues = designIssues(rocket, sim.catalog);
+  if (issues.length > 0) throw new Error(`The thirty-part rocket is not a valid design: ${issues.join('; ')}`);
+  // Lit and climbing; the first press drops nothing, the boosters' tanks run dry, the next press drops a pair.
+  let boosted = fly(spawnOnPad(emptyWorld(), rocket, 'cradle', sim).world, 1, [{ type: 'stage' }, { type: 'setThrottle', value: 1 }]);
+  boosted = fly(boosted, 60 * 25);
+  boosted = fly(boosted, 1, [{ type: 'stage' }]);
+  boosted = fly(boosted, 60 * 2);
+  return [
+    { name: 'Many flights (crowd)', world: findScenario('crowd').build(sim, starterRocket()) },
+    { name: `${rocket.parts.length}-part booster rocket in the air, boosters dropped nearby (${boosted.vessels.length} vessels)`, world: boosted },
+    { name: 'Parachute descent', world: fly(findScenario('falling').build(sim, starterRocket()), 1, [{ type: 'stage' }, { type: 'stage' }, { type: 'stage' }]) },
+  ];
+}
+
+const percentile = (sorted: readonly number[], p: number): number => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))]!;
+
+it('measures what a warp tick costs', () => {
+  const rows: Record<string, string | number>[] = [];
+  for (const scene of scenes()) {
+    for (const steps of [1, 4, 8, 16]) {
+      // Warm up, then time each tick.
+      let world: WorldState = { ...scene.world, warpIndex: LEVEL_INDEX[steps]! };
+      for (let i = 0; i < 30; i += 1) world = tickWorld(world, [], sim).world;
+      const times: number[] = [];
+      for (let i = 0; i < 300 && activeVessel(world); i += 1) {
+        const start = performance.now();
+        world = tickWorld(world, [], sim).world;
+        times.push(performance.now() - start);
+      }
+      const sorted = [...times].sort((a, b) => a - b);
+      rows.push({
+        scene: scene.name,
+        'steps per tick': steps,
+        ticks: times.length,
+        'median ms': Number(percentile(sorted, 0.5).toFixed(3)),
+        'p99 ms': Number(percentile(sorted, 0.99).toFixed(3)),
+        'worst ms': Number(sorted[sorted.length - 1]!.toFixed(3)),
+        'per step µs': Number(((percentile(sorted, 0.5) / steps) * 1000).toFixed(1)),
+      });
+    }
+  }
+  console.table(rows);
+});

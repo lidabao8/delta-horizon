@@ -40,7 +40,7 @@
 - [x] B1. Time-warp indicator in the KSP style
 - [x] B2. Maneuver node editing
 - [x] B3. Warp to a point (**orbit code and save format**)
-- [ ] B4. Measure what a warp tick costs
+- [x] B4. Measure what a warp tick costs
 - [ ] B5. Faster physics warp (**the tick and the loop**)
 - [ ] B6. Lumen transfer helper
 - [ ] B7. Hints, controls reference and tutorial for 4b
@@ -312,6 +312,26 @@ Measurement only; no level is added here.
 **What needs the user's MacBook Air:** the frame rate and frame split in a normal browser window at the chosen levels, with a 30-part rocket and "Many flights" (hand check 2 extended), and whether control feels right at those levels.
 **Tests:** none (measurement). **Physics core:** no. **Save format:** no.
 **Done when:** the figures are written here, 16× is confirmed (or reported), and what still needs the reference machine is written down.
+
+**Measured (2026-11-14)** with `npm run bench:warp` (`bench/warpTick.measure.ts`, outside `npm test`) on this session's machine, an Apple M5 (model Mac17,3; whether it is the user's MacBook Air is not known). Levels 8× and 16× were put into a copy of the tuning for the measurement only. 300 ticks after 30 of warm-up, per scene and level, in milliseconds per tick:
+
+| Scene | 1× median / worst | 4× | 8× | 16× median / p99 / worst |
+|---|---|---|---|---|
+| Many flights (13 vessels, the pad rocket and four landers in physics) | 0.019 / 0.145 | 0.060 / 0.240 | 0.076 / 0.442 | 0.078 / 0.250 / 0.264 |
+| 29-part booster rocket in the air, a dropped pair of boosters nearby (5 vessels) | 0.011 / 0.094 | 0.037 / 0.106 | 0.022 / 0.120 | 0.041 / 0.183 / 0.189 |
+| Parachute descent | 0.004 / 0.009 | 0.014 / 0.192 | 0.030 / 0.107 | 0.028 / 0.075 / 0.110 |
+
+**16× is confirmed:** the worst tick seen at any level, 0.44 ms, is under 3% of a 60 Hz frame (16.7 ms). The sim's arithmetic is not the limit; drawing is (in the browser pane: about 0.4 ms of drawing and 0.3 ms of HUD per frame in "Many flights", read from the developer menu's new line "sim · draw · HUD").
+
+**Things done once per tick, checked in the code, and what each does at 16×** (a tick is 16 steps, 0.27 s of game time):
+
+- **Career update and science sampling** (`updateCareer`, once per tick in `tickWorld`): situations are sampled every 0.27 s of game time instead of every 0.07 s. Bands are kilometers deep, so only a band crossed in under 0.27 s could be missed; B5 tests a normal ascent and a parachute descent at the top level.
+- **The flight scene's statistics and the flight report's samples** (`FlightScene.step`, `logTick`): read once per tick; the highest altitude and top speed may miss a peak between two ticks by up to 0.27 s of flight (small; the report samples every game second anyway).
+- **The HUD, hints, tutorial, audio levels** (`frame`): once per drawn frame, from the readouts; unaffected by the level. Hints and the tutorial move on by state, and every event still reaches them.
+- **Autosave**: by real time; unaffected.
+- **Input**: read per tick. Held throttle moves the throttle per tick, but engines are off above 4×. A held steering key sets `steer`, which stays set for every step of the tick, so the vessel turns the same in game time at every level (B5 tests it).
+
+**What needs the user's MacBook Air:** the frame rate and the developer menu's split in a normal browser window at 16× with a large booster rocket and "Many flights" (hand check 2, extended), and whether control feels right at 8× and 16× (hand check 25).
 
 ### B5. Faster physics warp
 

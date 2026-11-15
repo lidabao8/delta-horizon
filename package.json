@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "golden:update": "UPDATE_GOLDEN=1 vitest run src/sim/world/golden.test.ts src/sim/world/goldenSideParts.test.ts"
+    "golden:update": "UPDATE_GOLDEN=1 vitest run src/sim/world/golden.test.ts src/sim/world/goldenSideParts.test.ts",
+    "bench:warp": "vitest run --config bench/vitest.config.ts --reporter=verbose"
   },
   "dependencies": {
     "pixi.js": "^8.23.0",

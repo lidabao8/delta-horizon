@@ -1014,6 +1014,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   /** Flight key presses waiting for the next step. */
   let pressedForStep: Action[] = [];
+  /** Time spent in the sim's steps and in the HUD this frame, for the developer menu's split. */
+  let simMsThisFrame = 0;
+  let hudMsThisFrame = 0;
 
   startLoop({
     step() {
@@ -1040,7 +1043,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (mode === 'tracking') {
         // Time runs here, and the warp keys work, but there is nothing to fly.
         if (pressed.includes('pause') && overlay.open) closeOverlay();
+        const startMs = performance.now();
         scene.step(new Set(), overlay.open ? [] : pressed);
+        simMsThisFrame += performance.now() - startMs;
         return;
       }
 
@@ -1073,7 +1078,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
         pressedForStep = [];
         return;
       }
+      const startMs = performance.now();
       scene.step(overlay.open ? new Set() : input.held(), pressedForStep);
+      simMsThisFrame += performance.now() - startMs;
       pressedForStep = [];
     },
     frame(alpha, frameS) {
@@ -1126,7 +1133,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
             legsKey: describeAction(settings.bindings, 'toggleLegs'),
             sasKey: describeAction(settings.bindings, 'cycleSas'),
           };
+          const hudStartMs = performance.now();
           hud.update(hudState);
+          hudMsThisFrame += performance.now() - hudStartMs;
           flying = hudState.readouts;
         } else {
           const tracked: TrackedVessel[] = scene.state.vessels
@@ -1145,8 +1154,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
       hintCard.frame();
       updateTutorial(flying);
       tutorialCard.frame();
-      devMenu?.recordFrame(frameS);
+      const drawStartMs = performance.now();
       pixi.render();
+      devMenu?.recordFrame(frameS, { simMs: simMsThisFrame, drawMs: performance.now() - drawStartMs, hudMs: hudMsThisFrame });
+      simMsThisFrame = 0;
+      hudMsThisFrame = 0;
     },
   });
 }

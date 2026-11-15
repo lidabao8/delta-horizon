@@ -6,11 +6,20 @@ export interface DevScenario {
   readonly description: string;
 }
 
+/** Where one frame's time went, in milliseconds. */
+export interface FrameSplit {
+  readonly simMs: number;
+  readonly drawMs: number;
+  readonly hudMs: number;
+}
+
 /** The dev-only panel: frame rate and a list of test scenarios to load. Never part of a production build. */
 export class DevMenu {
   readonly element = el('div', 'dev-menu');
   private readonly fps: TextCell;
+  private readonly split: TextCell;
   private readonly frameTimes: number[] = [];
+  private readonly splits: FrameSplit[] = [];
 
   constructor(scenarios: readonly DevScenario[], onLoad: (id: string) => void) {
     const head = el('div', 'dev-head');
@@ -18,7 +27,10 @@ export class DevMenu {
     const fps = el('span', 'dev-fps', '');
     head.append(fps);
     this.fps = new TextCell(fps);
-    this.element.append(head);
+    const split = el('div', 'dev-split', '');
+    split.title = 'Milliseconds per frame, averaged over the last second: the sim (its steps), drawing (PixiJS) and the HUD';
+    this.split = new TextCell(split);
+    this.element.append(head, split);
 
     for (const scenario of scenarios) {
       const button = el('button', 'button button-small', scenario.name);
@@ -38,12 +50,17 @@ export class DevMenu {
   }
 
   /** Records one frame's duration and shows the average rate over the last second or so. */
-  recordFrame(frameS: number): void {
+  recordFrame(frameS: number, split?: FrameSplit): void {
     if (frameS <= 0) return;
     this.frameTimes.push(frameS);
     if (this.frameTimes.length > 60) this.frameTimes.shift();
     const average = this.frameTimes.reduce((sum, time) => sum + time, 0) / this.frameTimes.length;
     const worst = Math.max(...this.frameTimes);
     this.fps.set(`${(1 / average).toFixed(0)} fps · worst ${(worst * 1000).toFixed(0)} ms`);
+    if (!split) return;
+    this.splits.push(split);
+    if (this.splits.length > 60) this.splits.shift();
+    const mean = (key: keyof FrameSplit) => this.splits.reduce((sum, item) => sum + item[key], 0) / this.splits.length;
+    this.split.set(`sim ${mean('simMs').toFixed(2)} · draw ${mean('drawMs').toFixed(2)} · HUD ${mean('hudMs').toFixed(2)} ms`);
   }
 }
