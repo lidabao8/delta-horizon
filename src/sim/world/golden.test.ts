@@ -273,7 +273,7 @@ describe('golden regression: old formats', () => {
         const builder = emptyWorld();
         const pad = findScenario('pad').build(sim, starterRocket());
         const { final } = record(pad, sim, earlyDrops, 800, 800);
-        return serializeSave({ world: final, revertToLaunch: pad, revertToBuilder: builder });
+        return serializeSave({ world: final, revertToLaunch: pad, revertToBuilder: builder }, sim.catalog);
       },
       { writeOnce: true },
     );
@@ -296,7 +296,7 @@ describe('golden regression: old formats', () => {
       () => {
         const pad = findScenario('pad').build(sim, starterRocket());
         const { final } = record(pad, sim, ascent(), 1200, 1200);
-        return serializeSave({ world: final, revertToLaunch: pad, revertToBuilder: emptyWorld() });
+        return serializeSave({ world: final, revertToLaunch: pad, revertToBuilder: emptyWorld() }, sim.catalog);
       },
       { writeOnce: true },
     );

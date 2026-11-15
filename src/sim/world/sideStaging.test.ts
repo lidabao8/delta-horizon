@@ -181,7 +181,7 @@ describe('a booster rocket staged through', () => {
 
 describe('saving straight after a drop', () => {
   const roundTrip = (world: WorldState): WorldState =>
-    deserializeSave(JSON.parse(JSON.stringify(serializeSave({ world, revertToLaunch: null, revertToBuilder: null }))), catalog, 'test').world;
+    deserializeSave(JSON.parse(JSON.stringify(serializeSave({ world, revertToLaunch: null, revertToBuilder: null }, catalog))), catalog, 'test').world;
 
   it.each([
     ['a mirrored pair', boosterRocket()],

@@ -2,9 +2,11 @@ import { z } from 'zod';
 import { BlueprintSchema } from '../data/blueprintSchema';
 
 /**
- * The shape of a saved world. It mirrors `WorldState` exactly; a save that
- * does not match is refused rather than loaded half-understood. Numbers must
- * be finite: the world never holds NaN or Infinity.
+ * The shape of a saved world. It mirrors `WorldState`, except that the warp
+ * level is saved by its kind and factor (format 7) instead of its place in
+ * the list of levels, which changes when levels are added. A save that does
+ * not match is refused rather than loaded half-understood. Numbers must be
+ * finite: the world never holds NaN or Infinity.
  */
 
 const finite = z.number();
@@ -70,7 +72,14 @@ export const WorldSchema = z
     vessels: z.array(VesselSchema),
     activeVesselId: z.string().nullable(),
     nextVesselNumber: z.number().int().positive(),
-    warpIndex: z.number().int().nonnegative(),
+    warp: z.strictObject({ kind: z.enum(['physics', 'rails']), factor: finite.positive() }),
+    warpTarget: z
+      .strictObject({
+        vesselId: z.string().min(1),
+        kind: z.enum(['node', 'point', 'apoapsis', 'periapsis', 'soi']),
+        timeS: finite,
+      })
+      .nullable(),
     landedOn: z.array(z.string()),
     career: CareerSchema.nullable(),
   })

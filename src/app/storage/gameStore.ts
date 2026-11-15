@@ -92,7 +92,7 @@ export class GameStore {
       savedAt: Date.now(),
       gameTimeS: contents.world.timeS,
       flightCount: contents.world.vessels.filter((vessel) => !vessel.isDebris).length,
-      file: serializeSave(contents),
+      file: serializeSave(contents, this.catalog),
     };
     await putRecord(SAVE_STORE, record);
     const game = await getRecord<GameRecord>(GAME_STORE, gameId);

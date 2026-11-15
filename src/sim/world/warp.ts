@@ -11,6 +11,7 @@ import { changeBody, soiChangedEvent } from './soi';
 import { activeVessel, type VesselState, type WorldState } from './state';
 import { stepPhysics, type StepResult } from './step';
 import { updateCareer } from '../career/update';
+import { stopsAtItsTime } from './warpTarget';
 
 /** Every warp level in order: the physics levels, then the rails levels. */
 export const warpLevels = (tuning: Tuning): number[] => [...tuning.physicsWarpLevels, ...tuning.railsWarpLevels];
@@ -27,9 +28,11 @@ export const isRailsWarp = (world: WorldState, tuning: Tuning): boolean =>
  * rails, and is refused while the active vessel is thrusting or inside an
  * atmosphere. Leaving it puts the active vessel back into physics.
  */
-export function setWarp(world: WorldState, index: number, sim: SimContext): StepResult {
+export function setWarp(given: WorldState, index: number, sim: SimContext): StepResult {
   const tuning = sim.catalog.tuning;
   const target = Math.min(warpLevels(tuning).length - 1, Math.max(0, Math.round(index)));
+  // Back to normal speed ends any "warp to".
+  const world = target === 0 && given.warpTarget ? { ...given, warpTarget: null } : given;
   const wasRails = isRailsWarp(world, tuning);
   const willBeRails = target >= tuning.physicsWarpLevels.length;
   const active = activeVessel(world);
@@ -133,18 +136,31 @@ function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResul
     }
   }
 
-  // Warp also stops a little before the active vessel's burn should start.
+  // A "warp to" aimed at a time (a point, apoapsis, periapsis) is one more stop, compared like the others.
+  const target = world.warpTarget;
+  const targetAtS = target && stopsAtItsTime(target.kind) ? target.timeS : null;
+
+  // Warp also stops a little before the active vessel's burn should start (a "warp to node" stops here too).
   const flown = activeVessel(world);
   const burn = flown ? nodeInfo(flown, world.timeS, sim) : null;
   if (flown && burn) {
     const stopAtS = world.timeS + (burn.startInS ?? burn.timeToNodeS) - tuning.warpStopBeforeBurnS;
-    if (stopAtS > world.timeS && stopAtS <= endS) {
+    if (stopAtS > world.timeS && stopAtS <= endS && (targetAtS === null || stopAtS <= targetAtS)) {
       const dropped = setWarp({ ...world, timeS: stopAtS }, 0, sim);
       return {
         world: dropped.world,
         events: [...dropped.events, { type: 'warpStopped', timeS: stopAtS, vesselId: flown.id, reason: 'maneuver' }],
       };
     }
+  }
+
+  if (target && targetAtS !== null && targetAtS <= endS) {
+    const atS = Math.max(world.timeS, targetAtS);
+    const dropped = setWarp({ ...world, timeS: atS }, 0, sim);
+    return {
+      world: dropped.world,
+      events: [...dropped.events, { type: 'warpStopped', timeS: atS, vesselId: target.vesselId, reason: 'target', target: target.kind }],
+    };
   }
 
   let next: WorldState = { ...world, timeS: endS };
@@ -158,6 +174,19 @@ function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResul
     events.push(soiChangedEvent(vessel, toBodyId, endS));
     const moved = changeBody(vessel, toBodyId, endS, sim);
     next = { ...next, vessels: next.vessels.map((other) => (other.id === vessel.id ? moved : other)) };
+    // During a "warp to", the flown vessel's change of sphere ends the warp just after it is applied: the
+    // stop it was aiming for, or (for any other target) a time that belonged to the old orbit.
+    if (first.active && target) {
+      const dropped = setWarp(next, 0, sim);
+      events.push(...dropped.events, {
+        type: 'warpStopped',
+        timeS: endS,
+        vesselId: vessel.id,
+        reason: target.kind === 'soi' ? 'target' : 'soiChanged',
+        target: target.kind,
+      });
+      return { world: dropped.world, events };
+    }
     return { world: next, events };
   }
 
@@ -174,6 +203,31 @@ function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResul
 }
 
 /**
+ * The world without a "warp to" that no longer applies: set for a vessel no
+ * longer flown (switched, left, lost), or aimed at a node that is gone.
+ */
+function withLiveTarget(world: WorldState): WorldState {
+  const target = world.warpTarget;
+  if (!target) return world;
+  const flown = activeVessel(world);
+  const live = flown !== undefined && flown.id === target.vesselId && (target.kind !== 'node' || flown.node !== null);
+  return live ? world : { ...world, warpTarget: null };
+}
+
+/** The event that ends a physics-warp "warp to" after a step, or null to carry on. */
+function physicsTargetStop(world: WorldState, stepEvents: readonly SimEvent[]): SimEvent | null {
+  const target = world.warpTarget!;
+  const soiChange = stepEvents.find((event) => event.type === 'soiChanged' && event.vesselId === target.vesselId);
+  if (soiChange) {
+    return { type: 'warpStopped', timeS: world.timeS, vesselId: target.vesselId, reason: target.kind === 'soi' ? 'target' : 'soiChanged', target: target.kind };
+  }
+  if (target.kind !== 'soi' && world.timeS >= target.timeS) {
+    return { type: 'warpStopped', timeS: world.timeS, vesselId: target.vesselId, reason: 'target', target: target.kind };
+  }
+  return null;
+}
+
+/**
  * Advances the world by one tick of the main loop (1/60 s of real time).
  * Commands apply first. Then, in physics warp, that many fixed steps run; in
  * rails warp, the clock jumps ahead by the warp factor, stopping at events.
@@ -187,6 +241,7 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     current = result.world;
     events.push(...result.events);
   }
+  current = withLiveTarget(current);
 
   if (isRailsWarp(current, tuning)) {
     const result = railsTick(current, warpFactor(current, tuning) * FIXED_DT_S, sim);
@@ -200,6 +255,14 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     current = result.world;
     events.push(...result.events);
     if (!activeVessel(current)) break;
+    // A "warp to" stops physics warp at the first step at or after its time (or after the change of sphere it aims for).
+    const stop = current.warpTarget ? physicsTargetStop(current, result.events) : null;
+    if (stop) {
+      const dropped = setWarp(current, 0, sim);
+      current = dropped.world;
+      events.push(...dropped.events, stop);
+      break;
+    }
   }
   const career = updateCareer(current, sim);
   return { world: career.world, events: [...events, ...career.events] };

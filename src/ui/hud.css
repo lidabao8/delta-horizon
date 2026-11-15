@@ -549,3 +549,76 @@
   padding: 0.3rem;
   color: var(--danger);
 }
+
+.warp-to {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+}
+
+.warp-to-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-right: 0.2rem;
+}
+
+.warp-to-button {
+  pointer-events: auto;
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 0.05rem 0.4rem;
+  color: var(--text);
+  background: #172033;
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  cursor: pointer;
+}
+
+.warp-to-button:hover {
+  border-color: var(--accent);
+}
+
+.warp-target {
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--accent);
+}
+
+/* "Warp to node" on the node panel: an action, not a warning. */
+.node-panel .node-warp {
+  color: var(--accent);
+  width: 100%;
+}
+
+/* The menu a click on the orbit opens. */
+.orbit-menu {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.3rem;
+  background: var(--panel-solid);
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  pointer-events: auto;
+  box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.45);
+}
+
+.orbit-menu-item {
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  padding: 0.3rem 0.7rem;
+  color: var(--text);
+  background: none;
+  border: none;
+  border-radius: 0.3rem;
+  cursor: pointer;
+}
+
+.orbit-menu-item:hover {
+  background: #233a5c;
+}

@@ -28,4 +28,9 @@ describe('the warp indicator', () => {
     const state = warpIndicatorState({ levels, physicsCount: 4, index: 0 });
     expect(warpArrowCommand(state.arrows[5]!)).toEqual({ type: 'setWarp', index: 5 });
   });
+
+  it('says where a "warp to" is heading, and how long until it is there', () => {
+    expect(warpIndicatorState({ levels, physicsCount: 4, index: 8, target: { kind: 'apoapsis', inS: 750 } }).targetText).toBe('To apoapsis · 00:12:30');
+    expect(warpIndicatorState({ levels, physicsCount: 4, index: 0 }).targetText).toBeNull();
+  });
 });

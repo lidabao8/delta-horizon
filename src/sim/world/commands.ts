@@ -12,7 +12,8 @@ import type { SimEvent } from './events';
 import { leaveFlight, removeVessel, switchVessel } from './fleet';
 import { separateStage } from './separation';
 import { isRailsWarp, setWarp } from './warp';
-import { activeVessel, findVessel, withVessel, type VesselState, type WorldState } from './state';
+import { activeVessel, findVessel, withVessel, type VesselState, type WarpTargetKind, type WorldState } from './state';
+import { warpTargetTime } from './warpTarget';
 import { research, upgradeLaunchpad } from '../career/launch';
 import { allowed } from '../career/tech';
 
@@ -38,6 +39,14 @@ export type Command =
   | { readonly type: 'removeVessel'; readonly vesselId: string }
   /** Chooses a warp level by its position in the list of levels (0 is normal speed). */
   | { readonly type: 'setWarp'; readonly index: number }
+  /**
+   * Warps the flown vessel to a point: its node, a clicked point (`timeS`),
+   * its next apoapsis or periapsis, or its next change of sphere of
+   * influence. Asks for the top rails level, which falls back to physics
+   * warp as `setWarp` does. Refused, with a reason, when there is no such
+   * point ahead. `kind: null` clears the target and leaves the warp level.
+   */
+  | { readonly type: 'setWarpTarget'; readonly kind: WarpTargetKind | null; readonly timeS?: number }
   /** Career: research a tech node, paying its science. Refused if it is not available or affordable. */
   | { readonly type: 'research'; readonly techId: string }
   /** Career: buy the next launchpad level. Refused if there is none or it is not affordable. */
@@ -56,8 +65,12 @@ const updated = (world: WorldState, vessel: VesselState, events: readonly SimEve
   events,
 });
 
-export function applyCommand(world: WorldState, command: Command, sim: SimContext): CommandResult {
-  if (command.type === 'setWarp') return setWarp(world, command.index, sim);
+export function applyCommand(given: WorldState, command: Command, sim: SimContext): CommandResult {
+  if (command.type === 'setWarp') return setWarp(given, command.index, sim);
+  if (command.type === 'setWarpTarget') return setWarpTarget(given, command.kind, command.timeS ?? null, sim);
+  // Staging or opening the throttle ends a "warp to", as either ends rails warp.
+  const ends = command.type === 'stage' || (command.type === 'setThrottle' && command.value > 0);
+  const world = ends && given.warpTarget ? { ...given, warpTarget: null } : given;
   if (command.type === 'research') return unchanged(research(world, command.techId, sim));
   if (command.type === 'upgradeLaunchpad') return unchanged(upgradeLaunchpad(world, sim));
   if (command.type === 'switchVessel' || command.type === 'leaveFlight' || command.type === 'removeVessel') {
@@ -179,4 +192,16 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
     events.push({ type: 'parachuteArmed', timeS: world.timeS, vesselId: vessel.id });
   }
   return { world: current, events };
+}
+
+/** Sets (or clears) the flown vessel's "warp to" target and starts warping towards it. */
+function setWarpTarget(world: WorldState, kind: WarpTargetKind | null, pointTimeS: number | null, sim: SimContext): CommandResult {
+  if (kind === null) return unchanged(world.warpTarget ? { ...world, warpTarget: null } : world);
+  const vessel = activeVessel(world);
+  if (!vessel) return unchanged(world);
+  const found = warpTargetTime(vessel, kind, world.timeS, pointTimeS, sim);
+  if ('refused' in found) return { world, events: [{ type: 'warpRefused', timeS: world.timeS, vesselId: vessel.id, reason: found.refused }] };
+  const aimed: WorldState = { ...world, warpTarget: { vesselId: vessel.id, kind, timeS: found.timeS } };
+  const levels = sim.catalog.tuning.physicsWarpLevels.length + sim.catalog.tuning.railsWarpLevels.length;
+  return setWarp(aimed, levels - 1, sim);
 }

@@ -47,7 +47,7 @@ describe('saving and loading', () => {
   it('gives back an identical world', () => {
     const world = busyWorld();
     expect(world.vessels.length).toBeGreaterThan(1);
-    const loaded = load(throughJson(serializeSave({ world, revertToLaunch: null, revertToBuilder: null })));
+    const loaded = load(throughJson(serializeSave({ world, revertToLaunch: null, revertToBuilder: null }, catalog)));
     expect(loaded.world).toEqual(world);
     expect(loaded.revertToLaunch).toBeNull();
   });
@@ -55,14 +55,14 @@ describe('saving and loading', () => {
   it('keeps the revert points', () => {
     const before = emptyWorld();
     const launch = spawnOnPad(before, starterRocket(), 'cradle', sim).world;
-    const loaded = load(throughJson(serializeSave({ world: busyWorld(), revertToLaunch: launch, revertToBuilder: before })));
+    const loaded = load(throughJson(serializeSave({ world: busyWorld(), revertToLaunch: launch, revertToBuilder: before }, catalog)));
     expect(loaded.revertToLaunch).toEqual(launch);
     expect(loaded.revertToBuilder).toEqual(before);
   });
 
   it('a loaded world continues bit for bit the same as the original over 10,000 steps', () => {
     const original = busyWorld();
-    let restored = load(throughJson(serializeSave({ world: original, revertToLaunch: null, revertToBuilder: null }))).world;
+    let restored = load(throughJson(serializeSave({ world: original, revertToLaunch: null, revertToBuilder: null }, catalog))).world;
     let continued = original;
     const script = (tick: number): Command[] => {
       if (tick === 300) return [{ type: 'setThrottle', value: 1 }];
@@ -82,7 +82,7 @@ describe('saving and loading', () => {
   it('saves every scenario and loads it back unchanged', () => {
     for (const id of ['pad', 'low-orbit', 'falling', 'transfer']) {
       const world = findScenario(id).build(sim, starterRocket());
-      expect(load(throughJson(serializeSave({ world, revertToLaunch: world, revertToBuilder: null }))).world, id).toEqual(world);
+      expect(load(throughJson(serializeSave({ world, revertToLaunch: world, revertToBuilder: null }, catalog))).world, id).toEqual(world);
     }
   });
 });
@@ -126,10 +126,13 @@ describe('old save versions', () => {
       career: null,
       vessels: world.vessels.map(({ engineIgnited: _gone, ...vessel }: any) => ({ ...vessel, records: [], fundedShare: 1 })),
     };
-  /** A loaded world with version 6's additions taken out again: no stage numbers, `nextStage` or legs, format 1 blueprints. */
+  /**
+   * A loaded world with the additions of versions 6 and 7 taken out again: no
+   * stage numbers, `nextStage` or legs, format 1 blueprints (6); no warp target (7).
+   */
   const asBefore6 = (world: any): any =>
     world && {
-      ...world,
+      ...Object.fromEntries(Object.entries(world).filter(([key]) => key !== 'warpTarget')),
       vessels: world.vessels.map(({ nextStage: _n, legs: _l, ...vessel }: any) => ({
         ...vessel,
         blueprint: { ...vessel.blueprint, formatVersion: 1, parts: vessel.blueprint.parts.map(({ stage: _s, ...part }: any) => part) },
@@ -174,7 +177,7 @@ describe('old save versions', () => {
       career: { ...newCareer(catalog), funds: 12_345.5, science: 17.25, milestones: ['reach10km'], recorded: ['cradle:lowAir'] },
       vessels: base.vessels.map((vessel, i) => (i === 0 ? { ...vessel, records: ['cradle:lowAir', 'cradle:highAir'] } : vessel)),
     };
-    const loaded = load(throughJson(serializeSave({ world, revertToLaunch: null, revertToBuilder: null }))).world;
+    const loaded = load(throughJson(serializeSave({ world, revertToLaunch: null, revertToBuilder: null }, catalog))).world;
     expect(loaded).toEqual(world);
     let original = world;
     let restored = loaded;
@@ -187,7 +190,7 @@ describe('old save versions', () => {
 
   it('refuses a career that names research, milestones or a launchpad the game does not have', () => {
     const world: WorldState = { ...emptyWorld(), career: { ...newCareer(catalog), researched: ['basics', 'warpDrive'], milestones: ['visitTheSun'], launchpadLevel: 99 } };
-    const message = messageOf(throughJson(serializeSave({ world, revertToLaunch: null, revertToBuilder: null })));
+    const message = messageOf(throughJson(serializeSave({ world, revertToLaunch: null, revertToBuilder: null }, catalog)));
     expect(message).toMatch(/unknown research "warpDrive"/);
     expect(message).toMatch(/unknown milestone "visitTheSun"/);
     expect(message).toMatch(/there is no launchpad level 99/);
@@ -196,18 +199,18 @@ describe('old save versions', () => {
   it('keeps an armed parachute through saving and loading', () => {
     const world = busyWorld();
     const armedWorld: WorldState = { ...world, vessels: world.vessels.map((vessel) => ({ ...vessel, parachute: { status: 'armed' } })) };
-    const loaded = load(throughJson(serializeSave({ world: armedWorld, revertToLaunch: null, revertToBuilder: null })));
+    const loaded = load(throughJson(serializeSave({ world: armedWorld, revertToLaunch: null, revertToBuilder: null }, catalog)));
     expect(loaded.world).toEqual(armedWorld);
   });
 
   it('refuses a save from a newer version of the game', () => {
-    const save = { ...serializeSave({ world: emptyWorld(), revertToLaunch: null, revertToBuilder: null }), formatVersion: 99 };
+    const save = { ...serializeSave({ world: emptyWorld(), revertToLaunch: null, revertToBuilder: null }, catalog), formatVersion: 99 };
     expect(messageOf(save)).toMatch(/saved by a newer version of the game/);
   });
 });
 
 describe('corrupt saves', () => {
-  const good = (): any => throughJson(serializeSave({ world: busyWorld(), revertToLaunch: null, revertToBuilder: null }));
+  const good = (): any => throughJson(serializeSave({ world: busyWorld(), revertToLaunch: null, revertToBuilder: null }, catalog));
 
   it('are rejected with a readable message naming the save', () => {
     expect(messageOf('{not json')).toMatch(/^test save is not valid:/);

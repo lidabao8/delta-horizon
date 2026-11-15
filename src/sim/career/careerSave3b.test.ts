@@ -31,7 +31,7 @@ const careerSave = () =>
         launchpadLevel: 2,
       };
       const world = launchDesign({ ...emptyWorld(), career: { ...career, milestones: [...career.milestones] } }, orbiter, 'cradle', sim);
-      return serializeSave({ world, revertToLaunch: null, revertToBuilder: null });
+      return serializeSave({ world, revertToLaunch: null, revertToBuilder: null }, sim.catalog);
     },
     { writeOnce: true },
   );
@@ -42,7 +42,7 @@ describe('a career saved before Milestone 3b', () => {
     const loaded = deserializeSave(raw, sim.catalog, 'save-v6-career-before-3b.json');
     // Nothing is added, dropped or changed on the way in: saved again, its career, vessels and clock are as they were.
     // (Compared field by field rather than as a whole file, so a later save format can still pass.)
-    const again = serializeSave({ world: loaded.world, revertToLaunch: null, revertToBuilder: null }) as unknown as { world: Record<string, unknown> };
+    const again = serializeSave({ world: loaded.world, revertToLaunch: null, revertToBuilder: null }, sim.catalog) as unknown as { world: Record<string, unknown> };
     const before = raw as unknown as { world: Record<string, unknown> };
     for (const field of ['career', 'vessels', 'timeS', 'activeVesselId', 'landedOn']) expect(again.world[field], field).toEqual(before.world[field]);
     const career = loaded.world.career!;

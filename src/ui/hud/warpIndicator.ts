@@ -1,6 +1,8 @@
 import type { Command } from '../../sim/world/commands';
 import type { SimEvent } from '../../sim/world/events';
+import type { WarpTargetKind } from '../../sim/world/state';
 import { el, svg } from '../dom';
+import { formatClock } from '../format';
 
 /** Why a warp level was refused, as the sim's `warpRefused` event says. */
 export type WarpRefusalReason = Extract<SimEvent, { type: 'warpRefused' }>['reason'];
@@ -16,6 +18,10 @@ export interface WarpIndicatorInput {
   readonly deliveredFactor?: number | null;
   /** A refusal to show for a few seconds, or null. */
   readonly refusal?: WarpRefusalReason | null;
+  /** Where a "warp to" is heading, and how long until it gets there. */
+  readonly target?: { readonly kind: WarpTargetKind; readonly inS: number } | null;
+  /** The keys of the "warp to" buttons, for their tooltips. */
+  readonly warpToKeys?: Readonly<Record<'apoapsis' | 'periapsis' | 'soi', string>>;
 }
 
 export interface WarpArrow {
@@ -34,7 +40,17 @@ export interface WarpIndicatorState {
   /** "1×", "4×", "1,000× rails"; the delivered factor when short of the level ("16× → 11×"). */
   readonly label: string;
   readonly refusalText: string | null;
+  /** "Warping to apoapsis · 00:12:30", or null. */
+  readonly targetText: string | null;
 }
+
+const TARGET_WORDS: Readonly<Record<WarpTargetKind, string>> = {
+  node: 'the burn',
+  point: 'the chosen point',
+  apoapsis: 'apoapsis',
+  periapsis: 'periapsis',
+  soi: 'the next sphere',
+};
 
 /** A warp factor in words: "4×", "1,000×". */
 export const factorText = (factor: number): string => `${factor.toLocaleString('en-US')}×`;
@@ -46,6 +62,18 @@ export function warpRefusalText(reason: WarpRefusalReason): string {
       return 'Not while the engine runs';
     case 'atmosphere':
       return 'Not inside the atmosphere';
+    case 'noNode':
+      return 'No node to warp to';
+    case 'noApoapsis':
+      return 'No apoapsis ahead';
+    case 'noPeriapsis':
+      return 'No periapsis ahead';
+    case 'noSoiChange':
+      return 'No change of sphere ahead';
+    case 'notAhead':
+      return 'Not a point ahead';
+    case 'landed':
+      return 'Not while landed';
   }
 }
 
@@ -68,7 +96,13 @@ export function warpIndicatorState(input: WarpIndicatorInput): WarpIndicatorStat
   const kind = input.index < input.physicsCount ? '' : ' rails';
   const label =
     delivered !== null && delivered < factor ? `${factorText(factor)} → ${factorText(Math.round(delivered * 10) / 10)}` : `${factorText(factor)}${kind}`;
-  return { arrows, label, refusalText: input.refusal ? warpRefusalText(input.refusal) : null };
+  const target = input.target ?? null;
+  return {
+    arrows,
+    label,
+    refusalText: input.refusal ? warpRefusalText(input.refusal) : null,
+    targetText: target ? `To ${TARGET_WORDS[target.kind]} · ${formatClock(Math.max(0, target.inS))}` : null,
+  };
 }
 
 /** The command a click on an arrow sends: that level, as the warp keys would ask for it. */
@@ -80,6 +114,9 @@ export class WarpIndicator {
   private readonly row = el('div', 'warp-arrows');
   private readonly label = el('span', 'warp-label');
   private readonly refusal = el('div', 'warp-refusal');
+  private readonly targetLine = el('div', 'warp-target');
+  private readonly warpTo = el('div', 'warp-to');
+  private readonly warpToButtons = new Map<'apoapsis' | 'periapsis' | 'soi', HTMLButtonElement>();
   private buttons: HTMLButtonElement[] = [];
   private state: WarpIndicatorState | null = null;
   private lastKey = '';
@@ -87,8 +124,24 @@ export class WarpIndicator {
   constructor(private readonly onCommand: (command: Command) => void) {
     const head = el('div', 'warp-head');
     head.append(this.row, this.label);
-    this.element.append(head, this.refusal);
+    for (const [kind, label, what] of [
+      ['apoapsis', 'Ap', 'Warp to the next apoapsis'],
+      ['periapsis', 'Pe', 'Warp to the next periapsis'],
+      ['soi', 'SOI', 'Warp to the next change of sphere of influence'],
+    ] as const) {
+      const button = el('button', 'warp-to-button', label);
+      button.type = 'button';
+      button.tabIndex = -1;
+      button.title = what;
+      button.addEventListener('mousedown', (event) => event.preventDefault());
+      button.addEventListener('click', () => this.onCommand({ type: 'setWarpTarget', kind }));
+      this.warpToButtons.set(kind, button);
+      this.warpTo.append(button);
+    }
+    this.warpTo.prepend(el('span', 'warp-to-label', 'Warp to'));
+    this.element.append(head, this.warpTo, this.targetLine, this.refusal);
     this.refusal.hidden = true;
+    this.targetLine.hidden = true;
     this.element.setAttribute('role', 'group');
     this.element.setAttribute('aria-label', 'Time warp');
   }
@@ -117,7 +170,7 @@ export class WarpIndicator {
   update(input: WarpIndicatorInput): void {
     const state = warpIndicatorState(input);
     this.state = state;
-    const key = `${state.label}|${state.refusalText}|${state.arrows.map((arrow) => `${arrow.lit ? 1 : 0}${arrow.notReached ? 1 : 0}`).join('')}`;
+    const key = `${state.label}|${state.refusalText}|${state.targetText}|${JSON.stringify(input.warpToKeys ?? null)}|${state.arrows.map((arrow) => `${arrow.lit ? 1 : 0}${arrow.notReached ? 1 : 0}`).join('')}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
     if (this.buttons.length !== state.arrows.length) this.build(state.arrows.length);
@@ -131,5 +184,12 @@ export class WarpIndicator {
     this.label.textContent = state.label;
     this.refusal.hidden = state.refusalText === null;
     this.refusal.textContent = state.refusalText ?? '';
+    this.targetLine.hidden = state.targetText === null;
+    this.targetLine.textContent = state.targetText ?? '';
+    for (const [kind, button] of this.warpToButtons) {
+      const key = input.warpToKeys?.[kind];
+      const base = kind === 'soi' ? 'Warp to the next change of sphere of influence' : `Warp to the next ${kind}`;
+      button.title = key ? `${base} (${key})` : base;
+    }
   }
 }

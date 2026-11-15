@@ -7,9 +7,9 @@ type MapGesture =
   | { kind: 'handle'; part: Exclude<NodePart, 'node'>; startX: number; startY: number; x: number; y: number };
 
 /**
- * Mouse control of the map: drag to pan, click a body or vessel to centre on
- * it, click the orbit to place a maneuver node, drag the node along the
- * orbit, and pull its handles to set the burn.
+ * Mouse control of the map: drag to pan, click a body or vessel to center on
+ * it, click the orbit for a menu (place a node there, or warp there), drag
+ * the node along the orbit, and pull its handles to set the burn.
  */
 export class MapControls {
   /** The frame last drawn, which is what the mouse is pointing at. */
@@ -24,6 +24,8 @@ export class MapControls {
     private readonly scene: FlightScene,
     /** Whether the map is on screen, and whether maneuver nodes may be edited. */
     private readonly state: () => { open: boolean; canEditNode: boolean },
+    /** A click on the orbit being flown (not a drag): the app offers what can be done there. */
+    private readonly onOrbitClick: (nu: number, screenX: number, screenY: number) => void = (nu) => this.scene.placeNodeAt(nu),
   ) {
     canvas.addEventListener('pointerdown', (event) => this.onDown(event));
     window.addEventListener('pointermove', (event) => this.onMove(event));
@@ -98,11 +100,7 @@ export class MapControls {
       this.mapView.setFocus(picked);
       return;
     }
-    if (!this.state().canEditNode) return;
     const nu = this.mapView.pickOrbit(event.clientX, event.clientY);
-    if (nu !== null) {
-      this.scene.placeNodeAt(nu);
-      this.nodeSelected = true;
-    }
+    if (nu !== null) this.onOrbitClick(nu, event.clientX, event.clientY);
   }
 }

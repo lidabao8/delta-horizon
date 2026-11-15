@@ -1,3 +1,5 @@
+import type { WarpTargetKind } from './state';
+
 /**
  * Things that happened during a step. The sim only reports them; messages,
  * audio and the tutorial decide what to do about them.
@@ -77,14 +79,19 @@ export type SimEvent =
       readonly type: 'warpRefused';
       readonly timeS: number;
       readonly vesselId: string;
-      readonly reason: 'thrusting' | 'atmosphere';
+      readonly reason: WarpRefusedReason;
     }
   | {
-      /** Rails warp ended by itself. */
+      /**
+       * Warp ended by itself: at the top of an atmosphere, before an impact or
+       * a burn, at a "warp to" target (`target` says which kind), or on a
+       * change of sphere of influence during a "warp to".
+       */
       readonly type: 'warpStopped';
       readonly timeS: number;
       readonly vesselId: string;
-      readonly reason: 'atmosphere' | 'impact' | 'maneuver';
+      readonly reason: WarpStoppedReason;
+      readonly target?: WarpTargetKind;
     }
   | {
       readonly type: 'landed';
@@ -136,3 +143,21 @@ export type SimEvent =
     };
 
 export type SimEventType = SimEvent['type'];
+
+/**
+ * Why a warp level or a "warp to" was refused: thrusting or in air (rails
+ * warp), or there is no such point ahead (no node, an escape path with no
+ * apoapsis inside the sphere, no periapsis ahead, no change of sphere found
+ * before the air or the ground, a time not ahead of now, standing on the ground).
+ */
+export type WarpRefusedReason =
+  | 'thrusting'
+  | 'atmosphere'
+  | 'noNode'
+  | 'noApoapsis'
+  | 'noPeriapsis'
+  | 'noSoiChange'
+  | 'notAhead'
+  | 'landed';
+
+export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged';

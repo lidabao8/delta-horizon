@@ -12,6 +12,8 @@ export interface NodePanelActions {
   shiftOrbits(count: 1 | -1): void;
   remove(): void;
   close(): void;
+  /** Warp until it is time to start the burn. */
+  warpToNode(): void;
 }
 
 /** "in 00:12:30", or "00:00:05 ago" once passed. */
@@ -93,6 +95,7 @@ export class NodePanel {
       button('+1m', 'One minute later', () => actions.shift(60)),
       orbit(1),
     );
+    this.extras.append(button('Warp to node', 'Warp until it is time to start the burn', () => actions.warpToNode(), 'node-delete node-warp'));
     this.element.append(el('div', 'readout-label node-time-label', 'Move the node'), time, this.extras);
     this.element.append(button('Delete node', 'Remove the node (Delete key)', () => actions.remove(), 'node-delete'));
   }

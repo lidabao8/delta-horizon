@@ -39,7 +39,7 @@
 - [x] B0. Records first: a rails-warp golden, a version 6 save mid-warp, and physics warp equal to stepping in every situation
 - [x] B1. Time-warp indicator in the KSP style
 - [x] B2. Maneuver node editing
-- [ ] B3. Warp to a point (**orbit code and save format**)
+- [x] B3. Warp to a point (**orbit code and save format**)
 - [ ] B4. Measure what a warp tick costs
 - [ ] B5. Faster physics warp (**the tick and the loop**)
 - [ ] B6. Lumen transfer helper
@@ -296,6 +296,8 @@ The rules above. **Consult the advisor first** on the warp target in the world a
 **Tests:** warp to apoapsis stops exactly at the apoapsis time (rails stops are exact in time); to a clicked point, at the time that point is reached; an earlier atmosphere entry, impact stop or SOI change of the active vessel stops warp first and drops the target, while an unattended vessel's event does not; warp to the next SOI change stops just after it; each refusal (escape path, nothing found) gives its reason; warp to the node stops where it stops today; the B0 rails golden is unchanged with no target set; saving mid-warp and loading reaches the same stop bit-for-bit; a version 6 save at every warp level loads at the same factor; one message and sound test per `warpStopped` and `warpRefused` reason.
 **Physics core:** the rails warp tick (orbit code). **Save format: yes (6 → 7).**
 **Done when:** the tests pass, the B0 goldens and every older record are unchanged, and in the browser each kind of warp-to stops where the map said it would.
+
+**Built (2026-11-14), with the advisor's corrections:** the target carries its vessel's id and is dropped at the top of a tick whenever that vessel is not the one flown (or a node target's node is gone), besides the explicit clears. A node target stops in `railsTick`'s existing burn-stop branch, so it stops where warp stops for the burn by construction; a change-of-sphere target stops on the change itself, never on a separately computed time. Extra refusals: a change of sphere when the air or the ground comes first, an apoapsis at or beyond the edge of the sphere, a point not ahead, standing on the ground. Save format 7 was checked with doctored level lists (physics `[1, 2, 3, 4, 8, 16]`): the version 6 fixture loads at every old level with the same factor, and the B0 transfer record comes out the same. Keys: J (next apoapsis), K (next periapsis), L (next change of sphere); buttons Ap, Pe and SOI in the clock panel; "Warp to node" on the node panel; a click on the orbit offers "Place node here" (with Orbital navigation) and "Warp to here". **Found:** across a change of sphere of influence, a reloaded world and an unbroken one end up a few last digits apart, with or without a target, because rails warp re-searches the next event from the load time; it was not fixed (a fix would change the B0 records); see `docs/handoff.md`.
 
 ### B4. Measure what a warp tick costs
 

@@ -78,6 +78,21 @@ export interface VesselState {
   readonly fundedShare: number;
 }
 
+/** What a "warp to" is aimed at. */
+export type WarpTargetKind = 'node' | 'point' | 'apoapsis' | 'periapsis' | 'soi';
+
+/**
+ * A "warp to": warp stops there, for the vessel it was set for. Time targets
+ * (a point, apoapsis, periapsis) stop at `timeS`. A node target stops where
+ * warp stops for the burn anyway; a change-of-sphere target stops just after
+ * the change itself. For those two, `timeS` is shown, not used to stop.
+ */
+export interface WarpTarget {
+  readonly vesselId: string;
+  readonly kind: WarpTargetKind;
+  readonly timeS: number;
+}
+
 /** The whole simulated world. Plain, serializable data and nothing else. */
 export interface WorldState {
   /** Seconds since the start of the game. */
@@ -87,8 +102,10 @@ export interface WorldState {
   readonly activeVesselId: string | null;
   /** Used to give each new vessel a unique id. */
   readonly nextVesselNumber: number;
-  /** Position in the list of warp levels (physics levels, then rails levels). 0 is normal speed. */
+  /** Position in the list of warp levels (physics levels, then rails levels). 0 is normal speed. Saved as kind and factor. */
   readonly warpIndex: number;
+  /** Where a "warp to" stops, for the flown vessel only; null for none (Milestone 4 step B3). */
+  readonly warpTarget: WarpTarget | null;
   /** Bodies a vessel has landed on, other than the one launched from. Each is announced once. */
   readonly landedOn: readonly string[];
   /** A career's funds, science and research; null in a Sandbox game. */
@@ -101,6 +118,7 @@ export const emptyWorld = (): WorldState => ({
   activeVesselId: null,
   nextVesselNumber: 1,
   warpIndex: 0,
+  warpTarget: null,
   landedOn: [],
   career: null,
 });

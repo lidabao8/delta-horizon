@@ -128,3 +128,19 @@ describe('the interface scale in use', () => {
     expect(effectiveUiScale(2, 300, 200)).toBe(0.75);
   });
 });
+
+describe('settings saved before the warp-to keys existed (Milestone 4 step B3)', () => {
+  it('give the new actions their default keys, keeping the rest as stored', () => {
+    const { warpToApoapsis: _a, warpToPeriapsis: _p, warpToSoi: _s, ...older } = DEFAULT_BINDINGS;
+    const stored = { ...DEFAULT_SETTINGS, bindings: { ...older, stage: [{ code: 'KeyB' }] } };
+    const read = parseSettings(JSON.parse(JSON.stringify(stored)));
+    expect(read.bindings.warpToApoapsis).toEqual(DEFAULT_BINDINGS.warpToApoapsis);
+    expect(read.bindings.warpToPeriapsis).toEqual(DEFAULT_BINDINGS.warpToPeriapsis);
+    expect(read.bindings.warpToSoi).toEqual(DEFAULT_BINDINGS.warpToSoi);
+    expect(read.bindings.stage).toEqual([{ code: 'KeyB' }]);
+  });
+
+  it('the new keys clash with nothing', () => {
+    expect(bindingConflicts(DEFAULT_BINDINGS)).toEqual([]);
+  });
+});

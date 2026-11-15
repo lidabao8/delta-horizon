@@ -37,6 +37,7 @@ import { GuideCard } from '../ui/guide';
 import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
 import { flightReport } from '../ui/flightReport';
 import { NodePanel } from '../ui/nodePanel';
+import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
 import { nodePanelFigures, nodeStepMS, nudgeNode, periodAtNode, shiftNode, type EditedNode } from './nodeEditing';
 import type { WarpRefusalReason } from '../ui/hud/warpIndicator';
 import { noTouchdown, touchedDown, waitAfterTouchdown } from './touchdownPause';
@@ -431,6 +432,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   const setMapOpen = (open: boolean): void => {
     mapOpen = open;
+    if (!open) orbitMenu.hide();
     const flying = mode === 'flight' || mode === 'tracking';
     view.container.visible = mode === 'flight' && !open;
     mapView.container.visible = flying && open;
@@ -911,10 +913,41 @@ export async function startGame(root: HTMLElement): Promise<void> {
     },
     { passive: false },
   );
-  const mapControls = new MapControls(pixi.canvas, mapView, scene, () => ({
-    open: mapOpen && (mode === 'flight' || mode === 'tracking'),
-    canEditNode: mode === 'flight' && allowed(scene.state.career, sim.catalog).maneuverNodes,
-  }));
+  const orbitMenu = new OrbitMenu();
+  /** A click on the orbit: place (or move) the node there, or warp there. Warp-to needs no research; nodes do. */
+  const onOrbitClick = (nu: number, screenX: number, screenY: number): void => {
+    if (mode !== 'flight') return;
+    const canEditNode = allowed(scene.state.career, sim.catalog).maneuverNodes;
+    const choices: OrbitMenuChoice[] = [];
+    if (canEditNode) {
+      choices.push({
+        label: scene.editedNode ? 'Move node here' : 'Place node here',
+        onChoose: () => {
+          scene.placeNodeAt(nu);
+          mapControls.nodeSelected = true;
+        },
+      });
+    }
+    choices.push({
+      label: 'Warp to here',
+      onChoose: () => {
+        const atS = scene.timeAtTrueAnomaly(nu);
+        if (atS === null) messages.show('The vessel will not reach that point.');
+        else scene.queue({ type: 'setWarpTarget', kind: 'point', timeS: atS });
+      },
+    });
+    orbitMenu.show(screenX, screenY, choices);
+  };
+  const mapControls = new MapControls(
+    pixi.canvas,
+    mapView,
+    scene,
+    () => ({
+      open: mapOpen && (mode === 'flight' || mode === 'tracking'),
+      canEditNode: mode === 'flight' && allowed(scene.state.career, sim.catalog).maneuverNodes,
+    }),
+    onOrbitClick,
+  );
   /** Applies an edit to the node being edited, if there is one. */
   const editNode = (change: (node: EditedNode) => EditedNode | null): void => {
     const node = scene.editedNode;
@@ -937,8 +970,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
     close: () => {
       mapControls.nodeSelected = false;
     },
+    warpToNode: () => scene.queue({ type: 'setWarpTarget', kind: 'node' }),
   });
-  ui.append(nodePanel.element);
+  ui.append(nodePanel.element, orbitMenu.element);
   /** The node panel's figures for this frame, or null when it should not show. */
   const updateNodePanel = (): void => {
     const vessel = activeVessel(scene.state);
@@ -1080,7 +1114,15 @@ export async function startGame(root: HTMLElement): Promise<void> {
           const refusal = warpRefusal && performance.now() - warpRefusal.atMs < WARP_REFUSAL_SHOWN_MS ? warpRefusal.reason : null;
           const hudState = {
             ...base,
-            warp: { ...base.warp, refusal },
+            warp: {
+              ...base.warp,
+              refusal,
+              warpToKeys: {
+                apoapsis: describeAction(settings.bindings, 'warpToApoapsis'),
+                periapsis: describeAction(settings.bindings, 'warpToPeriapsis'),
+                soi: describeAction(settings.bindings, 'warpToSoi'),
+              },
+            },
             legsKey: describeAction(settings.bindings, 'toggleLegs'),
             sasKey: describeAction(settings.bindings, 'cycleSas'),
           };

@@ -19,11 +19,23 @@ export interface ControlState {
   readonly sasModes?: readonly SasMode[];
 }
 
-/** The timewarp keys. These work whether or not a vessel is being flown. */
+/** The "warp to" keys and the target each one asks for. */
+const WARP_TO: Partial<Record<Action, 'apoapsis' | 'periapsis' | 'soi'>> = {
+  warpToApoapsis: 'apoapsis',
+  warpToPeriapsis: 'periapsis',
+  warpToSoi: 'soi',
+};
+
+/** The timewarp keys. These work whether or not a vessel is being flown (a "warp to" needs one; the sim ignores it otherwise). */
 export function warpCommands(pressed: readonly Action[], warpIndex: number): Command[] {
   const commands: Command[] = [];
   let index = warpIndex;
   for (const action of pressed) {
+    const target = WARP_TO[action];
+    if (target) {
+      commands.push({ type: 'setWarpTarget', kind: target });
+      continue;
+    }
     if (action !== 'warpUp' && action !== 'warpDown' && action !== 'warpStop') continue;
     // The sim clamps the level to the list and refuses rails warp when it is not allowed.
     index = action === 'warpStop' ? 0 : Math.max(0, index + (action === 'warpUp' ? 1 : -1));

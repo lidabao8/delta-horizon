@@ -147,7 +147,7 @@ describe('deploying and stowing', () => {
   it('a save taken while the legs swing loads and flies on bit-for-bit', () => {
     let world = stepWorld(overLumen(lander(), STOWED, { gapM: 5000, descentMS: 0 }), [{ type: 'toggleLegs' }], sim).world;
     world = stepWorld(world, [], sim).world;
-    const loaded = deserializeSave(JSON.parse(JSON.stringify(serializeSave({ world, revertToLaunch: null, revertToBuilder: null }))), catalog, 'test').world;
+    const loaded = deserializeSave(JSON.parse(JSON.stringify(serializeSave({ world, revertToLaunch: null, revertToBuilder: null }, catalog))), catalog, 'test').world;
     expect(loaded).toEqual(world);
     let copy = loaded;
     for (let step = 0; step < 240; step += 1) {

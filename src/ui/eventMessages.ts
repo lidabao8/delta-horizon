@@ -1,3 +1,5 @@
+import type { WarpRefusedReason, WarpStoppedReason } from '../sim/world/events';
+import type { WarpTargetKind } from '../sim/world/state';
 import type { SimEvent } from '../sim/world/events';
 import { MILESTONE_LABELS } from '../sim/career/tech';
 import { formatFunds, formatScience, formatSpeed } from './format';
@@ -148,22 +150,54 @@ export function eventMessage(
     case 'firstLanding':
       return { text: `First landing on ${bodyName(event.bodyId)}!`, tone: 'good' };
     case 'warpRefused':
-      return {
-        text:
-          event.reason === 'thrusting'
-            ? 'Faster timewarp is not possible while the engine is running'
-            : 'Faster timewarp is not possible inside an atmosphere',
-        tone: 'info',
-      };
+      return { text: warpRefusedText(event.reason), tone: 'info' };
     case 'warpStopped':
-      return {
-        text:
-          event.reason === 'atmosphere'
-            ? 'Timewarp stopped: entering the atmosphere'
-            : event.reason === 'impact'
-              ? 'Timewarp stopped: the ground is close'
-              : 'Timewarp stopped: time to burn',
-        tone: 'info',
-      };
+      return { text: warpStoppedText(event.reason, event.target), tone: 'info' };
+  }
+}
+
+/** Why warp, or a "warp to", was refused. Every reason has its own words. */
+export function warpRefusedText(reason: WarpRefusedReason): string {
+  switch (reason) {
+    case 'thrusting':
+      return 'Faster timewarp is not possible while the engine is running';
+    case 'atmosphere':
+      return 'Faster timewarp is not possible inside an atmosphere';
+    case 'noNode':
+      return 'There is no maneuver node to warp to';
+    case 'noApoapsis':
+      return 'No apoapsis ahead: this path leaves the sphere of influence first';
+    case 'noPeriapsis':
+      return 'No periapsis ahead on this path';
+    case 'noSoiChange':
+      return 'No change of sphere of influence ahead: this path meets nothing, or reaches the air or the ground first';
+    case 'notAhead':
+      return 'The vessel will not reach that point';
+    case 'landed':
+      return 'Not while standing on the ground';
+  }
+}
+
+const TARGET_NAMES: Readonly<Record<WarpTargetKind, string>> = {
+  node: 'the burn',
+  point: 'the chosen point',
+  apoapsis: 'apoapsis',
+  periapsis: 'periapsis',
+  soi: 'the new sphere of influence',
+};
+
+/** Why warp stopped by itself. Every reason has its own words. */
+export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKind): string {
+  switch (reason) {
+    case 'atmosphere':
+      return 'Timewarp stopped: entering the atmosphere';
+    case 'impact':
+      return 'Timewarp stopped: the ground is close';
+    case 'maneuver':
+      return 'Timewarp stopped: time to burn';
+    case 'target':
+      return target === 'node' ? 'Timewarp stopped: time to burn' : `Timewarp stopped: at ${TARGET_NAMES[target ?? 'point']}`;
+    case 'soiChanged':
+      return `Timewarp stopped: a new sphere of influence before ${TARGET_NAMES[target ?? 'point']}`;
   }
 }

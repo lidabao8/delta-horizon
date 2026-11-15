@@ -15,6 +15,11 @@ Updated 2026-11-14, after the session that built Milestone 3b. Read `CLAUDE.md` 
 - **The Next stage line** ("Drop stage, light engine") spilled out of its panel before this milestone; it now wraps.
 - **The developer menu** (dev build only) covers the left HUD column at 200% interface size. Players never see it.
 
+### Found while building 4b
+
+- **A save reloaded across a change of sphere of influence is not bit for bit the same** as a flight that carried on unbroken: they end a few last digits apart. Rails warp remembers each vessel's next event from the moment it last searched; a loaded world searches again from the load time, and the two times differ in the last bits. It is so today without any "warp to" (the B0 save record passes because its "after" record was itself recorded from the loaded save). Same-sphere stops reload exactly (tested). Not fixed in B3: the fix would change the B0 warp records, which may not be re-recorded.
+- **A "warp to" started in the air or with the engine running** runs at physics speed (rails warp is refused there) and stays at physics speed after leaving the air: it does not step up to rails warp by itself. The player can press `.` to go faster.
+
 ### The advisor's review of 4a, and what it changed
 
 - **The flight report followed the wrong vessel** after a switch (`[` / `]`) or after flying another vessel from the tracking station: the log was only renewed on a load. It now starts afresh whenever another vessel is taken over (`logForWorld`), and keeps the last flight's log while nothing is flown (after a loss, or on leaving).

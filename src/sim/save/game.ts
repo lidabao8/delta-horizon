@@ -6,8 +6,8 @@ import { BLUEPRINT_FORMAT_VERSION, BlueprintSchema } from '../data/blueprintSche
 import { stackIssues, stagingIssues } from '../vessel/blueprint';
 import { activeEngine, autoStage } from '../vessel/staging';
 import { assemble } from '../vessel/assemble';
+import type { Tuning } from '../data/tuningSchema';
 import type { WorldState } from '../world/state';
-import { warpLevels } from '../world/warp';
 import { WorldSchema } from './worldSchema';
 
 /**
@@ -16,7 +16,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 6;
+export const SAVE_FORMAT_VERSION = 7;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -28,10 +28,69 @@ export interface SaveContents {
   readonly revertToBuilder: WorldState | null;
 }
 
-export interface SaveFile extends SaveContents {
+/** A world as it is saved: the warp level by kind and factor in place of its index. */
+export type SavedWorld = Omit<WorldState, 'warpIndex'> & { readonly warp: SavedWarp };
+
+/** A save as written: the worlds keep the warp level as kind and factor. */
+export interface SaveFile {
   readonly kind: typeof SAVE_KIND;
   readonly formatVersion: number;
+  readonly world: SavedWorld;
+  readonly revertToLaunch: SavedWorld | null;
+  readonly revertToBuilder: SavedWorld | null;
 }
+
+/** A warp level by what it is, which stays the same when levels are added to the list. */
+export interface SavedWarp {
+  readonly kind: 'physics' | 'rails';
+  readonly factor: number;
+}
+
+/** The warp levels of save format 6 and before, by index: the physics levels, then the rails levels. */
+const VERSION_6_WARP_LEVELS: readonly SavedWarp[] = [
+  { kind: 'physics', factor: 1 },
+  { kind: 'physics', factor: 2 },
+  { kind: 'physics', factor: 3 },
+  { kind: 'physics', factor: 4 },
+  { kind: 'rails', factor: 10 },
+  { kind: 'rails', factor: 100 },
+  { kind: 'rails', factor: 1000 },
+  { kind: 'rails', factor: 10000 },
+  { kind: 'rails', factor: 100000 },
+];
+
+/** The warp level a world is at, by kind and factor. */
+export function savedWarp(warpIndex: number, tuning: Tuning): SavedWarp {
+  const physics = tuning.physicsWarpLevels.length;
+  return warpIndex < physics
+    ? { kind: 'physics', factor: tuning.physicsWarpLevels[warpIndex]! }
+    : { kind: 'rails', factor: tuning.railsWarpLevels[warpIndex - physics]! };
+}
+
+/** The index of a saved warp level in the current list, or null if the list has no such level. */
+export function warpIndexFor(warp: SavedWarp, tuning: Tuning): number | null {
+  const index = (warp.kind === 'physics' ? tuning.physicsWarpLevels : tuning.railsWarpLevels).indexOf(warp.factor);
+  if (index < 0) return null;
+  return warp.kind === 'physics' ? index : tuning.physicsWarpLevels.length + index;
+}
+
+const toSaved = (world: WorldState, tuning: Tuning): SavedWorld => {
+  const { warpIndex, ...rest } = world;
+  return { ...rest, warp: savedWarp(warpIndex, tuning) };
+};
+
+/** Back to a world in memory; a level the list does not have is reported by `worldIssues` and loads as 1×. */
+const fromSaved = (world: SavedWorld, tuning: Tuning): WorldState => ({
+  // The fields in `WorldState`'s own order, so a loaded world serializes exactly as the one saved.
+  timeS: world.timeS,
+  vessels: world.vessels,
+  activeVesselId: world.activeVesselId,
+  nextVesselNumber: world.nextVesselNumber,
+  warpIndex: warpIndexFor(world.warp, tuning) ?? 0,
+  warpTarget: world.warpTarget,
+  landedOn: world.landedOn,
+  career: world.career,
+});
 
 const EnvelopeSchema = z.looseObject({
   kind: z.literal(SAVE_KIND, { error: 'this is not a Delta Horizon save' }),
@@ -125,18 +184,26 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
         ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo6(vessel, catalog) : vessel))
         : world['vessels'],
     })),
+  // Version 7 (Milestone 4) saves the warp level as kind and factor, read through version 6's list of levels, and adds the "warp to" target.
+  6: (file) =>
+    eachWorld(file, (world) => {
+      const { warpIndex, ...rest } = world;
+      const level = typeof warpIndex === 'number' ? VERSION_6_WARP_LEVELS[warpIndex] : undefined;
+      // An index outside the old list is passed on as it was, so the validation afterwards reports it.
+      return { ...rest, warp: level ?? warpIndex, warpTarget: null };
+    }),
 };
 
-export const serializeSave = (contents: SaveContents): SaveFile => ({
+export const serializeSave = (contents: SaveContents, catalog: Catalog): SaveFile => ({
   kind: SAVE_KIND,
   formatVersion: SAVE_FORMAT_VERSION,
-  world: contents.world,
-  revertToLaunch: contents.revertToLaunch,
-  revertToBuilder: contents.revertToBuilder,
+  world: toSaved(contents.world, catalog.tuning),
+  revertToLaunch: contents.revertToLaunch && toSaved(contents.revertToLaunch, catalog.tuning),
+  revertToBuilder: contents.revertToBuilder && toSaved(contents.revertToBuilder, catalog.tuning),
 });
 
 /** Checks a world against the catalog: every body and part it names must exist. */
-function worldIssues(world: WorldState, label: string, catalog: Catalog): string[] {
+function worldIssues(world: SavedWorld, label: string, catalog: Catalog): string[] {
   const issues: string[] = [];
   world.vessels.forEach((vessel, index) => {
     const where = `${label}.vessels[${index}] (${vessel.name})`;
@@ -160,8 +227,8 @@ function worldIssues(world: WorldState, label: string, catalog: Catalog): string
       issues.push(`${label}.career.launchpadLevel: there is no launchpad level ${career.launchpadLevel}`);
     }
   }
-  if (world.warpIndex >= warpLevels(catalog.tuning).length) {
-    issues.push(`${label}.warpIndex: there is no warp level ${world.warpIndex}`);
+  if (warpIndexFor(world.warp, catalog.tuning) === null) {
+    issues.push(`${label}.warp: there is no ${world.warp.kind} warp level of ${world.warp.factor}×`);
   }
   return issues;
 }
@@ -186,16 +253,15 @@ export function deserializeSave(raw: unknown, catalog: Catalog, source: string):
   }
 
   const parsed = parseData(ContentsSchema, file, source);
-  const contents: SaveContents = {
-    world: parsed.world,
-    revertToLaunch: parsed.revertToLaunch,
-    revertToBuilder: parsed.revertToBuilder,
-  };
   const issues = [
-    ...worldIssues(contents.world, 'world', catalog),
-    ...(contents.revertToLaunch ? worldIssues(contents.revertToLaunch, 'revertToLaunch', catalog) : []),
-    ...(contents.revertToBuilder ? worldIssues(contents.revertToBuilder, 'revertToBuilder', catalog) : []),
+    ...worldIssues(parsed.world, 'world', catalog),
+    ...(parsed.revertToLaunch ? worldIssues(parsed.revertToLaunch, 'revertToLaunch', catalog) : []),
+    ...(parsed.revertToBuilder ? worldIssues(parsed.revertToBuilder, 'revertToBuilder', catalog) : []),
   ];
   if (issues.length > 0) throw new DataError(source, issues);
-  return contents;
+  return {
+    world: fromSaved(parsed.world, catalog.tuning),
+    revertToLaunch: parsed.revertToLaunch && fromSaved(parsed.revertToLaunch, catalog.tuning),
+    revertToBuilder: parsed.revertToBuilder && fromSaved(parsed.revertToBuilder, catalog.tuning),
+  };
 }

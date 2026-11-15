@@ -60,7 +60,7 @@ export function leaveFlight(world: WorldState, sim: SimContext): FleetResult {
     }
     vessels.push(unattended(vessel, world.timeS));
   }
-  return { world: { ...world, vessels, activeVesselId: null, warpIndex: 0 }, events };
+  return { world: { ...world, vessels, activeVesselId: null, warpIndex: 0, warpTarget: null }, events };
 }
 
 /**

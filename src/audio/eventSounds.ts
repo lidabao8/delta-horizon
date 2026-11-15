@@ -53,7 +53,7 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
     case 'engineBurnout':
       return active ? cue('warning', 0.6) : null;
     case 'warpStopped':
-      return event.reason === 'maneuver' ? cue('chime') : cue('warning');
+      return warpStoppedCue(event.reason);
     case 'warpRefused':
       return cue('denied');
     case 'lostUnattended':
@@ -99,4 +99,17 @@ export function cuesForEvents(
   // A stage separating lights the next engine in the same step; the bang says enough.
   if (strongest.has('stage')) strongest.delete('ignition');
   return [...strongest].map(([id, intensity]) => ({ id, intensity }));
+}
+
+/** A warning for what needs attention now (air, ground); a chime for an arrival. Every reason has its sound. */
+export function warpStoppedCue(reason: Extract<SimEvent, { type: 'warpStopped' }>['reason']): SoundCue {
+  switch (reason) {
+    case 'atmosphere':
+    case 'impact':
+      return cue('warning');
+    case 'maneuver':
+    case 'target':
+    case 'soiChanged':
+      return cue('chime');
+  }
 }

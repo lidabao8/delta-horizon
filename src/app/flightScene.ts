@@ -467,17 +467,23 @@ export class FlightScene {
 
   /** Places the node at a point on the orbit being flown, given by its true anomaly, keeping any Δv already set. */
   placeNodeAt(nu: number): void {
+    const atS = this.timeAtTrueAnomaly(nu);
+    if (atS === null) return;
+    const current = this.editedNode;
+    this.setNode({ timeS: atS, progradeMS: current?.progradeMS ?? 0, radialMS: current?.radialMS ?? 0 });
+  }
+
+  /** When the flown vessel next reaches a point of its orbit, given by its true anomaly; null if it will not. */
+  timeAtTrueAnomaly(nu: number): number | null {
     const vessel = activeVessel(this.world);
-    if (!vessel || vessel.motion.kind === 'landed') return;
+    if (!vessel || vessel.motion.kind === 'landed') return null;
     const body = getBody(this.sim.bodies, vessel.bodyId);
     const { r, v } = vesselKinematics(vessel, this.world.timeS, this.sim);
     const el = elementsFromState({ r, v }, body.mu);
     const time = (at: number): number => timeSincePeriapsis(el.semiLatusRectumM, el.eccentricity, body.mu, wrapPi(at));
     let waitS = time(nu) - time(el.trueAnomalyRad);
     if (waitS <= 0 && Number.isFinite(el.periodS)) waitS += el.periodS;
-    if (!(waitS > 0)) return;
-    const current = this.editedNode;
-    this.setNode({ timeS: this.world.timeS + waitS, progradeMS: current?.progradeMS ?? 0, radialMS: current?.radialMS ?? 0 });
+    return waitS > 0 ? this.world.timeS + waitS : null;
   }
 
   /** Changes the node's Δv by the given amounts. */
@@ -542,6 +548,7 @@ export class FlightScene {
         levels: warpLevels(this.sim.catalog.tuning),
         physicsCount: this.sim.catalog.tuning.physicsWarpLevels.length,
         index: this.world.warpIndex,
+        target: this.world.warpTarget ? { kind: this.world.warpTarget.kind, inS: this.world.warpTarget.timeS - this.world.timeS } : null,
       },
     };
   }

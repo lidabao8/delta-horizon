@@ -91,3 +91,14 @@ describe('flightCommands', () => {
     expect(flightCommands(held('toggleMap'), ['pause', 'quicksave'], idle, DT)).toEqual([]);
   });
 });
+
+describe('the warp-to keys', () => {
+  it('ask the sim for the next apoapsis, periapsis or change of sphere', () => {
+    const vessel = { throttle: 0, steer: 0, sasMode: 'hold' as const, velocityReference: 'orbit' as const, warpIndex: 0 };
+    expect(flightCommands(new Set(), ['warpToApoapsis', 'warpToPeriapsis', 'warpToSoi'], vessel, 1 / 60)).toEqual([
+      { type: 'setWarpTarget', kind: 'apoapsis' },
+      { type: 'setWarpTarget', kind: 'periapsis' },
+      { type: 'setWarpTarget', kind: 'soi' },
+    ]);
+  });
+});

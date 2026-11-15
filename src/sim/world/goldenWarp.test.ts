@@ -59,7 +59,7 @@ describe('a version 6 save taken mid-rails-warp', () => {
         const start = findScenario('transfer').build(sim, starterRocket());
         const script: Script = (tick) => (tick === 0 ? [{ type: 'setWarp', index: rails(10_000) }] : []);
         const { final } = record(start, sim, script, 5, 5, 'warp');
-        return serializeSave({ world: final, revertToLaunch: null, revertToBuilder: null });
+        return serializeSave({ world: final, revertToLaunch: null, revertToBuilder: null }, sim.catalog);
       },
       { writeOnce: true },
     );

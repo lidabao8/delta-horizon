@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { WarpRefusedReason, WarpStoppedReason } from '../sim/world/events';
+import { warpStoppedCue } from '../audio/eventSounds';
+import { warpRefusedText, warpStoppedText } from './eventMessages';
 import type { SimEvent } from '../sim/world/events';
 import { describeLoss, eventMessage } from './eventMessages';
 
@@ -102,5 +105,37 @@ describe('messages for boosters (Milestone 3b)', () => {
 
   it('stays quiet about the boosters of vessels not being flown', () => {
     expect(eventMessage(separation(['rd-l', 'rd-r']), false, bodyName, () => true, onBooster)).toBeNull();
+  });
+});
+
+describe('warp messages and sounds, one per reason (Milestone 4 step B3)', () => {
+  // Records keyed by every reason: a reason added to the sim without wording here fails to compile.
+  const REFUSED: Record<WarpRefusedReason, true> = {
+    thrusting: true, atmosphere: true, noNode: true, noApoapsis: true, noPeriapsis: true, noSoiChange: true, notAhead: true, landed: true,
+  };
+  const STOPPED: Record<WarpStoppedReason, true> = { atmosphere: true, impact: true, maneuver: true, target: true, soiChanged: true };
+
+  it('gives every refusal its own words, keeping the old ones', () => {
+    const texts = (Object.keys(REFUSED) as WarpRefusedReason[]).map((reason) => warpRefusedText(reason));
+    expect(new Set(texts).size).toBe(texts.length);
+    expect(warpRefusedText('thrusting')).toBe('Faster timewarp is not possible while the engine is running');
+    expect(warpRefusedText('atmosphere')).toBe('Faster timewarp is not possible inside an atmosphere');
+  });
+
+  it('says what stopped warp, and where a "warp to" arrived', () => {
+    expect(warpStoppedText('atmosphere')).toBe('Timewarp stopped: entering the atmosphere');
+    expect(warpStoppedText('impact')).toBe('Timewarp stopped: the ground is close');
+    expect(warpStoppedText('maneuver')).toBe('Timewarp stopped: time to burn');
+    expect(warpStoppedText('target', 'apoapsis')).toBe('Timewarp stopped: at apoapsis');
+    expect(warpStoppedText('target', 'soi')).toBe('Timewarp stopped: at the new sphere of influence');
+    expect(warpStoppedText('target', 'node')).toBe('Timewarp stopped: time to burn');
+    expect(warpStoppedText('soiChanged', 'periapsis')).toBe('Timewarp stopped: a new sphere of influence before periapsis');
+  });
+
+  it('warns for the air and the ground, chimes for an arrival', () => {
+    for (const reason of Object.keys(STOPPED) as WarpStoppedReason[]) {
+      const sound = warpStoppedCue(reason).id;
+      expect(sound).toBe(reason === 'atmosphere' || reason === 'impact' ? 'warning' : 'chime');
+    }
   });
 });
