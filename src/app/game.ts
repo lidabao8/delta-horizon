@@ -35,7 +35,7 @@ import type { DevMenu } from '../ui/devMenu';
 import { el } from '../ui/dom';
 import { GuideCard } from '../ui/guide';
 import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
-import { flightStatsTable } from '../ui/flightSummary';
+import { flightReport } from '../ui/flightReport';
 import { formatDistance, formatFunds, formatGameDate, formatMass, formatScience, formatSpeed } from '../ui/format';
 import { FlightHud } from '../ui/hud/flightHud';
 import { showLibrary } from '../ui/libraryDialog';
@@ -69,6 +69,8 @@ import { DesignLibrary } from './storage/designLibrary';
 
 /** A landing only gets a summary if the flight lasted at least this long. */
 const MIN_FLIGHT_FOR_SUMMARY_S = 10;
+/** Messages left off the flight report's time axis. */
+const NOT_IN_REPORT: ReadonlySet<SimEvent['type']> = new Set(['warpRefused', 'warpStopped', 'legsRefused', 'vesselSwitched']);
 
 /** Where the player is: the main menu, the hub, the builder, flying a vessel, or the tracking station. */
 type Mode = 'menu' | 'spaceCentre' | 'builder' | 'flight' | 'tracking';
@@ -276,6 +278,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
               { label: 'Load game', onClick: () => showLoadDialog(main) },
             ]
           : []),
+        { label: 'Flight report', onClick: () => overlay.show('Flight report', [reportElement()], [{ label: 'Back', onClick: main, primary: true }]) },
         { label: 'Settings', onClick: () => openSettings(main) },
         { label: 'Controls', onClick: controls },
         { label: 'Main menu', onClick: quitToMenu },
@@ -287,12 +290,29 @@ export async function startGame(root: HTMLElement): Promise<void> {
     main();
   };
 
+  /** The flight report for the flight being flown (or just ended), from the scene's log. */
+  const reportElement = (): HTMLElement => {
+    const log = scene.flightLog;
+    return flightReport(
+      {
+        samples: log.samples,
+        marks: log.marks,
+        record: log.record(),
+        launchedAtS: log.launchedAtS,
+        partial: log.partial,
+        startedAtS: log.startedAtS,
+        flightTimeS: scene.flightStats().flightTimeS,
+      },
+      bodyName,
+    );
+  };
+
   /** The flight summary: how the flight ended, its figures, and what to do next. */
   const showFlightEnded = (event: DestroyedEvent): void => {
     pauseMenuOpen = false;
     overlay.show(
       'Flight ended',
-      [describeLoss(event, bodyName(event.bodyId)), flightStatsTable(scene.flightStats())],
+      [describeLoss(event, bodyName(event.bodyId)), reportElement()],
       [
         { label: 'Revert to launch', onClick: revertToLaunch, primary: true },
         ...revertButtons().slice(1),
@@ -309,7 +329,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
         first
           ? `You have landed on ${bodyName(event.bodyId)}. Touchdown at ${formatSpeed(event.descentSpeedMS)}.`
           : `Touchdown at ${formatSpeed(event.descentSpeedMS)}.`,
-        flightStatsTable(scene.flightStats()),
+        reportElement(),
       ],
       [
         { label: 'Continue', onClick: closeOverlay, primary: true },
@@ -336,6 +356,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
       const concernsActive = event.vesselId === activeVesselId;
       const message = eventMessage(event, concernsActive, bodyName, (id, parentId) => getBody(sim.bodies, id).parentId === parentId, partOnBooster);
       if (message) messages.show(message.text, message.tone);
+      // The report marks what the player was told about the flown vessel, except the warp's comings and goings.
+      if (message && concernsActive && !NOT_IN_REPORT.has(event.type)) scene.flightLog.mark(event.timeS, message.text);
       if (event.type === 'firstLanding') pendingFirstLanding = event.bodyId;
       if (!concernsActive || mode !== 'flight') continue;
       if (event.type === 'destroyed') showFlightEnded(event);
@@ -455,6 +477,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const after = scene.state;
     leaveTo('spaceCentre');
     announcePayout(before, after);
+    overlay.show('Flight report', [reportElement()], [{ label: 'Continue', onClick: closeOverlay, primary: true }]);
   };
   const revertToLaunch = (): void => {
     scene.revertToLaunch();

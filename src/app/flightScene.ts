@@ -35,6 +35,7 @@ import { flightCommands, warpCommands } from './flightControls';
 import { allowed, sasModeUnlocks } from '../sim/career/tech';
 import type { AtmosphereBarInput } from '../ui/hud/atmosphereBar';
 import { planningReadouts } from '../sim/world/flightPlanning';
+import { logFor, logTick, type FlightLog } from './flightLog';
 import type { BodyAppearance } from '../sim/data/bodySchema';
 
 /** A step's events, with the vessel that was being flown when they happened. */
@@ -80,6 +81,8 @@ export class FlightScene {
   private patchesFor: object | null = null;
   /** Flight time when the vessel was last seen, kept for the summary after it is destroyed. */
   private lastFlightTimeS: number | null = null;
+  /** Samples and marks for the flight report, from the last launch or load. */
+  private log: FlightLog;
 
   constructor(
     private readonly sim: SimContext,
@@ -91,6 +94,12 @@ export class FlightScene {
     this.previous = world;
     this.revertPoint = world;
     this.bodyId = activeVessel(world)?.bodyId ?? sim.bodies.rootId;
+    this.log = logFor(world);
+  }
+
+  /** The flight report's log: from the last launch, revert or load. */
+  get flightLog(): FlightLog {
+    return this.log;
   }
 
   get state(): WorldState {
@@ -110,6 +119,7 @@ export class FlightScene {
     this.highestAltitudeM = 0;
     this.topSpeedMS = 0;
     this.lastFlightTimeS = null;
+    this.log = logFor(world);
     this.plannedNode = null;
     this.prediction = null;
     this.patchesKey = '';
@@ -155,6 +165,7 @@ export class FlightScene {
     const result = applyCommand(before, command, this.sim);
     this.world = result.world;
     this.previous = result.world;
+    this.log.events(result.events, before.activeVesselId);
     if (result.events.length > 0) this.onEvents(result.events, before.activeVesselId);
   }
 
@@ -209,6 +220,8 @@ export class FlightScene {
       this.topSpeedMS = Math.max(this.topSpeedMS, readouts.surfaceSpeedMS);
       this.lastFlightTimeS = readouts.missionTimeS;
     }
+
+    logTick(this.log, before, this.world, result.events, this.sim);
 
     // Once the sim has the node the player set (or has finished or dropped it), stop overriding it.
     if (this.plannedNode && commands.length === 0) this.plannedNode = null;
