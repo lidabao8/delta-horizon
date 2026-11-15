@@ -123,12 +123,13 @@ Run `npm test` before declaring any physics change done.
 
 ## Current milestone
 
-**Milestone 4: Flight interface, map and time warp** (`docs/milestone-4.md`), approved by the user on 2026-11-14 with the answers recorded there. It is split in two: build **4a (the flight screen)** first, then **4b (map, nodes and time warp)**, step by step without asking again; ask only to depart from it or where a step says "stop and report". Consult the advisor where the plan says (B3, B5, and before declaring each half done). After 4b, write the plan for Milestone 7 (Rendezvous and docking) as a proposal and stop: Milestone 7 is built straight after Milestone 4, before Milestone 5 (user, 2026-11-14). Start from `docs/handoff.md` (state, hand checks) and `docs/design-status.md` (what of `DESIGN.md` is built). Built so far:
+**Next: Milestone 7: Rendezvous and docking** (`docs/milestone-7.md`), **proposed, not approved**: it waits for the user's answers to its questions. Do not build it until the user approves. Start from `docs/handoff.md` (state, hand checks) and `docs/design-status.md` (what of `DESIGN.md` is built). Built so far:
 
 - **Milestone 1: First flight to Lumen** (`docs/milestone-1.md`): builder, flight physics, orbits, map and maneuver nodes, several flights, space centre and tracking station, saving, the game shell, settings, audio, tutorial and hints. The user flew the mission by hand and found the frame rate fine (2026-11-14).
 - **Milestone 2: Career and tech tree** (`docs/milestone-2.md`): Sandbox or Career, funds, science, milestones, a tech tree, launchpad upgrades.
 - **Milestone 3: Rocket design depth** (`docs/milestone-3.md`), steps 0–7: side attachment, mirror symmetry, radial decouplers, crossfeed, several engines, stored staging, landing legs, the builder and engineer's panel for them.
 - **Milestone 3b: Finish rocket design depth** (`docs/milestone-3b.md`), Milestone 3's steps 8–10: the new parts in a career (eleven tech nodes), scripted boosted, asparagus and legs flights, legs and plumes drawn in flight, the HUD's legs line and warning, booster messages, the thrust marker for a chosen stage.
+- **Milestone 4: Flight interface, map and time warp** (`docs/milestone-4.md`), 4a and 4b: SAS menu, atmosphere bar, Δv and braking readouts, flight report, touchdown pause; warp indicator, node panel, warp to a point (save format 7), physics warp to 16×, the Lumen transfer helper.
 
 Each milestone file holds its plan, rules, values and status. Follow an approved milestone plan step by step without asking again; ask only to depart from it.
 
