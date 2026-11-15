@@ -4,7 +4,7 @@
 
 **Goal:** two vessels meet in orbit, join, share propellant and part again. The player picks a target, reads how far and how fast it is, plans the meeting with chained maneuver nodes and Milestone 4's map tools, closes the last meters on RCS, and docks, nose to nose or side by side. Vessels collide with each other, and a hit too fast breaks them. Every flight's next events are listed in one place, and propellant can be pumped by hand. Nothing that flies today flies differently, apart from the one warp change the user asked for (no 10× rails level).
 
-**The split, balanced so each half costs about the same** (user, 2026-11-14):
+**The split, balanced so each half costs about the same** (user, 2026-11-14). Both halves are built in one session, 7a then 7b (user, 2026-11-15); the split marks where 7a's checks and review happen.
 
 - **Milestone 7a: rendezvous and the parts** (steps A0–A10). The warp levels, save format 8, targets and readouts, chained maneuver nodes, the closest approach, the new SAS modes, RCS blocks, pumping, the upcoming-events list, and the docking port parts (stack and side) placed with the builder.
 - **Milestone 7b: collision and docking** (steps B0–B8). Blueprint format 3 and save format 9, assembling a docked vessel (end to end or side by side), vessel-to-vessel collision with breaking, capture, undocking, several capsules, refuelling and the career, and starting values in place of tuning by hand.
@@ -31,7 +31,7 @@
 - [ ] A7. Pumping propellant between tanks by hand
 - [ ] A8. Upcoming events for every flight, with warp to each (**orbit code: warp targets**)
 - [ ] A9. Docking port parts, stack and side, placed with the builder as it is (no docking yet)
-- [ ] A10. Hints, controls, documents, review; handoff and the prompt for 7b
+- [ ] A10. Hints, controls, documents and review of 7a
 
 ### Milestone 7b: collision and docking
 
@@ -227,9 +227,9 @@ Both port parts (stack and side, "What the answers change") in `data/parts.json`
 **Physics core:** no. **Save format:** no.
 **Done when:** in the browser, a port can be added to the top of a capsule and to the bottom of a stage.
 
-### A10. Hints, controls, documents, review; handoff and the prompt for 7b
+### A10. Hints, controls, documents and review of 7a
 
-Hints for targets, RCS and pumping; the controls reference; `docs/handoff.md` (hand checks), `docs/design-status.md` (§2 vehicle assembly: RCS; §3 control; §4 map), `CLAUDE.md`. The advisor reviews 7a. Then update `docs/handoff.md` and write `docs/next-session-prompt.md` for the session that builds 7b.
+Hints for targets, RCS and pumping; the controls reference; `docs/handoff.md` (hand checks), `docs/design-status.md` (§2 vehicle assembly: RCS; §3 control; §4 map), `CLAUDE.md`. The advisor reviews 7a. The same session then goes on to 7b.
 **Tests:** hint and controls tests for the new text. **Physics core:** no. **Save format:** no.
 **Done when:** the list "Before calling 7a done" is satisfied.
 
@@ -355,7 +355,7 @@ After this milestone about 33 checks wait; `docs/roadmap.md` part 8 says which s
 - Save format 8 has its migration, schema, the version 7 fixture and a test that it loads and continues bit for bit.
 - RCS's specific impulse is below every engine's (a data test), and RCS counts as burning for warp.
 - The advisor has reviewed A1, A2, A3, A6, A8 and 7a as a whole.
-- `docs/handoff.md` is updated and `docs/next-session-prompt.md` holds the prompt for the session that builds 7b.
+- `docs/handoff.md` is updated with 7a's state, so a later session could carry on from 7b if this one stops.
 - `docs/handoff.md` lists 7a's hand checks; `CLAUDE.md` and `docs/design-status.md` are updated.
 
 ## Before calling 7b done
