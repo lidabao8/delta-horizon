@@ -1,6 +1,12 @@
 # Handoff: where things stand
 
-Updated 2026-11-14, after the session that built Milestone 4 (4a and 4b). Read `CLAUDE.md` (rules and decisions), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). The milestone plans are `docs/milestone-1.md`, `docs/milestone-2.md`, `docs/milestone-3.md`, `docs/milestone-3b.md` and `docs/milestone-4.md` (all built); `docs/roadmap.md` holds the approved order for everything not yet built (its "Decisions taken" list says what else is decided); `docs/milestone-7.md` (Rendezvous and docking) is the next milestone, proposed and waiting for the user's approval. `docs/next-session-prompt.md` is the prompt the Milestone 4 session started from and is out of date (it names Milestone 5 as the plan to write). `git log --oneline` has one commit per step.
+Updated 2026-11-15, after the session that built Milestone 4 (4a and 4b) and planned Milestone 7. Read `CLAUDE.md` (rules and decisions), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). The milestone plans are `docs/milestone-1.md` to `docs/milestone-4.md` and `docs/milestone-3b.md` (all built). **Next: Milestone 7a** (`docs/milestone-7.md`, approved 2026-11-15 with the user's answers, which change several rules; its section "What the answers change" wins). `docs/next-session-prompt.md` is the prompt for the session that builds 7a; that session ends by updating this file and writing the prompt for 7b. `docs/roadmap.md` holds the approved order for everything after. `git log --oneline` has one commit per step.
+
+## The user's answers on Milestone 7 (2026-11-15)
+
+- Every part collides with other vessels; too fast breaks them. Several chained maneuver nodes now. Side docking included. RCS blocks turn and move. Warp: physics to 16×, rails from 100× (no 10× rails). Everything else as recommended (pumping at once; one Docking node; refuelling by pumping; arrow keys and Y).
+- **Hand checks 11 and 12 cannot be done** (user). Docking is therefore not tuned by hand; its values stay starting values until the user can play.
+- 7a and 7b are balanced to cost about the same: 7a has the warp change, chained nodes and the port parts besides the rendezvous tools; 7b has collision and docking.
 
 ## Milestone 4b: map, nodes and time warp (built 2026-11-14)
 

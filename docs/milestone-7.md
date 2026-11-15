@@ -1,15 +1,13 @@
 # Milestone 7: Rendezvous and docking
 
-> **PROPOSED — NOT APPROVED.** Written on 2026-11-14 after Milestone 4 was built, from `docs/roadmap.md` (the Milestone 7 entry in part 3, the "Decisions taken" list) and from reading the code, then corrected after the advisor's review. Nothing here is built. It waits for the user's answers to the questions at the end ("Questions for the user") and for approval.
+> **Approved by the user on 2026-11-14, with the answers listed under "Answers from the user" at the end, which change several rules below.** Where a rule or step below and those answers differ, the answers and the section "What the answers change" win. Build 7a, then 7b, step by step without asking again; ask only to depart from the plan or where a step says "stop and report".
 
-**Goal:** two vessels meet in orbit, join, share propellant and part again. The player picks a target, reads how far and how fast it is, plans the meeting with Milestone 4's map tools, closes the last meters on RCS, and docks. Every flight's next events are listed in one place, and propellant can be pumped by hand. Nothing that flies today flies differently: docking only adds.
+**Goal:** two vessels meet in orbit, join, share propellant and part again. The player picks a target, reads how far and how fast it is, plans the meeting with chained maneuver nodes and Milestone 4's map tools, closes the last meters on RCS, and docks, nose to nose or side by side. Vessels collide with each other, and a hit too fast breaks them. Every flight's next events are listed in one place, and propellant can be pumped by hand. Nothing that flies today flies differently, apart from the one warp change the user asked for (no 10× rails level).
 
-**Proposed split.** The work runs to 19 steps, past the twelve the user set as the limit for one milestone, so it is split as Milestone 4 was:
+**The split, balanced so each half costs about the same** (user, 2026-11-14):
 
-- **Milestone 7a: rendezvous** (steps A0–A8). Targets, target readouts, the closest approach between two vessels, the new SAS modes, RCS, pumping propellant, the list of upcoming events. One save format change (8, defined whole in its first step), one physics change (RCS).
-- **Milestone 7b: docking** (steps B0–B9). Docking ports, joining two vessels into one and splitting them again, several capsules in one vessel, refuelling across a dock, the career's docking node and milestone, and a tuning step by hand. This is where the risk is: a new kind of attachment, a change to how a vessel is assembled, and vessel-to-vessel capture in the step.
-
-7a goes first because it is useful alone (a rendezvous without docking is a real mission, and pumping helps every lander), it is checked mostly by tests, and docking needs its targets, readouts and RCS.
+- **Milestone 7a: rendezvous and the parts** (steps A0–A10). The warp levels, save format 8, targets and readouts, chained maneuver nodes, the closest approach, the new SAS modes, RCS blocks, pumping, the upcoming-events list, and the docking port parts (stack and side) placed with the builder.
+- **Milestone 7b: collision and docking** (steps B0–B8). Blueprint format 3 and save format 9, assembling a docked vessel (end to end or side by side), vessel-to-vessel collision with breaking, capture, undocking, several capsules, refuelling and the career, and starting values in place of tuning by hand.
 
 ## How to pick this up
 
@@ -21,30 +19,31 @@
 
 ## Status
 
-### Milestone 7a: rendezvous
+### Milestone 7a: rendezvous and the parts
 
-- [ ] A0. Look first; records of two vessels flying close together, and a version 7 save with two vessels near each other
-- [ ] A1. Save format 8, whole; targets (**save format**)
-- [ ] A2. Target readouts: distance, relative speed, closing rate
-- [ ] A3. Closest approach between two vessels on the map
-- [ ] A4. SAS target, anti-target, radial in and radial out
-- [ ] A5. RCS: a thruster part and translation (**physics core**)
-- [ ] A6. Pumping propellant between tanks by hand
-- [ ] A7. Upcoming events for every flight, with warp to each (**orbit code: warp targets**)
-- [ ] A8. Hints, controls, documents, hand checks and review
+- [ ] A0. Look first; records of two vessels flying close together; version 7 saves with two vessels and at 10× rails warp
+- [ ] A1. Warp levels: physics to 16×, rails from 100× (no 10×) (**orbit code: warp; save format**)
+- [ ] A2. Save format 8, whole; targets and target readouts (**save format**)
+- [ ] A3. Several chained maneuver nodes (**orbit code: prediction and warp stops**)
+- [ ] A4. Closest approach between two vessels on the map
+- [ ] A5. SAS target, anti-target, radial in and radial out
+- [ ] A6. RCS blocks: turning and translation (**physics core**)
+- [ ] A7. Pumping propellant between tanks by hand
+- [ ] A8. Upcoming events for every flight, with warp to each (**orbit code: warp targets**)
+- [ ] A9. Docking port parts, stack and side, placed with the builder as it is (no docking yet)
+- [ ] A10. Hints, controls, documents, review; handoff and the prompt for 7b
 
-### Milestone 7b: docking
+### Milestone 7b: collision and docking
 
 - [ ] B0. Records first: the assembly figures of every design kind, and a version 8 save
-- [ ] B1. Blueprint format 3 and save format 9: reversed attachments and docked partners (**save format**)
-- [ ] B2. Assembling a vessel with a reversed, frozen partner (**physics core**)
-- [ ] B3. The docking port part, placed with the builder as it is
+- [ ] B1. Blueprint format 3 and save format 9: reversed and side-by-side partners (**save format**)
+- [ ] B2. Assembling a docked vessel, partner frozen (**physics core**)
+- [ ] B3. Collision between vessels, and breaking (**physics core**)
 - [ ] B4. Capture: two ports meet and the vessels become one (**physics core**)
 - [ ] B5. Undocking, and records of a docked pair (**physics core**)
 - [ ] B6. Several capsules, and "control from here" (**physics core: SAS reference**)
-- [ ] B7. Refuelling across a dock; the career's Docking node and First docking milestone
-- [ ] B8. Tuning by hand (needs hand checks 11 and 12 done first)
-- [ ] B9. Hints, controls, documents, hand checks and review
+- [ ] B7. Refuelling across a dock; the Docking node and First docking milestone
+- [ ] B8. Starting values written down; hints, controls, documents, hand checks and review
 
 ## What the code does today (read 2026-11-14)
 
@@ -145,68 +144,92 @@ Defined completely in A1, so that no later step of 7a changes the format again (
 
 ## Steps
 
+> Renumbered after the user's answers. Where a step's text and "What the answers change" differ, the latter wins.
+
 ### A0. Look first, and records
 
 - Read `advanceVessel`, `feed.ts`, `assemble.ts`, `separation.ts`, `stepPhysics`, `fleet.ts` (`unattended`), `rails.ts` (`toRails`, `toPhysics`) and the save code for what A1–A7 touch; write the findings here, and anything the code contradicts in `docs/handoff.md`.
 - **Records** (`src/sim/world/goldenRendezvous.test.ts`, its own files): two vessels coasting within physics range for a few minutes, one under SAS Hold and one with SAS off turning slowly, at 1× and at 4× physics warp. Full snapshots with every event.
-- **A version 7 save** with two vessels near each other mid-flight, and where it goes over the next ticks (`save-v7-pair*.json`), for A1.
+- **Version 7 saves:** two vessels near each other mid-flight, and where they go over the next ticks (`save-v7-pair*.json`); and a world at 10× rails warp (`save-v7-rails10.json`), for A1's migration.
 
 **Tests:** the records pass on today's code and fail when a constant is nudged (by hand, then reverted); a test that an unflown vessel in physics range on Hold keeps its attitude.
 **Physics core:** no. **Save format:** no.
 **Done when:** the records exist and pass, and the findings are written here.
 
-### A1. Save format 8, whole; targets
+### A1. Warp levels: physics to 16×, rails from 100×
+
+The user's answer 10, as "What the answers change" describes: `railsWarpLevels` 100, 1,000, 10,000, 100,000; the tuning check that rails levels be faster than the top physics level restored; a save at 10× rails loads at 100× rails.
+**Tests:** the level list; the warp-up key from 16× reaches 100× rails; the A0 fixture at 10× rails loads at 100×; a version 6 save at index 4 (10× rails) loads at 100×; every golden record, `mission.test.ts` and `progression.test.ts` pass unchanged; the tests that named 10× rails change, and the commit names them.
+**Physics core:** no. **Orbit code:** the warp levels. **Save format:** the migration (with A2's format 8, or its own bump if A1 lands first; see "What the answers change"). Advisor first.
+**Done when:** the tests pass and, in the browser, `.` from 16× goes to 100×.
+
+### A2. Save format 8, whole; targets and target readouts
 
 Every format 8 field (above), its schema and migration; then targets: a `setTarget` command (and clearing), the map's target menu, the tracking station's list, the Y key.
 **Tests:** a target is set, kept across ticks and saves, cleared when another vessel is flown or the target is gone; the version 7 fixture loads (no target, no translation) and goes on bit for bit; a version 8 save with every new field round-trips.
 **Physics core:** no. **Save format: yes (7 → 8)**, advisor first.
 **Done when:** in the browser, a vessel on the map can be targeted and the choice survives a save and load.
 
-### A2. Target readouts
+Then the target readouts (the draft's A2):
+
 
 Distance, relative speed and closing rate as pure functions; a target strip on the HUD when a target is set; a target marker on the attitude dial.
 **Tests:** the readouts against hand-worked cases; closing rate positive when closing; nothing shown without a target; the readouts change nothing in the world.
 **Physics core:** no. **Save format:** no.
 **Done when:** in the browser, the strip follows a target vessel during an approach.
 
-### A3. Closest approach between two vessels
+### A3. Several chained maneuver nodes
+
+The user's answer 2, as "What the answers change" describes: an ordered list of nodes, each planned from the path the previous one leaves; the node panel's "Add node after"; maneuver SAS, the HUD and warp follow the first node.
+**Tests:** one node predicts, warps and burns bit for bit as before (every Milestone 4 node, warp-to and record test unchanged); two nodes: the prediction after the second equals applying both burns in order by hand; completing the first moves to the second; deleting one keeps the others; nodes in a save (format 8).
+**Physics core:** no. **Orbit code: yes** (the prediction with several nodes, the warp stop before the first), advisor first. **Save format:** the node list (format 8, defined in A2).
+**Done when:** in the browser, a Lumen transfer and a capture burn can be planned as two nodes and the map shows the orbit around Lumen after both.
+
+### A4. Closest approach between two vessels
 
 The rules above, as a new function beside the encounter search.
 **Tests:** for two known orbits the closest approach matches a fine brute-force sampling; markers on both paths; refused across spheres; the prediction code's results for existing cases unchanged (Milestone 4's tests and records pass).
 **Physics core:** no. **Orbit code:** a new function only. **Save format:** no.
 **Done when:** in the browser, adjusting a node with the panel moves the closest-approach markers and the distance.
 
-### A4. SAS modes
+### A5. SAS modes
 
 The four modes, their icons, the T key's cycle.
 **Tests:** each mode's pointing as a pure function; the menu's state (locked in a career until its node); a vessel in each mode turns to the expected angle; the modes in a save (format 8 from A1).
 **Physics core:** the SAS target angle only (the controller is unchanged); advisor with A5. **Save format:** no change (A1 defined it).
 **Done when:** in the browser, target mode points the nose at a nearby vessel and holds it.
 
-### A5. RCS
+### A6. RCS blocks: turning and translation
 
-The rules above.
+The rules above, with the user's answer 5: RCS blocks turn the vessel as well as moving it ("What the answers change").
 **Tests:** translation in zero gravity changes velocity by thrust × time / mass along the right axis and nothing else (no turn); propellant used matches the flow at the stated Isp; an RCS part sharing tanks with an engine drains with it by equal fraction; firing RCS refuses rails warp and drops warp above 4×; a vessel with an RCS part and no input flies exactly as one without it; RCS's Isp is below every engine's in the catalog (a data test); A0's records and every older one unchanged.
 **Physics core: yes** (forces in `advanceVessel`, RCS in the feed plan, RCS in `enginesBurning`), advisor first. **Save format:** no change (A1 defined `translate`).
 **Done when:** in the browser, the arrow keys move a vessel sideways and back without turning it.
 
-### A6. Pumping
+### A7. Pumping
 
 The rules above: a `pumpPropellant` command and a small panel.
 **Tests:** mass conserved exactly; refused across a decoupler and while engines or RCS fire; an amount above what the source holds moves what it holds, and above what the destination takes moves what fits; the center of mass moves as expected.
 **Physics core:** no (a command between steps). **Save format:** no.
 **Done when:** in the browser, propellant can be moved from a lander's tank to its upper tank and back.
 
-### A7. Upcoming events
+### A8. Upcoming events
 
 The rules above: the list, and "warp to" each, including another vessel's event in the tracking station.
 **Tests:** the list equals each vessel's `findNextEvent` answer and node stop; sorted; warp to another vessel's event in the tracking station stops just before it; with a vessel flown, every Milestone 4 warp-to test passes unchanged; the Milestone 4 warp records unchanged.
 **Physics core:** no. **Orbit code: yes** (warp targets for unflown vessels), advisor first. **Save format:** no change (A1 allows it).
 **Done when:** in the browser, from the tracking station, warp to a second vessel's arrival at Lumen stops before it.
 
-### A8. Hints, controls, documents, hand checks and review
+### A9. Docking port parts, stack and side
 
-Hints for targets, RCS and pumping; the controls reference; `docs/handoff.md` (hand checks), `docs/design-status.md` (§2 vehicle assembly: RCS; §3 control; §4 map), `CLAUDE.md`. The advisor reviews 7a.
+Both port parts (stack and side, "What the answers change") in `data/parts.json` (50 kg, small drag, blocks feed like a stack decoupler), in the builder's palette, placed with the builder as it is (a stack part, like a decoupler). **What Milestone 5 must revisit:** placing ports and RCS thrusters by pick up and place, showing which way a port faces, and side docking ports if the user wants them (question 3).
+**Tests:** designs with ports validate; a port blocks feed; its mass and drag.
+**Physics core:** no. **Save format:** no.
+**Done when:** in the browser, a port can be added to the top of a capsule and to the bottom of a stage.
+
+### A10. Hints, controls, documents, review; handoff and the prompt for 7b
+
+Hints for targets, RCS and pumping; the controls reference; `docs/handoff.md` (hand checks), `docs/design-status.md` (§2 vehicle assembly: RCS; §3 control; §4 map), `CLAUDE.md`. The advisor reviews 7a. Then update `docs/handoff.md` and write `docs/next-session-prompt.md` for the session that builds 7b.
 **Tests:** hint and controls tests for the new text. **Physics core:** no. **Save format:** no.
 **Done when:** the list "Before calling 7a done" is satisfied.
 
@@ -227,19 +250,20 @@ Before blueprints and assembly change:
 **Physics core:** no. **Save format: yes** (blueprint 2 → 3, save 8 → 9), advisor first.
 **Done when:** the tests pass and every record is unchanged.
 
-### B2. Assembling a reversed, frozen partner
+### B2. Assembling a docked vessel, partner frozen
 
 The rules above; `fireableEngines`, staging and the parachute and legs skip frozen parts.
 **Tests:** every B0 and 3b record unchanged; a reversed copy of a design has the same mass, the mirrored center of mass, the swapped end-on drag; a pair joined nose to nose has the hand-worked center of mass and inertia; a frozen partner's engines never fire, its parachute never opens, its stages are never counted.
 **Physics core: yes** (assembly, feed, staging), advisor first. **Save format:** no.
 **Done when:** the tests pass.
+Side-by-side partners too ("What the answers change"): a partner with its own side columns; if the assembly cannot place it, **stop and report**.
 
-### B3. The docking port
+### B3. Collision between vessels, and breaking
 
-The part in `data/parts.json` (50 kg, small drag, blocks feed like a stack decoupler), in the builder's palette, placed with the builder as it is (a stack part, like a decoupler). **What Milestone 5 must revisit:** placing ports and RCS thrusters by pick up and place, showing which way a port faces, and side docking ports if the user wants them (question 3).
-**Tests:** designs with ports validate; a port blocks feed; its mass and drag.
-**Physics core:** no. **Save format:** no.
-**Done when:** in the browser, a port can be added to the top of a capsule and to the bottom of a stage.
+The user's answer 1, as "What the answers change" describes: oriented contact rectangles between every pair of physics vessels, an impulse conserving momentum, no bounce, and destruction above the touching part's crash tolerance (`destroyed`, cause `collision`).
+**Tests:** two vessels drifting into each other slowly stop against each other with momentum conserved; fast, the one whose touching part cannot take it is destroyed; vessels that never touch fly bit for bit as before (A0's records and every older one unchanged); deterministic; a vessel and its own dropped stage at separation do not collide at once (pieces start apart or are ignored for a short time: decide and test).
+**Physics core: yes**, advisor first. **Save format:** the new cause in events only (events are not saved).
+**Done when:** the tests pass, and in the browser two vessels set to drift together meet and stop, or break.
 
 ### B4. Capture
 
@@ -269,15 +293,11 @@ Pumping across a dock (A6's command, allowed across a docked port). This departs
 **Physics core:** no. **Save format:** no.
 **Done when:** the tests pass, and in the browser a docked tanker refuels a lander.
 
-### B8. Tuning by hand
-
-**Needs hand checks 11 and 12 done first** (`docs/roadmap.md` part 8: docking is tuned by feel on top of steering and throttle; check 1, the mission by hand, is done). The capture distance, speed and angle, RCS thrust, the undocking push. A session cannot do this step: it writes down what to try, and the user tries it.
-**Done when:** the user has tried the values and they are recorded, or the step is written down as waiting.
-
-### B9. Hints, controls, documents, hand checks and review
+### B8. Starting values written down; hints, controls, documents, hand checks and review
 
 `docs/handoff.md` (hand checks; what Milestone 5 must revisit), `docs/design-status.md` (§1 infrastructure, §2 docking ports, §3 RCS), `CLAUDE.md`. The advisor reviews 7b.
 **Done when:** the list "Before calling 7b done" is satisfied.
+Hand checks 11 and 12 are not possible (user): docking is not tuned by hand in this milestone. Write the starting values (capture, RCS, undocking push, collision) in this file as untested by hand, and add hand checks for when the user can play.
 
 ## Records
 
@@ -292,6 +312,8 @@ Pumping across a dock (A6's command, allowed across a docked port). This departs
 Existing records are never re-recorded.
 
 ## What touches the physics core, the orbit code or the save format
+
+> Written before the answers. Also: A1 (warp levels, a save migration), A3 (orbit code: the prediction with several nodes), A6 (RCS turning as well), B3 (physics core: collision between vessels). The step numbers in the table are the draft's: its A1–A7 are now A2, A4–A6, A8; its B3 is A9.
 
 | Step | Touches | Advisor |
 |---|---|---|
@@ -328,23 +350,24 @@ After this milestone about 33 checks wait; `docs/roadmap.md` part 8 says which s
 
 ## Before calling 7a done
 
-- Steps A0–A8 are ticked.
+- Steps A0–A10 are ticked.
 - `npm test` and `npm run build` pass; every golden record (A0's included), `mission.test.ts` and `progression.test.ts` pass unchanged; `git diff` shows no record or fixture rewritten.
 - Save format 8 has its migration, schema, the version 7 fixture and a test that it loads and continues bit for bit.
 - RCS's specific impulse is below every engine's (a data test), and RCS counts as burning for warp.
-- The advisor has reviewed A1, A5, A7 and 7a as a whole.
+- The advisor has reviewed A1, A2, A3, A6, A8 and 7a as a whole.
+- `docs/handoff.md` is updated and `docs/next-session-prompt.md` holds the prompt for the session that builds 7b.
 - `docs/handoff.md` lists 7a's hand checks; `CLAUDE.md` and `docs/design-status.md` are updated.
 
 ## Before calling 7b done
 
-- Steps B0–B9 are ticked (B8 by the user's hands, or written down as waiting).
+- Steps B0–B8 are ticked; the starting values are written down as untested by hand.
 - `npm test` and `npm run build` pass; every golden record (B0's and B5's included) and both scripted balance tests pass unchanged.
 - Blueprint format 3 and save format 9 have their migrations, schemas, fixtures and load-and-continue tests.
 - Docking and undocking conserve momentum exactly, and undocking gives each vessel back exactly what it had (tested).
-- The advisor has reviewed B1, B2, B4, B5, B6 and 7b as a whole.
+- The advisor has reviewed B1, B2, B3, B4, B5, B6 and 7b as a whole.
 - `docs/handoff.md` lists 7b's hand checks and what Milestone 5 must revisit; `CLAUDE.md` and `docs/design-status.md` are updated.
 
-## Questions for the user
+## Questions the draft asked (answered: see the next section)
 
 1. **Hulls:** do docking ports alone meet, with hulls of different vessels passing through each other (recommended; in `CLAUDE.md`'s "Proposed, not decided")? If hulls should collide, B4 becomes a rigid-body contact system between vessels, larger than the rest of 7b together; the plan would need a new step for it and its own records.
 2. **Maneuver nodes:** keep one node per vessel through this milestone, planning a rendezvous one burn at a time (recommended; also in "Proposed, not decided")? If several nodes are wanted now, the node commands, the node panel, the prediction, warp to the node and the save format all change, and that is best its own milestone before 7, or folded into 12 as proposed.
@@ -355,3 +378,28 @@ After this milestone about 33 checks wait; `docs/roadmap.md` part 8 says which s
 7. **Refuelling:** only by pumping across a dock (recommended; a port blocks feed like a decoupler, so engines never draw across it), or should engines draw across a dock automatically? The roadmap said "using Milestone 3's feed rules"; this plan departs from that.
 8. **Keys:** the arrow keys for RCS translation and Y to cycle targets (both free today)?
 9. **Hand checks 11 and 12** (flying boosters, landing on legs) gate the tuning step B8: can they be done before then?
+
+## Answers from the user (2026-11-14)
+
+1. **Hulls collide.** Every part of a vessel collides with every other vessel; a hit faster than the touching parts can take breaks the vessel (no "hulls pass through").
+2. **Several maneuver nodes, chained**, now in this milestone (not Milestone 12): each node plans from the path the one before it leaves.
+3. **Side docking is included**, besides stack docking.
+4. **Split:** 7a, then 7b; move work from 7b to 7a so each costs roughly the same usage.
+5. **RCS** is a part, "RCS blocks", that both turns the vessel and moves it. **Pumping** at once: accepted as recommended.
+6. **Career:** one Docking node at 60 science with ports, RCS and the target modes; radial modes with the Stability system (as recommended).
+7. **Refuelling** only by pumping across a dock (as recommended).
+8. **Keys:** arrow keys for RCS translation, Y to cycle targets (as recommended).
+9. **Hand checks 11 and 12 cannot be done.** Docking is not tuned by hand in this milestone: the starting values stand, and the user tunes them later by feel.
+10. **Warp levels:** physics warp up to 16×, then rails above that; no 10× rails level.
+
+## What the answers change (these win over the rules and steps above)
+
+- **Warp levels (A1, new).** `railsWarpLevels` becomes 100, 1,000, 10,000, 100,000 (the 10× level goes); the warp-up key from 16× goes to 100× rails. Restore the tuning check that rails levels be faster than the top physics level (dropped in Milestone 4). A save at 10× rails (format 7 `{rails, 10}`, or a version 6 index 4) loads at 100× rails: the 7 → 8 migration maps it, with a fixture taken in A0 first. This changes how existing worlds warp (only that level), so: every golden record, the scripted mission and career must still pass (they never use 10× rails; `goldenWarp` scripts choose levels by factor and use 1,000×, 10,000× and 100,000×); the tests that name 10× rails (`fastWarp.test.ts`'s rails fallback, the level lists) change, and the commit names them. Advisor first. The tracking station's dead physics presses (`docs/handoff.md`) stay as they are unless the advisor sees a cheap fix.
+- **Chained maneuver nodes (A3, new).** A vessel holds an ordered list of nodes (`nodes`, save format 8; `node` migrates to a one-element list). The prediction applies them in order along the path (`predictWithNode` generalised: each node's burn is applied to the path the previous one leaves; nodes past a change of sphere apply in the new sphere). The node panel edits the selected node and offers "Add node after"; maneuver SAS and the HUD follow the first node; completing the first moves to the next; rails warp stops before the first node's burn; warp to node means the first. `setNode` and `removeNode` gain an index. Hard constraint: a vessel with one node predicts, warps and burns bit for bit as before (Milestone 4's records and tests). Advisor first (orbit code). A3 also removes "Proposed: more than one maneuver node" from `CLAUDE.md`.
+- **RCS blocks (A6).** The part is "RCS Block" (a side part, placed as legs are). Each block gives translation (1 kN starting value per block, through the center of mass) and adds to the vessel's control torque for turning (`command.torqueNm`-like, a starting value of 2,000 N·m per block), firing (and using propellant) when turning as well as translating. Turning with RCS counts as burning only while its thrusters fire; the reaction-wheel turning of capsules is unchanged. A vessel without blocks keeps its torque and feed bit for bit.
+- **Docking port parts move to 7a (A9).** "Docking Port" (stack) and "Side Docking Port" (a side part on a tank or capsule, open face outward), in `data/parts.json`, the palette and the builder as it is; they block feed like decouplers; nothing docks until 7b. What Milestone 5 must revisit: placing ports and RCS blocks by pick up and place, showing which way a port faces, aligning side ports.
+- **Side docking (B1, B2, B4).** Two side ports join face to face with the vessels' axes parallel (the same way up or reversed), the partner hanging across from the flown vessel like a side column. B2 must place a partner that has its own side columns (nested); if the assembly cannot, **stop and report**. A stack port meeting a side port (a crosswise partner) is never captured; the vessels collide instead.
+- **Collision (B3, new; replaces "hulls pass through").** Every vessel in physics collides with every other in physics, using each vessel's contact rectangles (the shape ground contact already uses), oriented, with an impulse that conserves momentum (no bounce, starting value) and friction none. If the closing speed at the contact exceeds the crash tolerance of a touching part, that vessel is destroyed, as on the ground (a `destroyed` event with the cause `collision`); both may be. Deterministic; vessels that never come within reach fly bit for bit as before (A0's records). Capture (B4) is checked before collision: two ports meeting within the capture limits dock instead of colliding. Advisor first; records first (A0's pair records cover vessels that do not touch).
+- **No tuning step by hand.** B8 writes the starting values down (capture distance, speed and angle, RCS thrust and torque, the undocking push, the collision rule) as untested by hand, and adds hand checks for when the user can play. Hand checks 11 and 12 are recorded as not possible (user).
+- **Save format 8 (A2)** also holds the node list (A3) and allows a rails 100× level for migrated 10× saves (A1 happens first and may itself need the format bump: if so, A1 defines format 8 whole and A2 only uses it).
+- **Questions 1 and 2 of the draft** are decided: `CLAUDE.md`'s "Proposed, not decided" loses the hull and maneuver-node lines.
