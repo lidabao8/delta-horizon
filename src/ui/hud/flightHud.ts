@@ -303,6 +303,7 @@ export class FlightHud {
       current: readouts.sasMode,
       allowed: state.sasModes ?? SAS_MODES,
       hasNode: readouts.node !== null,
+      hasTarget: (state.target ?? null) !== null,
       unlocks: state.sasUnlocks ?? {},
       ...(state.sasKey ? { key: state.sasKey } : {}),
     });

@@ -96,7 +96,7 @@ const UnlocksSchema = z.strictObject({
   tankMaxLengthM: positive.optional(),
   /** The lowest thrust limit an engine may be set to. */
   minThrustLimit: fraction.optional(),
-  sasModes: z.array(z.enum(['prograde', 'retrograde', 'maneuver'])).optional(),
+  sasModes: z.array(z.enum(['prograde', 'retrograde', 'maneuver', 'radialIn', 'radialOut', 'target', 'antiTarget'])).optional(),
   maneuverNodes: z.boolean().optional(),
 });
 

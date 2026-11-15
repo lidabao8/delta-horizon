@@ -26,7 +26,7 @@
 - [x] A2. Save format 8, whole; targets and target readouts (**save format**)
 - [x] A3. Several chained maneuver nodes (**orbit code: prediction and warp stops**)
 - [x] A4. Closest approach between two vessels on the map
-- [ ] A5. SAS target, anti-target, radial in and radial out
+- [x] A5. SAS target, anti-target, radial in and radial out
 - [ ] A6. RCS blocks: turning and translation (**physics core**)
 - [ ] A7. Pumping propellant between tanks by hand
 - [ ] A8. Upcoming events for every flight, with warp to each (**orbit code: warp targets**)
@@ -236,6 +236,8 @@ The four modes, their icons, the T key's cycle.
 **Tests:** each mode's pointing as a pure function; the menu's state (locked in a career until its node); a vessel in each mode turns to the expected angle; the modes in a save (format 8 from A1).
 **Physics core:** the SAS target angle only (the controller is unchanged); advisor with A5. **Save format:** no change (A1 defined it).
 **Done when:** in the browser, target mode points the nose at a nearby vessel and holds it.
+
+**Built (2026-11-15):** `sasTarget` points target and anti-target along the direction to the target (vessel or body) and radial out and in along the vessel's position from the body's center; with no target the target modes keep the attitude, as maneuver mode does with no node. The direction is worked out once per step in `stepPhysics`, for the flown vessel only and only in a target mode (`targetReadouts(...).bearingRad`), and handed to `advanceVessel` as a new last argument; every other vessel gets null, so nothing else changes. `unattended` turns a target mode into Hold. The T key cycles off, hold, prograde, retrograde, maneuver (with a node), radial out, radial in, target and anti-target (with a target); the SAS menu has nine icons in two columns of five, each its own shape (radial: spokes out, spokes in; target: a hexagon, a crossed hexagon), disabled with a reason when there is no node or target. In a career the radial modes come with the Stability system (its description says so); the target modes are locked, naming "Docking", until B7 adds that node. Tests changed because they stated the old cycle (named in the commit): `sas.test.ts`, `sasMenu.test.ts`, `flightControls.test.ts`. Checked in the browser: in the rendezvous scenario, target mode turns the nose to the vessel 2 km ahead and holds it there.
 
 ### A6. RCS blocks: turning and translation
 

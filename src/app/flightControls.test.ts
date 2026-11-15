@@ -62,8 +62,13 @@ describe('flightCommands', () => {
       { type: 'setSasMode', mode: 'prograde' },
       { type: 'setSasMode', mode: 'retrograde' },
     ]);
+    // Milestone 7: the radial modes follow retrograde, and the target modes join only with a target.
     expect(flightCommands(held(), ['cycleSas'], { ...idle, sasMode: 'retrograde' }, DT)).toEqual([
-      { type: 'setSasMode', mode: 'off' },
+      { type: 'setSasMode', mode: 'radialOut' },
+    ]);
+    expect(flightCommands(held(), ['cycleSas'], { ...idle, sasMode: 'radialIn' }, DT)).toEqual([{ type: 'setSasMode', mode: 'off' }]);
+    expect(flightCommands(held(), ['cycleSas'], { ...idle, sasMode: 'radialIn', hasTarget: true }, DT)).toEqual([
+      { type: 'setSasMode', mode: 'target' },
     ]);
   });
 

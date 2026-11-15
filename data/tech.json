@@ -47,7 +47,7 @@
     {
       "id": "sas",
       "name": "Stability system",
-      "description": "SAS can follow your velocity: prograde and retrograde.",
+      "description": "SAS can follow your velocity, prograde and retrograde, and point away from or toward the body below: radial out and radial in.",
       "costScience": 15,
       "requires": [
         "basics"
@@ -55,7 +55,9 @@
       "unlocks": {
         "sasModes": [
           "prograde",
-          "retrograde"
+          "retrograde",
+          "radialOut",
+          "radialIn"
         ]
       }
     },

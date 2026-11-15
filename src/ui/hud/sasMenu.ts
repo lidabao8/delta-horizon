@@ -1,4 +1,4 @@
-import { SAS_MODES, type SasMode } from '../../sim/flight/sas';
+import { SAS_MODES, isTargetMode, type SasMode } from '../../sim/flight/sas';
 import type { Command } from '../../sim/world/commands';
 import { el, svg } from '../dom';
 
@@ -20,6 +20,8 @@ export interface SasMenuInput {
   /** The modes this game allows (in a career, those researched). */
   readonly allowed: readonly SasMode[];
   readonly hasNode: boolean;
+  /** Whether a target is set: the target modes need one. Left out counts as none. */
+  readonly hasTarget?: boolean;
   /** The research that unlocks each mode needing one, by name. */
   readonly unlocks: Partial<Record<SasMode, string>>;
   /** The key that cycles SAS, for the tooltips. */
@@ -32,7 +34,7 @@ export interface SasMenuItem {
   readonly lit: boolean;
   /** Not researched in this career. */
   readonly locked: boolean;
-  /** Researched but not usable now (maneuver with no node). */
+  /** Researched but not usable now (maneuver with no node, the target modes with no target). */
   readonly disabled: boolean;
   readonly title: string;
 }
@@ -45,13 +47,17 @@ export interface SasMenuItem {
 export function sasMenuItems(input: SasMenuInput): SasMenuItem[] {
   return SAS_MODES.map((mode) => {
     const locked = !input.allowed.includes(mode);
-    const disabled = !locked && mode === 'maneuver' && !input.hasNode;
+    const noNode = mode === 'maneuver' && !input.hasNode;
+    const noTarget = isTargetMode(mode) && !input.hasTarget;
+    const disabled = !locked && (noNode || noTarget);
     const label = `SAS ${LABELS[mode]}`;
     const title = locked
-      ? `${label}: needs the ${input.unlocks[mode] ?? 'right'} research`
-      : disabled
+      ? `${label}: needs the ${input.unlocks[mode] ?? 'Docking'} research`
+      : noNode
         ? `${label}: place a maneuver node on the map first`
-        : `${label}${input.key ? ` (${input.key} cycles)` : ''}`;
+        : noTarget
+          ? `${label}: choose a target first (on the map, or with the target key)`
+          : `${label}${input.key ? ` (${input.key} cycles)` : ''}`;
     return { mode, lit: mode === input.current, locked, disabled, title };
   });
 }
@@ -85,6 +91,36 @@ function icon(mode: SasMode): SVGSVGElement {
       break;
     case 'maneuver':
       root.append(svg('path', { d: 'M 0 -8 L 7 0 L 0 8 L -7 0 Z' }));
+      break;
+    case 'radialOut':
+      // A dot with three short spokes outward.
+      root.append(
+        svg('circle', { r: 2.5, class: 'sas-dot' }),
+        svg('line', { x1: 0, y1: -4.5, x2: 0, y2: -9 }),
+        svg('line', { x1: 3.9, y1: 2.25, x2: 7.8, y2: 4.5 }),
+        svg('line', { x1: -3.9, y1: 2.25, x2: -7.8, y2: 4.5 }),
+      );
+      break;
+    case 'radialIn':
+      // A ring with three spokes pointing in.
+      root.append(
+        svg('circle', { r: 8 }),
+        svg('line', { x1: 0, y1: -8, x2: 0, y2: -3 }),
+        svg('line', { x1: 6.9, y1: 4, x2: 2.6, y2: 1.5 }),
+        svg('line', { x1: -6.9, y1: 4, x2: -2.6, y2: 1.5 }),
+      );
+      break;
+    case 'target':
+      // A hexagon, as the target's marker on the dial, with a dot.
+      root.append(svg('path', { d: 'M 7 0 L 3.5 6.1 L -3.5 6.1 L -7 0 L -3.5 -6.1 L 3.5 -6.1 Z' }), svg('circle', { r: 1.8, class: 'sas-dot' }));
+      break;
+    case 'antiTarget':
+      // A hexagon crossed out.
+      root.append(
+        svg('path', { d: 'M 7 0 L 3.5 6.1 L -3.5 6.1 L -7 0 L -3.5 -6.1 L 3.5 -6.1 Z' }),
+        svg('line', { x1: -3.5, y1: -3.5, x2: 3.5, y2: 3.5 }),
+        svg('line', { x1: 3.5, y1: -3.5, x2: -3.5, y2: 3.5 }),
+      );
       break;
   }
   return root;

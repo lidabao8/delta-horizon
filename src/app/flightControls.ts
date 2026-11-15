@@ -15,6 +15,8 @@ export interface ControlState {
   readonly warpIndex: number;
   /** Whether there is a maneuver node, which makes SAS maneuver mode available. */
   readonly hasNode?: boolean;
+  /** Whether there is a target, which makes SAS target and anti-target available. */
+  readonly hasTarget?: boolean;
   /** The SAS modes the SAS key steps through (in a career, only those researched). */
   readonly sasModes?: readonly SasMode[];
 }
@@ -78,7 +80,7 @@ export function flightCommands(
     if (action === 'stage') commands.push({ type: 'stage' });
     if (action === 'toggleLegs') commands.push({ type: 'toggleLegs' });
     if (action === 'cycleSas') {
-      sasMode = nextSasMode(sasMode, vessel.hasNode ?? false, vessel.sasModes);
+      sasMode = nextSasMode(sasMode, vessel.hasNode ?? false, vessel.sasModes, vessel.hasTarget ?? false);
       commands.push({ type: 'setSasMode', mode: sasMode });
     }
     if (action === 'toggleVelocityReference') {

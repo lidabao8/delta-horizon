@@ -157,14 +157,21 @@ function burnDirection(vessel: VesselState, timeS: number, sim: SimContext): num
 }
 
 /** Advances one vessel by `dtS`, starting at world time `timeS`. */
-export function advanceVessel(vessel: VesselState, timeS: number, dtS: number, sim: SimContext): VesselAdvance {
+export function advanceVessel(
+  vessel: VesselState,
+  timeS: number,
+  dtS: number,
+  sim: SimContext,
+  /** The direction from the vessel to its target at the start of the step, for SAS's target modes; null with none. */
+  targetDirectionRad: number | null = null,
+): VesselAdvance {
   const assembly = assemble(vessel.blueprint, sim.catalog);
   const status = engineStatus(vessel, assembly);
   // A vessel on rails needs no stepping: its position is a function of time.
   if (vessel.motion.kind === 'rails') return { vessel, events: [] };
   return vessel.motion.kind === 'landed'
-    ? advanceLanded(vessel, vessel.motion.longitudeRad, assembly, status, timeS, dtS, sim)
-    : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true);
+    ? advanceLanded(vessel, vessel.motion.longitudeRad, assembly, status, timeS, dtS, sim, targetDirectionRad)
+    : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad);
 }
 
 /**
@@ -196,6 +203,7 @@ function advanceFlying(
   dtS: number,
   sim: SimContext,
   checkContact: boolean,
+  targetDirectionRad: number | null = null,
 ): VesselAdvance {
   const body = getBody(sim.bodies, vessel.bodyId);
   const tuning = sim.catalog.tuning;
@@ -241,6 +249,8 @@ function advanceFlying(
       velocity: referenceVelocity(body, r0, v0, startReference),
       angleRad: vessel.angleRad,
       burnDirectionRad: burnDirection(vessel, timeS, sim),
+      position: r0,
+      targetDirectionRad,
     }),
   };
 
@@ -440,6 +450,7 @@ function advanceLanded(
   timeS: number,
   dtS: number,
   sim: SimContext,
+  targetDirectionRad: number | null,
 ): VesselAdvance {
   const body = getBody(sim.bodies, vessel.bodyId);
   const props = massProps(assembly, vessel.propellant);
@@ -459,7 +470,7 @@ function advanceLanded(
         launchedAtS: vessel.launchedAtS ?? timeS,
       };
       // No contact check on this step: it is leaving the ground, not arriving.
-      const flown = advanceFlying(released, pose.r, pose.v, assembly, status, timeS, dtS, sim, false);
+      const flown = advanceFlying(released, pose.r, pose.v, assembly, status, timeS, dtS, sim, false, targetDirectionRad);
       return {
         vessel: flown.vessel,
         events: [{ type: 'liftoff', timeS, vesselId: vessel.id, bodyId: body.id }, ...flown.events],

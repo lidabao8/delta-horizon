@@ -1,3 +1,4 @@
+import { isTargetMode } from '../flight/sas';
 import { inAtmosphere } from '../bodies/atmosphere';
 import { longitudeAt } from '../bodies/rotation';
 import { getBody } from '../bodies/system';
@@ -34,9 +35,14 @@ export interface FleetResult {
   readonly events: readonly SimEvent[];
 }
 
-/** Sets a vessel down as unattended: engine shut off, on rails if it is flying. */
+/**
+ * Sets a vessel down as unattended: engine shut off, on rails if it is
+ * flying. A vessel that is not flown has no target, so SAS pointing at one
+ * becomes Hold (it holds where it points when it comes back into physics).
+ */
 function unattended(vessel: VesselState, timeS: number): VesselState {
-  return toRails({ ...vessel, throttle: 0, steer: 0, translate: NO_TRANSLATE }, timeS);
+  const sasMode = isTargetMode(vessel.sasMode) ? 'hold' : vessel.sasMode;
+  return toRails({ ...vessel, throttle: 0, steer: 0, translate: NO_TRANSLATE, sasMode }, timeS);
 }
 
 /**

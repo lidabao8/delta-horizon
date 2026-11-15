@@ -290,11 +290,13 @@
   gap: 0.5rem;
 }
 
-/* The SAS menu: one icon per mode beside the dial. */
+/* The SAS menu: one icon per mode beside the dial, in two columns of five (nine modes since Milestone 7). */
 .sas-menu {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: repeat(5, auto);
+  grid-auto-flow: column;
   gap: 0.25rem;
+  align-content: start;
 }
 
 .sas-button {
@@ -338,6 +340,16 @@
 
 .sas-icon-maneuver {
   color: var(--maneuver);
+}
+
+.sas-icon-radialOut,
+.sas-icon-radialIn {
+  color: #6fd3e0;
+}
+
+.sas-icon-target,
+.sas-icon-antiTarget {
+  color: #e58cff;
 }
 
 .sas-button.sas-lit {

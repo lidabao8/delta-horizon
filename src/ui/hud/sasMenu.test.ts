@@ -8,10 +8,15 @@ import { sasMenuCommand, sasMenuItems } from './sasMenu';
 const catalog = testCatalog();
 
 describe('the SAS menu', () => {
-  it('lights the current mode and offers every mode in a Sandbox game, maneuver only with a node', () => {
+  it('lights the current mode and offers every mode in a Sandbox game, maneuver only with a node, the target modes only with a target', () => {
     const all = allowed(null, catalog).sasModes;
     const items = sasMenuItems({ current: 'hold', allowed: all, hasNode: false, unlocks: {} });
-    expect(items.map((item) => item.mode)).toEqual(['off', 'hold', 'prograde', 'retrograde', 'maneuver']);
+    // Milestone 7 added the radial and target modes.
+    expect(items.map((item) => item.mode)).toEqual(['off', 'hold', 'prograde', 'retrograde', 'maneuver', 'radialOut', 'radialIn', 'target', 'antiTarget']);
+    expect(items.find((item) => item.mode === 'target')).toMatchObject({ disabled: true, locked: false });
+    expect(items.find((item) => item.mode === 'radialOut')).toMatchObject({ disabled: false, locked: false });
+    const withTarget = sasMenuItems({ current: 'hold', allowed: all, hasNode: false, hasTarget: true, unlocks: {} });
+    expect(withTarget.find((item) => item.mode === 'antiTarget')?.disabled).toBe(false);
     expect(items.filter((item) => item.lit).map((item) => item.mode)).toEqual(['hold']);
     expect(items.filter((item) => item.locked)).toEqual([]);
     expect(items.find((item) => item.mode === 'maneuver')).toMatchObject({ disabled: true, locked: false });

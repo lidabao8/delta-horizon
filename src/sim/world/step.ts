@@ -1,7 +1,9 @@
 import { inAtmosphere } from '../bodies/atmosphere';
 import { getBody } from '../bodies/system';
 import { FIXED_DT_S } from '../constants';
+import { isTargetMode } from '../flight/sas';
 import { advanceVessel } from './advanceVessel';
+import { targetReadouts } from './target';
 import { applyCommand, type Command } from './commands';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
@@ -39,7 +41,9 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
   const vessels: VesselState[] = [];
   let activeVesselId = current.activeVesselId;
   for (const vessel of current.vessels) {
-    const advanced = advanceVessel(vessel, current.timeS, FIXED_DT_S, sim);
+    // Only the flown vessel has a target, and only its target modes look for it.
+    const aim = vessel.id === activeVesselId && isTargetMode(vessel.sasMode) ? (targetReadouts(current, sim)?.bearingRad ?? null) : null;
+    const advanced = advanceVessel(vessel, current.timeS, FIXED_DT_S, sim, aim);
     events.push(...advanced.events);
     if (advanced.vessel) vessels.push(advanced.vessel);
     else if (vessel.id === activeVesselId) activeVesselId = null;

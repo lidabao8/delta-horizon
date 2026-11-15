@@ -1,6 +1,6 @@
 import type { Blueprint } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
-import type { SasMode } from '../flight/sas';
+import { SAS_MODES, type SasMode } from '../flight/sas';
 import { assemble } from '../vessel/assemble';
 import type { MilestoneId } from '../data/careerSchema';
 import type { CareerState } from './state';
@@ -31,7 +31,7 @@ export interface Allowed {
 
 /** SAS modes that need no research: off and hold. */
 const BASIC_SAS: readonly SasMode[] = ['off', 'hold'];
-const ALL_SAS: readonly SasMode[] = ['off', 'hold', 'prograde', 'retrograde', 'maneuver'];
+const ALL_SAS: readonly SasMode[] = SAS_MODES;
 
 /**
  * Everything the researched nodes allow, combined. Sizes take the largest any

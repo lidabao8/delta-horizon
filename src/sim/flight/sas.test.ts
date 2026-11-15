@@ -86,17 +86,37 @@ describe('sasTarget and attitudeControl', () => {
     expect(attitudeControl(1, 0, 2, inputs)).toEqual({ kind: 'torque', torqueNm: 0 });
   });
 
-  it('cycles off, hold, prograde, retrograde', () => {
-    expect(['off', 'hold', 'prograde', 'retrograde'].map((mode) => nextSasMode(mode as never))).toEqual([
+  it('cycles off, hold, prograde, retrograde, radial out, radial in (Milestone 7: the radial modes joined)', () => {
+    expect(['off', 'hold', 'prograde', 'retrograde', 'radialOut', 'radialIn'].map((mode) => nextSasMode(mode as never))).toEqual([
       'hold',
       'prograde',
       'retrograde',
+      'radialOut',
+      'radialIn',
       'off',
     ]);
-    // Maneuver mode joins the cycle only while there is a node.
+    // Maneuver mode joins the cycle only while there is a node, the target modes only while there is a target.
     expect(nextSasMode('retrograde', true)).toBe('maneuver');
-    expect(nextSasMode('maneuver', true)).toBe('off');
+    expect(nextSasMode('maneuver', true)).toBe('radialOut');
     expect(nextSasMode('maneuver', false)).toBe('off');
+    expect(nextSasMode('radialIn', false, undefined, true)).toBe('target');
+    expect(nextSasMode('target', false, undefined, true)).toBe('antiTarget');
+    expect(nextSasMode('antiTarget', false, undefined, true)).toBe('off');
+    // Only the modes allowed are offered: a new career's off and hold.
+    expect(nextSasMode('hold', true, ['off', 'hold'], true)).toBe('off');
+  });
+
+  it('points at and away from the target, and away from and toward the body', () => {
+    const base = { holdAngleRad: 0, velocity: { x: 0, y: 2000 }, angleRad: 0.3 };
+    expect(sasTarget({ ...base, mode: 'target', targetDirectionRad: 1.2 })).toBe(1.2);
+    expect(sasTarget({ ...base, mode: 'antiTarget', targetDirectionRad: 1.2 })).toBeCloseTo(1.2 + Math.PI, 12);
+    // With no target, they keep the attitude, as maneuver mode does with no node.
+    expect(sasTarget({ ...base, mode: 'target', targetDirectionRad: null })).toBe(0.3);
+    expect(sasTarget({ ...base, mode: 'antiTarget' })).toBe(0.3);
+    const position = { x: -3, y: 4 };
+    expect(sasTarget({ ...base, mode: 'radialOut', position })).toBeCloseTo(Math.atan2(4, -3), 12);
+    expect(sasTarget({ ...base, mode: 'radialIn', position })).toBeCloseTo(Math.atan2(4, -3) + Math.PI, 12);
+    expect(sasTarget({ ...base, mode: 'radialOut' })).toBe(0.3);
   });
 });
 

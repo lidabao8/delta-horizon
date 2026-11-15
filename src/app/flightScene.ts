@@ -204,6 +204,7 @@ export class FlightScene {
           ...flown0,
           warpIndex: this.world.warpIndex,
           hasNode: burnNode(flown0) !== null,
+          hasTarget: liveTarget(this.world) !== null,
           sasModes: allowed(this.world.career, this.sim.catalog).sasModes,
         }
       : undefined;
