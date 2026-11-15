@@ -19,6 +19,8 @@ Built so far: see the status list in `docs/milestone-7.md`; `git log --oneline` 
 - **A maneuver node is deleted at every change of sphere** (`changeBody`), which the plan's chained nodes ("nodes past a change of sphere apply in the new sphere") did not allow for. See A3 in `docs/milestone-7.md`.
 - **Control torque is clamped to 0.1–1.0 rad/s²,** so "RCS adds to the control torque" needs a rule for how it combines with the clamp. See A6.
 - **Switching vessels stops every vessel's turn** (all go on rails for a moment). A target left with SAS off is still after any switch.
+- **A1 defines save format 8 whole** (the plan allowed either A1 or A2 to). The target names the vessel it belongs to, and each maneuver node carries `bodyId` and `spheresAhead`: both were the advisor's additions to the plan's format.
+- **The tracking station's dead physics-warp presses (found in Milestone 4b) are fixed in A1:** with nothing flown, 2× to 16× now really run that fast.
 
 ## Milestone 4b: map, nodes and time warp (built 2026-11-14)
 

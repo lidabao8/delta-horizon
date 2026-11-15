@@ -8,7 +8,7 @@ import { starterRocket } from '../testing/catalog';
 import { relativeError } from '../testing/orbits';
 import { capsuleOnly, singleStageRocket, testSim } from '../testing/sim';
 import { LEGS_OUT, legLander, overLumen } from '../testing/landers';
-import type { Command } from './commands';
+import { applyCommand, type Command } from './commands';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
 import { toPhysics, toRails } from './rails';
@@ -332,5 +332,44 @@ describe('vessels far from the active one', () => {
       ),
     };
     expect(findVessel(ticks(moved, 1).world, 'vessel-1')!.motion.kind).toBe('physics');
+  });
+});
+
+describe('physics warp with nothing flown (the tracking station)', () => {
+  const at16 = tuning.physicsWarpLevels.indexOf(16);
+  const unflown = (): WorldState => applyCommand(lowOrbit(), { type: 'leaveFlight' }, sim).world;
+
+  it('runs every step of the level, so 16× is sixteen steps a tick', () => {
+    const world = unflown();
+    expect(world.activeVesselId).toBeNull();
+    const after = ticks(world, 1, warpTo(at16)).world;
+    expect(warpFactor(after, tuning)).toBe(16);
+    expect(after.timeS).toBeCloseTo(world.timeS + 16 / 60, 9);
+    // The same as sixteen single ticks at 1×.
+    expect(after.vessels).toEqual(ticks(world, 16).world.vessels);
+  });
+
+  it('loses an unattended vessel that dips into the air, at 16× as at 1×', () => {
+    // On rails just above the air and going down: it enters within a few seconds.
+    const dipping: WorldState = {
+      ...unflown(),
+      vessels: unflown().vessels.map((vessel) => ({
+        ...vessel,
+        motion: { kind: 'rails' as const, r0: { x: 0, y: cradle.radiusM + 70_500 }, v0: { x: 2000, y: -200 }, t0: 0 },
+      })),
+    };
+    const { world: after, events } = ticks(dipping, 60, warpTo(at16));
+    expect(events.filter((event) => event.type === 'lostUnattended')).toHaveLength(1);
+    expect(after.vessels).toHaveLength(0);
+  });
+
+  it('stops stepping in the tick the flown vessel is destroyed', () => {
+    // Falling fast from just above the ground, at 4×: the crash ends that tick's stepping.
+    const body = cradle;
+    const start = spawnInFlight(emptyWorld(), capsuleOnly(), 'cradle', { r: { x: 0, y: body.radiusM + 3 }, v: { x: -body.rotationRateRadS * (body.radiusM + 3), y: -100 } }, Math.PI / 2, sim).world;
+    const { world: after, events } = ticks(start, 1, warpTo(tuning.physicsWarpLevels.indexOf(4)));
+    expect(events.filter((event) => event.type === 'destroyed')).toHaveLength(1);
+    expect(after.activeVesselId).toBeNull();
+    expect(after.timeS).toBeLessThan(start.timeS + 4 / 60 - 1e-9);
   });
 });

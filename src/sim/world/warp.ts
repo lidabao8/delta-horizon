@@ -285,11 +285,14 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
   }
 
   const steps = warpFactor(current, tuning);
+  // With nothing flown (the tracking station) every step runs, so the level shown is the speed delivered.
+  const flownAtStart = activeVessel(current) !== undefined;
   for (let i = 0; i < steps; i += 1) {
     const result = stepPhysics(current, sim);
     current = result.world;
     events.push(...result.events);
-    if (!activeVessel(current)) break;
+    // The flown vessel was lost in this step: the tick stops there.
+    if (flownAtStart && !activeVessel(current)) break;
     // A "warp to" stops physics warp at the first step at or after its time (or after the change of sphere it aims for).
     const stop = current.warpTarget ? physicsTargetStop(current, result.events) : null;
     if (stop) {

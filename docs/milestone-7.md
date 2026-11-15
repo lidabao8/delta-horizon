@@ -22,7 +22,7 @@
 ### Milestone 7a: rendezvous and the parts
 
 - [x] A0. Look first; records of two vessels flying close together; version 7 saves with two vessels and at 10× rails warp
-- [ ] A1. Warp levels: physics to 16×, rails from 100× (no 10×) (**orbit code: warp; save format**)
+- [x] A1. Warp levels: physics to 16×, rails from 100× (no 10×) (**orbit code: warp; save format**)
 - [ ] A2. Save format 8, whole; targets and target readouts (**save format**)
 - [ ] A3. Several chained maneuver nodes (**orbit code: prediction and warp stops**)
 - [ ] A4. Closest approach between two vessels on the map
@@ -176,6 +176,14 @@ The user's answer 10, as "What the answers change" describes: `railsWarpLevels` 
 **Tests:** the level list; the warp-up key from 16× reaches 100× rails; the A0 fixture at 10× rails loads at 100×; a version 6 save at index 4 (10× rails) loads at 100×; every golden record, `mission.test.ts` and `progression.test.ts` pass unchanged; the tests that named 10× rails change, and the commit names them.
 **Physics core:** no. **Orbit code:** the warp levels. **Save format:** the migration (with A2's format 8, or its own bump if A1 lands first; see "What the answers change"). Advisor first.
 **Done when:** the tests pass and, in the browser, `.` from 16× goes to 100×.
+
+**Built (2026-11-15), in three commits, with the advisor's corrections:**
+
+1. **Save format 8, whole** (A1 needed the bump, so it defines all of it; A2–A9 only use it): `world.target` as `{ vesselId, kind: 'vessel' | 'body', id }` (it names the vessel it was chosen for, as the warp target does, so one check drops it when another vessel is flown); `vessel.translate` (`{ along, across }`, each −1, 0 or 1); `vessel.nodes` in place of `vessel.node`, each node with `bodyId` (the body it is planned around) and `spheresAhead` (changes of sphere between the vessel and the burn; 0 for every migrated node); the SAS modes `target`, `antiTarget`, `radialIn`, `radialOut`; a warp target of kind `event`; and `{rails, 10}` loading as `{rails, 100}`. In this step a vessel still has at most one node and every reader goes through `firstNode`; the new SAS modes keep the attitude and cannot be chosen; no command makes an `event` target. **RCS needs no saved switch:** it fires for translation and for steering by hand, never for SAS (decided here so the format could be frozen; A6 builds it).
+2. **The levels:** `railsWarpLevels` is 100, 1,000, 10,000, 100,000; the tuning check that every rails level is faster than the top physics level is back.
+3. **The tracking station's dead presses are fixed** (the advisor found it cheap and safe): with nothing flown, a physics warp level now runs all of its steps each tick, so the level shown is the speed delivered. With a vessel flown nothing changes, except that after the flown vessel is destroyed later ticks run the level's steps instead of one.
+
+Tests changed because they stated the old rules (named in the commits): `maneuver.test.ts`, `game.test.ts`, `careerSave3b.test.ts`, `warpTarget.test.ts`, `warp.test.ts`, `fastWarp.test.ts`, `catalog.test.ts`, `flightPlanning.test.ts`. No record or fixture changed. Checked in the browser: six presses of `.` from 1× reach "100× rails".
 
 ### A2. Save format 8, whole; targets and target readouts
 
