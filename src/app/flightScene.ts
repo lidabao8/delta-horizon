@@ -33,6 +33,8 @@ import type { HudState } from '../ui/hud/flightHud';
 import type { Action } from './bindings';
 import { flightCommands, warpCommands } from './flightControls';
 import { allowed, sasModeUnlocks } from '../sim/career/tech';
+import type { AtmosphereBarInput } from '../ui/hud/atmosphereBar';
+import type { BodyAppearance } from '../sim/data/bodySchema';
 
 /** A step's events, with the vessel that was being flown when they happened. */
 export type EventListener = (events: readonly SimEvent[], activeVesselId: string | null) => void;
@@ -48,6 +50,13 @@ interface Wreck {
  * the HUD should show each frame. It does not touch the DOM or PixiJS
  * itself; it hands plain data to the view and the HUD.
  */
+/** The air the HUD's atmosphere bar draws, from the body's data; null without air. */
+function atmosphereBarInput(body: Body, appearance: BodyAppearance): AtmosphereBarInput | null {
+  if (!body.atmosphere) return null;
+  const low = appearance.skyLowColor ?? appearance.groundColor;
+  return { topAltitudeM: body.atmosphere.topAltitudeM, lowColor: low, highColor: appearance.skyHighColor ?? low };
+}
+
 export class FlightScene {
   private world: WorldState;
   /** The world one step ago, for interpolating between steps. */
@@ -497,6 +506,9 @@ export class FlightScene {
       dayLengthS: TWO_PI / Math.abs(root.rotationRateRadS),
       sasModes: allowed(this.world.career, this.sim.catalog).sasModes,
       sasUnlocks: sasModeUnlocks(this.sim.catalog),
+      atmosphere: vessel
+        ? atmosphereBarInput(getBody(this.sim.bodies, vessel.bodyId), this.sim.catalog.bodies[vessel.bodyId]!.appearance)
+        : null,
       warpLabel: `${warpFactor(this.world, this.sim.catalog.tuning).toLocaleString('en-US')}×${
         isRailsWarp(this.world, this.sim.catalog.tuning) ? ' rails' : ''
       }`,

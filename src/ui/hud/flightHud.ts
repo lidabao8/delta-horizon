@@ -13,6 +13,7 @@ import {
 } from '../format';
 import { AttitudeIndicator } from './attitudeIndicator';
 import { SasMenu } from './sasMenu';
+import { AtmosphereBar, type AtmosphereBarInput } from './atmosphereBar';
 import { SAS_MODES, type SasMode } from '../../sim/flight/sas';
 import type { Command } from '../../sim/world/commands';
 
@@ -30,6 +31,8 @@ export interface HudState {
   readonly sasUnlocks?: Partial<Record<SasMode, string>>;
   /** The key that cycles SAS, for the menu's tooltips. */
   readonly sasKey?: string;
+  /** The air around the flown vessel's body, for the atmosphere bar; null or left out without air. */
+  readonly atmosphere?: AtmosphereBarInput | null;
 }
 
 /** The legs' state in a word, or the warning when they are stowed close above the ground on the way down. */
@@ -142,6 +145,7 @@ export class FlightHud {
   private readonly throttle = gauge('Throttle');
   private readonly propellant = gauge('Propellant');
   private readonly sasMenu: SasMenu;
+  private readonly atmosphereBar = new AtmosphereBar();
   private readonly parachute = readout('Parachute');
   private readonly legs = readout('Legs');
   private readonly nextStage = readout('Next stage');
@@ -188,7 +192,7 @@ export class FlightHud {
     const reference = el('div', 'hud-reference');
     const dialRow = el('div', 'hud-dial-row');
     dialRow.append(this.sasMenu.element, this.attitude.element);
-    centre.append(dialRow, reference);
+    centre.append(dialRow, this.atmosphereBar.element, reference);
     this.reference = new TextCell(reference);
 
     const right = el('div', 'hud-panel hud-column');
@@ -231,6 +235,7 @@ export class FlightHud {
       this.legs.row.hidden = true;
       this.attitude.update(0, null);
       this.sasMenu.update({ current: 'off', allowed: [], hasNode: false, unlocks: {} });
+      this.atmosphereBar.update(0, null);
       setGauge(this.throttle, 0, '—');
       setGauge(this.propellant, 0, '—');
       return;
@@ -266,6 +271,7 @@ export class FlightHud {
       readouts.progradeFromVerticalRad,
       readouts.node?.directionFromVerticalRad ?? null,
     );
+    this.atmosphereBar.update(readouts.altitudeM, state.atmosphere ?? null);
     this.reference.set(
       `${readouts.velocityReference === 'orbit' ? 'Orbit' : 'Surface'}  ${formatSpeed(readouts.referenceSpeedMS)}`,
     );

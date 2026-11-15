@@ -27,7 +27,7 @@
 - [x] A0. Look first: the HUD at 75% and 200% and in a small window; what each new item replaces or moves
 - [x] A1. Wording: all user-facing text in American spelling ("program", "center", "color")
 - [x] A2. SAS mode menu beside the attitude indicator
-- [ ] A3. Atmosphere bar
+- [x] A3. Atmosphere bar
 - [ ] A4. Readouts: Δv left in the stage and the vessel, time to impact, latest braking start (sim, read-only)
 - [ ] A5. The new readouts on the HUD
 - [ ] A6. Flight report and flight record when a flight ends
