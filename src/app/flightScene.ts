@@ -34,6 +34,7 @@ import type { Action } from './bindings';
 import { flightCommands, warpCommands } from './flightControls';
 import { allowed, sasModeUnlocks } from '../sim/career/tech';
 import type { AtmosphereBarInput } from '../ui/hud/atmosphereBar';
+import { planningReadouts } from '../sim/world/flightPlanning';
 import type { BodyAppearance } from '../sim/data/bodySchema';
 
 /** A step's events, with the vessel that was being flown when they happened. */
@@ -500,8 +501,10 @@ export class FlightScene {
   hudState(): HudState {
     const vessel = activeVessel(this.world);
     const root = getBody(this.sim.bodies, this.sim.bodies.rootId);
+    const readouts = vessel ? flightReadouts(vessel, this.world.timeS, this.sim) : null;
     return {
-      readouts: vessel ? flightReadouts(vessel, this.world.timeS, this.sim) : null,
+      readouts,
+      planning: vessel && readouts ? planningReadouts(vessel, this.world.timeS, readouts, this.sim) : null,
       gameTimeS: this.world.timeS,
       dayLengthS: TWO_PI / Math.abs(root.rotationRateRadS),
       sasModes: allowed(this.world.career, this.sim.catalog).sasModes,

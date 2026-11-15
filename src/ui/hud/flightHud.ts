@@ -16,10 +16,14 @@ import { SasMenu } from './sasMenu';
 import { AtmosphereBar, type AtmosphereBarInput } from './atmosphereBar';
 import { SAS_MODES, type SasMode } from '../../sim/flight/sas';
 import type { Command } from '../../sim/world/commands';
+import type { PlanningReadouts } from '../../sim/world/flightPlanning';
+import { brakingText, descentLinesShown, impactText } from './planningLines';
 
 export interface HudState {
   /** Null when there is no vessel to report on. */
   readonly readouts: FlightReadouts | null;
+  /** Δv left, time to impact and braking start for the flown vessel; null with none. */
+  readonly planning?: PlanningReadouts | null;
   readonly gameTimeS: number;
   readonly dayLengthS: number;
   readonly warpLabel: string;
@@ -144,6 +148,10 @@ export class FlightHud {
   private readonly reference: TextCell;
   private readonly throttle = gauge('Throttle');
   private readonly propellant = gauge('Propellant');
+  private readonly stageDeltaV = readout('Stage Δv');
+  private readonly totalDeltaV = readout('Total Δv');
+  private readonly impact = readout('Impact in');
+  private readonly braking = readout('Brake in');
   private readonly sasMenu: SasMenu;
   private readonly atmosphereBar = new AtmosphereBar();
   private readonly parachute = readout('Parachute');
@@ -176,7 +184,11 @@ export class FlightHud {
       this.apoapsis.row,
       this.periapsis.row,
       this.mass.row,
+      this.impact.row,
+      this.braking.row,
     );
+    this.impact.row.hidden = true;
+    this.braking.row.hidden = true;
 
     guideTarget(this.altitude.row, 'altitude');
     guideTarget(this.vertical.row, 'vertical');
@@ -196,8 +208,11 @@ export class FlightHud {
     this.reference = new TextCell(reference);
 
     const right = el('div', 'hud-panel hud-column');
-    right.append(this.throttle.row, this.propellant.row, this.nextStage.row, this.parachute.row, this.legs.row, this.warp.row);
+    right.append(this.throttle.row, this.propellant.row, this.stageDeltaV.row, this.totalDeltaV.row, this.nextStage.row, this.parachute.row, this.legs.row, this.warp.row);
     guideTarget(this.parachute.row, 'parachute');
+    guideTarget(this.stageDeltaV.row, 'deltaV');
+    guideTarget(this.braking.row, 'braking');
+    this.nextStage.row.classList.add('readout-wrap');
     this.legs.row.hidden = true;
 
     const cluster = el('div', 'hud-cluster');
@@ -228,11 +243,13 @@ export class FlightHud {
     if (!readouts) {
       this.missionTime.set('No vessel');
       this.body.set('');
-      for (const cell of [this.altitude, this.vertical, this.horizontal, this.mass, this.nextStage, this.apoapsis, this.periapsis]) {
+      for (const cell of [this.altitude, this.vertical, this.horizontal, this.mass, this.nextStage, this.apoapsis, this.periapsis, this.stageDeltaV, this.totalDeltaV]) {
         cell.value.set('—');
       }
       this.reference.set('');
       this.legs.row.hidden = true;
+      this.impact.row.hidden = true;
+      this.braking.row.hidden = true;
       this.attitude.update(0, null);
       this.sasMenu.update({ current: 'off', allowed: [], hasNode: false, unlocks: {} });
       this.atmosphereBar.update(0, null);
@@ -250,6 +267,7 @@ export class FlightHud {
     this.apoapsis.value.set(apsisText(readouts.apoapsisAltitudeM, readouts.timeToApoapsisS));
     this.periapsis.value.set(apsisText(readouts.periapsisAltitudeM, readouts.timeToPeriapsisS));
 
+    this.updatePlanning(readouts, state.planning ?? null);
     this.sasMenu.update({
       current: readouts.sasMode,
       allowed: state.sasModes ?? SAS_MODES,
@@ -283,5 +301,32 @@ export class FlightHud {
       capacity > 0 ? readouts.stagePropellantKg / capacity : 0,
       capacity > 0 ? formatMass(readouts.stagePropellantKg) : 'None',
     );
+  }
+
+  /** Δv left, and on the way down the time to impact and the latest braking start. */
+  private updatePlanning(readouts: FlightReadouts, planning: PlanningReadouts | null): void {
+    if (!planning) {
+      this.stageDeltaV.value.set('—');
+      this.totalDeltaV.value.set('—');
+      this.impact.row.hidden = true;
+      this.braking.row.hidden = true;
+      return;
+    }
+    const { deltaV } = planning;
+    this.stageDeltaV.value.set(formatSpeed(deltaV.stageHereMS));
+    this.totalDeltaV.value.set(formatSpeed(deltaV.totalHereMS));
+    this.stageDeltaV.row.title = `In vacuum: ${formatSpeed(deltaV.stageVacuumMS)}`;
+    this.totalDeltaV.row.title = `In vacuum: ${formatSpeed(deltaV.totalVacuumMS)}`;
+
+    const shown = descentLinesShown(readouts, planning.impact);
+    this.impact.row.hidden = !shown;
+    this.braking.row.hidden = !shown;
+    if (!shown || !planning.impact) return;
+    this.impact.value.set(impactText(planning.impact));
+    this.impact.row.title = planning.impact.exact ? '' : 'Drag is ignored, so this is only roughly when';
+    const braking = brakingText(planning.braking);
+    this.braking.value.set(braking.text);
+    this.braking.row.title = 'The last moment a full-thrust burn straight up still stops you at the ground (assumes a vertical fall)';
+    if (this.braking.row.classList.contains('readout-warning') !== braking.warning) this.braking.row.classList.toggle('readout-warning', braking.warning);
   }
 }

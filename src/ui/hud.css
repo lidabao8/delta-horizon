@@ -366,3 +366,14 @@
   border-right: 0.35rem solid transparent;
   border-top: 0.45rem solid var(--text);
 }
+
+/* A readout whose value may be longer than the column: it wraps under its label's line. */
+.readout-wrap {
+  flex-wrap: wrap;
+}
+
+.readout-wrap .readout-value {
+  white-space: normal;
+  text-align: right;
+  margin-left: auto;
+}
