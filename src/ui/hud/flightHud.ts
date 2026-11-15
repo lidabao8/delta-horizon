@@ -14,6 +14,7 @@ import {
 import { AttitudeIndicator } from './attitudeIndicator';
 import { SasMenu } from './sasMenu';
 import { AtmosphereBar, type AtmosphereBarInput } from './atmosphereBar';
+import { WarpIndicator, type WarpIndicatorInput } from './warpIndicator';
 import { SAS_MODES, type SasMode } from '../../sim/flight/sas';
 import type { Command } from '../../sim/world/commands';
 import type { PlanningReadouts } from '../../sim/world/flightPlanning';
@@ -26,7 +27,8 @@ export interface HudState {
   readonly planning?: PlanningReadouts | null;
   readonly gameTimeS: number;
   readonly dayLengthS: number;
-  readonly warpLabel: string;
+  /** The warp level, the levels there are, and a refusal to show. */
+  readonly warp: WarpIndicatorInput;
   /** The key bound to deploying the legs, for the warning. */
   readonly legsKey?: string;
   /** The SAS modes this game allows (in a career, those researched); every mode when left out. */
@@ -162,16 +164,17 @@ export class FlightHud {
   private readonly nodeTime = readout('Node in');
   private readonly nodeBurn = readout('Burn');
   private readonly nodeStart = readout('Start burn in');
-  private readonly warp = readout('Warp');
+  private readonly warp: WarpIndicator;
 
   /** `onCommand` receives the commands the HUD's own controls send (the SAS menu). */
   constructor(onCommand: (command: Command) => void = () => {}) {
     this.sasMenu = new SasMenu(onCommand);
+    this.warp = new WarpIndicator(onCommand);
     const clock = el('div', 'hud-panel hud-clock');
     const date = el('div', 'hud-date');
     const mission = el('div', 'hud-mission');
     const body = el('div', 'hud-body');
-    clock.append(date, mission, body);
+    clock.append(date, mission, body, this.warp.element);
     this.date = new TextCell(date);
     this.missionTime = new TextCell(mission);
     this.body = new TextCell(body);
@@ -198,7 +201,7 @@ export class FlightHud {
     guideTarget(this.throttle.row, 'throttle');
     guideTarget(this.propellant.row, 'propellant');
     guideTarget(this.sasMenu.element, 'sas');
-    guideTarget(this.warp.row, 'warp');
+    guideTarget(this.warp.element, 'warp');
 
     const centre = guideTarget(el('div', 'hud-panel hud-attitude'), 'attitude');
     const reference = el('div', 'hud-reference');
@@ -208,7 +211,7 @@ export class FlightHud {
     this.reference = new TextCell(reference);
 
     const right = el('div', 'hud-panel hud-column');
-    right.append(this.throttle.row, this.propellant.row, this.stageDeltaV.row, this.totalDeltaV.row, this.nextStage.row, this.parachute.row, this.legs.row, this.warp.row);
+    right.append(this.throttle.row, this.propellant.row, this.stageDeltaV.row, this.totalDeltaV.row, this.nextStage.row, this.parachute.row, this.legs.row);
     guideTarget(this.parachute.row, 'parachute');
     guideTarget(this.stageDeltaV.row, 'deltaV');
     guideTarget(this.braking.row, 'braking');
@@ -227,7 +230,7 @@ export class FlightHud {
 
   update(state: HudState): void {
     this.date.set(formatGameDate(state.gameTimeS, state.dayLengthS));
-    this.warp.value.set(state.warpLabel);
+    this.warp.update(state.warp);
 
     const readouts = state.readouts;
     this.nodePanel.hidden = !readouts?.node;

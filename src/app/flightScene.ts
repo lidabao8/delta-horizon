@@ -27,7 +27,7 @@ import type { SimEvent } from '../sim/world/events';
 import { vesselKinematics } from '../sim/world/kinematics';
 import { flightReadouts } from '../sim/world/readouts';
 import { activeVessel, findVessel, type VesselState, type WorldState } from '../sim/world/state';
-import { isRailsWarp, tickWorld, warpFactor } from '../sim/world/warp';
+import { tickWorld, warpLevels } from '../sim/world/warp';
 import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
 import type { Action } from './bindings';
@@ -527,9 +527,11 @@ export class FlightScene {
       atmosphere: vessel
         ? atmosphereBarInput(getBody(this.sim.bodies, vessel.bodyId), this.sim.catalog.bodies[vessel.bodyId]!.appearance)
         : null,
-      warpLabel: `${warpFactor(this.world, this.sim.catalog.tuning).toLocaleString('en-US')}×${
-        isRailsWarp(this.world, this.sim.catalog.tuning) ? ' rails' : ''
-      }`,
+      warp: {
+        levels: warpLevels(this.sim.catalog.tuning),
+        physicsCount: this.sim.catalog.tuning.physicsWarpLevels.length,
+        index: this.world.warpIndex,
+      },
     };
   }
 

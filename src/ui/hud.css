@@ -229,7 +229,7 @@
 
 .dev-menu {
   position: absolute;
-  top: 6.5rem;
+  top: 9rem;
   left: 0.9rem;
   display: flex;
   flex-direction: column;
@@ -376,4 +376,82 @@
   white-space: normal;
   text-align: right;
   margin-left: auto;
+}
+
+/* The time-warp indicator in the clock panel: one arrow per level, physics and rails in different colors. */
+.warp-indicator {
+  margin-top: 0.45rem;
+}
+
+.warp-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.warp-arrows {
+  display: flex;
+  gap: 0.12rem;
+}
+
+.warp-arrow {
+  pointer-events: auto;
+  width: 0.95rem;
+  height: 1.15rem;
+  padding: 0.12rem;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.warp-arrow svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.warp-arrow path {
+  fill: #2a3448;
+  stroke: #45536e;
+  stroke-width: 0.8;
+}
+
+.warp-arrow:hover path {
+  stroke: var(--text);
+}
+
+.warp-physics.warp-lit path {
+  fill: var(--good);
+  stroke: var(--good);
+}
+
+/* Rails levels are a different color and a filled, larger outline, so they differ by more than color. */
+.warp-rails path {
+  stroke-width: 1.4;
+}
+
+.warp-rails.warp-lit path {
+  fill: var(--warn);
+  stroke: var(--warn);
+}
+
+/* Asked for, but more than the game is delivering: outline only. */
+.warp-arrow.warp-short path {
+  fill: none;
+}
+
+.warp-label {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.warp-refusal {
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--warn);
+}
+
+/* A small gap where the physics levels end and the rails levels begin. */
+.warp-physics + .warp-rails {
+  margin-left: 0.35rem;
 }

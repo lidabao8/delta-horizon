@@ -36,6 +36,7 @@ import { el } from '../ui/dom';
 import { GuideCard } from '../ui/guide';
 import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
 import { flightReport } from '../ui/flightReport';
+import type { WarpRefusalReason } from '../ui/hud/warpIndicator';
 import { noTouchdown, touchedDown, waitAfterTouchdown } from './touchdownPause';
 import { FIXED_DT_S } from '../sim/constants';
 import { formatDistance, formatFunds, formatGameDate, formatMass, formatScience, formatSpeed } from '../ui/format';
@@ -71,6 +72,8 @@ import { DesignLibrary } from './storage/designLibrary';
 
 /** A landing only gets a summary if the flight lasted at least this long. */
 const MIN_FLIGHT_FOR_SUMMARY_S = 10;
+/** How long the warp indicator says why a level was refused. */
+const WARP_REFUSAL_SHOWN_MS = 4000;
 /** Messages left off the flight report's time axis. */
 const NOT_IN_REPORT: ReadonlySet<SimEvent['type']> = new Set(['warpRefused', 'warpStopped', 'legsRefused', 'vesselSwitched']);
 
@@ -146,6 +149,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
   let pendingFirstLanding: string | null = null;
   /** A landing whose summary waits a moment so the vessel is seen to settle. */
   let touchdown = noTouchdown<{ event: LandedEvent; first: boolean }>();
+  /** The last warp refusal for the flown vessel, shown by the warp indicator for a few seconds. */
+  let warpRefusal: { reason: WarpRefusalReason; atMs: number } | null = null;
 
   // ---- Saving and loading ----------------------------------------------------------------
 
@@ -363,6 +368,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       // The report marks what the player was told about the flown vessel, except the warp's comings and goings.
       if (message && concernsActive && !NOT_IN_REPORT.has(event.type)) scene.flightLog.mark(event.timeS, message.text);
       if (event.type === 'firstLanding') pendingFirstLanding = event.bodyId;
+      if (event.type === 'warpRefused' && concernsActive) warpRefusal = { reason: event.reason, atMs: performance.now() };
       if (!concernsActive || mode !== 'flight') continue;
       if (event.type === 'destroyed') {
         touchdown = noTouchdown();
@@ -1020,8 +1026,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
           scene.frame(pauseMenuOpen ? 1 : alpha, width, height);
         }
         if (mode === 'flight') {
+          const base = scene.hudState();
+          const refusal = warpRefusal && performance.now() - warpRefusal.atMs < WARP_REFUSAL_SHOWN_MS ? warpRefusal.reason : null;
           const hudState = {
-            ...scene.hudState(),
+            ...base,
+            warp: { ...base.warp, refusal },
             legsKey: describeAction(settings.bindings, 'toggleLegs'),
             sasKey: describeAction(settings.bindings, 'cycleSas'),
           };

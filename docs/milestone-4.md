@@ -37,7 +37,7 @@
 ### Milestone 4b: map, nodes and time warp
 
 - [x] B0. Records first: a rails-warp golden, a version 6 save mid-warp, and physics warp equal to stepping in every situation
-- [ ] B1. Time-warp indicator in the KSP style
+- [x] B1. Time-warp indicator in the KSP style
 - [ ] B2. Maneuver node editing
 - [ ] B3. Warp to a point (**orbit code and save format**)
 - [ ] B4. Measure what a warp tick costs

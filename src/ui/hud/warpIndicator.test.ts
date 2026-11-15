@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { warpArrowCommand, warpIndicatorState, warpRefusalText } from './warpIndicator';
+
+const levels = [1, 2, 3, 4, 10, 100, 1000, 10000, 100000];
+
+describe('the warp indicator', () => {
+  it('lights the arrows up to the current level, physics and rails told apart, with the factor beside them', () => {
+    const state = warpIndicatorState({ levels, physicsCount: 4, index: 2 });
+    expect(state.arrows.map((arrow) => arrow.lit)).toEqual([true, true, true, false, false, false, false, false, false]);
+    expect(state.arrows.map((arrow) => arrow.kind)).toEqual(['physics', 'physics', 'physics', 'physics', 'rails', 'rails', 'rails', 'rails', 'rails']);
+    expect(state.label).toBe('3×');
+    expect(warpIndicatorState({ levels, physicsCount: 4, index: 6 }).label).toBe('1,000× rails');
+    expect(state.refusalText).toBeNull();
+  });
+
+  it('says why a level was refused', () => {
+    expect(warpIndicatorState({ levels, physicsCount: 4, index: 3, refusal: 'atmosphere' }).refusalText).toBe('Not inside the atmosphere');
+    expect(warpRefusalText('thrusting')).toBe('Not while the engine runs');
+  });
+
+  it('shows the speed delivered when it falls short, and the arrows above it as not reached', () => {
+    const state = warpIndicatorState({ levels, physicsCount: 4, index: 3, deliveredFactor: 2.5 });
+    expect(state.label).toBe('4× → 2.5×');
+    expect(state.arrows.map((arrow) => arrow.notReached)).toEqual([false, false, true, true, false, false, false, false, false]);
+  });
+
+  it('sends the level clicked', () => {
+    const state = warpIndicatorState({ levels, physicsCount: 4, index: 0 });
+    expect(warpArrowCommand(state.arrows[5]!)).toEqual({ type: 'setWarp', index: 5 });
+  });
+});
