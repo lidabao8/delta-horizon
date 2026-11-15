@@ -92,6 +92,8 @@ export type SimEvent =
       readonly vesselId: string;
       readonly reason: WarpStoppedReason;
       readonly target?: WarpTargetKind;
+      /** For a slow-down from fast physics warp: the factor it slowed to. */
+      readonly toFactor?: number;
     }
   | {
       readonly type: 'landed';
@@ -146,13 +148,16 @@ export type SimEventType = SimEvent['type'];
 
 /**
  * Why a warp level or a "warp to" was refused: thrusting or in air (rails
- * warp), or there is no such point ahead (no node, an escape path with no
+ * warp); thrusting, near the ground or under a parachute (physics warp above
+ * 4×); or there is no such point ahead (no node, an escape path with no
  * apoapsis inside the sphere, no periapsis ahead, no change of sphere found
  * before the air or the ground, a time not ahead of now, standing on the ground).
  */
 export type WarpRefusedReason =
   | 'thrusting'
   | 'atmosphere'
+  | 'ground'
+  | 'parachute'
   | 'noNode'
   | 'noApoapsis'
   | 'noPeriapsis'
@@ -160,4 +165,9 @@ export type WarpRefusedReason =
   | 'notAhead'
   | 'landed';
 
-export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged';
+/**
+ * Why warp stopped by itself, or (`engines`, `ground`, `parachute`) why
+ * physics warp above 4× slowed to 4×: an engine lit, the ground close, the
+ * parachute open.
+ */
+export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged' | 'engines' | 'ground' | 'parachute';

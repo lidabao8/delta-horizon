@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { surfaceStateAt } from '../bodies/rotation';
+import { FIXED_DT_S } from '../constants';
 import { vlen } from '../math/vec2';
 import { elementsFromState } from '../orbit/elements';
 import { propagateKepler } from '../orbit/kepler';
@@ -44,7 +45,7 @@ const coasting = (bodyId: string, r: { x: number; y: number }, v: { x: number; y
 
 describe('warp levels', () => {
   it('are the physics levels followed by the rails levels', () => {
-    expect(warpLevels(tuning)).toEqual([1, 2, 3, 4, 10, 100, 1000, 10000, 100000]);
+    expect(warpLevels(tuning)).toEqual([1, 2, 3, 4, 8, 16, 10, 100, 1000, 10000, 100000]);
     expect(warpFactor(lowOrbit(), tuning)).toBe(1);
     expect(isRailsWarp(lowOrbit(), tuning)).toBe(false);
   });
@@ -92,21 +93,26 @@ describe('physics warp', () => {
         seconds: 16,
       },
     ];
+    // Compared by the number of steps actually flown: above 4× a level may be refused or dropped (engines,
+    // ground, parachute), and a drop ends that tick's stepping. Warp events themselves are left out.
+    const notWarp = (events: readonly SimEvent[]) => events.filter((event) => event.type !== 'warpRefused' && event.type !== 'warpStopped');
     for (const situation of situations) {
       for (const [level, factor] of tuning.physicsWarpLevels.entries()) {
         it(`${situation.name}, at ${factor}×`, () => {
+          const start = situation.world();
           const tickCount = Math.round((situation.seconds * 60) / factor);
-          const warped = ticks(situation.world(), tickCount, (tick) => (tick === 0 ? [...situation.first, { type: 'setWarp', index: level }] : []));
-          let stepped = situation.world();
+          const warped = ticks(start, tickCount, (tick) => (tick === 0 ? [...situation.first, { type: 'setWarp', index: level }] : []));
+          const steps = Math.round((warped.world.timeS - start.timeS) / FIXED_DT_S);
+          let stepped = start;
           const steppedEvents: SimEvent[] = [];
-          for (let step = 0; step < tickCount * factor; step += 1) {
+          for (let step = 0; step < steps; step += 1) {
             const result = stepWorld(stepped, step === 0 ? situation.first : [], sim);
             stepped = result.world;
             steppedEvents.push(...result.events);
           }
           expect(warped.world.timeS).toBe(stepped.timeS);
           expect(warped.world.vessels).toEqual(stepped.vessels);
-          expect(warped.events).toEqual(steppedEvents);
+          expect(notWarp(warped.events)).toEqual(notWarp(steppedEvents));
         });
       }
     }
@@ -183,11 +189,11 @@ describe('switching between physics and rails', () => {
 });
 
 describe('rails warp rules', () => {
-  it('is refused while thrusting, falling back to the fastest physics warp', () => {
+  it('is refused while thrusting, falling back to the fastest physics warp engines may run at (4×)', () => {
     const { world, events } = ticks(lowOrbit(), 2, (tick) =>
       tick === 0 ? [{ type: 'setThrottle', value: 1 }] : [{ type: 'setWarp', index: TOP }],
     );
-    expect(world.warpIndex).toBe(FIRST_RAILS - 1);
+    expect(warpFactor(world, tuning)).toBe(4);
     expect(events).toContainEqual(expect.objectContaining({ type: 'warpRefused', reason: 'thrusting' }));
     expect(activeVessel(world)!.motion.kind).toBe('physics');
   });

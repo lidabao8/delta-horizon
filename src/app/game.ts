@@ -29,7 +29,6 @@ import { createSimContext } from '../sim/world/context';
 import { canRecover, leaveBlocker, vesselOnPad } from '../sim/world/fleet';
 import { flightReadouts, type FlightReadouts } from '../sim/world/readouts';
 import { activeVessel, emptyWorld, type VesselState, type WorldState } from '../sim/world/state';
-import { isRailsWarp, warpFactor } from '../sim/world/warp';
 import { BuilderPanel } from '../ui/builderPanel';
 import type { DevMenu } from '../ui/devMenu';
 import { el } from '../ui/dom';
@@ -41,6 +40,8 @@ import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
 import { nodePanelFigures, nodeStepMS, nudgeNode, periodAtNode, shiftNode, type EditedNode } from './nodeEditing';
 import type { WarpRefusalReason } from '../ui/hud/warpIndicator';
 import { noTouchdown, touchedDown, waitAfterTouchdown } from './touchdownPause';
+import { emptyMeter, readMeter } from './warpMeter';
+import { isRailsWarp, warpFactor } from '../sim/world/warp';
 import { FIXED_DT_S } from '../sim/constants';
 import { formatDistance, formatFunds, formatGameDate, formatMass, formatScience, formatSpeed } from '../ui/format';
 import { FlightHud } from '../ui/hud/flightHud';
@@ -1017,6 +1018,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
   /** Time spent in the sim's steps and in the HUD this frame, for the developer menu's split. */
   let simMsThisFrame = 0;
   let hudMsThisFrame = 0;
+  /** Game time flown this frame, and the meter of the speed physics warp really delivers. */
+  let gameSThisFrame = 0;
+  let warpMeter = emptyMeter();
 
   startLoop({
     step() {
@@ -1079,8 +1083,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
         return;
       }
       const startMs = performance.now();
+      const startS = scene.state.timeS;
       scene.step(overlay.open ? new Set() : input.held(), pressedForStep);
       simMsThisFrame += performance.now() - startMs;
+      gameSThisFrame += scene.state.timeS - startS;
       pressedForStep = [];
     },
     frame(alpha, frameS) {
@@ -1119,11 +1125,26 @@ export async function startGame(root: HTMLElement): Promise<void> {
         if (mode === 'flight') {
           const base = scene.hudState();
           const refusal = warpRefusal && performance.now() - warpRefusal.atMs < WARP_REFUSAL_SHOWN_MS ? warpRefusal.reason : null;
+          // The speed physics warp is really delivering; after a sustained shortfall, the level steps down to one that fits.
+          const tuning = sim.catalog.tuning;
+          const reading = readMeter(
+            warpMeter,
+            {
+              realS: frameS,
+              gameS: gameSThisFrame,
+              factor: warpFactor(scene.state, tuning),
+              counts: !overlay.open && !pauseMenuOpen && activeVessel(scene.state) !== undefined && !isRailsWarp(scene.state, tuning),
+            },
+            tuning.physicsWarpLevels,
+          );
+          warpMeter = reading.state;
+          if (reading.stepDownTo !== null) scene.queue({ type: 'setWarp', index: tuning.physicsWarpLevels.indexOf(reading.stepDownTo) });
           const hudState = {
             ...base,
             warp: {
               ...base.warp,
               refusal,
+              deliveredFactor: reading.deliveredFactor,
               warpToKeys: {
                 apoapsis: describeAction(settings.bindings, 'warpToApoapsis'),
                 periapsis: describeAction(settings.bindings, 'warpToPeriapsis'),
@@ -1159,6 +1180,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       devMenu?.recordFrame(frameS, { simMs: simMsThisFrame, drawMs: performance.now() - drawStartMs, hudMs: hudMsThisFrame });
       simMsThisFrame = 0;
       hudMsThisFrame = 0;
+      gameSThisFrame = 0;
     },
   });
 }

@@ -53,7 +53,8 @@ describe('loadCatalog with the real data files', () => {
 
   it('loads the tuning constants', () => {
     expect(catalog.tuning.sideDragCoefficient).toBe(1);
-    expect(catalog.tuning.physicsWarpLevels).toEqual([1, 2, 3, 4]);
+    expect(catalog.tuning.physicsWarpLevels).toEqual([1, 2, 3, 4, 8, 16]);
+    expect(catalog.tuning.fastWarp).toEqual({ enginesUpToFactor: 4, dropToFactor: 4, dropWithinImpactS: 10, dropBelowM: 500 });
     expect(catalog.tuning.railsWarpLevels).toEqual([10, 100, 1000, 10000, 100000]);
   });
 

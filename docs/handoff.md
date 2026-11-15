@@ -20,6 +20,11 @@ Updated 2026-11-14, after the session that built Milestone 3b. Read `CLAUDE.md` 
 - **A save reloaded across a change of sphere of influence is not bit for bit the same** as a flight that carried on unbroken: they end a few last digits apart. Rails warp remembers each vessel's next event from the moment it last searched; a loaded world searches again from the load time, and the two times differ in the last bits. It is so today without any "warp to" (the B0 save record passes because its "after" record was itself recorded from the loaded save). Same-sphere stops reload exactly (tested). Not fixed in B3: the fix would change the B0 warp records, which may not be re-recorded.
 - **A "warp to" started in the air or with the engine running** runs at physics speed (rails warp is refused there) and stays at physics speed after leaving the air: it does not step up to rails warp by itself. The player can press `.` to go faster.
 
+- **The plan said "drops to 1×" in two places** (B5's "Done when" and hand check 8), against the user's answer and its own rule 4 ("to 4×"). Built as the user decided: 4×.
+- **The tuning file required every rails level to be faster than the top physics level.** The approved levels (16× physics, rails from 10×) broke that rule, so it was dropped; the warp-up key from 16× now goes to 10× rails, which is slower. The user is asked whether to keep it or, for example, remove the 10× rails level.
+- **In the tracking station, physics warp does nothing faster than 1×** (nothing is flown, and physics warp runs one step per tick with no flown vessel). Before this milestone three presses of `.` were dead there; now five are. Not changed.
+- **On a fast parachute descent, warp slows to 4× for the ground before the parachute opens:** falling at around 200 m/s, the ground is under 10 s away at about 1.9 km, above the 1 km where the parachute opens. The parachute rule matters for slower descents.
+
 ### The advisor's review of 4a, and what it changed
 
 - **The flight report followed the wrong vessel** after a switch (`[` / `]`) or after flying another vessel from the tracking station: the log was only renewed on a load. It now starts afresh whenever another vessel is taken over (`logForWorld`), and keeps the last flight's log while nothing is flown (after a loss, or on leaving).

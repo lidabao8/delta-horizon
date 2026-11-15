@@ -41,7 +41,7 @@
 - [x] B2. Maneuver node editing
 - [x] B3. Warp to a point (**orbit code and save format**)
 - [x] B4. Measure what a warp tick costs
-- [ ] B5. Faster physics warp (**the tick and the loop**)
+- [x] B5. Faster physics warp (**the tick and the loop**)
 - [ ] B6. Lumen transfer helper
 - [ ] B7. Hints, controls reference and tutorial for 4b
 - [ ] B8. Documents, hand checks and review
@@ -331,7 +331,7 @@ Measurement only; no level is added here.
 - **Autosave**: by real time; unaffected.
 - **Input**: read per tick. Held throttle moves the throttle per tick, but engines are off above 4×. A held steering key sets `steer`, which stays set for every step of the tick, so the vessel turns the same in game time at every level (B5 tests it).
 
-**What needs the user's MacBook Air:** the frame rate and the developer menu's split in a normal browser window at 16× with a large booster rocket and "Many flights" (hand check 2, extended), and whether control feels right at 8× and 16× (hand check 25).
+**What needs the user's MacBook Air:** the frame rate and the developer menu's split in a normal browser window at 16× with a large booster rocket and "Many flights" (hand check 2, extended), and whether control feels right at 8× and 16× (hand check 24).
 
 ### B5. Faster physics warp
 
@@ -345,6 +345,12 @@ The rules above. **Consult the advisor first** on the tick, the loop and the per
 **Physics core:** the tick (`tickWorld`) and the main loop; RK4 and the step are not touched.
 **Save format:** no further change: B3's format 7 already saves the warp level as kind and factor, so inserting levels moves nothing. (A save made at a new level, loaded by an older build, is not supported, as with any newer save.) B5 must come after B3.
 **Done when:** the tests pass, the goldens are unchanged, and in the browser (pane visible) a parachute descent at the top level takes the expected real time and drops to 1× when the parachute opens.
+
+> **Contradiction in this plan, followed as the user decided:** the "Done when" above and hand check 8 say the drop goes to **1×**; the user's answer 4 (below) says **4×**, and rule 4 says 4×. Built: the drop goes to 4× (`fastWarp.dropToFactor`).
+
+**Built (2026-11-14), with the advisor's corrections:** levels 1, 2, 3, 4, 8 and 16 (`physicsWarpLevels`); `fastWarp` in `data/tuning.json` (`enginesUpToFactor` 4, `dropToFactor` 4, `dropWithinImpactS` 10, `dropBelowM` 500). One rule for engines, the same one rails warp uses (`engineStatus(...).burning`), applied when a level is chosen, after the tick's commands and after every step; 4× is found by factor. A level above 4× is refused while an engine burns (`thrusting`), the ground is close (`ground`) or the parachute is open and the vessel not landed (`parachute`), and the request lands at 4×. After every step above 4× the same rules can drop the warp to 4× (`warpStopped` `engines`, `ground` or `parachute`, carrying `toFactor`; worded "slowed to 4×"; any "warp to" target is kept), and that tick stops stepping. A refused rails level falls back to 4× for a thrusting vessel or near the ground, and to 16× in air otherwise. The level list was changed alone first, and every record, the mission and the career passed before any rule was written; the tests that stated the old rules were changed: the level list (`warp.test.ts`, `catalog.test.ts`), the thrusting fallback (now 4×), and the equals-stepping test (now compared by the number of steps actually flown, warp events left out). The tuning check that rails levels be faster than the top physics level was dropped: 16× physics now sits before 10× rails, so the warp-up key from 16× slows time (the user is asked about this). The app's warp meter (`src/app/warpMeter.ts`) keeps about a second of counted frames (in flight, a vessel flown, a physics level, nothing paused or open); it shows the delivered speed past a 10% shortfall and steps the level down to the fastest that fits only after a shortfall lasting a second over at least three frames; frames over 0.5 s (stalls, resumes) and frames that do not count start it again. B4's benchmark, run again with the per-step checks: worst tick 0.5 ms at 16×.
+
+**Found:** in the tracking station nothing is flown, so physics warp runs one step per tick at every physics level: the warp-up key passes through five levels (2× to 16×) that all run at 1× before reaching 10× rails (three before this step). Not changed; reported to the user.
 
 ### B6. Lumen transfer helper
 

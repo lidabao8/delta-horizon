@@ -12,15 +12,13 @@ import { tickWorld } from '../src/sim/world/warp';
 
 /**
  * Milestone 4 step B4: what one loop tick costs at physics warp of 1, 4, 8
- * and 16 steps per tick, on busy scenes. Measurement only: the levels 8 and
- * 16 are put into a copy of the tuning here; the game's own levels are not
- * changed. Reports the median, 99th percentile and worst tick in
+ * and 16 steps per tick, on busy scenes, with step B5's checks after every
+ * step above 4×. Reports the median, 99th percentile and worst tick in
  * milliseconds. A frame at 60 Hz has 16.7 ms for everything (sim, drawing,
  * HUD); the sim's share should leave most of it free.
  */
 
-const base = testSim();
-const sim: SimContext = { ...base, catalog: { ...base.catalog, tuning: { ...base.catalog.tuning, physicsWarpLevels: [1, 2, 3, 4, 8, 16] } } };
+const sim: SimContext = testSim();
 const LEVEL_INDEX: Record<number, number> = { 1: 0, 4: 3, 8: 4, 16: 5 };
 
 /** A booster rocket of about thirty parts: a two-stage core with four stacked tanks and two pairs of boosters with stacked tanks. */
@@ -69,6 +67,8 @@ function scenes(): { name: string; world: WorldState }[] {
   boosted = fly(boosted, 60 * 25);
   boosted = fly(boosted, 1, [{ type: 'stage' }]);
   boosted = fly(boosted, 60 * 2);
+  // Engines may not burn above 4× (step B5): coast with the throttle closed, the dropped boosters still near.
+  boosted = fly(boosted, 1, [{ type: 'setThrottle', value: 0 }]);
   return [
     { name: 'Many flights (crowd)', world: findScenario('crowd').build(sim, starterRocket()) },
     { name: `${rocket.parts.length}-part booster rocket in the air, boosters dropped nearby (${boosted.vessels.length} vessels)`, world: boosted },
@@ -83,12 +83,16 @@ it('measures what a warp tick costs', () => {
   for (const scene of scenes()) {
     for (const steps of [1, 4, 8, 16]) {
       // Warm up, then time each tick.
-      let world: WorldState = { ...scene.world, warpIndex: LEVEL_INDEX[steps]! };
-      for (let i = 0; i < 30; i += 1) world = tickWorld(world, [], sim).world;
+      // The level is set again before every tick, so the measurement stays at it even where the B5 rules would
+      // drop to 4× (the parachute scene, near the ground); the per-step checks are timed with it.
+      const at = (world: WorldState): WorldState => ({ ...world, warpIndex: LEVEL_INDEX[steps]! });
+      let world: WorldState = at(scene.world);
+      for (let i = 0; i < 30; i += 1) world = tickWorld(at(world), [], sim).world;
       const times: number[] = [];
       for (let i = 0; i < 300 && activeVessel(world); i += 1) {
+        const ready = at(world);
         const start = performance.now();
-        world = tickWorld(world, [], sim).world;
+        world = tickWorld(ready, [], sim).world;
         times.push(performance.now() - start);
       }
       const sorted = [...times].sort((a, b) => a - b);

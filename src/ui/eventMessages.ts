@@ -152,7 +152,7 @@ export function eventMessage(
     case 'warpRefused':
       return { text: warpRefusedText(event.reason), tone: 'info' };
     case 'warpStopped':
-      return { text: warpStoppedText(event.reason, event.target), tone: 'info' };
+      return { text: warpStoppedText(event.reason, event.target, event.toFactor), tone: 'info' };
   }
 }
 
@@ -175,6 +175,10 @@ export function warpRefusedText(reason: WarpRefusedReason): string {
       return 'The vessel will not reach that point';
     case 'landed':
       return 'Not while standing on the ground';
+    case 'ground':
+      return 'Faster physics warp is not possible this close to the ground';
+    case 'parachute':
+      return 'Faster physics warp is not possible under an open parachute';
   }
 }
 
@@ -187,7 +191,7 @@ const TARGET_NAMES: Readonly<Record<WarpTargetKind, string>> = {
 };
 
 /** Why warp stopped by itself. Every reason has its own words. */
-export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKind): string {
+export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKind, toFactor = 4): string {
   switch (reason) {
     case 'atmosphere':
       return 'Timewarp stopped: entering the atmosphere';
@@ -199,5 +203,11 @@ export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKi
       return target === 'node' ? 'Timewarp stopped: time to burn' : `Timewarp stopped: at ${TARGET_NAMES[target ?? 'point']}`;
     case 'soiChanged':
       return `Timewarp stopped: a new sphere of influence before ${TARGET_NAMES[target ?? 'point']}`;
+    case 'engines':
+      return `Timewarp slowed to ${toFactor}×: engines run only up to ${toFactor}×`;
+    case 'ground':
+      return `Timewarp slowed to ${toFactor}×: the ground is close`;
+    case 'parachute':
+      return `Timewarp slowed to ${toFactor}×: the parachute is open`;
   }
 }

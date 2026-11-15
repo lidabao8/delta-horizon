@@ -12,6 +12,7 @@ import { activeVessel, type VesselState, type WorldState } from './state';
 import { stepPhysics, type StepResult } from './step';
 import { updateCareer } from '../career/update';
 import { stopsAtItsTime } from './warpTarget';
+import { fastWarpBlocker, isFastPhysicsWarp, physicsIndexAtMost } from './fastWarp';
 
 /** Every warp level in order: the physics levels, then the rails levels. */
 export const warpLevels = (tuning: Tuning): number[] => [...tuning.physicsWarpLevels, ...tuning.railsWarpLevels];
@@ -30,19 +31,25 @@ export const isRailsWarp = (world: WorldState, tuning: Tuning): boolean =>
  */
 export function setWarp(given: WorldState, index: number, sim: SimContext): StepResult {
   const tuning = sim.catalog.tuning;
-  const target = Math.min(warpLevels(tuning).length - 1, Math.max(0, Math.round(index)));
+  const asked = Math.min(warpLevels(tuning).length - 1, Math.max(0, Math.round(index)));
+  const active = activeVessel(given);
+  const enginesIndex = physicsIndexAtMost(tuning, tuning.fastWarp.enginesUpToFactor);
+  // Physics warp faster than engines may run is refused while they burn, the ground is close or the parachute is open.
+  const fastBlocker = asked > enginesIndex && asked < tuning.physicsWarpLevels.length && active ? fastWarpBlocker(active, given.timeS, sim) : null;
+  const target = fastBlocker ? enginesIndex : asked;
+  const refusal: SimEvent[] = fastBlocker && active ? [{ type: 'warpRefused', timeS: given.timeS, vesselId: active.id, reason: fastBlocker }] : [];
   // Back to normal speed ends any "warp to".
   const world = target === 0 && given.warpTarget ? { ...given, warpTarget: null } : given;
   const wasRails = isRailsWarp(world, tuning);
   const willBeRails = target >= tuning.physicsWarpLevels.length;
-  const active = activeVessel(world);
 
   if (willBeRails && !wasRails) {
     const blocker = active ? railsBlocker(active, sim) : null;
     if (active && blocker) {
-      // Go as fast as physics warp allows instead.
+      // Go as fast as physics warp allows instead: 4× while the engines burn or near the ground, the top level otherwise.
+      const fallback = fastWarpBlocker(active, world.timeS, sim) ? enginesIndex : tuning.physicsWarpLevels.length - 1;
       return {
-        world: { ...world, warpIndex: Math.min(target, tuning.physicsWarpLevels.length - 1) },
+        world: { ...world, warpIndex: Math.min(target, fallback) },
         events: [{ type: 'warpRefused', timeS: world.timeS, vesselId: active.id, reason: blocker }],
       };
     }
@@ -68,10 +75,32 @@ export function setWarp(given: WorldState, index: number, sim: SimContext): Step
           vessel.id === world.activeVesselId ? toPhysics(vessel, world.timeS, sim) : vessel,
         ),
       },
-      events: [],
+      events: refusal,
     };
   }
-  return { world: { ...world, warpIndex: target }, events: [] };
+  return { world: { ...world, warpIndex: target }, events: refusal };
+}
+
+/** The reason a drop from fast physics warp gives, for each thing that causes it. */
+const DROP_REASON = { thrusting: 'engines', ground: 'ground', parachute: 'parachute' } as const;
+
+/**
+ * Drops fast physics warp to the drop level when the flown vessel may not
+ * warp that fast any more (engines burning, ground close, parachute open),
+ * with a `warpStopped` saying why. Keeps any "warp to" target. Null when
+ * nothing needs to change.
+ */
+function dropFastWarp(world: WorldState, sim: SimContext): StepResult | null {
+  const tuning = sim.catalog.tuning;
+  if (!isFastPhysicsWarp(world, tuning)) return null;
+  const vessel = activeVessel(world);
+  const blocker = vessel ? fastWarpBlocker(vessel, world.timeS, sim) : null;
+  if (!vessel || !blocker) return null;
+  const index = physicsIndexAtMost(tuning, tuning.fastWarp.dropToFactor);
+  return {
+    world: { ...world, warpIndex: index },
+    events: [{ type: 'warpStopped', timeS: world.timeS, vesselId: vessel.id, reason: DROP_REASON[blocker], toFactor: tuning.physicsWarpLevels[index]! }],
+  };
 }
 
 const lost = (vessel: VesselState, timeS: number, cause: 'atmosphere' | 'impact'): SimEvent =>
@@ -242,6 +271,12 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     events.push(...result.events);
   }
   current = withLiveTarget(current);
+  // A command may have lit an engine (or the throttle opened one) above 4×: drop before stepping.
+  const dropped = dropFastWarp(current, sim);
+  if (dropped) {
+    current = dropped.world;
+    events.push(...dropped.events);
+  }
 
   if (isRailsWarp(current, tuning)) {
     const result = railsTick(current, warpFactor(current, tuning) * FIXED_DT_S, sim);
@@ -261,6 +296,13 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
       const dropped = setWarp(current, 0, sim);
       current = dropped.world;
       events.push(...dropped.events, stop);
+      break;
+    }
+    // Above 4×, the engines, the ground and the parachute are checked after every step; a drop ends the tick's stepping.
+    const slowed = dropFastWarp(current, sim);
+    if (slowed) {
+      current = slowed.world;
+      events.push(...slowed.events);
       break;
     }
   }

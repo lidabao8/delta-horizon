@@ -74,6 +74,10 @@ export function warpRefusalText(reason: WarpRefusalReason): string {
       return 'Not a point ahead';
     case 'landed':
       return 'Not while landed';
+    case 'ground':
+      return 'Not this close to the ground';
+    case 'parachute':
+      return 'Not under an open parachute';
   }
 }
 

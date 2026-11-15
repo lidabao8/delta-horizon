@@ -22,6 +22,18 @@ export const TuningSchema = z
     /** Whole numbers of fixed steps per frame. The first must be 1 (normal speed). */
     physicsWarpLevels: z.array(z.number().int().positive()).min(1),
     railsWarpLevels: z.array(positive).min(1),
+    /**
+     * Physics warp above `enginesUpToFactor` (Milestone 4): engines may not
+     * burn there, and above it warp drops to `dropToFactor` when the ground is
+     * close (an impact within `dropWithinImpactS`, or the lowest point below
+     * `dropBelowM` while descending) or the parachute is open.
+     */
+    fastWarp: z.strictObject({
+      enginesUpToFactor: z.number().int().positive(),
+      dropToFactor: z.number().int().positive(),
+      dropWithinImpactS: positive,
+      dropBelowM: positive,
+    }),
     maxPredictedPatches: z.number().int().positive(),
     /** The encounter search looks this many vessel orbits ahead. */
     encounterSearchOrbits: positive,
@@ -59,15 +71,9 @@ export const TuningSchema = z
     if (!ascending(tuning.railsWarpLevels)) {
       ctx.addIssue({ code: 'custom', path: ['railsWarpLevels'], message: 'must be in ascending order' });
     }
-    const topPhysics = tuning.physicsWarpLevels.at(-1);
-    const firstRails = tuning.railsWarpLevels[0];
-    if (topPhysics !== undefined && firstRails !== undefined && firstRails <= topPhysics) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['railsWarpLevels'],
-        message: 'must all be faster than the top physics warp level',
-      });
-    }
+    // Rails levels need not all be faster than the top physics level: since Milestone 4 the physics levels go
+    // up to 16x while rails warp still starts at 10x (user decision, 2026-11-14), so the warp-up key from 16x
+    // physics goes to 10x rails.
     if (tuning.turnAcceleration.maxRadS2 < tuning.turnAcceleration.minRadS2) {
       ctx.addIssue({ code: 'custom', path: ['turnAcceleration', 'maxRadS2'], message: 'must not be below minRadS2' });
     }

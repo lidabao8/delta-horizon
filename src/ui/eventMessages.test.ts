@@ -111,9 +111,9 @@ describe('messages for boosters (Milestone 3b)', () => {
 describe('warp messages and sounds, one per reason (Milestone 4 step B3)', () => {
   // Records keyed by every reason: a reason added to the sim without wording here fails to compile.
   const REFUSED: Record<WarpRefusedReason, true> = {
-    thrusting: true, atmosphere: true, noNode: true, noApoapsis: true, noPeriapsis: true, noSoiChange: true, notAhead: true, landed: true,
+    thrusting: true, atmosphere: true, noNode: true, noApoapsis: true, noPeriapsis: true, noSoiChange: true, notAhead: true, landed: true, ground: true, parachute: true,
   };
-  const STOPPED: Record<WarpStoppedReason, true> = { atmosphere: true, impact: true, maneuver: true, target: true, soiChanged: true };
+  const STOPPED: Record<WarpStoppedReason, true> = { atmosphere: true, impact: true, maneuver: true, target: true, soiChanged: true, engines: true, ground: true, parachute: true };
 
   it('gives every refusal its own words, keeping the old ones', () => {
     const texts = (Object.keys(REFUSED) as WarpRefusedReason[]).map((reason) => warpRefusedText(reason));
@@ -130,12 +130,15 @@ describe('warp messages and sounds, one per reason (Milestone 4 step B3)', () =>
     expect(warpStoppedText('target', 'soi')).toBe('Timewarp stopped: at the new sphere of influence');
     expect(warpStoppedText('target', 'node')).toBe('Timewarp stopped: time to burn');
     expect(warpStoppedText('soiChanged', 'periapsis')).toBe('Timewarp stopped: a new sphere of influence before periapsis');
+    expect(warpStoppedText('engines', undefined, 4)).toBe('Timewarp slowed to 4×: engines run only up to 4×');
+    expect(warpStoppedText('ground', undefined, 4)).toBe('Timewarp slowed to 4×: the ground is close');
+    expect(warpStoppedText('parachute', undefined, 4)).toBe('Timewarp slowed to 4×: the parachute is open');
   });
 
   it('warns for the air and the ground, chimes for an arrival', () => {
     for (const reason of Object.keys(STOPPED) as WarpStoppedReason[]) {
       const sound = warpStoppedCue(reason).id;
-      expect(sound).toBe(reason === 'atmosphere' || reason === 'impact' ? 'warning' : 'chime');
+      expect(sound).toBe(reason === 'atmosphere' || reason === 'impact' || reason === 'ground' ? 'warning' : 'chime');
     }
   });
 });
