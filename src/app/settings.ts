@@ -27,7 +27,7 @@ export const MIN_UI_SCALE = 0.75;
 export const MAX_UI_SCALE = 2;
 
 /** The flight HUD's width and the height the panels need at 100%, in CSS pixels. */
-const HUD_WIDTH_AT_1X_PX = 660;
+const HUD_WIDTH_AT_1X_PX = 720;
 const LAYOUT_HEIGHT_AT_1X_PX = 460;
 
 /**

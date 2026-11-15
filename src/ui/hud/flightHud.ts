@@ -12,8 +12,9 @@ import {
   formatSpeed,
 } from '../format';
 import { AttitudeIndicator } from './attitudeIndicator';
-
-const SAS_LABELS = { off: 'Off', hold: 'Hold', prograde: 'Prograde', retrograde: 'Retrograde', maneuver: 'Maneuver' } as const;
+import { SasMenu } from './sasMenu';
+import { SAS_MODES, type SasMode } from '../../sim/flight/sas';
+import type { Command } from '../../sim/world/commands';
 
 export interface HudState {
   /** Null when there is no vessel to report on. */
@@ -23,6 +24,12 @@ export interface HudState {
   readonly warpLabel: string;
   /** The key bound to deploying the legs, for the warning. */
   readonly legsKey?: string;
+  /** The SAS modes this game allows (in a career, those researched); every mode when left out. */
+  readonly sasModes?: readonly SasMode[];
+  /** The research that unlocks each SAS mode needing one, by name. */
+  readonly sasUnlocks?: Partial<Record<SasMode, string>>;
+  /** The key that cycles SAS, for the menu's tooltips. */
+  readonly sasKey?: string;
 }
 
 /** The legs' state in a word, or the warning when they are stowed close above the ground on the way down. */
@@ -134,7 +141,7 @@ export class FlightHud {
   private readonly reference: TextCell;
   private readonly throttle = gauge('Throttle');
   private readonly propellant = gauge('Propellant');
-  private readonly sas = readout('SAS');
+  private readonly sasMenu: SasMenu;
   private readonly parachute = readout('Parachute');
   private readonly legs = readout('Legs');
   private readonly nextStage = readout('Next stage');
@@ -145,7 +152,9 @@ export class FlightHud {
   private readonly nodeStart = readout('Start burn in');
   private readonly warp = readout('Warp');
 
-  constructor() {
+  /** `onCommand` receives the commands the HUD's own controls send (the SAS menu). */
+  constructor(onCommand: (command: Command) => void = () => {}) {
+    this.sasMenu = new SasMenu(onCommand);
     const clock = el('div', 'hud-panel hud-clock');
     const date = el('div', 'hud-date');
     const mission = el('div', 'hud-mission');
@@ -172,16 +181,18 @@ export class FlightHud {
     guideTarget(this.periapsis.row, 'periapsis');
     guideTarget(this.throttle.row, 'throttle');
     guideTarget(this.propellant.row, 'propellant');
-    guideTarget(this.sas.row, 'sas');
+    guideTarget(this.sasMenu.element, 'sas');
     guideTarget(this.warp.row, 'warp');
 
     const centre = guideTarget(el('div', 'hud-panel hud-attitude'), 'attitude');
     const reference = el('div', 'hud-reference');
-    centre.append(this.attitude.element, reference);
+    const dialRow = el('div', 'hud-dial-row');
+    dialRow.append(this.sasMenu.element, this.attitude.element);
+    centre.append(dialRow, reference);
     this.reference = new TextCell(reference);
 
     const right = el('div', 'hud-panel hud-column');
-    right.append(this.throttle.row, this.propellant.row, this.nextStage.row, this.sas.row, this.parachute.row, this.legs.row, this.warp.row);
+    right.append(this.throttle.row, this.propellant.row, this.nextStage.row, this.parachute.row, this.legs.row, this.warp.row);
     guideTarget(this.parachute.row, 'parachute');
     this.legs.row.hidden = true;
 
@@ -189,7 +200,10 @@ export class FlightHud {
     cluster.append(left, centre, right);
     this.nodePanel.append(this.nodeDeltaV.row, this.nodeTime.row, this.nodeBurn.row, this.nodeStart.row);
     this.nodePanel.hidden = true;
-    this.element.append(clock, this.nodePanel, cluster);
+    // The node panel sits in one column with the cluster, so it stays just above it whatever the cluster's height.
+    const bottom = el('div', 'hud-bottom');
+    bottom.append(this.nodePanel, cluster);
+    this.element.append(clock, bottom);
   }
 
   update(state: HudState): void {
@@ -210,12 +224,13 @@ export class FlightHud {
     if (!readouts) {
       this.missionTime.set('No vessel');
       this.body.set('');
-      for (const cell of [this.altitude, this.vertical, this.horizontal, this.mass, this.sas, this.nextStage, this.apoapsis, this.periapsis]) {
+      for (const cell of [this.altitude, this.vertical, this.horizontal, this.mass, this.nextStage, this.apoapsis, this.periapsis]) {
         cell.value.set('—');
       }
       this.reference.set('');
       this.legs.row.hidden = true;
       this.attitude.update(0, null);
+      this.sasMenu.update({ current: 'off', allowed: [], hasNode: false, unlocks: {} });
       setGauge(this.throttle, 0, '—');
       setGauge(this.propellant, 0, '—');
       return;
@@ -230,7 +245,13 @@ export class FlightHud {
     this.apoapsis.value.set(apsisText(readouts.apoapsisAltitudeM, readouts.timeToApoapsisS));
     this.periapsis.value.set(apsisText(readouts.periapsisAltitudeM, readouts.timeToPeriapsisS));
 
-    this.sas.value.set(SAS_LABELS[readouts.sasMode]);
+    this.sasMenu.update({
+      current: readouts.sasMode,
+      allowed: state.sasModes ?? SAS_MODES,
+      hasNode: readouts.node !== null,
+      unlocks: state.sasUnlocks ?? {},
+      ...(state.sasKey ? { key: state.sasKey } : {}),
+    });
     this.nextStage.value.set(nextStageText(readouts.nextStage));
     this.parachute.row.hidden = !readouts.hasParachute;
     this.parachute.value.set(parachuteText(readouts));

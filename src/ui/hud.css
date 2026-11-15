@@ -39,11 +39,18 @@
   min-height: 1.1em;
 }
 
-.hud-cluster {
+.hud-bottom {
   position: absolute;
   left: 50%;
   bottom: 0.9rem;
   transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.hud-cluster {
   display: flex;
   align-items: stretch;
   gap: 0.6rem;
@@ -167,10 +174,6 @@
 }
 
 .hud-node {
-  position: absolute;
-  left: 50%;
-  bottom: 13.2rem;
-  transform: translateX(-50%);
   display: flex;
   gap: 1.6rem;
   padding: 0.5rem 0.9rem;
@@ -258,4 +261,83 @@
 .dev-hint {
   font-size: 0.7rem;
   color: var(--text-dim);
+}
+
+.hud-dial-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* The SAS menu: one icon per mode beside the dial. */
+.sas-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.sas-button {
+  pointer-events: auto;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0.2rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--border);
+  background: #121a28;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.sas-button:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.sas-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.sas-icon .sas-dot,
+.sas-icon-maneuver path {
+  fill: currentColor;
+}
+
+.sas-icon-prograde {
+  color: var(--prograde);
+}
+
+.sas-icon-retrograde {
+  color: var(--retrograde);
+}
+
+.sas-icon-maneuver {
+  color: var(--maneuver);
+}
+
+.sas-button.sas-lit {
+  background: #233a5c;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  color: var(--text);
+}
+
+.sas-button.sas-locked,
+.sas-button.sas-disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+/* A locked mode is struck through, so it reads as locked without its color. */
+.sas-button.sas-locked {
+  background: repeating-linear-gradient(135deg, #121a28 0 4px, #1c2535 4px 6px);
+}
+
+.sas-button.sas-locked:hover,
+.sas-button.sas-disabled:hover {
+  border-color: var(--border);
 }

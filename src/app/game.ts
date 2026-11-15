@@ -114,7 +114,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const openingDesign = (await library.loadWorkbench()) ?? rocket;
 
   const ui = el('div', 'ui');
-  const hud = new FlightHud();
+  // The HUD's SAS menu sends its commands to the flight, as the keys do.
+  const hud = new FlightHud((command) => scene.queue(command));
   const messages = new Messages();
   const overlay = new Overlay();
   const audio = new AudioEngine();
@@ -979,7 +980,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
           scene.frame(pauseMenuOpen ? 1 : alpha, width, height);
         }
         if (mode === 'flight') {
-          const hudState = { ...scene.hudState(), legsKey: describeAction(settings.bindings, 'toggleLegs') };
+          const hudState = {
+            ...scene.hudState(),
+            legsKey: describeAction(settings.bindings, 'toggleLegs'),
+            sasKey: describeAction(settings.bindings, 'cycleSas'),
+          };
           hud.update(hudState);
           flying = hudState.readouts;
         } else {

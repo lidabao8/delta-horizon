@@ -32,7 +32,7 @@ import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
 import type { Action } from './bindings';
 import { flightCommands, warpCommands } from './flightControls';
-import { allowed } from '../sim/career/tech';
+import { allowed, sasModeUnlocks } from '../sim/career/tech';
 
 /** A step's events, with the vessel that was being flown when they happened. */
 export type EventListener = (events: readonly SimEvent[], activeVesselId: string | null) => void;
@@ -495,6 +495,8 @@ export class FlightScene {
       readouts: vessel ? flightReadouts(vessel, this.world.timeS, this.sim) : null,
       gameTimeS: this.world.timeS,
       dayLengthS: TWO_PI / Math.abs(root.rotationRateRadS),
+      sasModes: allowed(this.world.career, this.sim.catalog).sasModes,
+      sasUnlocks: sasModeUnlocks(this.sim.catalog),
       warpLabel: `${warpFactor(this.world, this.sim.catalog.tuning).toLocaleString('en-US')}×${
         isRailsWarp(this.world, this.sim.catalog.tuning) ? ' rails' : ''
       }`,

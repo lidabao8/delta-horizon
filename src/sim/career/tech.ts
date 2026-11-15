@@ -67,6 +67,18 @@ export function allowed(career: CareerState | null, catalog: Catalog): Allowed {
   };
 }
 
+/**
+ * The name of the research that unlocks each SAS mode needing one (the first
+ * such node in the tree), for the HUD's locked icons. Off and hold need none.
+ */
+export function sasModeUnlocks(catalog: Catalog): Partial<Record<SasMode, string>> {
+  const names: Partial<Record<SasMode, string>> = {};
+  for (const node of catalog.tech) {
+    for (const mode of node.unlocks.sasModes ?? []) names[mode] ??= node.name;
+  }
+  return names;
+}
+
 /** Why a node cannot be researched now, or null if it can. */
 export function researchBlocker(career: CareerState, nodeId: string, catalog: Catalog): string | null {
   const node = catalog.tech.find((candidate) => candidate.id === nodeId);
