@@ -151,7 +151,8 @@ export type SimEventType = SimEvent['type'];
  * warp); thrusting, near the ground or under a parachute (physics warp above
  * 4×); or there is no such point ahead (no node, an escape path with no
  * apoapsis inside the sphere, no periapsis ahead, no change of sphere found
- * before the air or the ground, a time not ahead of now, standing on the ground).
+ * before the air or the ground, a time not ahead of now, the node's burn
+ * already due, standing on the ground).
  */
 export type WarpRefusedReason =
   | 'thrusting'
@@ -163,6 +164,7 @@ export type WarpRefusedReason =
   | 'noPeriapsis'
   | 'noSoiChange'
   | 'notAhead'
+  | 'burnNow'
   | 'landed';
 
 /**

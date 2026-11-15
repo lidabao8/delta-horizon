@@ -467,8 +467,7 @@
   position: absolute;
   top: 10rem;
   left: 0.9rem;
-  /* Never down into the HUD at the bottom: in a short window the column scrolls instead. */
-  max-height: calc(100% - 10rem - 19rem);
+  /* The game sets max-height each frame so the column never runs into the HUD below it; when short, it scrolls. */
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -502,10 +501,10 @@
   position: relative;
   box-sizing: border-box;
   width: 17.5rem;
-  padding: 0.7rem 0.9rem;
+  padding: 0.6rem 0.9rem;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.35rem;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 0.5rem;
@@ -661,4 +660,9 @@
 
 .orbit-menu-item:hover {
   background: #233a5c;
+}
+
+/* The node panel on the map shows the node's figures; the HUD's node strip steps aside meanwhile. */
+.hud.hud-node-in-panel .hud-node {
+  display: none;
 }

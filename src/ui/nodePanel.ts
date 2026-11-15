@@ -96,7 +96,8 @@ export class NodePanel {
       orbit(1),
     );
     this.extras.append(button('Warp to node', 'Warp until it is time to start the burn', () => actions.warpToNode(), 'node-delete node-warp'));
-    this.element.append(el('div', 'readout-label node-time-label', 'Move the node'), time, this.extras);
+    time.title = 'Move the node earlier or later';
+    this.element.append(time, this.extras);
     this.element.append(button('Delete node', 'Remove the node (Delete key)', () => actions.remove(), 'node-delete'));
   }
 

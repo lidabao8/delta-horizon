@@ -72,6 +72,8 @@ export function warpRefusalText(reason: WarpRefusalReason): string {
       return 'No change of sphere ahead';
     case 'notAhead':
       return 'Not a point ahead';
+    case 'burnNow':
+      return 'Time to burn already';
     case 'landed':
       return 'Not while landed';
     case 'ground':

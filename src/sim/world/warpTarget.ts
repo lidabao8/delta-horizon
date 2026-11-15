@@ -23,7 +23,8 @@ export function warpTargetTime(vessel: VesselState, kind: WarpTargetKind, nowS: 
     const burn = nodeInfo(vessel, nowS, sim);
     if (!burn) return { refused: 'noNode' };
     const stopAtS = nowS + (burn.startInS ?? burn.timeToNodeS) - sim.catalog.tuning.warpStopBeforeBurnS;
-    return stopAtS > nowS ? { timeS: stopAtS } : { refused: 'notAhead' };
+    // Warp stops this long before the burn should start; once that moment has come, it is time to burn.
+    return stopAtS > nowS ? { timeS: stopAtS } : { refused: 'burnNow' };
   }
   if (vessel.motion.kind === 'landed') return { refused: 'landed' };
 

@@ -984,6 +984,17 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const mapSide = el('div', 'map-side');
   mapSide.append(transferPanel.element, nodePanel.element);
   ui.append(mapSide, orbitMenu.element);
+  /** Keeps the left column clear of the HUD at the bottom: down to its top where they overlap side to side, else to the window's foot. */
+  const fitMapSide = (): void => {
+    if (transferPanel.element.hidden && nodePanel.element.hidden) return;
+    const side = mapSide.getBoundingClientRect();
+    const hudBottom = hud.element.querySelector('.hud-bottom')?.getBoundingClientRect();
+    const margin = 8;
+    const overlaps = hudBottom !== undefined && hudBottom.width > 0 && hudBottom.left < side.right && hudBottom.right > side.left;
+    const limitPx = Math.max(80, (overlaps ? hudBottom.top : window.innerHeight) - side.top - margin);
+    const value = `${Math.floor(limitPx)}px`;
+    if (mapSide.style.maxHeight !== value) mapSide.style.maxHeight = value;
+  };
   /** The node panel's figures for this frame, or null when it should not show. */
   const updateNodePanel = (): void => {
     const vessel = activeVessel(scene.state);
@@ -991,11 +1002,14 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const show = mapOpen && mode === 'flight' && mapControls.nodeSelected && vessel !== undefined && node !== null && !overlay.open;
     if (!node) mapControls.nodeSelected = false;
     mapView.setNodeSelected(show);
+    // With the node panel open, the HUD's node strip would repeat its figures: it steps aside, leaving room on short windows.
+    if (hud.element.classList.contains('hud-node-in-panel') !== show) hud.element.classList.toggle('hud-node-in-panel', show);
     const figures = show ? nodePanelFigures(vessel, node, scene.state.timeS, scene.nodePrediction, sim) : null;
     nodePanel.update(figures, figures !== null && periodAtNode(scene.nodePrediction, vessel!.bodyId, sim) !== null, bodyName);
     // The Lumen helper shows on the map while a vessel is flown; it says why when it cannot help.
     const helping = mapOpen && mode === 'flight' && !overlay.open;
     transferPanel.update(helping ? scene.lumenTransfer() : null, scene.state.timeS, allowed(scene.state.career, sim.catalog).maneuverNodes ? null : 'Orbital navigation');
+    fitMapSide();
   };
 
   if (import.meta.env.DEV) {

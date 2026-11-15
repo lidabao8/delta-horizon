@@ -152,6 +152,9 @@ describe('refusals', () => {
     // A path into the air before any change of sphere.
     expect(refused(ellipse(0.985), 'soi')).toBe('noSoiChange');
     expect(refused(ellipse(), 'node')).toBe('noNode');
+    // The burn already due: warp to the node has nowhere to go.
+    const due = tickWorld(ellipse(), [{ type: 'setNode', timeS: ellipse().timeS + 5, progradeMS: 50, radialMS: 0 }], sim).world;
+    expect(refused(due, 'node')).toBe('burnNow');
     const world = ellipse();
     expect(refused(world, 'point', world.timeS - 1)).toBe('notAhead');
     expect(refused(spawnOnPad(emptyWorld(), starterRocket(), 'cradle', sim).world, 'apoapsis')).toBe('landed');

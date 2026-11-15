@@ -44,7 +44,7 @@
 - [x] B5. Faster physics warp (**the tick and the loop**)
 - [x] B6. Lumen transfer helper
 - [x] B7. Hints, controls reference and tutorial for 4b
-- [ ] B8. Documents, hand checks and review
+- [x] B8. Documents, hand checks and review
 
 ## Hard constraints
 
@@ -375,6 +375,19 @@ The map hint mentions the node panel and warp-to; the warp hint mentions the fas
 ### B8. Documents, hand checks and review
 
 `docs/handoff.md`, `docs/design-status.md` (§4 navigation and map, §11 technical notes), `CLAUDE.md` (decisions; the event finder wording from B3; the save format version). The advisor reviews 4b.
+
+**Done (2026-11-14).** The advisor's review of 4b asked for: a look at 4b's screens at other sizes (below); the records checked again (no old record or fixture, and none of B0's, changed; `golden.test.ts` changed only where two `serializeSave` calls, run only when a fixture is missing, gained the catalog argument); its own words for "Warp to node" once the burn is due (`burnNow`: "It is already time to burn"); and `CLAUDE.md` brought up to date (physics warp to 16×, `npm run bench:warp`, the warp records outside `golden:update`).
+
+**Sizes measured in the browser** with the map open, the Lumen helper and the node panel both showing. The map's left column is now fitted each frame to stop above the HUD where the two overlap side to side, and to reach the window's foot where they do not; the HUD's node strip steps aside while the node panel is open (it shows the same figures).
+
+| Window, interface size | Left column | Clock panel and warp row |
+|---|---|---|
+| 1,024 × 768, 100% | fits whole | fits |
+| 1,024 × 768, 75% | fits whole | fits |
+| 1,024 × 768, 200% (capped to about 142%) | scrolls | fits |
+| 800 × 600, 100% | scrolls | fits |
+
+At large sizes in small windows the HUD at the bottom is so wide that it lies under the left column on either side, so the column scrolls; capping the interface size to fit the map would have limited it to about 100% on a 768 px tall screen. On a MacBook Air window at 100% (about 1,470 × 830) the HUD leaves the left side free and the column fits whole (by arithmetic, not looked at). Hand check 21 covers it.
 
 ## Records
 

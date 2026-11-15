@@ -173,6 +173,8 @@ export function warpRefusedText(reason: WarpRefusedReason): string {
       return 'No change of sphere of influence ahead: this path meets nothing, or reaches the air or the ground first';
     case 'notAhead':
       return 'The vessel will not reach that point';
+    case 'burnNow':
+      return 'It is already time to burn: no warp to the node';
     case 'landed':
       return 'Not while standing on the ground';
     case 'ground':

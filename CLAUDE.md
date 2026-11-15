@@ -26,7 +26,8 @@ A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflig
 - `npm run typecheck`: type-check without building
 - `npm run build`: type-check, then make the production build in `dist/`
 - `npm run preview`: serve the production build locally
-- `npm run golden:update`: re-record the golden regression files (only when a change to flight is meant)
+- `npm run golden:update`: re-record the golden regression files (only when a change to flight is meant). It does not cover the Milestone 4 warp records (`goldenWarp.test.ts`), which are re-recorded on their own: `UPDATE_GOLDEN=1 npx vitest run src/sim/world/goldenWarp.test.ts`
+- `npm run bench:warp`: time a warp tick at 1, 4, 8 and 16 steps per tick on busy scenes (not part of `npm test`)
 
 `.claude/launch.json` has a `dev` entry, so a session can open the game in its browser pane.
 
@@ -42,7 +43,7 @@ A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflig
 - **Data-driven content.** Parts, planets and (later) tech nodes are defined in JSON files under `data/`, validated against a schema on load. No hard-coded part stats in game logic. Gameplay constants (drag coefficient, touchdown limits, warp levels and so on) live in `data/tuning.json`.
 - **The sim emits events.** Each step returns a list of events (stage separated, landed, destroyed, entered a sphere of influence). Messages, audio and the tutorial react to these; the sim knows nothing about them.
 - **Input goes through a bindings table.** Keys map to named actions, and actions become sim commands, so every control can be rebound.
-- **Two orbit modes, cleanly switched.** *Physics mode:* RK4 at the fixed step, for the active vessel (and debris near it) at 1–4× warp. *Rails mode:* analytic Kepler propagation, for bodies always, for every other vessel, and for the active vessel during rails warp (only allowed with no thrust, above the atmosphere, not in ground contact).
+- **Two orbit modes, cleanly switched.** *Physics mode:* RK4 at the fixed step, for the active vessel (and debris near it) at 1–16× warp (more steps per tick, never a larger step; engines only up to 4×). *Rails mode:* analytic Kepler propagation, for bodies always, for every other vessel, and for the active vessel during rails warp (only allowed with no thrust, above the atmosphere, not in ground contact).
 - **A rails orbit is a state vector at an epoch** (`r0`, `v0`, `t0`, parent body), propagated with universal variables so ellipses, hyperbolas and near-circular orbits share one code path. Classical elements (a, e, Ap, Pe) are derived for display only. Physics → rails stores the state bit-for-bit; rails → physics evaluates the orbit at the current time.
 - **Patched conics, for the whole game.** Each vessel orbits exactly one body at a time. Sphere-of-influence transitions recompute the orbit relative to the new body. There is no N-body mode.
 - **One event finder.** Rails warp and map trajectory prediction use the same "next event" code (SOI exit, SOI entry, atmosphere entry, surface impact). Rails warp also stops before the maneuver node's burn and at a "warp to" target, compared with the finder's events in one place (`railsTick`). Warp never steps past an event.
