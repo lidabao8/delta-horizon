@@ -7,8 +7,9 @@ import { elementsFromState } from '../sim/orbit/elements';
 import { propagateKepler, type StateVector } from '../sim/orbit/kepler';
 import { timeSincePeriapsis } from '../sim/orbit/anomaly';
 import { maneuverAxes, nodeDeltaVSize } from '../sim/orbit/maneuver';
-import { predictWithNode, type NodePrediction, type Patch } from '../sim/orbit/patches';
-import { groundClearanceM } from '../sim/world/rails';
+import type { NodePrediction, Patch } from '../sim/orbit/patches';
+import { burnNode, vesselChain, type VesselChain } from '../sim/world/nodes';
+import { timeToPeriapsis } from '../sim/orbit/elements';
 import { formatDistance, formatSpeed } from '../ui/format';
 import { airAt } from '../sim/bodies/atmosphere';
 import { bodyRotationAt, surfaceStateAt } from '../sim/bodies/rotation';
@@ -26,7 +27,7 @@ import type { SimContext } from '../sim/world/context';
 import type { SimEvent } from '../sim/world/events';
 import { vesselKinematics } from '../sim/world/kinematics';
 import { flightReadouts } from '../sim/world/readouts';
-import { activeVessel, findVessel, firstNode, type VesselState, type WorldState } from '../sim/world/state';
+import { activeVessel, findVessel, type VesselState, type WorldState } from '../sim/world/state';
 import { tickWorld, warpLevels } from '../sim/world/warp';
 import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
@@ -37,6 +38,7 @@ import type { AtmosphereBarInput } from '../ui/hud/atmosphereBar';
 import { planningReadouts } from '../sim/world/flightPlanning';
 import { transferWindow, type TransferWindow } from '../sim/orbit/transfer';
 import { logFor, logForWorld, logTick, type FlightLog } from './flightLog';
+import type { EditedNode } from './nodeEditing';
 import { liveTarget, nextTargetInRange, targetReadouts } from '../sim/world/target';
 import type { BodyAppearance } from '../sim/data/bodySchema';
 
@@ -75,9 +77,12 @@ export class FlightScene {
   private bodyId: string;
   private highestAltitudeM = 0;
   private topSpeedMS = 0;
-  private prediction: NodePrediction | null = null;
-  /** The node as last edited on the map, until the sim has caught up with it. */
-  private plannedNode: { timeS: number; progradeMS: number; radialMS: number } | null = null;
+  /** The predicted path with the chain of nodes on it, as last worked out for the map. */
+  private chain: VesselChain | null = null;
+  /** The nodes as last edited on the map, until the sim has caught up with them. */
+  private plannedNodes: EditedNode[] | null = null;
+  /** Which node of the chain the map's handles and the node panel edit. */
+  private selected = 0;
   private patchesKey = '';
   private patchesAtMs = 0;
   private patchesFor: object | null = null;
@@ -122,8 +127,9 @@ export class FlightScene {
     this.topSpeedMS = 0;
     this.lastFlightTimeS = null;
     this.log = logFor(world);
-    this.plannedNode = null;
-    this.prediction = null;
+    this.plannedNodes = null;
+    this.chain = null;
+    this.selected = 0;
     this.patchesKey = '';
     this.view.clearEffects();
   }
@@ -194,7 +200,7 @@ export class FlightScene {
       ? {
           ...flown0,
           warpIndex: this.world.warpIndex,
-          hasNode: firstNode(flown0) !== null,
+          hasNode: burnNode(flown0) !== null,
           sasModes: allowed(this.world.career, this.sim.catalog).sasModes,
         }
       : undefined;
@@ -233,7 +239,7 @@ export class FlightScene {
     logTick(this.log, before, this.world, result.events, this.sim);
 
     // Once the sim has the node the player set (or has finished or dropped it), stop overriding it.
-    if (this.plannedNode && commands.length === 0) this.plannedNode = null;
+    if (this.plannedNodes && commands.length === 0) this.plannedNodes = null;
 
     for (const event of result.events) {
       if (event.type === 'destroyed') {
@@ -346,6 +352,7 @@ export class FlightScene {
     const vessels: MapVessel[] = [];
     const orbits: MapOrbit[] = [];
     let node: MapNode | null = null;
+    let otherNodes: MapFrame['otherNodes'] = [];
     for (const vessel of this.world.vessels) {
       const body = getBody(this.sim.bodies, vessel.bodyId);
       const centre = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
@@ -372,8 +379,9 @@ export class FlightScene {
         orbits.push(...predicted.orbits);
       }
       node = predicted.node;
+      otherNodes = predicted.otherNodes;
     }
-    return { screenWidth, screenHeight, bodies, vessels, orbits, node };
+    return { screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes };
   }
 
   /**
@@ -382,25 +390,21 @@ export class FlightScene {
    * prediction is the expensive part, so it is redone a few times a second
    * rather than every frame (and at once when the vessel's motion or node changes).
    */
-  private predictedOrbits(vessel: VesselState, state: StateVector, timeS: number): { orbits: MapOrbit[]; node: MapNode | null } {
-    const tuning = this.sim.catalog.tuning;
-    const node = this.plannedNode ?? firstNode(vessel);
-    const key = `${vessel.id}/${vessel.bodyId}/${vessel.motion.kind}/${node?.timeS}/${node?.progradeMS}/${node?.radialMS}`;
+  private predictedOrbits(vessel: VesselState, state: StateVector, timeS: number): { orbits: MapOrbit[]; node: MapNode | null; otherNodes: NonNullable<MapFrame['otherNodes']> } {
+    const nodes = this.chainNodes(vessel);
+    const key = `${vessel.id}/${vessel.bodyId}/${vessel.motion.kind}/${nodes.map((node) => `${node.timeS},${node.progradeMS},${node.radialMS},${node.remaining ? 1 : 0}`).join(';')}`;
     const age = performance.now() - this.patchesAtMs;
     const onRails = vessel.motion.kind === 'rails';
     if (key !== this.patchesKey || (!onRails && age > 250) || (onRails && this.patchesFor !== vessel.motion)) {
-      // Once the burn has started the node no longer describes the path ahead.
-      this.prediction = predictWithNode(state, vessel.bodyId, timeS, node && !firstNode(vessel)?.remaining ? node : null, this.sim.bodies, {
-        clearanceM: groundClearanceM(vessel, this.sim),
-        searchOrbits: tuning.encounterSearchOrbits,
-        maxPatches: tuning.maxPredictedPatches,
-      });
+      // A first node whose burn has started no longer describes the path ahead: the chain leaves it out.
+      this.chain = vesselChain(vessel, nodes, timeS, this.sim);
       this.patchesKey = key;
       this.patchesAtMs = performance.now();
       this.patchesFor = vessel.motion;
     }
-    const prediction = this.prediction;
-    if (!prediction) return { orbits: [], node: null };
+    const chain = this.chain;
+    if (!chain) return { orbits: [], node: null, otherNodes: [] };
+    const prediction = chain.prediction;
 
     const toOrbit = (patch: Patch, style: MapOrbit['style'], fromNow: boolean): MapOrbit => {
       const body = getBody(this.sim.bodies, patch.bodyId);
@@ -458,23 +462,36 @@ export class FlightScene {
       };
     };
 
-    const orbits = [
-      ...prediction.before.map((patch, index) => toOrbit(patch, index === 0 ? 'current' : 'later', index === 0)),
-      ...prediction.after.map((patch) => toOrbit(patch, 'planned', false)),
-    ];
+    const orbits = prediction.legs.flatMap((leg, legIndex) =>
+      leg.map((patch, index) => toOrbit(patch, legIndex > 0 ? 'planned' : index === 0 ? 'current' : 'later', legIndex === 0 && index === 0)),
+    );
 
+    // One mark per node the path reaches: the selected one with its handles, the others plain and numbered.
     let mapNode: MapNode | null = null;
-    if (node && prediction.atNode) {
-      const centre = bodyRootStateAt(this.sim.bodies, vessel.bodyId, timeS).r;
-      const axes = maneuverAxes(prediction.atNode);
-      mapNode = {
-        position: { x: centre.x + prediction.atNode.r.x, y: centre.y + prediction.atNode.r.y },
-        prograde: axes.prograde,
-        radial: axes.radial,
-        label: `Δv ${formatSpeed(nodeDeltaVSize(node))}`,
-      };
-    }
-    return { orbits, node: mapNode };
+    const otherNodes: { position: Vec2; label: string }[] = [];
+    const selected = this.selectedIndex;
+    prediction.nodes.forEach((reached, at) => {
+      const index = at + chain.skipped;
+      const node = nodes[index];
+      if (!node) return;
+      const centre = bodyRootStateAt(this.sim.bodies, reached.bodyId, timeS).r;
+      const position = { x: centre.x + reached.state.r.x, y: centre.y + reached.state.r.y };
+      const label = `${nodes.length > 1 ? `Node ${index + 1} · ` : ''}Δv ${formatSpeed(nodeDeltaVSize(node))}`;
+      if (index === selected) {
+        const axes = maneuverAxes(reached.state);
+        mapNode = { position, prograde: axes.prograde, radial: axes.radial, label };
+      } else {
+        otherNodes.push({ position, label });
+      }
+    });
+    return { orbits, node: mapNode, otherNodes };
+  }
+
+  /** The chain as the map predicts it: the player's edit if one is waiting for the sim, else the sim's own nodes. */
+  private chainNodes(vessel: VesselState): readonly (EditedNode & { remaining?: unknown; bodyId?: string; spheresAhead?: number })[] {
+    if (!this.plannedNodes) return vessel.nodes;
+    // An edit is found on the path by its time alone; a first node already burning is still left out.
+    return this.plannedNodes.map((node, index) => (index === 0 ? { ...node, remaining: vessel.nodes[0]?.remaining ?? null } : node));
   }
 
   /**
@@ -488,19 +505,45 @@ export class FlightScene {
     return transferWindow({ r, v }, vessel.bodyId, 'lumen', this.world.timeS, this.sim.bodies, this.sim.catalog.tuning.transferHelperMaxEccentricity);
   }
 
-  /** The node as the player is editing it, which may be a step ahead of the sim. */
-  get editedNode(): { timeS: number; progradeMS: number; radialMS: number } | null {
+  /** The chain of nodes as the player is editing it, which may be a step ahead of the sim. */
+  get editedNodes(): readonly EditedNode[] {
+    if (this.plannedNodes) return this.plannedNodes;
     const vessel = activeVessel(this.world);
-    const node = vessel ? firstNode(vessel) : null;
-    return this.plannedNode ?? (node ? { timeS: node.timeS, progradeMS: node.progradeMS, radialMS: node.radialMS } : null);
+    return vessel ? vessel.nodes.map((node) => ({ timeS: node.timeS, progradeMS: node.progradeMS, radialMS: node.radialMS })) : [];
   }
 
-  /** Places the node at a point on the orbit being flown, given by its true anomaly, keeping any Δv already set. */
+  /** Which node is selected, kept within the chain as nodes come and go. */
+  get selectedIndex(): number {
+    return Math.max(0, Math.min(this.selected, this.editedNodes.length - 1));
+  }
+
+  /** Selects the node `by` places later (or earlier) in the chain. */
+  selectNode(by: number): void {
+    this.selected = Math.max(0, Math.min(this.selectedIndex + by, this.editedNodes.length - 1));
+  }
+
+  /** The selected node as the player is editing it, or null with no node. */
+  get editedNode(): EditedNode | null {
+    return this.editedNodes[this.selectedIndex] ?? null;
+  }
+
+  /**
+   * Places the first node at a point on the orbit being flown, given by its
+   * true anomaly, keeping any Δv already set. With a later node selected
+   * nothing moves: later nodes lie on the planned path and are moved in time
+   * from the node panel.
+   */
   placeNodeAt(nu: number): void {
     const atS = this.timeAtTrueAnomaly(nu);
     if (atS === null) return;
-    const current = this.editedNode;
-    this.setNode({ timeS: atS, progradeMS: current?.progradeMS ?? 0, radialMS: current?.radialMS ?? 0 });
+    const nodes = this.editedNodes;
+    if (nodes.length > 0 && this.selectedIndex !== 0) return;
+    this.setNode(0, { timeS: atS, progradeMS: nodes[0]?.progradeMS ?? 0, radialMS: nodes[0]?.radialMS ?? 0 });
+  }
+
+  /** Whether a click on the orbit being flown can place or move a node: only the first node lies on it. */
+  get canPlaceOnOrbit(): boolean {
+    return this.editedNodes.length === 0 || this.selectedIndex === 0;
   }
 
   /** When the flown vessel next reaches a point of its orbit, given by its true anomaly; null if it will not. */
@@ -516,32 +559,92 @@ export class FlightScene {
     return waitS > 0 ? this.world.timeS + waitS : null;
   }
 
-  /** Changes the node's Δv by the given amounts. */
+  /** Changes the selected node's Δv by the given amounts. */
   adjustNode(progradeMS: number, radialMS: number): void {
     const current = this.editedNode;
     if (!current) return;
-    this.setNode({ ...current, progradeMS: current.progradeMS + progradeMS, radialMS: current.radialMS + radialMS });
+    this.setNode(this.selectedIndex, { ...current, progradeMS: current.progradeMS + progradeMS, radialMS: current.radialMS + radialMS });
   }
 
-  /** Sets the node being edited to `node` (the node panel's buttons). */
-  editNode(node: { timeS: number; progradeMS: number; radialMS: number }): void {
+  /** Sets the selected node to `node` (the node panel's buttons); with no node yet, places the first. */
+  editNode(node: EditedNode): void {
     if (!activeVessel(this.world)) return;
-    this.setNode(node);
+    this.setNode(this.editedNodes.length === 0 ? 0 : this.selectedIndex, node);
   }
 
-  /** The map's last prediction for the flown vessel and its node, or null before the map has been drawn. */
-  get nodePrediction(): NodePrediction | null {
-    return this.prediction;
+  /**
+   * Adds a node after the selected one and selects it. It starts with no Δv,
+   * at the low point of the first patch around another body on the path the
+   * selected node leaves (where a capture burn belongs); failing that half an
+   * orbit later, or ten minutes later on an open path. Returns false when
+   * the path does not reach the selected node, so nothing can follow it.
+   */
+  addNodeAfter(): boolean {
+    const chain = this.chain;
+    const nodes = this.editedNodes;
+    const index = this.selectedIndex;
+    const node = nodes[index];
+    const at = chain ? index - chain.skipped : -1;
+    const reached = chain?.prediction.nodes[at];
+    const leg = chain?.prediction.legs[at + 1];
+    if (!node || !reached || !leg || index !== nodes.length - 1) return false;
+    let timeS = node.timeS + 600;
+    const elsewhere = leg.find((patch) => patch.bodyId !== reached.bodyId);
+    if (elsewhere) {
+      const lowS = timeToPeriapsis(elementsFromState(elsewhere.state, getBody(this.sim.bodies, elsewhere.bodyId).mu));
+      const lastS = Number.isFinite(elsewhere.endS) ? elsewhere.endS : Infinity;
+      timeS = lowS !== null && lowS > 0 && elsewhere.startS + lowS < lastS ? elsewhere.startS + lowS : Number.isFinite(lastS) ? (elsewhere.startS + lastS) / 2 : elsewhere.startS + 600;
+    } else if (leg[0]) {
+      const periodS = elementsFromState(leg[0].state, getBody(this.sim.bodies, leg[0].bodyId).mu).periodS;
+      if (Number.isFinite(periodS)) timeS = node.timeS + periodS / 2;
+      if (timeS >= leg[0].endS) timeS = (node.timeS + leg[0].endS) / 2;
+    }
+    this.setNode(index + 1, { timeS, progradeMS: 0, radialMS: 0 });
+    this.selected = index + 1;
+    return true;
   }
 
+  /**
+   * The map's last prediction for the selected node: the path up to it, the
+   * path after its burn, the state at it and the body it is around. `first`
+   * says whether it is the node that can be burned now. Null before the map
+   * has been drawn.
+   */
+  get nodePrediction(): (NodePrediction & { readonly bodyId: string | null; readonly first: boolean }) | null {
+    const chain = this.chain;
+    if (!chain) return null;
+    const at = this.selectedIndex - chain.skipped;
+    const reached = chain.prediction.nodes[at];
+    // A first node being burned is left out of the chain: it is still the one that counts, with no path of its own to show.
+    if (at < 0) return { before: chain.prediction.legs[0] ?? [], after: [], atNode: null, bodyId: null, first: true };
+    if (!reached) return { before: chain.prediction.legs[0] ?? [], after: [], atNode: null, bodyId: null, first: false };
+    return {
+      before: chain.prediction.legs[at] ?? [],
+      after: chain.prediction.legs[at + 1] ?? [],
+      atNode: reached.state,
+      bodyId: reached.bodyId,
+      first: this.selectedIndex === 0 && reached.spheresFromStart === 0,
+    };
+  }
+
+  /** Removes the selected node; the others stay. */
   removeNode(): void {
-    this.plannedNode = null;
-    this.queue({ type: 'removeNode' });
+    const nodes = this.editedNodes;
+    if (nodes.length === 0) return;
+    const index = this.selectedIndex;
+    this.plannedNodes = nodes.filter((_, at) => at !== index);
+    this.selected = Math.max(0, index - 1);
+    this.queue({ type: 'removeNode', index });
   }
 
-  private setNode(node: { timeS: number; progradeMS: number; radialMS: number }): void {
-    this.plannedNode = node;
-    this.queue({ type: 'setNode', ...node });
+  /** Sets node `index` (one past the end adds it), unless its time is out of order with its neighbors, which the sim would refuse. */
+  private setNode(index: number, node: EditedNode): void {
+    const nodes = this.editedNodes;
+    const before = nodes[index - 1];
+    const after = nodes[index + 1];
+    if (node.timeS <= this.world.timeS || (before && node.timeS <= before.timeS) || (after && node.timeS >= after.timeS)) return;
+    this.plannedNodes = [...nodes.slice(0, index), node, ...nodes.slice(index + 1)];
+    this.queue({ type: 'setNode', index, ...node });
   }
 
   /**
@@ -550,9 +653,9 @@ export class FlightScene {
    * not been opened since.
    */
   plannedEncounter(): string | null {
-    const prediction = this.prediction;
-    if (!prediction) return null;
-    for (const patches of [prediction.after, prediction.before]) {
+    const legs = this.chain?.prediction.legs;
+    if (!legs) return null;
+    for (const patches of [...legs].reverse()) {
       const at = patches.findIndex((patch) => patch.end === 'soiEntry');
       if (at >= 0 && patches[at + 1]) return patches[at + 1]!.bodyId;
     }

@@ -14,6 +14,10 @@ export interface NodePanelActions {
   close(): void;
   /** Warp until it is time to start the burn. */
   warpToNode(): void;
+  /** Select the node before (−1) or after (1) this one in the chain. */
+  select(by: 1 | -1): void;
+  /** Add a node after this one, on the path its burn leaves. */
+  addAfter(): void;
 }
 
 /** "in 00:12:30", or "00:00:05 ago" once passed. */
@@ -41,13 +45,22 @@ export class NodePanel {
   private readonly start: TextCell;
   private readonly outcome: TextCell;
   private readonly orbitButtons: HTMLButtonElement[] = [];
+  private readonly title: TextCell;
+  private readonly previous: HTMLButtonElement;
+  private readonly next: HTMLButtonElement;
+  private readonly add: HTMLButtonElement;
+  private readonly warpButton: HTMLButtonElement;
   /** Extra controls added by later steps (warp to the node). */
   readonly extras = el('div', 'node-extras');
 
   constructor(actions: NodePanelActions) {
     this.element.hidden = true;
     const head = el('div', 'node-head');
-    head.append(el('span', 'node-title', 'Maneuver node'), button('×', 'Close (the node stays)', () => actions.close(), 'node-close'));
+    const title = el('span', 'node-title', 'Maneuver node');
+    this.title = new TextCell(title);
+    this.previous = button('‹', 'The node before this one', () => actions.select(-1), 'node-close');
+    this.next = button('›', 'The node after this one', () => actions.select(1), 'node-close');
+    head.append(title, this.previous, this.next, button('×', 'Close (the node stays)', () => actions.close(), 'node-close'));
     this.element.append(head);
 
     const stepper = (label: string, component: NodeComponent): TextCell => {
@@ -95,25 +108,40 @@ export class NodePanel {
       button('+1m', 'One minute later', () => actions.shift(60)),
       orbit(1),
     );
-    this.extras.append(button('Warp to node', 'Warp until it is time to start the burn', () => actions.warpToNode(), 'node-delete node-warp'));
+    this.warpButton = button('Warp to node', 'Warp until it is time to start the burn', () => actions.warpToNode(), 'node-delete node-warp');
+    this.add = button('Add node after', 'Plan another burn on the path this one leaves', () => actions.addAfter(), 'node-delete node-warp');
+    this.extras.append(this.warpButton, this.add);
     time.title = 'Move the node earlier or later';
     this.element.append(time, this.extras);
     this.element.append(button('Delete node', 'Remove the node (Delete key)', () => actions.remove(), 'node-delete'));
   }
 
-  /** Shows the figures, or hides the panel with null. `closedOrbit` enables moving by whole orbits. */
-  update(figures: NodePanelFigures | null, closedOrbit: boolean, bodyName: (id: string) => string): void {
+  /**
+   * Shows the figures, or hides the panel with null. `closedOrbit` enables
+   * moving by whole orbits; `place` says which node of the chain this is.
+   */
+  update(figures: NodePanelFigures | null, closedOrbit: boolean, bodyName: (id: string) => string, place: { index: number; count: number } = { index: 0, count: 1 }): void {
     this.element.hidden = figures === null;
     if (!figures) return;
+    this.title.set(place.count > 1 ? `Maneuver node ${place.index + 1} of ${place.count}` : 'Maneuver node');
+    this.previous.hidden = place.count < 2;
+    this.next.hidden = place.count < 2;
+    this.previous.disabled = place.index === 0;
+    this.next.disabled = place.index >= place.count - 1;
+    // Only the last node can be followed by a new one, and only the first can be warped to.
+    this.add.disabled = place.index !== place.count - 1 || !figures.reached;
+    this.warpButton.disabled = place.index !== 0;
     this.prograde.set(formatSpeed(figures.progradeMS));
     this.radial.set(formatSpeed(figures.radialMS));
     this.total.set(formatSpeed(figures.totalMS));
     this.when.set(timeText(figures.timeToNodeS));
-    this.burn.set(figures.burnTimeS === null ? 'No engine' : formatClock(figures.burnTimeS));
+    this.burn.set(!figures.first ? '—' : figures.burnTimeS === null ? 'No engine' : formatClock(figures.burnTimeS));
     this.start.set(figures.startInS === null ? '—' : figures.startInS > 0 ? formatClock(figures.startInS) : 'Now');
     const outcome = figures.outcome;
     this.outcome.set(
-      outcome === null
+      !figures.reached
+        ? 'The path does not reach it'
+        : outcome === null
         ? '—'
         : outcome.kind === 'encounter'
           ? `Meets ${bodyName(outcome.bodyId)}`

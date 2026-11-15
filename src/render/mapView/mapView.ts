@@ -79,7 +79,10 @@ export interface MapFrame {
   readonly bodies: readonly MapBody[];
   readonly vessels: readonly MapVessel[];
   readonly orbits: readonly MapOrbit[];
+  /** The selected maneuver node, drawn with its handles. */
   readonly node: MapNode | null;
+  /** The other nodes of the chain: plain marks, relative to the root body. */
+  readonly otherNodes?: readonly { readonly position: Vec2; readonly label: string }[];
 }
 
 const HANDLE_DISTANCE_PX = 40;
@@ -236,6 +239,12 @@ export class MapView {
       this.label(vessel.name, at.x + 12, at.y - 16, 0);
     }
 
+    for (const other of frame.otherNodes ?? []) {
+      // A node of the chain that is not selected: a small hollow square in the node's color.
+      const at = this.toScreen(other.position);
+      this.icons.rect(at.x - 4.5, at.y - 4.5, 9, 9).stroke({ width: 2, color: NODE_COLOR });
+      this.label(other.label, at.x + 10, at.y + 6, 0);
+    }
     if (frame.node) this.drawNode(frame.node);
     for (let i = this.usedLabels; i < this.labels.length; i += 1) this.labels[i]!.visible = false;
   }

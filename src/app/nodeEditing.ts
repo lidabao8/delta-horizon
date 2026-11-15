@@ -8,8 +8,8 @@ import { firstNode, type VesselState } from '../sim/world/state';
 /**
  * Editing the maneuver node with buttons, the mouse wheel and the node panel
  * (Milestone 4 step B2). Everything here is pure; edits still reach the sim
- * as the existing `setNode` and `removeNode` commands. Still one node per
- * vessel.
+ * as the `setNode` and `removeNode` commands. Since Milestone 7 a vessel has a
+ * chain of nodes; the panel edits the selected one.
  */
 
 /** The node as the player edits it: when, and how much Δv along and across the path. */
@@ -65,6 +65,10 @@ export interface NodePanelFigures {
   readonly burnTimeS: number | null;
   readonly startInS: number | null;
   readonly outcome: NodeOutcome | null;
+  /** False for a node that cannot be burned yet (a later node of the chain, or one beyond a change of sphere): it has no burn timing. */
+  readonly first: boolean;
+  /** False when the predicted path no longer reaches the node. */
+  readonly reached: boolean;
 }
 
 /**
@@ -77,9 +81,28 @@ export function nodePanelFigures(
   timeS: number,
   prediction: NodePrediction | null,
   sim: SimContext,
+  /** Whether this is the node that can be burned now; the others show their Δv, time and outcome only. */
+  first = true,
 ): NodePanelFigures {
+  const reached = prediction?.atNode != null;
+  if (!first) {
+    return {
+      progradeMS: node.progradeMS,
+      radialMS: node.radialMS,
+      totalMS: Math.hypot(node.progradeMS, node.radialMS),
+      timeToNodeS: node.timeS - timeS,
+      burnTimeS: null,
+      startInS: null,
+      outcome: outcomeOf(prediction, sim),
+      first,
+      reached,
+    };
+  }
   const info = nodeInfo({ ...vessel, nodes: [{ ...node, remaining: firstNode(vessel)?.remaining ?? null, bodyId: vessel.bodyId, spheresAhead: 0 }] }, timeS, sim)!;
   return {
+    first,
+    // A burn in progress has no planned path left to reach: the node is being flown.
+    reached: reached || firstNode(vessel)?.remaining != null,
     progradeMS: node.progradeMS,
     radialMS: node.radialMS,
     totalMS: info.deltaVMS,

@@ -922,7 +922,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (mode !== 'flight') return;
     const canEditNode = allowed(scene.state.career, sim.catalog).maneuverNodes;
     const choices: OrbitMenuChoice[] = [];
-    if (canEditNode) {
+    if (canEditNode && scene.canPlaceOnOrbit) {
       choices.push({
         label: scene.editedNode ? 'Move node here' : 'Place node here',
         onChoose: () => {
@@ -979,7 +979,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     shiftOrbits: (count) =>
       editNode((node) => {
         const vessel = activeVessel(scene.state);
-        const periodS = vessel ? periodAtNode(scene.nodePrediction, vessel.bodyId, sim) : null;
+        const periodS = vessel ? periodAtNode(scene.nodePrediction, scene.nodePrediction?.bodyId ?? vessel.bodyId, sim) : null;
         return periodS === null ? null : shiftNode(node, count * periodS, scene.state.timeS);
       }),
     remove: () => {
@@ -990,6 +990,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
       mapControls.nodeSelected = false;
     },
     warpToNode: () => scene.queue({ type: 'setWarpTarget', kind: 'node' }),
+    select: (by) => scene.selectNode(by),
+    addAfter: () => {
+      if (!scene.addNodeAfter()) messages.show('The path does not reach this node, so nothing can be planned after it.');
+    },
   });
   const transferPanel = new TransferPanel(() => {
     const transfer = scene.lumenTransfer();
@@ -1021,8 +1025,12 @@ export async function startGame(root: HTMLElement): Promise<void> {
     mapView.setNodeSelected(show);
     // With the node panel open, the HUD's node strip would repeat its figures: it steps aside, leaving room on short windows.
     if (hud.element.classList.contains('hud-node-in-panel') !== show) hud.element.classList.toggle('hud-node-in-panel', show);
-    const figures = show ? nodePanelFigures(vessel, node, scene.state.timeS, scene.nodePrediction, sim) : null;
-    nodePanel.update(figures, figures !== null && periodAtNode(scene.nodePrediction, vessel!.bodyId, sim) !== null, bodyName);
+    const prediction = scene.nodePrediction;
+    const figures = show ? nodePanelFigures(vessel, node, scene.state.timeS, prediction, sim, prediction?.first ?? scene.selectedIndex === 0) : null;
+    nodePanel.update(figures, figures !== null && periodAtNode(prediction, prediction?.bodyId ?? vessel!.bodyId, sim) !== null, bodyName, {
+      index: scene.selectedIndex,
+      count: scene.editedNodes.length,
+    });
     // The Lumen helper shows on the map while a vessel is flown; it says why when it cannot help.
     const helping = mapOpen && mode === 'flight' && !overlay.open;
     transferPanel.update(helping ? scene.lumenTransfer() : null, scene.state.timeS, allowed(scene.state.career, sim.catalog).maneuverNodes ? null : 'Orbital navigation');

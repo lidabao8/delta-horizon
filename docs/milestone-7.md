@@ -24,7 +24,7 @@
 - [x] A0. Look first; records of two vessels flying close together; version 7 saves with two vessels and at 10× rails warp
 - [x] A1. Warp levels: physics to 16×, rails from 100× (no 10×) (**orbit code: warp; save format**)
 - [x] A2. Save format 8, whole; targets and target readouts (**save format**)
-- [ ] A3. Several chained maneuver nodes (**orbit code: prediction and warp stops**)
+- [x] A3. Several chained maneuver nodes (**orbit code: prediction and warp stops**)
 - [ ] A4. Closest approach between two vessels on the map
 - [ ] A5. SAS target, anti-target, radial in and radial out
 - [ ] A6. RCS blocks: turning and translation (**physics core**)
@@ -208,6 +208,18 @@ The user's answer 2, as "What the answers change" describes: an ordered list of 
 **Tests:** one node predicts, warps and burns bit for bit as before (every Milestone 4 node, warp-to and record test unchanged); two nodes: the prediction after the second equals applying both burns in order by hand; completing the first moves to the second; deleting one keeps the others; nodes in a save (format 8).
 **Physics core:** no. **Orbit code: yes** (the prediction with several nodes, the warp stop before the first), advisor first. **Save format:** the node list (format 8, defined in A2).
 **Done when:** in the browser, a Lumen transfer and a capture burn can be planned as two nodes and the map shows the orbit around Lumen after both.
+
+**Built (2026-11-15), with the advisor's corrections:**
+
+- **Prediction:** `predictChain` (`src/sim/orbit/patches.ts`) applies each node to the path the one before it leaves; a node whose time falls on a later patch is applied there, around that patch's body. For one node on the first patch it is the same arithmetic as `predictWithNode`, which is unchanged (tested equal). A node that says where it was planned (the sim's nodes carry `bodyId` and `spheresAhead`) is reached only if the path still has it there, so the map never draws a burn the sim will not offer; a node being edited is found by its time alone.
+- **Commands** (`src/sim/world/nodes.ts`): `setNode` and `removeNode` take an `index` (default 0; one past the last adds a node). The sim works out each node's body and changes of sphere itself, from one chain prediction, and plans the later nodes again after an edit; a Δv-only edit of the last node costs no prediction. Refused: a time out of order with its neighbors, or (for any node but the first) a time the path does not reach.
+- **Which node counts:** `burnNode` is the first node when no change of sphere lies ahead of it. `nodeInfo`, maneuver SAS, the burn's accounting, the HUD, the T key and warp's stop before the burn all use it; completing it makes the next one first.
+- **Changes of sphere:** nodes planned in the sphere being left are dropped (a lone node, as always); nodes planned beyond the change stay; if the node then first was not planned for the new body, it and everything after it go. Rails warp carries on through the change and stops before the next burn, or **at the change itself when that burn is already due** (the advisor's find: otherwise warp would run past it).
+- **"Warp to node"** with the first node beyond a change of sphere is refused with its own words ("warp to the change of sphere first").
+- **The map and panel:** every reached node is marked; the selected one has the handles. The node panel says "Maneuver node 2 of 3", steps between nodes (‹ ›), and offers "Add node after": the new node starts with no Δv at the low point of the first patch around another body (where a capture burn belongs), else half an orbit on. Only the first node can be placed by clicking the orbit; later nodes move with the panel's time buttons. A node other than the first shows no burn time.
+- **Known limits, recorded:** a node cannot be inserted before an existing later node (only changed or added at the end). If the first node completes with the throttle still open and the second is due within a minute, the leftover thrust counts for the second. A node whose planned change of sphere never happens (the player flew another path) cannot be burned until it is edited or deleted; the map shows it as not reached.
+
+Checked in the browser: from low orbit, "Place node for Lumen", 4 m/s less, "Add node after", 200 m/s retrograde: the second node is around Lumen and the panel reads "Ap 227.4 km · Pe 72.40 km" around Lumen, drawn on the map. Every record and every Milestone 4 node and warp-to test passes unchanged.
 
 ### A4. Closest approach between two vessels
 

@@ -37,6 +37,16 @@ function predict(world: WorldState, node: EditedNode) {
 }
 
 describe('the node panel', () => {
+  it('for a node that cannot be burned yet gives its Δv, time and outcome, and no burn timing', () => {
+    const world = lowOrbit();
+    const node: EditedNode = { timeS: world.timeS + 600, progradeMS: 30, radialMS: -40 };
+    const figures = nodePanelFigures(activeVessel(world)!, node, world.timeS, predict(world, node), sim, false);
+    expect(figures).toMatchObject({ totalMS: 50, timeToNodeS: 600, burnTimeS: null, startInS: null, first: false, reached: true });
+    expect(figures.outcome).toMatchObject({ kind: 'orbit', bodyId: 'cradle' });
+    // And one the path does not reach says so.
+    expect(nodePanelFigures(activeVessel(world)!, node, world.timeS, { before: [], after: [], atNode: null }, sim, false).reached).toBe(false);
+  });
+
   it('shows the same figures as the HUD’s node lines and the map’s prediction', () => {
     const world = lowOrbit();
     const node: EditedNode = { timeS: world.timeS + 600, progradeMS: 150, radialMS: -20 };
