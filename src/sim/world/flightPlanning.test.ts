@@ -153,7 +153,7 @@ describe('time to impact', () => {
 
     // Warp on rails and see where it stops.
     const startS = world.timeS;
-    world = setWarp(world, sim.catalog.tuning.physicsWarpLevels.length + 2, sim).world;
+    world = setWarp(world, sim.catalog.tuning.physicsWarpLevels.length + sim.catalog.tuning.railsWarpLevels.indexOf(1000), sim).world;
     let stoppedAtS: number | null = null;
     for (let i = 0; i < 10_000 && stoppedAtS === null; i += 1) {
       const result = tickWorld(world, [], sim);

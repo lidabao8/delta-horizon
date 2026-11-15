@@ -23,7 +23,7 @@ const sim = testSim();
 const tuning = sim.catalog.tuning;
 const cradle = getBody(sim.bodies, 'cradle');
 const at = (factor: number) => warpIndexOf(tuning, 'physics', factor);
-const RAILS_10 = warpIndexOf(tuning, 'rails', 10);
+const FIRST_RAILS = warpIndexOf(tuning, 'rails', 100);
 
 function ticks(world: WorldState, count: number, script: (tick: number, world: WorldState) => Command[] = () => []) {
   const events: SimEvent[] = [];
@@ -75,7 +75,7 @@ describe('engines off above 4×', () => {
 
   it('a refused rails level falls back to 4× while thrusting, and to the top level in the air without thrust', () => {
     const inAir = falling(20_000);
-    const { world, events } = ticks(inAir, 1, () => [{ type: 'setWarp', index: RAILS_10 }]);
+    const { world, events } = ticks(inAir, 1, () => [{ type: 'setWarp', index: FIRST_RAILS }]);
     expect(of(events, 'warpRefused')).toEqual([expect.objectContaining({ reason: 'atmosphere' })]);
     expect(warpFactor(world, tuning)).toBe(16);
   });

@@ -73,9 +73,12 @@ export const TuningSchema = z
     if (!ascending(tuning.railsWarpLevels)) {
       ctx.addIssue({ code: 'custom', path: ['railsWarpLevels'], message: 'must be in ascending order' });
     }
-    // Rails levels need not all be faster than the top physics level: since Milestone 4 the physics levels go
-    // up to 16x while rails warp still starts at 10x (user decision, 2026-11-14), so the warp-up key from 16x
-    // physics goes to 10x rails.
+    // Every rails level is faster than the top physics level, so the warp-up key never slows time
+    // (restored in Milestone 7 step A1, when the 10x rails level went: user decision, 2026-11-15).
+    const topPhysics = Math.max(...tuning.physicsWarpLevels);
+    if (tuning.railsWarpLevels.some((level) => level <= topPhysics)) {
+      ctx.addIssue({ code: 'custom', path: ['railsWarpLevels'], message: `must all be faster than the top physics level (${topPhysics})` });
+    }
     if (tuning.turnAcceleration.maxRadS2 < tuning.turnAcceleration.minRadS2) {
       ctx.addIssue({ code: 'custom', path: ['turnAcceleration', 'maxRadS2'], message: 'must not be below minRadS2' });
     }

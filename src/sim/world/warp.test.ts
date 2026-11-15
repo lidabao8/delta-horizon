@@ -24,6 +24,8 @@ const cradle = sim.bodies.bodies['cradle']!;
 const lumen = sim.bodies.bodies['lumen']!;
 const TOP = warpLevels(tuning).length - 1;
 const FIRST_RAILS = tuning.physicsWarpLevels.length;
+/** A rails level by its factor, so the tests do not depend on where it sits in the list. */
+const railsAt = (factor: number): number => FIRST_RAILS + tuning.railsWarpLevels.indexOf(factor);
 
 function ticks(world: WorldState, count: number, script: (tick: number) => Command[] = () => []) {
   const events: SimEvent[] = [];
@@ -45,9 +47,19 @@ const coasting = (bodyId: string, r: { x: number; y: number }, v: { x: number; y
 
 describe('warp levels', () => {
   it('are the physics levels followed by the rails levels', () => {
-    expect(warpLevels(tuning)).toEqual([1, 2, 3, 4, 8, 16, 10, 100, 1000, 10000, 100000]);
+    expect(warpLevels(tuning)).toEqual([1, 2, 3, 4, 8, 16, 100, 1000, 10000, 100000]);
     expect(warpFactor(lowOrbit(), tuning)).toBe(1);
     expect(isRailsWarp(lowOrbit(), tuning)).toBe(false);
+  });
+
+  it('one step up from 16× physics is 100× rails: the warp-up key never slows time', () => {
+    const levels = warpLevels(tuning);
+    expect(levels.every((level, index) => index === 0 || level > levels[index - 1]!)).toBe(true);
+    const at16 = ticks(lowOrbit(), 1, warpTo(tuning.physicsWarpLevels.indexOf(16))).world;
+    expect(warpFactor(at16, tuning)).toBe(16);
+    const up = ticks(at16, 1, warpTo(at16.warpIndex + 1)).world;
+    expect(warpFactor(up, tuning)).toBe(100);
+    expect(isRailsWarp(up, tuning)).toBe(true);
   });
 
   it('are clamped to the list', () => {
@@ -164,7 +176,7 @@ describe('switching between physics and rails', () => {
 
   it('rails agrees with physics over the same coast', () => {
     const flown = ticks(lowOrbit(), 60 * 60).world;
-    const railed = ticks(lowOrbit(), 36, warpTo(FIRST_RAILS + 1)).world; // 36 ticks at 100× = 60 s
+    const railed = ticks(lowOrbit(), 36, warpTo(railsAt(100))).world; // 36 ticks at 100× = 60 s
     expect(railed.timeS).toBeCloseTo(flown.timeS, 6);
     const a = vesselKinematics(activeVessel(flown)!, flown.timeS, sim);
     const b = vesselKinematics(activeVessel(railed)!, railed.timeS, sim);
@@ -172,7 +184,8 @@ describe('switching between physics and rails', () => {
   });
 
   it('entering rails warp puts the vessel on rails; leaving it brings it back', () => {
-    const warped = ticks(lowOrbit(), 10, warpTo(FIRST_RAILS)).world;
+    // One tick at 100×, the slowest rails level (it was ten ticks at 10× until Milestone 7 step A1).
+    const warped = ticks(lowOrbit(), 1, warpTo(FIRST_RAILS)).world;
     expect(activeVessel(warped)!.motion.kind).toBe('rails');
     expect(warped.timeS).toBeCloseTo(100 / 60, 9);
     const back = ticks(warped, 1, warpTo(0)).world;
@@ -287,12 +300,12 @@ describe('warp stops at events', () => {
     world = spawnInFlight(world, singleStageRocket(), 'cradle', { r: { x: 0, y: -760_000 }, v: { x: -Math.sqrt(cradle.mu / 760_000), y: 0 } }, 0, sim).world;
     expect(world.activeVesselId).toBe('vessel-2');
 
-    const { world: after, events } = ticks(world, 120, warpTo(FIRST_RAILS + 2));
+    const { world: after, events } = ticks(world, 120, warpTo(railsAt(1000)));
     const lost = events.find((event) => event.type === 'lostUnattended');
     expect(lost).toMatchObject({ vesselId: 'vessel-1', cause: 'atmosphere', bodyId: 'cradle' });
     expect(events.filter((event) => event.type === 'warpStopped')).toEqual([]);
     expect(findVessel(after, 'vessel-1')).toBeUndefined();
-    expect(after.warpIndex).toBe(FIRST_RAILS + 2);
+    expect(after.warpIndex).toBe(railsAt(1000));
     expect(after.timeS).toBeGreaterThan(lost!.timeS);
   });
 });
