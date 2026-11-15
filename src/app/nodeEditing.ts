@@ -3,7 +3,7 @@ import { elementsFromState } from '../sim/orbit/elements';
 import type { NodePrediction } from '../sim/orbit/patches';
 import type { SimContext } from '../sim/world/context';
 import { nodeInfo } from '../sim/world/maneuverInfo';
-import type { VesselState } from '../sim/world/state';
+import { firstNode, type VesselState } from '../sim/world/state';
 
 /**
  * Editing the maneuver node with buttons, the mouse wheel and the node panel
@@ -78,7 +78,7 @@ export function nodePanelFigures(
   prediction: NodePrediction | null,
   sim: SimContext,
 ): NodePanelFigures {
-  const info = nodeInfo({ ...vessel, node: { ...node, remaining: vessel.node?.remaining ?? null } }, timeS, sim)!;
+  const info = nodeInfo({ ...vessel, nodes: [{ ...node, remaining: firstNode(vessel)?.remaining ?? null, bodyId: vessel.bodyId, spheresAhead: 0 }] }, timeS, sim)!;
   return {
     progradeMS: node.progradeMS,
     radialMS: node.radialMS,

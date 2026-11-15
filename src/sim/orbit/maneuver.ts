@@ -18,6 +18,14 @@ export interface ManeuverNode {
    * the burn starts; from then on it no longer follows the orbit.
    */
   readonly remaining: Vec2 | null;
+  /** The body in whose sphere of influence the burn is planned. */
+  readonly bodyId: string;
+  /**
+   * How many changes of sphere lie between the vessel and this burn. Only a
+   * node with none ahead can be burned, aimed at or warped to; each change of
+   * sphere brings the others one closer (see `changeBody`).
+   */
+  readonly spheresAhead: number;
 }
 
 /** The unit vectors a node's Δv is measured along, for a vessel in `state`: prograde, and radial (away from the body). */

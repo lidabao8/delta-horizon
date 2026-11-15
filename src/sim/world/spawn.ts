@@ -7,7 +7,7 @@ import { assemble, fullPropellant } from '../vessel/assemble';
 import { massProps, standingHeightM } from '../vessel/massProps';
 import { activeEngine, withStages } from '../vessel/staging';
 import type { SimContext } from './context';
-import { LEGS_OUT, type Motion, type VesselState, type WorldState } from './state';
+import { LEGS_OUT, NO_TRANSLATE, type Motion, type VesselState, type WorldState } from './state';
 
 export interface Spawned {
   readonly world: WorldState;
@@ -45,6 +45,7 @@ function addVessel(
     angularRateRadS,
     throttle: 0,
     steer: 0,
+    translate: NO_TRANSLATE,
     nextStage: engineIgnited && engineStage !== undefined ? engineStage + 1 : 0,
     legs: LEGS_OUT,
     launchedAtS: motion.kind === 'landed' ? null : world.timeS,
@@ -58,7 +59,7 @@ function addVessel(
         ? 'orbit'
         : 'surface',
     parachute: STOWED,
-    node: null,
+    nodes: [],
     records: [],
     fundedShare: 1,
   };

@@ -8,6 +8,10 @@ const LABELS: Readonly<Record<SasMode, string>> = {
   prograde: 'Prograde',
   retrograde: 'Retrograde',
   maneuver: 'Maneuver',
+  target: 'Target',
+  antiTarget: 'Anti-target',
+  radialIn: 'Radial in',
+  radialOut: 'Radial out',
 };
 
 /** What the SAS menu is drawn from. */

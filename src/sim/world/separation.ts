@@ -7,7 +7,7 @@ import { coreColumn } from '../vessel/tree';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
-import type { VesselState, WorldState } from './state';
+import { NO_TRANSLATE, type VesselState, type WorldState } from './state';
 
 export interface Separation {
   readonly world: WorldState;
@@ -151,6 +151,7 @@ export function separateStage(world: WorldState, vessel: VesselState, decouplerI
       angularRateRadS,
       throttle: 0,
       steer: 0,
+      translate: NO_TRANSLATE,
       nextStage: 0,
       legs: vessel.legs,
       launchedAtS: vessel.launchedAtS,
@@ -159,7 +160,7 @@ export function separateStage(world: WorldState, vessel: VesselState, decouplerI
       sasHoldAngleRad: angleRad,
       velocityReference: vessel.velocityReference,
       parachute: STOWED,
-      node: null,
+      nodes: [],
       records: [],
       fundedShare: vessel.fundedShare,
     };

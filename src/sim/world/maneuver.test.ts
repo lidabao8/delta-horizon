@@ -13,7 +13,7 @@ import { flightReadouts } from './readouts';
 import { groundClearanceM } from './rails';
 import { findScenario } from './scenarios';
 import { spawnInFlight } from './spawn';
-import { activeVessel, emptyWorld, type WorldState } from './state';
+import { firstNode, activeVessel, emptyWorld, type WorldState } from './state';
 import { stepWorld } from './step';
 import { tickWorld, warpLevels } from './warp';
 
@@ -84,15 +84,15 @@ describe('maneuver nodes in the world', () => {
 
   it('are set, changed and removed by command, and refused in the past or on the ground', () => {
     let world = withNode(lowOrbit(), 300, 100);
-    expect(activeVessel(world)!.node).toEqual({ timeS: 300, progradeMS: 100, radialMS: 0, remaining: null });
+    expect(firstNode(activeVessel(world)!)).toEqual({ timeS: 300, progradeMS: 100, radialMS: 0, remaining: null, bodyId: 'cradle', spheresAhead: 0 });
     world = withNode(world, 350, 120, -5);
-    expect(activeVessel(world)!.node).toMatchObject({ timeS: 350, progradeMS: 120, radialMS: -5 });
-    expect(activeVessel(withNode(world, world.timeS - 1, 50))!.node!.timeS).toBe(350);
+    expect(firstNode(activeVessel(world)!)).toMatchObject({ timeS: 350, progradeMS: 120, radialMS: -5 });
+    expect(firstNode(activeVessel(withNode(world, world.timeS - 1, 50))!)!.timeS).toBe(350);
     world = stepWorld(world, [{ type: 'removeNode' }], sim).world;
-    expect(activeVessel(world)!.node).toBeNull();
+    expect(firstNode(activeVessel(world)!)).toBeNull();
 
     const pad = findScenario('pad').build(sim, starterRocket());
-    expect(activeVessel(withNode(pad, 100, 50))!.node).toBeNull();
+    expect(firstNode(activeVessel(withNode(pad, 100, 50))!)).toBeNull();
   });
 
   it('report Δv, time to the node, burn time and when to start', () => {
@@ -150,20 +150,20 @@ describe('maneuver nodes in the world', () => {
     let sawRemaining = Infinity;
     for (let step = 0; step < 60 * 60; step += 1) {
       const vessel = activeVessel(world)!;
-      const info = vessel.node ? nodeInfo(vessel, world.timeS, sim) : null;
+      const info = firstNode(vessel) ? nodeInfo(vessel, world.timeS, sim) : null;
       const commands: Command[] = [];
       if (!started && info && info.startInS! <= 0) {
         commands.push({ type: 'setThrottle', value: 1 });
         started = true;
       }
-      if (vessel.node?.remaining) sawRemaining = Math.min(sawRemaining, info!.deltaVMS);
+      if (firstNode(vessel)?.remaining) sawRemaining = Math.min(sawRemaining, info!.deltaVMS);
       const result = stepWorld(world, commands, sim);
       world = result.world;
       events.push(...result.events);
       if (result.events.some((event) => event.type === 'nodeCompleted')) break;
     }
     expect(events.map((event) => event.type)).toContain('nodeCompleted');
-    expect(activeVessel(world)!.node).toBeNull();
+    expect(firstNode(activeVessel(world)!)).toBeNull();
     expect(sawRemaining).toBeLessThan(2);
     // The orbit gained about what the node asked for.
     const { r, v } = vesselKinematics(activeVessel(world)!, world.timeS, sim);
@@ -177,7 +177,7 @@ describe('maneuver nodes in the world', () => {
     let world = withNode(lowOrbit(), 1500, 400);
     world = stepWorld(world, [{ type: 'setThrottle', value: 1 }], sim).world;
     for (let step = 0; step < 30; step += 1) world = stepWorld(world, [], sim).world;
-    expect(activeVessel(world)!.node!.remaining).toBeNull();
+    expect(firstNode(activeVessel(world)!)!.remaining).toBeNull();
   });
 });
 
@@ -219,7 +219,7 @@ describe('from low orbit to Lumen', () => {
     expect(events).toContainEqual(expect.objectContaining({ type: 'warpStopped', reason: 'maneuver' }));
 
     // SAS turns to the burn direction. Burn at full throttle once it is lined up and the start time has come.
-    for (let i = 0; i < 60 * 180 && activeVessel(world)!.node; i += 1) {
+    for (let i = 0; i < 60 * 180 && firstNode(activeVessel(world)!); i += 1) {
       const flying = activeVessel(world)!;
       const readouts = flightReadouts(flying, world.timeS, sim);
       const off = Math.abs(readouts.node!.directionFromVerticalRad - readouts.noseFromVerticalRad);

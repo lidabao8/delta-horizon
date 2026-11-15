@@ -16,7 +16,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 7;
+export const SAVE_FORMAT_VERSION = 8;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -88,6 +88,7 @@ const fromSaved = (world: SavedWorld, tuning: Tuning): WorldState => ({
   nextVesselNumber: world.nextVesselNumber,
   warpIndex: warpIndexFor(world.warp, tuning) ?? 0,
   warpTarget: world.warpTarget,
+  target: world.target,
   landedOn: world.landedOn,
   career: world.career,
 });
@@ -147,6 +148,18 @@ function migrateVesselTo6(vessel: Raw, catalog: Catalog): Raw {
   return { ...base, blueprint, nextStage };
 }
 
+/**
+ * Version 8 (Milestone 7): a vessel's one maneuver node becomes a list, each
+ * node naming the body it is planned around, with no change of sphere ahead
+ * of it (as every node was until then); the RCS input starts at rest. A node
+ * that cannot be read is passed on, so the validation afterwards reports it.
+ */
+function migrateVesselTo8(vessel: Raw): Raw {
+  const { node, ...rest } = vessel;
+  const nodes = node === null || node === undefined ? [] : [isRecord(node) ? { ...node, bodyId: vessel['bodyId'], spheresAhead: 0 } : node];
+  return { ...rest, translate: { along: 0, across: 0 }, nodes };
+}
+
 /** Each entry upgrades a save from the version of its key to the next one. */
 const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>> = {
   // Version 1 had no record of first landings, no maneuver nodes, and held only the current world.
@@ -192,6 +205,21 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
       // An index outside the old list is passed on as it was, so the validation afterwards reports it.
       return { ...rest, warp: level ?? warpIndex, warpTarget: null };
     }),
+  // Version 8 (Milestone 7) adds the target, the RCS input and the list of maneuver nodes; and the 10× rails
+  // level is gone (user decision, 2026-11-15), so a world saved at it loads at 100× rails, the slowest there is.
+  7: (file) =>
+    eachWorld(file, (world) => {
+      const warp = world['warp'];
+      const wasTenTimes = isRecord(warp) && warp['kind'] === 'rails' && warp['factor'] === 10;
+      return {
+        ...world,
+        warp: wasTenTimes ? { kind: 'rails', factor: 100 } : warp,
+        target: null,
+        vessels: Array.isArray(world['vessels'])
+          ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo8(vessel) : vessel))
+          : world['vessels'],
+      };
+    }),
 };
 
 export const serializeSave = (contents: SaveContents, catalog: Catalog): SaveFile => ({
@@ -211,7 +239,13 @@ function worldIssues(world: SavedWorld, label: string, catalog: Catalog): string
     for (const issue of [...stackIssues(vessel.blueprint, catalog), ...stagingIssues(vessel.blueprint, catalog)]) {
       issues.push(`${where}.blueprint.${issue}`);
     }
+    vessel.nodes.forEach((node, at) => {
+      if (!catalog.bodies[node.bodyId]) issues.push(`${where}.nodes[${at}].bodyId: unknown body "${node.bodyId}"`);
+    });
   });
+  if (world.target?.kind === 'body' && !catalog.bodies[world.target.id]) {
+    issues.push(`${label}.target: unknown body "${world.target.id}"`);
+  }
   for (const bodyId of world.landedOn) {
     if (!catalog.bodies[bodyId]) issues.push(`${label}.landedOn: unknown body "${bodyId}"`);
   }

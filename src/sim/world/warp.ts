@@ -8,7 +8,7 @@ import type { SimEvent } from './events';
 import { nodeInfo } from './maneuverInfo';
 import { groundClearanceM, railsBlocker, railsStateAt, toPhysics, toRails } from './rails';
 import { changeBody, soiChangedEvent } from './soi';
-import { activeVessel, type VesselState, type WorldState } from './state';
+import { activeVessel, firstNode, type VesselState, type WorldState } from './state';
 import { stepPhysics, type StepResult } from './step';
 import { updateCareer } from '../career/update';
 import { stopsAtItsTime } from './warpTarget';
@@ -239,7 +239,7 @@ function withLiveTarget(world: WorldState): WorldState {
   const target = world.warpTarget;
   if (!target) return world;
   const flown = activeVessel(world);
-  const live = flown !== undefined && flown.id === target.vesselId && (target.kind !== 'node' || flown.node !== null);
+  const live = flown !== undefined && flown.id === target.vesselId && (target.kind !== 'node' || firstNode(flown) !== null);
   return live ? world : { ...world, warpTarget: null };
 }
 

@@ -9,7 +9,7 @@ import { vesselKinematics } from '../sim/world/kinematics';
 import { nodeInfo } from '../sim/world/maneuverInfo';
 import { groundClearanceM } from '../sim/world/rails';
 import { findScenario } from '../sim/world/scenarios';
-import { activeVessel, type WorldState } from '../sim/world/state';
+import { firstNode, activeVessel, type WorldState } from '../sim/world/state';
 import {
   NODE_STEP_COARSE_MS,
   NODE_STEP_FINE_MS,
@@ -101,7 +101,7 @@ describe('the node panel', () => {
   it('deleting the node clears it', () => {
     const world = lowOrbit();
     const withNode = applyCommand(world, { type: 'setNode', timeS: world.timeS + 600, progradeMS: 100, radialMS: 0 }, sim).world;
-    expect(activeVessel(withNode)!.node).not.toBeNull();
-    expect(activeVessel(applyCommand(withNode, { type: 'removeNode' }, sim).world)!.node).toBeNull();
+    expect(firstNode(activeVessel(withNode)!)).not.toBeNull();
+    expect(firstNode(activeVessel(applyCommand(withNode, { type: 'removeNode' }, sim).world)!)).toBeNull();
   });
 });

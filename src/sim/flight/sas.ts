@@ -1,7 +1,12 @@
 import type { Vec2 } from '../math/vec2';
 import { NO_CONTROL, steeringControl, type AttitudeControl } from './attitude';
 
-export type SasMode = 'off' | 'hold' | 'prograde' | 'retrograde' | 'maneuver';
+/**
+ * `target`, `antiTarget`, `radialIn` and `radialOut` (Milestone 7) are part
+ * of the type and the save format from step A1; they can be chosen once step
+ * A5 offers them.
+ */
+export type SasMode = 'off' | 'hold' | 'prograde' | 'retrograde' | 'maneuver' | 'target' | 'antiTarget' | 'radialIn' | 'radialOut';
 
 /** The order the SAS key steps through. */
 export const SAS_MODES: readonly SasMode[] = ['off', 'hold', 'prograde', 'retrograde', 'maneuver'];
@@ -40,6 +45,8 @@ export function sasTarget(inputs: SasInputs): number | null {
   if (inputs.mode === 'hold') return inputs.holdAngleRad;
   // With no node left to point at, maneuver mode just keeps its attitude.
   if (inputs.mode === 'maneuver') return inputs.burnDirectionRad ?? inputs.angleRad;
+  // The target and radial modes have nothing to point at yet (Milestone 7 step A5): they keep the attitude.
+  if (inputs.mode !== 'prograde' && inputs.mode !== 'retrograde') return inputs.angleRad;
   const speed = Math.hypot(inputs.velocity.x, inputs.velocity.y);
   if (speed < MIN_FOLLOW_SPEED_MS) return inputs.angleRad;
   const prograde = Math.atan2(inputs.velocity.y, inputs.velocity.x);

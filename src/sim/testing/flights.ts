@@ -14,7 +14,7 @@ import type { SimEvent } from '../world/events';
 import { vesselKinematics } from '../world/kinematics';
 import { groundClearanceM } from '../world/rails';
 import { flightReadouts, type FlightReadouts } from '../world/readouts';
-import { activeVessel, type VesselState, type WorldState } from '../world/state';
+import { firstNode, activeVessel, type VesselState, type WorldState } from '../world/state';
 import { tickWorld, warpLevels } from '../world/warp';
 
 /**
@@ -278,7 +278,7 @@ export class Pilot {
       this.tick();
     }
     this.tick([{ type: 'setThrottle', value: 1 }]);
-    for (let i = 0; i < 60 * 600 && this.flying && this.vessel().node; i += 1) this.tick();
+    for (let i = 0; i < 60 * 600 && this.flying && firstNode(this.vessel()); i += 1) this.tick();
     this.tick([{ type: 'setThrottle', value: 0 }]);
     this.note('burnt for home');
     // Warp home; warp stops on the way (leaving Lumen's sphere, reaching the air), so pick it up again until the air is near.

@@ -224,8 +224,10 @@ describe('save format 7', () => {
       version6.forEach((factor, index) => {
         const file = { ...raw, world: { ...raw.world, warpIndex: index } };
         const loaded = deserializeSave(file, context.catalog, 'v6').world;
-        expect(warpLevels(context.catalog.tuning)[loaded.warpIndex]).toBe(factor);
-        expect(savedWarp(loaded.warpIndex, context.catalog.tuning)).toEqual({ kind: index < 4 ? 'physics' : 'rails', factor });
+        // The 10× rails level is gone (Milestone 7 step A1): a save at it loads at 100× rails.
+        const expected = index === 4 ? 100 : factor;
+        expect(warpLevels(context.catalog.tuning)[loaded.warpIndex]).toBe(expected);
+        expect(savedWarp(loaded.warpIndex, context.catalog.tuning)).toEqual({ kind: index < 4 ? 'physics' : 'rails', factor: expected });
       });
     }
   });

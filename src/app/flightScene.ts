@@ -26,7 +26,7 @@ import type { SimContext } from '../sim/world/context';
 import type { SimEvent } from '../sim/world/events';
 import { vesselKinematics } from '../sim/world/kinematics';
 import { flightReadouts } from '../sim/world/readouts';
-import { activeVessel, findVessel, type VesselState, type WorldState } from '../sim/world/state';
+import { activeVessel, findVessel, firstNode, type VesselState, type WorldState } from '../sim/world/state';
 import { tickWorld, warpLevels } from '../sim/world/warp';
 import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
@@ -193,7 +193,7 @@ export class FlightScene {
       ? {
           ...flown0,
           warpIndex: this.world.warpIndex,
-          hasNode: flown0.node !== null,
+          hasNode: firstNode(flown0) !== null,
           sasModes: allowed(this.world.career, this.sim.catalog).sasModes,
         }
       : undefined;
@@ -375,13 +375,13 @@ export class FlightScene {
    */
   private predictedOrbits(vessel: VesselState, state: StateVector, timeS: number): { orbits: MapOrbit[]; node: MapNode | null } {
     const tuning = this.sim.catalog.tuning;
-    const node = this.plannedNode ?? vessel.node;
+    const node = this.plannedNode ?? firstNode(vessel);
     const key = `${vessel.id}/${vessel.bodyId}/${vessel.motion.kind}/${node?.timeS}/${node?.progradeMS}/${node?.radialMS}`;
     const age = performance.now() - this.patchesAtMs;
     const onRails = vessel.motion.kind === 'rails';
     if (key !== this.patchesKey || (!onRails && age > 250) || (onRails && this.patchesFor !== vessel.motion)) {
       // Once the burn has started the node no longer describes the path ahead.
-      this.prediction = predictWithNode(state, vessel.bodyId, timeS, node && !vessel.node?.remaining ? node : null, this.sim.bodies, {
+      this.prediction = predictWithNode(state, vessel.bodyId, timeS, node && !firstNode(vessel)?.remaining ? node : null, this.sim.bodies, {
         clearanceM: groundClearanceM(vessel, this.sim),
         searchOrbits: tuning.encounterSearchOrbits,
         maxPatches: tuning.maxPredictedPatches,
@@ -482,7 +482,8 @@ export class FlightScene {
   /** The node as the player is editing it, which may be a step ahead of the sim. */
   get editedNode(): { timeS: number; progradeMS: number; radialMS: number } | null {
     const vessel = activeVessel(this.world);
-    return this.plannedNode ?? (vessel?.node ? { ...vessel.node } : null);
+    const node = vessel ? firstNode(vessel) : null;
+    return this.plannedNode ?? (node ? { timeS: node.timeS, progradeMS: node.progradeMS, radialMS: node.radialMS } : null);
   }
 
   /** Places the node at a point on the orbit being flown, given by its true anomaly, keeping any Δv already set. */

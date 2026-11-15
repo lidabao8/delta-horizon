@@ -27,6 +27,16 @@ export const UPDATING_GOLDEN = process.env['UPDATE_GOLDEN'] === '1';
  * change shape (how staging is stored, how the blueprint is linked) are left
  * out; the parts it has are listed by id, top first.
  */
+/**
+ * The first maneuver node in the shape every record made before Milestone 7
+ * holds: the node a vessel had when it could have only one, without the
+ * fields save format 8 added.
+ */
+function oldNode(vessel: VesselState) {
+  const node = vessel.nodes[0];
+  return node ? { timeS: node.timeS, progradeMS: node.progradeMS, radialMS: node.radialMS, remaining: node.remaining } : null;
+}
+
 export function vesselSnapshot(vessel: VesselState) {
   return {
     id: vessel.id,
@@ -45,7 +55,7 @@ export function vesselSnapshot(vessel: VesselState) {
     sasHoldAngleRad: vessel.sasHoldAngleRad,
     velocityReference: vessel.velocityReference,
     parachute: vessel.parachute,
-    node: vessel.node,
+    node: oldNode(vessel),
     records: vessel.records,
     fundedShare: vessel.fundedShare,
   };

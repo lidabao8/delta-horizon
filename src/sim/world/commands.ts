@@ -12,7 +12,7 @@ import type { SimEvent } from './events';
 import { leaveFlight, removeVessel, switchVessel } from './fleet';
 import { separateStage } from './separation';
 import { isRailsWarp, setWarp } from './warp';
-import { activeVessel, findVessel, withVessel, type VesselState, type WarpTargetKind, type WorldState } from './state';
+import { activeVessel, findVessel, firstNode, withVessel, type VesselState, type WarpTargetKind, type WorldState } from './state';
 import { warpTargetTime } from './warpTarget';
 import { research, upgradeLaunchpad } from '../career/launch';
 import { allowed } from '../career/tech';
@@ -46,7 +46,7 @@ export type Command =
    * warp as `setWarp` does. Refused, with a reason, when there is no such
    * point ahead. `kind: null` clears the target and leaves the warp level.
    */
-  | { readonly type: 'setWarpTarget'; readonly kind: WarpTargetKind | null; readonly timeS?: number }
+  | { readonly type: 'setWarpTarget'; readonly kind: Exclude<WarpTargetKind, 'event'> | null; readonly timeS?: number }
   /** Career: research a tech node, paying its science. Refused if it is not available or affordable. */
   | { readonly type: 'research'; readonly techId: string }
   /** Career: buy the next launchpad level. Refused if there is none or it is not affordable. */
@@ -130,11 +130,11 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
       if (vessel.motion.kind === 'landed' || command.timeS <= world.timeS) return unchanged(world);
       return updated(world, {
         ...vessel,
-        node: { timeS: command.timeS, progradeMS: command.progradeMS, radialMS: command.radialMS, remaining: null },
+        nodes: [{ timeS: command.timeS, progradeMS: command.progradeMS, radialMS: command.radialMS, remaining: null, bodyId: vessel.bodyId, spheresAhead: 0 }],
       });
 
     case 'removeNode':
-      return vessel.node ? updated(world, { ...vessel, node: null }) : unchanged(world);
+      return firstNode(vessel) ? updated(world, { ...vessel, nodes: [] }) : unchanged(world);
 
     case 'stage':
       return stage(world, vessel, sim);
@@ -195,7 +195,7 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
 }
 
 /** Sets (or clears) the flown vessel's "warp to" target and starts warping towards it. */
-function setWarpTarget(world: WorldState, kind: WarpTargetKind | null, pointTimeS: number | null, sim: SimContext): CommandResult {
+function setWarpTarget(world: WorldState, kind: Exclude<WarpTargetKind, 'event'> | null, pointTimeS: number | null, sim: SimContext): CommandResult {
   if (kind === null) return unchanged(world.warpTarget ? { ...world, warpTarget: null } : world);
   const vessel = activeVessel(world);
   if (!vessel) return unchanged(world);

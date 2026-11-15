@@ -101,7 +101,7 @@ describe('old save versions', () => {
     // What version 1 did not have is filled in.
     expect(loaded.world.landedOn).toEqual([]);
     expect(loaded.world.vessels.length).toBe(raw.world.vessels.length);
-    expect(loaded.world.vessels.every((vessel) => vessel.node === null)).toBe(true);
+    expect(loaded.world.vessels.every((vessel) => vessel.nodes.length === 0)).toBe(true);
     expect(loaded.revertToLaunch).toBeNull();
     expect(loaded.revertToBuilder).toBeNull();
     // And everything it did have is kept.
@@ -127,14 +127,16 @@ describe('old save versions', () => {
       vessels: world.vessels.map(({ engineIgnited: _gone, ...vessel }: any) => ({ ...vessel, records: [], fundedShare: 1 })),
     };
   /**
-   * A loaded world with the additions of versions 6 and 7 taken out again: no
-   * stage numbers, `nextStage` or legs, format 1 blueprints (6); no warp target (7).
+   * A loaded world with the additions of versions 6, 7 and 8 taken out again: no
+   * stage numbers, `nextStage` or legs, format 1 blueprints (6); no warp target (7);
+   * no target or RCS input, and the one node in its old shape in place of the list (8).
    */
   const asBefore6 = (world: any): any =>
     world && {
-      ...Object.fromEntries(Object.entries(world).filter(([key]) => key !== 'warpTarget')),
-      vessels: world.vessels.map(({ nextStage: _n, legs: _l, ...vessel }: any) => ({
+      ...Object.fromEntries(Object.entries(world).filter(([key]) => key !== 'warpTarget' && key !== 'target')),
+      vessels: world.vessels.map(({ nextStage: _n, legs: _l, translate: _t, nodes, ...vessel }: any) => ({
         ...vessel,
+        node: nodes[0] ? { timeS: nodes[0].timeS, progradeMS: nodes[0].progradeMS, radialMS: nodes[0].radialMS, remaining: nodes[0].remaining } : null,
         blueprint: { ...vessel.blueprint, formatVersion: 1, parts: vessel.blueprint.parts.map(({ stage: _s, ...part }: any) => part) },
       })),
     };

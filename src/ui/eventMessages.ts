@@ -190,6 +190,7 @@ const TARGET_NAMES: Readonly<Record<WarpTargetKind, string>> = {
   apoapsis: 'apoapsis',
   periapsis: 'periapsis',
   soi: 'the new sphere of influence',
+  event: 'the chosen event',
 };
 
 /** Why warp stopped by itself. Every reason has its own words. */

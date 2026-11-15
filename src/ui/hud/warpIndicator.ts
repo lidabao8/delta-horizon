@@ -50,6 +50,7 @@ const TARGET_WORDS: Readonly<Record<WarpTargetKind, string>> = {
   apoapsis: 'apoapsis',
   periapsis: 'periapsis',
   soi: 'the next sphere',
+  event: 'the chosen event',
 };
 
 /** A warp factor in words: "4×", "1,000×". */

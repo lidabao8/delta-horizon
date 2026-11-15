@@ -9,7 +9,7 @@ import { massProps } from '../vessel/massProps';
 import { activeEngine } from '../vessel/staging';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
-import type { VesselState } from './state';
+import { firstNode, type VesselState } from './state';
 
 /** Everything worth knowing about a vessel's planned burn. */
 export interface NodeInfo {
@@ -34,7 +34,7 @@ export function nodeVector(vessel: VesselState, node: ManeuverNode, timeS: numbe
 }
 
 export function nodeInfo(vessel: VesselState, timeS: number, sim: SimContext): NodeInfo | null {
-  const node = vessel.node;
+  const node = firstNode(vessel);
   if (!node) return null;
   const deltaV = nodeVector(vessel, node, timeS, sim);
   const deltaVMS = Math.hypot(deltaV.x, deltaV.y);

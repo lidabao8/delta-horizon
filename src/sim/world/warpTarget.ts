@@ -17,7 +17,7 @@ import type { VesselState, WarpTargetKind } from './state';
  */
 export type WarpTargetTime = { readonly timeS: number } | { readonly refused: WarpRefusedReason };
 
-export function warpTargetTime(vessel: VesselState, kind: WarpTargetKind, nowS: number, pointTimeS: number | null, sim: SimContext): WarpTargetTime {
+export function warpTargetTime(vessel: VesselState, kind: Exclude<WarpTargetKind, 'event'>, nowS: number, pointTimeS: number | null, sim: SimContext): WarpTargetTime {
   if (kind === 'point') return pointTimeS !== null && pointTimeS > nowS ? { timeS: pointTimeS } : { refused: 'notAhead' };
   if (kind === 'node') {
     const burn = nodeInfo(vessel, nowS, sim);
@@ -57,4 +57,4 @@ export function warpTargetTime(vessel: VesselState, kind: WarpTargetKind, nowS: 
 }
 
 /** Kinds whose stop is their stored time; the node and change-of-sphere kinds stop at their own events in rails warp. */
-export const stopsAtItsTime = (kind: WarpTargetKind): boolean => kind === 'point' || kind === 'apoapsis' || kind === 'periapsis';
+export const stopsAtItsTime = (kind: WarpTargetKind): boolean => kind === 'point' || kind === 'apoapsis' || kind === 'periapsis' || kind === 'event';

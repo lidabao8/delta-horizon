@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { deserializeSave, serializeSave } from '../save/game';
-import { starterRocket } from '../testing/catalog';
-import { golden, normalise, record, warpIndexOf, type Script } from '../testing/golden';
+import { golden, normalise, record, warpIndexOf, warpOf, type Script } from '../testing/golden';
 import { TARGET_ID, pairInOrbit } from '../testing/pairs';
 import { testSim } from '../testing/sim';
-import { findScenario } from './scenarios';
 import { activeVessel } from './state';
 import { tickWorld } from './warp';
 
@@ -92,6 +90,12 @@ describe('version 7 saves taken before Milestone 7 changed the format', () => {
       { writeOnce: true },
     );
     expect(save).toMatchObject({ formatVersion: 7 });
+    const loaded = deserializeSave(save, sim.catalog, 'save-v7-pair.json').world;
+    // What format 8 added starts empty, and the one node became a list of one, planned around the body it was on.
+    expect(loaded.target).toBeNull();
+    expect(loaded.vessels.map((vessel) => vessel.translate)).toEqual([{ along: 0, across: 0 }, { along: 0, across: 0 }]);
+    expect(loaded.vessels.map((vessel) => vessel.nodes.length)).toEqual([0, 1]);
+    expect(loaded.vessels[1]!.nodes[0]).toMatchObject({ progradeMS: 35, radialMS: -4, bodyId: 'cradle', spheresAhead: 0 });
     const fly = () => record(deserializeSave(save, sim.catalog, 'save-v7-pair.json').world, sim, coast, 600, 100, 'warp');
     const after = golden('../save/fixtures/save-v7-pair-after.json', () => normalise({ checkpoints: fly().checkpoints, events: fly().events }), {
       writeOnce: true,
@@ -101,19 +105,16 @@ describe('version 7 saves taken before Milestone 7 changed the format', () => {
     expect(flown.final.vessels).toHaveLength(2);
   });
 
-  it('a world at 10× rails warp loads', () => {
-    const save = golden(
-      '../save/fixtures/save-v7-rails10.json',
-      () => {
-        const start = findScenario('low-orbit').build(sim, starterRocket());
-        const script: Script = (tick) => (tick === 0 ? [{ type: 'setWarp', index: warpIndexOf(tuning, 'rails', 10) }] : []);
-        const { final } = record(start, sim, script, 5, 5, 'warp');
-        return serializeSave({ world: final, revertToLaunch: null, revertToBuilder: null }, sim.catalog);
-      },
-      { writeOnce: true },
-    );
+  it('a world at 10× rails warp loads at 100× rails, the slowest rails level there is now', () => {
+    // Written once by the build that still had a 10× rails level; it cannot be made again.
+    const save = golden('../save/fixtures/save-v7-rails10.json', () => {
+      throw new Error('save-v7-rails10.json is a record of save format 7 and cannot be written again.');
+    }, { writeOnce: true });
     expect(save).toMatchObject({ formatVersion: 7, world: { warp: { kind: 'rails', factor: 10 } } });
     const loaded = deserializeSave(save, sim.catalog, 'save-v7-rails10.json').world;
-    expect(tuning.railsWarpLevels[loaded.warpIndex - tuning.physicsWarpLevels.length]).toBe(10);
+    expect(warpOf(loaded, tuning)).toEqual({ kind: 'rails', factor: 100 });
+    // It is still on rails, and warp carries on from there.
+    expect(loaded.vessels.every((vessel) => vessel.motion.kind === 'rails')).toBe(true);
+    expect(tickWorld(loaded, [], sim).world.timeS).toBeCloseTo(loaded.timeS + 100 / 60, 9);
   });
 });

@@ -20,7 +20,7 @@ import { drainPools, feedPlan, fireableEngines, type FeedPlan, type PlannedEngin
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { nodeInfo, nodeVector } from './maneuverInfo';
-import type { VesselState } from './state';
+import { firstNode, type VesselState } from './state';
 
 /** Thrust within this long of the suggested start time begins the node's burn. */
 const NODE_BURN_WINDOW_S = 60;
@@ -149,8 +149,9 @@ export function vesselDragAreas(
 
 /** The direction of the vessel's planned burn, or null without a node. */
 function burnDirection(vessel: VesselState, timeS: number, sim: SimContext): number | null {
-  if (!vessel.node || vessel.sasMode !== 'maneuver') return null;
-  const dv = nodeVector(vessel, vessel.node, timeS, sim);
+  const planned = firstNode(vessel);
+  if (!planned || vessel.sasMode !== 'maneuver') return null;
+  const dv = nodeVector(vessel, planned, timeS, sim);
   return Math.hypot(dv.x, dv.y) > 0 ? Math.atan2(dv.y, dv.x) : null;
 }
 
@@ -341,7 +342,7 @@ function advanceFlying(
         propellant,
         parachute,
         legs: settledLegs(legsAreOut),
-        node: null,
+        nodes: [],
       },
       events,
     };
@@ -355,7 +356,7 @@ function advanceFlying(
   if (startAltitudeM >= switchAltitudeM && endAltitudeM < switchAltitudeM) velocityReference = 'surface';
 
   // A burn in progress eats into the maneuver node.
-  let node = vessel.node;
+  let node = firstNode(vessel);
   if (node && status.burning) {
     if (!node.remaining) {
       // From a minute before the suggested start, any thrust counts as the burn, and its direction is fixed.
@@ -379,7 +380,7 @@ function advanceFlying(
   return {
     vessel: {
       ...vessel,
-      node,
+      nodes: node === firstNode(vessel) ? vessel.nodes : node ? [node, ...vessel.nodes.slice(1)] : vessel.nodes.slice(1),
       motion: { kind: 'physics', r, v },
       angleRad: next.angleRad,
       angularRateRadS: next.angularRateRadS,

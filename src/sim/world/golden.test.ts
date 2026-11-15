@@ -18,7 +18,7 @@ import type { Command } from './commands';
 import { flightReadouts } from './readouts';
 import { findScenario } from './scenarios';
 import { spawnInFlight } from './spawn';
-import { activeVessel, emptyWorld, type WorldState } from './state';
+import { firstNode, activeVessel, emptyWorld, type WorldState } from './state';
 
 /**
  * Golden regression: what stack-only rockets did before Milestone 3 changed
@@ -122,8 +122,8 @@ const nodeBurn: Script = (tick, world) => {
     ];
   }
   const info = flightReadouts(vessel, world.timeS, sim).node;
-  if (vessel.node && vessel.throttle === 0 && info && (info.startInS ?? 0) <= 0) return [{ type: 'setThrottle', value: 1 }];
-  if (!vessel.node && vessel.throttle > 0) return [{ type: 'setThrottle', value: 0 }];
+  if (firstNode(vessel) && vessel.throttle === 0 && info && (info.startInS ?? 0) <= 0) return [{ type: 'setThrottle', value: 1 }];
+  if (!firstNode(vessel) && vessel.throttle > 0) return [{ type: 'setThrottle', value: 0 }];
   return [];
 };
 

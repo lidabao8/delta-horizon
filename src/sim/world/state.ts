@@ -49,6 +49,8 @@ export interface VesselState {
   readonly throttle: number;
   /** −1 to 1. Positive turns counter-clockwise. */
   readonly steer: number;
+  /** The RCS translation keys held: along the axis (1 is nose-ward) and across it (1 is to the vessel's left). */
+  readonly translate: Translate;
   /**
    * The stage the stage key fires next (stage numbers are stored on the parts
    * of the blueprint). The engine at the bottom burns once its stage is below
@@ -66,8 +68,8 @@ export interface VesselState {
   /** The velocity that prograde, retrograde and the HUD's speed refer to. */
   readonly velocityReference: VelocityReference;
   readonly parachute: ParachuteState;
-  /** The planned burn, if there is one. */
-  readonly node: ManeuverNode | null;
+  /** The planned burns, in the order they will be made. Empty when there are none. */
+  readonly nodes: readonly ManeuverNode[];
   /** Science situations this vessel has recorded and carries (`body:band`). Paid in full when it is recovered. */
   readonly records: readonly string[];
   /**
@@ -78,8 +80,30 @@ export interface VesselState {
   readonly fundedShare: number;
 }
 
-/** What a "warp to" is aimed at. */
-export type WarpTargetKind = 'node' | 'point' | 'apoapsis' | 'periapsis' | 'soi';
+/** RCS translation input: each axis is −1, 0 or 1. */
+export interface Translate {
+  readonly along: number;
+  readonly across: number;
+}
+
+export const NO_TRANSLATE: Translate = { along: 0, across: 0 };
+
+/**
+ * What the flown vessel is aimed at: another vessel or a body. It belongs to
+ * the vessel it was chosen for (`vesselId`) and is dropped when that vessel
+ * is no longer the one flown, or when a target vessel is gone.
+ */
+export interface Target {
+  readonly vesselId: string;
+  readonly kind: 'vessel' | 'body';
+  readonly id: string;
+}
+
+/**
+ * What a "warp to" is aimed at. `event` is a stop at a time for a named
+ * vessel that need not be the flown one (the upcoming-events list).
+ */
+export type WarpTargetKind = 'node' | 'point' | 'apoapsis' | 'periapsis' | 'soi' | 'event';
 
 /**
  * A "warp to": warp stops there, for the vessel it was set for. Time targets
@@ -106,6 +130,8 @@ export interface WorldState {
   readonly warpIndex: number;
   /** Where a "warp to" stops, for the flown vessel only; null for none (Milestone 4 step B3). */
   readonly warpTarget: WarpTarget | null;
+  /** What the flown vessel is aimed at, or null (Milestone 7). */
+  readonly target: Target | null;
   /** Bodies a vessel has landed on, other than the one launched from. Each is announced once. */
   readonly landedOn: readonly string[];
   /** A career's funds, science and research; null in a Sandbox game. */
@@ -119,6 +145,7 @@ export const emptyWorld = (): WorldState => ({
   nextVesselNumber: 1,
   warpIndex: 0,
   warpTarget: null,
+  target: null,
   landedOn: [],
   career: null,
 });
@@ -128,6 +155,9 @@ export const findVessel = (world: WorldState, id: string | null): VesselState | 
 
 export const activeVessel = (world: WorldState): VesselState | undefined =>
   findVessel(world, world.activeVesselId);
+
+/** The vessel's next planned burn, or null with none. Every reader of "the node" goes through this. */
+export const firstNode = (vessel: Pick<VesselState, 'nodes'>): ManeuverNode | null => vessel.nodes[0] ?? null;
 
 /** A copy of the world without one vessel. If it was the active vessel, nothing is active afterwards. */
 export const withoutVessel = (world: WorldState, id: string): WorldState => ({

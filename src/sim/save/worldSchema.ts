@@ -4,7 +4,10 @@ import { BlueprintSchema } from '../data/blueprintSchema';
 /**
  * The shape of a saved world. It mirrors `WorldState`, except that the warp
  * level is saved by its kind and factor (format 7) instead of its place in
- * the list of levels, which changes when levels are added. A save that does
+ * the list of levels, which changes when levels are added. Format 8
+ * (Milestone 7) added the target, the RCS input, the list of maneuver nodes
+ * and the target and radial SAS modes. Keys are written in the order given
+ * here, which is also the order the sim builds its objects in. A save that does
  * not match is refused rather than loaded half-understood. Numbers must be
  * finite: the world never holds NaN or Infinity.
  */
@@ -30,7 +33,11 @@ const NodeSchema = z.strictObject({
   progradeMS: finite,
   radialMS: finite,
   remaining: Vec2Schema.nullable(),
+  bodyId: z.string().min(1),
+  spheresAhead: z.number().int().nonnegative(),
 });
+
+const axis = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
 
 export const VesselSchema = z.strictObject({
   id: z.string().min(1),
@@ -43,15 +50,16 @@ export const VesselSchema = z.strictObject({
   angularRateRadS: finite,
   throttle: finite.min(0).max(1),
   steer: finite.min(-1).max(1),
+  translate: z.strictObject({ along: axis, across: axis }),
   nextStage: z.number().int().nonnegative(),
   legs: z.strictObject({ deployed: z.boolean(), changedAtS: finite.nullable() }),
   launchedAtS: finite.nullable(),
   isDebris: z.boolean(),
-  sasMode: z.enum(['off', 'hold', 'prograde', 'retrograde', 'maneuver']),
+  sasMode: z.enum(['off', 'hold', 'prograde', 'retrograde', 'maneuver', 'target', 'antiTarget', 'radialIn', 'radialOut']),
   sasHoldAngleRad: finite,
   velocityReference: z.enum(['orbit', 'surface']),
   parachute: ParachuteSchema,
-  node: NodeSchema.nullable(),
+  nodes: z.array(NodeSchema),
   records: z.array(z.string()),
   fundedShare: finite.min(0).max(1),
 });
@@ -76,10 +84,12 @@ export const WorldSchema = z
     warpTarget: z
       .strictObject({
         vesselId: z.string().min(1),
-        kind: z.enum(['node', 'point', 'apoapsis', 'periapsis', 'soi']),
+        kind: z.enum(['node', 'point', 'apoapsis', 'periapsis', 'soi', 'event']),
         timeS: finite,
       })
       .nullable(),
+    // A target whose vessel has since gone is allowed: the sim drops it on the next tick.
+    target: z.strictObject({ vesselId: z.string().min(1), kind: z.enum(['vessel', 'body']), id: z.string().min(1) }).nullable(),
     landedOn: z.array(z.string()),
     career: CareerSchema.nullable(),
   })

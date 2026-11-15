@@ -8,7 +8,7 @@ import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
 import { toPhysics, toRails } from './rails';
-import { activeVessel, findVessel, type VesselState, type WorldState } from './state';
+import { NO_TRANSLATE, activeVessel, findVessel, type VesselState, type WorldState } from './state';
 import { payRecovery } from '../career/update';
 
 /** Why the active vessel cannot be left on its own right now. */
@@ -36,7 +36,7 @@ export interface FleetResult {
 
 /** Sets a vessel down as unattended: engine shut off, on rails if it is flying. */
 function unattended(vessel: VesselState, timeS: number): VesselState {
-  return toRails({ ...vessel, throttle: 0, steer: 0 }, timeS);
+  return toRails({ ...vessel, throttle: 0, steer: 0, translate: NO_TRANSLATE }, timeS);
 }
 
 /**
@@ -60,7 +60,7 @@ export function leaveFlight(world: WorldState, sim: SimContext): FleetResult {
     }
     vessels.push(unattended(vessel, world.timeS));
   }
-  return { world: { ...world, vessels, activeVesselId: null, warpIndex: 0, warpTarget: null }, events };
+  return { world: { ...world, vessels, activeVesselId: null, warpIndex: 0, warpTarget: null, target: null }, events };
 }
 
 /**
