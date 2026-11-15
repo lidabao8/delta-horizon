@@ -6,6 +6,7 @@ import { propagateKepler } from '../orbit/kepler';
 import { starterRocket } from '../testing/catalog';
 import { relativeError } from '../testing/orbits';
 import { capsuleOnly, singleStageRocket, testSim } from '../testing/sim';
+import { LEGS_OUT, legLander, overLumen } from '../testing/landers';
 import type { Command } from './commands';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
@@ -61,6 +62,63 @@ describe('physics warp', () => {
     for (let step = 1; step < 200; step += 1) stepped = stepWorld(stepped, [], sim).world;
     expect(warped.timeS).toBeCloseTo(200 / 60, 9);
     expect(warped).toEqual(stepped);
+  });
+
+  /**
+   * Milestone 4 step B0: for every physics level offered, N ticks at that
+   * level fly the vessels exactly as N × level single steps, through the air,
+   * burning, under a parachute and touching down on legs. B5 adds its levels
+   * to this list by adding them to the tuning. Only the vessels and events
+   * are compared, not the warp level itself.
+   */
+  describe('equals stepping, bit for bit, at every physics level', () => {
+    const situations: { name: string; world: () => WorldState; first: Command[]; seconds: number }[] = [
+      {
+        name: 'a burning ascent through the air',
+        world: () => spawnOnPad(emptyWorld(), starterRocket(), 'cradle', sim).world,
+        first: [{ type: 'stage' }, { type: 'setThrottle', value: 1 }],
+        seconds: 40,
+      },
+      {
+        name: 'a parachute descent',
+        world: () => findScenario('falling').build(sim, starterRocket()),
+        first: [{ type: 'stage' }, { type: 'stage' }, { type: 'stage' }],
+        seconds: 60,
+      },
+      {
+        name: 'a touchdown on legs',
+        world: () => overLumen(legLander(true), LEGS_OUT, { gapM: 30, descentMS: 4 }),
+        first: [],
+        seconds: 16,
+      },
+    ];
+    for (const situation of situations) {
+      for (const [level, factor] of tuning.physicsWarpLevels.entries()) {
+        it(`${situation.name}, at ${factor}×`, () => {
+          const tickCount = Math.round((situation.seconds * 60) / factor);
+          const warped = ticks(situation.world(), tickCount, (tick) => (tick === 0 ? [...situation.first, { type: 'setWarp', index: level }] : []));
+          let stepped = situation.world();
+          const steppedEvents: SimEvent[] = [];
+          for (let step = 0; step < tickCount * factor; step += 1) {
+            const result = stepWorld(stepped, step === 0 ? situation.first : [], sim);
+            stepped = result.world;
+            steppedEvents.push(...result.events);
+          }
+          expect(warped.world.timeS).toBe(stepped.timeS);
+          expect(warped.world.vessels).toEqual(stepped.vessels);
+          expect(warped.events).toEqual(steppedEvents);
+        });
+      }
+    }
+
+    it('the situations do what their names say', () => {
+      const chute = ticks(findScenario('falling').build(sim, starterRocket()), 3600, (tick) =>
+        tick === 0 ? [{ type: 'stage' }, { type: 'stage' }, { type: 'stage' }] : [],
+      );
+      expect(chute.events.some((event) => event.type === 'parachuteDeployed')).toBe(true);
+      const legs = ticks(overLumen(legLander(true), LEGS_OUT, { gapM: 30, descentMS: 4 }), 960);
+      expect(legs.events.some((event) => event.type === 'landed')).toBe(true);
+    });
   });
 
   it('is allowed while thrusting and in the atmosphere', () => {

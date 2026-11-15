@@ -36,7 +36,7 @@
 
 ### Milestone 4b: map, nodes and time warp
 
-- [ ] B0. Records first: a rails-warp golden, a version 6 save mid-warp, and physics warp equal to stepping in every situation
+- [x] B0. Records first: a rails-warp golden, a version 6 save mid-warp, and physics warp equal to stepping in every situation
 - [ ] B1. Time-warp indicator in the KSP style
 - [ ] B2. Maneuver node editing
 - [ ] B3. Warp to a point (**orbit code and save format**)
@@ -266,6 +266,8 @@ Before warp is touched:
 **Tests:** the new goldens pass on today's code and fail when a constant is nudged (checked once by hand, then reverted); `git diff` shows no older record changed.
 **Physics core:** no (tests only). **Save format:** no (the fixture records version 6).
 **Done when:** the records exist and pass.
+
+**Recorded (2026-11-14):** `src/sim/world/goldenWarp.test.ts` with `golden/warp-transfer-to-lumen.json` (top rails warp: into Lumen's sphere at tick 11, stopped before the ground at tick 14), `golden/warp-low-orbit-node.json` (1,000× until the stop before the burn), and `save/fixtures/save-v6-warp.json` with `save-v6-warp-after.json` (a version 6 save at 10,000× rails warp, then 150 ticks). Snapshots and scripts use the warp level by kind and factor (`warpWorldSnapshot`, `warpIndexOf` in `src/sim/testing/golden.ts`). Each record failed when `warpStopBeforeImpactS` and `warpStopBeforeBurnS` were nudged by hand, and passed once they were put back. `warp.test.ts` checks physics warp against single steps for a burning ascent, a parachute descent and a touchdown on legs at every physics level in the tuning. No older record or fixture changed.
 
 ### B1. Warp indicator
 

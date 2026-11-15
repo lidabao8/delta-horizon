@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { Tuning } from '../data/tuningSchema';
 import type { Command } from '../world/commands';
 import type { SimContext } from '../world/context';
 import type { SimEvent } from '../world/events';
@@ -80,6 +81,31 @@ export function fullWorldSnapshot(world: WorldState) {
   return { ...worldSnapshot(world), vessels: world.vessels.map(fullVesselSnapshot) };
 }
 
+/**
+ * The warp level by what it is (kind and factor), not by its place in the
+ * list of levels: Milestone 4 inserts physics levels, which moves every rails
+ * level's index. The Milestone 4 warp records use this, so they stay valid.
+ */
+export function warpOf(world: WorldState, tuning: Tuning): { kind: 'physics' | 'rails'; factor: number } {
+  const physics = tuning.physicsWarpLevels.length;
+  return world.warpIndex < physics
+    ? { kind: 'physics', factor: tuning.physicsWarpLevels[world.warpIndex]! }
+    : { kind: 'rails', factor: tuning.railsWarpLevels[world.warpIndex - physics]! };
+}
+
+/** The index of the warp level with this kind and factor in the current list of levels. */
+export function warpIndexOf(tuning: Tuning, kind: 'physics' | 'rails', factor: number): number {
+  const index = kind === 'physics' ? tuning.physicsWarpLevels.indexOf(factor) : tuning.railsWarpLevels.indexOf(factor);
+  if (index < 0) throw new Error(`No ${kind} warp level of ${factor}×`);
+  return kind === 'physics' ? index : tuning.physicsWarpLevels.length + index;
+}
+
+/** The fuller snapshot with the warp level as kind and factor in place of its index (Milestone 4 records). */
+export function warpWorldSnapshot(world: WorldState, tuning: Tuning) {
+  const { warpIndex: _index, ...rest } = fullWorldSnapshot(world);
+  return { ...rest, warp: warpOf(world, tuning) };
+}
+
 /** Events with everything they carry, for the Milestone 3b records. */
 const fullEventSnapshot = (event: SimEvent) => ({ ...event });
 
@@ -99,8 +125,15 @@ export interface Recording {
 }
 
 /** Runs `script` for `ticks` loop ticks, taking a snapshot every `every` ticks and at the end. `full` uses the fuller snapshots. */
-export function record(world: WorldState, sim: SimContext, script: Script, ticks: number, every: number, full = false): Recording {
-  const snapshot = full ? fullWorldSnapshot : worldSnapshot;
+export function record(
+  world: WorldState,
+  sim: SimContext,
+  script: Script,
+  ticks: number,
+  every: number,
+  full: boolean | 'warp' = false,
+): Recording {
+  const snapshot = full === 'warp' ? (w: WorldState) => warpWorldSnapshot(w, sim.catalog.tuning) : full ? fullWorldSnapshot : worldSnapshot;
   const eventsOf = full ? fullEventSnapshot : eventSnapshot;
   const checkpoints: unknown[] = [snapshot(world)];
   const events: unknown[] = [];
