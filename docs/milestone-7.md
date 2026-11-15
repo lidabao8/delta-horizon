@@ -21,7 +21,7 @@
 
 ### Milestone 7a: rendezvous and the parts
 
-- [ ] A0. Look first; records of two vessels flying close together; version 7 saves with two vessels and at 10× rails warp
+- [x] A0. Look first; records of two vessels flying close together; version 7 saves with two vessels and at 10× rails warp
 - [ ] A1. Warp levels: physics to 16×, rails from 100× (no 10×) (**orbit code: warp; save format**)
 - [ ] A2. Save format 8, whole; targets and target readouts (**save format**)
 - [ ] A3. Several chained maneuver nodes (**orbit code: prediction and warp stops**)
@@ -155,6 +155,20 @@ Defined completely in A1, so that no later step of 7a changes the format again (
 **Tests:** the records pass on today's code and fail when a constant is nudged (by hand, then reverted); a test that an unflown vessel in physics range on Hold keeps its attitude.
 **Physics core:** no. **Save format:** no.
 **Done when:** the records exist and pass, and the findings are written here.
+
+**Recorded (2026-11-15):** `src/sim/world/goldenRendezvous.test.ts` with `golden/rendezvous-pair-coast.json` and `golden/rendezvous-pair-coast-4x.json` (two vessels 150 m apart in low orbit for three minutes, the flown one on Hold and turning to its held direction, the other with SAS off turning at 0.02 rad/s; they drift a few tens of meters and never touch), `save/fixtures/save-v7-pair.json` with `save-v7-pair-after.json` (the same pair with a maneuver node, saved in format 7, then 600 ticks) and `save/fixtures/save-v7-rails10.json` (low orbit at 10× rails warp). The pair is built by `pairInOrbit` in `src/sim/testing/pairs.ts`. The records failed when `sasNaturalFrequencyRadS` (2 → 2.1) and `physicsRangeM` (5,000 → 100) were nudged by hand, and passed once each was put back. No older record or fixture changed.
+
+**Found in the code (2026-11-15):**
+
+- **A vessel that is not flown keeps its attitude on Hold exactly, and keeps turning with SAS off** while it stays in physics range (tested). **Any switch of vessel stops every vessel's turn:** `switchVessel` puts all of them on rails for a moment, and `toRails` zeroes the turn rate (tested). So a target is still, or turning at the rate it had, never tumbling faster.
+- **`changeBody` deletes the maneuver node at every change of sphere.** The answers ask for nodes "past a change of sphere" that "apply in the new sphere"; A3 must therefore let a node say which sphere it was planned in, and keep those on the change.
+- **`nodeInfo` and `nodeVector` propagate around the current body only,** and run every step (rails warp's burn stop, maneuver SAS) and every frame (the HUD). A prediction through several spheres is too costly to run there; A3 keeps the first node's figures as they are when it lies in the current sphere.
+- **Control torque is clamped:** `controlTorqueNm` turns any raw torque into an angular acceleration between 0.1 and 1.0 rad/s² (`turnAcceleration`). "RCS adds 2,000 N·m per block to the control torque" would change nothing wherever the clamp binds, which is most vessels. A6 decides, with the advisor, how RCS torque combines with the clamp.
+- **One rule says "burning"** (`engineStatus(...).burning`), used by rails warp, physics warp above 4× and leaving a vessel (`leaveBlocker`). RCS joins it there, so leaving a vessel while its RCS fires is refused too.
+- **A version 7 save at a warp level the list does not have is refused** (`worldIssues`), not loaded at 1×. So removing 10× rails needs the migration; it cannot be left to a tolerant read.
+- **A warp target already names its vessel** (`warpTarget.vesselId`), and `withLiveTarget` drops any target whose vessel is not flown. A8 changes that rule for the case of nothing flown.
+- **The record snapshots list `node: vessel.node`** (`src/sim/testing/golden.ts`). When A3 turns the node into a list, the snapshot helper keeps writing the first node in the old shape, so no record changes.
+- **The tracking station already lists vessels, and `vesselsInRange` already gives the vessels the Y key should cycle.**
 
 ### A1. Warp levels: physics to 16×, rails from 100×
 

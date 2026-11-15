@@ -8,6 +8,18 @@ Updated 2026-11-15, after the session that built Milestone 4 (4a and 4b) and pla
 - **Hand checks 11 and 12 cannot be done** (user). Docking is therefore not tuned by hand; its values stay starting values until the user can play.
 - 7a and 7b are balanced to cost about the same: 7a has the warp change, chained nodes and the port parts besides the rendezvous tools; 7b has collision and docking.
 
+## Milestone 7a: rendezvous and the parts (in progress, 2026-11-15)
+
+Built so far: see the status list in `docs/milestone-7.md`; `git log --oneline` has one commit per step. Continue from the first unticked step.
+
+### What the code contradicted, or what changed from the plan (7a)
+
+- **`docs/milestone-7.md` says it was approved on 2026-11-14;** `CLAUDE.md` and this file say 2026-11-15. The answers are the same; the later date is the one in the decisions log.
+- **The plan's rule text is numbered as the draft was** (its sections "Save format 8 (A1)", "Targets (A1, A2)" and so on); the steps were renumbered A0–A10. The step list and "What the answers change" are what was built.
+- **A maneuver node is deleted at every change of sphere** (`changeBody`), which the plan's chained nodes ("nodes past a change of sphere apply in the new sphere") did not allow for. See A3 in `docs/milestone-7.md`.
+- **Control torque is clamped to 0.1–1.0 rad/s²,** so "RCS adds to the control torque" needs a rule for how it combines with the clamp. See A6.
+- **Switching vessels stops every vessel's turn** (all go on rails for a moment). A target left with SAS off is still after any switch.
+
 ## Milestone 4b: map, nodes and time warp (built 2026-11-14)
 
 - **Built** (`docs/milestone-4.md`, steps B0–B8): records of rails warp and a version 6 save mid-warp; a time-warp indicator in the clock panel (arrows, delivered speed, refusals, Ap / Pe / SOI buttons); a node panel and mouse-wheel editing; warp to the node, a clicked point, the next apoapsis (J), periapsis (K) or change of sphere (L); save format 7; physics warp at 8× and 16× with engines off above 4× and drops to 4× near the ground and under a parachute; the Lumen transfer helper; hints, controls and tutorial text.
