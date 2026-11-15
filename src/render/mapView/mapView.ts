@@ -52,7 +52,7 @@ export interface MapOrbit {
 
 /** A marked point on a trajectory. Each kind has its own shape. */
 export interface MapMarker {
-  readonly kind: 'soi' | 'atmosphere' | 'impact' | 'closest';
+  readonly kind: 'soi' | 'atmosphere' | 'impact' | 'closest' | 'transfer';
   readonly local: Vec2;
   readonly label: string;
 }
@@ -380,6 +380,9 @@ export class MapView {
       g.circle(at.x, at.y, 5).stroke({ width: 2, color: 0xd7dde8 });
     } else if (marker.kind === 'atmosphere') {
       g.rect(at.x - 4.5, at.y - 4.5, 9, 9).fill(0x8fc3ec).stroke({ width: 1, color: 0x0b0f17 });
+    } else if (marker.kind === 'transfer') {
+      // Where the next transfer burn to Lumen starts: an upward chevron, unlike every other marker.
+      g.poly([at.x - 6, at.y + 4, at.x, at.y - 6, at.x + 6, at.y + 4, at.x, at.y]).fill(0x6fb3ff).stroke({ width: 1, color: 0x0b0f17 });
     } else if (marker.kind === 'impact') {
       g.moveTo(at.x - 6, at.y - 6).lineTo(at.x + 6, at.y + 6).moveTo(at.x + 6, at.y - 6).lineTo(at.x - 6, at.y + 6);
       g.stroke({ width: 2.5, color: 0xff7a6b });

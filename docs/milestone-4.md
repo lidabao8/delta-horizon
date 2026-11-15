@@ -42,7 +42,7 @@
 - [x] B3. Warp to a point (**orbit code and save format**)
 - [x] B4. Measure what a warp tick costs
 - [x] B5. Faster physics warp (**the tick and the loop**)
-- [ ] B6. Lumen transfer helper
+- [x] B6. Lumen transfer helper
 - [ ] B7. Hints, controls reference and tutorial for 4b
 - [ ] B8. Documents, hand checks and review
 
@@ -362,6 +362,8 @@ The rules above. **Consult the advisor first** on the tick, the loop and the per
 **Tests:** from the "Low orbit" scenario the placed node's predicted path meets Lumen's sphere; the scripted pilot's own transfer (which waits for the same phase angle) agrees with the helper's time within a few seconds; it refuses from a highly eccentric orbit and around Lumen.
 **Physics core:** no (prediction and node only). **Save format:** no.
 **Done when:** in the browser, from low orbit, one click places a node that the map shows meeting Lumen.
+
+**Built (2026-11-14):** `transferWindow` (`src/sim/orbit/transfer.ts`, a new pure function; no existing orbit code changed): from a closed orbit around Lumen's parent no more eccentric than `transferHelperMaxEccentricity` (0.1) and going round the same way, the time the moon leads by half a turn less its travel during the transfer (refined on the real orbit), and the prograde Δv by vis-viva that lifts the far point to the moon's orbit. Refusals: not around Cradle, an open path, too eccentric, the wrong way round. On the map, an upward chevron marks the window on the orbit, and a "Lumen transfer" panel (left of the map, above the node panel) gives the time and Δv and the button "Place node for Lumen" (disabled in a career until Orbital navigation). Tested: from low orbit the node's predicted path meets Lumen's sphere; the scripted pilot departs within 10 s of the helper's time (the pilot aims within 0.01 rad, about 8 s). Checked in the browser: one click placed an 878.6 m/s node that meets Lumen.
 
 ### B7. Hints, controls reference and tutorial
 

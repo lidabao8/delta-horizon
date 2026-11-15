@@ -462,11 +462,45 @@
   margin-left: 0.35rem;
 }
 
-/* The maneuver node's panel, beside the map at the left, under the clock (hints use the top right). */
-.node-panel {
+/* The map's side column at the left, under the clock (hints use the top right): the Lumen helper, then the node panel. */
+.map-side {
   position: absolute;
-  top: 7.6rem;
+  top: 10rem;
   left: 0.9rem;
+  /* Never down into the HUD at the bottom: in a short window the column scrolls instead. */
+  max-height: calc(100% - 10rem - 19rem);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.transfer-panel {
+  width: 17.5rem;
+  box-sizing: border-box;
+  padding: 0.6rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  pointer-events: auto;
+}
+
+.transfer-line {
+  font-size: 0.9rem;
+}
+
+.transfer-place {
+  padding: 0.3rem;
+}
+
+/* The maneuver node's panel. */
+.node-panel {
+  position: relative;
+  box-sizing: border-box;
   width: 17.5rem;
   padding: 0.7rem 0.9rem;
   display: flex;

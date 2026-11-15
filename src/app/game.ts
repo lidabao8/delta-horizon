@@ -37,6 +37,7 @@ import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } fro
 import { flightReport } from '../ui/flightReport';
 import { NodePanel } from '../ui/nodePanel';
 import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
+import { TransferPanel } from '../ui/transferPanel';
 import { nodePanelFigures, nodeStepMS, nudgeNode, periodAtNode, shiftNode, type EditedNode } from './nodeEditing';
 import type { WarpRefusalReason } from '../ui/hud/warpIndicator';
 import { noTouchdown, touchedDown, waitAfterTouchdown } from './touchdownPause';
@@ -973,7 +974,16 @@ export async function startGame(root: HTMLElement): Promise<void> {
     },
     warpToNode: () => scene.queue({ type: 'setWarpTarget', kind: 'node' }),
   });
-  ui.append(nodePanel.element, orbitMenu.element);
+  const transferPanel = new TransferPanel(() => {
+    const transfer = scene.lumenTransfer();
+    if (transfer?.kind !== 'window') return;
+    scene.editNode({ timeS: transfer.burnAtS, progradeMS: transfer.progradeMS, radialMS: 0 });
+    mapControls.nodeSelected = true;
+  });
+  // The map's left column: the Lumen helper above the node panel.
+  const mapSide = el('div', 'map-side');
+  mapSide.append(transferPanel.element, nodePanel.element);
+  ui.append(mapSide, orbitMenu.element);
   /** The node panel's figures for this frame, or null when it should not show. */
   const updateNodePanel = (): void => {
     const vessel = activeVessel(scene.state);
@@ -983,6 +993,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
     mapView.setNodeSelected(show);
     const figures = show ? nodePanelFigures(vessel, node, scene.state.timeS, scene.nodePrediction, sim) : null;
     nodePanel.update(figures, figures !== null && periodAtNode(scene.nodePrediction, vessel!.bodyId, sim) !== null, bodyName);
+    // The Lumen helper shows on the map while a vessel is flown; it says why when it cannot help.
+    const helping = mapOpen && mode === 'flight' && !overlay.open;
+    transferPanel.update(helping ? scene.lumenTransfer() : null, scene.state.timeS, allowed(scene.state.career, sim.catalog).maneuverNodes ? null : 'Orbital navigation');
   };
 
   if (import.meta.env.DEV) {

@@ -35,6 +35,8 @@ export const TuningSchema = z
       dropBelowM: positive,
     }),
     maxPredictedPatches: z.number().int().positive(),
+    /** The Lumen transfer helper only offers a window from an orbit at most this eccentric (Milestone 4 step B6). */
+    transferHelperMaxEccentricity: positive,
     /** The encounter search looks this many vessel orbits ahead. */
     encounterSearchOrbits: positive,
     warpStopBeforeBurnS: z.number().nonnegative(),

@@ -35,6 +35,7 @@ import { flightCommands, warpCommands } from './flightControls';
 import { allowed, sasModeUnlocks } from '../sim/career/tech';
 import type { AtmosphereBarInput } from '../ui/hud/atmosphereBar';
 import { planningReadouts } from '../sim/world/flightPlanning';
+import { transferWindow, type TransferWindow } from '../sim/orbit/transfer';
 import { logFor, logForWorld, logTick, type FlightLog } from './flightLog';
 import type { BodyAppearance } from '../sim/data/bodySchema';
 
@@ -352,7 +353,15 @@ export class FlightScene {
       });
       if (!active || vessel.motion.kind === 'landed') continue;
       const predicted = this.predictedOrbits(vessel, { r, v }, timeS);
-      orbits.push(...predicted.orbits);
+      // The next transfer window to Lumen, marked on the orbit being flown.
+      const transfer = this.lumenTransfer();
+      const [first, ...rest] = predicted.orbits;
+      if (first && transfer?.kind === 'window') {
+        const at = propagateKepler({ r, v }, body.mu, transfer.burnAtS - timeS).r;
+        orbits.push({ ...first, markers: [...first.markers, { kind: 'transfer', local: at, label: `Lumen window ${formatSpeed(transfer.progradeMS)}` }] }, ...rest);
+      } else {
+        orbits.push(...predicted.orbits);
+      }
       node = predicted.node;
     }
     return { screenWidth, screenHeight, bodies, vessels, orbits, node };
@@ -457,6 +466,17 @@ export class FlightScene {
       };
     }
     return { orbits, node: mapNode };
+  }
+
+  /**
+   * The next transfer window from the flown vessel's orbit to Lumen (the
+   * Lumen helper), or why there is none; null with no vessel in flight.
+   */
+  lumenTransfer(): TransferWindow | null {
+    const vessel = activeVessel(this.world);
+    if (!vessel || vessel.motion.kind === 'landed') return null;
+    const { r, v } = vesselKinematics(vessel, this.world.timeS, this.sim);
+    return transferWindow({ r, v }, vessel.bodyId, 'lumen', this.world.timeS, this.sim.bodies, this.sim.catalog.tuning.transferHelperMaxEccentricity);
   }
 
   /** The node as the player is editing it, which may be a step ahead of the sim. */
