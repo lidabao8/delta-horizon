@@ -28,7 +28,7 @@
 - [x] A1. Wording: all user-facing text in American spelling ("program", "center", "color")
 - [x] A2. SAS mode menu beside the attitude indicator
 - [x] A3. Atmosphere bar
-- [ ] A4. Readouts: Δv left in the stage and the vessel, time to impact, latest braking start (sim, read-only)
+- [x] A4. Readouts: Δv left in the stage and the vessel, time to impact, latest braking start (sim, read-only)
 - [ ] A5. The new readouts on the HUD
 - [ ] A6. Flight report and flight record when a flight ends
 - [ ] A7. A short pause between touchdown and the landed screen
@@ -215,6 +215,8 @@ The rules above, as pure functions with their tests. `FlightReadouts` gains fiel
 **Tests:** Δv left equals the engineer's figures on the pad and after each press of a scripted boosted flight (within 0.5%, as Milestone 3 step 6's checks); a zero-gravity burn of the reported stage Δv empties the stage; time to impact on Lumen equals the time rails warp's impact stop uses; the braking start, followed by a scripted full-thrust burn, stops above the ground in a vertical fall on Lumen for three masses; every readout is null where it should be; the cache agrees with a fresh computation; the readouts change nothing (a world compared before and after).
 **Physics core:** no (read-only). **Save format:** no.
 **Done when:** the tests pass and the goldens are unchanged.
+
+**Built (2026-11-14):** `src/sim/world/flightPlanning.ts`. The three readouts are a separate function, `planningReadouts`, rather than new fields of `FlightReadouts`: the career update calls `flightReadouts` every tick, and Δv left must not run there. The HUD calls `planningReadouts` for the flown vessel only. Δv left flies the engineer's computation (`vesselStats`) on the vessel as it is, the presses already made counted as one; it is cached per blueprint and stage counter and recomputed when the propellant changes by more than 0.05% of the vessel's mass or the pressure by more than 250 Pa (the test bounds the lag at 2 m/s). Time to impact uses the event finder's own `timeToRadius`, except on a path so close to straight down that the conic formulas lose accuracy, where a radial Kepler solution is used (rails warp has the same weak spot; see `docs/handoff.md`). The braking start takes the surface speed as a vertical fall.
 
 ### A5. The new readouts on the HUD
 
