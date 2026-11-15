@@ -40,9 +40,10 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 
 
 ## 4. Navigation and map
 
-- Maneuver nodes with prograde and radial handles: **built.**
+- Maneuver nodes with prograde and radial handles: **built.** Since Milestone 4b also a node panel (fine steps by button and mouse wheel, moving by seconds or whole orbits, the orbit or encounter after the burn, delete), clearer handles, and a menu on a click on the path (place the node, or warp there). Still one node per vessel.
+- Warp to a point: **built** (Milestone 4b): to the node, a clicked point, the next apoapsis or periapsis, or the next change of sphere of influence; stopped first by the flown vessel's earlier events.
 - Encounter prediction and closest-approach marker: **built.** Gravity-assist previews: **not built.**
-- Transfer window planner: **not built.**
+- Transfer window planner: **partly built.** A Lumen helper (Milestone 4b) marks the next window from a roughly circular orbit around Cradle and places the node for it; the planner for every body is Milestone 12.
 - Aerobraking and aerocapture predictions: **not built.**
 - Comm network overlay: **not built.**
 - Two map scales: **partly built.** One map that zooms from the vessel to Cradle and Lumen; there is no star system.
@@ -86,8 +87,8 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 
 - Double precision with a floating origin: **built.**
 - RK4 for the active vessel, Kepler rails for the rest: **built.**
 - One rigid body per vessel: **built.** Computed joint loads: **not built.**
-- Physics warp to 4×, rails warp to 100,000×: **built.** Burn under warp: **not built.**
-- Warp catch-up rule: **built** as a rule; career science is sampled once per tick (documented).
+- Physics warp to 16× (more fixed steps per tick, never a larger step; engines only up to 4×; a drop to 4× near the ground and under a parachute), rails warp to 100,000×: **built** (16× since Milestone 4b). A warp indicator shows the levels, the speed delivered and why a level is refused. Burn under rails warp: **not built** (by decision).
+- Warp catch-up rule: **built** as a rule; career science is sampled once per tick (documented; checked at 16× in Milestone 4b).
 - Parts, planets and tech in JSON: **built** (`data/`, validated on load).
 
 ## 12. Signature ideas
@@ -98,7 +99,7 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 
 
 ## 13. Saving and loading
 
-- **Built:** named saves, autosave and continue, quicksave and quickload, revert to launch or builder, a design library shared by all saves, export and import to files, versioned JSON with migrations (now version 5). Designs with locked parts cannot be launched in a career.
+- **Built:** named saves, autosave and continue, quicksave and quickload, revert to launch or builder, a design library shared by all saves, export and import to files, versioned JSON with migrations (now version 7: the warp level saved as kind and factor, and the warp-to target). Designs with locked parts cannot be launched in a career.
 
 ## 14. Game shell
 
