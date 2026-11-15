@@ -1,6 +1,14 @@
 import type { NodeComponent, NodePanelFigures } from '../app/nodeEditing';
 import { el, TextCell } from './dom';
 import { formatClock, formatDistance, formatSpeed } from './format';
+import type { TargetApproach } from '../sim/world/targetApproach';
+
+/** The node panel's text for a closest approach: "1.20 km in 00:12:30", or why there is none; null with no target vessel. */
+export function approachText(approach: TargetApproach | null, nowS: number): string | null {
+  if (!approach) return null;
+  if (approach.kind === 'otherSphere') return 'Around another body';
+  return `${formatDistance(approach.distanceM)} in ${formatClock(Math.max(0, approach.atS - nowS))}`;
+}
 
 /** What the node panel's buttons ask for. */
 export interface NodePanelActions {
@@ -44,6 +52,9 @@ export class NodePanel {
   private readonly burn: TextCell;
   private readonly start: TextCell;
   private readonly outcome: TextCell;
+  /** The closest approach to the target vessel on the path after this node; its row shows only with a target vessel. */
+  private readonly approach: TextCell;
+  private readonly approachRow: HTMLElement;
   private readonly orbitButtons: HTMLButtonElement[] = [];
   private readonly title: TextCell;
   private readonly previous: HTMLButtonElement;
@@ -91,6 +102,9 @@ export class NodePanel {
     this.burn = line('Burn');
     this.start = line('Start burn in');
     this.outcome = line('After');
+    this.approach = line('Closest');
+    this.approachRow = this.element.lastElementChild as HTMLElement;
+    this.approachRow.hidden = true;
 
     const time = el('div', 'node-time');
     const orbit = (count: 1 | -1) => {
@@ -120,7 +134,14 @@ export class NodePanel {
    * Shows the figures, or hides the panel with null. `closedOrbit` enables
    * moving by whole orbits; `place` says which node of the chain this is.
    */
-  update(figures: NodePanelFigures | null, closedOrbit: boolean, bodyName: (id: string) => string, place: { index: number; count: number } = { index: 0, count: 1 }): void {
+  update(
+    figures: NodePanelFigures | null,
+    closedOrbit: boolean,
+    bodyName: (id: string) => string,
+    place: { index: number; count: number } = { index: 0, count: 1 },
+    /** The closest approach to the target vessel after this node: the text, or null with no target vessel. */
+    approach: string | null = null,
+  ): void {
     this.element.hidden = figures === null;
     if (!figures) return;
     this.title.set(place.count > 1 ? `Maneuver node ${place.index + 1} of ${place.count}` : 'Maneuver node');
@@ -147,6 +168,8 @@ export class NodePanel {
           ? `Meets ${bodyName(outcome.bodyId)}`
           : `Ap ${outcome.apoapsisAltitudeM === null ? 'escape' : formatDistance(outcome.apoapsisAltitudeM)} · Pe ${formatDistance(outcome.periapsisAltitudeM)}`,
     );
+    this.approachRow.hidden = approach === null;
+    if (approach !== null) this.approach.set(figures.reached ? approach : '—');
     for (const b of this.orbitButtons) b.disabled = !closedOrbit;
   }
 }

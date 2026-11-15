@@ -10,7 +10,7 @@ import { maneuverAxes, nodeDeltaVSize } from '../sim/orbit/maneuver';
 import type { NodePrediction, Patch } from '../sim/orbit/patches';
 import { burnNode, vesselChain, type VesselChain } from '../sim/world/nodes';
 import { timeToPeriapsis } from '../sim/orbit/elements';
-import { formatDistance, formatSpeed } from '../ui/format';
+import { formatClock, formatDistance, formatSpeed } from '../ui/format';
 import { airAt } from '../sim/bodies/atmosphere';
 import { bodyRotationAt, surfaceStateAt } from '../sim/bodies/rotation';
 import { bodyRootStateAt, getBody, type Body } from '../sim/bodies/system';
@@ -40,6 +40,7 @@ import { transferWindow, type TransferWindow } from '../sim/orbit/transfer';
 import { logFor, logForWorld, logTick, type FlightLog } from './flightLog';
 import type { EditedNode } from './nodeEditing';
 import { liveTarget, nextTargetInRange, targetReadouts } from '../sim/world/target';
+import { targetApproach, type TargetApproach } from '../sim/world/targetApproach';
 import type { BodyAppearance } from '../sim/data/bodySchema';
 
 /** A step's events, with the vessel that was being flown when they happened. */
@@ -84,6 +85,8 @@ export class FlightScene {
   /** Which node of the chain the map's handles and the node panel edit. */
   private selected = 0;
   private patchesKey = '';
+  /** The closest approach to the target on the path the map shows, worked out with the prediction (Milestone 7 step A4). */
+  private approach: { key: string; chain: VesselChain | null; value: TargetApproach | null } = { key: '', chain: null, value: null };
   private patchesAtMs = 0;
   private patchesFor: object | null = null;
   /** Flight time when the vessel was last seen, kept for the summary after it is destroyed. */
@@ -353,6 +356,8 @@ export class FlightScene {
     const orbits: MapOrbit[] = [];
     let node: MapNode | null = null;
     let otherNodes: MapFrame['otherNodes'] = [];
+    let approach: MapFrame['approach'] = null;
+    let targetOrbit: MapFrame['targetOrbit'] = null;
     for (const vessel of this.world.vessels) {
       const body = getBody(this.sim.bodies, vessel.bodyId);
       const centre = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
@@ -367,6 +372,9 @@ export class FlightScene {
         debris: vessel.isDebris,
         target: target?.kind === 'vessel' && target.id === vessel.id,
       });
+      if (target?.kind === 'vessel' && target.id === vessel.id && vessel.motion.kind !== 'landed') {
+        targetOrbit = { shape: elementsFromState({ r, v }, body.mu), centre, maxRadiusM: body.soiRadiusM };
+      }
       if (!active || vessel.motion.kind === 'landed') continue;
       const predicted = this.predictedOrbits(vessel, { r, v }, timeS);
       // The next transfer window to Lumen, marked on the orbit being flown.
@@ -380,8 +388,17 @@ export class FlightScene {
       }
       node = predicted.node;
       otherNodes = predicted.otherNodes;
+      const closest = this.targetApproach;
+      if (closest?.kind === 'approach') {
+        const centre = bodyRootStateAt(this.sim.bodies, closest.bodyId, timeS).r;
+        approach = {
+          vessel: { x: centre.x + closest.vesselR.x, y: centre.y + closest.vesselR.y },
+          target: { x: centre.x + closest.targetR.x, y: centre.y + closest.targetR.y },
+          label: `Closest to target ${formatDistance(closest.distanceM)} in ${formatClock(closest.atS - timeS)}`,
+        };
+      }
     }
-    return { screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes };
+    return { screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes, approach, targetOrbit };
   }
 
   /**
@@ -485,6 +502,28 @@ export class FlightScene {
       }
     });
     return { orbits, node: mapNode, otherNodes };
+  }
+
+  /**
+   * The closest approach to the target vessel on the path the map shows: the
+   * path after the selected node's burn when a node is selected and reached,
+   * else the path as it is. Worked out again only when the prediction, the
+   * target or the selected node changes. Null with no target vessel or
+   * before the map has been drawn.
+   */
+  get targetApproach(): TargetApproach | null {
+    const chain = this.chain;
+    const vessel = activeVessel(this.world);
+    const target = liveTarget(this.world);
+    if (!chain || !vessel || target?.kind !== 'vessel') return null;
+    const at = this.selectedIndex - chain.skipped;
+    const legIndex = vessel.nodes.length > 0 || this.plannedNodes ? (chain.prediction.nodes[at] ? at + 1 : 0) : 0;
+    const key = `${target.id}/${legIndex}`;
+    if (this.approach.chain !== chain || this.approach.key !== key) {
+      const path = chain.prediction.legs[legIndex]?.[0] ?? null;
+      this.approach = { key, chain, value: path ? targetApproach(this.world, this.sim, path) : null };
+    }
+    return this.approach.value;
   }
 
   /** The chain as the map predicts it: the player's edit if one is waiting for the sim, else the sim's own nodes. */

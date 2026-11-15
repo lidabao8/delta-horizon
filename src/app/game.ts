@@ -35,7 +35,7 @@ import { el } from '../ui/dom';
 import { GuideCard } from '../ui/guide';
 import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
 import { flightReport } from '../ui/flightReport';
-import { NodePanel } from '../ui/nodePanel';
+import { NodePanel, approachText } from '../ui/nodePanel';
 import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
 import { TransferPanel } from '../ui/transferPanel';
 import { nodePanelFigures, nodeStepMS, nudgeNode, periodAtNode, shiftNode, type EditedNode } from './nodeEditing';
@@ -1030,7 +1030,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     nodePanel.update(figures, figures !== null && periodAtNode(prediction, prediction?.bodyId ?? vessel!.bodyId, sim) !== null, bodyName, {
       index: scene.selectedIndex,
       count: scene.editedNodes.length,
-    });
+    }, show ? approachText(scene.targetApproach, scene.state.timeS) : null);
     // The Lumen helper shows on the map while a vessel is flown; it says why when it cannot help.
     const helping = mapOpen && mode === 'flight' && !overlay.open;
     transferPanel.update(helping ? scene.lumenTransfer() : null, scene.state.timeS, allowed(scene.state.career, sim.catalog).maneuverNodes ? null : 'Orbital navigation');

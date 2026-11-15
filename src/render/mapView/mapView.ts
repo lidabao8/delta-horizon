@@ -83,6 +83,10 @@ export interface MapFrame {
   readonly node: MapNode | null;
   /** The other nodes of the chain: plain marks, relative to the root body. */
   readonly otherNodes?: readonly { readonly position: Vec2; readonly label: string }[];
+  /** The closest approach to the target vessel: where each will be then, relative to the root body (Milestone 7). */
+  /** The target vessel's own orbit, drawn thin in the target's color. */
+  readonly targetOrbit?: { readonly shape: ConicShape; readonly centre: Vec2; readonly maxRadiusM: number } | null;
+  readonly approach?: { readonly vessel: Vec2; readonly target: Vec2; readonly label: string } | null;
 }
 
 const HANDLE_DISTANCE_PX = 40;
@@ -195,6 +199,7 @@ export class MapView {
         this.lines.circle(at.x, at.y, body.soiRadiusM * this.zoom).stroke({ width: 1, color: BODY_ORBIT_COLOR, alpha: 0.6 });
       }
     }
+    if (frame.targetOrbit) this.drawConic(frame.targetOrbit.shape, frame.targetOrbit.centre, frame.targetOrbit.maxRadiusM, TARGET_COLOR, 1);
     this.pickable = [];
     for (const orbit of frame.orbits) {
       this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, STYLE_COLORS[orbit.style], 2, orbit.range, orbit.style === 'current');
@@ -245,6 +250,7 @@ export class MapView {
       this.icons.rect(at.x - 4.5, at.y - 4.5, 9, 9).stroke({ width: 2, color: NODE_COLOR });
       this.label(other.label, at.x + 10, at.y + 6, 0);
     }
+    if (frame.approach) this.drawApproach(frame.approach);
     if (frame.node) this.drawNode(frame.node);
     for (let i = this.usedLabels; i < this.labels.length; i += 1) this.labels[i]!.visible = false;
   }
@@ -403,6 +409,22 @@ export class MapView {
   }
 
   /** Sphere-of-influence change: a ring. Atmosphere entry: a square. Impact: a cross. Closest approach: a diamond. */
+  /**
+   * The closest approach to the target: a hollow hexagon in the target's color
+   * where each vessel will be, joined by a thin line, labeled at the flown vessel's.
+   */
+  private drawApproach(approach: NonNullable<MapFrame['approach']>): void {
+    const g = this.icons;
+    const own = this.toScreen(approach.vessel);
+    const theirs = this.toScreen(approach.target);
+    const hexagon = (x: number, y: number, r: number): number[] =>
+      Array.from({ length: 6 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 3), y + r * Math.sin((i * Math.PI) / 3)]).flat();
+    g.moveTo(own.x, own.y).lineTo(theirs.x, theirs.y).stroke({ width: 1, color: TARGET_COLOR, alpha: 0.7 });
+    g.poly(hexagon(own.x, own.y, 6)).stroke({ width: 2, color: TARGET_COLOR });
+    g.poly(hexagon(theirs.x, theirs.y, 6)).fill({ color: TARGET_COLOR, alpha: 0.5 }).stroke({ width: 2, color: TARGET_COLOR });
+    this.label(approach.label, own.x + 10, own.y + 4, 0);
+  }
+
   private marker(centre: Vec2, marker: MapMarker): void {
     const at = this.toScreen({ x: centre.x + marker.local.x, y: centre.y + marker.local.y });
     const g = this.icons;

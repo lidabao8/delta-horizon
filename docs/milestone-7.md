@@ -25,7 +25,7 @@
 - [x] A1. Warp levels: physics to 16×, rails from 100× (no 10×) (**orbit code: warp; save format**)
 - [x] A2. Save format 8, whole; targets and target readouts (**save format**)
 - [x] A3. Several chained maneuver nodes (**orbit code: prediction and warp stops**)
-- [ ] A4. Closest approach between two vessels on the map
+- [x] A4. Closest approach between two vessels on the map
 - [ ] A5. SAS target, anti-target, radial in and radial out
 - [ ] A6. RCS blocks: turning and translation (**physics core**)
 - [ ] A7. Pumping propellant between tanks by hand
@@ -227,6 +227,8 @@ The rules above, as a new function beside the encounter search.
 **Tests:** for two known orbits the closest approach matches a fine brute-force sampling; markers on both paths; refused across spheres; the prediction code's results for existing cases unchanged (Milestone 4's tests and records pass).
 **Physics core:** no. **Orbit code:** a new function only. **Save format:** no.
 **Done when:** in the browser, adjusting a node with the panel moves the closest-approach markers and the distance.
+
+**Built (2026-11-15):** `closestApproach` (`src/sim/orbit/approach.ts`) samples both orbits and narrows every dip; `targetApproach` (`src/sim/world/targetApproach.ts`) runs it for the flown vessel and its target vessel along one patch of the flown vessel's predicted path, from the patch's start to the first of: the patch's end, the end of the target's own coast (its next event from the shared finder), or `encounterSearchOrbits` orbits. A target around another body gives "Around another body"; a landed target gives nothing. The map draws the target's orbit thin in the target's color and two hexagons (where each will be) joined by a line, labeled "Closest to target 425 m in 00:11:25"; the node panel has a "Closest" line. Both use the path after the selected node when it is reached, else the path as it is, and are worked out again only when the prediction, the target or the selected node changes (`FlightScene.targetApproach`). Checked in the browser: with the rendezvous scenario, a 20 m/s node gives 609 m; +10 m/s on the panel moves the markers and gives 425 m.
 
 ### A5. SAS modes
 
