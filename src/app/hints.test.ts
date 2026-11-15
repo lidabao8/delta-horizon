@@ -120,6 +120,10 @@ describe('one-time hints', () => {
     expect(hintText('mapOpened', key, () => 'Cradle', context()).body).toMatch(/place a maneuver node/);
     expect(hintText('aboveAtmosphere', key, () => 'Cradle', context({ sasFollowsVelocity: false })).body).toMatch(/Stability system/);
     expect(hintText('aboveAtmosphere', key, () => 'Cradle', context()).body).toMatch(/point prograde/);
+    // Milestone 4: the SAS menu beside the dial, and the braking line on the way down.
+    expect(hintText('aboveAtmosphere', key, () => 'Cradle', context()).body).toMatch(/SAS menu/);
+    expect(hintText('firstNode', key, () => 'Cradle', context()).body).toMatch(/SAS menu/);
+    expect(hintText('approach', key, () => 'Lumen', context()).body).toMatch(/SAS menu.*Brake in/s);
   });
 
   it('name the keys the player has bound', () => {

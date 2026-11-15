@@ -115,7 +115,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     place: 'flight',
     title: 'Climbing',
     body: (key) => [
-      'SAS is on Hold, so the rocket keeps pointing straight up by itself.',
+      'SAS is on Hold (lit in the SAS menu beside the dial), so the rocket keeps pointing straight up by itself.',
       `Watch Apoapsis: the highest point you would reach if the engine stopped now. When it passes ${HOP_APOAPSIS_M / 1000} km, cut the engine with ${key('throttleCut')}.`,
     ],
     target: 'apoapsis',

@@ -36,6 +36,7 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 
 - Isp versus pressure: **built.** Nozzle expansion as separate engines (the vacuum engine): **built.**
 - Realism toggles (limited ignitions, gimbal, spool-up, boil-off): **not built.**
 - Control: **partly built.** Capsule reaction wheels (limited to a turn-rate range); SAS hold, prograde, retrograde (orbit or surface) and maneuver. Not built: RCS, gimbal, radial/target modes, autopilots.
+- Flight readouts (Milestone 4a): **built.** Δv left in the stage and the vessel (vacuum and at the pressure around it), time to impact, and the latest braking start, as pure readouts the HUD shows. Autopilots stay deferred: the readouts say when, the player burns.
 
 ## 4. Navigation and map
 
@@ -101,7 +102,7 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 
 
 ## 14. Game shell
 
-- **Built:** main menu (with mode choice), space centre (with Research and Mission control in a career), tracking station, pause menu, flight HUD, messages and flight summary, settings (rebinding, UI scale, graphics, fullscreen, volumes, accessibility), synthesized audio and music, tutorial and hints, pausing when hidden, colour-safe palette and scalable text.
+- **Built:** main menu (with mode choice), space centre (with Research and Mission control in a career), tracking station, pause menu, flight HUD (with a clickable SAS menu, an atmosphere bar, Δv left, and impact and braking lines on the way down; Milestone 4a), messages and flight summary (a flight report with graphs and a record of what the flight achieved, shown after a landing, a loss or a recovery and from the pause menu, kept for the session only; a short pause before the landed summary), settings (rebinding, UI scale, graphics, fullscreen, volumes, accessibility), synthesized audio and music, tutorial and hints, pausing when hidden, colour-safe palette and scalable text.
 - **Not built:** astronaut complex and contracts screens (no crew or contracts yet).
 
 ## Appendix: Eras 5–12

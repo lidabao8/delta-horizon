@@ -93,7 +93,7 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
           `To stay up you need to go sideways fast, not just high. Coast up to the apoapsis (Ap), ` +
           (context.sasFollowsVelocity === false
             ? `point along your motion (steer with ${key('rotateLeft')} and ${key('rotateRight')}; the Stability system research lets SAS do it) `
-            : `point prograde (cycle SAS with ${key('cycleSas')}) `) +
+            : `point prograde (click Prograde in the SAS menu beside the dial, or cycle SAS with ${key('cycleSas')}) `) +
           'and burn until the periapsis (Pe) is above the atmosphere. ' +
           `With the engine off, ${key('warpUp')} speeds up time.`,
       };
@@ -119,7 +119,7 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
         title: 'Planning a burn',
         body:
           'The dashed line is your path after the planned burn. The flight view shows its size and the time until it. ' +
-          `Timewarp stops just before it. Set SAS to Maneuver (${key('cycleSas')}), wait for the vessel to turn, ` +
+          `Timewarp stops just before it. Set SAS to Maneuver (the diamond in the SAS menu, or ${key('cycleSas')}), wait for the vessel to turn, ` +
           'then burn until the remaining Δv reaches zero. Start a long burn a little early, so half of it falls before the node.',
       };
     case 'encounter': {
@@ -137,8 +137,8 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
       return {
         title: `Landing on ${name}`,
         body:
-          `${name} has no air, so a parachute cannot help: slow down with the engine. Set SAS to retrograde and burn to kill your speed, ` +
-          'then let yourself fall and burn again near the ground. Touch down upright, falling slower than your parts can take ' +
+          `${name} has no air, so a parachute cannot help: slow down with the engine. Set SAS to retrograde (in the SAS menu, or ${key('cycleSas')}) and burn to kill your speed, ` +
+          'then let yourself fall and burn again near the ground: the Brake in line says the latest moment to start that burn at full thrust. Touch down upright, falling slower than your parts can take ' +
           '(about 8 m/s for an engine), with almost no sideways speed. Watch the vertical and horizontal speed readouts.',
       };
     }

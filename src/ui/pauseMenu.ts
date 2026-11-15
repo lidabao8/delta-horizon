@@ -9,9 +9,13 @@ export function controlsReference(bindings: Bindings): HTMLElement {
     row.append(el('td', 'controls-key', describeAction(bindings, action)), el('td', undefined, ACTION_LABELS[action]));
     table.append(row);
   }
-  const mouse = el('tr');
-  mouse.append(el('td', 'controls-key', 'Mouse wheel'), el('td', undefined, 'Zoom'));
-  table.append(mouse);
+  const mouse = (key: string, what: string): void => {
+    const row = el('tr');
+    row.append(el('td', 'controls-key', key), el('td', undefined, what));
+    table.append(row);
+  };
+  mouse('Mouse wheel', 'Zoom');
+  mouse('Click an SAS icon', 'Set the SAS mode (the menu beside the attitude dial)');
   const wrapper = el('div', 'controls-scroll');
   wrapper.append(table);
   return wrapper;

@@ -32,7 +32,7 @@
 - [x] A5. The new readouts on the HUD
 - [x] A6. Flight report and flight record when a flight ends
 - [x] A7. A short pause between touchdown and the landed screen
-- [ ] A8. Hints, controls reference, tutorial text, documents and review
+- [x] A8. Hints, controls reference, tutorial text, documents and review
 
 ### Milestone 4b: map, nodes and time warp
 

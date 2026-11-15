@@ -193,3 +193,10 @@ describe('the guided first launch', () => {
     for (const step of TUTORIAL_STEPS) expect(step.body((action) => action).join(' ').length).toBeGreaterThan(20);
   });
 });
+
+describe('the tutorial’s words for Milestone 4', () => {
+  it('points at the SAS menu when it talks about SAS', () => {
+    const climb = TUTORIAL_STEPS.find((step) => step.id === 'climb')!;
+    expect(climb.body(() => 'X').join(' ')).toMatch(/SAS menu/);
+  });
+});
