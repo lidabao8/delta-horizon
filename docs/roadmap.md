@@ -47,14 +47,16 @@ Contents: 1 the order · 2 finishing Milestone 3 · 3 the milestones · 4 the us
 
 ## 1. The order (approved 2026-11-14)
 
+> **Changed 2026-11-14 (user, after Milestone 4 was approved):** Rendezvous and docking (Milestone 7) is built straight after Milestone 4, and Builder: pick up and place (Milestone 5) after it. Names and numbers do not change, and nothing else moves. The table below is in the new order. Some reasons under "Why this order" (the builder rework before docking ports; visual effects before docking) were written for the earlier order and are kept as written; docking ports are placed with the builder as it is, and Milestone 5 revisits them.
+
 | No. | Name | Objective | Size | Changes existing flight or balance? | Old number |
 |---|---|---|---|---|---|
 | 3b | Finish rocket design depth | Milestone 3 steps 8–10: the new parts drawn properly, usable in a career, flown by scripted tests | Small–medium | No (one check may report a finding) | Milestone 3, steps 8–10 |
 | 4 | Flight interface, map and time warp | SAS icons, atmosphere bar, warp indicator, better maneuver nodes, warp to a point, faster physics warp, Δv in flight, a flight report, "program" spelling | Medium–large | No flight change; adds warp levels | new |
+| 7 | Rendezvous and docking | Targets, target and radial SAS modes, RCS, docking ports, refuelling, several capsules | Large | No: only adds | Milestone 4 |
 | 5 | Builder: pick up and place | Click a part, it follows the cursor and snaps, click to place; move whole sections; fuel flow drawn on the rocket; a Δv budget | Medium (uncertain) | No | new |
 | 6 | Visual effects (graphics stage 1) | Exhaust particles, smooth sky, planet shading and halo, stars, cosmetic re-entry glow, engine shrouds, shaded parts | Medium | No (drawing only) | new |
 | S | Part sprites (graphics stage 2) | Image sprites for parts, three-piece resizable tanks | Medium, plus the art | No | new; approved 2026-11-14 |
-| 7 | Rendezvous and docking | Targets, target and radial SAS modes, RCS, docking ports, refuelling, several capsules | Large | No: only adds | Milestone 4 |
 | 8 | Science depth, game rules and Science mode | Small surface-mounted parts, experiments, regions, sample return, per-save rules and presets, Science mode | Large | **Yes: career science rewards** | from "later" |
 | 9 | Probes, power and comms | Uncrewed probe cores, electricity, solar panels and batteries, antennas, relays, the comm overlay | Medium–large | Adds; power must not burden existing designs | from "later" |
 | 10 | Atmosphere, heat and structure | Temperature, Mach, dynamic pressure, joint loads, struts, re-entry heating, heat shields, fairings, solid motors, drogue | Very large | **Yes, deliberately** | Milestone 5 |
