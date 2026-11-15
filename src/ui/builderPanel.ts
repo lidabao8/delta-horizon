@@ -160,7 +160,7 @@ export class BuilderPanel {
       this.warnings,
       this.careerLine,
       this.launch,
-      button('Back to space centre', actions.back, 'button builder-back'),
+      button('Back to space center', actions.back, 'button builder-back'),
       el('div', 'builder-hint', 'Tab shows the engineer’s panel. Drag parts to reorder; Delete removes the selected part.'),
     );
   }
@@ -191,7 +191,7 @@ export class BuilderPanel {
       for (const [id, item] of this.paletteItems) {
         const locked = state.lockedParts.includes(id);
         item.classList.toggle('palette-locked', locked);
-        item.title = locked ? 'Not researched yet: see Research at the space centre' : 'Drag onto the rocket, or click to add at the bottom';
+        item.title = locked ? 'Not researched yet: see Research at the space center' : 'Drag onto the rocket, or click to add at the bottom';
       }
     }
 
@@ -224,7 +224,7 @@ export class BuilderPanel {
     };
     rows.forEach((row, index) => {
       const line = el('div', row.stage === selectedStage ? 'staging-row staging-selected' : 'staging-row');
-      line.title = 'Click to mark this stage’s centre of thrust on the rocket';
+      line.title = 'Click to mark this stage’s center of thrust on the rocket';
       line.addEventListener('click', () => this.actions.selectStage(row.stage));
       line.append(el('span', 'staging-number', String(index + 1)));
       for (const part of row.parts) {

@@ -15,20 +15,20 @@ export interface SpaceCentreActions {
 
 /** The space centre: the hub between flights. It shows the date and leads to the builder, the launchpad and the tracking station. */
 export class SpaceCentre {
-  readonly element = el('div', 'space-centre');
+  readonly element = el('div', 'space-center');
   private readonly date: TextCell;
   private readonly flights: TextCell;
   private readonly careerLine: TextCell;
   private readonly careerPlaces: HTMLElement[] = [];
 
   constructor(actions: SpaceCentreActions) {
-    const panel = el('div', 'space-centre-panel');
-    panel.append(el('h1', 'space-centre-title', 'Space Centre'));
-    const date = el('div', 'space-centre-date');
-    const flights = el('div', 'space-centre-flights');
+    const panel = el('div', 'space-center-panel');
+    panel.append(el('h1', 'space-center-title', 'Space Center'));
+    const date = el('div', 'space-center-date');
+    const flights = el('div', 'space-center-flights');
     this.date = new TextCell(date);
     this.flights = new TextCell(flights);
-    const careerLine = el('div', 'space-centre-career');
+    const careerLine = el('div', 'space-center-career');
     this.careerLine = new TextCell(careerLine);
     panel.append(date, flights, careerLine);
 
@@ -39,9 +39,9 @@ export class SpaceCentre {
       ['Research', 'Spend science on new parts and abilities.', actions.openResearch],
       ['Mission control', 'Milestones to reach, and the launchpad.', actions.openMissionControl],
     ];
-    const grid = el('div', 'space-centre-places');
+    const grid = el('div', 'space-center-places');
     for (const [name, description, open] of places) {
-      const place = guideTarget(el('button', 'button space-centre-place'), name.toLowerCase());
+      const place = guideTarget(el('button', 'button space-center-place'), name.toLowerCase());
       place.type = 'button';
       place.append(el('span', 'place-name', name), el('span', 'place-description', description));
       place.addEventListener('click', open);
@@ -50,7 +50,7 @@ export class SpaceCentre {
     }
     panel.append(grid);
 
-    const menu = el('div', 'space-centre-menu');
+    const menu = el('div', 'space-center-menu');
     for (const [label, action] of [
       ['Save game', actions.saveGame],
       ['Load game', actions.loadGame],

@@ -24,8 +24,8 @@
 
 ### Milestone 4a: the flight screen
 
-- [ ] A0. Look first: the HUD at 75% and 200% and in a small window; what each new item replaces or moves
-- [ ] A1. Wording: all user-facing text in American spelling ("program", "center", "color")
+- [x] A0. Look first: the HUD at 75% and 200% and in a small window; what each new item replaces or moves
+- [x] A1. Wording: all user-facing text in American spelling ("program", "center", "color")
 - [ ] A2. SAS mode menu beside the attitude indicator
 - [ ] A3. Atmosphere bar
 - [ ] A4. Readouts: Δv left in the stage and the vessel, time to impact, latest braking start (sim, read-only)
@@ -165,6 +165,23 @@ Things done once per tick, not once per step, are listed and checked in B4: the 
 
 **Tests:** none. **Physics core:** no. **Save format:** no.
 **Done when:** the layout for A2–A5 is decided and written here.
+
+**Found (2026-11-14):**
+
+- **The HUD today** is a clock panel at the top left and a bottom-centre cluster of three panels: the left column (altitude, vertical, horizontal, apoapsis, periapsis, mass), the attitude dial with the velocity reference under it, and the right column (throttle, propellant, next stage, SAS, parachute, legs, warp). At 100% in a 1,024 × 768 window the cluster is 636 × 180 px. The node panel floats at a fixed 13.2 rem above the bottom, so a taller cluster would run into it.
+- **Interface size is capped to fit** (`effectiveUiScale`): the chosen size is lowered until a 660 px wide, 460 px tall layout fits the window. In 1,024 × 768 the cap is about 155%, so 200% is never drawn there; in 800 × 600 it is about 120%. A wider cluster needs the 660 px figure raised.
+- **T with no node** skips Maneuver (`nextSasMode` leaves it out), and in a career skips modes not researched.
+- **`warpRefused`** reasons (`thrusting`, `atmosphere`) reach the screen only as a message from `eventMessages.ts`; the HUD's Warp line shows the level as text ("1×").
+- **The landed panel** shows "Landed on …" (or "First landing on …"), the touchdown speed and three figures (flight time, highest altitude, top speed); the crash panel ("Flight ended") gives the cause and the same three figures. Both appear on the step the event fires.
+
+**Layout decided:**
+
+- **SAS menu (A2):** a column of five icons inside the dial's panel, to the left of the dial. It replaces the SAS text line in the right column, and becomes the tutorial's "sas" target.
+- **Atmosphere bar (A3):** under the dial, the dial's width, above the velocity reference line.
+- **Δv left (A5):** two lines under the propellant gauge in the right column: "Stage Δv" and "Total Δv".
+- **Impact and braking (A5):** two lines at the bottom of the left column, shown only when the rule allows, so the columns stay about even (eight lines each at most).
+- **The node panel** moves into a column with the cluster, so it always sits just above it, whatever the cluster's height.
+- The layout width used by the interface-size cap goes from 660 to 720 px for the SAS column.
 
 ### A1. Wording
 

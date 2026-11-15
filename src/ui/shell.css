@@ -1,4 +1,4 @@
-.space-centre {
+.space-center {
   position: absolute;
   inset: 0;
   display: grid;
@@ -7,35 +7,35 @@
   pointer-events: auto;
 }
 
-.space-centre-panel {
+.space-center-panel {
   width: min(46rem, 92vw);
 }
 
-.space-centre-title {
+.space-center-title {
   margin: 0;
   font-size: 2rem;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
-.space-centre-date {
+.space-center-date {
   margin-top: 0.4rem;
   font-size: 1.1rem;
   white-space: pre;
 }
 
-.space-centre-flights {
+.space-center-flights {
   color: var(--text-dim);
   margin-bottom: 1.6rem;
 }
 
-.space-centre-places {
+.space-center-places {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.8rem;
 }
 
-.space-centre-place {
+.space-center-place {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -140,18 +140,18 @@
   margin-bottom: 1.1rem;
 }
 
-.space-centre-menu {
+.space-center-menu {
   display: flex;
   gap: 0.5rem;
   margin-top: 1.4rem;
 }
 
-.space-centre-career {
+.space-center-career {
   margin-top: 0.3rem;
   color: var(--good);
   font-size: 1.05rem;
 }
 
-.space-centre-career:empty {
+.space-center-career:empty {
   display: none;
 }

@@ -116,7 +116,7 @@ export function showMissionControl(overlay: Overlay, host: MissionControlHost): 
     el(
       'div',
       'career-item-text',
-      'If your funds are lower, the programme tops them up when you launch, so you can always fly. Milestones raise this budget. It does not pay for upgrades.',
+      'If your funds are lower, the program tops them up when you launch, so you can always fly. Milestones raise this budget. It does not pay for upgrades.',
     ),
   );
   const heading = (text: string): HTMLElement => el('div', 'panel-title', text);

@@ -36,7 +36,7 @@ function run<T>(store: string, mode: IDBTransactionMode, action: (store: IDBObje
         const request = action(transaction.objectStore(store));
         transaction.oncomplete = () => resolve(request.result);
         transaction.onerror = () => reject(transaction.error ?? new Error('A browser storage request failed.'));
-        transaction.onabort = () => reject(transaction.error ?? new Error('A browser storage request was cancelled.'));
+        transaction.onabort = () => reject(transaction.error ?? new Error('A browser storage request was canceled.'));
       }),
   );
 }

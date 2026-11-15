@@ -251,7 +251,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     return {
       note: null,
       buttons: [
-        { label: 'Space centre', onClick: () => leaveTo('spaceCentre') },
+        { label: 'Space center', onClick: () => leaveTo('spaceCentre') },
         { label: 'Tracking station', onClick: () => leaveTo('tracking') },
       ],
     };
@@ -295,7 +295,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       [
         { label: 'Revert to launch', onClick: revertToLaunch, primary: true },
         ...revertButtons().slice(1),
-        { label: 'Space centre', onClick: () => leaveTo('spaceCentre') },
+        { label: 'Space center', onClick: () => leaveTo('spaceCentre') },
       ],
     );
   };
@@ -314,7 +314,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
         { label: 'Continue', onClick: closeOverlay, primary: true },
         ...(vessel && canRecover(vessel, sim) ? [{ label: 'Recover vessel', onClick: () => recoverAndLeave(vessel.id) }] : []),
         ...revertButtons(),
-        { label: 'Space centre', onClick: () => leaveTo('spaceCentre') },
+        { label: 'Space center', onClick: () => leaveTo('spaceCentre') },
       ],
     );
   };
@@ -641,7 +641,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
         'Fly to earn science and reach milestones for funds. Bring capsules home under the parachute: recovery pays back most of a rocket, and the science it carries.',
         'Spend science in Research, and see the milestones in Mission control. New to the game? The tutorial is offered in a Sandbox game.',
       ],
-      [{ label: 'To the space centre', onClick: closeOverlay, primary: true }],
+      [{ label: 'To the space center', onClick: closeOverlay, primary: true }],
     );
   };
   const mainMenu = new MainMenu(overlay, dayLengthS, {

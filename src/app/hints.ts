@@ -144,9 +144,9 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
     }
     case 'offCentreThrust':
       return {
-        title: 'Thrust off centre',
+        title: 'Thrust off center',
         body:
-          "One of this rocket's stages pushes along a line that misses its centre of mass (the yellow circles; the triangle marks the thrust), " +
+          "One of this rocket's stages pushes along a line that misses its center of mass (the yellow circles; the triangle marks the thrust), " +
           'so it will turn the rocket when it fires, and SAS may not be able to hold it straight. The warning under the parts list names the stage. ' +
           `Put the same parts on both sides (turn mirror symmetry on with ${key('toggleSymmetry')}) and their pushes cancel.`,
       };

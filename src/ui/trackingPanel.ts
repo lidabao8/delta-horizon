@@ -27,7 +27,7 @@ export class TrackingPanel {
   constructor(private readonly actions: TrackingActions) {
     const clock = el('div', 'tracking-clock');
     this.clock = new TextCell(clock);
-    const back = el('button', 'button', 'Back to space centre');
+    const back = el('button', 'button', 'Back to space center');
     back.type = 'button';
     back.addEventListener('click', actions.back);
     this.element.append(
@@ -35,7 +35,7 @@ export class TrackingPanel {
       clock,
       el('div', 'panel-title', 'Flights'),
       this.list,
-      el('div', 'builder-hint', 'Timewarp works here: , and . change it, / stops it. Click a vessel on the map to centre on it.'),
+      el('div', 'builder-hint', 'Timewarp works here: , and . change it, / stops it. Click a vessel on the map to center on it.'),
       back,
     );
   }
@@ -52,7 +52,7 @@ export class TrackingPanel {
       const item = el('div', 'tracking-item');
       const name = el('button', 'tracking-name', vessel.name);
       name.type = 'button';
-      name.title = 'Centre the map on this vessel';
+      name.title = 'Center the map on this vessel';
       name.addEventListener('click', () => this.actions.focus(vessel.id));
       item.append(name, el('div', 'tracking-status', vessel.status));
       const buttons = el('div', 'builder-row');

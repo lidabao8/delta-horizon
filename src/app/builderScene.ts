@@ -286,7 +286,7 @@ export class BuilderScene {
       issues: this.issues,
       warnings: stats.stages.flatMap((stage) =>
         stage.offCentre?.warning
-          ? [`Stage ${stage.stageNumber}: its thrust passes ${stage.offCentre.offsetM.toFixed(2)} m from the centre of mass and will turn the rocket.`]
+          ? [`Stage ${stage.stageNumber}: its thrust passes ${stage.offCentre.offsetM.toFixed(2)} m from the center of mass and will turn the rocket.`]
           : [],
       ),
       stats,

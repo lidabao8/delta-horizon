@@ -64,7 +64,7 @@ export async function savesList(
 
 /** The main menu: continue, new game, load, and moving games and designs in and out as files. */
 export class MainMenu {
-  readonly element = el('div', 'space-centre main-menu');
+  readonly element = el('div', 'space-center main-menu');
   private readonly continueButton: HTMLButtonElement;
   private readonly continueNote: TextCell;
 
@@ -114,7 +114,7 @@ export class MainMenu {
     const input = el('input', 'builder-name');
     input.type = 'text';
     input.maxLength = 40;
-    input.value = 'My space programme';
+    input.value = 'My space program';
     const start = (career: boolean): void => {
       this.overlay.hide();
       this.actions.newGame(input.value, career);

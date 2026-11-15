@@ -174,7 +174,7 @@ export function showSettings(overlay: Overlay, host: SettingsHost): void {
     ),
     section(
       'Accessibility',
-      row('Colour-vision-safe colours', checkbox(settings.colorSafe, (colorSafe) => change({ colorSafe })), 'Markers also differ by shape.'),
+      row('Color-vision-safe colors', checkbox(settings.colorSafe, (colorSafe) => change({ colorSafe })), 'Markers also differ by shape.'),
       row('Reduce flashing', checkbox(settings.reducedFlashing, (reducedFlashing) => change({ reducedFlashing })), 'Steadier flames and gentler explosions.'),
     ),
     section(
