@@ -31,7 +31,7 @@
 - [x] A4. Readouts: Δv left in the stage and the vessel, time to impact, latest braking start (sim, read-only)
 - [x] A5. The new readouts on the HUD
 - [x] A6. Flight report and flight record when a flight ends
-- [ ] A7. A short pause between touchdown and the landed screen
+- [x] A7. A short pause between touchdown and the landed screen
 - [ ] A8. Hints, controls reference, tutorial text, documents and review
 
 ### Milestone 4b: map, nodes and time warp

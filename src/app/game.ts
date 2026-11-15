@@ -36,6 +36,8 @@ import { el } from '../ui/dom';
 import { GuideCard } from '../ui/guide';
 import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
 import { flightReport } from '../ui/flightReport';
+import { noTouchdown, touchedDown, waitAfterTouchdown } from './touchdownPause';
+import { FIXED_DT_S } from '../sim/constants';
 import { formatDistance, formatFunds, formatGameDate, formatMass, formatScience, formatSpeed } from '../ui/format';
 import { FlightHud } from '../ui/hud/flightHud';
 import { showLibrary } from '../ui/libraryDialog';
@@ -142,6 +144,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
   let beforeLaunch: WorldState | null = null;
   /** Set when a landing is the first on its body, so the summary can say so. */
   let pendingFirstLanding: string | null = null;
+  /** A landing whose summary waits a moment so the vessel is seen to settle. */
+  let touchdown = noTouchdown<{ event: LandedEvent; first: boolean }>();
 
   // ---- Saving and loading ----------------------------------------------------------------
 
@@ -360,11 +364,14 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (message && concernsActive && !NOT_IN_REPORT.has(event.type)) scene.flightLog.mark(event.timeS, message.text);
       if (event.type === 'firstLanding') pendingFirstLanding = event.bodyId;
       if (!concernsActive || mode !== 'flight') continue;
-      if (event.type === 'destroyed') showFlightEnded(event);
+      if (event.type === 'destroyed') {
+        touchdown = noTouchdown();
+        showFlightEnded(event);
+      }
       // A landing after a real flight gets a summary; settling back onto the pad does not.
       if (event.type === 'landed' && (scene.flightStats().flightTimeS ?? 0) > MIN_FLIGHT_FOR_SUMMARY_S) landing = event;
     }
-    if (landing) showLanded(landing, pendingFirstLanding === landing.bodyId);
+    if (landing) touchdown = touchedDown({ event: landing, first: pendingFirstLanding === landing.bodyId });
     pendingFirstLanding = null;
   };
 
@@ -433,6 +440,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   /** Changes place. Every change of place is also a moment to autosave, unless told otherwise. */
   const setMode = (next: Mode, andSave = true): void => {
     mode = next;
+    touchdown = noTouchdown();
     mainMenu.element.hidden = next !== 'menu';
     if (next === 'menu') void mainMenu.refresh();
     builderView.container.visible = next === 'builder';
@@ -949,6 +957,15 @@ export async function startGame(root: HTMLElement): Promise<void> {
         scene.step(new Set(), overlay.open ? [] : pressed);
         return;
       }
+
+      // The landed summary, once the vessel has had a moment to settle (a key press or a lift-off cancels it).
+      const waited = waitAfterTouchdown(touchdown, FIXED_DT_S, {
+        keyPressed: pressed.length > 0,
+        onGround: activeVessel(scene.state)?.motion.kind === 'landed',
+        crashed: false,
+      });
+      touchdown = waited.state;
+      if (waited.show && !overlay.open) showLanded(waited.show.event, waited.show.first);
 
       // Menu keys act at once; everything else waits for a step that runs.
       for (const action of pressed) {
