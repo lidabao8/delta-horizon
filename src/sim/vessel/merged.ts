@@ -144,3 +144,15 @@ export function dockRefusal(vessel: Dockable, catalog: Catalog): string | null {
   const built = build(vessel, catalog);
   return 'refused' in built ? built.refused : null;
 }
+
+/**
+ * How the capsule a vessel is controlled from is turned against the vessel
+ * (Milestone 7b step B6): π when it is a docked partner's capsule turned end
+ * for end, else 0. SAS and the attitude dial point that capsule's nose; the
+ * hull, its drawing and its contact keep the vessel's own angle.
+ */
+export function controlOffsetRad(vessel: { readonly controlPartId: string | null }, assembly: Assembly): number {
+  if (vessel.controlPartId === null) return 0;
+  const part = assembly.allParts.find((candidate) => candidate.instanceId === vessel.controlPartId);
+  return part?.def.command && part.reversed ? Math.PI : 0;
+}

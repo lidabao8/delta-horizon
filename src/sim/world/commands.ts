@@ -17,7 +17,7 @@ import type { SimEvent, WarpRefusedReason } from './events';
 import { leaveFlight, removeVessel, switchVessel } from './fleet';
 import { separateStage } from './separation';
 import { isRailsWarp, setWarp } from './warp';
-import { activeVessel, findVessel, withVessel, type VesselState, type WarpTargetKind, type WorldState } from './state';
+import { DOCK_SEPARATOR, activeVessel, findVessel, withVessel, type VesselState, type WarpTargetKind, type WorldState } from './state';
 import { warpTargetTime } from './warpTarget';
 import { placeNode, withoutNode } from './nodes';
 import { research, upgradeLaunchpad } from '../career/launch';
@@ -49,6 +49,12 @@ export type Command =
    * for a port that is not docked.
    */
   | { readonly type: 'undock'; readonly portId: string }
+  /**
+   * Control the flown vessel from one of its capsules (Milestone 7b), by its
+   * merged id, or null for its own: SAS and the attitude dial then point that
+   * capsule's nose, and the arrow keys move toward it.
+   */
+  | { readonly type: 'setControlPart'; readonly partId: string | null }
   | { readonly type: 'stage' }
   | { readonly type: 'setSasMode'; readonly mode: SasMode }
   | { readonly type: 'setVelocityReference'; readonly reference: VelocityReference }
@@ -160,6 +166,14 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
 
     case 'undock':
       return undock(world, vessel, command.portId, sim);
+
+    case 'setControlPart': {
+      // The vessel's own capsules (no dock prefix) are stored as null: "its own capsule".
+      if (command.partId === null || !command.partId.includes(DOCK_SEPARATOR)) return updated(world, { ...vessel, controlPartId: null });
+      const part = vesselAssembly(vessel, sim.catalog).allParts.find((candidate) => candidate.instanceId === command.partId);
+      if (!part?.def.command) return unchanged(world);
+      return updated(world, { ...vessel, controlPartId: command.partId });
+    }
 
     case 'pumpPropellant': {
       const assembly = vesselAssembly(vessel, sim.catalog);

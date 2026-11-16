@@ -4,6 +4,7 @@ import type { FiringThruster } from '../flight/forces';
 import type { Assembly } from '../vessel/assemble';
 import { feedPlan, rcsThrusters, type FeedPlan } from '../vessel/feed';
 import type { VesselState } from './state';
+import { controlOffsetRad } from '../vessel/merged';
 
 /**
  * RCS blocks in a step (Milestone 7 step A6). They fire for translation (the
@@ -54,7 +55,10 @@ export function firingThrusters(plan: FeedPlan, along: number, across: number, t
 export function rcsStep(vessel: VesselState, assembly: Assembly, wheelTorqueNm: () => number, inertiaKgM2: () => number, tuning: Tuning): RcsStep | null {
   if (vessel.isDebris || vessel.motion.kind !== 'physics') return null;
   if (rcsThrusters(assembly).length === 0) return null;
-  const { along, across } = vessel.translate;
+  // The arrow keys move toward the controlling capsule's nose and left (Milestone 7b): turned with it.
+  const turned = vessel.controlPartId !== null && controlOffsetRad(vessel, assembly) !== 0;
+  const along = turned ? -vessel.translate.along : vessel.translate.along;
+  const across = turned ? -vessel.translate.across : vessel.translate.across;
   const translating = along !== 0 || across !== 0;
   const steering = vessel.steer !== 0;
   if (!translating && !steering) return null;

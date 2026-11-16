@@ -49,7 +49,10 @@ export interface VesselState {
   readonly throttle: number;
   /** −1 to 1. Positive turns counter-clockwise. */
   readonly steer: number;
-  /** The RCS translation keys held: along the axis (1 is nose-ward) and across it (1 is to the vessel's left). */
+  /**
+   * The RCS translation keys held: along the axis (1 is nose-ward) and across it (1 is to the left), in the frame
+   * of the capsule the vessel is controlled from (Milestone 7b: turned with it when it is a turned partner's).
+   */
   readonly translate: Translate;
   /**
    * The stage the stage key fires next (stage numbers are stored on the parts

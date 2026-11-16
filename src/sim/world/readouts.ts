@@ -16,7 +16,7 @@ import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
 import { nodeInfo, type NodeInfo } from './maneuverInfo';
 import type { VesselState } from './state';
-import { vesselAssembly } from '../vessel/merged';
+import { controlOffsetRad, vesselAssembly } from '../vessel/merged';
 import { nextStageOwner, ownedBy } from './mergedStaging';
 
 /** Below this speed a velocity has no useful direction, so no marker is shown for it. */
@@ -168,7 +168,8 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     surfaceSpeedMS,
     orbitalSpeedMS,
     verticalRad,
-    noseFromVerticalRad: angleDelta(verticalRad, angleRad),
+    // The nose of the capsule the vessel is controlled from (Milestone 7b).
+    noseFromVerticalRad: angleDelta(verticalRad, vessel.controlPartId === null ? angleRad : angleRad + controlOffsetRad(vessel, assembly)),
     surfaceProgradeFromVerticalRad:
       surfaceSpeedMS > MIN_MARKER_SPEED_MS ? angleDelta(verticalRad, Math.atan2(relY, relX)) : null,
     orbitalProgradeFromVerticalRad:

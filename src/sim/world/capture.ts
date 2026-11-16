@@ -128,7 +128,8 @@ export function capture(vessels: VesselState[], activeVesselId: string | null, t
   const angularMomentum =
     ours.props.inertiaKgM2 * flown.angularRateRadS + theirs.props.inertiaKgM2 * other.angularRateRadS + orbit(ma, a.r, a.v) + orbit(mb, b.r, b.v);
 
-  const joined = joinRecords(flown, other, hostPortId, portId);
+  // The partner's maneuver nodes go: they were planned for a path it no longer flies on its own.
+  const joined = joinRecords(flown, { ...other, nodes: [], docked: other.docked.map((dock) => ({ ...dock, partner: { ...dock.partner, nodes: [] } })) }, hostPortId, portId);
   const merged = massProps(vesselAssembly(joined, sim.catalog), joined.propellant);
   vessels[flownIndex] = {
     ...joined,

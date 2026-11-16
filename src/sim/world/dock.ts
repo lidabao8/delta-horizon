@@ -132,7 +132,8 @@ export function rebuild(
   if (controlPartId !== null) {
     const owner = unitOf(from.units, controlPartId);
     const prefix = prefixOf.get(owner.unit);
-    if (prefix !== undefined) control = prefix + owner.id;
+    // A capsule of the root's own (no prefix) is stored as null: "its own capsule".
+    if (prefix !== undefined && prefix !== '') control = prefix + owner.id;
   }
   const own = from.units[root]!.state;
   const vessel: VesselState = { ...base, ...own, propellant, docked, controlPartId: control };

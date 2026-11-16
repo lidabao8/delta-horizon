@@ -164,21 +164,27 @@ describe('splitting a docked vessel', () => {
     expect(deserializeSave(saved, sim.catalog, 'test').world).toEqual(split.world);
   });
 
-  it('the control part is renamed with its partner, and goes back to null when it leaves', () => {
+  it('the player stays with the capsule they control from: its piece is flown, the control part renamed or back to null', () => {
     // Host with two partners: d1 (a middle craft, by its bottom port) and d2 (a tug on the middle's top port).
     const { world, vessels } = spawn([tug({ name: 'Far tug' }), middle(), tug()]);
     const [far, mid, host] = vessels as [VesselState, VesselState, VesselState];
-    const merged = { ...joinRecords(joinRecords(host, mid, 'port', 'bottom-port'), far, 'd1/top-port', 'port'), controlPartId: 'd1/capsule' };
-    const before = flying(world, merged);
-    const split = splitVessel(before, activeVessel(before)!, { decouplerIds: ['d1/decoupler'] }, [], sim);
-    // The middle's capsule left with its upper piece.
-    expect(split.pieces[0]!.controlPartId).toBeNull();
-    // Controlled from the lower piece's... none has a capsule; from the far tug's capsule instead, which leaves too.
-    const controlledFar = flying(world, { ...merged, controlPartId: 'd2/capsule' });
-    expect(splitVessel(controlledFar, activeVessel(controlledFar)!, { decouplerIds: ['d1/decoupler'] }, [], sim).pieces[0]!.controlPartId).toBeNull();
-    // Kept, it is renamed: the flown tug with the middle's lower piece docked keeps d1.
-    const keptControl = flying(world, { ...merged, controlPartId: 'd1/bottom-port' });
-    expect(splitVessel(keptControl, activeVessel(keptControl)!, { decouplerIds: ['d1/decoupler'] }, [], sim).pieces[0]!.controlPartId).toBe('d1/bottom-port');
+    const merged = joinRecords(joinRecords(host, mid, 'port', 'bottom-port'), far, 'd1/top-port', 'port');
+    // Controlled from the middle's capsule, which leaves with its upper piece: that piece is now flown, from its own capsule.
+    const fromMiddle = flying(world, { ...merged, controlPartId: 'd1/capsule' });
+    const one = splitVessel(fromMiddle, activeVessel(fromMiddle)!, { decouplerIds: ['d1/decoupler'] }, [], sim);
+    expect(one.pieces[0]!.id).toBe(mid.id);
+    expect(one.world.activeVesselId).toBe(mid.id);
+    expect(one.pieces[0]!.controlPartId).toBeNull();
+    // The host's half is left at rest, its controls zero.
+    expect(findVessel(one.world, host.id)!.throttle).toBe(0);
+    // Controlled from the far tug's capsule: the middle's group is flown, controlled from the far tug, now its d1.
+    const fromFar = flying(world, { ...merged, controlPartId: 'd2/capsule' });
+    const two = splitVessel(fromFar, activeVessel(fromFar)!, { decouplerIds: ['d1/decoupler'] }, [], sim);
+    expect(two.pieces[0]!.id).toBe(mid.id);
+    expect(two.pieces[0]!.controlPartId).toBe('d1/capsule');
+    // With no control part, the host's half stays flown.
+    const fromHost = flying(world, merged);
+    expect(splitVessel(fromHost, activeVessel(fromHost)!, { decouplerIds: ['d1/decoupler'] }, [], sim).pieces[0]!.id).toBe(host.id);
   });
 });
 

@@ -6,7 +6,7 @@ import { BLUEPRINT_FORMAT_VERSION, BlueprintSchema } from '../data/blueprintSche
 import { stackIssues, stagingIssues } from '../vessel/blueprint';
 import { activeEngine, autoStage } from '../vessel/staging';
 import { assemble } from '../vessel/assemble';
-import { dockRefusal } from '../vessel/merged';
+import { dockRefusal, vesselAssembly } from '../vessel/merged';
 import type { Tuning } from '../data/tuningSchema';
 import { DOCK_SEPARATOR, type VesselState, type WorldState } from '../world/state';
 import { WorldSchema } from './worldSchema';
@@ -274,9 +274,12 @@ function mergedIds(vessel: Pick<VesselState, 'blueprint' | 'docked'>, catalog: C
  * naming the partners' tanks. (That the two ports face each other is
  * checked when the merged vessel is assembled.)
  */
-function dockIssues(vessel: Pick<VesselState, 'blueprint' | 'docked' | 'propellant'> & { readonly docked: VesselState['docked'] }, where: string, catalog: Catalog): string[] {
+function dockIssues(vessel: Pick<VesselState, 'blueprint' | 'docked' | 'propellant' | 'controlPartId'>, where: string, catalog: Catalog): string[] {
   const issues: string[] = [];
-  if (vessel.docked.length === 0 && !Object.keys(vessel.propellant ?? {}).some((id) => id.includes(DOCK_SEPARATOR))) return issues;
+  if (vessel.docked.length === 0 && !Object.keys(vessel.propellant ?? {}).some((id) => id.includes(DOCK_SEPARATOR))) {
+    if (vessel.controlPartId !== null) issues.push(`${where}.controlPartId: a vessel with nothing docked is controlled from its own capsule (null)`);
+    return issues;
+  }
   const isPort = (partId: string | undefined) => partId !== undefined && catalog.parts[partId]?.dockingPort !== undefined;
   /** The catalog part of a part in the merged vessel, by its merged id. */
   const partIdOf = (holder: Pick<VesselState, 'blueprint' | 'docked'>, id: string): string | undefined => {
@@ -314,10 +317,14 @@ function dockIssues(vessel: Pick<VesselState, 'blueprint' | 'docked' | 'propella
     }
   };
   check(vessel, where);
-  // Only once the records themselves are sound: that each partner can be placed at its port (the ports face each other).
+  // Only once the records themselves are sound: that each partner can be placed at its port (the ports face each other),
+  // and that the vessel is controlled from a capsule it has.
   if (issues.length === 0) {
     const refused = dockRefusal(vessel, catalog);
     if (refused) issues.push(`${where}.docked: ${refused}`);
+    else if (vessel.controlPartId !== null && !vesselAssembly(vessel, catalog).allParts.some((part) => part.instanceId === vessel.controlPartId && part.def.command)) {
+      issues.push(`${where}.controlPartId: "${vessel.controlPartId}" is not a capsule of the vessel`);
+    }
   }
   const tanks = new Set(mergedIds(vessel, catalog, true));
   for (const id of Object.keys(vessel.propellant)) {

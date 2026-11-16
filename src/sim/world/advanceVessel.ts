@@ -23,7 +23,7 @@ import { nodeInfo, nodeVector } from './maneuverInfo';
 import { burnNode } from './nodes';
 import { firingThrusters, rcsStep } from './rcs';
 import { DOCK_SEPARATOR, type VesselState } from './state';
-import { vesselAssembly } from '../vessel/merged';
+import { controlOffsetRad, vesselAssembly } from '../vessel/merged';
 
 /** Thrust within this long of the suggested start time begins the node's burn. */
 const NODE_BURN_WINDOW_S = 60;
@@ -299,19 +299,22 @@ function advanceFlying(
   // RCS, when the player is translating or steering by hand (never on the lift-off step of a landed vessel).
   const rcs = checkContact ? rcsStep(vessel, assembly, () => torqueNm, () => props.inertiaKgM2, tuning) : null;
   // Held for the whole step, whatever the engines do within it: mass is tracked separately below.
+  // SAS points the nose of the capsule the vessel is controlled from (Milestone 7b): turned by π when that capsule is.
+  const offsetRad = controlOffsetRad(vessel, assembly);
+  const sasControl = attitudeControl(vessel.steer, torqueNm, tuning.sasNaturalFrequencyRadS, {
+    mode: sasMode,
+    holdAngleRad: offsetRad === 0 ? vessel.sasHoldAngleRad : vessel.sasHoldAngleRad + offsetRad,
+    velocity: referenceVelocity(body, r0, v0, startReference),
+    angleRad: offsetRad === 0 ? vessel.angleRad : vessel.angleRad + offsetRad,
+    burnDirectionRad: burnDirection(vessel, timeS, sim),
+    position: r0,
+    targetDirectionRad,
+  }, rcs?.steerTorqueNm ?? null);
   const fixedParams = {
     body,
     inertiaKgM2: props.inertiaKgM2,
     drag: vesselDragAreas(assembly, tuning.sideDragCoefficient, parachute, timeS, tuning.parachuteOpeningTimeS, legsAreOut),
-    control: attitudeControl(vessel.steer, torqueNm, tuning.sasNaturalFrequencyRadS, {
-      mode: sasMode,
-      holdAngleRad: vessel.sasHoldAngleRad,
-      velocity: referenceVelocity(body, r0, v0, startReference),
-      angleRad: vessel.angleRad,
-      burnDirectionRad: burnDirection(vessel, timeS, sim),
-      position: r0,
-      targetDirectionRad,
-    }, rcs?.steerTorqueNm ?? null),
+    control: offsetRad !== 0 && sasControl.kind === 'sas' ? { ...sasControl, targetRad: sasControl.targetRad - offsetRad } : sasControl,
   };
 
   // The step runs in segments: up to the moment a pool runs dry, then the feed is planned
@@ -353,7 +356,7 @@ function advanceFlying(
     elapsedS += segment.elapsedS;
     if (segment.emptied.length === 0) break;
     plan = feedPlan(assembly, propellant, rcs !== null);
-    if (rcs) thrusters = firingThrusters(plan, vessel.translate.along, vessel.translate.across, rcsTurn);
+    if (rcs) thrusters = firingThrusters(plan, rcs.thrusters[0]?.along ?? 0, rcs.thrusters[0]?.across ?? 0, rcsTurn);
     const after = burningIn(vessel, plan);
     events.push(...burnouts(vessel, burning, after, timeS + elapsedS));
     burning = after;

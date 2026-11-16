@@ -7,6 +7,7 @@ import { rebuild, unitOf, unitsOf, type Edge, type Unit, type Units } from './do
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
 import { NO_TRANSLATE, type VesselState, type WorldState } from './state';
+import { isTargetMode } from '../flight/sas';
 
 /**
  * Splitting a merged (docked) vessel (Milestone 7b): one function for
@@ -162,19 +163,23 @@ export function splitVessel(
   });
 
   const pieceOf = (partId: string) => built.findIndex((piece) => piece.members.includes(subOf.get(partId)!));
+  // The piece the player keeps flying: the one holding the capsule the vessel is controlled from (B6), else its own root's.
+  const flownIndex = vessel.controlPartId !== null && subOf.has(vessel.controlPartId) ? pieceOf(vessel.controlPartId) : 0;
   // Each piece's push: a change of velocity (along, across in the whole frame) and of turn rate.
   const dv = built.map(() => ({ along: 0, across: 0, turn: 0 }));
-  const records = built.map((piece) => {
-    const isVessel = piece.root === 0;
+  const records = built.map((piece, index) => {
+    const flown = index === flownIndex;
     const own = subUnits[piece.root]!;
+    // A piece left behind keeps its own SAS mode, but one pointing at a target holds instead (it has none).
+    const restingMode = own.identity ? (isTargetMode(own.state.sasMode) ? 'hold' : own.state.sasMode) : 'off';
     const base: VesselState = {
       ...vessel,
-      throttle: isVessel ? vessel.throttle : 0,
-      steer: isVessel ? vessel.steer : 0,
-      translate: isVessel ? vessel.translate : NO_TRANSLATE,
-      sasMode: isVessel ? vessel.sasMode : own.identity ? own.state.sasMode : 'off',
+      throttle: flown ? vessel.throttle : 0,
+      steer: flown ? vessel.steer : 0,
+      translate: flown ? vessel.translate : NO_TRANSLATE,
+      sasMode: flown ? vessel.sasMode : restingMode,
     };
-    return rebuild(pieces, piece.root, base, isVessel ? vessel.controlPartId : null, (edge) => piece.members.includes(edge.a) && piece.members.includes(edge.b)).vessel;
+    return rebuild(pieces, piece.root, base, flown ? vessel.controlPartId : null, (edge) => piece.members.includes(edge.a) && piece.members.includes(edge.b)).vessel;
   });
   const inertias = records.map((record) => massProps(vesselAssembly(record, catalog), record.propellant).inertiaKgM2);
   const allPushes: Push[] = [...pushes];
@@ -231,17 +236,23 @@ export function splitVessel(
       motion: { kind: 'physics' as const, r: { x: rx, y: ry }, v: { x: vx, y: vy } },
       angleRad: turnedAngle,
       angularRateRadS: angularRateRadS + push.turn,
-      // The flown vessel keeps the direction it holds; a piece that leaves holds where it points.
-      sasHoldAngleRad: index === 0 ? vessel.sasHoldAngleRad : turnedAngle,
+      // The flown piece keeps the direction it held (turned with its frame); a piece left behind holds where it points.
+      sasHoldAngleRad: index === flownIndex ? (piece.turned ? vessel.sasHoldAngleRad + Math.PI : vessel.sasHoldAngleRad) : turnedAngle,
       parachute: pieceParachute(record, vessel.parachute, catalog),
     };
   });
 
-  const [kept, ...others] = placedPieces;
+  // The flown piece first; it takes the vessel's place in the world, and the flight, its target and its "warp to" go with it.
+  const kept = placedPieces[flownIndex]!;
+  const others = placedPieces.filter((_, index) => index !== flownIndex);
+  const wasFlown = world.activeVesselId === vessel.id;
   const nextWorld: WorldState = {
     ...world,
-    vessels: [...world.vessels.map((other) => (other.id === vessel.id ? kept! : other)), ...others],
+    vessels: [...world.vessels.map((other) => (other.id === vessel.id ? kept : other)), ...others],
     nextVesselNumber,
+    activeVesselId: wasFlown ? kept.id : world.activeVesselId,
+    target: wasFlown && world.target && world.target.vesselId === vessel.id ? { ...world.target, vesselId: kept.id } : world.target,
+    warpTarget: wasFlown && kept.id !== vessel.id && world.warpTarget?.vesselId === vessel.id ? null : world.warpTarget,
   };
   const events: SimEvent[] =
     cut.decouplerIds.length > 0 && others.length > 0
@@ -257,7 +268,7 @@ export function splitVessel(
           },
         ]
       : [];
-  return { world: nextWorld, pieces: placedPieces, events };
+  return { world: nextWorld, pieces: [kept, ...others], events };
 }
 
 /**
