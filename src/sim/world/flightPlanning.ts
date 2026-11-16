@@ -5,7 +5,7 @@ import { timeToRadius } from '../orbit/events';
 import { staged, vesselStats, type VesselStats } from '../vessel/deltaV';
 import { thrustAt } from '../vessel/engine';
 import { feedPlan } from '../vessel/feed';
-import { engineLit } from './advanceVessel';
+import { engineLit, partDirection } from './advanceVessel';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
 import { groundClearanceM } from './rails';
@@ -99,7 +99,9 @@ const propellantOnBoard = (vessel: VesselState): number => Object.values(vessel.
  * costs nothing on most frames. The cache only remembers; it never changes
  * the world.
  */
-export function cachedDeltaVLeft(vessel: VesselState, pressurePa: number, massKg: number, sim: SimContext): DeltaVLeft {
+export function cachedDeltaVLeft(vessel: VesselState, pressurePa: number, massKg: number, sim: SimContext): DeltaVLeft | null {
+  // The engineer's computation reads one design; a docked vessel is several (Milestone 7b), so it has no figure.
+  if (vessel.docked.length > 0) return null;
   const propellantKg = propellantOnBoard(vessel);
   const known = deltaVCache.get(vessel.blueprint);
   if (
@@ -236,7 +238,7 @@ export function brakingStart(
   const pressurePa = airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa;
   const thrustN = plan.engines
     .filter((engine) => engine.pool !== null && engineLit(vessel, engine.part))
-    .reduce((sum, engine) => sum + thrustAt(engine.part.def.engine!, pressurePa, engine.part.thrustLimit), 0);
+    .reduce((sum, engine) => sum + partDirection(engine.part) * thrustAt(engine.part.def.engine!, pressurePa, engine.part.thrustLimit), 0);
   if (thrustN <= 0) return null;
   return brakingStartFor(altitudeM, surfaceSpeedMS, thrustN, massKg, body.mu / body.radiusM ** 2);
 }
@@ -256,7 +258,8 @@ export const fallIsNearlyVertical = (horizontalSpeedMS: number, verticalSpeedMS:
 
 /** All three planning readouts for the HUD. */
 export interface PlanningReadouts {
-  readonly deltaV: DeltaVLeft;
+  /** Null while docked (Milestone 7b): the engineer's computation reads one design. */
+  readonly deltaV: DeltaVLeft | null;
   readonly impact: ImpactTime | null;
   /** Null with no lit engine to brake with, when climbing, or when the fall is not close to vertical (`sideways`). */
   readonly braking: BrakingStart | null;

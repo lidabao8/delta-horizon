@@ -105,6 +105,8 @@ export interface BurningEngine {
   readonly offsetM: number;
   /** Its height along the axis, to order engines at equal offsets. */
   readonly centreM: number;
+  /** −1 for an engine turned end for end (a docked partner's, Milestone 7b): it pushes toward the tail. Absent otherwise. */
+  readonly direction?: -1;
 }
 
 /** The left and right lists for `FlightParams`, from the engines' offsets. */
@@ -147,7 +149,10 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
     // Every engine pushes along the vessel's axis; together they push the vessel along it.
     const thrusts = params.engines.map((engine) => thrustAt(engine.def, air.pressurePa, engine.output));
     let thrustN = 0;
-    for (const engineThrustN of thrusts) thrustN += engineThrustN;
+    // A turned engine (direction −1) pushes toward the tail.
+    params.engines.forEach((engine, index) => {
+      thrustN += engine.direction === -1 ? -thrusts[index]! : thrusts[index]!;
+    });
     ax += (thrustN * Math.cos(vars.angleRad)) / massKg;
     ay += (thrustN * Math.sin(vars.angleRad)) / massKg;
     for (const engine of params.engines) {

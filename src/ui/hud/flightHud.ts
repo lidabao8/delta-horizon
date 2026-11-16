@@ -346,10 +346,11 @@ export class FlightHud {
       return;
     }
     const { deltaV } = planning;
-    this.stageDeltaV.value.set(formatSpeed(deltaV.stageHereMS));
-    this.totalDeltaV.value.set(formatSpeed(deltaV.totalHereMS));
-    this.stageDeltaV.row.title = `In vacuum: ${formatSpeed(deltaV.stageVacuumMS)}`;
-    this.totalDeltaV.row.title = `In vacuum: ${formatSpeed(deltaV.totalVacuumMS)}`;
+    // Docked vessels have no figure: the engineer's computation reads one design at a time.
+    this.stageDeltaV.value.set(deltaV ? formatSpeed(deltaV.stageHereMS) : '— docked');
+    this.totalDeltaV.value.set(deltaV ? formatSpeed(deltaV.totalHereMS) : '— docked');
+    this.stageDeltaV.row.title = deltaV ? `In vacuum: ${formatSpeed(deltaV.stageVacuumMS)}` : 'Not worked out while docked';
+    this.totalDeltaV.row.title = deltaV ? `In vacuum: ${formatSpeed(deltaV.totalVacuumMS)}` : 'Not worked out while docked';
 
     const shown = descentLinesShown(readouts, planning.impact);
     this.impact.row.hidden = !shown;

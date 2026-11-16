@@ -22,7 +22,7 @@ import type { SimEvent } from './events';
 import { nodeInfo, nodeVector } from './maneuverInfo';
 import { burnNode } from './nodes';
 import { firingThrusters, rcsStep } from './rcs';
-import type { VesselState } from './state';
+import { DOCK_SEPARATOR, type VesselState } from './state';
 import { vesselAssembly } from '../vessel/merged';
 
 /** Thrust within this long of the suggested start time begins the node's burn. */
@@ -56,9 +56,35 @@ export interface EngineStatus {
  */
 export const engineLit = (vessel: VesselState, engine: StackPart): boolean => {
   if (vessel.isDebris) return false;
-  const stage = vessel.blueprint.parts.find((part) => part.id === engine.instanceId)?.stage;
-  return stage !== undefined && stage < vessel.nextStage;
+  const owner = partOwner(vessel, engine.instanceId);
+  if (!owner) return false;
+  const stage = owner.holder.blueprint.parts.find((part) => part.id === owner.id)?.stage;
+  return stage !== undefined && stage < owner.holder.nextStage;
 };
+
+/**
+ * Whose part a part of the merged vessel is (Milestone 7b): the vessel's
+ * own, or a docked partner's (`d1/tank` is the partner `d1`'s `tank`, which
+ * may itself be a partner's), with its id there. Each keeps its own stage
+ * numbers and `nextStage`.
+ */
+export function partOwner(
+  vessel: Pick<VesselState, 'blueprint' | 'nextStage' | 'docked'>,
+  mergedId: string,
+): { readonly holder: Pick<VesselState, 'blueprint' | 'nextStage' | 'docked'>; readonly id: string } | null {
+  let holder: Pick<VesselState, 'blueprint' | 'nextStage' | 'docked'> = vessel;
+  let id = mergedId;
+  for (let at = id.indexOf(DOCK_SEPARATOR); at >= 0; at = id.indexOf(DOCK_SEPARATOR)) {
+    const dock = holder.docked.find((candidate) => candidate.dockId === id.slice(0, at));
+    if (!dock) return null;
+    holder = dock.partner;
+    id = id.slice(at + 1);
+  }
+  return { holder, id };
+}
+
+/** +1 for a part that points the way the vessel does, −1 for one turned end for end (a docked partner's). */
+export const partDirection = (part: StackPart): number => (part.reversed ? -1 : 1);
 
 /** The engines of `plan` that burn: lit, with the throttle up and a pool to draw on. */
 function burningIn(vessel: VesselState, plan: FeedPlan): EngineStatus['burningEngines'] {
@@ -86,21 +112,28 @@ export function engineStatus(vessel: VesselState, assembly: Assembly): EngineSta
   };
 }
 
-/** Total thrust of the burning engines at an ambient pressure (N). */
+/**
+ * Total thrust of the burning engines along the vessel's nose at an ambient
+ * pressure (N). A docked partner's engine turned end for end pushes the
+ * other way and counts against the rest (multiplying by +1 is exact, so for
+ * every other vessel this is the plain sum).
+ */
 export const totalThrustN = (burning: EngineStatus['burningEngines'], pressurePa: number): number => {
   let thrustN = 0;
-  for (const { engine, output } of burning) thrustN += thrustAt(engine.part.def.engine!, pressurePa, output);
+  for (const { engine, output } of burning) thrustN += partDirection(engine.part) * thrustAt(engine.part.def.engine!, pressurePa, output);
   return thrustN;
 };
 
 /** The burning engines as the integrator wants them, with where each one's thrust passes the centre of mass. */
 function flightEngines(burning: EngineStatus['burningEngines'], comAcrossM: number) {
+  // A turned engine pushes the other way along the axis; its line of thrust's offset, signed by that, gives its torque.
   const engines: BurningEngine[] = burning.map(({ engine, output }) => ({
     def: engine.part.def.engine!,
     output,
     pool: engine.pool!,
-    offsetM: engine.part.acrossM - comAcrossM,
+    offsetM: engine.part.reversed ? -(engine.part.acrossM - comAcrossM) : engine.part.acrossM - comAcrossM,
     centreM: engine.part.centreM,
+    ...(engine.part.reversed ? { direction: -1 as const } : {}),
   }));
   return { engines, ...enginesBySide(engines) };
 }

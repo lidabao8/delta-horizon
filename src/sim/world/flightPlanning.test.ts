@@ -120,7 +120,7 @@ describe('Δv left', () => {
       const { r: position } = vesselKinematics(vessel, pilot.world.timeS, sim);
       const fresh = deltaVLeft(vessel, airAt(cradle, Math.hypot(position.x, position.y) - cradle.radiusM).pressurePa, sim);
       for (const key of ['stageVacuumMS', 'stageHereMS', 'totalVacuumMS', 'totalHereMS'] as const) {
-        worst = Math.max(worst, Math.abs(here[key] - fresh[key]));
+        worst = Math.max(worst, Math.abs(here![key] - fresh[key]));
       }
     }
     expect(worst).toBeLessThanOrEqual(DELTA_V_CACHE_TOLERANCE_MS);

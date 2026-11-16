@@ -11,6 +11,9 @@ import { vesselKinematics } from './kinematics';
 import { burnNode } from './nodes';
 import type { VesselState } from './state';
 import { vesselAssembly } from '../vessel/merged';
+import { engineLit, partDirection } from './advanceVessel';
+import { thrustAt } from '../vessel/engine';
+import { G0_MS2 } from '../constants';
 
 /** Everything worth knowing about a vessel's planned burn. */
 export interface NodeInfo {
@@ -47,12 +50,18 @@ export function nodeInfo(vessel: VesselState, timeS: number, sim: SimContext): N
   const lit = vessel.isDebris
     ? []
     : feedPlan(assembly, vessel.propellant)
-        .engines.filter((engine) => engine.pool !== null && engine.part.stage !== null && engine.part.stage < vessel.nextStage)
+        .engines.filter((engine) => engine.pool !== null && engineLit(vessel, engine.part))
         .map((engine) => engine.part);
   const bottom = activeEngine(assembly);
   const engines = lit.length > 0 ? lit : bottom ? [bottom] : [];
   let burnTimeS: number | null = null;
-  if (engines.length > 0) {
+  if (engines.length > 0 && engines.some((engine) => engine.reversed)) {
+    // Docked, with an engine turned the other way (Milestone 7b): the net push along the nose, at the total flow.
+    const { flowKgS } = enginesTogether(engines, 0);
+    let netN = 0;
+    for (const engine of engines) netN += partDirection(engine) * thrustAt(engine.def.engine!, 0, engine.thrustLimit);
+    if (netN > 0) burnTimeS = burnTimeFor(deltaVMS, massProps(assembly, vessel.propellant).massKg, netN / (G0_MS2 * flowKgS), flowKgS);
+  } else if (engines.length > 0) {
     const { flowKgS, ispS } = enginesTogether(engines, 0);
     burnTimeS = burnTimeFor(deltaVMS, massProps(assembly, vessel.propellant).massKg, ispS, flowKgS);
   }
