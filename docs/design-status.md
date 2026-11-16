@@ -17,7 +17,7 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 
 - Procedural tanks: **built** (0.6–2.5 m × 0.5–12 m; the agreed cap is 5 m). Procedural fairings and heat shields: **not built.** Nose cone: **built** (fixed size).
 - Solids of revolution for mass and drag: **built.**
 - Mirror symmetry, side boosters: **built** (Milestone 3): mirrored pairs, one-sided parts with symmetry off, crossfeed through radial decouplers, several engines, thrust torque when off-centre. Drawn in flight (Milestone 3b): side columns on the correct side, legs that swing out and in, a plume for every burning engine, dropped boosters as debris. The HUD shows the legs and warns when they are stowed close above the ground.
-- Decouplers and radial decouplers: **built.** Landing legs that deploy and stow: **built** (in a career from Milestone 3b). Struts, docking ports, fairings, cargo bays: **not built.**
+- Decouplers and radial decouplers: **built.** Landing legs that deploy and stow: **built** (in a career from Milestone 3b). Docking ports, stack and side: **parts built** (Milestone 7a: placed with the builder as it is, open face drawn; docking itself is 7b). RCS blocks: **built** (Milestone 7a). Struts, fairings, cargo bays: **not built.**
 - Undo and redo: **built.**
 - Per-engine thrust limit: **built.**
 - No wings or lift: **built** (by design).
@@ -35,13 +35,15 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 
 - Thermal (part temperature, reentry heating, engine heat, plasma blackout): **not built.**
 - Isp versus pressure: **built.** Nozzle expansion as separate engines (the vacuum engine): **built.**
 - Realism toggles (limited ignitions, gimbal, spool-up, boil-off): **not built.**
-- Control: **partly built.** Capsule reaction wheels (limited to a turn-rate range); SAS hold, prograde, retrograde (orbit or surface) and maneuver. Not built: RCS, gimbal, radial/target modes, autopilots.
+- Control: **partly built.** Capsule reaction wheels (limited to a turn-rate range); SAS hold, prograde, retrograde (orbit or surface), maneuver, and since Milestone 7a radial out, radial in, target and anti-target. RCS blocks (Milestone 7a): translation on the arrow keys, and extra torque when steering by hand (never for SAS). Propellant pumped between tanks by hand. Not built: gimbal, autopilots.
 - Flight readouts (Milestone 4a): **built.** Δv left in the stage and the vessel (vacuum and at the pressure around it), time to impact, and the latest braking start, as pure readouts the HUD shows. Autopilots stay deferred: the readouts say when, the player burns.
 
 ## 4. Navigation and map
 
-- Maneuver nodes with prograde and radial handles: **built.** Since Milestone 4b also a node panel (fine steps by button and mouse wheel, moving by seconds or whole orbits, the orbit or encounter after the burn, delete), clearer handles, and a menu on a click on the path (place the node, or warp there). Still one node per vessel.
-- Warp to a point: **built** (Milestone 4b): to the node, a clicked point, the next apoapsis or periapsis, or the next change of sphere of influence; stopped first by the flown vessel's earlier events.
+- Maneuver nodes with prograde and radial handles: **built.** Since Milestone 4b also a node panel (fine steps by button and mouse wheel, moving by seconds or whole orbits, the orbit or encounter after the burn, delete), clearer handles, and a menu on a click on the path (place the node, or warp there). Since Milestone 7a several chained nodes per vessel, each planned on the path the one before leaves.
+- Targets (Milestone 7a): **built.** A vessel or a body, chosen on the map or with a key; a target strip and a dial marker; the target's orbit and the closest approach to a target vessel drawn on the map and given in the node panel.
+- Upcoming events (Milestone 7a): **built.** Every flight's next change of sphere, entry into air, impact and burn, on the map and in the tracking station, with warp to each (another vessel's events from the tracking station).
+- Warp to a point: **built** (Milestone 4b): to the node, a clicked point, the next apoapsis or periapsis, or the next change of sphere of influence; stopped first by the flown vessel's earlier events. Warp levels since Milestone 7a: physics 1–16×, rails from 100×.
 - Encounter prediction and closest-approach marker: **built.** Gravity-assist previews: **not built.**
 - Transfer window planner: **partly built.** A Lumen helper (Milestone 4b) marks the next window from a roughly circular orbit around Cradle and places the node for it; the planner for every body is Milestone 12.
 - Aerobraking and aerocapture predictions: **not built.**
@@ -99,7 +101,7 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 
 
 ## 13. Saving and loading
 
-- **Built:** named saves, autosave and continue, quicksave and quickload, revert to launch or builder, a design library shared by all saves, export and import to files, versioned JSON with migrations (now version 7: the warp level saved as kind and factor, and the warp-to target). Designs with locked parts cannot be launched in a career.
+- **Built:** named saves, autosave and continue, quicksave and quickload, revert to launch or builder, a design library shared by all saves, export and import to files, versioned JSON with migrations (now version 8: targets, RCS input, chained nodes; version 7 saved the warp level as kind and factor, and the warp-to target). Designs with locked parts cannot be launched in a career.
 
 ## 14. Game shell
 

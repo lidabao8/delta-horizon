@@ -8,7 +8,7 @@ import type { Action } from './bindings';
  * without a browser. The player's settings remember which have been shown.
  */
 
-export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust'] as const;
+export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust', 'target', 'rcs', 'pump'] as const;
 export type HintId = (typeof HINT_IDS)[number];
 
 /** Below this height over another body's surface, the landing hint is due. */
@@ -34,6 +34,12 @@ export interface HintContext {
   readonly sasFollowsVelocity?: boolean;
   /** In the builder: the design has a stage whose thrust misses the centre of mass (the engineer's panel warns of it). */
   readonly offCentreThrust?: boolean;
+  /** The flown vessel has a target (Milestone 7). */
+  readonly hasTarget?: boolean;
+  /** The flown vessel has RCS blocks (Milestone 7). */
+  readonly hasRcs?: boolean;
+  /** The flown vessel has two tanks propellant can be pumped between (Milestone 7). */
+  readonly canPump?: boolean;
 }
 
 function isDue(id: HintId, context: HintContext): boolean {
@@ -67,6 +73,12 @@ function isDue(id: HintId, context: HintContext): boolean {
       );
     case 'approach':
       return flying && awayFromHome && flight.altitudeM < APPROACH_ALTITUDE_M && flight.verticalSpeedMS < 0;
+    case 'target':
+      return context.hasTarget === true;
+    case 'rcs':
+      return flying && context.hasRcs === true;
+    case 'pump':
+      return flying && context.canPump === true;
   }
 }
 
@@ -145,6 +157,29 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
           '(about 8 m/s for an engine), with almost no sideways speed. Watch the vertical and horizontal speed readouts.',
       };
     }
+    case 'target':
+      return {
+        title: 'A target',
+        body:
+          'The strip above the instruments gives the distance to your target, how fast you move relative to it, and whether you are closing. ' +
+          'The hexagon on the dial points at it. On the map its orbit is drawn in its color; for another vessel, two hexagons mark where you will pass closest and when. ' +
+          `Plan burns with nodes until that closest approach is small, then match its speed there. ${key('cycleTarget')} picks the next vessel nearby, or none.`,
+      };
+    case 'rcs':
+      return {
+        title: 'RCS blocks',
+        body:
+          `The arrow keys fire the RCS blocks: ${key('rcsForward')} and ${key('rcsBack')} along the nose, ${key('rcsLeft')} and ${key('rcsRight')} sideways, without turning. ` +
+          'Use them for the last meters of an approach. Steering by hand, they also help a heavy vessel turn; SAS never uses them. ' +
+          'They burn the same propellant as the engines, much less efficiently, and like an engine they stop faster timewarp while they fire.',
+      };
+    case 'pump':
+      return {
+        title: 'Pumping propellant',
+        body:
+          `${key('togglePumpPanel')} opens the pump: click a tank to pump from, then one to pump into, then choose how much. ` +
+          'Moving propellant moves the center of mass. A decoupler or a docking port is in the way; the engines and RCS must be off.',
+      };
     case 'offCentreThrust':
       return {
         title: 'Thrust off center',

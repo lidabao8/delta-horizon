@@ -43,6 +43,7 @@ import { UpcomingPanel, type UpcomingRow } from '../ui/upcomingPanel';
 import { UpcomingList } from './upcomingList';
 import { assemble } from '../sim/vessel/assemble';
 import { thrusting } from '../sim/world/advanceVessel';
+import { pumpableTanks } from '../sim/vessel/pump';
 import { nodePanelFigures, nodeStepMS, nudgeNode, periodAtNode, shiftNode, type EditedNode } from './nodeEditing';
 import type { WarpRefusalReason } from '../ui/hud/warpIndicator';
 import { noTouchdown, touchedDown, waitAfterTouchdown } from './touchdownPause';
@@ -851,6 +852,18 @@ export async function startGame(root: HTMLElement): Promise<void> {
   // ---- One-time hints ----------------------------------------------------------------------
 
   /** Shows the next hint that is due, if any, and remembers it so it is never shown again. */
+  /** What the Milestone 7 hints look for on the flown vessel: a target, RCS blocks, tanks to pump between. */
+  const flownForHints = (inFlight: boolean): Pick<HintContext, 'hasTarget' | 'hasRcs' | 'canPump'> => {
+    const vessel = inFlight ? activeVessel(scene.state) : undefined;
+    if (!vessel) return {};
+    const assembly = assemble(vessel.blueprint, sim.catalog);
+    const tanks = assembly.allParts.filter((part) => part.propellantCapacityKg > 0);
+    return {
+      hasTarget: liveTarget(scene.state) !== null,
+      hasRcs: assembly.sideParts.some((part) => part.def.rcs !== undefined),
+      canPump: tanks.some((tank) => pumpableTanks(assembly, tank.instanceId).length > 1),
+    };
+  };
   const checkHints = (readouts: FlightReadouts | null): void => {
     // One card at a time: hints wait while the tutorial is showing. Events wait with them
     // (all but the latest few hundred), so a moment that passed meanwhile is not missed.
@@ -873,6 +886,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       maneuverNodes: allowed(scene.state.career, sim.catalog).maneuverNodes,
       sasFollowsVelocity: allowed(scene.state.career, sim.catalog).sasModes.includes('prograde'),
       offCentreThrust: mode === 'builder' && builder.offCentreWarning,
+      ...flownForHints(inFlight),
     };
     const next = dueHints(context, settings.hintsSeen, settings.hints)[0];
     if (!next) return;

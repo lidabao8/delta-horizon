@@ -31,7 +31,7 @@
 - [x] A7. Pumping propellant between tanks by hand
 - [x] A8. Upcoming events for every flight, with warp to each (**orbit code: warp targets**)
 - [x] A9. Docking port parts, stack and side, placed with the builder as it is (no docking yet)
-- [ ] A10. Hints, controls, documents and review of 7a
+- [x] A10. Hints, controls, documents and review of 7a
 
 ### Milestone 7b: collision and docking
 
@@ -280,6 +280,8 @@ Both port parts (stack and side, "What the answers change") in `data/parts.json`
 Hints for targets, RCS and pumping; the controls reference; `docs/handoff.md` (hand checks), `docs/design-status.md` (§2 vehicle assembly: RCS; §3 control; §4 map), `CLAUDE.md`. The advisor reviews 7a. The same session then goes on to 7b.
 **Tests:** hint and controls tests for the new text. **Physics core:** no. **Save format:** no.
 **Done when:** the list "Before calling 7a done" is satisfied.
+
+**Built (2026-11-15):** hints "A target", "RCS blocks" and "Pumping propellant" (each once, naming the keys bound); the controls reference lists the five new actions from the bindings table (the arrow keys and P); `docs/handoff.md` (7a's state, findings, hand checks 26–30), `docs/design-status.md` (§2, §3, §4, §13), `CLAUDE.md`. The advisor's review of 7a as a whole is recorded in `docs/handoff.md`.
 
 ### B0. Records first
 

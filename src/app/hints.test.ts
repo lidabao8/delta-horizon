@@ -143,3 +143,22 @@ describe('one-time hints', () => {
     expect(hintText('stableOrbit', key, () => '', context()).body).toContain('M');
   });
 });
+
+describe('the Milestone 7 hints', () => {
+  const key = (action: string) => `[${action}]`;
+  const name = (id: string) => id;
+
+  it('are due once a target is set, when flying a vessel with RCS blocks, and with tanks to pump between', () => {
+    expect(dueHints(context({ hasTarget: true }), [], true)).toContain('target');
+    expect(dueHints(context({ hasRcs: true }), [], true)).toContain('rcs');
+    expect(dueHints(context({ canPump: true }), [], true)).toContain('pump');
+    expect(dueHints(context(), [], true)).not.toEqual(expect.arrayContaining(['target']));
+    expect(dueHints(context({ hasRcs: true, readouts: readouts({ landed: true }) }), [], true)).not.toContain('rcs');
+  });
+
+  it('name the keys bound to the actions', () => {
+    expect(hintText('target', key as never, name, context()).body).toContain('[cycleTarget]');
+    expect(hintText('rcs', key as never, name, context()).body).toContain('[rcsLeft]');
+    expect(hintText('pump', key as never, name, context()).body).toContain('[togglePumpPanel]');
+  });
+});
