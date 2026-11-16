@@ -281,7 +281,7 @@ Hints for targets, RCS and pumping; the controls reference; `docs/handoff.md` (h
 **Tests:** hint and controls tests for the new text. **Physics core:** no. **Save format:** no.
 **Done when:** the list "Before calling 7a done" is satisfied.
 
-**Built (2026-11-15):** hints "A target", "RCS blocks" and "Pumping propellant" (each once, naming the keys bound); the controls reference lists the five new actions from the bindings table (the arrow keys and P); `docs/handoff.md` (7a's state, findings, hand checks 26–30), `docs/design-status.md` (§2, §3, §4, §13), `CLAUDE.md`. The advisor's review of 7a as a whole is recorded in `docs/handoff.md`.
+**Built (2026-11-15):** hints "A target", "RCS blocks" and "Pumping propellant" (each once, naming the keys bound); the controls reference lists the five new actions from the bindings table (the arrow keys and P); `docs/handoff.md` (7a's state, findings, hand checks 26–30), `docs/design-status.md` (§2, §3, §4, §13), `CLAUDE.md`. The advisor's review of 7a as a whole and what it changed are recorded in `docs/handoff.md` (touchdown in the new modes tested, the upcoming list's search horizon, two missing tests, small fixes).
 
 ### B0. Records first
 

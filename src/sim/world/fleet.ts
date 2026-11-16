@@ -40,8 +40,9 @@ export interface FleetResult {
  * becomes Hold (it holds where it points when it comes back into physics).
  */
 function unattended(vessel: VesselState, timeS: number): VesselState {
-  const sasMode = isTargetMode(vessel.sasMode) ? 'hold' : vessel.sasMode;
-  return toRails({ ...vessel, throttle: 0, steer: 0, translate: NO_TRANSLATE, sasMode }, timeS);
+  // Hold where it points now (a landed vessel never passes through `toPhysics`, which would set it).
+  const held = isTargetMode(vessel.sasMode) ? { sasMode: 'hold' as const, sasHoldAngleRad: vessel.angleRad } : {};
+  return toRails({ ...vessel, throttle: 0, steer: 0, translate: NO_TRANSLATE, ...held }, timeS);
 }
 
 /**

@@ -25,15 +25,25 @@ export interface UpcomingEvent {
 }
 
 /** A vessel's upcoming events, soonest first; none for debris or a landed vessel. */
-export function vesselUpcoming(vessel: VesselState, nowS: number, sim: SimContext): UpcomingEvent[] {
-  if (vessel.isDebris || vessel.motion.kind === 'landed') return [];
+export const vesselUpcoming = (vessel: VesselState, nowS: number, sim: SimContext): UpcomingEvent[] => vesselUpcomingSearch(vessel, nowS, sim).events;
+
+/**
+ * The same, with the time up to which the search looked (`untilS`): when the
+ * finder found nothing within its search horizon, the list must be searched
+ * again once that time has passed, as rails warp does. Infinity when the
+ * search was not cut short.
+ */
+export function vesselUpcomingSearch(vessel: VesselState, nowS: number, sim: SimContext): { events: UpcomingEvent[]; untilS: number } {
+  if (vessel.isDebris || vessel.motion.kind === 'landed') return { events: [], untilS: Infinity };
   const events: UpcomingEvent[] = [];
+  let untilS = Infinity;
   const body = getBody(sim.bodies, vessel.bodyId);
   const { r, v } = vesselKinematics(vessel, nowS, sim);
   const found = findNextEvent({ r, v }, body, nowS, sim.bodies, {
     clearanceM: groundClearanceM(vessel, sim),
     searchOrbits: sim.catalog.tuning.encounterSearchOrbits,
   }).event;
+  if (found?.kind === 'searchHorizon') untilS = nowS + found.inS;
   if (found && found.kind !== 'searchHorizon') {
     const bodyId = found.kind === 'soiExit' ? (body.parentId ?? body.id) : found.kind === 'soiEntry' ? found.childId! : body.id;
     events.push({ vesselId: vessel.id, kind: found.kind, atS: nowS + found.inS, bodyId });
@@ -43,7 +53,7 @@ export function vesselUpcoming(vessel: VesselState, nowS: number, sim: SimContex
     const inS = burn.startInS ?? burn.timeToNodeS;
     if (inS > 0) events.push({ vesselId: vessel.id, kind: 'burn', atS: nowS + inS, bodyId: vessel.bodyId });
   }
-  return events.sort((a, b) => a.atS - b.atS);
+  return { events: events.sort((a, b) => a.atS - b.atS), untilS };
 }
 
 /** Every vessel's upcoming events in one list, soonest first (ties in vessel order). */

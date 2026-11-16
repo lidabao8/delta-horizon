@@ -11,6 +11,7 @@ import { vesselKinematics } from './kinematics';
 import { activeVessel, findVessel, type WorldState } from './state';
 import { targetReadouts } from './target';
 import { stepWorld } from './step';
+import { LEGS_OUT, legLander, overLumen } from '../testing/landers';
 
 /** The SAS modes Milestone 7 step A5 adds: target, anti-target, radial out and radial in. */
 
@@ -70,6 +71,19 @@ describe('SAS target and radial modes', () => {
     expect(findVessel(radial, flown)!.sasMode).toBe('radialOut');
   });
 
+  it('a vessel touching down in any of the new modes switches to Hold, upright, so it lifts off upright', () => {
+    for (const mode of ['radialIn', 'radialOut', 'target', 'antiTarget'] as const) {
+      let world = overLumen(legLander(), LEGS_OUT);
+      world = { ...world, vessels: world.vessels.map((v) => ({ ...v, sasMode: mode })) };
+      world = apply(world, { type: 'setTarget', kind: 'body', id: 'cradle' });
+      for (let i = 0; i < 120 && activeVessel(world)!.motion.kind !== 'landed'; i += 1) world = stepWorld(world, [], sim).world;
+      const vessel = activeVessel(world)!;
+      expect(vessel.motion.kind, mode).toBe('landed');
+      expect(vessel.sasMode, mode).toBe('hold');
+      expect(vessel.sasHoldAngleRad, mode).toBe(vessel.angleRad);
+    }
+  });
+
   it('the new modes survive a save and load', () => {
     const world = apply(pairInOrbit(sim), { type: 'setTarget', kind: 'vessel', id: TARGET_ID }, { type: 'setSasMode', mode: 'target' });
     const loaded = deserializeSave(JSON.parse(JSON.stringify(serializeSave({ world, revertToLaunch: null, revertToBuilder: null }, sim.catalog))), sim.catalog, 'test').world;
@@ -83,5 +97,9 @@ describe('SAS target and radial modes', () => {
     expect(allowed(stable, sim.catalog).sasModes).toEqual(expect.arrayContaining(['radialOut', 'radialIn']));
     expect(sasModeUnlocks(sim.catalog).radialIn).toBe('Stability system');
     expect(allowed(null, sim.catalog).sasModes).toEqual(expect.arrayContaining(['target', 'antiTarget', 'radialOut', 'radialIn']));
+    // Until B7 adds the Docking node, nothing in the tree unlocks the target modes: a career with everything researched lacks them.
+    const everything = { ...career, researched: sim.catalog.tech.map((node) => node.id) };
+    expect(allowed(everything, sim.catalog).sasModes).not.toContain('target');
+    expect(allowed(everything, sim.catalog).sasModes).not.toContain('antiTarget');
   });
 });

@@ -189,6 +189,15 @@ describe('RCS counts as thrusting', () => {
     }
   });
 
+  it('firing RCS at 16× physics warp drops it to 4×, as an engine does', () => {
+    const orbit = craftAt(sim, rcsCraft(), true);
+    const fast = ticks(orbit, 1, () => [{ type: 'setWarp', index: warpIndexOf(tuning, 'physics', 16) }]).world;
+    expect(fast.warpIndex).toBe(warpIndexOf(tuning, 'physics', 16));
+    const { world, events } = ticks(fast, 1, () => [{ type: 'setTranslate', along: 1, across: 0 }]);
+    expect(world.warpIndex).toBe(warpIndexOf(tuning, 'physics', 4));
+    expect(events.filter((event) => event.type === 'warpStopped')).toEqual([expect.objectContaining({ toFactor: 4 })]);
+  });
+
   it('firing RCS ends rails warp, as opening the throttle does', () => {
     const orbit = craftAt(sim, rcsCraft(), true);
     const railing = ticks(orbit, 1, () => [{ type: 'setWarp', index: warpIndexOf(tuning, 'rails', 100) }]).world;

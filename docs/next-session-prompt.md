@@ -1,31 +1,31 @@
-# Prompt for the next session: finish Milestone 7 (from step A4), then propose Milestone 5
+# Prompt for the next session: Milestone 7b (from step B0), then propose Milestone 5
 
-> Written 2026-11-15 by the session that built steps A0–A3 of Milestone 7a and was then asked to stop. Run this session on **Opus**, and use the **Fable advisor**: the `advisor` subagent (`.claude/agents/advisor.md`, model Fable), called with the Agent tool.
+> Written 2026-11-15 by the session that finished Milestone 7a (A4–A10) and went on to 7b. If you are reading this, that session stopped before finishing 7b: `docs/handoff.md` and the ticks in `docs/milestone-7.md` say which 7b step is the first not done; start there. Run this session on **Opus**, and use the **Fable advisor**: the `advisor` subagent (`.claude/agents/advisor.md`, model Fable), called with the Agent tool.
 
-You are taking over Delta Horizon, a 2D rocketry game in TypeScript (Vite, PixiJS, Vitest, Zod). Your job is to finish Milestone 7 (Rendezvous and docking), which is approved: the rest of 7a (**steps A4 to A10; A0–A3 are built**), then 7b (steps B0–B8). Then set up the handoff, write the plan for Milestone 5 (Builder: pick up and place) as a proposal, and stop.
+You are taking over Delta Horizon, a 2D rocketry game in TypeScript (Vite, PixiJS, Vitest, Zod). Your job is to finish Milestone 7 (Rendezvous and docking), which is approved: **7a (A0–A10) is built and reviewed**; build 7b (steps B0–B8, from the first unticked one). Then set up the handoff, write the plan for Milestone 5 (Builder: pick up and place) as a proposal, and stop.
 
 ## Read first
 
 In this order:
 
 1. `CLAUDE.md`: the rules, the decisions log (the lines dated 2026-11-15, including "(7a, A0–A1)", "(7a, A2)" and "(7a, A3)"), and the short list of things still undecided.
-2. `docs/handoff.md`: its first section, "Milestone 7a ... (in progress)", says exactly where things stand, what is decided for the coming steps, what the advisor changed, and what the code contradicted.
-3. `docs/milestone-7.md`: the plan. Its section "What the answers change" wins wherever it differs from the rules and steps above it. Steps A0–A3 have "Built" notes: read them, they describe the code you build on (save format 8, targets, the chain of maneuver nodes).
+2. `docs/handoff.md`: its first sections ("Milestone 7a ... (built)" and, if present, "Milestone 7b") say where things stand, what is decided, what the advisor changed, and what the code contradicted.
+3. `docs/milestone-7.md`: the plan. Its section "What the answers change" wins wherever it differs from the rules and steps above it. Steps A0–A10 have "Built" notes: read them, they describe the code you build on (save format 8, targets, chained nodes, RCS and its feed rule, pumping, upcoming events, the port parts and `portFacing`).
 4. `docs/milestone-4.md` (map, node, warp, save format 7) and `docs/milestone-3.md` / `docs/milestone-3b.md` (attachment tree, feed pools, side columns, separation), as far as the step in hand needs them.
 5. `docs/roadmap.md`: the "Decisions taken" list, and the entry for Milestone 5 in part 3, for the proposal at the end.
 
-Then run `npm install` if needed, `npm test` and `npm run build` to confirm a clean start (846 tests passed when the last session stopped), and `git log --oneline` to see how the work has gone. Tell me if anything fails before you change a thing.
+Then run `npm install` if needed, `npm test` and `npm run build` to confirm a clean start (900 tests passed when 7a was finished), and `git log --oneline` to see how the work has gone. Tell me if anything fails before you change a thing.
 
 ## Job 1: finish Milestone 7
 
-Follow `docs/milestone-7.md` step by step, in order (A4 to A10, then B0 to B8), without asking me again. **A4 is started:** `src/sim/orbit/approach.ts` and its test exist; `docs/handoff.md` lists what is left of it. For each step: code and tests, `npm test` and `npm run build` passing (run the build before every commit), a look at the game in the browser for anything visible, tick the step and add a short "Built" note under it, log any decision in `CLAUDE.md`, commit on `main`. Do not push. Satisfy the list "Before calling 7a done" before starting 7b.
+Follow `docs/milestone-7.md` step by step, in order (B0 to B8), without asking me again. For each step: code and tests, `npm test` and `npm run build` passing (run the build before every commit), a look at the game in the browser for anything visible, tick the step and add a short "Built" note under it, log any decision in `CLAUDE.md`, commit on `main`. Do not push. 
 
 Things that must hold throughout:
 
 * Nothing that flies today changes. The golden records (`golden.test.ts`, `goldenSideParts.test.ts`, `goldenWarp.test.ts`, `goldenRendezvous.test.ts`, and each new one once recorded), the scripted mission (`mission.test.ts`) and the scripted career (`progression.test.ts`) must pass with their current designs and expected values. Never change an expected value to make new work pass. Where an existing test states a rule I have changed, change it and name it in the commit.
 * Existing golden records and old-format fixtures are never re-recorded. New records go in their own files, recorded on their own (`UPDATE_GOLDEN=1 npx vitest run <that file>`); check with `git status` and `git diff` that no older one changed. `npm run golden:update` rewrites the older records, so do not use it.
 * The Milestone 3b design records pin whole objects (`vesselStats`, `massProps`, `dragProfile`, `contactShape`): new figures go in new functions, never as new fields of those results.
-* **Save format 8 is frozen** (see `docs/handoff.md`): steps A4–A9 must not change what is saved. 7b's format 9 is defined in B1.
+* Save format 9 is defined whole in B1; later steps use it.
 * A vessel without RCS blocks has the same torque and feed plan as before (A6). A blueprint with nothing reversed or docked assembles to the same objects as before (B2). Vessels that never touch fly bit for bit as before (B3).
 * Collision, capture and undocking conserve momentum exactly, and undocking gives each vessel back exactly what it had (B3, B4, B5).
 * The physics core, the orbit code and the save format are touched only where the plan says (A6, A8, B1, B2, B3, B4, B5, B6). If any other step turns out to need them, stop, consult the advisor, and ask me.

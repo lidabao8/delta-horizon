@@ -99,7 +99,8 @@ const updated = (world: WorldState, vessel: VesselState, events: readonly SimEve
 
 /** Whether a vessel has RCS blocks with propellant to draw on. */
 function canTranslate(vessel: VesselState | undefined, sim: SimContext): boolean {
-  if (!vessel || vessel.isDebris) return false;
+  // RCS never fires on a landed vessel, so its arrow keys change nothing there either.
+  if (!vessel || vessel.isDebris || vessel.motion.kind === 'landed') return false;
   const assembly = assemble(vessel.blueprint, sim.catalog);
   if (rcsThrusters(assembly).length === 0) return false;
   return feedPlan(assembly, vessel.propellant, true).thrusters.some((thruster) => thruster.pool !== null);

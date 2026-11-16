@@ -855,7 +855,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
   /** What the Milestone 7 hints look for on the flown vessel: a target, RCS blocks, tanks to pump between. */
   const flownForHints = (inFlight: boolean): Pick<HintContext, 'hasTarget' | 'hasRcs' | 'canPump'> => {
     const vessel = inFlight ? activeVessel(scene.state) : undefined;
-    if (!vessel) return {};
+    // Once all three have been shown (or hints are off) there is nothing to look for.
+    if (!vessel || !settings.hints || (['target', 'rcs', 'pump'] as const).every((id) => settings.hintsSeen.includes(id))) return {};
     const assembly = assemble(vessel.blueprint, sim.catalog);
     const tanks = assembly.allParts.filter((part) => part.propellantCapacityKg > 0);
     return {

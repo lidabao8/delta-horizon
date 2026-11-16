@@ -521,7 +521,9 @@ export class FlightScene {
     const at = this.selectedIndex - chain.skipped;
     const legIndex = vessel.nodes.length > 0 || this.plannedNodes ? (chain.prediction.nodes[at] ? at + 1 : 0) : 0;
     const key = `${target.id}/${legIndex}`;
-    if (this.approach.chain !== chain || this.approach.key !== key) {
+    // A closest approach that has passed (during rails warp the prediction is not redone) is searched again.
+    const passed = this.approach.value?.kind === 'approach' && this.approach.value.atS <= this.world.timeS;
+    if (this.approach.chain !== chain || this.approach.key !== key || passed) {
       const path = chain.prediction.legs[legIndex]?.[0] ?? null;
       this.approach = { key, chain, value: path ? targetApproach(this.world, this.sim, path) : null };
     }
@@ -537,7 +539,8 @@ export class FlightScene {
     const chain = this.chain;
     const target = liveTarget(this.world);
     if (!chain || target?.kind !== 'vessel') return null;
-    if (this.flown.chain !== chain || this.flown.key !== target.id) {
+    const passed = this.flown.value?.kind === 'approach' && this.flown.value.atS <= this.world.timeS;
+    if (this.flown.chain !== chain || this.flown.key !== target.id || passed) {
       const path = chain.prediction.legs[0]?.[0] ?? null;
       this.flown = { key: target.id, chain, value: path ? targetApproach(this.world, this.sim, path) : null };
     }
