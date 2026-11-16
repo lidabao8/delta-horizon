@@ -35,7 +35,7 @@
 
 ### Milestone 7b: collision and docking
 
-- [ ] B0. Records first: the assembly figures of every design kind, and a version 8 save
+- [x] B0. Records first: the assembly figures of every design kind, and a version 8 save
 - [ ] B1. Blueprint format 3 and save format 9: reversed and side-by-side partners (**save format**)
 - [ ] B2. Assembling a docked vessel, partner frozen (**physics core**)
 - [ ] B3. Collision between vessels, and breaking (**physics core**)
@@ -292,6 +292,8 @@ Before blueprints and assembly change:
 **Tests:** the records pass and fail when a constant is nudged (by hand, then reverted).
 **Physics core:** no. **Save format:** no.
 **Done when:** the records exist and pass.
+
+**Recorded (2026-11-15):** `src/sim/world/goldenDocking.test.ts` with `golden/docking/assembly-*.json` for twelve designs (the starter rocket, sounder, space hopper, orbiter, boosters, boosters with an upper stage and crossfeed, asparagus, lopsided, legged lander, an RCS craft, a tug with a nose port, RCS and a side port, and an engineless tanker with a bottom port): every part's place and size, the columns and side parts, mass properties full, half and empty, drag, both contact shapes, `vesselStats`, each engine's and RCS block's reach, and the feed plan's pools, engines and blocks (full, half, and full with RCS in use). And `save/fixtures/save-v8-rendezvous.json` (the "RCS near a vessel" craft targeting the vessel ahead, SAS on target, RCS firing forward, saved after four seconds) with `save-v8-rendezvous-after.json` (two more seconds firing, then a coast; 900 ticks). Test support `src/sim/testing/docking.ts` (`tug`, `tanker`). The records failed when the docking port's mass (50 → 51 kg) and the RCS thrust (1,000 → 1,001 N) were nudged by hand, and passed once each was put back. No older record or fixture changed.
 
 ### B1. Blueprint format 3 and save format 9
 

@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import type { Blueprint } from '../data/blueprintSchema';
+import { deserializeSave, serializeSave } from '../save/game';
+import { starterRocket } from '../testing/catalog';
+import { boosterRocket, comparisonBoosted, orbiter, sounder, spaceHopper } from '../testing/designs';
+import { tanker, tug } from '../testing/docking';
+import { golden, normalise, record, type Script } from '../testing/golden';
+import { legLander } from '../testing/landers';
+import { rcsCraft } from '../testing/rcs';
+import { testSim } from '../testing/sim';
+import { assemble, fullPropellant } from '../vessel/assemble';
+import { staged, vesselStats } from '../vessel/deltaV';
+import { dragProfile } from '../vessel/drag';
+import { feedPlan, fireableEngines, rcsThrusters } from '../vessel/feed';
+import { contactShape, massProps } from '../vessel/massProps';
+import { findScenario } from './scenarios';
+
+/**
+ * Golden regression for Milestone 7b, taken in step B0 before blueprint
+ * format 3 and the assembly of docked vessels change anything: the assembly
+ * figures of every kind of design the game has, and a version 8 save in the
+ * middle of a rendezvous with where it goes. Derived results and chosen
+ * fields only (not whole `assemble` or `feedPlan` objects), so B2 may add
+ * what it needs to the parts without breaking these. Every number must match
+ * bit for bit.
+ *
+ * To record these alone: `UPDATE_GOLDEN=1 npx vitest run src/sim/world/goldenDocking.test.ts`.
+ * `npm run golden:update` does not include this file. The version 8 save
+ * fixtures are written once and never again.
+ */
+
+const sim = testSim();
+
+const designs: Record<string, () => Blueprint> = {
+  starter: starterRocket,
+  sounder: () => sounder,
+  'space-hopper': () => spaceHopper,
+  orbiter: () => orbiter,
+  boosters: () => boosterRocket(),
+  'boosters-upper-stage': () => boosterRocket({ upperStage: true, crossfeed: true }),
+  asparagus: () => comparisonBoosted(true),
+  lopsided: () => boosterRocket({ sides: ['left'] }),
+  legged: () => legLander(),
+  rcs: () => rcsCraft(),
+  tug: () => tug({ sidePort: true }),
+  tanker: () => tanker(),
+};
+
+/** The assembly figures B2 must leave unchanged for every design with nothing reversed or docked. */
+function assemblyFigures(blueprint: Blueprint) {
+  const assembly = assemble(blueprint, sim.catalog);
+  const full = fullPropellant(assembly);
+  const half = Object.fromEntries(Object.entries(full).map(([id, kg]) => [id, kg / 2]));
+  const empty = Object.fromEntries(Object.keys(full).map((id) => [id, 0]));
+  const fullProps = massProps(assembly, full);
+  const tuning = sim.catalog.tuning;
+  const control = { minRadS2: tuning.turnAcceleration.minRadS2, maxRadS2: tuning.turnAcceleration.maxRadS2, warnFraction: tuning.thrustOffsetWarnFraction };
+  const pools = (propellant: Record<string, number>, withThrusters: boolean) => {
+    const plan = feedPlan(assembly, propellant, withThrusters);
+    return {
+      pools: plan.pools.map((pool) => ({ tanks: pool.tanks.map((tank) => tank.instanceId), amountKg: pool.amountKg })),
+      engines: plan.engines.map((engine) => ({ id: engine.part.instanceId, pool: engine.pool, tier: engine.tier.map((tank) => tank.instanceId) })),
+      thrusters: plan.thrusters.map((thruster) => ({ id: thruster.part.instanceId, pool: thruster.pool })),
+    };
+  };
+  return {
+    parts: assembly.allParts.map((part) => ({
+      id: part.instanceId,
+      partId: part.def.id,
+      parentId: part.parentId,
+      column: part.column,
+      diameterM: part.diameterM,
+      heightM: part.heightM,
+      bottomM: part.bottomM,
+      centreM: part.centreM,
+      acrossM: part.acrossM,
+      dryMassKg: part.dryMassKg,
+      propellantCapacityKg: part.propellantCapacityKg,
+      stage: part.stage,
+    })),
+    columns: assembly.columns.map((column) => column.map((part) => part.instanceId)),
+    sideParts: assembly.sideParts.map((part) => part.instanceId),
+    heightM: assembly.heightM,
+    lowestM: assembly.lowestM,
+    massFull: fullProps,
+    massHalf: massProps(assembly, half),
+    massEmpty: massProps(assembly, empty),
+    drag: dragProfile(assembly),
+    contactStowed: contactShape(assembly, fullProps, false),
+    contactOut: contactShape(assembly, fullProps, true),
+    stats: vesselStats(staged(blueprint, sim.catalog), sim.catalog, { gravityMS2: 9.80665, control }),
+    reach: fireableEngines(assembly).map((engine) => ({ id: engine.part.instanceId, reach: engine.reach.map((tank) => tank.instanceId) })),
+    rcsReach: rcsThrusters(assembly).map((thruster) => ({ id: thruster.part.instanceId, reach: thruster.reach.map((tank) => tank.instanceId) })),
+    feedFull: pools(full, false),
+    feedHalf: pools(half, false),
+    feedFullWithRcs: pools(full, true),
+  };
+}
+
+describe('golden regression: assembly figures of every kind of design, before Milestone 7b', () => {
+  it.each(Object.keys(designs))('%s', (name) => {
+    const fresh = () => assemblyFigures(designs[name]!());
+    expect(normalise(fresh())).toEqual(golden(`golden/docking/assembly-${name}.json`, fresh));
+  });
+});
+
+describe('a version 8 save taken in the middle of a rendezvous, before Milestone 7b changed the format', () => {
+  it('loads and goes on exactly as recorded, RCS firing and the target kept', () => {
+    const save = golden(
+      '../save/fixtures/save-v8-rendezvous.json',
+      () => {
+        // The RCS craft targets the vessel ahead and fires forward for a few seconds; saved while firing.
+        const script: Script = (tick) =>
+          tick === 0
+            ? [{ type: 'setTarget', kind: 'vessel', id: 'vessel-1' }, { type: 'setSasMode', mode: 'target' }, { type: 'setTranslate', along: 1, across: 0 }]
+            : [];
+        const { final } = record(findScenario('rcs-pair').build(sim, starterRocket()), sim, script, 240, 240, 'warp');
+        return serializeSave({ world: final, revertToLaunch: null, revertToBuilder: null }, sim.catalog);
+      },
+      { writeOnce: true },
+    );
+    expect(save).toMatchObject({ formatVersion: 8 });
+    const loaded = deserializeSave(save, sim.catalog, 'save-v8-rendezvous.json').world;
+    expect(loaded.target).toMatchObject({ kind: 'vessel', id: 'vessel-1' });
+    expect(loaded.vessels.find((vessel) => vessel.id === loaded.activeVesselId)!.translate).toEqual({ along: 1, across: 0 });
+    // Fires on for two seconds, then lets go, and coasts.
+    const script: Script = (tick) => (tick === 120 ? [{ type: 'setTranslate', along: 0, across: 0 }] : []);
+    const fly = () => record(deserializeSave(save, sim.catalog, 'save-v8-rendezvous.json').world, sim, script, 900, 150, 'warp');
+    const after = golden('../save/fixtures/save-v8-rendezvous-after.json', () => normalise({ checkpoints: fly().checkpoints, events: fly().events }), {
+      writeOnce: true,
+    });
+    const flown = fly();
+    expect(normalise({ checkpoints: flown.checkpoints, events: flown.events })).toEqual(after);
+    expect(flown.final.vessels).toHaveLength(2);
+  });
+});
