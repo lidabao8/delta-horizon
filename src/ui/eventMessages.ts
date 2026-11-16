@@ -179,6 +179,10 @@ export function warpRefusedText(reason: WarpRefusedReason): string {
       return 'It is already time to burn: no warp to the node';
     case 'landed':
       return 'Not while standing on the ground';
+    case 'lostFirst':
+      return 'That vessel reaches the air or the ground before then';
+    case 'flying':
+      return "Another vessel's events can be warped to from the tracking station";
     case 'ground':
       return 'Faster physics warp is not possible this close to the ground';
     case 'parachute':
@@ -192,7 +196,7 @@ const TARGET_NAMES: Readonly<Record<WarpTargetKind, string>> = {
   apoapsis: 'apoapsis',
   periapsis: 'periapsis',
   soi: 'the new sphere of influence',
-  event: 'the chosen event',
+  event: 'the event',
 };
 
 /** Why warp stopped by itself. Every reason has its own words. */

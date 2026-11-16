@@ -5,11 +5,15 @@ import { assemble } from '../vessel/assemble';
 import { hasLegs, massProps } from '../vessel/massProps';
 import type { PartDef } from '../data/partSchema';
 import { nextStageToFire } from '../vessel/staging';
-import { fireableEngines } from '../vessel/feed';
 import { controlTorqueNm, thrusting } from './advanceVessel';
 import { pump, pumpBlocker } from '../vessel/pump';
+import { feedPlan, fireableEngines, rcsThrusters } from '../vessel/feed';
+import { getBody } from '../bodies/system';
+import { findNextEvent } from '../orbit/events';
+import { vesselKinematics } from './kinematics';
+import { groundClearanceM } from './rails';
 import type { SimContext } from './context';
-import type { SimEvent } from './events';
+import type { SimEvent, WarpRefusedReason } from './events';
 import { leaveFlight, removeVessel, switchVessel } from './fleet';
 import { separateStage } from './separation';
 import { isRailsWarp, setWarp } from './warp';
@@ -64,6 +68,11 @@ export type Command =
    */
   | { readonly type: 'setWarpTarget'; readonly kind: Exclude<WarpTargetKind, 'event'> | null; readonly timeS?: number }
   /**
+   * Warp to another vessel's event from the tracking station (Milestone 7):
+   * stops a little before `timeS`, the event's time. Refused with a vessel flown.
+   */
+  | { readonly type: 'setWarpTarget'; readonly kind: 'event'; readonly vesselId: string; readonly timeS: number }
+  /**
    * Aims the flown vessel at another vessel or a body (Milestone 7): the
    * target readouts, the closest approach and the target SAS modes use it.
    * `kind: null` clears it. Refused for the vessel itself, a vessel that does
@@ -88,11 +97,22 @@ const updated = (world: WorldState, vessel: VesselState, events: readonly SimEve
   events,
 });
 
+/** Whether a vessel has RCS blocks with propellant to draw on. */
+function canTranslate(vessel: VesselState | undefined, sim: SimContext): boolean {
+  if (!vessel || vessel.isDebris) return false;
+  const assembly = assemble(vessel.blueprint, sim.catalog);
+  if (rcsThrusters(assembly).length === 0) return false;
+  return feedPlan(assembly, vessel.propellant, true).thrusters.some((thruster) => thruster.pool !== null);
+}
+
 export function applyCommand(given: WorldState, command: Command, sim: SimContext): CommandResult {
   if (command.type === 'setWarp') return setWarp(given, command.index, sim);
-  if (command.type === 'setWarpTarget') return setWarpTarget(given, command.kind, command.timeS ?? null, sim);
+  if (command.type === 'setWarpTarget') {
+    return command.kind === 'event' ? setEventWarpTarget(given, command.vesselId, command.timeS, sim) : setWarpTarget(given, command.kind, command.timeS ?? null, sim);
+  }
   // Staging, opening the throttle or firing RCS ends a "warp to", as each ends rails warp.
-  const translating = command.type === 'setTranslate' && (command.along !== 0 || command.across !== 0);
+  // Only a vessel with RCS blocks that have propellant can translate: on any other, the arrow keys change nothing.
+  const translating = command.type === 'setTranslate' && (command.along !== 0 || command.across !== 0) && canTranslate(activeVessel(given), sim);
   const ends = command.type === 'stage' || (command.type === 'setThrottle' && command.value > 0) || translating;
   const world = ends && given.warpTarget ? { ...given, warpTarget: null } : given;
   if (command.type === 'research') return unchanged(research(world, command.techId, sim));
@@ -242,6 +262,34 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
 }
 
 /** Sets (or clears) the flown vessel's "warp to" target and starts warping towards it. */
+/**
+ * A "warp to" another vessel's event, with nothing flown (the tracking
+ * station). It stops `warpStopBeforeEventS` before the event, or
+ * `warpStopBeforeImpactS` before an impact; refused for a vessel that is
+ * missing, debris or landed, a time too soon to stop before, and a time after
+ * the vessel reaches the air or the ground (it would be lost first, and warp
+ * would never stop for it).
+ */
+function setEventWarpTarget(world: WorldState, vesselId: string, eventS: number, sim: SimContext): CommandResult {
+  const refuse = (reason: WarpRefusedReason): CommandResult => ({ world, events: [{ type: 'warpRefused', timeS: world.timeS, vesselId, reason }] });
+  if (world.activeVesselId !== null) return refuse('flying');
+  const vessel = findVessel(world, vesselId);
+  if (!vessel || vessel.isDebris) return unchanged(world);
+  if (vessel.motion.kind === 'landed') return refuse('landed');
+  const tuning = sim.catalog.tuning;
+  const body = getBody(sim.bodies, vessel.bodyId);
+  const { r, v } = vesselKinematics(vessel, world.timeS, sim);
+  // The vessel's own next event, found afresh (rails warp's cached answer is left alone).
+  const own = findNextEvent({ r, v }, body, world.timeS, sim.bodies, { clearanceM: groundClearanceM(vessel, sim), searchOrbits: tuning.encounterSearchOrbits }).event;
+  const lostAtS = own && (own.kind === 'atmosphereEntry' || own.kind === 'impact') ? world.timeS + own.inS : Infinity;
+  if (eventS > lostAtS + 1e-6) return refuse('lostFirst');
+  const lead = own?.kind === 'impact' && Math.abs(eventS - lostAtS) <= 1e-6 ? Math.max(tuning.warpStopBeforeImpactS, tuning.warpStopBeforeEventS) : tuning.warpStopBeforeEventS;
+  const stopS = eventS - lead;
+  if (!(stopS > world.timeS)) return refuse('notAhead');
+  const aimed: WorldState = { ...world, warpTarget: { vesselId, kind: 'event', timeS: stopS } };
+  return setWarp(aimed, tuning.physicsWarpLevels.length + tuning.railsWarpLevels.length - 1, sim);
+}
+
 function setWarpTarget(world: WorldState, kind: Exclude<WarpTargetKind, 'event'> | null, pointTimeS: number | null, sim: SimContext): CommandResult {
   if (kind === null) return unchanged(world.warpTarget ? { ...world, warpTarget: null } : world);
   const vessel = activeVessel(world);

@@ -42,6 +42,8 @@ export const TuningSchema = z
     warpStopBeforeBurnS: z.number().nonnegative(),
     /** Rails warp drops to normal speed this long before the active vessel would hit the ground. */
     warpStopBeforeImpactS: z.number().nonnegative(),
+    /** How long before another vessel's event a "warp to" it stops, in the tracking station (Milestone 7). */
+    warpStopBeforeEventS: z.number().nonnegative(),
     parachuteOpeningTimeS: positive,
     /** An armed parachute opens by itself once the vessel is descending below this height above the ground (and slow enough). */
     parachuteOpenBelowM: positive,

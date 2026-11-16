@@ -111,7 +111,7 @@ describe('messages for boosters (Milestone 3b)', () => {
 describe('warp messages and sounds, one per reason (Milestone 4 step B3)', () => {
   // Records keyed by every reason: a reason added to the sim without wording here fails to compile.
   const REFUSED: Record<WarpRefusedReason, true> = {
-    thrusting: true, atmosphere: true, noNode: true, nodeBeyondSphere: true, noApoapsis: true, noPeriapsis: true, noSoiChange: true, notAhead: true, burnNow: true, landed: true, ground: true, parachute: true,
+    thrusting: true, atmosphere: true, noNode: true, nodeBeyondSphere: true, noApoapsis: true, noPeriapsis: true, noSoiChange: true, notAhead: true, burnNow: true, landed: true, ground: true, parachute: true, lostFirst: true, flying: true,
   };
   const STOPPED: Record<WarpStoppedReason, true> = { atmosphere: true, impact: true, maneuver: true, target: true, soiChanged: true, engines: true, ground: true, parachute: true };
 

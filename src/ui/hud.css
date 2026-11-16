@@ -726,3 +726,43 @@
   color: var(--text-dim);
   font-size: 0.8rem;
 }
+
+/* Upcoming events (Milestone 7): on the map beside the node panel, and in the tracking station. */
+.upcoming-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.upcoming-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+
+.upcoming-when {
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.upcoming-what {
+  font-size: 0.85rem;
+}
+
+.upcoming-warp {
+  flex: none;
+}
+
+.upcoming-empty {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
+
+.tracking-upcoming {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+}

@@ -15,6 +15,8 @@ import { spawnInFlight } from './spawn';
 import { activeVessel, emptyWorld, type WorldState } from './state';
 import { stepWorld } from './step';
 import { tickWorld } from './warp';
+import { findScenario } from './scenarios';
+import { starterRocket } from '../testing/catalog';
 
 /** Milestone 7 step A6: RCS blocks. */
 
@@ -194,6 +196,15 @@ describe('RCS counts as thrusting', () => {
     const { world } = ticks(railing, 1, () => [{ type: 'setTranslate', along: 0, across: 1 }]);
     expect(world.warpIndex).toBe(0);
     expect(activeVessel(world)!.translate).toEqual({ along: 0, across: 1 });
+  });
+
+  it('an arrow key on a vessel without RCS blocks changes no warp', () => {
+    const orbit = findScenario('low-orbit').build(sim, starterRocket());
+    const railing = ticks(orbit, 1, () => [{ type: 'setWarp', index: warpIndexOf(tuning, 'rails', 100) }]).world;
+    const aimed = { ...railing, warpTarget: { vesselId: railing.activeVesselId!, kind: 'point' as const, timeS: railing.timeS + 1e5 } };
+    const { world } = ticks(aimed, 1, () => [{ type: 'setTranslate', along: 1, across: 0 }]);
+    expect(world.warpIndex).toBe(warpIndexOf(tuning, 'rails', 100));
+    expect(world.warpTarget).toEqual(aimed.warpTarget);
   });
 
   it('refuses leaving the vessel while firing', () => {

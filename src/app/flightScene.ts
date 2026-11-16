@@ -87,6 +87,7 @@ export class FlightScene {
   private patchesKey = '';
   /** The closest approach to the target on the path the map shows, worked out with the prediction (Milestone 7 step A4). */
   private approach: { key: string; chain: VesselChain | null; value: TargetApproach | null } = { key: '', chain: null, value: null };
+  private flown: { key: string; chain: VesselChain | null; value: TargetApproach | null } = { key: '', chain: null, value: null };
   private patchesAtMs = 0;
   private patchesFor: object | null = null;
   /** Flight time when the vessel was last seen, kept for the summary after it is destroyed. */
@@ -525,6 +526,22 @@ export class FlightScene {
       this.approach = { key, chain, value: path ? targetApproach(this.world, this.sim, path) : null };
     }
     return this.approach.value;
+  }
+
+  /**
+   * The closest approach to the target on the path as flown (no node's burn),
+   * for the list of upcoming events: a node's path may never be flown. Null
+   * without a target vessel or before the map has been drawn.
+   */
+  get flownApproach(): TargetApproach | null {
+    const chain = this.chain;
+    const target = liveTarget(this.world);
+    if (!chain || target?.kind !== 'vessel') return null;
+    if (this.flown.chain !== chain || this.flown.key !== target.id) {
+      const path = chain.prediction.legs[0]?.[0] ?? null;
+      this.flown = { key: target.id, chain, value: path ? targetApproach(this.world, this.sim, path) : null };
+    }
+    return this.flown.value;
   }
 
   /** The chain as the map predicts it: the player's edit if one is waiting for the sim, else the sim's own nodes. */

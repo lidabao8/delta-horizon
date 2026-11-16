@@ -166,7 +166,11 @@ export type WarpRefusedReason =
   | 'noSoiChange'
   | 'notAhead'
   | 'burnNow'
-  | 'landed';
+  | 'landed'
+  /** A "warp to" another vessel's event that lies after it reaches the air or the ground (Milestone 7). */
+  | 'lostFirst'
+  /** A "warp to" another vessel's event while a vessel is flown: only the tracking station offers it. */
+  | 'flying';
 
 /**
  * Why warp stopped by itself, or (`engines`, `ground`, `parachute`) why

@@ -39,6 +39,8 @@ import { NodePanel, approachText } from '../ui/nodePanel';
 import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
 import { TransferPanel } from '../ui/transferPanel';
 import { PumpPanel } from '../ui/pumpPanel';
+import { UpcomingPanel, type UpcomingRow } from '../ui/upcomingPanel';
+import { UpcomingList } from './upcomingList';
 import { assemble } from '../sim/vessel/assemble';
 import { thrusting } from '../sim/world/advanceVessel';
 import { nodePanelFigures, nodeStepMS, nudgeNode, periodAtNode, shiftNode, type EditedNode } from './nodeEditing';
@@ -1020,8 +1022,38 @@ export async function startGame(root: HTMLElement): Promise<void> {
     pumpPanel.update({ assembly: assemble(vessel.blueprint, sim.catalog), propellant: vessel.propellant, firing: thrusting(vessel, sim) });
   };
 
+  // Upcoming events (Milestone 7): on the map in flight, and in the tracking station.
+  const upcomingList = new UpcomingList(sim);
+  const warpToRow = (row: UpcomingRow): void => {
+    if (activeVessel(scene.state)) {
+      // The flown vessel's own events use Milestone 4's "warp to", unchanged.
+      if (row.kind === 'soiEntry' || row.kind === 'soiExit') scene.queue({ type: 'setWarpTarget', kind: 'soi' });
+      else if (row.kind === 'burn') scene.queue({ type: 'setWarpTarget', kind: 'node' });
+      else scene.queue({ type: 'setWarpTarget', kind: 'point', timeS: row.atS });
+    } else {
+      scene.queue({ type: 'setWarpTarget', kind: 'event', vesselId: row.vesselId, timeS: row.atS });
+    }
+  };
+  const upcomingRows = (): UpcomingRow[] => {
+    const world = scene.state;
+    const flown = activeVessel(world);
+    const names = new Map(world.vessels.map((vessel) => [vessel.id, vessel.name]));
+    const rows: UpcomingRow[] = upcomingList
+      .events(world, performance.now())
+      .map((event) => ({ ...event, vesselName: names.get(event.vesselId) ?? event.vesselId, canWarp: flown ? event.vesselId === flown.id : true }));
+    const closest = flown ? scene.flownApproach : null;
+    if (flown && closest?.kind === 'approach' && closest.atS > world.timeS) {
+      rows.push({ kind: 'closest', vesselId: flown.id, vesselName: flown.name, atS: closest.atS, distanceM: closest.distanceM, canWarp: true });
+      rows.sort((a, b) => a.atS - b.atS);
+    }
+    return rows;
+  };
+  const mapUpcoming = new UpcomingPanel(warpToRow);
+  const trackingUpcoming = new UpcomingPanel(warpToRow, 'tracking-upcoming', 8);
+  trackingPanel.element.insertBefore(trackingUpcoming.element, trackingPanel.element.lastElementChild);
+
   const mapSide = el('div', 'map-side');
-  mapSide.append(transferPanel.element, nodePanel.element);
+  mapSide.append(transferPanel.element, nodePanel.element, mapUpcoming.element);
   ui.append(mapSide, orbitMenu.element);
   /** Keeps the left column clear of the HUD at the bottom: down to its top where they overlap side to side, else to the window's foot. */
   const fitMapSide = (): void => {
@@ -1052,6 +1084,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     // The Lumen helper shows on the map while a vessel is flown; it says why when it cannot help.
     const helping = mapOpen && mode === 'flight' && !overlay.open;
     transferPanel.update(helping ? scene.lumenTransfer() : null, scene.state.timeS, allowed(scene.state.career, sim.catalog).maneuverNodes ? null : 'Orbital navigation');
+    mapUpcoming.update(helping ? upcomingRows() : null, scene.state.timeS, bodyName);
     fitMapSide();
   };
 
@@ -1245,6 +1278,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
               canRecover: canRecover(vessel, sim),
             }));
           trackingPanel.update(clockText(), tracked, scene.state.vessels.filter((vessel) => vessel.isDebris).length);
+          trackingUpcoming.update(upcomingRows(), scene.state.timeS, bodyName);
         }
       }
       audio.update({ flight: flying, paused: pauseMenuOpen });

@@ -29,7 +29,7 @@
 - [x] A5. SAS target, anti-target, radial in and radial out
 - [x] A6. RCS blocks: turning and translation (**physics core**)
 - [x] A7. Pumping propellant between tanks by hand
-- [ ] A8. Upcoming events for every flight, with warp to each (**orbit code: warp targets**)
+- [x] A8. Upcoming events for every flight, with warp to each (**orbit code: warp targets**)
 - [ ] A9. Docking port parts, stack and side, placed with the builder as it is (no docking yet)
 - [ ] A10. Hints, controls, documents and review of 7a
 
@@ -263,6 +263,8 @@ The rules above: the list, and "warp to" each, including another vessel's event 
 **Tests:** the list equals each vessel's `findNextEvent` answer and node stop; sorted; warp to another vessel's event in the tracking station stops just before it; with a vessel flown, every Milestone 4 warp-to test passes unchanged; the Milestone 4 warp records unchanged.
 **Physics core:** no. **Orbit code: yes** (warp targets for unflown vessels), advisor first. **Save format:** no change (A1 allows it).
 **Done when:** in the browser, from the tracking station, warp to a second vessel's arrival at Lumen stops before it.
+
+**Built (2026-11-15), with the advisor's corrections:** `vesselUpcoming` / `upcomingEvents` (`src/sim/world/upcoming.ts`, read only): each non-debris, non-landed vessel's next change of sphere (naming the body entered), entry into air or impact from the shared finder, searched afresh so rails warp's cached answers are never seeded by the list (advisor: that would shift warp's times in the last bits; a test runs a rails warp with and without reading the list every tick and gets equal worlds), and the start of its burn from `nodeInfo`. The app keeps them between frames (`src/app/upcomingList.ts`: on rails until the orbit changes, in physics a few times a second). In flight the map has an "Upcoming events" panel listing every flight's events and the flown vessel's closest approach to its target on the path as flown; only the flown vessel's rows offer "Warp to", mapped onto Milestone 4's kinds unchanged (change of sphere → `soi`, burn → `node`, anything else → `point`). In the tracking station the same list offers "Warp to" for every vessel: `setWarpTarget` kind `event` with the vessel and the event's time stops `warpStopBeforeEventS` (10 s, new in `data/tuning.json`) before it, or `warpStopBeforeImpactS` before an impact. The sim bounds it (advisor): refused with a vessel flown (`flying`), too soon to stop before (`notAhead`), or after that vessel would reach the air or the ground (`lostFirst`, since warp would never stop for a vessel lost first). An `event` target lives while nothing is flown and its vessel exists; every other kind keeps Milestone 4's rule. `railsTick` needed no change. The arrow keys on a vessel without fed RCS blocks no longer end rails warp (the advisor's catch from A6). Checked in the browser: the transfer scenario's arrival at Lumen listed on the map and in the tracking station; "Warp to" there stopped 10 s before it with "Timewarp stopped: at the event". **Found:** with nothing flown, a vessel on rails changes sphere only during rails warp; at a physics warp level (1× to 16×) in the tracking station it carries on along its old orbit past the boundary until rails warp next runs, which then applies the change at once. This was so before Milestone 7 and is not changed (orbit code beyond this step); recorded in `docs/handoff.md`.
 
 ### A9. Docking port parts, stack and side
 

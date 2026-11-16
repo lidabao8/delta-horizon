@@ -79,6 +79,10 @@ export function warpRefusalText(reason: WarpRefusalReason): string {
       return 'Time to burn already';
     case 'landed':
       return 'Not while landed';
+    case 'lostFirst':
+      return 'It is lost before then';
+    case 'flying':
+      return 'Only from the tracking station';
     case 'ground':
       return 'Not this close to the ground';
     case 'parachute':

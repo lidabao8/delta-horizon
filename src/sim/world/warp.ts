@@ -8,7 +8,7 @@ import type { SimEvent } from './events';
 import { nodeInfo } from './maneuverInfo';
 import { groundClearanceM, railsBlocker, railsStateAt, toPhysics, toRails } from './rails';
 import { changeBody, soiChangedEvent } from './soi';
-import { NO_TRANSLATE, activeVessel, type VesselState, type WorldState } from './state';
+import { NO_TRANSLATE, activeVessel, findVessel, type VesselState, type WorldState } from './state';
 import { burnNode } from './nodes';
 import { stepPhysics, type StepResult } from './step';
 import { updateCareer } from '../career/update';
@@ -251,6 +251,8 @@ function withLiveTarget(world: WorldState): WorldState {
   const target = world.warpTarget;
   if (!target) return world;
   const flown = activeVessel(world);
+  // Another vessel's event (Milestone 7) is warped to with nothing flown, and lives while its vessel does.
+  if (target.kind === 'event') return flown === undefined && findVessel(world, target.vesselId) ? world : { ...world, warpTarget: null };
   const live = flown !== undefined && flown.id === target.vesselId && (target.kind !== 'node' || burnNode(flown) !== null);
   return live ? world : { ...world, warpTarget: null };
 }
