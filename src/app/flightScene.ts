@@ -291,6 +291,7 @@ export class FlightScene {
       vessels.push({
         id: vessel.id,
         blueprint: vessel.blueprint,
+        assembly,
         r,
         angleRad: before.angleRad + alpha * angleDelta(before.angleRad, now.angleRad),
         comM: props.comM,

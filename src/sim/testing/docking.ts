@@ -1,7 +1,9 @@
 import { parseBlueprint, type Blueprint } from '../data/blueprintSchema';
 import type { SimContext } from '../world/context';
 import { spawnInFlight } from '../world/spawn';
-import { DOCK_SEPARATOR, emptyWorld, type DockedPartner, type PartnerState, type VesselState, type WorldState } from '../world/state';
+import { emptyWorld, type WorldState } from '../world/state';
+import { joinRecords } from '../world/dock';
+export { asPartner } from '../world/dock';
 
 /** Test support for docking (Milestone 7b): small craft with ports. */
 
@@ -48,12 +50,6 @@ export function tanker({ name = 'Tanker' } = {}): Blueprint {
   );
 }
 
-/** What a vessel keeps of its own as a docked partner. */
-export function asPartner(vessel: VesselState): PartnerState {
-  const { propellant: _p, bodyId: _b, motion: _m, angleRad: _a, angularRateRadS: _r, throttle: _t, steer: _s, translate: _tr, legs: _l, parachute: _c, ...rest } = vessel;
-  return rest;
-}
-
 /** A low circular orbit around Cradle, as a state at the top of it. */
 export const LOW_ORBIT = { r: { x: 0, y: 7.4e6 }, v: { x: -2300, y: 0 } } as const;
 
@@ -71,10 +67,5 @@ export function dockedByHand(
 ): WorldState {
   const first = spawnInFlight(emptyWorld(), partner, 'cradle', LOW_ORBIT, Math.PI, sim, lit).world;
   const both = spawnInFlight(first, host, 'cradle', LOW_ORBIT, Math.PI, sim, lit).world;
-  const partnerVessel = both.vessels[0]!;
-  const hostVessel = both.vessels[1]!;
-  const dock: DockedPartner = { dockId: 'd1', hostPortId, portId, partner: asPartner(partnerVessel) };
-  const prefixed = Object.fromEntries(Object.entries(partnerVessel.propellant).map(([id, kg]) => [`d1${DOCK_SEPARATOR}${id}`, kg]));
-  const merged: VesselState = { ...hostVessel, propellant: { ...hostVessel.propellant, ...prefixed }, docked: [dock] };
-  return { ...both, vessels: [merged] };
+  return { ...both, vessels: [joinRecords(both.vessels[1]!, both.vessels[0]!, hostPortId, portId)] };
 }

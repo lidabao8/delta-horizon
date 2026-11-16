@@ -6,6 +6,7 @@ import { splitAtDecoupler, stageList } from '../vessel/staging';
 import type { SimContext } from './context';
 import { spawnInFlight, spawnOnPad } from './spawn';
 import { emptyWorld, type WorldState } from './state';
+import { joinRecords } from './dock';
 import { newCareer } from '../career/state';
 import { blueprintFromStack } from '../vessel/blueprint';
 
@@ -239,6 +240,35 @@ export const SCENARIOS: readonly Scenario[] = [
       const upper = withoutFirstStage(rocket, sim);
       const first = spawnInFlight(emptyWorld(), { ...upper, name: `${upper.name} (target)` }, body.id, ahead.state, ahead.heading, sim, true).world;
       return spawnInFlight(first, craft, body.id, behind.state, behind.heading, sim, true).world;
+    },
+  },
+  {
+    id: 'docked-pair',
+    name: 'Docked nose to nose',
+    description: 'Two RCS craft with docking ports, docked nose to nose 80 km up and flown as one: the second is turned end for end.',
+    build: (sim) => {
+      const body = rootBody(sim);
+      const radiusM = body.radiusM + 80_000;
+      const speedMS = Math.sqrt(body.mu / radiusM);
+      const direction = Math.sign(body.rotationRateRadS) || 1;
+      const angle = Math.PI / 2;
+      const heading = angle + (direction * Math.PI) / 2;
+      const state = { r: { x: radiusM * Math.cos(angle), y: radiusM * Math.sin(angle) }, v: { x: speedMS * Math.cos(heading), y: speedMS * Math.sin(heading) } };
+      const craft = (name: string): Blueprint => ({
+        formatVersion: 2,
+        name,
+        parts: [
+          { id: 'capsule', partId: 'capsule', attachedTo: null },
+          { id: 'port', partId: 'docking-port', attachedTo: { instanceId: 'capsule', node: 'top' } },
+          { id: 'tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 2 }, attachedTo: { instanceId: 'capsule', node: 'bottom' } },
+          { id: 'engine', partId: 'engine-l', attachedTo: { instanceId: 'tank', node: 'bottom' } },
+          { id: 'rcs-l', partId: 'rcs-block', mirror: 'rcs-r', attachedTo: { instanceId: 'tank', node: 'left', alongM: 1 } },
+          { id: 'rcs-r', partId: 'rcs-block', mirror: 'rcs-l', attachedTo: { instanceId: 'tank', node: 'right', alongM: 1 } },
+        ],
+      });
+      const first = spawnInFlight(emptyWorld(), craft('Visitor'), body.id, state, heading, sim, false).world;
+      const both = spawnInFlight(first, craft('Host'), body.id, state, heading, sim, false).world;
+      return { ...both, vessels: [joinRecords(both.vessels[1]!, both.vessels[0]!, 'port', 'port')] };
     },
   },
   {

@@ -14,14 +14,33 @@ import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
  */
 export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0): void {
   g.clear();
+  // A part turned end for end (a docked partner's, Milestone 7b) is drawn upside down about its own centre:
+  // its sides are already right where it sits, only its top and bottom swap.
+  const pen = (part: StackPart): Graphics => (part.reversed ? (upsideDown(g, part.centreM) as unknown as Graphics) : g);
   // Side parts behind, then each column bottom first, so each part overlaps the one below it cleanly.
   for (const part of assembly.sideParts) {
-    if (part.def.leg) drawLeg(g, legPose(assembly, part, legsOut));
-    else drawPart(g, part, assembly);
+    if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true));
+    else drawPart(pen(part), part, assembly);
   }
   for (const column of [...assembly.columns].reverse()) {
-    for (let index = column.length - 1; index >= 0; index -= 1) drawPart(g, column[index]!, assembly);
+    for (let index = column.length - 1; index >= 0; index -= 1) drawPart(pen(column[index]!), column[index]!, assembly);
   }
+}
+
+/** The drawing calls `drawPart` and `drawLeg` make, with every y mirrored about `centreY`. */
+function upsideDown(g: Graphics, centreY: number) {
+  const y = (value: number) => 2 * centreY - value;
+  const pen = {
+    rect: (x: number, top: number, w: number, h: number) => (g.rect(x, y(top) - h, w, h), pen),
+    roundRect: (x: number, top: number, w: number, h: number, radius: number) => (g.roundRect(x, y(top) - h, w, h, radius), pen),
+    circle: (x: number, cy: number, r: number) => (g.circle(x, y(cy), r), pen),
+    poly: (points: number[]) => (g.poly(points.map((value, index) => (index % 2 === 0 ? value : y(value)))), pen),
+    moveTo: (x: number, cy: number) => (g.moveTo(x, y(cy)), pen),
+    lineTo: (x: number, cy: number) => (g.lineTo(x, y(cy)), pen),
+    fill: (style: Parameters<Graphics['fill']>[0]) => (g.fill(style), pen),
+    stroke: (style: Parameters<Graphics['stroke']>[0]) => (g.stroke(style), pen),
+  };
+  return pen;
 }
 
 /** A landing leg: the hinge housing at the top of its mount, the strut, and the foot pad. */
@@ -74,7 +93,9 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly): void {
     else rect(-half * 0.4, y, d * 0.4, h).fill(PALETTE.decouplerStripe);
   } else if (part.def.dockingPort) {
     // A docking port: a dark collar with a bright plate on its open face, so the player sees which way it points.
-    const facing = portFacing(assembly, part);
+    // Drawn in the part's own frame: a turned stack port's open face is its own top or bottom.
+    const merged = portFacing(assembly, part);
+    const facing = part.reversed && (merged === 'up' || merged === 'down') ? (merged === 'up' ? 'down' : 'up') : merged;
     if (part.def.dockingPort.kind === 'stack') {
       poly([-half, y, half, y, half * 0.8, y + h, -half * 0.8, y + h]).fill(PALETTE.decoupler);
       const plate = Math.min(0.08, h * 0.3);
@@ -123,6 +144,8 @@ export interface BurningEngine {
 /** Where a plume starts, in drawing metres, and how big it is. */
 export interface PlumeSource {
   readonly id: string;
+  /** The flame points toward the nose: the engine of a docked partner turned end for end (Milestone 7b). */
+  readonly up?: true;
   /** The centre of the nozzle exit: the middle of the engine's base. */
   readonly x: number;
   readonly y: number;
@@ -140,7 +163,9 @@ export function plumeSources(assembly: Assembly, burning: readonly BurningEngine
   for (const { id, output } of burning) {
     const engine = assembly.allParts.find((part) => part.instanceId === id);
     if (!engine?.def.engine || output <= 0) continue;
-    sources.push({ id, x: drawnX(engine), y: engine.bottomM, nozzleWidthM: engine.diameterM * 0.8, output });
+    // A turned engine's nozzle is at its top in the merged vessel, and its flame points toward the nose.
+    if (engine.reversed) sources.push({ id, up: true, x: drawnX(engine), y: engine.bottomM + engine.heightM, nozzleWidthM: engine.diameterM * 0.8, output });
+    else sources.push({ id, x: drawnX(engine), y: engine.bottomM, nozzleWidthM: engine.diameterM * 0.8, output });
   }
   return sources;
 }

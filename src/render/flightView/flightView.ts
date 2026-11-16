@@ -4,7 +4,7 @@ import type { BodyAppearance } from '../../sim/data/bodySchema';
 import type { Blueprint } from '../../sim/data/blueprintSchema';
 import type { Catalog } from '../../sim/data/catalog';
 import type { Vec2 } from '../../sim/math/vec2';
-import { assemble, type Assembly } from '../../sim/vessel/assemble';
+import type { Assembly } from '../../sim/vessel/assemble';
 import { viewRadiusM, worldToScreen, type Camera } from '../camera';
 import { hexToNumber } from '../palette';
 import type { ArcView } from './arc';
@@ -20,6 +20,8 @@ import { drawVessel, plumeSources, type BurningEngine } from './vesselGraphic';
 export interface FrameVessel {
   readonly id: string;
   readonly blueprint: Blueprint;
+  /** Its parts as they are placed: the merged vessel's, when something is docked (Milestone 7b). */
+  readonly assembly: Assembly;
   /** Centre of mass, relative to the body's centre. */
   readonly r: Vec2;
   readonly angleRad: number;
@@ -198,13 +200,15 @@ export class FlightView {
         sprite.plumeLayer.addChild(plume);
       }
       plume.position.set(source.x, source.y);
+      // A turned engine's flame points toward the nose (the drawing's flames point toward its tail).
+      plume.rotation = source.up ? Math.PI : 0;
       drawPlume(plume, {
         output: source.output,
         vacuum: 1 - Math.min(1, vessel.pressureFraction),
         nozzleWidthM: source.nozzleWidthM,
         // Each engine's flame flickers out of step with the others.
         timeS: frame.timeS + index * 0.37,
-        clearanceM: nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y),
+        clearanceM: source.up ? Infinity : nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y),
         flicker: this.flicker,
       });
     });
@@ -232,11 +236,11 @@ export class FlightView {
         sprite = { container, hull, plumeLayer, plumes: new Map(), parachute, marker, blueprint: null, assembly: null, legsOut: -1, heightM: 0 };
         this.sprites.set(vessel.id, sprite);
       }
-      if (sprite.blueprint !== vessel.blueprint || sprite.legsOut !== vessel.legsOut) {
-        if (sprite.blueprint !== vessel.blueprint) sprite.assembly = assemble(vessel.blueprint, this.catalog);
-        const assembly = sprite.assembly!;
-        drawVessel(sprite.hull, assembly, vessel.legsOut);
-        sprite.heightM = assembly.heightM;
+      // Redrawn when the parts change (a stage drops, a partner docks or undocks) or the legs move.
+      if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut) {
+        sprite.assembly = vessel.assembly;
+        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut);
+        sprite.heightM = vessel.assembly.heightM;
         sprite.blueprint = vessel.blueprint;
         sprite.legsOut = vessel.legsOut;
       }

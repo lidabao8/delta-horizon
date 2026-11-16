@@ -44,7 +44,13 @@ export const LEG_PAD_M = 0.12;
  * ground is what the sim says touches it. In between, the strut turns about
  * the hinge and its length changes evenly.
  */
-export function legPose(assembly: Assembly, leg: StackPart, outFraction: number): LegPose {
+export function legPose(
+  assembly: Assembly,
+  leg: StackPart,
+  outFraction: number,
+  /** For a leg turned end for end, drawn upside down: its pose in its own frame (the foot below it). */
+  ownFrame = false,
+): LegPose {
   const deployed = deployedLegs(assembly).find((candidate) => candidate.id === leg.instanceId);
   const parent = leg.parentId === null ? undefined : assembly.allParts.find((part) => part.instanceId === leg.parentId);
   // Outward in the sim's across axis, and in the drawing (where across is negated).
@@ -56,7 +62,8 @@ export function legPose(assembly: Assembly, leg: StackPart, outFraction: number)
   // Folded: the foot pad sits at the bottom of the mount.
   const folded = { x: -leg.acrossM, y: leg.bottomM };
   // Out: the pad's outer edge at the sim's foot.
-  const out = deployed ? { x: -(deployed.footAcrossM - outwardAcross * half), y: deployed.footM } : folded;
+  const footM = deployed && ownFrame ? leg.centreM - leg.def.leg!.reachBelowM : deployed?.footM;
+  const out = deployed ? { x: -(deployed.footAcrossM - outwardAcross * half), y: footM! } : folded;
   const f = Math.min(1, Math.max(0, outFraction));
   const angle0 = Math.atan2(folded.y - hinge.y, folded.x - hinge.x);
   const angle1 = Math.atan2(out.y - hinge.y, out.x - hinge.x);

@@ -24,7 +24,6 @@ const ALLOWED: Readonly<Record<string, number>> = {
   'sim/career/costs.ts': 2, // a design's price
   'sim/career/tech.ts': 1, // a design's parts, for research
   'app/builderScene.ts': 11, // the builder's design
-  'render/flightView/flightView.ts': 1, // B2a's drawing step
 };
 
 function sources(dir: string): string[] {
