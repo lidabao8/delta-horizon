@@ -7,7 +7,7 @@ import { stackIssues, stagingIssues } from '../vessel/blueprint';
 import { activeEngine, autoStage } from '../vessel/staging';
 import { assemble } from '../vessel/assemble';
 import type { Tuning } from '../data/tuningSchema';
-import type { WorldState } from '../world/state';
+import { DOCK_SEPARATOR, type VesselState, type WorldState } from '../world/state';
 import { WorldSchema } from './worldSchema';
 
 /**
@@ -16,7 +16,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 8;
+export const SAVE_FORMAT_VERSION = 9;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -220,6 +220,14 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
           : world['vessels'],
       };
     }),
+  // Version 9 (Milestone 7b) adds docked partners and the control part: nothing is docked, each vessel is controlled from its own capsule.
+  8: (file) =>
+    eachWorld(file, (world) => ({
+      ...world,
+      vessels: Array.isArray(world['vessels'])
+        ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? { ...vessel, docked: [], controlPartId: null } : vessel))
+        : world['vessels'],
+    })),
 };
 
 export const serializeSave = (contents: SaveContents, catalog: Catalog): SaveFile => ({
@@ -230,6 +238,69 @@ export const serializeSave = (contents: SaveContents, catalog: Catalog): SaveFil
   revertToBuilder: contents.revertToBuilder && toSaved(contents.revertToBuilder, catalog.tuning),
 });
 
+/**
+ * The part ids of a vessel's merged vessel: its own, then each partner's,
+ * prefixed with its dock (Milestone 7b). Tanks only when `tanksOnly`.
+ */
+function mergedIds(vessel: Pick<VesselState, 'blueprint' | 'docked'>, catalog: Catalog, tanksOnly = false): string[] {
+  const own = vessel.blueprint.parts.filter((part) => !tanksOnly || catalog.parts[part.partId]?.tank).map((part) => part.id);
+  return [...own, ...vessel.docked.flatMap((dock) => mergedIds(dock.partner, catalog, tanksOnly).map((id) => `${dock.dockId}${DOCK_SEPARATOR}${id}`))];
+}
+
+/**
+ * Checks a vessel's docked partners (format 9): part ids without the
+ * separator, unique dock ids, each dock's two parts existing and being
+ * docking ports, no port used twice, and the propellant's prefixed keys
+ * naming the partners' tanks. (That the two ports face each other is
+ * checked when the merged vessel is assembled.)
+ */
+function dockIssues(vessel: Pick<VesselState, 'blueprint' | 'docked' | 'propellant'> & { readonly docked: VesselState['docked'] }, where: string, catalog: Catalog): string[] {
+  const issues: string[] = [];
+  if (vessel.docked.length === 0 && !Object.keys(vessel.propellant ?? {}).some((id) => id.includes(DOCK_SEPARATOR))) return issues;
+  const isPort = (partId: string | undefined) => partId !== undefined && catalog.parts[partId]?.dockingPort !== undefined;
+  /** The catalog part of a part in the merged vessel, by its merged id. */
+  const partIdOf = (holder: Pick<VesselState, 'blueprint' | 'docked'>, id: string): string | undefined => {
+    const at = id.indexOf(DOCK_SEPARATOR);
+    if (at < 0) return holder.blueprint.parts.find((part) => part.id === id)?.partId;
+    const dock = holder.docked.find((candidate) => candidate.dockId === id.slice(0, at));
+    return dock ? partIdOf(dock.partner, id.slice(at + 1)) : undefined;
+  };
+  const check = (holder: Pick<VesselState, 'blueprint' | 'docked'>, label: string): void => {
+    for (const part of holder.blueprint.parts) {
+      if (part.id.includes(DOCK_SEPARATOR)) issues.push(`${label}.blueprint: part id "${part.id}" may not contain "${DOCK_SEPARATOR}"`);
+    }
+    const seen = new Set<string>();
+    const usedHostPorts = new Set<string>();
+    holder.docked.forEach((dock, index) => {
+      const at = `${label}.docked[${index}]`;
+      if (seen.has(dock.dockId)) issues.push(`${at}.dockId: "${dock.dockId}" is used twice`);
+      seen.add(dock.dockId);
+      if (!isPort(partIdOf(holder, dock.hostPortId))) issues.push(`${at}.hostPortId: "${dock.hostPortId}" is not a docking port of the vessel`);
+      if (usedHostPorts.has(dock.hostPortId)) issues.push(`${at}.hostPortId: "${dock.hostPortId}" holds two partners`);
+      usedHostPorts.add(dock.hostPortId);
+      if (!isPort(partIdOf(dock.partner, dock.portId))) issues.push(`${at}.portId: "${dock.portId}" is not a docking port of the partner`);
+      // The partner's port is taken by this dock, so none of the partner's own partners may be docked to it.
+      if (dock.partner.docked.some((inner) => inner.hostPortId === dock.portId)) issues.push(`${at}.portId: port "${dock.portId}" is used twice`);
+      for (const issue of [...stackIssues(dock.partner.blueprint, catalog), ...stagingIssues(dock.partner.blueprint, catalog)]) {
+        issues.push(`${at}.partner.blueprint.${issue}`);
+      }
+      check(dock.partner, `${at}.partner`);
+    });
+    // A port that holds a partner cannot also be the port of a partner docked to it.
+    for (const dock of holder.docked) {
+      if (holder.docked.some((other) => `${other.dockId}${DOCK_SEPARATOR}${other.portId}` === dock.hostPortId)) {
+        issues.push(`${label}: port "${dock.hostPortId}" is used twice`);
+      }
+    }
+  };
+  check(vessel, where);
+  const tanks = new Set(mergedIds(vessel, catalog, true));
+  for (const id of Object.keys(vessel.propellant)) {
+    if (id.includes(DOCK_SEPARATOR) && !tanks.has(id)) issues.push(`${where}.propellant: "${id}" is not a tank of a docked partner`);
+  }
+  return issues;
+}
+
 /** Checks a world against the catalog: every body and part it names must exist. */
 function worldIssues(world: SavedWorld, label: string, catalog: Catalog): string[] {
   const issues: string[] = [];
@@ -239,6 +310,7 @@ function worldIssues(world: SavedWorld, label: string, catalog: Catalog): string
     for (const issue of [...stackIssues(vessel.blueprint, catalog), ...stagingIssues(vessel.blueprint, catalog)]) {
       issues.push(`${where}.blueprint.${issue}`);
     }
+    issues.push(...dockIssues(vessel, where, catalog));
     vessel.nodes.forEach((node, at) => {
       if (!catalog.bodies[node.bodyId]) issues.push(`${where}.nodes[${at}].bodyId: unknown body "${node.bodyId}"`);
       if (at > 0 && node.timeS <= vessel.nodes[at - 1]!.timeS) issues.push(`${where}.nodes[${at}].timeS: must be later than the node before it`);

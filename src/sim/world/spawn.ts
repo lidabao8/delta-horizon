@@ -62,6 +62,8 @@ function addVessel(
     nodes: [],
     records: [],
     fundedShare: 1,
+    docked: [],
+    controlPartId: null,
   };
   return {
     world: {

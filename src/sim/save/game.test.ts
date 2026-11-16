@@ -134,7 +134,7 @@ describe('old save versions', () => {
   const asBefore6 = (world: any): any =>
     world && {
       ...Object.fromEntries(Object.entries(world).filter(([key]) => key !== 'warpTarget' && key !== 'target')),
-      vessels: world.vessels.map(({ nextStage: _n, legs: _l, translate: _t, nodes, ...vessel }: any) => ({
+      vessels: world.vessels.map(({ nextStage: _n, legs: _l, translate: _t, nodes, docked: _d, controlPartId: _c, ...vessel }: any) => ({
         ...vessel,
         node: nodes[0] ? { timeS: nodes[0].timeS, progradeMS: nodes[0].progradeMS, radialMS: nodes[0].radialMS, remaining: nodes[0].remaining } : null,
         blueprint: { ...vessel.blueprint, formatVersion: 1, parts: vessel.blueprint.parts.map(({ stage: _s, ...part }: any) => part) },

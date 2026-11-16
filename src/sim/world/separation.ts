@@ -163,6 +163,8 @@ export function separateStage(world: WorldState, vessel: VesselState, decouplerI
       nodes: [],
       records: [],
       fundedShare: vessel.fundedShare,
+      docked: [],
+      controlPartId: null,
     };
   });
 

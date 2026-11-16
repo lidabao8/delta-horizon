@@ -78,7 +78,42 @@ export interface VesselState {
    * the floor cannot be turned into funds by launching and recovering.
    */
   readonly fundedShare: number;
+  /** Vessels docked to this one, which fly with it as one vessel (Milestone 7b). Empty for most vessels. */
+  readonly docked: readonly DockedPartner[];
+  /** The capsule the vessel is controlled from (its id in the merged vessel), or null for its own capsule (Milestone 7b). */
+  readonly controlPartId: string | null;
 }
+
+/** Joins the id of a docked partner's part to its dock: `d1/tank`. Part ids never contain the separator. */
+export const DOCK_SEPARATOR = '/';
+
+/**
+ * A vessel docked to another (Milestone 7b). The two fly as one vessel and
+ * every part of both works. The partner keeps its own parts, stage numbers,
+ * name and other state here, given back when it undocks; its propellant is
+ * in the host's `propellant` under its parts' prefixed ids (`d1/tank`), and
+ * it has no motion of its own.
+ */
+export interface DockedPartner {
+  /** `d1`, `d2`, …: unique within the host, and the prefix of the partner's part ids. */
+  readonly dockId: string;
+  /** The host's port, by its id in the host's merged vessel (it may itself belong to an earlier partner: `d1/port`). */
+  readonly hostPortId: string;
+  /** The partner's port, by its id in the partner's own merged vessel. */
+  readonly portId: string;
+  readonly partner: PartnerState;
+}
+
+/**
+ * What a docked partner keeps of its own while docked: everything but where
+ * it is and how it moves (the host's), its propellant (in the host's list),
+ * the controls held (the host's), and its parachute and legs (one state for
+ * the merged vessel, which both keep at undocking).
+ */
+export type PartnerState = Omit<
+  VesselState,
+  'propellant' | 'bodyId' | 'motion' | 'angleRad' | 'angularRateRadS' | 'throttle' | 'steer' | 'translate' | 'legs' | 'parachute'
+>;
 
 /** RCS translation input: each axis is −1, 0 or 1. */
 export interface Translate {

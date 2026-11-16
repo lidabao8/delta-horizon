@@ -36,7 +36,7 @@
 ### Milestone 7b: collision and docking
 
 - [x] B0. Records first: the assembly figures of every design kind, and a version 8 save
-- [ ] B1. Save format 9: docked partners and the control part (**save format**) — changed during 7b, see "Changed during 7b"
+- [x] B1. Save format 9: docked partners and the control part (**save format**) — changed during 7b, see "Changed during 7b"
 - [ ] B2a. The merged vessel's shape, every part working in it (**physics core**)
 - [ ] B2b. Merged staging and the splitter (**physics core**)
 - [ ] B3. Collision between vessels, and breaking (**physics core**)
@@ -465,6 +465,8 @@ These win over everything above, including "What the answers change" and the rul
 **The splitter (B2b, new step).** One function over the merged vessel's parts and joints (attachments and docks) removes the joints that part (fired decouplers, or the dock being undone) and turns each piece into a vessel, placed and moving as that part of the vessel was, with momentum conserved. Rules: the piece holding the flown vessel's own root stays the flown vessel; a piece holding a partner's root gets that partner's stored identity back (name, id, stages, SAS, nodes, records); a dropped piece of the host that holds a port carries the partner docked to it. Undocking (B5) is the same function with one dock removed, plus the push apart.
 
 **What "gives back exactly what it had" now means.** Undocking returns each vessel's own parts, ids, name, stage numbers, state and records exactly. Its propellant, its `nextStage` and its parachute and legs come back as they are at undocking: equal to before docking only when nothing fired, drained or was pumped while docked (tested in that case).
+
+**Built B1 (2026-11-15):** `VesselState.docked` (`DockedPartner`: `dockId`, `hostPortId`, `portId`, `partner`) and `controlPartId`; `PartnerState` is a vessel without propellant, body, motion, attitude, controls, parachute and legs; `DOCK_SEPARATOR` is `/`. The schema refers to itself (a partner may have partners). Migration 8 → 9: nothing docked, control part null. Checked on load (`dockIssues` in `src/sim/save/game.ts`): part ids without `/`, unique `d1`-style dock ids, both dock parts existing and being docking ports, no port holding two partners or used by two docks (at the same or the next level), each partner's blueprint valid, and every prefixed propellant key naming a partner's tank. That the two ports face each other is checked when the merged vessel is assembled (B2a). Tests: format 9 round-trips a lone vessel, a docked pair and a partner with a partner; bad records are refused; every old fixture loads (B0's version 8 save goes on bit for bit). Tests changed because they listed what each format added (named in the commit): `game.test.ts`, `careerSave3b.test.ts`, `target.test.ts`. No record or fixture changed.
 
 **Steps, replacing B1–B5's texts:**
 

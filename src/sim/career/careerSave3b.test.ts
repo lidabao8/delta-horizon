@@ -45,8 +45,9 @@ describe('a career saved before Milestone 3b', () => {
     const again = serializeSave({ world: loaded.world, revertToLaunch: null, revertToBuilder: null }, sim.catalog) as unknown as { world: Record<string, unknown> };
     const before = raw as unknown as { world: Record<string, unknown> };
     for (const field of ['career', 'timeS', 'activeVesselId', 'landedOn']) expect(again.world[field], field).toEqual(before.world[field]);
-    // Save format 8 (Milestone 7) gave vessels an RCS input and a list of nodes in place of the one node; the rest is as saved.
-    const asSaved = (again.world.vessels as any[]).map(({ translate: _t, nodes, ...vessel }: any) => ({ ...vessel, node: nodes[0] ?? null }));
+    // Save format 8 (Milestone 7) gave vessels an RCS input and a list of nodes in place of the one node, and format 9
+    // docked partners and a control part; the rest is as saved.
+    const asSaved = (again.world.vessels as any[]).map(({ translate: _t, nodes, docked: _d, controlPartId: _c, ...vessel }: any) => ({ ...vessel, node: nodes[0] ?? null }));
     expect(asSaved).toEqual(before.world.vessels);
     const career = loaded.world.career!;
     expect(career.researched).toEqual(['basics', 'staging', 'sas', 'tankage']);

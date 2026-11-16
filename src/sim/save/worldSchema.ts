@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import { BlueprintSchema } from '../data/blueprintSchema';
+import type { DockedPartner } from '../world/state';
 
 /**
  * The shape of a saved world. It mirrors `WorldState`, except that the warp
  * level is saved by its kind and factor (format 7) instead of its place in
  * the list of levels, which changes when levels are added. Format 8
  * (Milestone 7) added the target, the RCS input, the list of maneuver nodes
- * and the target and radial SAS modes. Keys are written in the order given
+ * and the target and radial SAS modes; format 9 (Milestone 7b) the docked
+ * partners and the control part. Keys are written in the order given
  * here, which is also the order the sim builds its objects in. A save that does
  * not match is refused rather than loaded half-understood. Numbers must be
  * finite: the world never holds NaN or Infinity.
@@ -39,6 +41,28 @@ const NodeSchema = z.strictObject({
 
 const axis = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
 
+/** A docked partner (format 9): the partner's own state without motion, propellant, controls, parachute or legs. */
+// Typed by hand: the schema refers to itself (a partner may have partners of its own).
+const DockedSchema = z.lazy(() =>
+  z.strictObject({
+    dockId: z.string().regex(/^d[1-9][0-9]*$/),
+    hostPortId: z.string().min(1),
+    portId: z.string().min(1),
+    partner: VesselSchema.omit({
+      propellant: true,
+      bodyId: true,
+      motion: true,
+      angleRad: true,
+      angularRateRadS: true,
+      throttle: true,
+      steer: true,
+      translate: true,
+      legs: true,
+      parachute: true,
+    }),
+  }),
+) as unknown as z.ZodType<DockedPartner>;
+
 export const VesselSchema = z.strictObject({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -62,6 +86,8 @@ export const VesselSchema = z.strictObject({
   nodes: z.array(NodeSchema),
   records: z.array(z.string()),
   fundedShare: finite.min(0).max(1),
+  docked: z.array(DockedSchema),
+  controlPartId: z.string().min(1).nullable(),
 });
 
 const CareerSchema = z.strictObject({
