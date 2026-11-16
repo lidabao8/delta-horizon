@@ -36,8 +36,9 @@
 ### Milestone 7b: collision and docking
 
 - [x] B0. Records first: the assembly figures of every design kind, and a version 8 save
-- [ ] B1. Blueprint format 3 and save format 9: reversed and side-by-side partners (**save format**)
-- [ ] B2. Assembling a docked vessel, partner frozen (**physics core**)
+- [ ] B1. Save format 9: docked partners and the control part (**save format**) — changed during 7b, see "Changed during 7b"
+- [ ] B2a. The merged vessel's shape, every part working in it (**physics core**)
+- [ ] B2b. Merged staging and the splitter (**physics core**)
 - [ ] B3. Collision between vessels, and breaking (**physics core**)
 - [ ] B4. Capture: two ports meet and the vessels become one (**physics core**)
 - [ ] B5. Undocking, and records of a docked pair (**physics core**)
@@ -414,9 +415,9 @@ After this milestone about 33 checks wait; `docs/roadmap.md` part 8 says which s
 
 - Steps B0–B8 are ticked; the starting values are written down as untested by hand.
 - `npm test` and `npm run build` pass; every golden record (B0's and B5's included) and both scripted balance tests pass unchanged.
-- Blueprint format 3 and save format 9 have their migrations, schemas, fixtures and load-and-continue tests.
-- Docking and undocking conserve momentum exactly, and undocking gives each vessel back exactly what it had (tested).
-- The advisor has reviewed B1, B2, B3, B4, B5, B6 and 7b as a whole.
+- Save format 9 has its migration, schema, validation, fixtures and load-and-continue tests (blueprint format 3 was dropped during 7b: designs do not change).
+- Docking and undocking conserve momentum exactly, and undocking gives each vessel back exactly what it had when nothing fired, drained or was pumped while docked (tested); otherwise its own parts, ids and state, with propellant and staging as they are.
+- The advisor has reviewed B1, B2a, B2b, B3, B4, B5, B6 and 7b as a whole.
 - `docs/handoff.md` lists 7b's hand checks and what Milestone 5 must revisit; `CLAUDE.md` and `docs/design-status.md` are updated.
 
 ## Questions the draft asked (answered: see the next section)
@@ -443,6 +444,34 @@ After this milestone about 33 checks wait; `docs/roadmap.md` part 8 says which s
 8. **Keys:** arrow keys for RCS translation, Y to cycle targets (as recommended).
 9. **Hand checks 11 and 12 cannot be done.** Docking is not tuned by hand in this milestone: the starting values stand, and the user tunes them later by feel.
 10. **Warp levels:** physics warp up to 16×, then rails above that; no 10× rails level.
+
+## Changed during 7b (user, 2026-11-15): docked vessels are one vessel, and everything works
+
+These win over everything above, including "What the answers change" and the rules and steps for docking (B1–B6).
+
+**The user's answers.** "When docked, both vessels essentially merge into one"; asked whether the partner's engines, RCS, decouplers and parachute should work while docked, the user chose **everything works**: every engine and RCS block fires (an engine on a partner docked nose to nose pushes the other way), the partner's decouplers separate, its parachute and legs work, and Space stages all of it. This replaces "the partner is frozen while docked".
+
+**Storage (the session's choice, agreed with the advisor; to be confirmed by the user in the summary).** Blueprint format 3 and `attachedTo.reversed` are dropped: designs do not change. Save format 9 gives a vessel:
+
+- `docked`: one entry per partner, `{ dockId, hostPortId, portId, partner }`. `partner` is the partner's own state with its own blueprint, stage numbers, `nextStage`, name, SAS mode, nodes, career records and its own `docked` list, but no motion and no propellant. Whether it is turned end for end is derived from the two ports' facings, not stored. `dockId` is derived (`d1`, `d2`, … in order).
+- The partner's propellant lives in the vessel's `propellant` under prefixed ids (`d1/tank`), so mass, the walls and pumping work on one list.
+- `controlPartId`: the capsule the vessel is controlled from (B6); null means its own capsule.
+- Checked on load: ids without the separator `/`, both ports exist and face each other, no port used twice, prefixed propellant keys match the partner's tanks. A vessel with nothing docked saves and loads exactly as in format 8.
+
+**The merged vessel (B2a).** Each partner is assembled by itself (with its own partners, recursively) and placed rigidly: turned 180° in the plane when its port faces the same way as the host's (along and across both change sign), and moved so the two port faces meet. Its parts get prefixed ids and, when turned, `reversed: true`. Stack and side docking, and partners with their own side columns, all come from the same placement, so B2's "stop and report" case no longer arises. Every part works in it: engines (thrust along their own nose, so a reversed engine pushes backward, with the matching torque), RCS (directions turned), wheels (all capsules), drag (a reversed part's end faces swapped), contact and legs (a reversed leg reaches up). Δv, thrust, burn time and the node's remaining Δv use the merged vessel's mass and signed thrust along the nose; where the engineer's computation cannot take a merged vessel, the HUD says so rather than show a wrong figure. A vessel with nothing docked assembles to the very object it does today.
+
+**Staging (B2b, B4).** Stage numbers are not rewritten. Each partner keeps its own numbers and `nextStage`, live while docked: a part of a partner is lit when its stage is below that partner's `nextStage`. Space fires the vessel's own next stage while it has one, then each partner's in dock order; the HUD's Next stage line follows the same order. The parachute and the legs have one state for the merged vessel (arming any parachute arms it; G moves every leg), which both halves keep at undocking.
+
+**The splitter (B2b, new step).** One function over the merged vessel's parts and joints (attachments and docks) removes the joints that part (fired decouplers, or the dock being undone) and turns each piece into a vessel, placed and moving as that part of the vessel was, with momentum conserved. Rules: the piece holding the flown vessel's own root stays the flown vessel; a piece holding a partner's root gets that partner's stored identity back (name, id, stages, SAS, nodes, records); a dropped piece of the host that holds a port carries the partner docked to it. Undocking (B5) is the same function with one dock removed, plus the push apart.
+
+**What "gives back exactly what it had" now means.** Undocking returns each vessel's own parts, ids, name, stage numbers, state and records exactly. Its propellant, its `nextStage` and its parachute and legs come back as they are at undocking: equal to before docking only when nothing fired, drained or was pumped while docked (tested in that case).
+
+**Steps, replacing B1–B5's texts:**
+
+- **B1. Save format 9** (the fields above, schema, migration 8 → 9: nothing docked, control part null; validation). Tests: every old fixture loads; B0's version 8 save loads and goes on bit for bit; a format 9 save with a docked pair round-trips; bad dock records are refused. **Save format: yes**, advisor first.
+- **B2a. The merged vessel's shape and parts** (`vesselAssembly`, cached by identity; every reader of a vessel's parts goes through it). Tests: every B0 and older record unchanged; a nose-to-nose partner's lit engine pushes the pair toward the tail at F/m; two opposed equal engines give no net push while both drain; a reversed off-axis engine turns the right way and a mirrored pair cancels; a merged pair's hand-worked mass properties. **Physics core: yes**, advisor first.
+- **B2b. Merged staging and the splitter.** Tests: Space fires the host's stages, then the partner's; a partner's decoupler fired while docked drops the right piece with momentum conserved; a host decoupler drops a piece that carries its partner. **Physics core: yes**, advisor first; records of a docked pair's separation once it works.
+- **B3. Collision** as planned. **B4. Capture** as planned, keeping the pair's combined center of mass position and velocity exactly, snapping attitude only, and taking angular momentum about that center. **B5. Undocking** through the splitter. **B6–B8** as planned.
 
 ## What the answers change (these win over the rules and steps above)
 
