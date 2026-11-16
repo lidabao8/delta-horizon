@@ -134,3 +134,20 @@ describe('a version 8 save taken in the middle of a rendezvous, before Milestone
     expect(flown.final.vessels).toHaveLength(2);
   });
 });
+
+describe('a docked pair, recorded once docking worked (Milestone 7b step B2b)', () => {
+  it('flies as one: both engines lit and opposed, then the partner staged, coasting', () => {
+    // The developer scenario's tugs, docked nose to nose: Space lights the host's engine, then the partner's (turned);
+    // full throttle for ten seconds (they cancel), then cut, and a coast with SAS hold.
+    const script: Script = (tick) =>
+      tick === 0
+        ? [{ type: 'stage' }, { type: 'stage' }, { type: 'setThrottle', value: 1 }]
+        : tick === 600
+          ? [{ type: 'setThrottle', value: 0 }]
+          : [];
+    const { checkpoints, events, final } = record(findScenario('docked-pair').build(sim, starterRocket()), sim, script, 1200, 150, 'warp');
+    expect(normalise({ checkpoints, events })).toEqual(golden('golden/docking/flight-docked-pair.json', () => normalise({ checkpoints, events })));
+    expect(final.vessels).toHaveLength(1);
+    expect(final.vessels[0]!.docked).toHaveLength(1);
+  });
+});

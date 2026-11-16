@@ -8,7 +8,7 @@ import { angleDelta } from '../math/angles';
 import { elementsFromState, timeToApoapsis, timeToPeriapsis } from '../orbit/elements';
 import { contactShape, hasLegs, massProps } from '../vessel/massProps';
 import { legsMoving, legsOut } from './legs';
-import { armedParachuteWait, engineLit, engineStatus, totalThrustN } from './advanceVessel';
+import { armedParachuteWait, engineLit, engineStatus, partOwner, totalThrustN } from './advanceVessel';
 import { fireableEngines } from '../vessel/feed';
 import type { Assembly, StackPart } from '../vessel/assemble';
 import { nextStageToFire, stageContents, type StageContents } from '../vessel/staging';
@@ -17,6 +17,7 @@ import { vesselKinematics } from './kinematics';
 import { nodeInfo, type NodeInfo } from './maneuverInfo';
 import type { VesselState } from './state';
 import { vesselAssembly } from '../vessel/merged';
+import { nextStageOwner, ownedBy } from './mergedStaging';
 
 /** Below this speed a velocity has no useful direction, so no marker is shown for it. */
 const MIN_MARKER_SPEED_MS = 0.5;
@@ -105,8 +106,12 @@ export interface FlightReadouts {
 function stageTanks(vessel: VesselState, assembly: Assembly): StackPart[] {
   const fireable = fireableEngines(assembly);
   const lit = fireable.filter((engine) => engineLit(vessel, engine.part));
-  const next = nextStageToFire(vessel.blueprint, vessel.nextStage);
-  const lighting = lit.length > 0 ? lit : fireable.filter((engine) => next !== null && engine.part.stage === next);
+  // Docked (Milestone 7b): the engines of whichever owner's stage the next press fires.
+  const owner = vessel.docked.length > 0 ? nextStageOwner(vessel) : null;
+  const next = vessel.docked.length > 0 ? (owner?.stage ?? null) : nextStageToFire(vessel.blueprint, vessel.nextStage);
+  const firesNext = (part: StackPart) =>
+    owner ? ownedBy(part.instanceId, owner.prefix) && partOwner(vessel, part.instanceId) !== null && part.stage === next : part.stage === next;
+  const lighting = lit.length > 0 ? lit : fireable.filter((engine) => next !== null && firesNext(engine.part));
   const engines = lighting.length > 0 ? lighting : fireable;
   const seen = new Set<string>();
   const tanks: StackPart[] = [];
@@ -125,7 +130,9 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
   const assembly = vesselAssembly(vessel, sim.catalog);
   const props = massProps(assembly, vessel.propellant);
   const status = engineStatus(vessel, assembly);
-  const nextStage = vessel.isDebris ? null : nextStageToFire(vessel.blueprint, vessel.nextStage);
+  // Docked (Milestone 7b): the stage of whichever owner the next press fires.
+  const owner = vessel.docked.length > 0 ? nextStageOwner(vessel) : null;
+  const nextStage = vessel.isDebris ? null : vessel.docked.length > 0 ? (owner?.stage ?? null) : nextStageToFire(vessel.blueprint, vessel.nextStage);
   const tuning = sim.catalog.tuning;
   const withLegs = hasLegs(assembly);
   const legsAreOut = withLegs && legsOut(vessel.legs, timeS, tuning);
@@ -169,7 +176,7 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     throttle: vessel.throttle,
     thrusting: status.burning,
     thrustN: status.burning ? totalThrustN(status.burningEngines, air.pressurePa) : 0,
-    nextStage: nextStage === null ? null : stageContents(vessel.blueprint, sim.catalog, nextStage),
+    nextStage: nextStage === null ? null : stageContents(owner ? owner.holder.blueprint : vessel.blueprint, sim.catalog, nextStage),
     legs: !withLegs ? null : legsMoving(vessel.legs, timeS, tuning) ? 'moving' : legsAreOut ? 'out' : 'stowed',
     massKg: props.massKg,
     stagePropellantKg: tanks.reduce((sum, tank) => sum + (vessel.propellant[tank.instanceId] ?? 0), 0),

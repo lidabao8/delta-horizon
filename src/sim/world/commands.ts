@@ -5,7 +5,7 @@ import { assemble } from '../vessel/assemble';
 import { hasLegs, massProps } from '../vessel/massProps';
 import type { PartDef } from '../data/partSchema';
 import { nextStageToFire } from '../vessel/staging';
-import { controlTorqueNm, thrusting } from './advanceVessel';
+import { controlTorqueNm, partOwner, thrusting } from './advanceVessel';
 import { pump, pumpBlocker } from '../vessel/pump';
 import { feedPlan, fireableEngines, rcsThrusters } from '../vessel/feed';
 import { getBody } from '../bodies/system';
@@ -23,6 +23,8 @@ import { placeNode, withoutNode } from './nodes';
 import { research, upgradeLaunchpad } from '../career/launch';
 import { allowed } from '../career/tech';
 import { vesselAssembly } from '../vessel/merged';
+import { advanceOwner, nextStageOwner, ownedBy, prefixOfOwner } from './mergedStaging';
+import { decouplerPushes, splitVessel } from './split';
 
 /**
  * Everything the player can tell the sim to do. Commands are the only way
@@ -229,6 +231,7 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
  * event, in that order, however many parts take part.
  */
 function stage(world: WorldState, vessel: VesselState, sim: SimContext): CommandResult {
+  if (vessel.docked.length > 0) return stageMerged(world, vessel, sim);
   const firing = nextStageToFire(vessel.blueprint, vessel.nextStage);
   if (firing === null) return unchanged(world);
   const inStage = (partOf: (def: PartDef) => unknown) =>
@@ -256,6 +259,49 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
 
   // A parachute waits, and opens by itself when it is low, descending and slow enough (see advanceVessel).
   if (inStage((def) => def.parachute).length > 0 && kept.parachute.status === 'stowed') {
+    kept = { ...kept, parachute: { status: 'armed' } };
+    current = withVessel(current, kept);
+    events.push({ type: 'parachuteArmed', timeS: world.timeS, vesselId: vessel.id });
+  }
+  return { world: current, events };
+}
+
+/**
+ * The stage key on a docked vessel (Milestone 7b): the next owner with a
+ * stage left fires it (the vessel's own first, then each partner's), with the
+ * same three steps and events as for any vessel. Its decouplers separate
+ * through the splitter, wherever in the merged vessel they are.
+ */
+function stageMerged(world: WorldState, vessel: VesselState, sim: SimContext): CommandResult {
+  const owner = nextStageOwner(vessel);
+  if (!owner) return unchanged(world);
+  const parts = (partOf: (def: PartDef) => unknown) =>
+    owner.holder.blueprint.parts.filter((part) => part.stage === owner.stage && partOf(sim.catalog.parts[part.partId]!)).map((part) => owner.prefix + part.id);
+  let kept = advanceOwner(vessel, owner);
+  let current = withVessel(world, kept);
+  const events: SimEvent[] = [];
+
+  const decouplers = parts((def) => def.decoupler || def.radialDecoupler);
+  if (decouplers.length > 0) {
+    const split = splitVessel(current, kept, { decouplerIds: decouplers }, decouplerPushes(kept, decouplers, sim), sim);
+    current = split.world;
+    events.push(...split.events);
+    kept = findVessel(current, vessel.id)!;
+  }
+
+  // The owner's engines of this stage that can fire, by their ids in the vessel as it is now.
+  const prefix = prefixOfOwner(kept, owner.ownerId);
+  const ownerStage = (id: string) => partOwner(kept, id)?.holder.blueprint.parts.find((part) => part.id === partOwner(kept, id)!.id)?.stage;
+  const lit =
+    prefix === null
+      ? []
+      : fireableEngines(vesselAssembly(kept, sim.catalog))
+          .filter(({ part }) => ownedBy(part.instanceId, prefix) && ownerStage(part.instanceId) === owner.stage)
+          .map(({ part }) => part.instanceId);
+  if (lit.length > 0) events.push({ type: 'engineIgnited', timeS: world.timeS, vesselId: vessel.id, engineId: lit[0]!, engineIds: lit });
+
+  // One parachute state for the whole vessel: any of its parachutes arms it.
+  if (parts((def) => def.parachute).length > 0 && kept.parachute.status === 'stowed') {
     kept = { ...kept, parachute: { status: 'armed' } };
     current = withVessel(current, kept);
     events.push({ type: 'parachuteArmed', timeS: world.timeS, vesselId: vessel.id });

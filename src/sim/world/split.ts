@@ -1,0 +1,244 @@
+import type { Vec2 } from '../math/vec2';
+import { splitAtDecouplers } from '../vessel/staging';
+import { massProps } from '../vessel/massProps';
+import { vesselAssembly } from '../vessel/merged';
+import type { SimContext } from './context';
+import { rebuild, unitOf, unitsOf, type Edge, type Unit, type Units } from './dock';
+import type { SimEvent } from './events';
+import { vesselKinematics } from './kinematics';
+import { NO_TRANSLATE, type VesselState, type WorldState } from './state';
+
+/**
+ * Splitting a merged (docked) vessel (Milestone 7b): one function for
+ * decouplers fired anywhere in it and for undocking. The vessel is broken
+ * into units (each owner's parts), each unit cut at its fired decouplers;
+ * the pieces that stay joined through docks (except a dock being undone) make
+ * one vessel each. The piece holding the vessel's own root stays the vessel
+ * (same id, still flown); a piece holding a partner's root gets that
+ * partner's stored identity back; any other piece is new debris, carrying the
+ * partners docked to it. Every piece starts where its parts were, moving as
+ * that part of the vessel was moving (v + ω × offset), turned by 180° when
+ * its root was a turned partner. Pushes (a decoupler's eject impulse, the
+ * undocking push) act in pairs, so momentum is conserved; a push at a point
+ * beside a piece's center of mass also turns it, so angular momentum is
+ * conserved too.
+ */
+
+/** A push on a piece: an impulse at a point, both in the whole vessel's frame (along the nose, across to its left). */
+export interface Push {
+  /** A part of the piece the push acts on (by its merged id). */
+  readonly partId: string;
+  /** The impulse (N·s) along and across. */
+  readonly alongNs: number;
+  readonly acrossNs: number;
+  /** Where it acts, or null for through the piece's center of mass (no turn). */
+  readonly at: { readonly alongM: number; readonly acrossM: number } | null;
+}
+
+export interface Split {
+  readonly world: WorldState;
+  /** Every vessel the split made, the kept one first. */
+  readonly pieces: readonly VesselState[];
+  readonly events: readonly SimEvent[];
+}
+
+/** A unit cut at its decouplers: each sub-unit is a piece of one owner's parts. */
+interface SubUnit extends Unit {
+  /** It holds the owner's root, so it keeps the owner's identity. */
+  readonly identity: boolean;
+  /** The unit it came from. */
+  readonly from: number;
+}
+
+/**
+ * Splits `vessel` (merged, or with nothing docked) at `decouplerIds` (merged
+ * ids) and, with `undock`, at that dock (its two ports' merged ids), and
+ * applies `pushes`. `nextId` gives ids for new debris.
+ */
+export function splitVessel(
+  world: WorldState,
+  vessel: VesselState,
+  cut: { readonly decouplerIds: readonly string[]; readonly undock?: { readonly hostPortId: string; readonly portId: string } },
+  pushes: readonly Push[],
+  sim: SimContext,
+): Split {
+  const catalog = sim.catalog;
+  const whole = vesselAssembly(vessel, catalog);
+  const wholeProps = massProps(whole, vessel.propellant);
+  const wholePart = new Map(whole.allParts.map((part) => [part.instanceId, part]));
+  const { r, v, angleRad, angularRateRadS } = vesselKinematics(vessel, world.timeS, sim);
+  const units = unitsOf(vessel);
+
+  // Cut each unit at its own fired decouplers.
+  let nextVesselNumber = world.nextVesselNumber;
+  const subUnits: SubUnit[] = [];
+  const subOf = new Map<string, number>(); // merged part id → sub-unit
+  units.units.forEach((unit, index) => {
+    const own = cut.decouplerIds.map((id) => unitOf(units.units, id)).filter((found) => found.unit === index).map((found) => found.id);
+    const tanksOf = (ids: Set<string>) => Object.fromEntries(Object.entries(unit.propellant).filter(([id]) => ids.has(id)));
+    const addSub = (sub: SubUnit) => {
+      for (const part of sub.state.blueprint.parts) subOf.set(unit.prefix + part.id, subUnits.length);
+      subUnits.push(sub);
+    };
+    if (own.length === 0) {
+      addSub({ ...unit, identity: true, from: index });
+      return;
+    }
+    const split = splitAtDecouplers(unit.state.blueprint, own);
+    const keptIds = new Set(split.kept.parts.map((part) => part.id));
+    addSub({ state: { ...unit.state, blueprint: split.kept }, propellant: tanksOf(keptIds), prefix: unit.prefix, identity: true, from: index });
+    for (const piece of split.pieces) {
+      const ids = new Set(piece.blueprint.parts.map((part) => part.id));
+      const id = `vessel-${nextVesselNumber}`;
+      nextVesselNumber += 1;
+      addSub({
+        state: { ...unit.state, id, name: piece.blueprint.name, blueprint: piece.blueprint, isDebris: true, nextStage: unit.state.nextStage, nodes: [], records: [], sasMode: 'off' },
+        propellant: tanksOf(ids),
+        prefix: unit.prefix,
+        identity: false,
+        from: index,
+      });
+    }
+  });
+
+  // Dock edges between sub-units, without the one being undone.
+  const undone = cut.undock ? new Set([cut.undock.hostPortId, cut.undock.portId]) : null;
+  const edges: Edge[] = [];
+  for (const edge of units.edges) {
+    const aId = units.units[edge.a]!.prefix + edge.aPort;
+    const bId = units.units[edge.b]!.prefix + edge.bPort;
+    if (undone && undone.has(aId) && undone.has(bId)) continue;
+    edges.push({ a: subOf.get(aId)!, aPort: edge.aPort, b: subOf.get(bId)!, bPort: edge.bPort });
+  }
+  const pieces: Units = { units: subUnits, edges };
+
+  // Group the sub-units the remaining docks join.
+  const group = subUnits.map((_, index) => index);
+  const find = (index: number): number => (group[index] === index ? index : (group[index] = find(group[index]!)));
+  for (const edge of edges) group[find(edge.a)] = find(edge.b);
+  const groups = new Map<number, number[]>();
+  subUnits.forEach((_, index) => groups.set(find(index), [...(groups.get(find(index)) ?? []), index]));
+
+  // Each group's root: the vessel's own (it stays the vessel), else a partner's identity, else the first piece.
+  const ordered = [...groups.values()].sort((a, b) => (a.includes(0) ? -1 : b.includes(0) ? 1 : a[0]! - b[0]!));
+  const axis: Vec2 = { x: Math.cos(angleRad), y: Math.sin(angleRad) };
+  const left: Vec2 = { x: -axis.y, y: axis.x };
+  const built = ordered.map((members) => {
+    const root = members.includes(0) ? 0 : (members.find((index) => subUnits[index]!.identity) ?? members[0]!);
+    // Where the group's parts are in the whole vessel, and their mass.
+    let massKg = 0;
+    let alongMoment = 0;
+    let acrossMoment = 0;
+    for (const index of members) {
+      const sub = subUnits[index]!;
+      for (const part of sub.state.blueprint.parts) {
+        const placed = wholePart.get(sub.prefix + part.id)!;
+        const mass = placed.dryMassKg + (placed.propellantCapacityKg > 0 ? (vessel.propellant[placed.instanceId] ?? 0) : 0);
+        massKg += mass;
+        alongMoment += mass * placed.centreM;
+        acrossMoment += mass * placed.acrossM;
+      }
+    }
+    const comAlongM = alongMoment / massKg;
+    const comAcrossM = acrossMoment / massKg;
+    const turned = wholePart.get(subUnits[root]!.prefix + subUnits[root]!.state.blueprint.parts[0]!.id)!.reversed === true;
+    return { members, root, massKg, comAlongM, comAcrossM, turned };
+  });
+
+  const pieceOf = (partId: string) => built.findIndex((piece) => piece.members.includes(subOf.get(partId)!));
+  // Each piece's push: a change of velocity (along, across in the whole frame) and of turn rate.
+  const dv = built.map(() => ({ along: 0, across: 0, turn: 0 }));
+  const records = built.map((piece) => {
+    const isVessel = piece.root === 0;
+    const own = subUnits[piece.root]!;
+    const base: VesselState = {
+      ...vessel,
+      throttle: isVessel ? vessel.throttle : 0,
+      steer: isVessel ? vessel.steer : 0,
+      translate: isVessel ? vessel.translate : NO_TRANSLATE,
+      sasMode: isVessel ? vessel.sasMode : own.identity ? own.state.sasMode : 'off',
+    };
+    return rebuild(pieces, piece.root, base, isVessel ? vessel.controlPartId : null, (edge) => piece.members.includes(edge.a) && piece.members.includes(edge.b)).vessel;
+  });
+  const inertias = records.map((record) => massProps(vesselAssembly(record, catalog), record.propellant).inertiaKgM2);
+  for (const push of pushes) {
+    const index = pieceOf(push.partId);
+    if (index < 0) continue;
+    const piece = built[index]!;
+    dv[index]!.along += push.alongNs / piece.massKg;
+    dv[index]!.across += push.acrossNs / piece.massKg;
+    if (push.at) {
+      const armAlong = push.at.alongM - piece.comAlongM;
+      const armAcross = push.at.acrossM - piece.comAcrossM;
+      dv[index]!.turn += (armAlong * push.acrossNs - armAcross * push.alongNs) / inertias[index]!;
+    }
+  }
+
+  const placedPieces = records.map((record, index) => {
+    const piece = built[index]!;
+    const offAlong = piece.comAlongM - wholeProps.comM;
+    const offAcross = piece.comAcrossM - wholeProps.comAcrossM;
+    const rx = r.x + axis.x * offAlong + left.x * offAcross;
+    const ry = r.y + axis.y * offAlong + left.y * offAcross;
+    const ox = rx - r.x;
+    const oy = ry - r.y;
+    const push = dv[index]!;
+    const vx = v.x - angularRateRadS * oy + axis.x * push.along + left.x * push.across;
+    const vy = v.y + angularRateRadS * ox + axis.y * push.along + left.y * push.across;
+    const turnedAngle = piece.turned ? angleRad + Math.PI : angleRad;
+    return {
+      ...record,
+      bodyId: vessel.bodyId,
+      motion: { kind: 'physics' as const, r: { x: rx, y: ry }, v: { x: vx, y: vy } },
+      angleRad: turnedAngle,
+      angularRateRadS: angularRateRadS + push.turn,
+      sasHoldAngleRad: turnedAngle,
+    };
+  });
+
+  const [kept, ...others] = placedPieces;
+  const nextWorld: WorldState = {
+    ...world,
+    vessels: [...world.vessels.map((other) => (other.id === vessel.id ? kept! : other)), ...others],
+    nextVesselNumber,
+  };
+  const events: SimEvent[] =
+    cut.decouplerIds.length > 0 && others.length > 0
+      ? [
+          {
+            type: 'stageSeparated',
+            timeS: world.timeS,
+            vesselId: vessel.id,
+            debrisId: others[0]!.id,
+            decouplerId: cut.decouplerIds[0]!,
+            debrisIds: others.map((piece) => piece.id),
+            decouplerIds: [...cut.decouplerIds],
+          },
+        ]
+      : [];
+  return { world: nextWorld, pieces: placedPieces, events };
+}
+
+/**
+ * The eject pushes of fired decouplers, for `splitVessel`: each decoupler's
+ * impulse on the piece leaving with it, and the opposite on the piece it was
+ * mounted on, through their centers of mass. A stack decoupler pushes along
+ * its own axis (toward its own tail for the leaving piece); a radial one
+ * outward from the part it is mounted on.
+ */
+export function decouplerPushes(vessel: VesselState, decouplerIds: readonly string[], sim: SimContext): Push[] {
+  const whole = vesselAssembly(vessel, sim.catalog);
+  const byId = new Map(whole.allParts.map((part) => [part.instanceId, part]));
+  return decouplerIds.flatMap((id) => {
+    const decoupler = byId.get(id);
+    const parent = decoupler?.parentId ? byId.get(decoupler.parentId) : undefined;
+    if (!decoupler || !parent) return [];
+    const impulseNs = decoupler.def.decoupler?.ejectImpulseNs ?? decoupler.def.radialDecoupler?.ejectImpulseNs ?? 0;
+    const along = decoupler.def.radialDecoupler ? 0 : decoupler.reversed ? impulseNs : -impulseNs;
+    const across = decoupler.def.radialDecoupler ? (decoupler.acrossM - parent.acrossM > 0 ? impulseNs : -impulseNs) : 0;
+    return [
+      { partId: id, alongNs: along, acrossNs: across, at: null },
+      { partId: parent.instanceId, alongNs: -along, acrossNs: -across, at: null },
+    ];
+  });
+}
