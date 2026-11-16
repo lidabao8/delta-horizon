@@ -1,6 +1,7 @@
 import type { Graphics } from 'pixi.js';
 import type { Assembly, StackPart } from '../../sim/vessel/assemble';
 import { PALETTE } from '../palette';
+import { portFacing } from '../../sim/vessel/ports';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
 
 /**
@@ -16,10 +17,10 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0): void {
   // Side parts behind, then each column bottom first, so each part overlaps the one below it cleanly.
   for (const part of assembly.sideParts) {
     if (part.def.leg) drawLeg(g, legPose(assembly, part, legsOut));
-    else drawPart(g, part);
+    else drawPart(g, part, assembly);
   }
   for (const column of [...assembly.columns].reverse()) {
-    for (let index = column.length - 1; index >= 0; index -= 1) drawPart(g, column[index]!);
+    for (let index = column.length - 1; index >= 0; index -= 1) drawPart(g, column[index]!, assembly);
   }
 }
 
@@ -42,7 +43,7 @@ function drawLeg(g: Graphics, pose: LegPose): void {
 /** Where a part is drawn across: the sim's positive across is the drawing's −x. */
 export const drawnX = (part: { readonly acrossM: number }): number => -part.acrossM;
 
-function drawPart(g: Graphics, part: StackPart): void {
+function drawPart(g: Graphics, part: StackPart, assembly: Assembly): void {
   const y = part.bottomM;
   const h = part.heightM;
   const d = part.diameterM;
@@ -71,6 +72,21 @@ function drawPart(g: Graphics, part: StackPart): void {
     rect(-half, y, d, h).fill(PALETTE.decoupler);
     if (part.def.decoupler) rect(-half, y + h * 0.3, d, h * 0.4).fill(PALETTE.decouplerStripe);
     else rect(-half * 0.4, y, d * 0.4, h).fill(PALETTE.decouplerStripe);
+  } else if (part.def.dockingPort) {
+    // A docking port: a dark collar with a bright plate on its open face, so the player sees which way it points.
+    const facing = portFacing(assembly, part);
+    if (part.def.dockingPort.kind === 'stack') {
+      poly([-half, y, half, y, half * 0.8, y + h, -half * 0.8, y + h]).fill(PALETTE.decoupler);
+      const plate = Math.min(0.08, h * 0.3);
+      if (facing === 'up') rect(-half * 0.8, y + h - plate, d * 0.8, plate).fill(PALETTE.portFace);
+      if (facing === 'down') rect(-half, y, d, plate).fill(PALETTE.portFace);
+    } else {
+      rect(-half, y, d, h).fill(PALETTE.decoupler);
+      const plate = Math.min(0.08, d * 0.3);
+      // The sim's left is the drawing's −x.
+      if (facing === 'left') rect(-half, y + h * 0.1, plate, h * 0.8).fill(PALETTE.portFace);
+      if (facing === 'right') rect(half - plate, y + h * 0.1, plate, h * 0.8).fill(PALETTE.portFace);
+    }
   } else if (part.def.rcs) {
     // An RCS block: a dark housing with a nozzle at each end and one facing outward.
     rect(-half, y, d, h).fill(PALETTE.decoupler);

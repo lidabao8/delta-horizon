@@ -30,7 +30,7 @@
 - [x] A6. RCS blocks: turning and translation (**physics core**)
 - [x] A7. Pumping propellant between tanks by hand
 - [x] A8. Upcoming events for every flight, with warp to each (**orbit code: warp targets**)
-- [ ] A9. Docking port parts, stack and side, placed with the builder as it is (no docking yet)
+- [x] A9. Docking port parts, stack and side, placed with the builder as it is (no docking yet)
 - [ ] A10. Hints, controls, documents and review of 7a
 
 ### Milestone 7b: collision and docking
@@ -272,6 +272,8 @@ Both port parts (stack and side, "What the answers change") in `data/parts.json`
 **Tests:** designs with ports validate; a port blocks feed; its mass and drag.
 **Physics core:** no. **Save format:** no.
 **Done when:** in the browser, a port can be added to the top of a capsule and to the bottom of a stage.
+
+**Built (2026-11-15):** "Docking Port" (`docking-port`, a stack part, 1.25 m × 0.3 m) and "Side Docking Port" (`side-docking-port`, a side part, 0.4 m across × 1 m), each 50 kg, ₣800, drag 0.6 at both ends, with a `dockingPort: { kind }` block (a side port must be a side part, a stack port must not). Both are walls for the feed (engines never draw across them) and for the pump. `portFacing` / `openPorts` (`src/sim/vessel/ports.ts`) say which way a port's open face points: a stack port toward the end with nothing attached (up on top of a column, down at the bottom; a port with parts on both ends has none), a side port outward. They are drawn as a dark collar with a cyan plate on the open face, so the player sees which way it points. Sandbox only until B7's Docking node. Checked in the browser by dragging from the palette, as the builder works today: a port on top of the starter rocket's capsule, one under its last engine (which, like any part below an engine, stops that engine firing), and a mirrored pair of side ports on a tank. **What Milestone 5 must revisit:** placing ports and RCS blocks by pick up and place, showing which way a port faces while placing it, aligning side ports between two designs, and warning when a port under an engine stops it firing.
 
 ### A10. Hints, controls, documents and review of 7a
 

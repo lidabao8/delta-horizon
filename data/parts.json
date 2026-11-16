@@ -192,6 +192,39 @@
         "ispSlS": 120,
         "torqueNm": 2000
       }
+    },
+    {
+      "id": "docking-port",
+      "name": "Docking Port",
+      "dryMassKg": 50,
+      "diameterM": 1.25,
+      "heightM": 0.3,
+      "crashToleranceMS": 10,
+      "costFunds": 800,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 0.6
+      },
+      "dockingPort": {
+        "kind": "stack"
+      }
+    },
+    {
+      "id": "side-docking-port",
+      "name": "Side Docking Port",
+      "dryMassKg": 50,
+      "diameterM": 0.4,
+      "heightM": 1.0,
+      "crashToleranceMS": 10,
+      "costFunds": 800,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 0.6
+      },
+      "sideMount": true,
+      "dockingPort": {
+        "kind": "side"
+      }
     }
   ]
 }

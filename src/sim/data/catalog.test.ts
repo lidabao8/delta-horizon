@@ -30,6 +30,8 @@ describe('loadCatalog with the real data files', () => {
       'landing-leg',
       'nose-cone',
       'rcs-block',
+      'docking-port',
+      'side-docking-port',
     ]);
     expect(catalog.parts['engine-a']?.engine).toEqual({ thrustVacN: 400000, ispVacS: 320, ispSlS: 280 });
     expect(catalog.parts['capsule']?.command?.torqueNm).toBe(5000);
@@ -182,7 +184,7 @@ describe('the career and tech data', () => {
     const unlocked = catalog.tech.flatMap((node) => node.unlocks.parts ?? []);
     // The Milestone 3 parts join the tech tree in that milestone's step 9; until then they are Sandbox only.
     // The Milestone 7 parts join it with the Docking node (Milestone 7 step B7).
-    const sandboxOnly = ['radial-decoupler', 'landing-leg', 'nose-cone', 'rcs-block'];
+    const sandboxOnly = ['radial-decoupler', 'landing-leg', 'nose-cone', 'rcs-block', 'docking-port', 'side-docking-port'];
     for (const part of catalog.partList) if (!sandboxOnly.includes(part.id)) expect(unlocked, part.id).toContain(part.id);
   });
 

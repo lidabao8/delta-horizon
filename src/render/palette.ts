@@ -16,6 +16,7 @@ export const PALETTE = {
   legStrut: 0x6f7682,
   legHousing: 0x4a505a,
   legPad: 0x2d3139,
+  portFace: 0x7fd4c1,
 
   plumeOuter: 0xff9a3c,
   plumeCore: 0xfff2c4,

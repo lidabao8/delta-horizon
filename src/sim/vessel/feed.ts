@@ -53,7 +53,8 @@ function topology(assembly: Assembly): Topology {
       const { part, from } = queue.shift()!;
       if (part.propellantCapacityKg > 0) reach.push(part);
       let next: StackPart[];
-      if (part.def.decoupler && part !== engine) next = [];
+      // A stack decoupler and a docking port are walls (engines never draw across a dock).
+      if ((part.def.decoupler || part.def.dockingPort) && part !== engine) next = [];
       else if (part.def.radialDecoupler) {
         // Inward only: arriving from the part it is mounted on, crossfeed opens the way out to its side column.
         next = from === part.parentId && part.crossfeed ? (children.get(part.instanceId) ?? []) : [];

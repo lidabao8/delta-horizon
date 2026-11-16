@@ -86,6 +86,16 @@ const RcsSchema = z
     if (rcs.ispSlS > rcs.ispVacS) ctx.addIssue({ code: 'custom', path: ['ispSlS'], message: 'must not exceed ispVacS' });
   });
 
+/**
+ * A docking port (Milestone 7). A stack port's open face points along the
+ * vessel's axis, away from the part it is attached to; a side port is a side
+ * part whose open face points outward. Both stop propellant like a stack
+ * decoupler (pumping across a dock comes with step B7).
+ */
+const DockingPortSchema = z.strictObject({
+  kind: z.enum(['stack', 'side']),
+});
+
 const ParachuteSchema = z.strictObject({
   /** Drag coefficient times area when fully open (m²). */
   deployedDragAreaM2: positive,
@@ -121,12 +131,16 @@ export const PartSchema = z
     radialDecoupler: RadialDecouplerSchema.optional(),
     leg: LegSchema.optional(),
     rcs: RcsSchema.optional(),
+    dockingPort: DockingPortSchema.optional(),
     /** How a part with no capability block is drawn: `cone` tapers to a point. Looks only; drag comes from `drag`. */
     shape: z.enum(['cone']).optional(),
   })
   .superRefine((part, ctx) => {
     if ((part.radialDecoupler || part.leg || part.rcs) && !part.sideMount) {
       ctx.addIssue({ code: 'custom', path: ['sideMount'], message: 'radial decouplers, legs and RCS blocks must be side parts (sideMount: true)' });
+    }
+    if (part.dockingPort && (part.dockingPort.kind === 'side') !== Boolean(part.sideMount)) {
+      ctx.addIssue({ code: 'custom', path: ['dockingPort', 'kind'], message: 'a side docking port must be a side part, and a stack port must not be' });
     }
     if (part.sideMount && (part.command || part.tank || part.engine || part.decoupler || part.parachute)) {
       ctx.addIssue({

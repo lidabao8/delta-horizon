@@ -10,11 +10,12 @@ import type { Assembly, PropellantState, StackPart } from './assemble';
 export type PumpBlocker = 'sameTank' | 'notATank' | 'walled' | null;
 
 /**
- * Whether a part stops propellant moving through it: a stack decoupler and a
- * radial decoupler without crossfeed. A radial decoupler with crossfeed lets
- * the player pump either way.
+ * Whether a part stops propellant moving through it: a stack decoupler, a
+ * radial decoupler without crossfeed, and a docking port. A radial decoupler
+ * with crossfeed lets the player pump either way.
  */
-export const stopsPumping = (part: StackPart): boolean => Boolean(part.def.decoupler) || (Boolean(part.def.radialDecoupler) && !part.crossfeed);
+export const stopsPumping = (part: StackPart): boolean =>
+  Boolean(part.def.decoupler) || (Boolean(part.def.radialDecoupler) && !part.crossfeed) || Boolean(part.def.dockingPort);
 
 /** The tanks connected to `fromId` without passing a part that stops pumping (the tank itself included). */
 export function pumpableTanks(assembly: Assembly, fromId: string): StackPart[] {
