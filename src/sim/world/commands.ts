@@ -134,7 +134,8 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
   // Staging, opening the throttle or firing RCS ends a "warp to", as each ends rails warp.
   // Only a vessel with RCS blocks that have propellant can translate: on any other, the arrow keys change nothing.
   const translating = command.type === 'setTranslate' && (command.along !== 0 || command.across !== 0) && canTranslate(activeVessel(given), sim);
-  const ends = command.type === 'stage' || (command.type === 'setThrottle' && command.value > 0) || translating;
+  const ends =
+    command.type === 'stage' || (command.type === 'setThrottle' && command.value > 0) || translating || (command.type === 'setEngineEnabled' && command.enabled && (activeVessel(given)?.throttle ?? 0) > 0);
   const world = ends && given.warpTarget ? { ...given, warpTarget: null } : given;
   if (command.type === 'research') return unchanged(research(world, command.techId, sim));
   if (command.type === 'upgradeLaunchpad') return unchanged(upgradeLaunchpad(world, sim));
@@ -151,7 +152,9 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
   }
 
   // Lighting an engine, staging or firing RCS needs physics, so each ends rails warp first.
-  const needsPhysics = command.type === 'stage' || command.type === 'undock' || (command.type === 'setThrottle' && command.value > 0) || translating;
+  // Switching an engine on with the throttle open lights it too (advisor, 7b review).
+  const engineOn = command.type === 'setEngineEnabled' && command.enabled && (activeVessel(given)?.throttle ?? 0) > 0;
+  const needsPhysics = command.type === 'stage' || command.type === 'undock' || (command.type === 'setThrottle' && command.value > 0) || translating || engineOn;
   if (needsPhysics && isRailsWarp(world, sim.catalog.tuning)) {
     const dropped = setWarp(world, 0, sim);
     const result = applyCommand(dropped.world, command, sim);

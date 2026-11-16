@@ -86,3 +86,23 @@ describe('the part menu', () => {
     expect(partMenuModel(world, vessel, 'capsule', sim)!.actions).toEqual([]);
   });
 });
+
+describe('switching an engine on during rails warp (Milestone 7b review)', () => {
+  it('ends rails warp first when the throttle is open, so nothing burns on rails', async () => {
+    const { testSim } = await import('../testing/sim');
+    const { findScenario } = await import('./scenarios');
+    const { starterRocket } = await import('../testing/catalog');
+    const { tickWorld } = await import('./warp');
+    const real = testSim();
+    let world = findScenario('docked-pair').build(real, starterRocket());
+    const step = (commands: Command[]) => (world = tickWorld(world, commands, real).world);
+    // Both engines lit and switched off, throttle open: nothing burns, so rails warp is allowed.
+    world = { ...world, vessels: world.vessels.map((v) => ({ ...v, nextStage: 1, disabledEngines: ['engine'], docked: v.docked.map((d) => ({ ...d, partner: { ...d.partner, nextStage: 1, disabledEngines: ['engine'] } })) })) };
+    step([{ type: 'setThrottle', value: 1 }]);
+    step([{ type: 'setWarp', index: real.catalog.tuning.physicsWarpLevels.length }]);
+    expect(world.vessels[0]!.motion.kind).toBe('rails');
+    step([{ type: 'setEngineEnabled', partId: 'engine', enabled: true }]);
+    expect(world.warpIndex).toBe(0);
+    expect(world.vessels[0]!.motion.kind).toBe('physics');
+  });
+});

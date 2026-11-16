@@ -3,7 +3,7 @@ import type { MilestoneId } from '../data/careerSchema';
 import type { SimContext } from '../world/context';
 import type { SimEvent } from '../world/events';
 import { flightReadouts } from '../world/readouts';
-import { activeVessel, type VesselState, type WorldState } from '../world/state';
+import { DOCK_SEPARATOR, activeVessel, type VesselState, type WorldState } from '../world/state';
 import { recoveryFunds, sponsorshipFunds } from './costs';
 import { dockingMilestones, flightMilestones, returnMilestones } from './milestones';
 import { scienceShares, situationOf } from './science';
@@ -85,11 +85,34 @@ export function updateCareer(world: WorldState, sim: SimContext): { world: World
 export function payRecovery(world: WorldState, vessel: VesselState, sim: SimContext): { world: WorldState; events: SimEvent[] } {
   const career = world.career;
   if (!career) return { world, events: [] };
+  // A docked vessel (Milestone 7b) is recovered whole: each owner's parts and propellant at its own funded share, and
+  // the science every owner carries. With nothing docked this is the vessel's own figure, as always.
+  const owners = [
+    {
+      blueprint: vessel.blueprint,
+      fundedShare: vessel.fundedShare,
+      propellant: Object.fromEntries(Object.entries(vessel.propellant).filter(([id]) => !id.includes(DOCK_SEPARATOR))),
+    },
+    ...vessel.docked.map((dock) => {
+      const prefix = `${dock.dockId}${DOCK_SEPARATOR}`;
+      const propellant = Object.fromEntries(
+        Object.entries(vessel.propellant)
+          .filter(([id]) => id.startsWith(prefix))
+          .map(([id, kg]) => [id.slice(prefix.length), kg]),
+      );
+      return { blueprint: dock.partner.blueprint, fundedShare: dock.partner.fundedShare, propellant };
+    }),
+  ];
+  const records = vessel.docked.length === 0 ? vessel.records : [...new Set([...vessel.records, ...vessel.docked.flatMap((dock) => dock.partner.records)])];
   // Only the share the career paid for itself comes back; sponsorship is earned by flying.
-  const funds = recoveryFunds(vessel.blueprint, vessel.propellant, sim.catalog) * vessel.fundedShare + sponsorshipFunds(vessel.records, sim.catalog);
+  let partsFunds = 0;
+  for (const owner of owners) partsFunds += recoveryFunds(owner.blueprint, owner.propellant, sim.catalog) * owner.fundedShare;
+  const funds = vessel.docked.length === 0
+    ? recoveryFunds(vessel.blueprint, vessel.propellant, sim.catalog) * vessel.fundedShare + sponsorshipFunds(vessel.records, sim.catalog)
+    : partsFunds + sponsorshipFunds(records, sim.catalog);
   let science = 0;
   const returned = [...career.returned];
-  for (const situation of vessel.records) {
+  for (const situation of records) {
     if (returned.includes(situation)) continue;
     science += scienceShares(situation, sim.catalog).returned;
     returned.push(situation);
@@ -98,7 +121,7 @@ export function payRecovery(world: WorldState, vessel: VesselState, sim: SimCont
   const events: SimEvent[] = [
     { type: 'recoveryPaid', timeS: world.timeS, vesselId: vessel.id, vesselName: vessel.name, funds, science },
   ];
-  const paid = payMilestones(next, returnMilestones(vessel.records, sim.bodies.rootId), vessel.id, world.timeS, sim);
+  const paid = payMilestones(next, returnMilestones(records, sim.bodies.rootId), vessel.id, world.timeS, sim);
   next = paid.career;
   events.push(...paid.events);
   return { world: { ...world, career: next }, events };

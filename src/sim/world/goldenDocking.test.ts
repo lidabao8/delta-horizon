@@ -170,3 +170,31 @@ describe('a docked pair undocking, recorded once undocking worked (Milestone 7b 
     expect(fresh()).toEqual(golden('golden/docking/undock-docked-pair.json', fresh));
   });
 });
+
+describe('a version 9 save with a docked pair, written once (Milestone 7b review)', () => {
+  it('migrates to format 10 (each dock led by its partner, no engine switched off) and flies on as recorded', () => {
+    const save = golden(
+      '../save/fixtures/save-v9-docked.json',
+      () => {
+        // The docked pair as format 9 stored it: format 10's `lead` and `disabledEngines` taken out.
+        const world = findScenario('docked-pair').build(sim, starterRocket());
+        const file = JSON.parse(JSON.stringify(serializeSave({ world, revertToLaunch: null, revertToBuilder: null }, sim.catalog)));
+        const strip = (vessel: any): any => {
+          const { disabledEngines: _e, ...rest } = vessel;
+          return { ...rest, docked: rest.docked.map(({ lead: _l, ...dock }: any) => ({ ...dock, partner: strip(dock.partner) })) };
+        };
+        return { ...file, formatVersion: 9, world: { ...file.world, vessels: file.world.vessels.map(strip) } };
+      },
+      { writeOnce: true },
+    );
+    expect(save).toMatchObject({ formatVersion: 9 });
+    const loaded = deserializeSave(save, sim.catalog, 'save-v9-docked.json').world;
+    expect(loaded.vessels[0]!.docked[0]!.lead).toBe(loaded.vessels[0]!.docked[0]!.partner.id);
+    expect(loaded.vessels[0]!.disabledEngines).toEqual([]);
+    expect(loaded.vessels[0]!.docked[0]!.partner.disabledEngines).toEqual([]);
+    const fly = () => record(deserializeSave(save, sim.catalog, 'save-v9-docked.json').world, sim, () => [], 600, 150, 'warp');
+    const after = golden('../save/fixtures/save-v9-docked-after.json', () => normalise({ checkpoints: fly().checkpoints, events: fly().events }), { writeOnce: true });
+    const flown = fly();
+    expect(normalise({ checkpoints: flown.checkpoints, events: flown.events })).toEqual(after);
+  });
+});

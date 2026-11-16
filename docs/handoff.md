@@ -31,6 +31,17 @@ Updated 2026-11-16, after the session that built Milestone 7 (7a and 7b) and wro
 - **The mission clock and flight report restart** when undocking hands the player the partner's half (a new flown id).
 - **Δv left reads "— docked"** while docked: the engineer's computation reads one design at a time.
 - **Space fires the host's stages before any partner's** (the user did not answer the question; kept as built, to revisit with the builder).
+- **Ending a flight with a docked vessel removes its partners with it,** without a separate message.
+- **The tutorial's and the booster messages' wording read the vessel's own parts only:** for a docked vessel, "boosters separated" and the tutorial's count of decouplers left ignore the partner's parts (wording only).
+- **A version 9 save whose partner held partners of its own** migrates each with itself as its dock's lead (format 9 existed only during Milestone 7b; the sim never made such saves).
+
+### The advisor's review of 7b as a whole (2026-11-16), and what it changed
+
+- **A version 9 fixture with a docked pair** (`save-v9-docked.json` and its `-after`), so the 9 → 10 migration is tested on a dock and the flight goes on as recorded.
+- **Switching an engine on with the throttle open now ends rails warp first** (it left the vessel burning on rails before), and ends a "warp to" as opening the throttle does; tested.
+- **Recovering a docked vessel in a career pays for every owner's parts and propellant at its own funded share, and counts every owner's science records and return milestones** (it paid for the host only); tested.
+- Confirmed by the review: no older record or fixture changed; an undocked vessel assembles and separates exactly as before; capture, collision and the splitter keep momentum. The rest (ending a flight, wording, nested format 9 leads) recorded above as known limits.
+
 
 ## The user's requests for Milestone 5, the builder (2026-11-15, during 7b)
 

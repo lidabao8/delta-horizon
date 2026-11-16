@@ -73,3 +73,29 @@ describe('the career', () => {
     expect(world.career!.milestones).toContain('firstDocking');
   });
 });
+
+describe('recovering a docked vessel in a career (Milestone 7b review)', () => {
+  it("pays for every owner's parts and propellant at its own share, and counts the partner's science", async () => {
+    const { payRecovery } = await import('../career/update');
+    const { recoveryFunds, sponsorshipFunds } = await import('../career/costs');
+    const docked = dockedByHand(sim, tug({ name: 'Lander' }), tanker());
+    const host = activeVessel(docked)!;
+    const vessel = {
+      ...host,
+      fundedShare: 0.5,
+      records: ['cradle:lowSpace'],
+      docked: host.docked.map((dock) => ({ ...dock, partner: { ...dock.partner, fundedShare: 1, records: ['cradle:highSpace'] } })),
+    };
+    const world: WorldState = { ...docked, vessels: [vessel], career: newCareer(sim.catalog) };
+    const { events } = payRecovery(world, vessel, sim);
+    const paid = events.find((event) => event.type === 'recoveryPaid')!;
+    const own = Object.fromEntries(Object.entries(vessel.propellant).filter(([id]) => !id.includes('/')));
+    const theirs = { tank: vessel.propellant['d1/tank']! };
+    const expected =
+      recoveryFunds(vessel.blueprint, own, sim.catalog) * 0.5 +
+      recoveryFunds(vessel.docked[0]!.partner.blueprint, theirs, sim.catalog) * 1 +
+      sponsorshipFunds(['cradle:lowSpace', 'cradle:highSpace'], sim.catalog);
+    expect(paid.type === 'recoveryPaid' && paid.funds).toBeCloseTo(expected, 6);
+    expect(events.some((event) => event.type === 'milestoneReached' && event.milestone === 'returnFromSpace')).toBe(true);
+  });
+});
