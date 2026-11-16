@@ -2,7 +2,6 @@ import { getBody } from '../bodies/system';
 import type { Vec2 } from '../math/vec2';
 import { propagateKepler } from '../orbit/kepler';
 import { nodeDeltaV, type ManeuverNode } from '../orbit/maneuver';
-import { assemble } from '../vessel/assemble';
 import { burnTimeFor, enginesTogether } from '../vessel/deltaV';
 import { feedPlan } from '../vessel/feed';
 import { massProps } from '../vessel/massProps';
@@ -11,6 +10,7 @@ import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
 import { burnNode } from './nodes';
 import type { VesselState } from './state';
+import { vesselAssembly } from '../vessel/merged';
 
 /** Everything worth knowing about a vessel's planned burn. */
 export interface NodeInfo {
@@ -43,7 +43,7 @@ export function nodeInfo(vessel: VesselState, timeS: number, sim: SimContext): N
 
   // The engines that would burn at full throttle: those lit with propellant to draw on, or, before any is
   // lit, the engine at the bottom of the core.
-  const assembly = assemble(vessel.blueprint, sim.catalog);
+  const assembly = vesselAssembly(vessel, sim.catalog);
   const lit = vessel.isDebris
     ? []
     : feedPlan(assembly, vessel.propellant)

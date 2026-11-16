@@ -9,7 +9,7 @@ import { parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type Parachut
 import { attitudeControl, type SasMode, type VelocityReference } from '../flight/sas';
 import type { Tuning } from '../data/tuningSchema';
 import type { Vec2 } from '../math/vec2';
-import { assemble, type Assembly, type StackPart } from '../vessel/assemble';
+import type { Assembly, StackPart } from '../vessel/assemble';
 import { dragProfile } from '../vessel/drag';
 import { fullMassFlowKgS, thrustAt } from '../vessel/engine';
 import { NODE_DONE_BELOW_MS } from '../orbit/maneuver';
@@ -23,6 +23,7 @@ import { nodeInfo, nodeVector } from './maneuverInfo';
 import { burnNode } from './nodes';
 import { firingThrusters, rcsStep } from './rcs';
 import type { VesselState } from './state';
+import { vesselAssembly } from '../vessel/merged';
 
 /** Thrust within this long of the suggested start time begins the node's burn. */
 const NODE_BURN_WINDOW_S = 60;
@@ -134,7 +135,7 @@ export function rcsFiring(vessel: VesselState, assembly: Assembly, tuning: Tunin
  * leaving a vessel use: its engines burning, or its RCS firing.
  */
 export function thrusting(vessel: VesselState, sim: SimContext): boolean {
-  const assembly = assemble(vessel.blueprint, sim.catalog);
+  const assembly = vesselAssembly(vessel, sim.catalog);
   return engineStatus(vessel, assembly).burning || rcsFiring(vessel, assembly, sim.catalog.tuning);
 }
 
@@ -189,7 +190,7 @@ export function advanceVessel(
   /** The direction from the vessel to its target at the start of the step, for SAS's target modes; null with none. */
   targetDirectionRad: number | null = null,
 ): VesselAdvance {
-  const assembly = assemble(vessel.blueprint, sim.catalog);
+  const assembly = vesselAssembly(vessel, sim.catalog);
   const status = engineStatus(vessel, assembly);
   // A vessel on rails needs no stepping: its position is a function of time.
   if (vessel.motion.kind === 'rails') return { vessel, events: [] };

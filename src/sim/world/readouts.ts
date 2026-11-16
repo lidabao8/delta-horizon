@@ -6,7 +6,6 @@ import { fullParachuteAreaM2, parachuteOpenFraction, type ParachuteState, type P
 import type { SasMode, VelocityReference } from '../flight/sas';
 import { angleDelta } from '../math/angles';
 import { elementsFromState, timeToApoapsis, timeToPeriapsis } from '../orbit/elements';
-import { assemble } from '../vessel/assemble';
 import { contactShape, hasLegs, massProps } from '../vessel/massProps';
 import { legsMoving, legsOut } from './legs';
 import { armedParachuteWait, engineLit, engineStatus, totalThrustN } from './advanceVessel';
@@ -17,6 +16,7 @@ import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
 import { nodeInfo, type NodeInfo } from './maneuverInfo';
 import type { VesselState } from './state';
+import { vesselAssembly } from '../vessel/merged';
 
 /** Below this speed a velocity has no useful direction, so no marker is shown for it. */
 const MIN_MARKER_SPEED_MS = 0.5;
@@ -122,7 +122,7 @@ function stageTanks(vessel: VesselState, assembly: Assembly): StackPart[] {
 
 export function flightReadouts(vessel: VesselState, timeS: number, sim: SimContext): FlightReadouts {
   const body = getBody(sim.bodies, vessel.bodyId);
-  const assembly = assemble(vessel.blueprint, sim.catalog);
+  const assembly = vesselAssembly(vessel, sim.catalog);
   const props = massProps(assembly, vessel.propellant);
   const status = engineStatus(vessel, assembly);
   const nextStage = vessel.isDebris ? null : nextStageToFire(vessel.blueprint, vessel.nextStage);

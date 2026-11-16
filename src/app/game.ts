@@ -41,7 +41,6 @@ import { TransferPanel } from '../ui/transferPanel';
 import { PumpPanel } from '../ui/pumpPanel';
 import { UpcomingPanel, type UpcomingRow } from '../ui/upcomingPanel';
 import { UpcomingList } from './upcomingList';
-import { assemble } from '../sim/vessel/assemble';
 import { thrusting } from '../sim/world/advanceVessel';
 import { pumpableTanks } from '../sim/vessel/pump';
 import { nodePanelFigures, nodeStepMS, nudgeNode, periodAtNode, shiftNode, type EditedNode } from './nodeEditing';
@@ -81,6 +80,7 @@ import { downloadJson, pickJsonFile } from './storage/files';
 import { GameStore, type GameRecord, type SaveSlot } from './storage/gameStore';
 import { loadSettings, saveSettings } from './storage/settingsStore';
 import { DesignLibrary } from './storage/designLibrary';
+import { vesselAssembly } from '../sim/vessel/merged';
 
 /** A landing only gets a summary if the flight lasted at least this long. */
 const MIN_FLIGHT_FOR_SUMMARY_S = 10;
@@ -857,7 +857,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const vessel = inFlight ? activeVessel(scene.state) : undefined;
     // Once all three have been shown (or hints are off) there is nothing to look for.
     if (!vessel || !settings.hints || (['target', 'rcs', 'pump'] as const).every((id) => settings.hintsSeen.includes(id))) return {};
-    const assembly = assemble(vessel.blueprint, sim.catalog);
+    const assembly = vesselAssembly(vessel, sim.catalog);
     const tanks = assembly.allParts.filter((part) => part.propellantCapacityKg > 0);
     return {
       hasTarget: liveTarget(scene.state) !== null,
@@ -1034,7 +1034,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       pumpPanel.update(null);
       return;
     }
-    pumpPanel.update({ assembly: assemble(vessel.blueprint, sim.catalog), propellant: vessel.propellant, firing: thrusting(vessel, sim) });
+    pumpPanel.update({ assembly: vesselAssembly(vessel, sim.catalog), propellant: vessel.propellant, firing: thrusting(vessel, sim) });
   };
 
   // Upcoming events (Milestone 7): on the map in flight, and in the tracking station.

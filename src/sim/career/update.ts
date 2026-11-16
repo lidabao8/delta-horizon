@@ -1,6 +1,5 @@
 import { getBody } from '../bodies/system';
 import type { MilestoneId } from '../data/careerSchema';
-import { assemble } from '../vessel/assemble';
 import type { SimContext } from '../world/context';
 import type { SimEvent } from '../world/events';
 import { flightReadouts } from '../world/readouts';
@@ -9,10 +8,11 @@ import { recoveryFunds, sponsorshipFunds } from './costs';
 import { flightMilestones, returnMilestones } from './milestones';
 import { scienceShares, situationOf } from './science';
 import { credit, type CareerState } from './state';
+import { vesselAssembly } from '../vessel/merged';
 
 /** Only a vessel with a capsule records science. */
 export const canRecord = (vessel: VesselState, sim: SimContext): boolean =>
-  !vessel.isDebris && assemble(vessel.blueprint, sim.catalog).allParts.some((part) => part.def.command);
+  !vessel.isDebris && vesselAssembly(vessel, sim.catalog).allParts.some((part) => part.def.command);
 
 /** Pays the milestones in `ids` not reached before, with an event for each. */
 function payMilestones(

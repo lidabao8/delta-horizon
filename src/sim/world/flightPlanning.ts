@@ -2,7 +2,6 @@ import { airAt } from '../bodies/atmosphere';
 import { getBody } from '../bodies/system';
 import type { Blueprint } from '../data/blueprintSchema';
 import { timeToRadius } from '../orbit/events';
-import { assemble } from '../vessel/assemble';
 import { staged, vesselStats, type VesselStats } from '../vessel/deltaV';
 import { thrustAt } from '../vessel/engine';
 import { feedPlan } from '../vessel/feed';
@@ -11,6 +10,7 @@ import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
 import { groundClearanceM } from './rails';
 import type { VesselState } from './state';
+import { vesselAssembly } from '../vessel/merged';
 
 /**
  * Readouts for planning what to do next: how much Δv is left, when the
@@ -230,7 +230,7 @@ export function brakingStart(
 ): BrakingStart | null {
   if (vessel.motion.kind === 'landed' || vessel.isDebris || verticalSpeedMS >= 0) return null;
   const body = getBody(sim.bodies, vessel.bodyId);
-  const assembly = assemble(vessel.blueprint, sim.catalog);
+  const assembly = vesselAssembly(vessel, sim.catalog);
   const plan = feedPlan(assembly, vessel.propellant);
   const { r } = vesselKinematics(vessel, timeS, sim);
   const pressurePa = airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa;

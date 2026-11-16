@@ -57,13 +57,16 @@ describe('save format 9', () => {
   it('round-trips a partner that has a partner of its own, and refuses a port used by two docks', () => {
     const world = dockedPair();
     const host = world.vessels[0]!;
-    // The partner is a tug with a side port, docked by its nose port; a tanker is docked to its side port.
+    // The partner is a tug with a side port, docked by its nose port; a second such tug is docked side port to side port.
     const orbit = { r: { x: 0, y: 7.4e6 }, v: { x: -2300, y: 0 } };
-    const spawned = spawnInFlight(spawnInFlight(emptyWorld(), tug({ sidePort: true }), 'cradle', orbit, 0, sim).world, tanker(), 'cradle', orbit, 0, sim).world;
+    const spawned = spawnInFlight(spawnInFlight(emptyWorld(), tug({ sidePort: true }), 'cradle', orbit, 0, sim).world, tug({ sidePort: true }), 'cradle', orbit, 0, sim).world;
     const [middle, end] = spawned.vessels as [VesselState, VesselState];
-    const inner: DockedPartner = { dockId: 'd1', hostPortId: 'side-port', portId: 'port', partner: asPartner(end) };
+    const inner: DockedPartner = { dockId: 'd1', hostPortId: 'side-port', portId: 'side-port', partner: asPartner(end) };
     const outer: DockedPartner = { dockId: 'd1', hostPortId: 'port', portId: 'port', partner: { ...asPartner(middle), docked: [inner] } };
     const nested = { ...world, vessels: [{ ...host, docked: [outer], propellant: { ...host.propellant, 'd1/tank': 100, 'd1/d1/tank': 10 } }] };
+    // A stack port cannot dock to a side port.
+    const crosswise = { ...nested, vessels: [{ ...nested.vessels[0]!, docked: [{ ...outer, partner: { ...outer.partner, docked: [{ ...inner, portId: 'port' }] } }] }] };
+    expect(() => roundTrip(crosswise)).toThrow(/a stack port and a side port cannot dock/);
     expect(roundTrip(nested)).toEqual(nested);
     // The middle tug's nose port is taken by the outer dock: a partner of its own may not use it too.
     const twice = { ...nested, vessels: [{ ...nested.vessels[0]!, docked: [{ ...outer, partner: { ...outer.partner, docked: [{ ...inner, hostPortId: 'port' }] } }] }] };

@@ -6,6 +6,7 @@ import { BLUEPRINT_FORMAT_VERSION, BlueprintSchema } from '../data/blueprintSche
 import { stackIssues, stagingIssues } from '../vessel/blueprint';
 import { activeEngine, autoStage } from '../vessel/staging';
 import { assemble } from '../vessel/assemble';
+import { dockRefusal } from '../vessel/merged';
 import type { Tuning } from '../data/tuningSchema';
 import { DOCK_SEPARATOR, type VesselState, type WorldState } from '../world/state';
 import { WorldSchema } from './worldSchema';
@@ -294,6 +295,11 @@ function dockIssues(vessel: Pick<VesselState, 'blueprint' | 'docked' | 'propella
     }
   };
   check(vessel, where);
+  // Only once the records themselves are sound: that each partner can be placed at its port (the ports face each other).
+  if (issues.length === 0) {
+    const refused = dockRefusal(vessel, catalog);
+    if (refused) issues.push(`${where}.docked: ${refused}`);
+  }
   const tanks = new Set(mergedIds(vessel, catalog, true));
   for (const id of Object.keys(vessel.propellant)) {
     if (id.includes(DOCK_SEPARATOR) && !tanks.has(id)) issues.push(`${where}.propellant: "${id}" is not a tank of a docked partner`);

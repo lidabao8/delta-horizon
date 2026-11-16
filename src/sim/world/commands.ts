@@ -22,6 +22,7 @@ import { warpTargetTime } from './warpTarget';
 import { placeNode, withoutNode } from './nodes';
 import { research, upgradeLaunchpad } from '../career/launch';
 import { allowed } from '../career/tech';
+import { vesselAssembly } from '../vessel/merged';
 
 /**
  * Everything the player can tell the sim to do. Commands are the only way
@@ -101,7 +102,7 @@ const updated = (world: WorldState, vessel: VesselState, events: readonly SimEve
 function canTranslate(vessel: VesselState | undefined, sim: SimContext): boolean {
   // RCS never fires on a landed vessel, so its arrow keys change nothing there either.
   if (!vessel || vessel.isDebris || vessel.motion.kind === 'landed') return false;
-  const assembly = assemble(vessel.blueprint, sim.catalog);
+  const assembly = vesselAssembly(vessel, sim.catalog);
   if (rcsThrusters(assembly).length === 0) return false;
   return feedPlan(assembly, vessel.propellant, true).thrusters.some((thruster) => thruster.pool !== null);
 }
@@ -149,7 +150,7 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
       return updated(world, { ...vessel, steer: clamp(command.value, -1, 1) });
 
     case 'pumpPropellant': {
-      const assembly = assemble(vessel.blueprint, sim.catalog);
+      const assembly = vesselAssembly(vessel, sim.catalog);
       if (thrusting(vessel, sim) || pumpBlocker(assembly, command.fromId, command.toId) !== null) return unchanged(world);
       const amountKg = command.amountKg === null ? Infinity : command.amountKg;
       const { propellant, movedKg } = pump(assembly, vessel.propellant, command.fromId, command.toId, amountKg);
@@ -167,7 +168,7 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
       if (!allowed(world.career, sim.catalog).sasModes.includes(command.mode)) return unchanged(world);
       if (command.mode !== 'hold') return updated(world, { ...vessel, sasMode: command.mode });
       // Hold where the vessel will come to rest, not where it happens to point mid-turn.
-      const assembly = assemble(vessel.blueprint, sim.catalog);
+      const assembly = vesselAssembly(vessel, sim.catalog);
       const inertiaKgM2 = massProps(assembly, vessel.propellant).inertiaKgM2;
       return updated(world, {
         ...vessel,
@@ -208,7 +209,7 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
       return stage(world, vessel, sim);
 
     case 'toggleLegs': {
-      if (!hasLegs(assemble(vessel.blueprint, sim.catalog))) return unchanged(world);
+      if (!hasLegs(vesselAssembly(vessel, sim.catalog))) return unchanged(world);
       if (vessel.motion.kind === 'landed') {
         return { world, events: [{ type: 'legsRefused', timeS: world.timeS, vesselId: vessel.id }] };
       }

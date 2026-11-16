@@ -105,10 +105,11 @@ export function deployedLegs(assembly: Assembly): readonly DeployedLeg[] {
         const outward = Math.sign(part.acrossM - (parent?.acrossM ?? 0)) || 1;
         const inner = part.acrossM - (outward * part.diameterM) / 2;
         const footAcrossM = part.acrossM + outward * (part.diameterM / 2 + part.def.leg!.reachOutM);
+        // A turned leg (on a docked partner the other way up) reaches toward the nose instead.
         return {
           id: part.instanceId,
-          footM: part.centreM - part.def.leg!.reachBelowM,
-          topM: part.bottomM + part.heightM,
+          footM: part.reversed ? part.centreM + part.def.leg!.reachBelowM : part.centreM - part.def.leg!.reachBelowM,
+          topM: part.reversed ? part.bottomM : part.bottomM + part.heightM,
           acrossMinM: Math.min(inner, footAcrossM),
           acrossMaxM: Math.max(inner, footAcrossM),
           footAcrossM,
@@ -129,7 +130,8 @@ export const hasLegs = (assembly: Assembly): boolean => deployedLegs(assembly).l
  * Null unless there are feet on both sides of the centre of mass.
  */
 export function legTipAngleRad(assembly: Assembly, props: Pick<MassProps, 'comM' | 'comAcrossM'>): number | null {
-  const legs = deployedLegs(assembly);
+  // Only legs reaching down stand the vessel up: a turned leg's foot is above it.
+  const legs = deployedLegs(assembly).filter((leg) => leg.footM <= leg.topM);
   const offsets = legs.map((leg) => leg.footAcrossM - props.comAcrossM);
   if (!offsets.some((offset) => offset > 0) || !offsets.some((offset) => offset < 0)) return null;
   const stanceM = Math.min(...offsets.map(Math.abs));
@@ -154,8 +156,10 @@ export function contactShape(assembly: Assembly, props: Pick<MassProps, 'comM' |
     },
   ];
   for (const column of assembly.columns.slice(1)) {
-    const top = column[0]!;
-    const bottom = column.at(-1)!;
+    // A turned column (a docked partner the other way up) has its own top lowest.
+    const turned = column[0]!.reversed === true;
+    const top = turned ? column.at(-1)! : column[0]!;
+    const bottom = turned ? column[0]! : column.at(-1)!;
     const columnHalf = column.reduce((widest, part) => Math.max(widest, part.diameterM), 0) / 2;
     rects.push({
       alongMinM: bottom.bottomM - comM,
@@ -169,9 +173,10 @@ export function contactShape(assembly: Assembly, props: Pick<MassProps, 'comM' |
   for (const part of assembly.sideParts) {
     const leg = deployed?.get(part.instanceId);
     if (leg) {
+      // A turned leg's foot is above its top (it reaches toward the nose); the rectangle spans the two either way.
       rects.push({
-        alongMinM: leg.footM - comM,
-        alongMaxM: leg.topM - comM,
+        alongMinM: Math.min(leg.footM, leg.topM) - comM,
+        alongMaxM: Math.max(leg.footM, leg.topM) - comM,
         acrossMinM: leg.acrossMinM - comAcrossM,
         acrossMaxM: leg.acrossMaxM - comAcrossM,
         bottomPartId: part.instanceId,

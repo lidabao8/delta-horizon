@@ -8,6 +8,11 @@ Updated 2026-11-15, after the session that built Milestone 4 (4a and 4b) and pla
 - **Hand checks 11 and 12 cannot be done** (user). Docking is therefore not tuned by hand; its values stay starting values until the user can play.
 - 7a and 7b are balanced to cost about the same: 7a has the warp change, chained nodes and the port parts besides the rendezvous tools; 7b has collision and docking.
 
+## Milestone 7b (in progress)
+
+- **B0 and B1 are built.** B2a is being built in three commits: (1) the merged shape (`src/sim/vessel/merged.ts`), drag, contact and legs for turned parts, every reader of a flying vessel switched to `vesselAssembly`, a guard test (`src/sim/mergedAssembly.test.ts`) — **committed**; (2) engines, RCS, the lit lookup and the readouts; (3) the drawing. A session continuing B2a starts at the first piece not committed (`git log`).
+- **To put to the user before B4 (advisor):** one throttle drives every lit engine, so two craft that flew to orbit and dock nose to nose have opposed lit engines: opening the throttle gives no push while both drain. Do not add a per-engine switch without asking.
+
 ## The user's requests for Milestone 5, the builder (2026-11-15, during 7b)
 
 To be included in the Milestone 5 proposal and its prompt, besides what was planned (pick up and place, placing docking ports and RCS blocks, showing a port's facing, aligning side ports, warning when a part under an engine stops it):

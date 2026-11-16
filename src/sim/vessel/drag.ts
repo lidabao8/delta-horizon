@@ -55,14 +55,20 @@ export function dragProfile(assembly: Assembly): DragProfile {
     let noseFirstM2 = 0;
     let tailFirstM2 = 0;
     for (const column of assembly.columns) {
+      // A turned column (a docked partner the other way up) meets the air with its bottom faces first going nose-first.
+      if (column[0]?.reversed) {
+        noseFirstM2 += endOnDrag([...column].reverse(), bottom);
+        tailFirstM2 += endOnDrag(column, top);
+        continue;
+      }
       noseFirstM2 += endOnDrag(column, top);
       tailFirstM2 += endOnDrag([...column].reverse(), bottom);
     }
     let legsNoseFirstM2 = 0;
     let legsTailFirstM2 = 0;
     for (const part of assembly.sideParts) {
-      const nose = top(part) * faceArea(part.diameterM);
-      const tail = bottom(part) * faceArea(part.diameterM);
+      const nose = (part.reversed ? bottom(part) : top(part)) * faceArea(part.diameterM);
+      const tail = (part.reversed ? top(part) : bottom(part)) * faceArea(part.diameterM);
       if (part.def.leg) {
         legsNoseFirstM2 += nose;
         legsTailFirstM2 += tail;

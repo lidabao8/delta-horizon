@@ -17,7 +17,6 @@ import { bodyRootStateAt, getBody, type Body } from '../sim/bodies/system';
 import { FIXED_DT_S } from '../sim/constants';
 import { TWO_PI, angleDelta, wrapPi } from '../sim/math/angles';
 import { vlerp, type Vec2 } from '../sim/math/vec2';
-import { assemble } from '../sim/vessel/assemble';
 import { massProps } from '../sim/vessel/massProps';
 import { fullParachuteAreaM2, parachuteOpenFraction } from '../sim/flight/parachute';
 import { engineStatus, referenceVelocity } from '../sim/world/advanceVessel';
@@ -42,6 +41,7 @@ import type { EditedNode } from './nodeEditing';
 import { liveTarget, nextTargetInRange, targetReadouts } from '../sim/world/target';
 import { targetApproach, type TargetApproach } from '../sim/world/targetApproach';
 import type { BodyAppearance } from '../sim/data/bodySchema';
+import { vesselAssembly } from '../sim/vessel/merged';
 
 /** A step's events, with the vessel that was being flown when they happened. */
 export type EventListener = (events: readonly SimEvent[], activeVesselId: string | null) => void;
@@ -249,7 +249,7 @@ export class FlightScene {
     for (const event of result.events) {
       if (event.type === 'destroyed') {
         const lost = findVessel(before, event.vesselId);
-        const sizeM = lost ? assemble(lost.blueprint, this.sim.catalog).heightM : 4;
+        const sizeM = lost ? vesselAssembly(lost, this.sim.catalog).heightM : 4;
         this.view.explode(event.longitudeRad, event.timeS, Math.max(2, sizeM * 0.35));
       }
       if (event.vesselId !== before.activeVesselId) continue;
@@ -284,7 +284,7 @@ export class FlightScene {
           ? vesselKinematics(earlier, this.previous.timeS, this.sim)
           : now;
       const r = vlerp(before.r, now.r, alpha);
-      const assembly = assemble(vessel.blueprint, this.sim.catalog);
+      const assembly = vesselAssembly(vessel, this.sim.catalog);
       const open = parachuteOpenFraction(vessel.parachute, timeS, this.sim.catalog.tuning.parachuteOpeningTimeS);
       const air = referenceVelocity(body, now.r, now.v, 'surface');
       const props = massProps(assembly, vessel.propellant);

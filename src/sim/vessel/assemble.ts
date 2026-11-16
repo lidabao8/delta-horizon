@@ -34,6 +34,11 @@ export interface StackPart {
   readonly acrossM: number;
   /** Index of its column in `Assembly.columns` (0 is the core), or −1 for a side part. */
   readonly column: number;
+  /**
+   * Turned end for end (and side for side): a part of a docked partner that
+   * docked the other way up (Milestone 7b). Absent on every other part.
+   */
+  readonly reversed?: true;
 }
 
 /**
@@ -55,6 +60,8 @@ export interface Assembly {
   readonly maxDiameterM: number;
   /** The lowest face of any part, relative to the base of the core: exactly 0 unless a side part reaches lower. */
   readonly lowestM: number;
+  /** The docks joining a merged vessel's parts (Milestone 7b): each pair of port ids. Absent unless something is docked. */
+  readonly docks?: readonly { readonly hostPortId: string; readonly portId: string }[];
 }
 
 const cache = new WeakMap<Catalog, WeakMap<Blueprint, Assembly>>();

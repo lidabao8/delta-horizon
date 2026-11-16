@@ -1,11 +1,11 @@
 import { inAtmosphere } from '../bodies/atmosphere';
 import { getBody } from '../bodies/system';
 import { propagateKepler, type StateVector } from '../orbit/kepler';
-import { assemble } from '../vessel/assemble';
 import { massProps, standingHeightM } from '../vessel/massProps';
 import { thrusting } from './advanceVessel';
 import type { SimContext } from './context';
 import type { VesselState } from './state';
+import { vesselAssembly } from '../vessel/merged';
 
 /** Where a vessel on rails is at world time `timeS`. */
 export function railsStateAt(vessel: VesselState, timeS: number, sim: SimContext): StateVector {
@@ -51,6 +51,6 @@ export function railsBlocker(vessel: VesselState, sim: SimContext): 'thrusting' 
  * heading: out if they are deployed or deploying.
  */
 export const groundClearanceM = (vessel: VesselState, sim: SimContext): number => {
-  const assembly = assemble(vessel.blueprint, sim.catalog);
+  const assembly = vesselAssembly(vessel, sim.catalog);
   return standingHeightM(assembly, massProps(assembly, vessel.propellant), vessel.legs.deployed);
 };
