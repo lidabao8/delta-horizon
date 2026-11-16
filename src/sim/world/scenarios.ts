@@ -272,6 +272,42 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    id: 'bump',
+    name: 'Drifting into each other',
+    description: 'Two RCS craft 80 km up, nose to nose 8 m apart and closing at 1 m/s: they meet and stop (with ports, from Milestone 7b step B4, they dock if slow and straight enough).',
+    build: (sim) => {
+      const body = rootBody(sim);
+      const radiusM = body.radiusM + 80_000;
+      const speedMS = Math.sqrt(body.mu / radiusM);
+      const direction = Math.sign(body.rotationRateRadS) || 1;
+      const craft = (name: string): Blueprint => ({
+        formatVersion: 2,
+        name,
+        parts: [
+          { id: 'capsule', partId: 'capsule', attachedTo: null },
+          { id: 'port', partId: 'docking-port', attachedTo: { instanceId: 'capsule', node: 'top' } },
+          { id: 'tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 2 }, attachedTo: { instanceId: 'capsule', node: 'bottom' } },
+          { id: 'engine', partId: 'engine-l', attachedTo: { instanceId: 'tank', node: 'bottom' } },
+          { id: 'rcs-l', partId: 'rcs-block', mirror: 'rcs-r', attachedTo: { instanceId: 'tank', node: 'left', alongM: 1 } },
+          { id: 'rcs-r', partId: 'rcs-block', mirror: 'rcs-l', attachedTo: { instanceId: 'tank', node: 'right', alongM: 1 } },
+        ],
+      });
+      const at = (aheadM: number, extraMS: number) => {
+        const angle = Math.PI / 2 + (direction * aheadM) / radiusM;
+        const heading = angle + (direction * Math.PI) / 2;
+        return {
+          state: { r: { x: radiusM * Math.cos(angle), y: radiusM * Math.sin(angle) }, v: { x: (speedMS + extraMS) * Math.cos(heading), y: (speedMS + extraMS) * Math.sin(heading) } },
+          heading,
+        };
+      };
+      // The ports' faces 8 m apart: each craft's center of mass is a few meters behind its port.
+      const ahead = at(16, 0);
+      const behind = at(0, 1);
+      const first = spawnInFlight(emptyWorld(), craft('Visitor'), body.id, ahead.state, ahead.heading + Math.PI, sim, false).world;
+      return spawnInFlight(first, craft('Host'), body.id, behind.state, behind.heading, sim, false).world;
+    },
+  },
+  {
     id: 'crowd',
     name: 'Many flights',
     description: 'The rocket on the pad, four landers falling nearby and eight vessels in orbit, for checking performance.',

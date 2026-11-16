@@ -10,7 +10,7 @@ Updated 2026-11-15, after the session that built Milestone 4 (4a and 4b) and pla
 
 ## Milestone 7b (in progress)
 
-- **B0, B1, B2a and B2b are built.** B2a was built in three commits: (1) the merged shape (`src/sim/vessel/merged.ts`), drag, contact and legs for turned parts, every reader of a flying vessel switched to `vesselAssembly`, a guard test (`src/sim/mergedAssembly.test.ts`) — **committed**; (2) engines, RCS, the lit lookup and the readouts — **committed**; (3) the drawing — **committed**. B2a is done.
+- **B0, B1, B2a, B2b and B3 are built.** B2a was built in three commits: (1) the merged shape (`src/sim/vessel/merged.ts`), drag, contact and legs for turned parts, every reader of a flying vessel switched to `vesselAssembly`, a guard test (`src/sim/mergedAssembly.test.ts`) — **committed**; (2) engines, RCS, the lit lookup and the readouts — **committed**; (3) the drawing — **committed**. B2a is done.
 - **To put to the user before B4 (advisor):** (1) one throttle drives every lit engine, so two craft that flew to orbit and dock nose to nose have opposed lit engines: opening the throttle gives no push while both drain. (2) Space fires the vessel's own stages before any partner's, so a partner's stages wait until every stage the host has left (decouplers, its parachute) has fired. Do not add a per-engine switch or a staging control without asking.
 
 ## The user's requests for Milestone 5, the builder (2026-11-15, during 7b)

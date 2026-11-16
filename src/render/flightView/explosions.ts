@@ -7,6 +7,8 @@ const DURATION_S = 2.2;
 interface Explosion {
   /** Body-fixed longitude of the crash. */
   readonly longitudeRad: number;
+  /** For a collision in flight (Milestone 7b): where it happened, relative to the body's center; it stays there. */
+  readonly at?: Vec2;
   readonly startTimeS: number;
   /** Rough size of what blew up (m). */
   readonly sizeM: number;
@@ -18,10 +20,10 @@ export class ExplosionLayer {
   readonly container = new Container();
   private explosions: Explosion[] = [];
 
-  add(longitudeRad: number, startTimeS: number, sizeM: number): void {
+  add(longitudeRad: number, startTimeS: number, sizeM: number, at?: Vec2): void {
     const graphic = new Graphics();
     this.container.addChild(graphic);
-    this.explosions.push({ longitudeRad, startTimeS, sizeM, graphic });
+    this.explosions.push({ longitudeRad, startTimeS, sizeM, graphic, ...(at ? { at } : {}) });
   }
 
   clear(): void {
@@ -33,14 +35,18 @@ export class ExplosionLayer {
   reducedFlashing = false;
 
   /** `surfacePoint` gives the position, relative to the camera focus, of the ground at a body-fixed longitude. */
-  update(timeS: number, surfacePoint: (longitudeRad: number) => { position: Vec2; upRad: number }): void {
+  update(timeS: number, surfacePoint: (longitudeRad: number) => { position: Vec2; upRad: number }, centre?: Vec2): void {
     this.explosions = this.explosions.filter((explosion) => {
       const age = timeS - explosion.startTimeS;
       if (age < 0 || age > DURATION_S) {
         explosion.graphic.destroy();
         return false;
       }
-      const { position, upRad } = surfacePoint(explosion.longitudeRad);
+      // A collision in flight sits where it happened; a crash sits on the ground and turns with it.
+      const { position, upRad } =
+        explosion.at && centre
+          ? { position: { x: centre.x + explosion.at.x, y: centre.y + explosion.at.y }, upRad: Math.atan2(explosion.at.y, explosion.at.x) }
+          : surfacePoint(explosion.longitudeRad);
       const g = explosion.graphic;
       g.clear();
       g.position.set(position.x, position.y);

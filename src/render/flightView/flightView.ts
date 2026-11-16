@@ -167,7 +167,7 @@ export class FlightView {
         },
         upRad,
       };
-    });
+    }, { x: view.centreX, y: view.centreY });
   }
 
   /** Applies the graphics settings: how many stars, and whether flames flicker and explosions flash. */
@@ -178,8 +178,8 @@ export class FlightView {
   }
 
   /** Starts an explosion on the ground at a body-fixed longitude. */
-  explode(longitudeRad: number, timeS: number, sizeM: number): void {
-    this.explosions.add(longitudeRad, timeS, sizeM);
+  explode(longitudeRad: number, timeS: number, sizeM: number, at?: Vec2): void {
+    this.explosions.add(longitudeRad, timeS, sizeM, at);
   }
 
   /** Removes effects left over from a world that has been replaced. */

@@ -39,6 +39,8 @@ export function describeLoss(event: DestroyedEvent, bodyName: string): string {
       return `${event.vesselName} touched down on ${bodyName} sliding sideways at ${formatSpeed(event.horizontalSpeedMS)}.`;
     case 'tilt':
       return `${event.vesselName} touched down on ${bodyName} tilted ${Math.round((event.tiltRad * 180) / Math.PI)}° from upright.`;
+    case 'collision':
+      return `${event.vesselName} broke up in a collision at ${formatSpeed(event.collision?.closingSpeedMS ?? 0)}.`;
   }
 }
 

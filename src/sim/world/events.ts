@@ -112,11 +112,13 @@ export type SimEvent =
       readonly bodyId: string;
       /** Body-fixed longitude of the wreck. */
       readonly longitudeRad: number;
-      /** Why the touchdown check failed. */
-      readonly cause: 'vertical speed' | 'horizontal speed' | 'tilt';
+      /** Why the touchdown check failed, or `collision` with another vessel (Milestone 7b). */
+      readonly cause: 'vertical speed' | 'horizontal speed' | 'tilt' | 'collision';
       readonly descentSpeedMS: number;
       readonly horizontalSpeedMS: number;
       readonly tiltRad: number;
+      /** Only on a collision (Milestone 7b): how fast the two met, the other vessel, and where (relative to the body). */
+      readonly collision?: { readonly closingSpeedMS: number; readonly otherVesselId: string; readonly at: { readonly x: number; readonly y: number } };
     }
   | {
       /** The flown vessel recorded a situation nobody had recorded before; its transmitted share was paid. */

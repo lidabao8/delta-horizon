@@ -50,6 +50,8 @@ export type EventListener = (events: readonly SimEvent[], activeVesselId: string
 interface Wreck {
   readonly bodyId: string;
   readonly longitudeRad: number;
+  /** A collision in flight (Milestone 7b): where it happened, relative to the body's center. */
+  readonly at?: Vec2;
 }
 
 /**
@@ -250,7 +252,7 @@ export class FlightScene {
       if (event.type === 'destroyed') {
         const lost = findVessel(before, event.vesselId);
         const sizeM = lost ? vesselAssembly(lost, this.sim.catalog).heightM : 4;
-        this.view.explode(event.longitudeRad, event.timeS, Math.max(2, sizeM * 0.35));
+        this.view.explode(event.longitudeRad, event.timeS, Math.max(2, sizeM * 0.35), event.collision?.at);
       }
       if (event.vesselId !== before.activeVesselId) continue;
       if (event.type === 'liftoff' && !this.liftedOff) {
@@ -259,7 +261,7 @@ export class FlightScene {
         this.revertPoint = before;
       }
       if (event.type === 'destroyed') {
-        this.wreck = { bodyId: event.bodyId, longitudeRad: event.longitudeRad };
+        this.wreck = { bodyId: event.bodyId, longitudeRad: event.longitudeRad, ...(event.collision ? { at: event.collision.at } : {}) };
       }
     }
     if (result.events.length > 0) this.onEvents(result.events, before.activeVesselId);
@@ -318,7 +320,7 @@ export class FlightScene {
 
     if (!focus) {
       focus = this.wreck
-        ? surfaceStateAt(body, this.wreck.longitudeRad, timeS, 4).r
+        ? (this.wreck.at ?? surfaceStateAt(body, this.wreck.longitudeRad, timeS, 4).r)
         : surfaceStateAt(body, body.launchSite?.longitudeRad ?? Math.PI / 2, timeS, 4).r;
     }
 

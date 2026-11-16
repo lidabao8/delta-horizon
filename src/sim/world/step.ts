@@ -3,6 +3,10 @@ import { getBody } from '../bodies/system';
 import { FIXED_DT_S } from '../constants';
 import { isTargetMode } from '../flight/sas';
 import { advanceVessel } from './advanceVessel';
+import { vesselAssembly } from '../vessel/merged';
+import { massProps } from '../vessel/massProps';
+import { longitudeAt } from '../bodies/rotation';
+import { reachM, resolveContacts, type ContactBody } from './collision';
 import { targetReadouts } from './target';
 import { applyCommand, type Command } from './commands';
 import type { SimContext } from './context';
@@ -50,6 +54,8 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
   }
 
   const timeS = current.timeS + FIXED_DT_S;
+  // Vessels touching each other (Milestone 7b): answered after every vessel has moved.
+  activeVesselId = collide(vessels, activeVesselId, timeS, sim, events);
   // The first landing on each body away from home is announced once.
   let landedOn = current.landedOn;
   for (const event of [...events]) {
@@ -72,6 +78,83 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
     world: { ...current, vessels: manageRange(vessels, activeVesselId, timeS, sim, events), activeVesselId, timeS, landedOn },
     events,
   };
+}
+
+/**
+ * Contact between vessels in physics around the same body (Milestone 7b step
+ * B3): every part of each is a box; parts moving toward each other stop
+ * against each other with momentum kept. A vessel whose touching part met the
+ * other faster than that part's crash tolerance is destroyed (both may be).
+ * Vessels that do not touch are left exactly as they were. Mutates `vessels`
+ * and `events`; returns the flown vessel's id (null once it is destroyed).
+ */
+function collide(vessels: VesselState[], activeVesselId: string | null, timeS: number, sim: SimContext, events: SimEvent[]): string | null {
+  const flying = vessels.map((vessel, index) => ({ vessel, index })).filter(({ vessel }) => vessel.motion.kind === 'physics');
+  if (flying.length < 2) return activeVesselId;
+  const byBody = new Map<string, typeof flying>();
+  for (const entry of flying) byBody.set(entry.vessel.bodyId, [...(byBody.get(entry.vessel.bodyId) ?? []), entry]);
+  const destroyed = new Set<number>();
+  for (const group of byBody.values()) {
+    if (group.length < 2) continue;
+    const bodies: ContactBody[] = group.map(({ vessel }) => {
+      const motion = vessel.motion as Extract<VesselState['motion'], { kind: 'physics' }>;
+      const assembly = vesselAssembly(vessel, sim.catalog);
+      const props = massProps(assembly, vessel.propellant);
+      return {
+        r: motion.r,
+        v: motion.v,
+        angleRad: vessel.angleRad,
+        rateRadS: vessel.angularRateRadS,
+        massKg: props.massKg,
+        inertiaKgM2: props.inertiaKgM2,
+        placed: { r: motion.r, angleRad: vessel.angleRad, assembly, comM: props.comM, comAcrossM: props.comAcrossM },
+        reach: reachM(assembly, props),
+      };
+    });
+    const collisions = resolveContacts(bodies);
+    if (collisions.length === 0) continue;
+    // Only the vessels that took part change.
+    const touched = new Set(collisions.flatMap((collision) => [collision.a, collision.b]));
+    for (const at of touched) {
+      const body = bodies[at]!;
+      const { vessel, index } = group[at]!;
+      vessels[index] = { ...vessel, motion: { kind: 'physics', r: body.r, v: body.v }, angularRateRadS: body.rateRadS };
+    }
+    for (const collision of collisions) {
+      for (const [self, other, partId] of [
+        [collision.a, collision.b, collision.contact.partA],
+        [collision.b, collision.a, collision.contact.partB],
+      ] as const) {
+        const { vessel, index } = group[self]!;
+        const part = bodies[self]!.placed.assembly.allParts.find((candidate) => candidate.instanceId === partId);
+        if (!part || collision.closingSpeedMS <= part.def.crashToleranceMS || destroyed.has(index)) continue;
+        destroyed.add(index);
+        const body = getBody(sim.bodies, vessel.bodyId);
+        const at = collision.contact.point;
+        events.push({
+          type: 'destroyed',
+          timeS,
+          vesselId: vessel.id,
+          vesselName: vessel.name,
+          isDebris: vessel.isDebris,
+          bodyId: body.id,
+          longitudeRad: longitudeAt(body, at, timeS),
+          cause: 'collision',
+          descentSpeedMS: 0,
+          horizontalSpeedMS: 0,
+          tiltRad: 0,
+          collision: { closingSpeedMS: collision.closingSpeedMS, otherVesselId: group[other]!.vessel.id, at },
+        });
+      }
+    }
+  }
+  if (destroyed.size === 0) return activeVesselId;
+  let active = activeVesselId;
+  for (const index of [...destroyed].sort((a, b) => b - a)) {
+    if (vessels[index]!.id === active) active = null;
+    vessels.splice(index, 1);
+  }
+  return active;
 }
 
 /**
