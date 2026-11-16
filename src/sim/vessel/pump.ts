@@ -17,7 +17,12 @@ export type PumpBlocker = 'sameTank' | 'notATank' | 'walled' | null;
 export const stopsPumping = (part: StackPart): boolean =>
   Boolean(part.def.decoupler) || (Boolean(part.def.radialDecoupler) && !part.crossfeed) || Boolean(part.def.dockingPort);
 
-/** The tanks connected to `fromId` without passing a part that stops pumping (the tank itself included). */
+/**
+ * The tanks connected to `fromId` without passing a part that stops pumping
+ * (the tank itself included). A docked port (Milestone 7b step B7) lets the
+ * pump through to the port it is docked to, so propellant crosses a dock;
+ * engines still never draw across one.
+ */
 export function pumpableTanks(assembly: Assembly, fromId: string): StackPart[] {
   const byId = new Map(assembly.allParts.map((part) => [part.instanceId, part]));
   const start = byId.get(fromId);
@@ -27,16 +32,23 @@ export function pumpableTanks(assembly: Assembly, fromId: string): StackPart[] {
     if (part.parentId === null) continue;
     children.set(part.parentId, [...(children.get(part.parentId) ?? []), part]);
   }
+  const docked = new Map<string, string>();
+  for (const dock of assembly.docks ?? []) {
+    docked.set(dock.hostPortId, dock.portId);
+    docked.set(dock.portId, dock.hostPortId);
+  }
   const seen = new Set<string>([start.instanceId]);
   const queue: StackPart[] = [start];
   const tanks: StackPart[] = [];
   while (queue.length > 0) {
     const part = queue.shift()!;
     if (part.propellantCapacityKg > 0) tanks.push(part);
-    // A wall is reached but not passed.
-    if (part !== start && stopsPumping(part)) continue;
+    // A wall is reached but not passed; a docked port is no wall, and leads on to its partner.
+    const across = docked.get(part.instanceId);
+    if (part !== start && stopsPumping(part) && across === undefined) continue;
     const parent = part.parentId === null ? undefined : byId.get(part.parentId);
-    for (const next of [...(parent ? [parent] : []), ...(children.get(part.instanceId) ?? [])]) {
+    const dockedTo = across === undefined ? undefined : byId.get(across);
+    for (const next of [...(parent ? [parent] : []), ...(children.get(part.instanceId) ?? []), ...(dockedTo ? [dockedTo] : [])]) {
       if (seen.has(next.instanceId)) continue;
       seen.add(next.instanceId);
       queue.push(next);

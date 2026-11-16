@@ -32,6 +32,14 @@ export function flightMilestones(readouts: FlightReadouts, body: Body, homeBodyI
   return reached;
 }
 
+/**
+ * The milestone reached by docking (Milestone 7b): two vessels docked in
+ * flight around any body, judged from the flown vessel.
+ */
+export function dockingMilestones(vessel: { readonly docked: readonly unknown[] }, landed: boolean): MilestoneId[] {
+  return vessel.docked.length > 0 && !landed ? ['firstDocking'] : [];
+}
+
 /** The milestones a recovered vessel earns, from the situations it carried home. */
 export function returnMilestones(records: readonly string[], homeBodyId: string): MilestoneId[] {
   const reached: MilestoneId[] = [];

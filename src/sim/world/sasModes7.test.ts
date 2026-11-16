@@ -90,16 +90,18 @@ describe('SAS target and radial modes', () => {
     expect(activeVessel(loaded)!.sasMode).toBe('target');
   });
 
-  it('in a career, the radial modes come with the Stability system; the target modes are locked until the Docking node', () => {
+  it('in a career, the radial modes come with the Stability system; the target modes with the Docking node', () => {
     const career = newCareer(sim.catalog);
     expect(allowed(career, sim.catalog).sasModes).not.toContain('radialOut');
     const stable = { ...career, researched: [...career.researched, 'sas'] };
     expect(allowed(stable, sim.catalog).sasModes).toEqual(expect.arrayContaining(['radialOut', 'radialIn']));
     expect(sasModeUnlocks(sim.catalog).radialIn).toBe('Stability system');
     expect(allowed(null, sim.catalog).sasModes).toEqual(expect.arrayContaining(['target', 'antiTarget', 'radialOut', 'radialIn']));
-    // Until B7 adds the Docking node, nothing in the tree unlocks the target modes: a career with everything researched lacks them.
+    // The Docking node (Milestone 7b step B7) unlocks the target modes; nothing else does.
     const everything = { ...career, researched: sim.catalog.tech.map((node) => node.id) };
-    expect(allowed(everything, sim.catalog).sasModes).not.toContain('target');
-    expect(allowed(everything, sim.catalog).sasModes).not.toContain('antiTarget');
+    expect(allowed(everything, sim.catalog).sasModes).toEqual(expect.arrayContaining(['target', 'antiTarget']));
+    const noDocking = { ...career, researched: sim.catalog.tech.map((node) => node.id).filter((id) => id !== 'docking') };
+    expect(allowed(noDocking, sim.catalog).sasModes).not.toContain('target');
+    expect(sasModeUnlocks(sim.catalog).target).toBe('Docking');
   });
 });

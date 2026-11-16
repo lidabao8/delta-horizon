@@ -5,7 +5,7 @@ import type { SimEvent } from '../world/events';
 import { flightReadouts } from '../world/readouts';
 import { activeVessel, type VesselState, type WorldState } from '../world/state';
 import { recoveryFunds, sponsorshipFunds } from './costs';
-import { flightMilestones, returnMilestones } from './milestones';
+import { dockingMilestones, flightMilestones, returnMilestones } from './milestones';
 import { scienceShares, situationOf } from './science';
 import { credit, type CareerState } from './state';
 import { vesselAssembly } from '../vessel/merged';
@@ -62,7 +62,7 @@ export function updateCareer(world: WorldState, sim: SimContext): { world: World
     }
   }
 
-  const paid = payMilestones(next, flightMilestones(readouts, body, homeId, sim.catalog), vessel.id, world.timeS, sim);
+  const paid = payMilestones(next, [...flightMilestones(readouts, body, homeId, sim.catalog), ...dockingMilestones(vessel, readouts.landed)], vessel.id, world.timeS, sim);
   next = paid.career;
   events.push(...paid.events);
 

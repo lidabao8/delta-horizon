@@ -178,6 +178,29 @@
           "landing-leg"
         ]
       }
+    },
+    {
+      "id": "docking",
+      "name": "Docking",
+      "description": "Docking ports for the nose and the side, RCS blocks for the last meters, and SAS that points at a target: two vessels can meet, join and share propellant.",
+      "costScience": 60,
+      "requires": [
+        "navigation"
+      ],
+      "requiresMilestones": [
+        "orbit"
+      ],
+      "unlocks": {
+        "parts": [
+          "docking-port",
+          "side-docking-port",
+          "rcs-block"
+        ],
+        "sasModes": [
+          "target",
+          "antiTarget"
+        ]
+      }
     }
   ]
 }

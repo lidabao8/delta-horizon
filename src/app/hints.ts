@@ -178,7 +178,7 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
         title: 'Pumping propellant',
         body:
           `${key('togglePumpPanel')} opens the pump: click a tank to pump from, then one to pump into, then choose how much. ` +
-          'Moving propellant moves the center of mass. A decoupler or a docking port is in the way; the engines and RCS must be off.',
+          'Moving propellant moves the center of mass. A decoupler or a free docking port is in the way (a docked one lets propellant across to the other vessel); the engines and RCS must be off.',
       };
     case 'offCentreThrust':
       return {

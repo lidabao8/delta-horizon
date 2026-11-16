@@ -18,6 +18,7 @@ export const MILESTONE_IDS = [
   'lumenOrbit',
   'lumenLanding',
   'returnFromLumen',
+  'firstDocking',
 ] as const;
 export type MilestoneId = (typeof MILESTONE_IDS)[number];
 

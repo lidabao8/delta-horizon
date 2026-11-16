@@ -18,13 +18,17 @@ export interface PumpTankRow {
   readonly capacityKg: number;
 }
 
-/** The vessel's tanks, top first: the core column, then each side column, as `allParts` orders them. */
-export function pumpTankRows(assembly: Assembly, propellant: PropellantState): PumpTankRow[] {
+/**
+ * The vessel's tanks, top first: the core column, then each side column, as
+ * `allParts` orders them; a docked partner's after (Milestone 7b), named by
+ * `partnerName` (its prefix, `d1`, gives its name).
+ */
+export function pumpTankRows(assembly: Assembly, propellant: PropellantState, partnerName: (dockId: string) => string | null = () => null): PumpTankRow[] {
   return assembly.allParts
     .filter((part) => part.propellantCapacityKg > 0)
     .map((part, index) => ({
       id: part.instanceId,
-      label: `Tank ${index + 1}${part.column > 0 ? ' (side)' : ''}`,
+      label: `Tank ${index + 1}${part.column > 0 && !part.instanceId.includes('/') ? ' (side)' : ''}${part.instanceId.includes('/') ? ` (${partnerName(part.instanceId.split('/')[0]!) ?? 'docked'})` : ''}`,
       amountKg: propellant[part.instanceId] ?? 0,
       capacityKg: part.propellantCapacityKg,
     }));
@@ -39,7 +43,7 @@ export function pumpRefusalText(assembly: Assembly, propellant: PropellantState,
   if (firing) return 'Not while engines or RCS fire';
   const blocker = pumpBlocker(assembly, fromId, toId);
   if (blocker === 'sameTank') return 'Choose two different tanks';
-  if (blocker === 'walled') return 'A decoupler or docking port is between them';
+  if (blocker === 'walled') return 'A decoupler or a free docking port is between them';
   if (blocker === 'notATank') return 'Choose two tanks';
   const to = assembly.allParts.find((part) => part.instanceId === toId)!;
   if ((propellant[fromId] ?? 0) <= 0) return 'That tank is empty';
@@ -64,6 +68,8 @@ export interface PumpPanelInput {
   readonly propellant: PropellantState;
   /** Whether any engine or RCS block fires (pumping is refused then). */
   readonly firing: boolean;
+  /** A docked partner's name by its dock id, for its tanks' labels (Milestone 7b). */
+  readonly partnerName?: (dockId: string) => string | null;
 }
 
 /** The panel. `onPump` sends the command; `onClose` hides it. */
@@ -120,7 +126,7 @@ export class PumpPanel {
       return;
     }
     if (this.element.hidden) return;
-    const rows = pumpTankRows(input.assembly, input.propellant);
+    const rows = pumpTankRows(input.assembly, input.propellant, input.partnerName);
     if (this.from && !rows.some((row) => row.id === this.from)) this.from = null;
     if (this.to && !rows.some((row) => row.id === this.to)) this.to = null;
     const refusal = rows.length < 2 ? 'This vessel has fewer than two tanks' : pumpRefusalText(input.assembly, input.propellant, this.from, this.to, input.firing);

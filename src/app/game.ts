@@ -1057,7 +1057,12 @@ export async function startGame(root: HTMLElement): Promise<void> {
       pumpPanel.update(null);
       return;
     }
-    pumpPanel.update({ assembly: vesselAssembly(vessel, sim.catalog), propellant: vessel.propellant, firing: thrusting(vessel, sim) });
+    pumpPanel.update({
+      assembly: vesselAssembly(vessel, sim.catalog),
+      propellant: vessel.propellant,
+      firing: thrusting(vessel, sim),
+      partnerName: (dockId) => vessel.docked.find((dock) => dock.dockId === dockId)?.partner.name ?? null,
+    });
   };
 
   // Upcoming events (Milestone 7): on the map in flight, and in the tracking station.

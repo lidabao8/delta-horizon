@@ -183,8 +183,7 @@ describe('the career and tech data', () => {
     expect(catalog.tech.filter((node) => node.costScience === 0)).toHaveLength(1);
     const unlocked = catalog.tech.flatMap((node) => node.unlocks.parts ?? []);
     // The Milestone 3 parts join the tech tree in that milestone's step 9; until then they are Sandbox only.
-    // The Milestone 7 parts join it with the Docking node (Milestone 7 step B7).
-    const sandboxOnly = ['radial-decoupler', 'landing-leg', 'nose-cone', 'rcs-block', 'docking-port', 'side-docking-port'];
+    const sandboxOnly = ['radial-decoupler', 'landing-leg', 'nose-cone'];
     for (const part of catalog.partList) if (!sandboxOnly.includes(part.id)) expect(unlocked, part.id).toContain(part.id);
   });
 
