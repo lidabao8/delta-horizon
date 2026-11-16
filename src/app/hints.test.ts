@@ -152,6 +152,7 @@ describe('the Milestone 7 hints', () => {
     expect(dueHints(context({ hasTarget: true }), [], true)).toContain('target');
     expect(dueHints(context({ hasRcs: true }), [], true)).toContain('rcs');
     expect(dueHints(context({ canPump: true }), [], true)).toContain('pump');
+    expect(dueHints(context({ docked: true }), [], true)).toContain('docked');
     expect(dueHints(context(), [], true)).not.toEqual(expect.arrayContaining(['target']));
     expect(dueHints(context({ hasRcs: true, readouts: readouts({ landed: true }) }), [], true)).not.toContain('rcs');
   });

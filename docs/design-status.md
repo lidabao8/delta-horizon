@@ -17,12 +17,12 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 
 - Procedural tanks: **built** (0.6–2.5 m × 0.5–12 m; the agreed cap is 5 m). Procedural fairings and heat shields: **not built.** Nose cone: **built** (fixed size).
 - Solids of revolution for mass and drag: **built.**
 - Mirror symmetry, side boosters: **built** (Milestone 3): mirrored pairs, one-sided parts with symmetry off, crossfeed through radial decouplers, several engines, thrust torque when off-centre. Drawn in flight (Milestone 3b): side columns on the correct side, legs that swing out and in, a plume for every burning engine, dropped boosters as debris. The HUD shows the legs and warns when they are stowed close above the ground.
-- Decouplers and radial decouplers: **built.** Landing legs that deploy and stow: **built** (in a career from Milestone 3b). Docking ports, stack and side: **parts built** (Milestone 7a: placed with the builder as it is, open face drawn; docking itself is 7b). RCS blocks: **built** (Milestone 7a). Struts, fairings, cargo bays: **not built.**
+- Decouplers and radial decouplers: **built.** Landing legs that deploy and stow: **built** (in a career from Milestone 3b). Docking ports, stack and side: **built** (Milestone 7: placed with the builder as it is, open face drawn; docking end to end and side by side; a docked vessel is one vessel and every part works, turned partners included; undocking; control from either capsule; refuelling by pumping across a dock). RCS blocks: **built** (Milestone 7a). Struts, fairings, cargo bays: **not built.**
 - Undo and redo: **built.**
 - Per-engine thrust limit: **built.**
 - No wings or lift: **built** (by design).
 - Engineer's panel: **mostly built.** Δv, TWR, burn time per stage (burn segments for boosters), vacuum and sea level, TWR on a chosen body, total mass, cost in a career, CoM (full and empty) and CoT markers (for a stage chosen in the staging list) with an off-centre warning, drag-and-drop staging, an engine's drain order. Not built: a fuel flow map drawn on the rocket, structural load preview, part count limits.
-- Part damage (stress, heat, impact tolerances, joint loads): **partly built.** Touchdown speed tolerance per part only.
+- Part damage (stress, heat, impact tolerances, joint loads): **partly built.** Touchdown speed tolerance per part; since Milestone 7b vessels collide part by part and a part hit faster than its tolerance breaks its vessel.
 
 ## 3. Flight physics
 
@@ -35,7 +35,7 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 
 - Thermal (part temperature, reentry heating, engine heat, plasma blackout): **not built.**
 - Isp versus pressure: **built.** Nozzle expansion as separate engines (the vacuum engine): **built.**
 - Realism toggles (limited ignitions, gimbal, spool-up, boil-off): **not built.**
-- Control: **partly built.** Capsule reaction wheels (limited to a turn-rate range); SAS hold, prograde, retrograde (orbit or surface), maneuver, and since Milestone 7a radial out, radial in, target and anti-target. RCS blocks (Milestone 7a): translation on the arrow keys, and extra torque when steering by hand (never for SAS). Propellant pumped between tanks by hand. Not built: gimbal, autopilots.
+- Control: **partly built.** Capsule reaction wheels (limited to a turn-rate range); SAS hold, prograde, retrograde (orbit or surface), maneuver, and since Milestone 7a radial out, radial in, target and anti-target. RCS blocks (Milestone 7a): translation on the arrow keys, and extra torque when steering by hand (never for SAS). Propellant pumped between tanks by hand. Not built: gimbal (asked for by the user in Milestone 7b; not yet placed in the roadmap), autopilots. In flight (Milestone 7b) a right click on a part shows a menu: a tank's propellant and the pump, an engine's status, Isp, thrust limit and an off switch, a port's Undock, a capsule's Control from here.
 - Flight readouts (Milestone 4a): **built.** Δv left in the stage and the vessel (vacuum and at the pressure around it), time to impact, and the latest braking start, as pure readouts the HUD shows. Autopilots stay deferred: the readouts say when, the player burns.
 
 ## 4. Navigation and map
@@ -101,7 +101,7 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 
 
 ## 13. Saving and loading
 
-- **Built:** named saves, autosave and continue, quicksave and quickload, revert to launch or builder, a design library shared by all saves, export and import to files, versioned JSON with migrations (now version 8: targets, RCS input, chained nodes; version 7 saved the warp level as kind and factor, and the warp-to target). Designs with locked parts cannot be launched in a career.
+- **Built:** named saves, autosave and continue, quicksave and quickload, revert to launch or builder, a design library shared by all saves, export and import to files, versioned JSON with migrations (now version 10: docked partners, the control part, each dock's lead and switched-off engines; version 8 targets, RCS input, chained nodes; version 7 saved the warp level as kind and factor, and the warp-to target). Designs with locked parts cannot be launched in a career.
 
 ## 14. Game shell
 

@@ -8,7 +8,7 @@ import type { Action } from './bindings';
  * without a browser. The player's settings remember which have been shown.
  */
 
-export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust', 'target', 'rcs', 'pump'] as const;
+export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust', 'target', 'rcs', 'pump', 'docked'] as const;
 export type HintId = (typeof HINT_IDS)[number];
 
 /** Below this height over another body's surface, the landing hint is due. */
@@ -40,6 +40,8 @@ export interface HintContext {
   readonly hasRcs?: boolean;
   /** The flown vessel has two tanks propellant can be pumped between (Milestone 7). */
   readonly canPump?: boolean;
+  /** The flown vessel is docked to another (Milestone 7b). */
+  readonly docked?: boolean;
 }
 
 function isDue(id: HintId, context: HintContext): boolean {
@@ -79,6 +81,8 @@ function isDue(id: HintId, context: HintContext): boolean {
       return flying && context.hasRcs === true;
     case 'pump':
       return flying && context.canPump === true;
+    case 'docked':
+      return context.docked === true;
   }
 }
 
@@ -179,6 +183,14 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
         body:
           `${key('togglePumpPanel')} opens the pump: click a tank to pump from, then one to pump into, then choose how much. ` +
           'Moving propellant moves the center of mass. A decoupler or a free docking port is in the way (a docked one lets propellant across to the other vessel); the engines and RCS must be off.',
+      };
+    case 'docked':
+      return {
+        title: 'Docked',
+        body:
+          'The two vessels are now one: every engine, RCS block and parachute of both works, and Space fires your own stages first, then the other\'s. ' +
+          'Right click a part for what it is doing: a tank\'s propellant and the pump (propellant crosses the dock only by pumping), an engine\'s thrust limit and a switch to turn it off ' +
+          '(an engine docked nose to nose pushes the other way), a capsule\'s "Control from here", and a docking port\'s Undock.',
       };
     case 'offCentreThrust':
       return {

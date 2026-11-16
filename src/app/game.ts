@@ -854,16 +854,17 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   /** Shows the next hint that is due, if any, and remembers it so it is never shown again. */
   /** What the Milestone 7 hints look for on the flown vessel: a target, RCS blocks, tanks to pump between. */
-  const flownForHints = (inFlight: boolean): Pick<HintContext, 'hasTarget' | 'hasRcs' | 'canPump'> => {
+  const flownForHints = (inFlight: boolean): Pick<HintContext, 'hasTarget' | 'hasRcs' | 'canPump' | 'docked'> => {
     const vessel = inFlight ? activeVessel(scene.state) : undefined;
     // Once all three have been shown (or hints are off) there is nothing to look for.
-    if (!vessel || !settings.hints || (['target', 'rcs', 'pump'] as const).every((id) => settings.hintsSeen.includes(id))) return {};
+    if (!vessel || !settings.hints || (['target', 'rcs', 'pump', 'docked'] as const).every((id) => settings.hintsSeen.includes(id))) return {};
     const assembly = vesselAssembly(vessel, sim.catalog);
     const tanks = assembly.allParts.filter((part) => part.propellantCapacityKg > 0);
     return {
       hasTarget: liveTarget(scene.state) !== null,
       hasRcs: assembly.sideParts.some((part) => part.def.rcs !== undefined),
       canPump: tanks.some((tank) => pumpableTanks(assembly, tank.instanceId).length > 1),
+      docked: vessel.docked.length > 0,
     };
   };
   const checkHints = (readouts: FlightReadouts | null): void => {

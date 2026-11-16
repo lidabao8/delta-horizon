@@ -45,7 +45,7 @@
 - [x] B6. Several capsules, and "control from here" (**physics core: SAS reference**)
 - [x] B6b. The part menu in flight (right click): tanks and pumping, engines' thrust limit, Isp and an off switch (**save format 10**)
 - [x] B7. Refuelling across a dock; the Docking node and First docking milestone
-- [ ] B8. Starting values written down; hints, controls, documents, hand checks and review
+- [x] B8. Starting values written down; hints, controls, documents, hand checks and review
 
 ## What the code does today (read 2026-11-14)
 
@@ -352,6 +352,23 @@ Pumping across a dock (A6's command, allowed across a docked port). This departs
 `docs/handoff.md` (hand checks; what Milestone 5 must revisit), `docs/design-status.md` (§1 infrastructure, §2 docking ports, §3 RCS), `CLAUDE.md`. The advisor reviews 7b.
 **Done when:** the list "Before calling 7b done" is satisfied.
 Hand checks 11 and 12 are not possible (user): docking is not tuned by hand in this milestone. Write the starting values (capture, RCS, undocking push, collision) in this file as untested by hand, and add hand checks for when the user can play.
+
+
+**Built (2026-11-16): the starting values, none tuned by hand** (the user cannot do hand checks 11 and 12; they tune docking later by feel). All in `data/parts.json` and `data/tuning.json`:
+
+| What | Value | Where |
+|---|---|---|
+| RCS Block | 40 kg, ₣500, 1 kN each way, Isp 220 s vacuum / 120 s sea level, 2,000 N·m for hand turning | `rcs-block` |
+| Docking Port (stack) | 50 kg, ₣800, 1.25 m × 0.3 m, drag 0.6 both ends, crash tolerance 10 m/s | `docking-port` |
+| Side Docking Port | 50 kg, ₣800, 0.4 m across × 1 m, drag 0.6, crash tolerance 10 m/s | `side-docking-port` |
+| Capture | faces within 0.4 m, within 10°, relative speed at most 0.5 m/s, closing at least 0.001 m/s | `docking` |
+| Undocking push | 0.2 m/s each way (the faces part at 0.4 m/s) | `docking.undockSpeedMS` |
+| Collision | no bounce, no friction; a part breaks above its own crash tolerance; overlap under 1 mm left alone | `collision.ts` |
+| Warp to another vessel's event | stops 10 s before (30 s before an impact) | `warpStopBeforeEventS` |
+| Docking node | 60 science, after Orbital navigation and a first orbit | `data/tech.json` |
+| First docking | ₣20,000 and 15 science | `data/career.json` |
+
+Also built in B8: a hint the first time a vessel docks (what works, the part menu, Undock). The controls reference lists every key from the bindings table; the part menu is a right click, named in the hint. Documents: `docs/handoff.md` (7b's state, findings, hand checks 31–37), `docs/design-status.md`, `CLAUDE.md`. The advisor's review of 7b is recorded in `docs/handoff.md`.
 
 ## Records
 
