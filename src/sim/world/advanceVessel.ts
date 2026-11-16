@@ -69,10 +69,10 @@ export const engineLit = (vessel: VesselState, engine: StackPart): boolean => {
  * numbers and `nextStage`.
  */
 export function partOwner(
-  vessel: Pick<VesselState, 'blueprint' | 'nextStage' | 'docked'>,
+  vessel: Pick<VesselState, 'blueprint' | 'nextStage' | 'docked' | 'disabledEngines'>,
   mergedId: string,
-): { readonly holder: Pick<VesselState, 'blueprint' | 'nextStage' | 'docked'>; readonly id: string } | null {
-  let holder: Pick<VesselState, 'blueprint' | 'nextStage' | 'docked'> = vessel;
+): { readonly holder: Pick<VesselState, 'blueprint' | 'nextStage' | 'docked' | 'disabledEngines'>; readonly id: string } | null {
+  let holder: Pick<VesselState, 'blueprint' | 'nextStage' | 'docked' | 'disabledEngines'> = vessel;
   let id = mergedId;
   for (let at = id.indexOf(DOCK_SEPARATOR); at >= 0; at = id.indexOf(DOCK_SEPARATOR)) {
     const dock = holder.docked.find((candidate) => candidate.dockId === id.slice(0, at));
@@ -86,11 +86,21 @@ export function partOwner(
 /** +1 for a part that points the way the vessel does, −1 for one turned end for end (a docked partner's). */
 export const partDirection = (part: StackPart): number => (part.reversed ? -1 : 1);
 
-/** The engines of `plan` that burn: lit, with the throttle up and a pool to draw on. */
+/**
+ * Whether an engine has been switched off in flight (Milestone 7b step B6b):
+ * lit or not, it does not burn. Each owner keeps its own list.
+ */
+export function engineSwitchedOff(vessel: VesselState, engine: StackPart): boolean {
+  if (vessel.disabledEngines.length === 0 && vessel.docked.length === 0) return false;
+  const owner = partOwner(vessel, engine.instanceId);
+  return owner !== null && owner.holder.disabledEngines.includes(owner.id);
+}
+
+/** The engines of `plan` that burn: lit, switched on, with the throttle up and a pool to draw on. */
 function burningIn(vessel: VesselState, plan: FeedPlan): EngineStatus['burningEngines'] {
   if (vessel.throttle <= 0) return [];
   return plan.engines
-    .filter((engine) => engine.pool !== null && engineLit(vessel, engine.part))
+    .filter((engine) => engine.pool !== null && engineLit(vessel, engine.part) && !engineSwitchedOff(vessel, engine.part))
     .map((engine) => ({ engine, output: vessel.throttle * engine.part.thrustLimit }));
 }
 

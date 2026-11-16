@@ -11,7 +11,7 @@ import { vesselKinematics } from './kinematics';
 import { burnNode } from './nodes';
 import type { VesselState } from './state';
 import { vesselAssembly } from '../vessel/merged';
-import { engineLit, partDirection } from './advanceVessel';
+import { engineLit, engineSwitchedOff, partDirection } from './advanceVessel';
 import { thrustAt } from '../vessel/engine';
 import { G0_MS2 } from '../constants';
 
@@ -50,7 +50,7 @@ export function nodeInfo(vessel: VesselState, timeS: number, sim: SimContext): N
   const lit = vessel.isDebris
     ? []
     : feedPlan(assembly, vessel.propellant)
-        .engines.filter((engine) => engine.pool !== null && engineLit(vessel, engine.part))
+        .engines.filter((engine) => engine.pool !== null && engineLit(vessel, engine.part) && !engineSwitchedOff(vessel, engine.part))
         .map((engine) => engine.part);
   const bottom = activeEngine(assembly);
   const engines = lit.length > 0 ? lit : bottom ? [bottom] : [];

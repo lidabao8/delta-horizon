@@ -5,7 +5,7 @@ import { timeToRadius } from '../orbit/events';
 import { staged, vesselStats, type VesselStats } from '../vessel/deltaV';
 import { thrustAt } from '../vessel/engine';
 import { feedPlan } from '../vessel/feed';
-import { engineLit, partDirection } from './advanceVessel';
+import { engineLit, engineSwitchedOff, partDirection } from './advanceVessel';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
 import { groundClearanceM } from './rails';
@@ -237,7 +237,7 @@ export function brakingStart(
   const { r } = vesselKinematics(vessel, timeS, sim);
   const pressurePa = airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa;
   const thrustN = plan.engines
-    .filter((engine) => engine.pool !== null && engineLit(vessel, engine.part))
+    .filter((engine) => engine.pool !== null && engineLit(vessel, engine.part) && !engineSwitchedOff(vessel, engine.part))
     .reduce((sum, engine) => sum + partDirection(engine.part) * thrustAt(engine.part.def.engine!, pressurePa, engine.part.thrustLimit), 0);
   if (thrustN <= 0) return null;
   return brakingStartFor(altitudeM, surfaceSpeedMS, thrustN, massKg, body.mu / body.radiusM ** 2);

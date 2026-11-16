@@ -42,6 +42,8 @@ import { liveTarget, nextTargetInRange, targetReadouts } from '../sim/world/targ
 import { targetApproach, type TargetApproach } from '../sim/world/targetApproach';
 import type { BodyAppearance } from '../sim/data/bodySchema';
 import { vesselAssembly } from '../sim/vessel/merged';
+import { screenToWorld } from '../render/camera';
+import { partBoxes } from '../sim/world/collision';
 
 /** A step's events, with the vessel that was being flown when they happened. */
 export type EventListener = (events: readonly SimEvent[], activeVesselId: string | null) => void;
@@ -87,6 +89,8 @@ export class FlightScene {
   /** Which node of the chain the map's handles and the node panel edit. */
   private selected = 0;
   private patchesKey = '';
+  /** The last frame drawn, for picking a part under the mouse (the part menu, Milestone 7b). */
+  private lastFrame: FlightFrame | null = null;
   /** The closest approach to the target on the path the map shows, worked out with the prediction (Milestone 7 step A4). */
   private approach: { key: string; chain: VesselChain | null; value: TargetApproach | null } = { key: '', chain: null, value: null };
   private flown: { key: string; chain: VesselChain | null; value: TargetApproach | null } = { key: '', chain: null, value: null };
@@ -333,6 +337,7 @@ export class FlightScene {
       vessels,
     };
     this.view.update(frame);
+    this.lastFrame = frame;
   }
 
   /** Everything the map should show right now. */
@@ -548,6 +553,31 @@ export class FlightScene {
       this.flown = { key: target.id, chain, value: path ? targetApproach(this.world, this.sim, path) : null };
     }
     return this.flown.value;
+  }
+
+  /**
+   * The part of the flown vessel under a screen point in the flight view, as
+   * it was last drawn (by its merged id), or null. A side part over a tank is
+   * found before the tank: the smallest box under the point wins.
+   */
+  partAt(screenX: number, screenY: number): string | null {
+    const frame = this.lastFrame;
+    const flown = frame?.vessels.find((vessel) => vessel.id === this.world.activeVesselId);
+    if (!frame || !flown) return null;
+    const point = screenToWorld(frame.camera, { x: screenX, y: screenY });
+    const dx = point.x - flown.r.x;
+    const dy = point.y - flown.r.y;
+    const c = Math.cos(flown.angleRad);
+    const s = Math.sin(flown.angleRad);
+    const along = dx * c + dy * s + flown.comM;
+    const across = -dx * s + dy * c + flown.comAcrossM;
+    let best: { id: string; area: number } | null = null;
+    for (const box of partBoxes(flown.assembly)) {
+      if (along < box.alongMinM || along > box.alongMaxM || across < box.acrossMinM || across > box.acrossMaxM) continue;
+      const area = (box.alongMaxM - box.alongMinM) * (box.acrossMaxM - box.acrossMinM);
+      if (!best || area < best.area) best = { id: box.partId, area };
+    }
+    return best?.id ?? null;
   }
 
   /** The chain as the map predicts it: the player's edit if one is waiting for the sim, else the sim's own nodes. */

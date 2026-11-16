@@ -55,6 +55,10 @@ export type Command =
    * capsule's nose, and the arrow keys move toward it.
    */
   | { readonly type: 'setControlPart'; readonly partId: string | null }
+  /** Switches one engine of the flown vessel off or on in flight (Milestone 7b step B6b), by its merged id. */
+  | { readonly type: 'setEngineEnabled'; readonly partId: string; readonly enabled: boolean }
+  /** Sets one engine's thrust limit in flight (0–1, no lower than a career allows), by its merged id. */
+  | { readonly type: 'setThrustLimit'; readonly partId: string; readonly limit: number }
   | { readonly type: 'stage' }
   | { readonly type: 'setSasMode'; readonly mode: SasMode }
   | { readonly type: 'setVelocityReference'; readonly reference: VelocityReference }
@@ -166,6 +170,24 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
 
     case 'undock':
       return undock(world, vessel, command.portId, sim);
+
+    case 'setEngineEnabled':
+    case 'setThrustLimit': {
+      const part = vesselAssembly(vessel, sim.catalog).allParts.find((candidate) => candidate.instanceId === command.partId);
+      if (!part?.def.engine) return unchanged(world);
+      if (command.type === 'setThrustLimit') {
+        const floor = Math.max(0.01, allowed(world.career, sim.catalog).minThrustLimit);
+        const limit = Math.round(Math.min(1, Math.max(floor, command.limit)) * 100) / 100;
+        return updated(world, withOwner(vessel, command.partId, (owner, id) => ({
+          ...owner,
+          blueprint: { ...owner.blueprint, parts: owner.blueprint.parts.map((p) => (p.id === id ? { ...p, params: { ...p.params, thrustLimit: limit } } : p)) },
+        })));
+      }
+      return updated(world, withOwner(vessel, command.partId, (owner, id) => ({
+        ...owner,
+        disabledEngines: command.enabled ? owner.disabledEngines.filter((other) => other !== id) : [...new Set([...owner.disabledEngines, id])],
+      })));
+    }
 
     case 'setControlPart': {
       // The vessel's own capsules (no dock prefix) are stored as null: "its own capsule".
@@ -288,6 +310,19 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
     events.push({ type: 'parachuteArmed', timeS: world.timeS, vesselId: vessel.id });
   }
   return { world: current, events };
+}
+
+/**
+ * The vessel with one owner's record changed: the vessel's own (for a part
+ * with no dock prefix) or a docked partner's (Milestone 7b). `change` gets
+ * that owner's record and the part's own id there.
+ */
+function withOwner<T extends Pick<VesselState, 'blueprint' | 'disabledEngines'>>(vessel: VesselState, mergedId: string, change: (owner: T, id: string) => T): VesselState {
+  const at = mergedId.indexOf(DOCK_SEPARATOR);
+  if (at < 0) return change(vessel as unknown as T, mergedId) as unknown as VesselState;
+  const dockId = mergedId.slice(0, at);
+  const id = mergedId.slice(at + 1);
+  return { ...vessel, docked: vessel.docked.map((dock) => (dock.dockId === dockId ? { ...dock, partner: change(dock.partner as unknown as T, id) as unknown as typeof dock.partner } : dock)) };
 }
 
 /**

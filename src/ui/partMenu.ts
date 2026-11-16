@@ -1,0 +1,185 @@
+import { airAt } from '../sim/bodies/atmosphere';
+import { getBody } from '../sim/bodies/system';
+import { allowed } from '../sim/career/tech';
+import { ispAt } from '../sim/vessel/engine';
+import { vesselAssembly } from '../sim/vessel/merged';
+import { portFacing } from '../sim/vessel/ports';
+import { engineLit, engineStatus, engineSwitchedOff, thrusting } from '../sim/world/advanceVessel';
+import type { Command } from '../sim/world/commands';
+import type { SimContext } from '../sim/world/context';
+import { vesselKinematics } from '../sim/world/kinematics';
+import type { VesselState, WorldState } from '../sim/world/state';
+import { el } from './dom';
+import { formatMass } from './format';
+
+/**
+ * The part menu in flight (Milestone 7b step B6b): a right click on a part
+ * of the flown vessel shows what it is doing and what can be done with it.
+ * A tank: its propellant, and pumping from or into it. An engine: whether it
+ * burns, its specific impulse here, its thrust limit (adjustable), its gimbal
+ * (none yet), and a switch to turn it off. A docking port: what it is docked
+ * to, and undocking. A capsule: controlling the vessel from it.
+ */
+
+export interface PartMenuAction {
+  readonly label: string;
+  readonly title: string;
+  /** The command it sends, if any. */
+  readonly command?: Command;
+  /** Opens the pump with this tank chosen as the source or the destination. */
+  readonly pump?: { readonly from?: string; readonly to?: string };
+  /** Why it cannot be used now, or absent when it can. */
+  readonly refused?: string;
+}
+
+export interface PartMenuModel {
+  readonly title: string;
+  readonly lines: readonly { readonly label: string; readonly value: string }[];
+  readonly actions: readonly PartMenuAction[];
+}
+
+const percent = (fraction: number) => `${Math.round(fraction * 100)}%`;
+
+/** What the menu shows for a part of the flown vessel (by its merged id), or null when there is no such part. */
+export function partMenuModel(world: WorldState, vessel: VesselState, partId: string, sim: SimContext): PartMenuModel | null {
+  const assembly = vesselAssembly(vessel, sim.catalog);
+  const part = assembly.allParts.find((candidate) => candidate.instanceId === partId);
+  if (!part) return null;
+  const def = part.def;
+  const lines: { label: string; value: string }[] = [];
+  const actions: PartMenuAction[] = [];
+
+  if (part.propellantCapacityKg > 0) {
+    lines.push({ label: 'Propellant', value: `${formatMass(vessel.propellant[partId] ?? 0)} / ${formatMass(part.propellantCapacityKg)}` });
+    actions.push({ label: 'Pump from here', title: 'Open the pump with this tank as the source', pump: { from: partId } });
+    actions.push({ label: 'Pump into here', title: 'Open the pump with this tank as the destination', pump: { to: partId } });
+  }
+
+  if (def.engine) {
+    const body = getBody(sim.bodies, vessel.bodyId);
+    const { r } = vesselKinematics(vessel, world.timeS, sim);
+    const pressurePa = vessel.motion.kind === 'landed' ? airAt(body, 0).pressurePa : airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa;
+    const off = engineSwitchedOff(vessel, part);
+    const burning = engineStatus(vessel, assembly).burningEngines.some(({ engine }) => engine.part.instanceId === partId);
+    const status = off ? 'Switched off' : burning ? 'Burning' : engineLit(vessel, part) ? 'Lit, throttle closed' : 'Not lit yet';
+    lines.push({ label: 'Status', value: status });
+    lines.push({ label: 'Isp here', value: `${Math.round(ispAt(def.engine, pressurePa))} s` });
+    lines.push({ label: 'Thrust limit', value: percent(part.thrustLimit) });
+    lines.push({ label: 'Gimbal', value: 'None yet' });
+    const floor = Math.max(0.01, allowed(world.career, sim.catalog).minThrustLimit);
+    actions.push({
+      label: off ? 'Switch on' : 'Switch off',
+      title: off ? 'Let this engine burn again' : 'Stop this engine burning, lit or not (to push one way with some engines only)',
+      command: { type: 'setEngineEnabled', partId, enabled: off },
+    });
+    actions.push({
+      label: '−10%',
+      title: 'Lower the thrust limit',
+      command: { type: 'setThrustLimit', partId, limit: part.thrustLimit - 0.1 },
+      ...(part.thrustLimit <= floor + 1e-9 ? { refused: `The lowest limit is ${percent(floor)}` } : {}),
+    });
+    actions.push({
+      label: '+10%',
+      title: 'Raise the thrust limit',
+      command: { type: 'setThrustLimit', partId, limit: part.thrustLimit + 0.1 },
+      ...(part.thrustLimit >= 1 - 1e-9 ? { refused: 'Already at full thrust' } : {}),
+    });
+  }
+
+  if (def.dockingPort) {
+    const dock = (assembly.docks ?? []).find((candidate) => candidate.hostPortId === partId || candidate.portId === partId);
+    const facing = portFacing({ ...assembly, docks: [] }, part);
+    const otherId = dock ? (dock.hostPortId === partId ? dock.portId : dock.hostPortId) : null;
+    lines.push({ label: 'Faces', value: facing === 'up' ? 'toward the nose' : facing === 'down' ? 'toward the tail' : facing ? `to the ${facing}` : 'nowhere (closed)' });
+    lines.push({ label: 'Docked', value: otherId ? `to ${ownerName(vessel, otherId)}` : 'no' });
+    if (dock) {
+      actions.push({
+        label: 'Undock',
+        title: 'Part the two vessels here, pushing them gently apart',
+        command: { type: 'undock', portId: partId },
+        ...(thrusting(vessel, sim) ? { refused: 'Not while an engine burns or RCS fires' } : {}),
+      });
+    }
+  }
+
+  if (def.command) {
+    const controlling = (vessel.controlPartId ?? null) === (partId.includes('/') ? partId : null);
+    lines.push({ label: 'Control', value: controlling ? 'The vessel is controlled from here' : 'Not controlling' });
+    if (!controlling) actions.push({ label: 'Control from here', title: 'Point SAS and the attitude dial with this capsule', command: { type: 'setControlPart', partId } });
+  }
+
+  return { title: def.name, lines, actions };
+}
+
+/** The name of the vessel a part of the merged vessel came from: the vessel's own, or a partner's. */
+function ownerName(vessel: VesselState, mergedId: string): string {
+  const at = mergedId.indexOf('/');
+  if (at < 0) return vessel.name;
+  return vessel.docked.find((dock) => dock.dockId === mergedId.slice(0, at))?.partner.name ?? 'another vessel';
+}
+
+/** A button that keeps keyboard focus where it was, so Space still stages. */
+function button(label: string, title: string, onClick: () => void): HTMLButtonElement {
+  const element = el('button', 'node-button', label);
+  element.type = 'button';
+  element.tabIndex = -1;
+  element.title = title;
+  element.addEventListener('mousedown', (event) => event.preventDefault());
+  element.addEventListener('click', onClick);
+  return element;
+}
+
+/** The menu: shown at a point on the screen, redrawn while open, closed with × or Esc. */
+export class PartMenu {
+  readonly element = el('div', 'node-panel part-menu');
+  private lastKey = '';
+  partId: string | null = null;
+
+  constructor(private readonly onAction: (action: PartMenuAction) => void) {
+    this.element.hidden = true;
+  }
+
+  get open(): boolean {
+    return !this.element.hidden;
+  }
+
+  show(partId: string, screenX: number, screenY: number): void {
+    this.partId = partId;
+    this.lastKey = '';
+    this.element.hidden = false;
+    this.element.style.left = `${Math.round(screenX + 12)}px`;
+    this.element.style.top = `${Math.round(screenY + 12)}px`;
+  }
+
+  hide(): void {
+    this.element.hidden = true;
+    this.partId = null;
+  }
+
+  /** Redraws from the model; null (the part is gone) closes the menu. */
+  update(model: PartMenuModel | null): void {
+    if (this.element.hidden) return;
+    if (!model) {
+      this.hide();
+      return;
+    }
+    const key = JSON.stringify(model);
+    if (key === this.lastKey) return;
+    this.lastKey = key;
+    const head = el('div', 'node-head');
+    head.append(el('span', 'node-title', model.title), button('×', 'Close', () => this.hide()));
+    const rows = model.lines.map((line) => {
+      const row = el('div', 'readout');
+      row.append(el('span', 'readout-label', line.label), el('span', 'readout-value', line.value));
+      return row;
+    });
+    const actions = el('div', 'part-menu-actions');
+    for (const action of model.actions) {
+      const b = button(action.label, action.refused ?? action.title, () => this.onAction(action));
+      b.disabled = action.refused !== undefined;
+      actions.append(b);
+    }
+    this.element.replaceChildren(head, ...rows, ...(model.actions.length > 0 ? [actions] : []));
+  }
+}
+

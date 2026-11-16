@@ -100,11 +100,11 @@ export class PumpPanel {
     return !this.element.hidden;
   }
 
-  /** Opens the panel with nothing chosen. */
-  show(): void {
+  /** Opens the panel, with a tank already chosen as the source or the destination if given (the part menu's buttons). */
+  show(chosen: { readonly from?: string; readonly to?: string } = {}): void {
     this.element.hidden = false;
-    this.from = null;
-    this.to = null;
+    this.from = chosen.from ?? null;
+    this.to = chosen.to ?? null;
     this.lastKey = '';
   }
 

@@ -766,3 +766,17 @@
   gap: 0.35rem;
   margin: 0.5rem 0;
 }
+
+/* The part menu in flight (Milestone 7b): beside the right click, above the HUD. */
+.part-menu {
+  position: fixed;
+  z-index: 6;
+  width: 16rem;
+}
+
+.part-menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.2rem;
+}

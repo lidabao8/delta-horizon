@@ -33,6 +33,15 @@ export function worldToScreen(camera: Camera, point: Vec2): Vec2 {
   };
 }
 
+/** The world point under a screen point: `worldToScreen` undone. */
+export function screenToWorld(camera: Camera, screen: Vec2): Vec2 {
+  const u = (screen.x - camera.screenWidth / 2) / camera.zoom;
+  const w = -(screen.y - camera.screenHeight / 2) / camera.zoom;
+  const c = Math.cos(camera.rotationRad);
+  const s = Math.sin(camera.rotationRad);
+  return { x: camera.focus.x + u * c - w * s, y: camera.focus.y + u * s + w * c };
+}
+
 /** Distance in metres from the focus to the farthest corner of the screen. */
 export const viewRadiusM = (camera: Camera): number =>
   Math.hypot(camera.screenWidth, camera.screenHeight) / 2 / camera.zoom;

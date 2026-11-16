@@ -39,6 +39,7 @@ import { NodePanel, approachText } from '../ui/nodePanel';
 import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
 import { TransferPanel } from '../ui/transferPanel';
 import { PumpPanel } from '../ui/pumpPanel';
+import { PartMenu, partMenuModel } from '../ui/partMenu';
 import { UpcomingPanel, type UpcomingRow } from '../ui/upcomingPanel';
 import { UpcomingList } from './upcomingList';
 import { thrusting } from '../sim/world/advanceVessel';
@@ -1028,6 +1029,28 @@ export async function startGame(root: HTMLElement): Promise<void> {
     () => pumpPanel.hide(),
   );
   ui.append(pumpPanel.element);
+  // The part menu (Milestone 7b): a right click on a part of the flown vessel in the flight view.
+  const partMenu = new PartMenu((action) => {
+    if (action.pump) pumpPanel.show(action.pump);
+    if (action.command) scene.queue(action.command);
+  });
+  ui.append(partMenu.element);
+  pixi.canvas.addEventListener('contextmenu', (event) => {
+    if (mode !== 'flight' || mapOpen || overlay.open) return;
+    event.preventDefault();
+    const rect = pixi.canvas.getBoundingClientRect();
+    const partId = scene.partAt(event.clientX - rect.left, event.clientY - rect.top);
+    if (partId) partMenu.show(partId, event.clientX, event.clientY);
+    else partMenu.hide();
+  });
+  const updatePartMenu = (): void => {
+    const vessel = mode === 'flight' && !mapOpen && !overlay.open ? activeVessel(scene.state) : undefined;
+    if (!vessel || partMenu.partId === null) {
+      partMenu.hide();
+      return;
+    }
+    partMenu.update(partMenuModel(scene.state, vessel, partMenu.partId, sim));
+  };
   const updatePumpPanel = (): void => {
     const vessel = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
     if (!vessel) {
@@ -1182,7 +1205,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
       // Menu keys act at once; everything else waits for a step that runs.
       for (const action of pressed) {
-        if (action === 'pause') {
+        if (action === 'pause' && partMenu.open) {
+          // Esc closes the part menu first.
+          partMenu.hide();
+        } else if (action === 'pause') {
           if (pauseMenuOpen) closeOverlay();
           else if (!overlay.open) openPauseMenu();
         } else if (action === 'toggleMap') {
@@ -1217,6 +1243,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       let flying: FlightReadouts | null = null;
       updateNodePanel();
       updatePumpPanel();
+      updatePartMenu();
       // Autosave at the interval set in the tuning file, counted in real time while playing.
       sinceAutosaveS += frameS;
       if (sinceAutosaveS >= sim.catalog.tuning.autosaveIntervalS && mode !== 'menu' && !overlay.open) autosave();
