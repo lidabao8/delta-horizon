@@ -82,6 +82,8 @@ export interface VesselState {
   readonly docked: readonly DockedPartner[];
   /** The capsule the vessel is controlled from (its id in the merged vessel), or null for its own capsule (Milestone 7b). */
   readonly controlPartId: string | null;
+  /** Its own engines switched off in flight, by part id (Milestone 7b, step B6b): lit or not, they do not burn. */
+  readonly disabledEngines: readonly string[];
 }
 
 /** Joins the id of a docked partner's part to its dock: `d1/tank`. Part ids never contain the separator. */
@@ -102,6 +104,12 @@ export interface DockedPartner {
   /** The partner's port, by its id in the partner's own merged vessel. */
   readonly portId: string;
   readonly partner: PartnerState;
+  /**
+   * The id of the vessel this partner arrived with: its own id when it docked
+   * as a vessel of its own, or the id of the vessel it was docked to when that
+   * vessel was captured. Undocking gives a group back the identity of its lead.
+   */
+  readonly lead: string;
 }
 
 /**

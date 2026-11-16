@@ -96,6 +96,24 @@ export type SimEvent =
       readonly toFactor?: number;
     }
   | {
+      /** Two vessels docked (Milestone 7b): `vesselId` is the flown one, which now holds `partnerId`. */
+      readonly type: 'docked';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly partnerId: string;
+      readonly partnerName: string;
+      readonly hostPortId: string;
+      readonly portId: string;
+    }
+  | {
+      /** A dock undone (Milestone 7b): `vesselId` keeps flying, `partnerId` is a vessel again. */
+      readonly type: 'undocked';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly partnerId: string;
+      readonly partnerName: string;
+    }
+  | {
       readonly type: 'landed';
       readonly timeS: number;
       readonly vesselId: string;

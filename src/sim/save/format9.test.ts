@@ -22,7 +22,7 @@ function dockedPair(): WorldState {
   const both = spawnInFlight(first, tug(), 'cradle', orbit, 0, sim, true).world;
   const tankerVessel = both.vessels[0]!;
   const tugVessel = both.vessels[1]!;
-  const dock: DockedPartner = { dockId: 'd1', hostPortId: 'port', portId: 'port', partner: asPartner(tankerVessel) };
+  const dock: DockedPartner = { dockId: 'd1', hostPortId: 'port', portId: 'port', partner: asPartner(tankerVessel), lead: tankerVessel.id };
   const host: VesselState = {
     ...tugVessel,
     propellant: { ...tugVessel.propellant, 'd1/tank': tankerVessel.propellant['tank']! / 2 },
@@ -44,8 +44,8 @@ describe('save format 9', () => {
   it('a vessel with nothing docked saves its new fields empty, controlled from its own capsule', () => {
     const world = spawnInFlight(emptyWorld(), tug(), 'cradle', { r: { x: 0, y: 7.4e6 }, v: { x: -2300, y: 0 } }, 0, sim).world;
     const saved = serializeSave({ world, revertToLaunch: null, revertToBuilder: null }, sim.catalog);
-    expect(saved.formatVersion).toBe(9);
-    expect(saved.world.vessels[0]).toMatchObject({ docked: [], controlPartId: null });
+    expect(saved.formatVersion).toBe(10);
+    expect(saved.world.vessels[0]).toMatchObject({ docked: [], controlPartId: null, disabledEngines: [] });
     expect(roundTrip(world)).toEqual(world);
   });
 
@@ -61,8 +61,8 @@ describe('save format 9', () => {
     const orbit = { r: { x: 0, y: 7.4e6 }, v: { x: -2300, y: 0 } };
     const spawned = spawnInFlight(spawnInFlight(emptyWorld(), tug({ sidePort: true }), 'cradle', orbit, 0, sim).world, tug({ sidePort: true }), 'cradle', orbit, 0, sim).world;
     const [middle, end] = spawned.vessels as [VesselState, VesselState];
-    const inner: DockedPartner = { dockId: 'd1', hostPortId: 'side-port', portId: 'side-port', partner: asPartner(end) };
-    const outer: DockedPartner = { dockId: 'd1', hostPortId: 'port', portId: 'port', partner: { ...asPartner(middle), docked: [inner] } };
+    const inner: DockedPartner = { dockId: 'd1', hostPortId: 'side-port', portId: 'side-port', partner: asPartner(end), lead: end.id };
+    const outer: DockedPartner = { dockId: 'd1', hostPortId: 'port', portId: 'port', partner: { ...asPartner(middle), docked: [inner] }, lead: middle.id };
     const nested = { ...world, vessels: [{ ...host, docked: [outer], propellant: { ...host.propellant, 'd1/tank': 100, 'd1/d1/tank': 10 } }] };
     // A stack port cannot dock to a side port.
     const crosswise = { ...nested, vessels: [{ ...nested.vessels[0]!, docked: [{ ...outer, partner: { ...outer.partner, docked: [{ ...inner, portId: 'port' }] } }] }] };

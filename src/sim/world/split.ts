@@ -86,15 +86,16 @@ export function splitVessel(
     }
     const split = splitAtDecouplers(unit.state.blueprint, own);
     const keptIds = new Set(split.kept.parts.map((part) => part.id));
-    addSub({ state: { ...unit.state, blueprint: split.kept }, propellant: tanksOf(keptIds), prefix: unit.prefix, identity: true, from: index });
+    addSub({ state: { ...unit.state, blueprint: split.kept }, propellant: tanksOf(keptIds), prefix: unit.prefix, lead: unit.lead, identity: true, from: index });
     for (const piece of split.pieces) {
       const ids = new Set(piece.blueprint.parts.map((part) => part.id));
       const id = `vessel-${nextVesselNumber}`;
       nextVesselNumber += 1;
       addSub({
-        state: { ...unit.state, id, name: piece.blueprint.name, blueprint: piece.blueprint, isDebris: true, nextStage: unit.state.nextStage, nodes: [], records: [], sasMode: 'off' },
+        state: { ...unit.state, id, name: piece.blueprint.name, blueprint: piece.blueprint, isDebris: true, nextStage: unit.state.nextStage, nodes: [], records: [], sasMode: 'off', disabledEngines: [] },
         propellant: tanksOf(ids),
         prefix: unit.prefix,
+        lead: unit.lead,
         identity: false,
         from: index,
       });
@@ -124,7 +125,9 @@ export function splitVessel(
   const axis: Vec2 = { x: Math.cos(angleRad), y: Math.sin(angleRad) };
   const left: Vec2 = { x: -axis.y, y: axis.x };
   const built = ordered.map((members) => {
-    const root = members.includes(0) ? 0 : (members.find((index) => subUnits[index]!.identity) ?? members[0]!);
+    // Else the group's lead (the vessel it arrived as), else any partner's identity, else the first piece.
+    const leader = members.find((index) => subUnits[index]!.identity && subUnits[index]!.state.id === subUnits[index]!.lead);
+    const root = members.includes(0) ? 0 : (leader ?? members.find((index) => subUnits[index]!.identity) ?? members[0]!);
     // Where the group's parts are in the whole vessel, and their mass.
     let massKg = 0;
     let alongMoment = 0;

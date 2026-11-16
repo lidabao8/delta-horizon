@@ -35,6 +35,10 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
       return active ? cue('stage') : null;
     case 'parachuteArmed':
       return active ? cue('click') : null;
+    case 'docked':
+      return active ? cue('touchdown', 0.5) : null;
+    case 'undocked':
+      return active ? cue('stage', 0.5) : null;
     case 'legsMoving':
       return active ? cue('click') : null;
     case 'legsRefused':

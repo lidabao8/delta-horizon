@@ -7,6 +7,7 @@ import { vesselAssembly } from '../vessel/merged';
 import { massProps } from '../vessel/massProps';
 import { longitudeAt } from '../bodies/rotation';
 import { reachM, resolveContacts, type ContactBody } from './collision';
+import { capture } from './capture';
 import { targetReadouts } from './target';
 import { applyCommand, type Command } from './commands';
 import type { SimContext } from './context';
@@ -54,7 +55,8 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
   }
 
   const timeS = current.timeS + FIXED_DT_S;
-  // Vessels touching each other (Milestone 7b): answered after every vessel has moved.
+  // Two ports meeting slowly and straight dock (Milestone 7b); then vessels touching each other are answered.
+  capture(vessels, activeVesselId, timeS, sim, events);
   activeVesselId = collide(vessels, activeVesselId, timeS, sim, events);
   // The first landing on each body away from home is announced once.
   let landedOn = current.landedOn;

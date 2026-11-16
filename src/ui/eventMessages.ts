@@ -96,6 +96,10 @@ export function eventMessage(
         : null;
     case 'parachuteArmed':
       return concernsActive ? { text: 'Parachute armed', tone: 'info' } : null;
+    case 'docked':
+      return concernsActive ? { text: `Docked with ${event.partnerName}`, tone: 'good' } : null;
+    case 'undocked':
+      return concernsActive ? { text: `Undocked from ${event.partnerName}`, tone: 'info' } : null;
     case 'legsMoving':
       return concernsActive ? { text: event.deploying ? 'Legs deploying' : 'Legs stowing', tone: 'info' } : null;
     case 'legsRefused':

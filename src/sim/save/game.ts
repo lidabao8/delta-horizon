@@ -17,7 +17,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 9;
+export const SAVE_FORMAT_VERSION = 10;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -229,7 +229,26 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
         ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? { ...vessel, docked: [], controlPartId: null } : vessel))
         : world['vessels'],
     })),
+  // Version 10 (Milestone 7b) gives each dock its lead (the partner itself, as every dock was made) and each vessel
+  // and partner a list of switched-off engines (none).
+  9: (file) =>
+    eachWorld(file, (world) => ({
+      ...world,
+      vessels: Array.isArray(world['vessels']) ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo10(vessel) : vessel)) : world['vessels'],
+    })),
 };
+
+/** A vessel (or a docked partner's state) with format 10's fields: a lead per dock, no engine switched off. */
+function migrateVesselTo10(vessel: Raw): Raw {
+  const docked = Array.isArray(vessel['docked'])
+    ? vessel['docked'].map((dock: unknown) =>
+        isRecord(dock) && isRecord(dock['partner'])
+          ? { ...dock, lead: dock['partner']['id'] ?? '', partner: migrateVesselTo10(dock['partner']) }
+          : dock,
+      )
+    : vessel['docked'];
+  return { ...vessel, docked, disabledEngines: [] };
+}
 
 export const serializeSave = (contents: SaveContents, catalog: Catalog): SaveFile => ({
   kind: SAVE_KIND,

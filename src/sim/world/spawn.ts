@@ -64,6 +64,7 @@ function addVessel(
     fundedShare: 1,
     docked: [],
     controlPartId: null,
+    disabledEngines: [],
   };
   return {
     world: {

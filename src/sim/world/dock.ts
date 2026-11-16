@@ -35,6 +35,8 @@ export interface Unit {
   readonly propellant: Readonly<Record<string, number>>;
   /** Its parts' prefix in the merged vessel it came from: '' for the vessel's own, `d1/` for a partner's. */
   readonly prefix: string;
+  /** The id of the vessel it arrived with (see `DockedPartner.lead`); the vessel's own unit's is its own id. */
+  readonly lead: string;
 }
 
 /** A dock between two units: unit `a`'s port `aPort` and unit `b`'s port `bPort`, by their own part ids. */
@@ -68,10 +70,10 @@ export function unitOf(units: readonly Unit[], mergedId: string): { readonly uni
 export function unitsOf(vessel: VesselState): Units {
   const units: Unit[] = [];
   const edges: Edge[] = [];
-  const add = (state: PartnerState & { readonly docked: VesselState['docked'] }, propellant: Readonly<Record<string, number>>, prefix: string): number => {
+  const add = (state: PartnerState & { readonly docked: VesselState['docked'] }, propellant: Readonly<Record<string, number>>, prefix: string, lead: string): number => {
     const index = units.length;
     const own = Object.fromEntries(Object.entries(propellant).filter(([id]) => !id.includes(DOCK_SEPARATOR)));
-    units.push({ state: { ...state, docked: [], controlPartId: null }, propellant: own, prefix });
+    units.push({ state: { ...state, docked: [], controlPartId: null }, propellant: own, prefix, lead });
     for (const dock of state.docked) {
       const inner = `${dock.dockId}${DOCK_SEPARATOR}`;
       const theirs = Object.fromEntries(
@@ -79,7 +81,7 @@ export function unitsOf(vessel: VesselState): Units {
           .filter(([id]) => id.startsWith(inner))
           .map(([id, kg]) => [id.slice(inner.length), kg]),
       );
-      const child = add(dock.partner, theirs, prefix + inner);
+      const child = add(dock.partner, theirs, prefix + inner, dock.lead);
       // Both ports by their merged ids, then each resolved to the unit that owns it.
       const host = unitOf(units, prefix + dock.hostPortId);
       const port = unitOf(units, prefix + inner + dock.portId);
@@ -88,7 +90,7 @@ export function unitsOf(vessel: VesselState): Units {
     }
     return index;
   };
-  add(asPartner(vessel), vessel.propellant, '');
+  add(asPartner(vessel), vessel.propellant, '', vessel.id);
   return { units, edges };
 }
 
@@ -119,7 +121,7 @@ export function rebuild(
       const dockId = `d${docked.length + 1}`;
       prefixOf.set(far, `${dockId}${DOCK_SEPARATOR}`);
       order.push(far);
-      docked.push({ dockId, hostPortId: prefixOf.get(near)! + nearPort, portId: farPort, partner: from.units[far]!.state });
+      docked.push({ dockId, hostPortId: prefixOf.get(near)! + nearPort, portId: farPort, partner: from.units[far]!.state, lead: from.units[far]!.lead });
     }
   }
   const propellant: Record<string, number> = {};
@@ -158,8 +160,9 @@ export function joinRecords(host: VesselState, partner: VesselState, hostPortId:
   const offset = ours.units.length;
   const near = unitOf(ours.units, hostPortId);
   const far = unitOf(theirs.units, portId);
+  // Everything that arrives with the partner arrives under its lead: undocking it gives the group back the partner's identity.
   const joined: Units = {
-    units: [...ours.units, ...theirs.units],
+    units: [...ours.units, ...theirs.units.map((unit) => ({ ...unit, lead: partner.id }))],
     edges: [
       ...ours.edges,
       ...theirs.edges.map((edge) => ({ ...edge, a: edge.a + offset, b: edge.b + offset })),

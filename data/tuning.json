@@ -16,6 +16,13 @@
   "warpStopBeforeBurnS": 10,
   "warpStopBeforeImpactS": 30,
   "warpStopBeforeEventS": 10,
+  "docking": {
+    "captureDistanceM": 0.4,
+    "captureMaxAngleRad": 0.17453292519943295,
+    "captureMaxSpeedMS": 0.5,
+    "captureMinClosingMS": 0.001,
+    "undockSpeedMS": 0.2
+  },
   "parachuteOpeningTimeS": 2,
   "parachuteOpenBelowM": 1000,
   "turnAcceleration": { "minRadS2": 0.1, "maxRadS2": 1.0 },

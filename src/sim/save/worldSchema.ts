@@ -8,7 +8,8 @@ import type { DockedPartner } from '../world/state';
  * the list of levels, which changes when levels are added. Format 8
  * (Milestone 7) added the target, the RCS input, the list of maneuver nodes
  * and the target and radial SAS modes; format 9 (Milestone 7b) the docked
- * partners and the control part. Keys are written in the order given
+ * partners and the control part; format 10 each dock's lead and each
+ * vessel's switched-off engines. Keys are written in the order given
  * here, which is also the order the sim builds its objects in. A save that does
  * not match is refused rather than loaded half-understood. Numbers must be
  * finite: the world never holds NaN or Infinity.
@@ -48,6 +49,7 @@ const DockedSchema = z.lazy(() =>
     dockId: z.string().regex(/^d[1-9][0-9]*$/),
     hostPortId: z.string().min(1),
     portId: z.string().min(1),
+    lead: z.string().min(1),
     partner: VesselSchema.omit({
       propellant: true,
       bodyId: true,
@@ -88,6 +90,7 @@ export const VesselSchema = z.strictObject({
   fundedShare: finite.min(0).max(1),
   docked: z.array(DockedSchema),
   controlPartId: z.string().min(1).nullable(),
+  disabledEngines: z.array(z.string().min(1)),
 });
 
 const CareerSchema = z.strictObject({

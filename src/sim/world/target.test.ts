@@ -92,8 +92,8 @@ describe('a format 8 save with every new field', () => {
       vessels: world.vessels.map((vessel) => (vessel.id === TARGET_ID ? vessel : { ...vessel, sasMode: 'antiTarget' as const, translate: { along: -1, across: 1 } })),
     };
     const saved = JSON.parse(JSON.stringify(serializeSave({ world, revertToLaunch: world, revertToBuilder: null }, sim.catalog)));
-    // Saved in the current format (9 since Milestone 7b), which keeps every format 8 field.
-    expect(saved.formatVersion).toBe(9);
+    // Saved in the current format (10 since Milestone 7b), which keeps every format 8 field.
+    expect(saved.formatVersion).toBe(10);
     const loaded = deserializeSave(saved, sim.catalog, 'test');
     expect(loaded.world).toEqual(world);
     expect(JSON.stringify(loaded.world)).toBe(JSON.stringify(world));

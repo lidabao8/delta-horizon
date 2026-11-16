@@ -34,6 +34,19 @@ export const TuningSchema = z
       dropWithinImpactS: positive,
       dropBelowM: positive,
     }),
+    /**
+     * Docking (Milestone 7b), starting values not yet tuned by hand: two open ports join when their faces are
+     * within `captureDistanceM`, facing each other within `captureMaxAngleRad`, moving relative to each other at no
+     * more than `captureMaxSpeedMS` and closing at least `captureMinClosingMS` (just above rounding: a pair stopped
+     * against each other docks once pushed). Undocking pushes them apart at `undockSpeedMS` each way.
+     */
+    docking: z.strictObject({
+      captureDistanceM: positive,
+      captureMaxAngleRad: positive,
+      captureMaxSpeedMS: positive,
+      captureMinClosingMS: positive,
+      undockSpeedMS: positive,
+    }),
     maxPredictedPatches: z.number().int().positive(),
     /** The Lumen transfer helper only offers a window from an orbit at most this eccentric (Milestone 4 step B6). */
     transferHelperMaxEccentricity: positive,

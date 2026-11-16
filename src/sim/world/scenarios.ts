@@ -273,8 +273,8 @@ export const SCENARIOS: readonly Scenario[] = [
   },
   {
     id: 'bump',
-    name: 'Drifting into each other',
-    description: 'Two RCS craft 80 km up, nose to nose 8 m apart and closing at 1 m/s: they meet and stop (with ports, from Milestone 7b step B4, they dock if slow and straight enough).',
+    name: 'Docking approach',
+    description: 'Two RCS craft with docking ports 80 km up, nose to nose, their ports 2 m apart and closing at 0.25 m/s: they dock. Hold ↑ to come in faster than 0.5 m/s and they bump instead.',
     build: (sim) => {
       const body = rootBody(sim);
       const radiusM = body.radiusM + 80_000;
@@ -300,9 +300,9 @@ export const SCENARIOS: readonly Scenario[] = [
           heading,
         };
       };
-      // The ports' faces 8 m apart: each craft's center of mass is a few meters behind its port.
-      const ahead = at(16, 0);
-      const behind = at(0, 1);
+      // The ports' faces 2 m apart: each craft's center of mass is 2.2 m behind its port.
+      const ahead = at(6.4, 0);
+      const behind = at(0, 0.25);
       const first = spawnInFlight(emptyWorld(), craft('Visitor'), body.id, ahead.state, ahead.heading + Math.PI, sim, false).world;
       return spawnInFlight(first, craft('Host'), body.id, behind.state, behind.heading, sim, false).world;
     },
