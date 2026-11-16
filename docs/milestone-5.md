@@ -1,0 +1,158 @@
+# Milestone 5: Builder: pick up and place
+
+> **PROPOSED — NOT APPROVED.** Written 2026-11-16 by the session that built Milestone 7, and corrected after the advisor's review (listed at the end). Nothing here is built or decided until the user approves it. The questions at the end need answers first; the answers go into a section "What the answers change", which then wins over the rules and steps.
+
+**Goal:** building a rocket feels like a modern 2D take on KSP's editor: parts are picked up and set down where you want them, placed parts can be moved, every part can go anywhere on the rocket (not only stacked or on decouplers), and the palette, menus and feedback make it clear what is happening. It keeps Delta Horizon's own look: the same kind of interactions as KSP's editor, not a copy of its screens or art.
+
+**The split (proposed), because this runs past twelve steps:**
+
+- **Milestone 5a: the builder's interactions** (steps A0–A9). Everything the player does with the mouse, the palette, part menus, snapping, and what Milestone 7 left for the builder. **No design or game save format change; no change to how anything flies.** Only the builder's own workbench record (the design open in the builder) gets a bump.
+- **Milestone 5b: free placement and sizes** (steps B0–B6). Tanks, engines and every other part attached anywhere on the surface of another part, with no decoupler between them; the nose cone scalable. **Design format 3, game save format 11 and the physics core.** Records first. **Note for the user:** request 8 (free placement), the largest, lands only in 5b.
+
+## Where this starts from: what the builder does today (read 2026-11-16)
+
+The documents disagree (milestone 1 step 8 says "drag to stack with snapping"; hand check 8 says "click parts to add them at the bottom"; the roadmap says "pick up and place"). The code (`src/app/builderScene.ts`, `src/sim/vessel/builder.ts`) does this:
+
+- **From the palette:** pressing a palette button and dragging drops the part into the gap of a column under the cursor; a click without dragging adds a stack part to the bottom of the core, or a side part beside the selected tank or capsule. The part follows the cursor only while the button is held.
+- **Placed parts:** a press and drag moves one part to another place in its own column (`movePart`) or along its parent (`moveSidePart`); a release away from a valid place puts it back. A click selects; Delete removes.
+- **Snapping everywhere:** a part dropped near the rocket always joins a column; nothing stays loose. Tank length and diameter snap to fixed steps (`LENGTH_SNAP_M`, `DIAMETER_SNAP_M`) on their resize handles.
+- **Where parts can go:** main parts only in columns (the core, or side columns hanging on radial decouplers); side parts (legs, radial decouplers, RCS blocks, side docking ports) on tanks and the capsule.
+- **The palette** is a list of name buttons; the nose cone has a fixed size (blueprint validation allows size params on tanks only, `src/sim/vessel/blueprint.ts`).
+- **Undo** is a history of the blueprint (`History<Blueprint>`); mirror symmetry (R), the engineer's panel (Tab), the staging list, a thrust limit slider and crossfeed toggle for the selected part, refusals of overlapping placements.
+
+## The user's requests (2026-11-15) and the approved decisions this plan follows
+
+From the user, during Milestone 7 (recorded in `docs/handoff.md`):
+
+1. Parts stay where they are when you let go.
+2. Parts do not drop down by themselves to connect to other parts.
+3. Parts already placed can be dragged.
+4. A setting turns on snapping for scaling a fuel tank.
+5. The palette is a grid with thumbnails.
+6. Overall, the builder has the same main interactions and interface as KSP's.
+7. The nose cone is scalable like a fuel tank.
+8. Every part can be placed freely: tanks and engines anywhere, not only snapped to each other or to decouplers.
+
+Approved earlier (roadmap, 2026-11-14): **pick up and place** (click a part, it follows the cursor, snapping to a valid place when near one, click again to place it; **the mouse button is never held to move a part**); a Δv budget for Cradle and Lumen in the builder; the fuel flow drawn on the rocket. Left by Milestone 7: placing docking ports and RCS blocks, showing which way a port faces, aligning side ports, warning when a part below an engine stops it firing.
+
+**How 1–3 fit pick up and place (proposed reading, question 1).** Requests 1 and 3 ("stay where you let go", "drag placed parts") describe drag and drop, which **changes the approved decision** that the button is never held. This plan proposes both: a click picks a part up and a second click sets it down (as approved), *and* a press-drag-release does the same in one motion. On setting down, the part **stays exactly where it is**: near an attachment point it joins the rocket there (the snap highlight shows it before you let go); anywhere else it stays **loose** on the workbench, drawn faded, not part of the rocket. Nothing ever jumps to the bottom of the stack by itself.
+
+**What "KSP's main interactions" means here (request 6; in and out):**
+
+- **In:** pick up and set down (and drag and drop); placed parts picked up with what is attached beyond them; loose parts left on the workbench; a parts grid with pictures and groups; hover details; a right-click menu on a part; snapping highlights; mirror symmetry; deleting by dropping a held part back on the palette or with Delete; undo and redo; pan and zoom (already there); copying a section (Alt-click a part to pick up a copy of it and what is beyond it); the engineer's panel and staging list (already there).
+- **Out (proposed):** re-rooting (choosing another part as the root), radial symmetry beyond mirror pairs (the game is 2D), rotating parts, action groups (Milestone 9), part categories by manufacturer, any copy of KSP's screens, art or layout.
+
+## Rules (starting values)
+
+- **Loose sections** live in the workbench, not in the design's parts tree: `workbench.loose: [{ blueprint, xM, yM }]`, each a fragment (a sub-tree with its parts' params, stages and mirror links, rooted at the part that was picked up), placed by the position of its root part **relative to the rocket's root part** (so panning or zooming never moves it). Saved with the workbench record (its own small format bump), never in a saved design, a library design or a vessel.
+- **Undo** becomes a history of the workbench (the design and its loose sections), so every pick up, set down and loose move can be undone.
+- **Saving and launching:** saving a design to the library saves the rocket only (loose sections stay on the workbench, with a message saying so); a design with loose sections can be launched, and they are not (the launch button says so first); mass, cost, the engineer's panel and the Δv budget count the rocket only. Opening another design asks whether to discard the loose sections.
+- **Picking up:** a part is picked up with everything attached beyond it, away from the root: in a column, the part and everything below it with what hangs on them; a side part on its own (with a side column if it is a radial decoupler). **Picking up the root capsule picks up the whole rocket**, which then moves as a whole and is set down anywhere. Single-part reordering within a column (today's `movePart`) goes away: a part is moved by picking up it and what is below, and putting the rest back.
+- **Right click:** while holding a part, it cancels (a new part is discarded; a picked-up part returns to where it was); otherwise it opens the part's menu.
+- **Snapping:** stack nodes (top and bottom of a part) snap within 0.4 m; side parts keep the 0.1 m step along their parent; in 5b any part snaps to a surface at the same step. Holding Alt places without steps (but only on a valid node or surface).
+- **Tank scaling snap:** a setting "Snap tank sizes" (Settings → Builder), **default on** (today's behavior) unless the user says otherwise (question 2); off, the handles size freely within the research limits (to 0.01 m).
+- **Palette:** a grid of square thumbnails drawn from the parts' own vector drawing (the code that draws them in flight), grouped by kind (command, propellant, engines, coupling and structure, utility), with the name and the key figures on hover, and locked parts greyed with the research that unlocks them.
+- **Part menu in the builder** (a right click, like the flight menu of Milestone 7b): size, thrust limit, crossfeed, stage, delete, mirror on/off for the pair; for a docking port, which way it faces.
+
+## Steps
+
+### Milestone 5a: the builder's interactions
+
+**A0. Look first, and records.** Read the builder code, the builder operations and the builder's view; write what each gesture does today into this file, with anything the documents contradict in `docs/handoff.md`. Records: every test design built by today's builder operations gives today's blueprint (pinned in a new record file); Milestone 7's B0 assembly records and every golden pass. **Done when:** the findings are written and the records pass. Physics core: no. Save format: no.
+
+**A1. Builder operations for sections.** New pure operations in `src/sim/vessel/builder.ts`: detach a section (a part and what is beyond it) into a fragment, and attach a fragment at a node or side place, keeping params, stages and mirror links (a mirrored section attaches with its twin); refuse with a reason ("overlaps the engine", "no free node there"). **Tests:** detach then attach in the same place gives the same blueprint; every refusal; mirrored sections; the root picks up the whole rocket. **Done when:** the tests pass. No gestures yet.
+
+**A2. The workbench, loose sections, the gestures, and the tutorial.** The workbench record (`design` plus `loose`; its format bump, migration and a fixture of the old record) and undo over it; one gesture model (a pure state machine): click to pick up and click to set down, press-drag-release in one motion, right click or Esc to cancel; the snap highlight; loose sections drawn faded. **The tutorial's builder steps are rewritten here** (the palette's click-to-add-at-the-bottom goes away in this step), and hand checks 8, 9 and 13 are rewritten. **Tests:** the state machine for each path; the workbench round-trips; the old record loads; undo after each kind of move. **Done when:** in the browser the starter rocket can be built from nothing with clicks only, and with drags only, and a part let go away from the rocket stays where it was.
+
+**A3. Moving placed parts.** Picking up placed parts and sections (A1's operations through A2's gestures): within and between columns, onto another part, off the rocket (loose), the root moving the whole rocket; copying a section with Alt-click; deleting by dropping on the palette. **Tests:** each move as operations; refusals with reasons. **Done when:** in the browser a booster rocket can be rearranged and put back, with undo.
+
+**A4. The palette grid.** Thumbnails drawn once per part from its vector drawing; groups; hover details; locked parts greyed with their research. **Tests:** the grid's model (groups, order, locked state). **Done when:** in the browser the grid shows every part with its picture.
+
+**A5. The part menu in the builder.** Right click a placed part: size (tanks), thrust limit, crossfeed, stage, delete, mirror, and a docking port's facing. The side panel's selected-part controls stay until A9 checks the menu covers them. **Tests:** the menu's model for each part kind. **Done when:** in the browser each part's settings can be changed from its menu.
+
+**A6. The tank snap setting.** The "Snap tank sizes" setting (tolerant read, as settings are); free sizing within research limits when it is off. **Tests:** the setting's default and both behaviors. **Done when:** in the browser tanks size freely with the setting off.
+
+**A7. What Milestone 7 left.** A port's open face drawn with an arrow while held and on the rocket; a side port shows alignment marks at its height on both sides (where a partner's side port would meet it); a warning when a part placed below an engine stops it firing. **Tests:** the warning's rule; the marks' positions. **Done when:** in the browser a tug with a nose port and side ports can be built and the warnings read.
+
+**A8. The fuel flow on the rocket and a Δv budget.** The engineer's panel's drain order drawn as arrows on the rocket; a destination picker (Cradle orbit, Lumen flyby, Lumen orbit, Lumen landing, return) listing each leg's Δv against the stages', with the margin, from the same body data and formulas the sim uses, saying what it assumes. **Tests:** the legs against hand-worked figures; the scripted Lumen landing (`mission.test.ts`) uses less than the budget says, with the margin stated. **Done when:** in the browser the starter rocket's budget for a Lumen landing reads sensibly.
+
+**A9. Hints, controls, documents and review of 5a.** **Done when:** the list "Before calling 5a done" is satisfied.
+
+### Milestone 5b: free placement and sizes
+
+**B0. Records first.** Milestone 7's B0 assembly records, Milestone 3b's design records and every golden flight exist; add a record of a design with every side part kind and the starter rocket with its nose cone, before anything changes. **Done when:** they pass and fail when a constant is nudged.
+
+**B1. Design format 3 and game save format 11.** An attachment may name a part's surface (`node: 'surface'`, a side and a height along the parent) for any part, not only side parts; the nose cone gets size params (diameter and length) like a tank. Format 2 designs and format 10 saves migrate unchanged. **No across offset for stacks** (nobody asked for it, and it would break "the core column is placed exactly as a stack always was" and the exact mirrored center of mass). **Tests:** every old design and save fixture loads and flies bit for bit; a format 3 design round-trips; fixtures of the old formats. **Save format: yes**, advisor first.
+
+**B2a. Assembly and mass of surface-attached columns.** A main part attached to a surface starts a column of its own, placed flush against its parent at its height (as side columns hang on radial decouplers, without the decoupler); columns may hang from columns. Placement, mass properties and the merged assembly of Milestone 7b (`merged.ts` `attach`, turned partners with hanging columns) follow. **The nose cone at its default size is exact:** with no params it uses its definition's 40 kg, 1.25 m and 1.0 m untouched; sized, its dry mass scales with its volume, its price with its volume (as a tank's structure is priced), its end drag with its face area, and the research diameter limit applies. **Tests:** every record unchanged for designs without surface attachments or sized cones; hand-worked figures for a tank on the side of a tank. **Physics core: yes**, advisor first. **Stop and report** if a column hanging from a column cannot be placed.
+
+**B2b. Feed through surface attachments.** An engine reaches tanks through any attachment (decouplers and free docking ports are still walls; crossfeed through radial decouplers stays inward only). **Tanks joined with no decoupler** share a drop number, so they form one tier and drain together as one pool by equal fraction. **Tests:** every feed record unchanged; an engine on a side tank drawing on both tanks; the engineer's panel's drain order. **Physics core: yes**, advisor first.
+
+**B2c. Drag, contact and separation of surface-attached columns.** **Existing contact rectangles stay exactly as they are**; a surface-attached column adds its own rectangle as side columns do (so no existing landing changes). Drag: columns add without shadowing, as today. Separation: `splitAtDecouplers`, the splitter of Milestone 7b (`split.ts`), `autoStage`, `Pilot.stageDue`, `portFacing` and the pump walls checked for surface attachments. **Tests:** every record unchanged; a design with side-mounted engines without decouplers stages and separates correctly. **Physics core: yes**, advisor first.
+
+**B3. The builder for free placement.** Surface snapping for every part (the highlight runs along the side of a part); the nose cone's size handles; mirror symmetry for surface-attached sections; the builder's `ColumnKey` model extended for columns hanging from columns. **Tests:** builder operations for each. **Done when:** in the browser an engine can be attached to the side of a tank, and a tank to the side of a tank, without a decoupler, and a nose cone resized.
+
+**B4. Flight with free placement.** The drawing, the part menu, the engineer's panel and the scripted flight of a design with side-mounted engines without decouplers (a mirrored pair flies straight; a lone one warns off-center thrust). **Done when:** in the browser such a rocket flies.
+
+**B5. Career and balance.** Whether surface attachment needs research (question 4); `progression.test.ts` and `mission.test.ts` unchanged.
+
+**B6. Hints, documents, hand checks and review of 5b.**
+
+## What touches the physics core or the save formats
+
+| Step | Touches | Advisor |
+|---|---|---|
+| A2 | The builder's workbench record only (not designs, not game saves) | Before |
+| B1 | Design format 3, game save format 11 (surface attachment, nose cone params) | Before |
+| B2a | Assembly and mass properties; the nose cone's size laws | Before |
+| B2b | The feed plan | Before |
+| B2c | Drag, contact, separation and staging | Before |
+
+## Records
+
+| Record | When | Why |
+|---|---|---|
+| Today's builder operations on every test design | A0 | A1–A3 replace the gestures and add section operations |
+| A design with every side part kind; the starter rocket with its nose cone | B0 | B1–B2 change formats and assembly |
+| Milestone 7's B0 assembly records, 3b's design records, every golden | already there | Everything without the new features must stay bit for bit |
+
+Existing records are never re-recorded.
+
+## Hand checks this milestone adds
+
+1. **Build the starter rocket from nothing** with clicks only, then with drags only. Do parts go where you expect, and stay where you let go?
+2. **Rearrange a booster rocket:** pick up a booster and its decoupler, move it, put it back; copy a section with Alt-click; undo and redo.
+3. **Resize** a tank with snapping on and off.
+4. **Read the palette grid:** can each part be found by its picture?
+5. **The Δv budget** for a Lumen landing, then fly it: does the flight agree?
+6. **Free placement (5b):** an engine on the side of a tank, no decoupler, and a resized nose cone: does it fly as the engineer's panel says?
+
+Hand checks 8, 9 and 13 (the builder) are rewritten in A2 for the new gestures.
+
+## Before calling 5a done
+
+- Steps A0–A9 ticked; `npm test` and `npm run build` pass; every golden record, `mission.test.ts` and `progression.test.ts` pass unchanged; no design or game save format changed (the workbench record has its migration and fixture).
+- The tutorial works with the new gestures (it was rewritten in A2).
+- The advisor has reviewed A2 and 5a as a whole. `docs/handoff.md` lists the hand checks; `CLAUDE.md` and `docs/design-status.md` are updated.
+
+## Before calling 5b done
+
+- Steps B0–B6 ticked; design format 3 and save format 11 have migrations, schemas, fixtures and load-and-continue tests; every older record unchanged.
+- The advisor has reviewed B1, B2a, B2b, B2c and 5b as a whole.
+
+## Not in this milestone
+
+- **Gimbal** (asked for by the user in Milestone 7b): it changes how every rocket flies, so it needs new records the user must agree to; proposed as its own small milestone after 5 (question 5).
+- Struts and joint loads (Milestone 10), fairings (10), surface-mounted small parts for science (8), part sprites (S), re-rooting, rotating parts.
+
+## Questions for the user
+
+1. **Gestures:** both click-to-pick-up-and-click-to-set-down (approved) and drag and drop (which changes the approved "the button is never held"), with a part let go away from the rocket staying loose where it was (not launched): is that what you want?
+2. **Tank size snapping:** on by default (as today) with a setting to turn it off, or off by default with a setting to turn it on?
+3. **The split:** 5a (interactions, no format change) then 5b (free placement and the scalable nose cone, design format 3), each its own approval? Request 8, your largest, lands only in 5b.
+4. **Free placement in a career:** available from the start, or with an early research node (say "Structural engineering")?
+5. **Gimbal:** its own small milestone straight after 5 (it needs new golden records, since every rocket would fly differently), or folded into Milestone 10 (atmosphere, heat and structure)?
+
+## The advisor's review of this draft (2026-11-16), and what it changed
+
+The nose cone moved from 5a to 5b (making it scalable is a design and save format change, since validation allows size params on tanks only); its default size is exact and its scaling laws are stated; loose storage holds whole sections placed relative to the root, not single parts on the screen; undo covers the workbench; new section operations come first (A1), with rules for the root and for what "beyond" means; saving keeps loose sections on the workbench; the tutorial is rewritten in A2, where the old gestures go; drag and drop is named as a change to an approved decision; the stack across offset was dropped; 5b's assembly step was split into B2a–B2c with every reader of the parts listed; existing contact rectangles stay exactly as they are; tanks joined without a decoupler drain as one pool; request 6 has an in/out list; question 3 says request 8 lands only in 5b.
