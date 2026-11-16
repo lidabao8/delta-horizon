@@ -43,6 +43,7 @@
 - [ ] B4. Capture: two ports meet and the vessels become one (**physics core**)
 - [ ] B5. Undocking, and records of a docked pair (**physics core**)
 - [ ] B6. Several capsules, and "control from here" (**physics core: SAS reference**)
+- [ ] B6b. The part menu in flight (right click): tanks and pumping, engines' thrust limit, Isp and an off switch (**save format 10**)
 - [ ] B7. Refuelling across a dock; the Docking node and First docking milestone
 - [ ] B8. Starting values written down; hints, controls, documents, hand checks and review
 
@@ -463,6 +464,8 @@ These win over everything above, including "What the answers change" and the rul
 **Staging (B2b, B4).** Stage numbers are not rewritten. Each partner keeps its own numbers and `nextStage`, live while docked: a part of a partner is lit when its stage is below that partner's `nextStage`. Space fires the vessel's own next stage while it has one, then each partner's in dock order; the HUD's Next stage line follows the same order. The parachute and the legs have one state for the merged vessel (arming any parachute arms it; G moves every leg), which both halves keep at undocking.
 
 **The splitter (B2b, new step).** One function over the merged vessel's parts and joints (attachments and docks) removes the joints that part (fired decouplers, or the dock being undone) and turns each piece into a vessel, placed and moving as that part of the vessel was, with momentum conserved. Rules: the piece holding the flown vessel's own root stays the flown vessel; a piece holding a partner's root gets that partner's stored identity back (name, id, stages, SAS, nodes, records); a dropped piece of the host that holds a port carries the partner docked to it. Undocking (B5) is the same function with one dock removed, plus the push apart.
+
+**The user's answers before B4 (2026-11-15).** Asked about the one throttle driving opposed engines on a docked pair, the user asked instead for a way to **switch an engine off** ("this way you can disable one of the engines to go in a direction"), within a **right-click menu on parts in flight**: a tank shows how much propellant it holds and pump controls; an engine shows its thrust limit (adjustable), its current Isp, its gimbal limit, and a switch to turn it off. The staging question (the host's stages before a partner's) was not answered: it stays as built, to revisit with the builder in Milestone 5. **New step B6b** builds the part menu and the engine switch (save format 10: each vessel's and partner's switched-off engines, by its own part ids; the thrust limit changed in flight is the blueprint's own `thrustLimit`). **Gimbal** (also asked for: "make engines gimbal but not too much") changes how every existing rocket flies, so every golden record would change, which the user's rules forbid without their agreement: it is not built in Milestone 7; the part menu shows "no gimbal" for now, and the summary asks the user where gimbal should go.
 
 **What "gives back exactly what it had" now means.** Undocking returns each vessel's own parts, ids, name, stage numbers, state and records exactly. Its propellant, its `nextStage` and its parachute and legs come back as they are at undocking: equal to before docking only when nothing fired, drained or was pumped while docked (tested in that case).
 
