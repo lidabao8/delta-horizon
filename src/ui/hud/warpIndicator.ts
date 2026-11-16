@@ -60,7 +60,7 @@ export const factorText = (factor: number): string => `${factor.toLocaleString('
 export function warpRefusalText(reason: WarpRefusalReason): string {
   switch (reason) {
     case 'thrusting':
-      return 'Not while the engine runs';
+      return 'Not while the engine or RCS fires';
     case 'atmosphere':
       return 'Not inside the atmosphere';
     case 'noNode':

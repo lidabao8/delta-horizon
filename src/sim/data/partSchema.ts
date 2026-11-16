@@ -68,6 +68,24 @@ const LegSchema = z.strictObject({
   reachOutM: nonNegative,
 });
 
+/**
+ * RCS thrusters (Milestone 7): a side part that moves the vessel along and
+ * across its axis, through the center of mass, and helps it turn when
+ * steered by hand (never for SAS). It burns the one propellant.
+ */
+const RcsSchema = z
+  .strictObject({
+    /** Thrust in each direction (N). */
+    thrustN: positive,
+    ispVacS: positive,
+    ispSlS: positive,
+    /** Torque it adds to turning by hand (N·m). */
+    torqueNm: positive,
+  })
+  .superRefine((rcs, ctx) => {
+    if (rcs.ispSlS > rcs.ispVacS) ctx.addIssue({ code: 'custom', path: ['ispSlS'], message: 'must not exceed ispVacS' });
+  });
+
 const ParachuteSchema = z.strictObject({
   /** Drag coefficient times area when fully open (m²). */
   deployedDragAreaM2: positive,
@@ -102,12 +120,13 @@ export const PartSchema = z
     sideMount: z.boolean().optional(),
     radialDecoupler: RadialDecouplerSchema.optional(),
     leg: LegSchema.optional(),
+    rcs: RcsSchema.optional(),
     /** How a part with no capability block is drawn: `cone` tapers to a point. Looks only; drag comes from `drag`. */
     shape: z.enum(['cone']).optional(),
   })
   .superRefine((part, ctx) => {
-    if ((part.radialDecoupler || part.leg) && !part.sideMount) {
-      ctx.addIssue({ code: 'custom', path: ['sideMount'], message: 'radial decouplers and legs must be side parts (sideMount: true)' });
+    if ((part.radialDecoupler || part.leg || part.rcs) && !part.sideMount) {
+      ctx.addIssue({ code: 'custom', path: ['sideMount'], message: 'radial decouplers, legs and RCS blocks must be side parts (sideMount: true)' });
     }
     if (part.sideMount && (part.command || part.tank || part.engine || part.decoupler || part.parachute)) {
       ctx.addIssue({
@@ -152,6 +171,7 @@ export const PartsFileSchema = z
 export type PartDef = z.infer<typeof PartSchema>;
 export type TankDef = z.infer<typeof TankSchema>;
 export type EngineDef = z.infer<typeof EngineSchema>;
+export type RcsDef = z.infer<typeof RcsSchema>;
 
 /** Parts the stage key fires: engines light, decouplers separate, parachutes arm. */
 export const isStageable = (part: PartDef): boolean =>

@@ -160,7 +160,7 @@ export function eventMessage(
 export function warpRefusedText(reason: WarpRefusedReason): string {
   switch (reason) {
     case 'thrusting':
-      return 'Faster timewarp is not possible while the engine is running';
+      return 'Faster timewarp is not possible while the engine is running or RCS is firing';
     case 'atmosphere':
       return 'Faster timewarp is not possible inside an atmosphere';
     case 'noNode':

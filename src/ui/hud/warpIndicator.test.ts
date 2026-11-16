@@ -15,7 +15,7 @@ describe('the warp indicator', () => {
 
   it('says why a level was refused', () => {
     expect(warpIndicatorState({ levels, physicsCount: 4, index: 3, refusal: 'atmosphere' }).refusalText).toBe('Not inside the atmosphere');
-    expect(warpRefusalText('thrusting')).toBe('Not while the engine runs');
+    expect(warpRefusalText('thrusting')).toBe('Not while the engine or RCS fires');
   });
 
   it('shows the speed delivered when it falls short, and the arrows above it as not reached', () => {

@@ -172,6 +172,26 @@
         "bottomCd": 0.8
       },
       "shape": "cone"
+    },
+    {
+      "id": "rcs-block",
+      "name": "RCS Block",
+      "dryMassKg": 40,
+      "diameterM": 0.3,
+      "heightM": 0.5,
+      "crashToleranceMS": 10,
+      "costFunds": 500,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 0.8
+      },
+      "sideMount": true,
+      "rcs": {
+        "thrustN": 1000,
+        "ispVacS": 220,
+        "ispSlS": 120,
+        "torqueNm": 2000
+      }
     }
   ]
 }

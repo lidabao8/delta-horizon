@@ -21,6 +21,7 @@ import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { nodeInfo, nodeVector } from './maneuverInfo';
 import { burnNode } from './nodes';
+import { firingThrusters, rcsStep } from './rcs';
 import type { VesselState } from './state';
 
 /** Thrust within this long of the suggested start time begins the node's burn. */
@@ -112,6 +113,29 @@ function burnouts(vessel: VesselState, before: EngineStatus['burningEngines'], a
     .filter(({ engine }) => !after.some((still) => still.engine.part === engine.part))
     .map(({ engine }) => engine.part.instanceId);
   return out.length === 0 ? [] : [{ type: 'engineBurnout', timeS, vesselId: vessel.id, engineId: out[0]!, engineIds: out }];
+}
+
+/**
+ * Whether a vessel's RCS blocks fire now (Milestone 7): translating, or
+ * helping a turn by hand, with propellant to draw on. Debris, landed vessels
+ * and vessels on rails never fire them.
+ */
+export function rcsFiring(vessel: VesselState, assembly: Assembly, tuning: Tuning): boolean {
+  if (vessel.isDebris || vessel.motion.kind !== 'physics' || (vessel.steer === 0 && vessel.translate.along === 0 && vessel.translate.across === 0)) {
+    return false;
+  }
+  let inertia: number | null = null;
+  const inertiaKgM2 = (): number => (inertia ??= massProps(assembly, vessel.propellant).inertiaKgM2);
+  return rcsStep(vessel, assembly, () => controlTorqueNm(assembly, inertiaKgM2(), tuning), inertiaKgM2, tuning) !== null;
+}
+
+/**
+ * The one rule for "thrusting" that rails warp, physics warp above 4× and
+ * leaving a vessel use: its engines burning, or its RCS firing.
+ */
+export function thrusting(vessel: VesselState, sim: SimContext): boolean {
+  const assembly = assemble(vessel.blueprint, sim.catalog);
+  return engineStatus(vessel, assembly).burning || rcsFiring(vessel, assembly, sim.catalog.tuning);
 }
 
 /** Reaction-wheel torque a vessel has available (N·m). Debris has none. */
@@ -238,6 +262,8 @@ function advanceFlying(
   }
 
   const torqueNm = controlTorqueNm(assembly, props.inertiaKgM2, tuning);
+  // RCS, when the player is translating or steering by hand (never on the lift-off step of a landed vessel).
+  const rcs = checkContact ? rcsStep(vessel, assembly, () => torqueNm, () => props.inertiaKgM2, tuning) : null;
   // Held for the whole step, whatever the engines do within it: mass is tracked separately below.
   const fixedParams = {
     body,
@@ -251,15 +277,18 @@ function advanceFlying(
       burnDirectionRad: burnDirection(vessel, timeS, sim),
       position: r0,
       targetDirectionRad,
-    }),
+    }, rcs?.steerTorqueNm ?? null),
   };
 
   // The step runs in segments: up to the moment a pool runs dry, then the feed is planned
   // again (an engine may go on to its next tanks, or go out) for the rest of the step.
   // Every pool is carried, burning or not, so the mass is always (mass − pools) + pools.
   const startPressurePa = airAt(body, startAltitudeM).pressurePa;
-  let plan = status.plan;
-  let burning = status.burningEngines;
+  // With RCS firing the plan includes the blocks, and the engines draw on its pools.
+  let plan = rcs ? rcs.plan : status.plan;
+  let burning = rcs ? burningIn(vessel, plan) : status.burningEngines;
+  let thrusters = rcs ? rcs.thrusters : [];
+  const rcsTurn = rcs?.thrusters[0]?.turn ?? 0;
   let propellant = vessel.propellant;
   let massKg = props.massKg;
   let elapsedS = 0;
@@ -276,19 +305,21 @@ function advanceFlying(
   for (;;) {
     let poolsKg = 0;
     for (const kg of next.pools) poolsKg += kg;
-    const params: FlightParams = { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM) };
+    const params: FlightParams =
+      thrusters.length > 0
+        ? { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM), thrusters }
+        : { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM) };
     const segment = integrateSegment(next, params, dtS - elapsedS);
     next = segment.vars;
-    if (burning.length > 0) {
-      propellant = drainPools(propellant, plan.pools, next.pools);
-      nodeGainMS += (totalThrustN(burning, startPressurePa) / props.massKg) * segment.elapsedS;
-    }
+    if (burning.length > 0 || thrusters.length > 0) propellant = drainPools(propellant, plan.pools, next.pools);
+    if (burning.length > 0) nodeGainMS += (totalThrustN(burning, startPressurePa) / props.massKg) * segment.elapsedS;
     let endPoolsKg = 0;
     for (const kg of next.pools) endPoolsKg += kg;
     massKg = params.fixedMassKg + endPoolsKg;
     elapsedS += segment.elapsedS;
     if (segment.emptied.length === 0) break;
-    plan = feedPlan(assembly, propellant);
+    plan = feedPlan(assembly, propellant, rcs !== null);
+    if (rcs) thrusters = firingThrusters(plan, vessel.translate.along, vessel.translate.across, rcsTurn);
     const after = burningIn(vessel, plan);
     events.push(...burnouts(vessel, burning, after, timeS + elapsedS));
     burning = after;

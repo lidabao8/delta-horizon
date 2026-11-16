@@ -24,6 +24,8 @@ import type { Assembly, PropellantState, StackPart } from './assemble';
 /** What never changes for an assembly: the engines that can fire, and what each reaches. */
 interface Topology {
   readonly engines: readonly { readonly part: StackPart; readonly reach: readonly StackPart[] }[];
+  /** RCS blocks (Milestone 7), each reaching tanks from where it is mounted, by the same walk. */
+  readonly thrusters: readonly { readonly part: StackPart; readonly reach: readonly StackPart[] }[];
   readonly dropStage: ReadonlyMap<string, number>;
 }
 
@@ -73,6 +75,8 @@ function topology(assembly: Assembly): Topology {
     .filter((part): part is StackPart => part?.def.engine !== undefined)
     .map((part) => ({ part, reach: reachOf(part) }));
 
+  const thrusters = assembly.sideParts.filter((part) => part.def.rcs !== undefined).map((part) => ({ part, reach: reachOf(part) }));
+
   const dropStage = new Map<string, number>();
   for (const tank of assembly.allParts) {
     if (tank.propellantCapacityKg <= 0) continue;
@@ -83,13 +87,16 @@ function topology(assembly: Assembly): Topology {
     dropStage.set(tank.instanceId, soonest);
   }
 
-  found = { engines, dropStage };
+  found = { engines, thrusters, dropStage };
   topologies.set(assembly, found);
   return found;
 }
 
 /** The engines that can fire (the last part of a column), each with the tanks it reaches in walk order. */
 export const fireableEngines = (assembly: Assembly): Topology['engines'] => topology(assembly).engines;
+
+/** The vessel's RCS blocks, each with the tanks it reaches in walk order. Empty for most vessels. */
+export const rcsThrusters = (assembly: Assembly): Topology['thrusters'] => topology(assembly).thrusters;
 
 /** The stage at which a tank leaves the vessel, or Infinity if it stays to the end. */
 export const tankDropStage = (assembly: Assembly, tankId: string): number => topology(assembly).dropStage.get(tankId) ?? Infinity;
@@ -130,11 +137,20 @@ export interface FeedPlan {
   readonly pools: readonly Pool[];
   /** Every engine that can fire, in assembly order. */
   readonly engines: readonly PlannedEngine[];
+  /** Every RCS block, when the plan was asked to include them (RCS in use); otherwise empty. */
+  readonly thrusters: readonly PlannedEngine[];
 }
 
-/** Which tanks each engine that can fire draws on right now, given what the tanks hold. */
-export function feedPlan(assembly: Assembly, propellant: PropellantState): FeedPlan {
-  const { engines, dropStage } = topology(assembly);
+/**
+ * Which tanks each engine that can fire draws on right now, given what the
+ * tanks hold. With `withThrusters` (only while RCS is in use) the RCS blocks
+ * draw by the same rules after the engines, joining an engine's pool where
+ * they share a tank; without it the plan is exactly what it was before RCS
+ * existed, so a vessel whose RCS is idle has the same pools.
+ */
+export function feedPlan(assembly: Assembly, propellant: PropellantState, withThrusters = false): FeedPlan {
+  const { engines: engineList, thrusters: thrusterList, dropStage } = topology(assembly);
+  const engines = withThrusters && thrusterList.length > 0 ? [...engineList, ...thrusterList] : engineList;
   const held = (tank: StackPart) => propellant[tank.instanceId] ?? 0;
 
   const tiers = engines.map(({ reach }) => {
@@ -179,7 +195,8 @@ export function feedPlan(assembly: Assembly, propellant: PropellantState): FeedP
 
   return {
     pools: pools.map(({ tanks }) => ({ tanks, amountKg: tanks.reduce((sum, tank) => sum + held(tank), 0) })),
-    engines: planned,
+    engines: engines === engineList ? planned : planned.slice(0, engineList.length),
+    thrusters: engines === engineList ? [] : planned.slice(engineList.length),
   };
 }
 

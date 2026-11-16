@@ -118,7 +118,7 @@ describe('warp messages and sounds, one per reason (Milestone 4 step B3)', () =>
   it('gives every refusal its own words, keeping the old ones', () => {
     const texts = (Object.keys(REFUSED) as WarpRefusedReason[]).map((reason) => warpRefusedText(reason));
     expect(new Set(texts).size).toBe(texts.length);
-    expect(warpRefusedText('thrusting')).toBe('Faster timewarp is not possible while the engine is running');
+    expect(warpRefusedText('thrusting')).toBe('Faster timewarp is not possible while the engine is running or RCS is firing');
     expect(warpRefusedText('atmosphere')).toBe('Faster timewarp is not possible inside an atmosphere');
   });
 

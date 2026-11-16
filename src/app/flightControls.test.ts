@@ -8,6 +8,15 @@ const idle = { ...base, throttle: 0, steer: 0 };
 const DT = 1 / 60;
 
 describe('flightCommands', () => {
+  it('turns the arrow keys into RCS translation, sent only when it changes (Milestone 7)', () => {
+    expect(flightCommands(held('rcsLeft'), [], idle, DT)).toEqual([{ type: 'setTranslate', along: 0, across: 1 }]);
+    expect(flightCommands(held('rcsForward', 'rcsRight'), [], idle, DT)).toEqual([{ type: 'setTranslate', along: 1, across: -1 }]);
+    expect(flightCommands(held('rcsBack'), [], { ...idle, translate: { along: -1, across: 0 } }, DT)).toEqual([]);
+    expect(flightCommands(held(), [], { ...idle, translate: { along: -1, across: 0 } }, DT)).toEqual([{ type: 'setTranslate', along: 0, across: 0 }]);
+    // Opposite keys cancel.
+    expect(flightCommands(held('rcsLeft', 'rcsRight'), [], idle, DT)).toEqual([]);
+  });
+
   it('sends nothing when nothing changes', () => {
     expect(flightCommands(held(), [], idle, DT)).toEqual([]);
     expect(flightCommands(held('rotateLeft'), [], { ...base, throttle: 0.4, steer: 1 }, DT)).toEqual([]);

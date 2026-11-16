@@ -17,7 +17,7 @@ function dataErrorFrom(load: () => unknown): DataError {
 describe('loadCatalog with the real data files', () => {
   const catalog = testCatalog();
 
-  it('loads the five Milestone 1 parts, the two Milestone 2 engines and the three Milestone 3 parts', () => {
+  it('loads the five Milestone 1 parts, the two Milestone 2 engines, the three Milestone 3 parts and the Milestone 7 parts', () => {
     expect(catalog.partList.map((part) => part.id)).toEqual([
       'capsule',
       'tank',
@@ -29,6 +29,7 @@ describe('loadCatalog with the real data files', () => {
       'radial-decoupler',
       'landing-leg',
       'nose-cone',
+      'rcs-block',
     ]);
     expect(catalog.parts['engine-a']?.engine).toEqual({ thrustVacN: 400000, ispVacS: 320, ispSlS: 280 });
     expect(catalog.parts['capsule']?.command?.torqueNm).toBe(5000);
@@ -180,7 +181,8 @@ describe('the career and tech data', () => {
     expect(catalog.tech.filter((node) => node.costScience === 0)).toHaveLength(1);
     const unlocked = catalog.tech.flatMap((node) => node.unlocks.parts ?? []);
     // The Milestone 3 parts join the tech tree in that milestone's step 9; until then they are Sandbox only.
-    const sandboxOnly = ['radial-decoupler', 'landing-leg', 'nose-cone'];
+    // The Milestone 7 parts join it with the Docking node (Milestone 7 step B7).
+    const sandboxOnly = ['radial-decoupler', 'landing-leg', 'nose-cone', 'rcs-block'];
     for (const part of catalog.partList) if (!sandboxOnly.includes(part.id)) expect(unlocked, part.id).toContain(part.id);
   });
 

@@ -26,6 +26,8 @@ import { allowed } from '../career/tech';
 export type Command =
   | { readonly type: 'setThrottle'; readonly value: number }
   | { readonly type: 'setSteer'; readonly value: number }
+  /** RCS translation (Milestone 7): along the axis (+ toward the nose) and across it (+ to the vessel's left), each −1, 0 or 1. */
+  | { readonly type: 'setTranslate'; readonly along: number; readonly across: number }
   | { readonly type: 'stage' }
   | { readonly type: 'setSasMode'; readonly mode: SasMode }
   | { readonly type: 'setVelocityReference'; readonly reference: VelocityReference }
@@ -82,8 +84,9 @@ const updated = (world: WorldState, vessel: VesselState, events: readonly SimEve
 export function applyCommand(given: WorldState, command: Command, sim: SimContext): CommandResult {
   if (command.type === 'setWarp') return setWarp(given, command.index, sim);
   if (command.type === 'setWarpTarget') return setWarpTarget(given, command.kind, command.timeS ?? null, sim);
-  // Staging or opening the throttle ends a "warp to", as either ends rails warp.
-  const ends = command.type === 'stage' || (command.type === 'setThrottle' && command.value > 0);
+  // Staging, opening the throttle or firing RCS ends a "warp to", as each ends rails warp.
+  const translating = command.type === 'setTranslate' && (command.along !== 0 || command.across !== 0);
+  const ends = command.type === 'stage' || (command.type === 'setThrottle' && command.value > 0) || translating;
   const world = ends && given.warpTarget ? { ...given, warpTarget: null } : given;
   if (command.type === 'research') return unchanged(research(world, command.techId, sim));
   if (command.type === 'upgradeLaunchpad') return unchanged(upgradeLaunchpad(world, sim));
@@ -99,8 +102,8 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
     return { world: result.world, events: [...base.events, ...result.events] };
   }
 
-  // Lighting an engine or staging needs physics, so either one ends rails warp first.
-  const needsPhysics = command.type === 'stage' || (command.type === 'setThrottle' && command.value > 0);
+  // Lighting an engine, staging or firing RCS needs physics, so each ends rails warp first.
+  const needsPhysics = command.type === 'stage' || (command.type === 'setThrottle' && command.value > 0) || translating;
   if (needsPhysics && isRailsWarp(world, sim.catalog.tuning)) {
     const dropped = setWarp(world, 0, sim);
     const result = applyCommand(dropped.world, command, sim);
@@ -116,6 +119,12 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
 
     case 'setSteer':
       return updated(world, { ...vessel, steer: clamp(command.value, -1, 1) });
+
+    case 'setTranslate': {
+      // Each axis is −1, 0 or 1 (never −0, which the save would keep).
+      const axis = (value: number): number => (value > 0 ? 1 : value < 0 ? -1 : 0);
+      return updated(world, { ...vessel, translate: { along: axis(command.along), across: axis(command.across) } });
+    }
 
     case 'setSasMode': {
       // A career only has the modes it has researched.

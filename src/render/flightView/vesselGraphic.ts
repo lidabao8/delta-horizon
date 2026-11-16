@@ -71,6 +71,14 @@ function drawPart(g: Graphics, part: StackPart): void {
     rect(-half, y, d, h).fill(PALETTE.decoupler);
     if (part.def.decoupler) rect(-half, y + h * 0.3, d, h * 0.4).fill(PALETTE.decouplerStripe);
     else rect(-half * 0.4, y, d * 0.4, h).fill(PALETTE.decouplerStripe);
+  } else if (part.def.rcs) {
+    // An RCS block: a dark housing with a nozzle at each end and one facing outward.
+    rect(-half, y, d, h).fill(PALETTE.decoupler);
+    const nozzle = Math.min(d, h) * 0.35;
+    rect(-nozzle / 2, y + h - nozzle * 0.4, nozzle, nozzle * 0.8).fill(PALETTE.decouplerStripe);
+    rect(-nozzle / 2, y - nozzle * 0.4, nozzle, nozzle * 0.8).fill(PALETTE.decouplerStripe);
+    const outward = part.acrossM > 0 ? -1 : 1;
+    rect(outward > 0 ? half - nozzle * 0.4 : -half - nozzle * 0.4, y + h / 2 - nozzle / 2, nozzle * 0.8, nozzle).fill(PALETTE.decouplerStripe);
   } else if (part.def.parachute) {
     g.roundRect(cx - half, y, d, h, Math.min(half, h) * 0.6).fill(PALETTE.parachutePack);
     rect(-half, y, d, h * 0.25).fill(PALETTE.capsuleShade);

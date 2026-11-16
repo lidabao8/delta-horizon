@@ -3,7 +3,7 @@ import { getBody } from '../bodies/system';
 import { propagateKepler, type StateVector } from '../orbit/kepler';
 import { assemble } from '../vessel/assemble';
 import { massProps, standingHeightM } from '../vessel/massProps';
-import { engineStatus } from './advanceVessel';
+import { thrusting } from './advanceVessel';
 import type { SimContext } from './context';
 import type { VesselState } from './state';
 
@@ -39,7 +39,7 @@ export function toPhysics(vessel: VesselState, timeS: number, sim: SimContext): 
 /** Why a vessel cannot go on rails right now, or null if it can. Landed vessels always can. */
 export function railsBlocker(vessel: VesselState, sim: SimContext): 'thrusting' | 'atmosphere' | null {
   if (vessel.motion.kind !== 'physics') return null;
-  if (engineStatus(vessel, assemble(vessel.blueprint, sim.catalog)).burning) return 'thrusting';
+  if (thrusting(vessel, sim)) return 'thrusting';
   const body = getBody(sim.bodies, vessel.bodyId);
   const { r } = vessel.motion;
   return inAtmosphere(body, Math.hypot(r.x, r.y) - body.radiusM) ? 'atmosphere' : null;

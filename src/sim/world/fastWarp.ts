@@ -1,7 +1,6 @@
 import { getBody } from '../bodies/system';
 import type { Tuning } from '../data/tuningSchema';
-import { assemble } from '../vessel/assemble';
-import { engineStatus } from './advanceVessel';
+import { thrusting } from './advanceVessel';
 import type { SimContext } from './context';
 import { timeToImpact } from './flightPlanning';
 import { vesselKinematics } from './kinematics';
@@ -31,9 +30,8 @@ export function physicsIndexAtMost(tuning: Tuning, factor: number): number {
 export const isFastPhysicsWarp = (world: WorldState, tuning: Tuning): boolean =>
   world.warpIndex < tuning.physicsWarpLevels.length && tuning.physicsWarpLevels[world.warpIndex]! > tuning.fastWarp.enginesUpToFactor;
 
-/** Whether the vessel's engines are burning: the one rule rails warp uses too ("thrusting"). */
-export const enginesBurning = (vessel: VesselState, sim: SimContext): boolean =>
-  engineStatus(vessel, assemble(vessel.blueprint, sim.catalog)).burning;
+/** Whether the vessel's engines burn or its RCS fires: the one rule rails warp uses too ("thrusting"). */
+export const enginesBurning = (vessel: VesselState, sim: SimContext): boolean => thrusting(vessel, sim);
 
 /**
  * Why `vessel` may not warp faster than 4×: its engines burning; the ground

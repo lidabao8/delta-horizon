@@ -70,7 +70,29 @@ export interface FlightParams {
   readonly leftEngines: readonly number[];
   readonly rightEngines: readonly number[];
   readonly control: AttitudeControl;
+  /** RCS blocks firing this step (Milestone 7); left out or empty when none fire. */
+  readonly thrusters?: readonly FiringThruster[];
 }
+
+/**
+ * One RCS block firing. It pushes through the center of mass, along the
+ * vessel's axis (`along`, +1 toward the nose) and across it (`across`, +1 to
+ * the vessel's left), each −1, 0 or 1; `turn` (0–1) is how hard it fires to
+ * help turn the vessel by hand: that adds no force, only flow (the torque is
+ * in the attitude control).
+ */
+export interface FiringThruster {
+  /** The block's thrust and specific impulse, as an engine's. */
+  readonly def: EngineDef;
+  readonly along: number;
+  readonly across: number;
+  readonly turn: number;
+  readonly pool: number;
+}
+
+/** The propellant flow of one RCS block (kg/s): its full flow for each direction it pushes, and for turning. */
+export const thrusterFlowKgS = (thruster: FiringThruster): number =>
+  fullMassFlowKgS(thruster.def) * (Math.abs(thruster.along) + Math.abs(thruster.across) + thruster.turn);
 
 /** One burning engine. */
 export interface BurningEngine {
@@ -100,6 +122,7 @@ export function enginesBySide(engines: readonly BurningEngine[]): { leftEngines:
 export function poolFlowsKgS(params: FlightParams, poolCount: number): number[] {
   const flows = new Array<number>(poolCount).fill(0);
   for (const engine of params.engines) flows[engine.pool] = flows[engine.pool]! + fullMassFlowKgS(engine.def) * engine.output;
+  if (params.thrusters) for (const thruster of params.thrusters) flows[thruster.pool] = flows[thruster.pool]! + thrusterFlowKgS(thruster);
   return flows;
 }
 
@@ -137,6 +160,18 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
       const moment = (side: readonly number[]) =>
         side.reduce((sum, index) => sum + Math.abs(params.engines[index]!.offsetM) * thrusts[index]!, 0);
       thrustTorqueNm = -(moment(params.leftEngines) - moment(params.rightEngines));
+    }
+  }
+
+  if (params.thrusters && params.thrusters.length > 0) {
+    // RCS pushes through the center of mass: along the nose and across it, never turning the vessel.
+    const cos = Math.cos(vars.angleRad);
+    const sin = Math.sin(vars.angleRad);
+    for (const thruster of params.thrusters) {
+      const thrustN = thrustAt(thruster.def, air.pressurePa, 1);
+      ax += (thrustN * (thruster.along * cos - thruster.across * sin)) / massKg;
+      ay += (thrustN * (thruster.along * sin + thruster.across * cos)) / massKg;
+      poolRates[thruster.pool] = poolRates[thruster.pool]! - thrusterFlowKgS(thruster);
     }
   }
 

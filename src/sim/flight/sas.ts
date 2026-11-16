@@ -78,7 +78,10 @@ export function attitudeControl(
   availableTorqueNm: number,
   naturalFrequencyRadS: number,
   sas: SasInputs,
+  /** The torque steering by hand may use when RCS helps (Milestone 7); SAS always uses `availableTorqueNm`. */
+  steerTorqueNm: number | null = null,
 ): AttitudeControl {
+  if (steer !== 0 && steerTorqueNm !== null && steerTorqueNm > 0) return steeringControl(steer, steerTorqueNm);
   if (availableTorqueNm <= 0) return NO_CONTROL;
   if (steer !== 0) return steeringControl(steer, availableTorqueNm);
   const targetRad = sasTarget(sas);

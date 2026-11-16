@@ -3,8 +3,7 @@ import { inAtmosphere } from '../bodies/atmosphere';
 import { longitudeAt } from '../bodies/rotation';
 import { getBody } from '../bodies/system';
 import { angleDelta } from '../math/angles';
-import { assemble } from '../vessel/assemble';
-import { engineStatus } from './advanceVessel';
+import { thrusting } from './advanceVessel';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
@@ -23,7 +22,7 @@ export type StayReason = 'thrusting' | 'atmosphere' | 'falling';
 export function leaveBlocker(world: WorldState, sim: SimContext): StayReason | null {
   const vessel = activeVessel(world);
   if (!vessel || vessel.motion.kind !== 'physics') return null;
-  if (engineStatus(vessel, assemble(vessel.blueprint, sim.catalog)).burning) return 'thrusting';
+  if (thrusting(vessel, sim)) return 'thrusting';
   const body = getBody(sim.bodies, vessel.bodyId);
   const { r } = vessel.motion;
   if (inAtmosphere(body, Math.hypot(r.x, r.y) - body.radiusM)) return 'atmosphere';

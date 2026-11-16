@@ -96,7 +96,7 @@ const MOODS_BY_MODE: Readonly<Record<Mode, MusicMood>> = {
 };
 
 const STAY_REASONS = {
-  thrusting: 'You cannot leave a vessel while its engine is running.',
+  thrusting: 'You cannot leave a vessel while its engine is running or its RCS is firing.',
   atmosphere: 'You cannot leave a vessel while it is flying inside an atmosphere.',
   falling: 'You cannot leave a vessel while it is falling.',
 } as const;

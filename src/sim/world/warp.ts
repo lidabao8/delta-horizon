@@ -8,7 +8,7 @@ import type { SimEvent } from './events';
 import { nodeInfo } from './maneuverInfo';
 import { groundClearanceM, railsBlocker, railsStateAt, toPhysics, toRails } from './rails';
 import { changeBody, soiChangedEvent } from './soi';
-import { activeVessel, type VesselState, type WorldState } from './state';
+import { NO_TRANSLATE, activeVessel, type VesselState, type WorldState } from './state';
 import { burnNode } from './nodes';
 import { stepPhysics, type StepResult } from './step';
 import { updateCareer } from '../career/update';
@@ -59,7 +59,7 @@ export function setWarp(given: WorldState, index: number, sim: SimContext): Step
     const events: SimEvent[] = [];
     const vessels: VesselState[] = [];
     for (const vessel of world.vessels) {
-      if (vessel.motion.kind === 'physics' && railsBlocker({ ...vessel, throttle: 0 }, sim) === 'atmosphere') {
+      if (vessel.motion.kind === 'physics' && railsBlocker({ ...vessel, throttle: 0, steer: 0, translate: NO_TRANSLATE }, sim) === 'atmosphere') {
         events.push(lost(vessel, world.timeS, 'atmosphere'));
         continue;
       }

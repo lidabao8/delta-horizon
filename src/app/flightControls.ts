@@ -11,6 +11,8 @@ export interface ControlState {
   readonly steer: number;
   readonly sasMode: SasMode;
   readonly velocityReference: VelocityReference;
+  /** The RCS translation in force; left out counts as none. */
+  readonly translate?: { readonly along: number; readonly across: number };
   /** The world's current warp level, as a position in the list of levels. */
   readonly warpIndex: number;
   /** Whether there is a maneuver node, which makes SAS maneuver mode available. */
@@ -61,6 +63,12 @@ export function flightCommands(
 
   const steer = (held.has('rotateLeft') ? 1 : 0) - (held.has('rotateRight') ? 1 : 0);
   if (steer !== vessel.steer) commands.push({ type: 'setSteer', value: steer });
+
+  // RCS translation: the arrow keys move the vessel along and across its axis.
+  const along = (held.has('rcsForward') ? 1 : 0) - (held.has('rcsBack') ? 1 : 0);
+  const across = (held.has('rcsLeft') ? 1 : 0) - (held.has('rcsRight') ? 1 : 0);
+  const translate = vessel.translate ?? { along: 0, across: 0 };
+  if (along !== translate.along || across !== translate.across) commands.push({ type: 'setTranslate', along, across });
 
   let throttle = vessel.throttle;
   if (held.has('throttleUp')) throttle += THROTTLE_RATE_PER_S * dtS;
