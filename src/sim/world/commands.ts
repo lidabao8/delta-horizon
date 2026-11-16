@@ -25,6 +25,7 @@ import { allowed } from '../career/tech';
 import { vesselAssembly } from '../vessel/merged';
 import { advanceOwner, nextStageOwner, ownedBy, prefixOfOwner } from './mergedStaging';
 import { decouplerPushes, splitVessel } from './split';
+import { faceCentre, portFacing } from '../vessel/ports';
 
 /**
  * Everything the player can tell the sim to do. Commands are the only way
@@ -42,6 +43,12 @@ export type Command =
    * while any engine burns or RCS fires.
    */
   | { readonly type: 'pumpPropellant'; readonly fromId: string; readonly toId: string; readonly amountKg: number | null }
+  /**
+   * Undoes the dock at a docking port of the flown vessel (Milestone 7b), by
+   * the port's merged id (either of the two). Refused while thrusting, and
+   * for a port that is not docked.
+   */
+  | { readonly type: 'undock'; readonly portId: string }
   | { readonly type: 'stage' }
   | { readonly type: 'setSasMode'; readonly mode: SasMode }
   | { readonly type: 'setVelocityReference'; readonly reference: VelocityReference }
@@ -134,7 +141,7 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
   }
 
   // Lighting an engine, staging or firing RCS needs physics, so each ends rails warp first.
-  const needsPhysics = command.type === 'stage' || (command.type === 'setThrottle' && command.value > 0) || translating;
+  const needsPhysics = command.type === 'stage' || command.type === 'undock' || (command.type === 'setThrottle' && command.value > 0) || translating;
   if (needsPhysics && isRailsWarp(world, sim.catalog.tuning)) {
     const dropped = setWarp(world, 0, sim);
     const result = applyCommand(dropped.world, command, sim);
@@ -150,6 +157,9 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
 
     case 'setSteer':
       return updated(world, { ...vessel, steer: clamp(command.value, -1, 1) });
+
+    case 'undock':
+      return undock(world, vessel, command.portId, sim);
 
     case 'pumpPropellant': {
       const assembly = vesselAssembly(vessel, sim.catalog);
@@ -264,6 +274,36 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
     events.push({ type: 'parachuteArmed', timeS: world.timeS, vesselId: vessel.id });
   }
   return { world: current, events };
+}
+
+/**
+ * Undocking (Milestone 7b step B5): the vessel splits at that dock, and the
+ * two halves are pushed apart at the port's face along its facing, so the
+ * faces part at twice `undockSpeedMS`. The flown half keeps its id; the other
+ * gets back the identity of the vessel it arrived as. Refused while an
+ * engine or RCS fires (the two would dock again at once) and for a port that
+ * is not docked; nothing happens on rails or on the ground.
+ */
+function undock(world: WorldState, vessel: VesselState, portId: string, sim: SimContext): CommandResult {
+  if (vessel.motion.kind !== 'physics' || thrusting(vessel, sim)) return unchanged(world);
+  const assembly = vesselAssembly(vessel, sim.catalog);
+  const dock = (assembly.docks ?? []).find((candidate) => candidate.hostPortId === portId || candidate.portId === portId);
+  if (!dock) return unchanged(world);
+  const port = assembly.allParts.find((part) => part.instanceId === dock.hostPortId)!;
+  const facing = portFacing({ ...assembly, docks: [] }, port);
+  if (!facing) return unchanged(world);
+  const face = faceCentre(port, facing);
+  const normal = { up: { along: 1, across: 0 }, down: { along: -1, across: 0 }, left: { along: 0, across: 1 }, right: { along: 0, across: -1 } }[facing];
+  const split = splitVessel(world, vessel, { decouplerIds: [], undock: dock }, [], sim, {
+    fromPartId: dock.hostPortId,
+    toPartId: dock.portId,
+    at: face,
+    normal,
+    speedMS: 2 * sim.catalog.tuning.docking.undockSpeedMS,
+  });
+  if (split.pieces.length !== 2) return unchanged(world);
+  const partner = split.pieces[1]!;
+  return { world: split.world, events: [{ type: 'undocked', timeS: world.timeS, vesselId: vessel.id, partnerId: partner.id, partnerName: partner.name }] };
 }
 
 /**

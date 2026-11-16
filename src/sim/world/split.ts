@@ -61,6 +61,19 @@ export function splitVessel(
   cut: { readonly decouplerIds: readonly string[]; readonly undock?: { readonly hostPortId: string; readonly portId: string } },
   pushes: readonly Push[],
   sim: SimContext,
+  /**
+   * Undocking's push (B5): the two pieces holding `fromPartId` and `toPartId`
+   * pushed apart at the point `at` along `normal` (a unit vector in the whole
+   * frame, from the first piece toward the second), so that the two faces
+   * separate at `speedMS`, turning included.
+   */
+  separation?: {
+    readonly fromPartId: string;
+    readonly toPartId: string;
+    readonly at: { readonly alongM: number; readonly acrossM: number };
+    readonly normal: { readonly along: number; readonly across: number };
+    readonly speedMS: number;
+  },
 ): Split {
   const catalog = sim.catalog;
   const whole = vesselAssembly(vessel, catalog);
@@ -164,7 +177,30 @@ export function splitVessel(
     return rebuild(pieces, piece.root, base, isVessel ? vessel.controlPartId : null, (edge) => piece.members.includes(edge.a) && piece.members.includes(edge.b)).vessel;
   });
   const inertias = records.map((record) => massProps(vesselAssembly(record, catalog), record.propellant).inertiaKgM2);
-  for (const push of pushes) {
+  const allPushes: Push[] = [...pushes];
+  if (separation) {
+    const from = pieceOf(separation.fromPartId);
+    const to = pieceOf(separation.toPartId);
+    if (from >= 0 && to >= 0 && from !== to) {
+      // The impulse that parts the two faces at the speed asked, each piece's turn included (as the collision pass's).
+      const arm = (index: number) => {
+        const piece = built[index]!;
+        const along = separation.at.alongM - piece.comAlongM;
+        const across = separation.at.acrossM - piece.comAcrossM;
+        return along * separation.normal.across - across * separation.normal.along;
+      };
+      const armFrom = arm(from);
+      const armTo = arm(to);
+      const impulse =
+        separation.speedMS /
+        (1 / built[from]!.massKg + 1 / built[to]!.massKg + (armFrom * armFrom) / inertias[from]! + (armTo * armTo) / inertias[to]!);
+      allPushes.push(
+        { partId: separation.toPartId, alongNs: impulse * separation.normal.along, acrossNs: impulse * separation.normal.across, at: separation.at },
+        { partId: separation.fromPartId, alongNs: -impulse * separation.normal.along, acrossNs: -impulse * separation.normal.across, at: separation.at },
+      );
+    }
+  }
+  for (const push of allPushes) {
     const index = pieceOf(push.partId);
     if (index < 0) continue;
     const piece = built[index]!;
@@ -195,7 +231,9 @@ export function splitVessel(
       motion: { kind: 'physics' as const, r: { x: rx, y: ry }, v: { x: vx, y: vy } },
       angleRad: turnedAngle,
       angularRateRadS: angularRateRadS + push.turn,
-      sasHoldAngleRad: turnedAngle,
+      // The flown vessel keeps the direction it holds; a piece that leaves holds where it points.
+      sasHoldAngleRad: index === 0 ? vessel.sasHoldAngleRad : turnedAngle,
+      parachute: pieceParachute(record, vessel.parachute, catalog),
     };
   });
 
@@ -244,4 +282,22 @@ export function decouplerPushes(vessel: VesselState, decouplerIds: readonly stri
       { partId: parent.instanceId, alongNs: -along, acrossNs: -across, at: null },
     ];
   });
+}
+
+/**
+ * A piece's parachute after a split. A docked vessel has one parachute state
+ * for all its parachutes; each piece starts from it, except that a piece
+ * whose parachutes' stages have not fired comes back stowed, and one whose
+ * parachute stage has fired never comes back stowed (armed instead). What a
+ * single state cannot say (which half's parachute was torn or opened) is a
+ * known limit.
+ */
+function pieceParachute(piece: VesselState, merged: VesselState['parachute'], catalog: SimContext['catalog']): VesselState['parachute'] {
+  const owners: Pick<VesselState, 'blueprint' | 'nextStage'>[] = [piece, ...piece.docked.map((dock) => dock.partner)];
+  const chutes = owners.flatMap((owner) =>
+    owner.blueprint.parts.filter((part) => catalog.parts[part.partId]?.parachute).map((part) => ({ fired: part.stage !== undefined && part.stage < owner.nextStage })),
+  );
+  if (chutes.length === 0) return merged;
+  if (!chutes.some((chute) => chute.fired)) return { status: 'stowed' };
+  return merged.status === 'stowed' ? { status: 'armed' } : merged;
 }

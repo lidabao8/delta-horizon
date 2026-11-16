@@ -14,6 +14,8 @@ import { dragProfile } from '../vessel/drag';
 import { feedPlan, fireableEngines, rcsThrusters } from '../vessel/feed';
 import { contactShape, massProps } from '../vessel/massProps';
 import { findScenario } from './scenarios';
+import { applyCommand } from './commands';
+import { vesselAssembly } from '../vessel/merged';
 
 /**
  * Golden regression for Milestone 7b, taken in step B0 before blueprint
@@ -149,5 +151,22 @@ describe('a docked pair, recorded once docking worked (Milestone 7b step B2b)', 
     expect(normalise({ checkpoints, events })).toEqual(golden('golden/docking/flight-docked-pair.json', () => normalise({ checkpoints, events })));
     expect(final.vessels).toHaveLength(1);
     expect(final.vessels[0]!.docked).toHaveLength(1);
+  });
+});
+
+describe('a docked pair undocking, recorded once undocking worked (Milestone 7b step B5)', () => {
+  it("the pair's mass properties, drag and contact before, each half's after, and a minute of flight", () => {
+    const docked = findScenario('docked-pair').build(sim, starterRocket());
+    const figures = (world: typeof docked) =>
+      world.vessels.map((vessel) => {
+        const assembly = vesselAssembly(vessel, sim.catalog);
+        const props = massProps(assembly, vessel.propellant);
+        return { id: vessel.id, name: vessel.name, docked: vessel.docked.length, mass: props, drag: dragProfile(assembly), contact: contactShape(assembly, props, false) };
+      });
+    const result = applyCommand(docked, { type: 'undock', portId: 'port' }, sim);
+    const script: Script = () => [];
+    const { checkpoints, events } = record(result.world, sim, script, 3600, 600, 'warp');
+    const fresh = () => normalise({ before: figures(docked), after: figures(result.world), undocked: result.events, checkpoints, events });
+    expect(fresh()).toEqual(golden('golden/docking/undock-docked-pair.json', fresh));
   });
 });
