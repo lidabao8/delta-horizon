@@ -28,7 +28,7 @@
 - [x] A4. Closest approach between two vessels on the map
 - [x] A5. SAS target, anti-target, radial in and radial out
 - [x] A6. RCS blocks: turning and translation (**physics core**)
-- [ ] A7. Pumping propellant between tanks by hand
+- [x] A7. Pumping propellant between tanks by hand
 - [ ] A8. Upcoming events for every flight, with warp to each (**orbit code: warp targets**)
 - [ ] A9. Docking port parts, stack and side, placed with the builder as it is (no docking yet)
 - [ ] A10. Hints, controls, documents and review of 7a
@@ -254,6 +254,8 @@ The rules above: a `pumpPropellant` command and a small panel.
 **Tests:** mass conserved exactly; refused across a decoupler and while engines or RCS fire; an amount above what the source holds moves what it holds, and above what the destination takes moves what fits; the center of mass moves as expected.
 **Physics core:** no (a command between steps). **Save format:** no.
 **Done when:** in the browser, propellant can be moved from a lander's tank to its upper tank and back.
+
+**Built (2026-11-15):** `src/sim/vessel/pump.ts` (pure: which tanks connect, why two cannot be pumped between, the move itself) and the `pumpPropellant` command (`fromId`, `toId`, `amountKg`, null for all that fits). It moves at once, no more than the source holds and no more than the destination takes; the source loses exactly what the destination gains, and the total is the same to the last bit of rounding (tested within 1e-9 kg; "exactly" in the plan cannot hold bit for bit for every pair of doubles). Walls: a stack decoupler, a radial decoupler without crossfeed (with crossfeed the player may pump either way); docking ports join them in A9. Refused while `thrusting` (an engine or RCS). The pump panel (P, rebindable) lists the flown vessel's tanks top first ("Tank 1  720 kg / 736 kg"), takes a click for the source and one for the destination, offers 100 kg, 1 t and "All that fits", and says why it cannot pump. The developer scenario "RCS near a vessel" now has two tanks. Checked in the browser with real clicks: all that fits from the lower tank into the upper, then 100 kg asked back, of which the 73 kg that fitted moved.
 
 ### A8. Upcoming events
 

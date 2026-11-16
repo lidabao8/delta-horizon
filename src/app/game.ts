@@ -38,6 +38,9 @@ import { flightReport } from '../ui/flightReport';
 import { NodePanel, approachText } from '../ui/nodePanel';
 import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
 import { TransferPanel } from '../ui/transferPanel';
+import { PumpPanel } from '../ui/pumpPanel';
+import { assemble } from '../sim/vessel/assemble';
+import { thrusting } from '../sim/world/advanceVessel';
 import { nodePanelFigures, nodeStepMS, nudgeNode, periodAtNode, shiftNode, type EditedNode } from './nodeEditing';
 import type { WarpRefusalReason } from '../ui/hud/warpIndicator';
 import { noTouchdown, touchedDown, waitAfterTouchdown } from './touchdownPause';
@@ -1002,6 +1005,21 @@ export async function startGame(root: HTMLElement): Promise<void> {
     mapControls.nodeSelected = true;
   });
   // The map's left column: the Lumen helper above the node panel.
+  // The pump (Milestone 7): P opens it in flight; the sim moves the propellant at once.
+  const pumpPanel = new PumpPanel(
+    (fromId, toId, amountKg) => scene.queue({ type: 'pumpPropellant', fromId, toId, amountKg: Number.isFinite(amountKg) ? amountKg : null }),
+    () => pumpPanel.hide(),
+  );
+  ui.append(pumpPanel.element);
+  const updatePumpPanel = (): void => {
+    const vessel = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
+    if (!vessel) {
+      pumpPanel.update(null);
+      return;
+    }
+    pumpPanel.update({ assembly: assemble(vessel.blueprint, sim.catalog), propellant: vessel.propellant, firing: thrusting(vessel, sim) });
+  };
+
   const mapSide = el('div', 'map-side');
   mapSide.append(transferPanel.element, nodePanel.element);
   ui.append(mapSide, orbitMenu.element);
@@ -1121,6 +1139,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
           else if (!overlay.open) openPauseMenu();
         } else if (action === 'toggleMap') {
           if (!overlay.open) setMapOpen(!mapOpen);
+        } else if (action === 'togglePumpPanel') {
+          if (!overlay.open && activeVessel(scene.state)) {
+            if (pumpPanel.open) pumpPanel.hide();
+            else pumpPanel.show();
+          }
         } else if (action === 'deleteSelected') {
           if (!overlay.open && mapOpen) {
             scene.removeNode();
@@ -1145,6 +1168,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       /** The flown vessel's readouts, which the engine and wind sounds follow. */
       let flying: FlightReadouts | null = null;
       updateNodePanel();
+      updatePumpPanel();
       // Autosave at the interval set in the tuning file, counted in real time while playing.
       sinceAutosaveS += frameS;
       if (sinceAutosaveS >= sim.catalog.tuning.autosaveIntervalS && mode !== 'menu' && !overlay.open) autosave();

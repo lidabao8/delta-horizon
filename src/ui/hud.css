@@ -693,3 +693,36 @@
 .hud.hud-node-in-panel .hud-node {
   display: none;
 }
+
+/* The pump panel (Milestone 7): on the right, below the top edge, clear of the HUD. */
+.pump-panel {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+  z-index: 5;
+}
+
+.pump-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.pump-tank {
+  text-align: left;
+  white-space: pre;
+}
+
+.pump-tank.pump-from {
+  border-color: var(--retrograde);
+}
+
+.pump-tank.pump-to {
+  border-color: var(--prograde);
+}
+
+.pump-hint,
+.pump-status {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}

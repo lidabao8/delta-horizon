@@ -6,7 +6,8 @@ import { hasLegs, massProps } from '../vessel/massProps';
 import type { PartDef } from '../data/partSchema';
 import { nextStageToFire } from '../vessel/staging';
 import { fireableEngines } from '../vessel/feed';
-import { controlTorqueNm } from './advanceVessel';
+import { controlTorqueNm, thrusting } from './advanceVessel';
+import { pump, pumpBlocker } from '../vessel/pump';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { leaveFlight, removeVessel, switchVessel } from './fleet';
@@ -28,6 +29,12 @@ export type Command =
   | { readonly type: 'setSteer'; readonly value: number }
   /** RCS translation (Milestone 7): along the axis (+ toward the nose) and across it (+ to the vessel's left), each −1, 0 or 1. */
   | { readonly type: 'setTranslate'; readonly along: number; readonly across: number }
+  /**
+   * Moves propellant at once between two tanks of the flown vessel (Milestone
+   * 7): up to `amountKg` (null: all that fits). Refused across a decoupler and
+   * while any engine burns or RCS fires.
+   */
+  | { readonly type: 'pumpPropellant'; readonly fromId: string; readonly toId: string; readonly amountKg: number | null }
   | { readonly type: 'stage' }
   | { readonly type: 'setSasMode'; readonly mode: SasMode }
   | { readonly type: 'setVelocityReference'; readonly reference: VelocityReference }
@@ -119,6 +126,14 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
 
     case 'setSteer':
       return updated(world, { ...vessel, steer: clamp(command.value, -1, 1) });
+
+    case 'pumpPropellant': {
+      const assembly = assemble(vessel.blueprint, sim.catalog);
+      if (thrusting(vessel, sim) || pumpBlocker(assembly, command.fromId, command.toId) !== null) return unchanged(world);
+      const amountKg = command.amountKg === null ? Infinity : command.amountKg;
+      const { propellant, movedKg } = pump(assembly, vessel.propellant, command.fromId, command.toId, amountKg);
+      return movedKg > 0 ? updated(world, { ...vessel, propellant }) : unchanged(world);
+    }
 
     case 'setTranslate': {
       // Each axis is −1, 0 or 1 (never −0, which the save would keep).

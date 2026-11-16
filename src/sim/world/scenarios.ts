@@ -208,7 +208,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     id: 'rcs-pair',
     name: 'RCS near a vessel',
-    description: 'A small craft with RCS blocks 80 km up, 200 m behind another vessel in the same orbit: for the arrow keys and the last meters.',
+    description: 'A small craft with RCS blocks and two tanks 80 km up, 200 m behind another vessel in the same orbit: for the arrow keys and the last meters.',
     build: (sim, rocket) => {
       const body = rootBody(sim);
       const radiusM = body.radiusM + 80_000;
@@ -227,7 +227,8 @@ export const SCENARIOS: readonly Scenario[] = [
         name: 'RCS craft',
         parts: [
           { id: 'capsule', partId: 'capsule', attachedTo: null },
-          { id: 'tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 2 }, attachedTo: { instanceId: 'capsule', node: 'bottom' } },
+          { id: 'upper-tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 0.6 }, attachedTo: { instanceId: 'capsule', node: 'bottom' } },
+          { id: 'tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 2 }, attachedTo: { instanceId: 'upper-tank', node: 'bottom' } },
           { id: 'engine', partId: 'engine-l', attachedTo: { instanceId: 'tank', node: 'bottom' } },
           { id: 'rcs-l', partId: 'rcs-block', mirror: 'rcs-r', attachedTo: { instanceId: 'tank', node: 'left', alongM: 1 } },
           { id: 'rcs-r', partId: 'rcs-block', mirror: 'rcs-l', attachedTo: { instanceId: 'tank', node: 'right', alongM: 1 } },
