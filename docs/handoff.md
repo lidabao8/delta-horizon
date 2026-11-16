@@ -8,6 +8,19 @@ Updated 2026-11-15, after the session that built Milestone 4 (4a and 4b) and pla
 - **Hand checks 11 and 12 cannot be done** (user). Docking is therefore not tuned by hand; its values stay starting values until the user can play.
 - 7a and 7b are balanced to cost about the same: 7a has the warp change, chained nodes and the port parts besides the rendezvous tools; 7b has collision and docking.
 
+## The user's requests for Milestone 5, the builder (2026-11-15, during 7b)
+
+To be included in the Milestone 5 proposal and its prompt, besides what was planned (pick up and place, placing docking ports and RCS blocks, showing a port's facing, aligning side ports, warning when a part under an engine stops it):
+
+1. Parts stay where they are when let go.
+2. Parts do not drop down by themselves to connect to other parts.
+3. Parts already placed can be dragged.
+4. A setting turns snapping on for scaling a fuel tank.
+5. The parts palette is a grid with thumbnails.
+6. Overall, the builder has the same main interactions and interface as KSP's.
+7. The nose cone is scalable like a fuel tank.
+8. Every part can be placed freely: tanks and engines anywhere, not only snapped to each other or to decouplers.
+
 ## Milestone 7a: rendezvous and the parts (built 2026-11-15)
 
 **Where it stands.** Steps **A0 to A10 are built, ticked and committed**; `docs/milestone-7.md` has a "Built" note under each. The same session goes on to 7b. `npm test` and `npm run build` pass; no golden record or old-format fixture has changed. Nothing is pushed.
