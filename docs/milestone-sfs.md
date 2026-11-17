@@ -130,3 +130,12 @@ Add **blueprint format 4** with two layouts. `layout: 'attached'` is today's for
 4. **Special parts** (landing legs, RCS blocks, side docking ports, parachute): may they be rotated (more work: their effect geometry rotates) or stay upright and attach by their inner face only (my plan for the first pass)?
 5. **Order:** sim first with a test-only free builder, then the builder, then flight (my plan, 3 sessions), or the builder first on stack-equivalent designs?
 6. **Decoupler semantics:** is "a piece held by another join (a loop) does not leave" acceptable, or must a fired decoupler always drop its far side?
+
+## The user's answers (2026-11-17) — these win over everything above
+
+1. **Rotation:** 90° steps plus flip first; free angles a later step.
+2. **Old designs: convert all at load.** Read with the review's design this means every old design migrates to format 4 at load (a version step only). Parts without a `place` are placed by today's rules, so nothing flies differently and **no record is re-recorded**. If the user wants every part given an explicit `place` at load (a different flight path), that would change the arithmetic and need every golden record re-recorded, which the project rules forbid without a separate approval: asked back in the hand-off message.
+3. **A fired decoupler always drops its own side;** the builder warns about loops.
+4. **Order:** simulation (F0–F5), then the builder (F6–F8), then flight and review (F9–F10), three sessions.
+
+Still open: the user's approval of this plan as a whole (nothing is built until given).
