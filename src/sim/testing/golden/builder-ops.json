@@ -1,0 +1,932 @@
+{
+ "built": {
+  "formatVersion": 2,
+  "name": "Built",
+  "parts": [
+   {
+    "id": "parachute-1",
+    "partId": "parachute",
+    "attachedTo": null
+   },
+   {
+    "id": "capsule-1",
+    "partId": "capsule",
+    "attachedTo": {
+     "instanceId": "parachute-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "tank-1",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 2
+    },
+    "attachedTo": {
+     "instanceId": "capsule-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "decoupler-1",
+    "partId": "decoupler",
+    "attachedTo": {
+     "instanceId": "tank-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "engine-a-1",
+    "partId": "engine-a",
+    "params": {
+     "thrustLimit": 1
+    },
+    "attachedTo": {
+     "instanceId": "decoupler-1",
+     "node": "bottom"
+    }
+   }
+  ]
+ },
+ "moved": {
+  "formatVersion": 2,
+  "name": "Built",
+  "parts": [
+   {
+    "id": "parachute-1",
+    "partId": "parachute",
+    "attachedTo": null
+   },
+   {
+    "id": "capsule-1",
+    "partId": "capsule",
+    "attachedTo": {
+     "instanceId": "parachute-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "tank-1",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 2
+    },
+    "attachedTo": {
+     "instanceId": "capsule-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "engine-a-1",
+    "partId": "engine-a",
+    "params": {
+     "thrustLimit": 1
+    },
+    "attachedTo": {
+     "instanceId": "tank-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "decoupler-1",
+    "partId": "decoupler",
+    "attachedTo": {
+     "instanceId": "engine-a-1",
+     "node": "bottom"
+    }
+   }
+  ]
+ },
+ "resized": {
+  "formatVersion": 2,
+  "name": "Built",
+  "parts": [
+   {
+    "id": "parachute-1",
+    "partId": "parachute",
+    "attachedTo": null
+   },
+   {
+    "id": "capsule-1",
+    "partId": "capsule",
+    "attachedTo": {
+     "instanceId": "parachute-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "tank-1",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.8,
+     "lengthM": 3.1
+    },
+    "attachedTo": {
+     "instanceId": "capsule-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "decoupler-1",
+    "partId": "decoupler",
+    "attachedTo": {
+     "instanceId": "tank-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "engine-a-1",
+    "partId": "engine-a",
+    "params": {
+     "thrustLimit": 1
+    },
+    "attachedTo": {
+     "instanceId": "decoupler-1",
+     "node": "bottom"
+    }
+   }
+  ]
+ },
+ "limited": {
+  "formatVersion": 2,
+  "name": "Built",
+  "parts": [
+   {
+    "id": "parachute-1",
+    "partId": "parachute",
+    "attachedTo": null
+   },
+   {
+    "id": "capsule-1",
+    "partId": "capsule",
+    "attachedTo": {
+     "instanceId": "parachute-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "tank-1",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 2
+    },
+    "attachedTo": {
+     "instanceId": "capsule-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "decoupler-1",
+    "partId": "decoupler",
+    "attachedTo": {
+     "instanceId": "tank-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "engine-a-1",
+    "partId": "engine-a",
+    "params": {
+     "thrustLimit": 0.4
+    },
+    "attachedTo": {
+     "instanceId": "decoupler-1",
+     "node": "bottom"
+    }
+   }
+  ]
+ },
+ "removed": {
+  "formatVersion": 2,
+  "name": "Built",
+  "parts": [
+   {
+    "id": "parachute-1",
+    "partId": "parachute",
+    "attachedTo": null
+   },
+   {
+    "id": "capsule-1",
+    "partId": "capsule",
+    "attachedTo": {
+     "instanceId": "parachute-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "tank-1",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 2
+    },
+    "attachedTo": {
+     "instanceId": "capsule-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "engine-a-1",
+    "partId": "engine-a",
+    "params": {
+     "thrustLimit": 1
+    },
+    "attachedTo": {
+     "instanceId": "tank-1",
+     "node": "bottom"
+    }
+   }
+  ]
+ },
+ "starterStaged": {
+  "formatVersion": 2,
+  "name": "Lumen Starter",
+  "parts": [
+   {
+    "id": "capsule",
+    "partId": "capsule",
+    "attachedTo": null
+   },
+   {
+    "id": "parachute",
+    "partId": "parachute",
+    "attachedTo": {
+     "instanceId": "capsule",
+     "node": "top"
+    },
+    "stage": 3
+   },
+   {
+    "id": "lander-tank",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 2
+    },
+    "attachedTo": {
+     "instanceId": "capsule",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "lander-engine",
+    "partId": "engine-a",
+    "params": {
+     "thrustLimit": 0.1
+    },
+    "attachedTo": {
+     "instanceId": "lander-tank",
+     "node": "bottom"
+    },
+    "stage": 0
+   },
+   {
+    "id": "decoupler-2",
+    "partId": "decoupler",
+    "attachedTo": {
+     "instanceId": "lander-engine",
+     "node": "bottom"
+    },
+    "stage": 2
+   },
+   {
+    "id": "stage-2-tank",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 4
+    },
+    "attachedTo": {
+     "instanceId": "decoupler-2",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "stage-2-engine",
+    "partId": "engine-a",
+    "attachedTo": {
+     "instanceId": "stage-2-tank",
+     "node": "bottom"
+    },
+    "stage": 1
+   },
+   {
+    "id": "decoupler-1",
+    "partId": "decoupler",
+    "attachedTo": {
+     "instanceId": "stage-2-engine",
+     "node": "bottom"
+    },
+    "stage": 1
+   },
+   {
+    "id": "stage-1-tank",
+    "partId": "tank",
+    "params": {
+     "diameterM": 2,
+     "lengthM": 4
+    },
+    "attachedTo": {
+     "instanceId": "decoupler-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "stage-1-engine",
+    "partId": "engine-a",
+    "attachedTo": {
+     "instanceId": "stage-1-tank",
+     "node": "bottom"
+    },
+    "stage": 0
+   }
+  ]
+ },
+ "starterWithoutChute": {
+  "formatVersion": 2,
+  "name": "Lumen Starter",
+  "parts": [
+   {
+    "id": "capsule",
+    "partId": "capsule",
+    "attachedTo": null
+   },
+   {
+    "id": "lander-tank",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 2
+    },
+    "attachedTo": {
+     "instanceId": "capsule",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "lander-engine",
+    "partId": "engine-a",
+    "params": {
+     "thrustLimit": 0.1
+    },
+    "attachedTo": {
+     "instanceId": "lander-tank",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "decoupler-2",
+    "partId": "decoupler",
+    "attachedTo": {
+     "instanceId": "lander-engine",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "stage-2-tank",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 4
+    },
+    "attachedTo": {
+     "instanceId": "decoupler-2",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "stage-2-engine",
+    "partId": "engine-a",
+    "attachedTo": {
+     "instanceId": "stage-2-tank",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "decoupler-1",
+    "partId": "decoupler",
+    "attachedTo": {
+     "instanceId": "stage-2-engine",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "stage-1-tank",
+    "partId": "tank",
+    "params": {
+     "diameterM": 2,
+     "lengthM": 4
+    },
+    "attachedTo": {
+     "instanceId": "decoupler-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "stage-1-engine",
+    "partId": "engine-a",
+    "attachedTo": {
+     "instanceId": "stage-1-tank",
+     "node": "bottom"
+    }
+   }
+  ]
+ },
+ "boosted": {
+  "formatVersion": 2,
+  "name": "Boosters",
+  "parts": [
+   {
+    "id": "capsule",
+    "partId": "capsule",
+    "attachedTo": null
+   },
+   {
+    "id": "core",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 4
+    },
+    "attachedTo": {
+     "instanceId": "capsule",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "engine",
+    "partId": "engine-a",
+    "attachedTo": {
+     "instanceId": "core",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "rd-l",
+    "partId": "radial-decoupler",
+    "mirror": "rd-r",
+    "attachedTo": {
+     "instanceId": "core",
+     "node": "left",
+     "alongM": 2
+    }
+   },
+   {
+    "id": "bt-l",
+    "partId": "tank",
+    "mirror": "bt-r",
+    "params": {
+     "diameterM": 1,
+     "lengthM": 3
+    },
+    "attachedTo": {
+     "instanceId": "rd-l",
+     "node": "left"
+    }
+   },
+   {
+    "id": "be-l",
+    "partId": "engine-a",
+    "mirror": "be-r",
+    "attachedTo": {
+     "instanceId": "bt-l",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "nc-l",
+    "partId": "nose-cone",
+    "mirror": "nc-r",
+    "attachedTo": {
+     "instanceId": "bt-l",
+     "node": "top"
+    }
+   },
+   {
+    "id": "rd-r",
+    "partId": "radial-decoupler",
+    "mirror": "rd-l",
+    "attachedTo": {
+     "instanceId": "core",
+     "node": "right",
+     "alongM": 2
+    }
+   },
+   {
+    "id": "bt-r",
+    "partId": "tank",
+    "mirror": "bt-l",
+    "params": {
+     "diameterM": 1,
+     "lengthM": 3
+    },
+    "attachedTo": {
+     "instanceId": "rd-r",
+     "node": "right"
+    }
+   },
+   {
+    "id": "be-r",
+    "partId": "engine-a",
+    "mirror": "be-l",
+    "attachedTo": {
+     "instanceId": "bt-r",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "nc-r",
+    "partId": "nose-cone",
+    "mirror": "nc-l",
+    "attachedTo": {
+     "instanceId": "bt-r",
+     "node": "top"
+    }
+   }
+  ]
+ },
+ "boostedCrossfeed": {
+  "formatVersion": 2,
+  "name": "Boosters",
+  "parts": [
+   {
+    "id": "capsule",
+    "partId": "capsule",
+    "attachedTo": null
+   },
+   {
+    "id": "core",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 4
+    },
+    "attachedTo": {
+     "instanceId": "capsule",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "engine",
+    "partId": "engine-a",
+    "attachedTo": {
+     "instanceId": "core",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "rd-l",
+    "partId": "radial-decoupler",
+    "mirror": "rd-r",
+    "attachedTo": {
+     "instanceId": "core",
+     "node": "left",
+     "alongM": 2
+    },
+    "params": {
+     "crossfeed": true
+    }
+   },
+   {
+    "id": "bt-l",
+    "partId": "tank",
+    "mirror": "bt-r",
+    "params": {
+     "diameterM": 1,
+     "lengthM": 3
+    },
+    "attachedTo": {
+     "instanceId": "rd-l",
+     "node": "left"
+    }
+   },
+   {
+    "id": "be-l",
+    "partId": "engine-a",
+    "mirror": "be-r",
+    "attachedTo": {
+     "instanceId": "bt-l",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "nc-l",
+    "partId": "nose-cone",
+    "mirror": "nc-r",
+    "attachedTo": {
+     "instanceId": "bt-l",
+     "node": "top"
+    }
+   },
+   {
+    "id": "rd-r",
+    "partId": "radial-decoupler",
+    "mirror": "rd-l",
+    "attachedTo": {
+     "instanceId": "core",
+     "node": "right",
+     "alongM": 2
+    },
+    "params": {
+     "crossfeed": true
+    }
+   },
+   {
+    "id": "bt-r",
+    "partId": "tank",
+    "mirror": "bt-l",
+    "params": {
+     "diameterM": 1,
+     "lengthM": 3
+    },
+    "attachedTo": {
+     "instanceId": "rd-r",
+     "node": "right"
+    }
+   },
+   {
+    "id": "be-r",
+    "partId": "engine-a",
+    "mirror": "be-l",
+    "attachedTo": {
+     "instanceId": "bt-r",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "nc-r",
+    "partId": "nose-cone",
+    "mirror": "nc-l",
+    "attachedTo": {
+     "instanceId": "bt-r",
+     "node": "top"
+    }
+   }
+  ]
+ },
+ "boostedSlid": {
+  "formatVersion": 2,
+  "name": "Boosters",
+  "parts": [
+   {
+    "id": "capsule",
+    "partId": "capsule",
+    "attachedTo": null
+   },
+   {
+    "id": "core",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 4
+    },
+    "attachedTo": {
+     "instanceId": "capsule",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "engine",
+    "partId": "engine-a",
+    "attachedTo": {
+     "instanceId": "core",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "rd-l",
+    "partId": "radial-decoupler",
+    "mirror": "rd-r",
+    "attachedTo": {
+     "instanceId": "core",
+     "node": "left",
+     "alongM": 0.5
+    }
+   },
+   {
+    "id": "bt-l",
+    "partId": "tank",
+    "mirror": "bt-r",
+    "params": {
+     "diameterM": 1,
+     "lengthM": 3
+    },
+    "attachedTo": {
+     "instanceId": "rd-l",
+     "node": "left"
+    }
+   },
+   {
+    "id": "be-l",
+    "partId": "engine-a",
+    "mirror": "be-r",
+    "attachedTo": {
+     "instanceId": "bt-l",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "nc-l",
+    "partId": "nose-cone",
+    "mirror": "nc-r",
+    "attachedTo": {
+     "instanceId": "bt-l",
+     "node": "top"
+    }
+   },
+   {
+    "id": "rd-r",
+    "partId": "radial-decoupler",
+    "mirror": "rd-l",
+    "attachedTo": {
+     "instanceId": "core",
+     "node": "right",
+     "alongM": 0.5
+    }
+   },
+   {
+    "id": "bt-r",
+    "partId": "tank",
+    "mirror": "bt-l",
+    "params": {
+     "diameterM": 1,
+     "lengthM": 3
+    },
+    "attachedTo": {
+     "instanceId": "rd-r",
+     "node": "right"
+    }
+   },
+   {
+    "id": "be-r",
+    "partId": "engine-a",
+    "mirror": "be-l",
+    "attachedTo": {
+     "instanceId": "bt-r",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "nc-r",
+    "partId": "nose-cone",
+    "mirror": "nc-l",
+    "attachedTo": {
+     "instanceId": "bt-r",
+     "node": "top"
+    }
+   }
+  ]
+ },
+ "boostedLessBooster": {
+  "formatVersion": 2,
+  "name": "Boosters",
+  "parts": [
+   {
+    "id": "capsule",
+    "partId": "capsule",
+    "attachedTo": null
+   },
+   {
+    "id": "core",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 4
+    },
+    "attachedTo": {
+     "instanceId": "capsule",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "engine",
+    "partId": "engine-a",
+    "attachedTo": {
+     "instanceId": "core",
+     "node": "bottom"
+    }
+   }
+  ]
+ },
+ "legs": {
+  "formatVersion": 2,
+  "name": "Lumen Starter",
+  "parts": [
+   {
+    "id": "capsule",
+    "partId": "capsule",
+    "attachedTo": null
+   },
+   {
+    "id": "parachute",
+    "partId": "parachute",
+    "attachedTo": {
+     "instanceId": "capsule",
+     "node": "top"
+    }
+   },
+   {
+    "id": "lander-tank",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 2
+    },
+    "attachedTo": {
+     "instanceId": "capsule",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "lander-engine",
+    "partId": "engine-a",
+    "params": {
+     "thrustLimit": 0.1
+    },
+    "attachedTo": {
+     "instanceId": "lander-tank",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "decoupler-2",
+    "partId": "decoupler",
+    "attachedTo": {
+     "instanceId": "lander-engine",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "stage-2-tank",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 4
+    },
+    "attachedTo": {
+     "instanceId": "decoupler-2",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "stage-2-engine",
+    "partId": "engine-a",
+    "attachedTo": {
+     "instanceId": "stage-2-tank",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "decoupler-1",
+    "partId": "decoupler",
+    "attachedTo": {
+     "instanceId": "stage-2-engine",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "stage-1-tank",
+    "partId": "tank",
+    "params": {
+     "diameterM": 2,
+     "lengthM": 4
+    },
+    "attachedTo": {
+     "instanceId": "decoupler-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "stage-1-engine",
+    "partId": "engine-a",
+    "attachedTo": {
+     "instanceId": "stage-1-tank",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "landing-leg-1",
+    "partId": "landing-leg",
+    "mirror": "landing-leg-2",
+    "attachedTo": {
+     "instanceId": "lander-tank",
+     "node": "left",
+     "alongM": 0.6
+    }
+   },
+   {
+    "id": "landing-leg-2",
+    "partId": "landing-leg",
+    "mirror": "landing-leg-1",
+    "attachedTo": {
+     "instanceId": "lander-tank",
+     "node": "right",
+     "alongM": 0.6
+    }
+   }
+  ]
+ }
+}

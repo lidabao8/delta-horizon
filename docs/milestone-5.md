@@ -2,6 +2,18 @@
 
 > **PROPOSED — NOT APPROVED.** Written 2026-11-16 by the session that built Milestone 7, and corrected after the advisor's review (listed at the end). Nothing here is built or decided until the user approves it. The questions at the end need answers first; the answers go into a section "What the answers change", which then wins over the rules and steps.
 
+## What the answers change (user, 2026-11-16) — this section wins over everything below
+
+The user approved the milestone and answered the five questions:
+
+1. **Gestures: drag and drop only.** The click-to-pick-up and click-to-set-down gesture is **dropped** (the earlier "the button is never held" decision is replaced). A part is pressed (palette or rocket), dragged and let go. Let go near a valid place, it joins the rocket there; let go anywhere else, it **stays loose where it was let go, drawn slightly grayed out** and not part of the rocket. A plain click on a palette part does nothing but show its details (nothing is added at the bottom). Right click or Esc during a drag cancels it. Wherever this file says "click to pick up / click to set down", read "press, drag, release".
+2. **Tank size snapping: on by default**, with the "Snap tank sizes" setting to turn it off.
+3. **Order: 5a first**, then 5b in the same session (free placement), each ticked step by step.
+4. **Free placement from the start**: no research node needed in a career (step B5 only confirms this and keeps `progression.test.ts` unchanged).
+5. **Gimbal: after Milestone 5 is finished and before the handoff to the next session**, as its own short stage with its own new records (the user agreed that every rocket then flies differently; existing golden records stay unchanged by making gimbal a part property that no existing part has until a new part or option is added).
+
+Also confirmed by the user: docked vessels are stored as built in 7b (save format 9/10 `docked` partners); Milestone 7 stays as it is.
+
 **Goal:** building a rocket feels like a modern 2D take on KSP's editor: parts are picked up and set down where you want them, placed parts can be moved, every part can go anywhere on the rocket (not only stacked or on decouplers), and the palette, menus and feedback make it clear what is happening. It keeps Delta Horizon's own look: the same kind of interactions as KSP's editor, not a copy of its screens or art.
 
 **The split (proposed), because this runs past twelve steps:**
@@ -57,6 +69,8 @@ Approved earlier (roadmap, 2026-11-14): **pick up and place** (click a part, it 
 ## Steps
 
 ### Milestone 5a: the builder's interactions
+
+**Status (tick each step when done):** [x] A0  [ ] A1  [ ] A2  [ ] A3  [ ] A4  [ ] A5  [ ] A6  [ ] A7  [ ] A8  [ ] A9  |  [ ] B0  [ ] B1  [ ] B2a  [ ] B2b  [ ] B2c  [ ] B3  [ ] B4  [ ] B5  [ ] B6  |  [ ] Gimbal
 
 **A0. Look first, and records.** Read the builder code, the builder operations and the builder's view; write what each gesture does today into this file, with anything the documents contradict in `docs/handoff.md`. Records: every test design built by today's builder operations gives today's blueprint (pinned in a new record file); Milestone 7's B0 assembly records and every golden pass. **Done when:** the findings are written and the records pass. Physics core: no. Save format: no.
 
@@ -156,3 +170,11 @@ Hand checks 8, 9 and 13 (the builder) are rewritten in A2 for the new gestures.
 ## The advisor's review of this draft (2026-11-16), and what it changed
 
 The nose cone moved from 5a to 5b (making it scalable is a design and save format change, since validation allows size params on tanks only); its default size is exact and its scaling laws are stated; loose storage holds whole sections placed relative to the root, not single parts on the screen; undo covers the workbench; new section operations come first (A1), with rules for the root and for what "beyond" means; saving keeps loose sections on the workbench; the tutorial is rewritten in A2, where the old gestures go; drag and drop is named as a change to an approved decision; the stack across offset was dropped; 5b's assembly step was split into B2a–B2c with every reader of the parts listed; existing contact rectangles stay exactly as they are; tanks joined without a decoupler drain as one pool; request 6 has an in/out list; question 3 says request 8 lands only in 5b.
+
+## A0 findings (2026-11-16)
+
+**Built:** `src/sim/vessel/builderRecord.test.ts` with `src/sim/testing/golden/builder-ops.json` pins what today's operations give (new design, add, move, resize, thrust limit, remove, stage, booster side parts, crossfeed, slide, legs). Recorded alone; baseline was 978 tests, all passing.
+
+What the gestures do today (the code, `builderScene.ts`): a palette press starts a `palette` gesture; moving more than 5 px makes it a drag; release over the canvas drops it into the nearest column gap (main part) or onto the nearest tank/capsule side at 0.1 m steps (side part); release without moving adds at the bottom of the core (main part) or beside the selected tank/capsule (side part, left, mid-height). A press on a placed part selects it and, if dragged, `movePart` (own column only) or `moveSidePart` (own parent only). Press on a tank handle resizes (0.1 m length, 0.05 m diameter snaps, hard-coded). Press on empty space pans. Delete removes. The workbench record is the plain `Blueprint` stored under id `@workbench` in the design store (`designLibrary.saveWorkbench`), so A2's wrapper must accept a bare blueprint as the old record.
+
+Contradictions found: milestone 1 step 8 ("drag to stack with snapping") and hand check 8 ("click parts to add them at the bottom") describe the same code; both are replaced by the drag-and-drop rule above. The palette button's title still says "or click to add at the bottom".
