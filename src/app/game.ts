@@ -70,6 +70,7 @@ import { effectiveUiScale } from './settings';
 import { dueHints, hintText, type HintContext } from './hints';
 import { TUTORIAL_START, TUTORIAL_STEPS, advanceTutorial, currentStep, nextStep, type TutorialState } from './tutorial';
 import { BuilderScene } from './builderScene';
+import { partThumbnails } from '../render/builderView/thumbnails';
 import type { Workbench } from '../sim/save/workbench';
 import { onBooster } from '../sim/vessel/tree';
 import { FlightScene, type EventListener } from './flightScene';
@@ -628,6 +629,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
     },
     back: () => setMode('spaceCentre'),
   });
+  void partThumbnails(pixi, catalog)
+    .then((urls) => builderPanel.setThumbnails(urls))
+    .catch((error: unknown) => console.error(error));
   const builder = new BuilderScene(sim, openingDesign, builderView, builderPanel, pixi.canvas, saveWorkbenchSoon);
 
   /** Why the open design cannot be launched in this career, beyond research: its mass and its cost. */

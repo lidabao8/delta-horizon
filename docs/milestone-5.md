@@ -70,7 +70,7 @@ Approved earlier (roadmap, 2026-11-14): **pick up and place** (click a part, it 
 
 ### Milestone 5a: the builder's interactions
 
-**Status (tick each step when done):** [x] A0  [x] A1  [x] A2  [x] A3  [ ] A4  [ ] A5  [ ] A6  [ ] A7  [ ] A8  [ ] A9  |  [ ] B0  [ ] B1  [ ] B2a  [ ] B2b  [ ] B2c  [ ] B3  [ ] B4  [ ] B5  [ ] B6  |  [ ] Gimbal
+**Status (tick each step when done):** [x] A0  [x] A1  [x] A2  [x] A3  [x] A4  [ ] A5  [ ] A6  [ ] A7  [ ] A8  [ ] A9  |  [ ] B0  [ ] B1  [ ] B2a  [ ] B2b  [ ] B2c  [ ] B3  [ ] B4  [ ] B5  [ ] B6  |  [ ] Gimbal
 
 **A0. Look first, and records.** Read the builder code, the builder operations and the builder's view; write what each gesture does today into this file, with anything the documents contradict in `docs/handoff.md`. Records: every test design built by today's builder operations gives today's blueprint (pinned in a new record file); Milestone 7's B0 assembly records and every golden pass. **Done when:** the findings are written and the records pass. Physics core: no. Save format: no.
 
@@ -190,3 +190,7 @@ Drag and drop only (the user's answer): `BuilderScene` carries a part from the p
 ## A3 built (2026-11-16)
 
 Moving placed parts: lifting a part takes everything beyond it (within a column, between columns, onto another part, off the rocket as a loose piece), Alt-press copies the section instead (the rocket stays; the copy is carried), dropping on the parts list deletes, dragging the capsule slides the whole rocket on the table (the `rocket` offset of the workbench; loose pieces are measured from the capsule so they move with it). The operations are tested in `sections.test.ts` (A1); the gestures were checked in the browser pane.
+
+## A4 built (2026-11-17)
+
+The parts grid: `src/ui/paletteGroups.ts` (groups Command, Propellant, Engines, Coupling, Utility; locked state; hover details with figures; tested) and thumbnails drawn once at start from the same drawing code (`src/render/builderView/thumbnails.ts`, Pixi `extract`), set on the panel with `setThumbnails`. Checked in the browser: every part shows its picture.

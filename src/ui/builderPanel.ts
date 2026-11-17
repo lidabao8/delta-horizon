@@ -5,6 +5,7 @@ import { el } from './dom';
 import { EngineerPanel } from './engineerPanel';
 import { guideTarget } from './guide';
 import { formatMass } from './format';
+import { paletteModel } from './paletteGroups';
 
 export interface BuilderPanelActions {
   /** A palette part was pressed; the scene decides whether it becomes a drag or a click. */
@@ -123,17 +124,28 @@ export class BuilderPanel {
     this.resetStaging = button('Automatic', actions.resetStaging);
     this.resetStaging.title = 'Put the staging back to the automatic sequence';
     const palette = el('div', 'builder-palette');
-    for (const part of parts) {
-      const item = el('button', 'button palette-part', part.name);
-      item.type = 'button';
-      item.title = 'Drag onto the rocket; let go elsewhere to leave it loose';
-      item.addEventListener('pointerdown', (event) => {
-        event.preventDefault();
-        if (item.classList.contains('palette-locked')) return;
-        actions.beginPaletteDrag(part.id, event);
-      });
-      this.paletteItems.set(part.id, item);
-      palette.append(item);
+    for (const { group, entries } of paletteModel(parts, new Set())) {
+      palette.append(el('div', 'palette-group', group));
+      const grid = el('div', 'palette-grid');
+      for (const entry of entries) {
+        const item = el('button', 'button palette-part');
+        item.type = 'button';
+        item.title = entry.details;
+        item.dataset['details'] = entry.details;
+        const picture = el('img', 'palette-thumb');
+        picture.alt = '';
+        picture.draggable = false;
+        picture.hidden = true;
+        item.append(picture, el('span', 'palette-name', entry.name));
+        item.addEventListener('pointerdown', (event) => {
+          event.preventDefault();
+          if (item.classList.contains('palette-locked')) return;
+          actions.beginPaletteDrag(entry.id, event);
+        });
+        this.paletteItems.set(entry.id, item);
+        grid.append(item);
+      }
+      palette.append(grid);
     }
 
     this.undo = button('Undo', actions.undo);
@@ -165,6 +177,17 @@ export class BuilderPanel {
     );
   }
 
+  /** Gives the parts grid its pictures (image data URLs by part id). */
+  setThumbnails(urls: Readonly<Record<string, string>>): void {
+    for (const [id, item] of this.paletteItems) {
+      const picture = item.querySelector('img');
+      if (picture && urls[id]) {
+        picture.src = urls[id];
+        picture.hidden = false;
+      }
+    }
+  }
+
   update(state: BuilderPanelState): void {
     if (document.activeElement !== this.name && this.name.value !== state.name) this.name.value = state.name;
     this.undo.disabled = !state.canUndo;
@@ -191,7 +214,7 @@ export class BuilderPanel {
       for (const [id, item] of this.paletteItems) {
         const locked = state.lockedParts.includes(id);
         item.classList.toggle('palette-locked', locked);
-        item.title = locked ? 'Not researched yet: see Research at the space center' : 'Drag onto the rocket; let go elsewhere to leave it loose';
+        item.title = locked ? 'Not researched yet: see Research at the space center' : (item.dataset['details'] ?? '');
       }
     }
 
