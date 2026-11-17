@@ -36,6 +36,8 @@ import { builderMarkers } from './builderMarkers';
 const DRAG_THRESHOLD_PX = 5;
 const LENGTH_SNAP_M = 0.1;
 const DIAMETER_SNAP_M = 0.05;
+/** With snapping off, sizes still round to this (m). */
+const FREE_SIZE_STEP_M = 0.01;
 
 /** What is being carried: a new part from the palette, a section lifted off the rocket, or a loose piece. */
 interface Carry {
@@ -92,6 +94,8 @@ export class BuilderScene {
   private engineerBodyId: string;
   /** Mirror symmetry: side parts and side-column parts go on in mirrored pairs. */
   private symmetric = true;
+  /** Tank handles move in fixed steps (the setting "Snap tank sizes"), or freely to 0.01 m. */
+  snapTankSizes: () => boolean = () => true;
   /** A short note to the player (a placement refused, say), until the time given. */
   private notice: { readonly text: string; readonly untilMs: number } | null = null;
   /** What research allows (everything in Sandbox). */
@@ -663,8 +667,8 @@ export class BuilderScene {
       const point = { x: raw.x - offset.x, y: raw.y - offset.y };
       const size =
         gesture.handle === 'length'
-          ? { lengthM: Math.min(snap(point.y - part.bottomM, LENGTH_SNAP_M), this.rules.tankMaxLengthM) }
-          : { diameterM: Math.min(snap(2 * Math.abs(point.x - drawnX(part)), DIAMETER_SNAP_M), this.rules.tankMaxDiameterM) };
+          ? { lengthM: Math.min(snap(point.y - part.bottomM, this.snapTankSizes() ? LENGTH_SNAP_M : FREE_SIZE_STEP_M), this.rules.tankMaxLengthM) }
+          : { diameterM: Math.min(snap(2 * Math.abs(point.x - drawnX(part)), this.snapTankSizes() ? DIAMETER_SNAP_M : FREE_SIZE_STEP_M), this.rules.tankMaxDiameterM) };
       this.edit(resizeTank(this.design, this.sim.catalog, gesture.partId, size), `resize-${gesture.partId}`);
     } else if (gesture.kind === 'moveRocket') {
       // The whole rocket (and the loose sections measured from it) slides on the table.

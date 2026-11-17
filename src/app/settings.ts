@@ -15,6 +15,8 @@ export interface Settings {
   readonly colorSafe: boolean;
   /** Tone down flicker and flashes. */
   readonly reducedFlashing: boolean;
+  /** The builder snaps tank sizes to fixed steps (on); off, sizes follow the pointer to 0.01 m. */
+  readonly snapTankSizes: boolean;
   /** Offer the guided first launch on a new game. */
   readonly tutorial: boolean;
   /** Show one-time hints. */
@@ -47,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   audio: { master: 0.8, effects: 0.8, music: 0.5 },
   colorSafe: false,
   reducedFlashing: false,
+  snapTankSizes: true,
   tutorial: true,
   hints: true,
   hintsSeen: [],
@@ -107,6 +110,7 @@ export function parseSettings(raw: unknown): Settings {
     },
     colorSafe: flag(raw['colorSafe'], DEFAULT_SETTINGS.colorSafe),
     reducedFlashing: flag(raw['reducedFlashing'], DEFAULT_SETTINGS.reducedFlashing),
+    snapTankSizes: flag(raw['snapTankSizes'], DEFAULT_SETTINGS.snapTankSizes),
     tutorial: flag(raw['tutorial'], DEFAULT_SETTINGS.tutorial),
     hints: flag(raw['hints'], DEFAULT_SETTINGS.hints),
     hintsSeen: Array.isArray(raw['hintsSeen'])

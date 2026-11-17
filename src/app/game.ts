@@ -635,6 +635,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
     .catch((error: unknown) => console.error(error));
   const builder = new BuilderScene(sim, openingDesign, builderView, builderPanel, pixi.canvas, saveWorkbenchSoon);
 
+  builder.snapTankSizes = () => settings.snapTankSizes;
+
   /** Why the open design cannot be launched in this career, beyond research: its mass and its cost. */
   const launchIssues = (funds: number, limitKg: number): string[] => {
     const cost = designCost(builder.design, sim.catalog);

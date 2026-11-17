@@ -144,3 +144,12 @@ describe('settings saved before the warp-to keys existed (Milestone 4 step B3)',
     expect(bindingConflicts(DEFAULT_BINDINGS)).toEqual([]);
   });
 });
+
+describe('the tank snapping setting (Milestone 5)', () => {
+  it('is on by default and read tolerantly', () => {
+    expect(DEFAULT_SETTINGS.snapTankSizes).toBe(true);
+    expect(parseSettings({}).snapTankSizes).toBe(true);
+    expect(parseSettings({ snapTankSizes: false }).snapTankSizes).toBe(false);
+    expect(parseSettings({ snapTankSizes: 'no' }).snapTankSizes).toBe(true);
+  });
+});
