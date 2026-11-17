@@ -23,6 +23,7 @@ const ALLOWED: Readonly<Record<string, number>> = {
   'sim/world/commands.ts': 1, // B2b: the stage key's look at the kept half
   'sim/career/costs.ts': 2, // a design's price
   'sim/career/tech.ts': 1, // a design's parts, for research
+  'render/builderView/thumbnails.ts': 1, // a single part's picture, a design
   'app/builderScene.ts': 3, // the builder's design (one cached helper)
 };
 
