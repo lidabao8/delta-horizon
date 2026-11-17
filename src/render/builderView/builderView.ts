@@ -164,7 +164,11 @@ export class BuilderView {
     }
 
     const target = frame.dropTarget;
-    if (target?.kind === 'column') {
+    if (target?.kind === 'node') {
+      const { x, y, halfWidth: half } = target;
+      g.rect(x - half, y - 2 * px, 2 * half, 4 * px).fill(0xf2c14e);
+      g.circle(x, y, 5 * px).fill(0xf2c14e);
+    } else if (target?.kind === 'column') {
       const { x, y, halfWidth: half } = target;
       g.rect(x - half, y - 2 * px, 2 * half, 4 * px).fill(0xf2c14e);
       g.poly([x - half - 10 * px, y + 6 * px, x - half, y, x - half - 10 * px, y - 6 * px]).fill(0xf2c14e);

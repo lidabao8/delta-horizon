@@ -205,9 +205,8 @@ describe('side attachment rules', () => {
     expect(issues(sided([{ id: 'rd', partId: 'radial-decoupler', attachedTo: { instanceId: 'engine', node: 'bottom' } }]))).toMatch(
       /a side part goes on the left or right of a tank or capsule/,
     );
-    expect(issues(sided([{ id: 'rd', partId: 'radial-decoupler', attachedTo: { instanceId: 'engine', node: 'left', alongM: 1 } }]))).toMatch(
-      /a side part goes on the left or right of a tank or capsule/,
-    );
+    // Milestone 5 (parts attach to whatever they touch): any main part has sides, an engine too.
+    expect(issues(sided([{ id: 'rd', partId: 'radial-decoupler', attachedTo: { instanceId: 'engine', node: 'left', alongM: 0.5 } }]))).toBe('');
     expect(issues(sided([{ id: 'rd', partId: 'radial-decoupler', attachedTo: { instanceId: 'core', node: 'left' } }]))).toMatch(
       /needs its height along "core"/,
     );

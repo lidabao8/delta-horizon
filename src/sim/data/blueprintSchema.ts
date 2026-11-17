@@ -49,6 +49,11 @@ const PartInstanceSchema = z.strictObject({
       node: AttachNodeSchema,
       /** On a side node of a tank or capsule: distance from the parent's top face down to this part's centre (m). */
       alongM: z.number().nonnegative().optional(),
+      /**
+       * On a top or bottom node: the part's axis is this far to the vessel's left of its parent's axis (negative: right),
+       * so the part starts a column of its own flush against that face. Absent or 0: on the axis, in the parent's column.
+       */
+      acrossM: z.number().finite().optional(),
     })
     .nullable(),
   /** The other part of a mirrored pair. The builder edits twins together; the sim ignores this. */

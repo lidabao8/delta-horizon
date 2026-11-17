@@ -19,14 +19,14 @@ describe('where a let-go part joins the rocket', () => {
     expect(columnTargetAt(starter, { x: 0, bottomY: bottom - 9, topY: bottom - 7 })).toBeNull();
   });
 
-  it('a side part joins beside a tank, in 0.1 m steps (exact without steps), and stays loose far away', () => {
+  it('a side part joins beside a tank, in the grid (exact without steps), and stays loose far away', () => {
     const tank = starter.core.find((part) => part.def.tank)!;
     const y = tank.bottomM + tank.heightM / 2 + 0.03;
     const near = sideTargetAt(starter, { x: tank.diameterM / 2 + 0.3, y });
     expect(near).toMatchObject({ kind: 'side', parentId: tank.instanceId });
     const along = (near as { alongM: number }).alongM;
-    expect(Math.abs(along * 10 - Math.round(along * 10))).toBeLessThan(1e-9);
-    const exact = sideTargetAt(starter, { x: tank.diameterM / 2 + 0.3, y }, false) as { alongM: number };
+    expect(Math.abs(along * 20 - Math.round(along * 20))).toBeLessThan(1e-9);
+    const exact = sideTargetAt(starter, { x: tank.diameterM / 2 + 0.3, y }, 0) as { alongM: number };
     expect(exact.alongM).toBeCloseTo(tank.bottomM + tank.heightM - y, 9);
     expect(sideTargetAt(starter, { x: 8, y })).toBeNull();
   });

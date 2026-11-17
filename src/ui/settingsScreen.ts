@@ -175,6 +175,7 @@ export function showSettings(overlay: Overlay, host: SettingsHost): void {
     section(
       'Accessibility',
       row('Color-vision-safe colors', checkbox(settings.colorSafe, (colorSafe) => change({ colorSafe })), 'Markers also differ by shape.'),
+      row('Snap to grid', checkbox(settings.snapToGrid, (snapToGrid) => change({ snapToGrid })), 'In the builder, parts snap to a fine grid (hold Shift for a finer one). Off: exact positions.'),
       row('Snap tank sizes', checkbox(settings.snapTankSizes, (snapTankSizes) => change({ snapTankSizes })), 'In the builder, tank handles move in fixed steps. Off: any size to 0.01 m.'),
       row('Reduce flashing', checkbox(settings.reducedFlashing, (reducedFlashing) => change({ reducedFlashing })), 'Steadier flames and gentler explosions.'),
     ),

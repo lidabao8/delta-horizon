@@ -136,8 +136,9 @@ describe('detaching and attaching sections', () => {
     // Format 3 (Milestone 5b): a main part may hang from the side of a tank, so it is placed (its engine and what hangs below fit beside the rocket).
     const side = attachSection(tank.rest, catalog, tank.section, { kind: 'side', parentId: 'lander-tank', node: 'left', alongM: 0.5 });
     expect(side.ok).toBe(true);
-    const engine = attachSection(tank.rest, catalog, tank.section, { kind: 'side', parentId: 'lander-engine', node: 'left', alongM: 0.2 });
-    expect(engine.ok).toBe(false);
+    // (Milestone 5: any main part has sides, so an engine's is no longer refused for that; a leg's would be.)
+    const nowhere = attachSection(tank.rest, catalog, tank.section, { kind: 'side', parentId: 'no-such-part', node: 'left', alongM: 0.2 });
+    expect(nowhere.ok).toBe(false);
   });
 
   it('refuses a side part where it would overlap another', () => {

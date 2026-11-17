@@ -76,7 +76,8 @@ describe('a main part hanging from the side of a tank (format 3)', () => {
     expect(wrong({ id: 'c2', partId: 'capsule', attachedTo: { instanceId: 'core', node: 'right', alongM: 1 } })).toMatch(/capsule cannot hang/);
     expect(wrong({ id: 't2', partId: 'tank', attachedTo: { instanceId: 'core', node: 'right' } })).toMatch(/needs its height/);
     expect(wrong({ id: 't3', partId: 'tank', attachedTo: { instanceId: 'core', node: 'right', alongM: 9 } })).toMatch(/must be within/);
-    expect(wrong({ id: 't4', partId: 'tank', attachedTo: { instanceId: 'engine', node: 'left', alongM: 0.1 } })).toMatch(/holds a part on its side/);
+    // (Milestone 5: any main part has sides; only a side part such as a leg has none.)
+    expect(wrong({ id: 't4', partId: 'tank', attachedTo: { instanceId: 'leg', node: 'left', alongM: 0.1 } })).not.toMatch(/holds a part on its side/);
   });
 });
 

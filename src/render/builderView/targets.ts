@@ -10,12 +10,18 @@ export type DropTarget =
   /** Into a column at a gap (0 is above its top part), shown as a bar at height `y` across the column at `x`. */
   | { readonly kind: 'column'; readonly column: ColumnKey; readonly index: number; readonly x: number; readonly y: number; readonly halfWidth: number; /** The outer face of a free radial decoupler. */ readonly face?: true }
   /** A side part onto the side of a tank or capsule, `alongM` below its top; shown at (`x`, `y`). */
-  | { readonly kind: 'side'; readonly parentId: string; readonly node: 'left' | 'right'; readonly alongM: number; readonly x: number; readonly y: number };
+  | { readonly kind: 'side'; readonly parentId: string; readonly node: 'left' | 'right'; readonly alongM: number; readonly x: number; readonly y: number }
+  /** A main part off the axis on a bottom or top face; shown as a bar of the part's width at height `y` centred on `x` (drawing metres). */
+  | { readonly kind: 'node'; readonly parentId: string; readonly node: 'top' | 'bottom'; readonly acrossM: number; readonly x: number; readonly y: number; readonly halfWidth: number };
 
 /** How far beyond a part's side a side part can be dropped onto it (m). */
 export const SIDE_REACH_M = 1.2;
-/** Side parts snap to this along their parent (m). */
-export const SIDE_SNAP_M = 0.1;
+/** The builder's grid (m): positions snap to it by default; with Shift, to the finer one. */
+export const GRID_M = 0.05;
+export const FINE_GRID_M = 0.01;
+
+/** Rounds to a grid step (m); a step of 0 leaves the value exact. */
+export const onGrid = (value: number, stepM: number): number => (stepM > 0 ? Math.round(value / stepM) * stepM : value);
 /** A part's edge this close to a gap of a column (m) joins the column there. */
 export const GAP_REACH_M = 0.6;
 /** A part this close across (m, beyond the widest part of a column) may join it. */
@@ -93,14 +99,14 @@ export function columnTargetAt(assembly: Assembly, probe: Probe): DropTarget | n
 
 /**
  * Where a side part let go at `point` would go: beside a tank or the
- * capsule, at the point's height (in steps of `SIDE_SNAP_M`, or exactly when
- * `snap` is false). Null when the point is not beside one.
+ * capsule, at the point's height (on the grid step `stepM`, or exactly when
+ * it is 0). Null when the point is not beside one.
  */
-export function sideTargetAt(assembly: Assembly, point: Vec2, snap = true): DropTarget | null {
+export function sideTargetAt(assembly: Assembly, point: Vec2, stepM = GRID_M): DropTarget | null {
   let best: DropTarget | null = null;
   let bestDistance = Infinity;
   for (const part of assembly.allParts) {
-    if (!(part.def.tank || part.def.command)) continue;
+    if (part.def.sideMount) continue;
     const top = part.bottomM + part.heightM;
     if (point.y < part.bottomM || point.y > top) continue;
     const fromAxis = point.x - drawnX(part);
@@ -108,7 +114,7 @@ export function sideTargetAt(assembly: Assembly, point: Vec2, snap = true): Drop
     if (beyond < -part.diameterM / 4 || beyond > SIDE_REACH_M || beyond >= bestDistance) continue;
     bestDistance = beyond;
     const raw = top - point.y;
-    const alongM = Math.min(part.heightM, Math.max(0, snap ? Math.round(raw / SIDE_SNAP_M) * SIDE_SNAP_M : raw));
+    const alongM = Math.min(part.heightM, Math.max(0, onGrid(raw, stepM)));
     // Drawing −x is the sim's left.
     const node = fromAxis < 0 ? 'left' : 'right';
     best = { kind: 'side', parentId: part.instanceId, node, alongM, x: drawnX(part) + Math.sign(fromAxis || 1) * (part.diameterM / 2), y: top - alongM };
@@ -120,14 +126,13 @@ export function sideTargetAt(assembly: Assembly, point: Vec2, snap = true): Drop
  * Where a main part (of half width `halfWidthM`, its centre at `point`) let go
  * beside a tank or the capsule would hang from its side: its inner edge within
  * reach of the surface and its centre level with the parent. The part's centre
- * is the height held (`alongM`, in steps of `SIDE_SNAP_M` unless `snap` is
- * false). Null when it is not beside one, or sits over the parent's own width.
+ * is the height held (`alongM`, on the grid step `stepM`, exact when 0). Null when it is not beside one, or sits over the parent's own width.
  */
-export function surfaceTargetAt(assembly: Assembly, point: Vec2, halfWidthM: number, snap = true): DropTarget | null {
+export function surfaceTargetAt(assembly: Assembly, point: Vec2, halfWidthM: number, stepM = GRID_M): DropTarget | null {
   let best: DropTarget | null = null;
   let bestGap = Infinity;
   for (const part of assembly.allParts) {
-    if (!(part.def.tank || part.def.command)) continue;
+    if (part.def.sideMount) continue;
     const top = part.bottomM + part.heightM;
     if (point.y < part.bottomM || point.y > top) continue;
     const fromAxis = point.x - drawnX(part);
@@ -136,9 +141,41 @@ export function surfaceTargetAt(assembly: Assembly, point: Vec2, halfWidthM: num
     if (gap < -0.3 || gap > 0.6 || gap >= bestGap) continue;
     bestGap = gap;
     const raw = top - point.y;
-    const alongM = Math.min(part.heightM, Math.max(0, snap ? Math.round(raw / SIDE_SNAP_M) * SIDE_SNAP_M : raw));
+    const alongM = Math.min(part.heightM, Math.max(0, onGrid(raw, stepM)));
     const node = fromAxis < 0 ? 'left' : 'right';
     best = { kind: 'side', parentId: part.instanceId, node, alongM, x: drawnX(part) + Math.sign(fromAxis) * (part.diameterM / 2), y: top - alongM };
+  }
+  return best;
+}
+
+/**
+ * Where a main part let go at `probe` would hang off the axis from a face: the
+ * bottom or top face of a part that one of its own faces is close to (within
+ * `GAP_REACH_M`) and overlaps across, with its axis `acrossM` (sim: left is
+ * positive) from the part's, on the grid step `stepM` (exact when 0). Null when
+ * it would be on the axis (the column takes it) or touches no face.
+ */
+export function nodeTargetAt(assembly: Assembly, probe: Probe & { readonly halfWidthM: number }, stepM = GRID_M): DropTarget | null {
+  let best: DropTarget | null = null;
+  let bestDistance = Infinity;
+  for (const part of assembly.allParts) {
+    if (part.def.sideMount) continue;
+    const dx = probe.x - drawnX(part);
+    if (Math.abs(dx) >= part.diameterM / 2 + probe.halfWidthM - 0.01) continue;
+    const acrossM = onGrid(-dx, stepM);
+    if (Math.abs(acrossM) < 1e-9) continue;
+    if (Math.abs(acrossM) >= part.diameterM / 2 + probe.halfWidthM - 0.01) continue;
+    const faces = [
+      { node: 'bottom' as const, y: part.bottomM, along: Math.abs(part.bottomM - probe.topY) },
+      { node: 'top' as const, y: part.bottomM + part.heightM, along: Math.abs(part.bottomM + part.heightM - probe.bottomY) },
+    ];
+    for (const face of faces) {
+      if (face.along > GAP_REACH_M) continue;
+      const distance = face.along + 0.1 * Math.abs(dx);
+      if (distance >= bestDistance) continue;
+      bestDistance = distance;
+      best = { kind: 'node', parentId: part.instanceId, node: face.node, acrossM, x: drawnX(part) - acrossM, y: face.y, halfWidth: probe.halfWidthM };
+    }
   }
   return best;
 }

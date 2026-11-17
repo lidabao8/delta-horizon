@@ -174,30 +174,29 @@ function build(blueprint: Blueprint, catalog: Catalog): Assembly {
         const anchor = { acrossM: parent.acrossM + sign * (parent.diameterM / 2), diameterM: 0, centreM: parent.bottomM + parent.heightM - (link.alongM ?? 0) };
         placeSideColumn(anchor, sign, instance);
       }
+      // Parts off the axis on this part's top or bottom face (Milestone 5): each a column of its own, flush against the face.
+      const offAxis = blueprint.parts
+        .filter((instance) => instance.attachedTo?.instanceId === parent.instanceId && (instance.attachedTo.node === 'top' || instance.attachedTo.node === 'bottom') && instance.attachedTo.acrossM)
+        .sort((a, b) => (a.attachedTo!.node === b.attachedTo!.node ? 0 : a.attachedTo!.node === 'bottom' ? -1 : 1) || a.attachedTo!.acrossM! - b.attachedTo!.acrossM!);
+      for (const instance of offAxis) {
+        const heldPart = sizePart(instance, blueprint, catalog);
+        const below = instance.attachedTo!.node === 'bottom';
+        const centreM = below ? parent.bottomM - heldPart.heightM / 2 : parent.bottomM + parent.heightM + heldPart.heightM / 2;
+        placeColumnAt(instance, parent.acrossM + instance.attachedTo!.acrossM!, centreM);
+      }
     }
   };
 
-  /** A side column hanging from a radial decoupler's outer face, centred on it. */
-  const placeSideColumn = (
-    decoupler: Pick<StackPart, 'acrossM' | 'diameterM' | 'centreM'> & { readonly instanceId?: string },
-    sign: number,
-    heldInstance?: PartInstance,
-  ): void => {
-    const held =
-      heldInstance ??
-      blueprint.parts.find(
-        (instance) => instance.attachedTo?.instanceId === decoupler.instanceId && instance.attachedTo?.node !== 'top' && instance.attachedTo?.node !== 'bottom',
-      );
-    if (!held) return;
+  /** A column whose held part has its axis at `acrossM` and its centre at `centreM`: the held part first, then the rest of its column up and down. */
+  const placeColumnAt = (held: PartInstance, acrossM: number, centreM: number): void => {
     const instances = columnThrough(blueprint, held);
     const index = columns.length;
     const parts = instances.map((instance) => sizePart(instance, blueprint, catalog));
     const heldIndex = instances.indexOf(held);
     const heldPart = parts[heldIndex]!;
-    const acrossM = decoupler.acrossM + sign * (decoupler.diameterM / 2 + heldPart.diameterM / 2);
     const placed: StackPart[] = new Array(parts.length);
-    const heldBottom = decoupler.centreM - heldPart.heightM / 2;
-    placed[heldIndex] = { ...heldPart, bottomM: heldBottom, centreM: decoupler.centreM, acrossM, column: index };
+    const heldBottom = centreM - heldPart.heightM / 2;
+    placed[heldIndex] = { ...heldPart, bottomM: heldBottom, centreM, acrossM, column: index };
     for (let i = heldIndex - 1; i >= 0; i -= 1) {
       const below = placed[i + 1]!;
       const bottomM = below.bottomM + below.heightM;
@@ -209,6 +208,22 @@ function build(blueprint: Blueprint, catalog: Catalog): Assembly {
     }
     columns.push(placed);
     placeSides(placed);
+  };
+
+  /** A side column hanging from a radial decoupler's outer face (or, in format 3, the side of a tank), centred on it. */
+  const placeSideColumn = (
+    decoupler: Pick<StackPart, 'acrossM' | 'diameterM' | 'centreM'> & { readonly instanceId?: string },
+    sign: number,
+    heldInstance?: PartInstance,
+  ): void => {
+    const held =
+      heldInstance ??
+      blueprint.parts.find(
+        (instance) => instance.attachedTo?.instanceId === decoupler.instanceId && instance.attachedTo?.node !== 'top' && instance.attachedTo?.node !== 'bottom',
+      );
+    if (!held) return;
+    const heldPart = sizePart(held, blueprint, catalog);
+    placeColumnAt(held, decoupler.acrossM + sign * (decoupler.diameterM / 2 + heldPart.diameterM / 2), decoupler.centreM);
   };
 
   placeSides(core);

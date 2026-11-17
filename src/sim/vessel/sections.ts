@@ -48,7 +48,9 @@ export type Place =
   /** Into a column at a gap (0 is above its top part). */
   | { readonly kind: 'column'; readonly column: ColumnKey; readonly index: number }
   /** A side part on the side of a tank or capsule, `alongM` below its top. */
-  | { readonly kind: 'side'; readonly parentId: string; readonly node: 'left' | 'right'; readonly alongM: number };
+  | { readonly kind: 'side'; readonly parentId: string; readonly node: 'left' | 'right'; readonly alongM: number }
+  /** A main part off the axis on the bottom or top face of another part, `acrossM` to the vessel's left (negative: right) of its axis. */
+  | { readonly kind: 'node'; readonly parentId: string; readonly node: 'top' | 'bottom'; readonly acrossM: number };
 
 export type Attached =
   | { readonly ok: true; readonly blueprint: Blueprint; /** The ids of the section's roots as they now are. */ readonly ids: readonly string[] }
@@ -162,11 +164,14 @@ const flipped = (p: { parts: PartInstance[]; rootId: string }): { parts: PartIns
 
 /** The same piece seen in a mirror: everything on a left node is on a right node, and the reverse. */
 function mirrored(parts: PartInstance[]): PartInstance[] {
-  return parts.map((part) =>
-    part.attachedTo && (part.attachedTo.node === 'left' || part.attachedTo.node === 'right')
-      ? { ...part, attachedTo: { ...part.attachedTo, node: opposite(part.attachedTo.node) } }
-      : part,
-  );
+  return parts.map((part) => {
+    const link = part.attachedTo;
+    if (!link) return part;
+    if (link.node === 'left' || link.node === 'right') return { ...part, attachedTo: { ...link, node: opposite(link.node) } };
+    // An off-axis attachment on a top or bottom face swings to the other side of the axis.
+    if (link.acrossM) return { ...part, attachedTo: { ...link, acrossM: -link.acrossM } };
+    return part;
+  });
 }
 
 /** Pairs each part of `a` with the same part of `b` (same order, as a clone has) as mirror twins, unless it already has one. */
@@ -199,6 +204,7 @@ export function attachSection(blueprint: Blueprint, catalog: Catalog, section: S
   if (!rootPart || !rootDef) return { ok: false, reason: 'That section is empty.' };
   const pair = section.roots.length === 2;
   const isSide = Boolean(rootDef.sideMount);
+  if (isSide && place.kind === 'node') return { ok: false, reason: `The ${rootDef.name.toLowerCase()} goes on the side of a tank or the capsule.` };
   if (isSide && place.kind !== 'side') return { ok: false, reason: `The ${rootDef.name.toLowerCase()} goes on the side of a tank or the capsule.` };
   // A main part may go in a column, or (format 3) hang from the side of a tank or capsule; the capsule only in a column.
   if (!isSide && place.kind === 'side' && rootDef.command) return { ok: false, reason: 'The capsule cannot hang from the side of another part.' };
@@ -213,18 +219,30 @@ export function attachSection(blueprint: Blueprint, catalog: Catalog, section: S
   let next: Blueprint;
   let ids: string[];
 
-  if (place.kind === 'side') {
+  if (place.kind === 'side' || place.kind === 'node') {
     const parent = byId(blueprint.parts, place.parentId);
     const parentDef = parent ? catalog.parts[parent.partId] : undefined;
-    if (!parent || !parentDef || !hasSideNodes(parentDef)) return { ok: false, reason: 'There is no side to put it on there.' };
-    const lengthM = parentDef.tank ? (parent.params?.lengthM ?? parentDef.heightM) : parentDef.heightM;
-    const alongM = clamp(place.alongM, 0, lengthM);
-    const twinParentId = symmetric ? (parent.mirror ?? parent.id) : null;
+    let linkA: NonNullable<PartInstance['attachedTo']>;
+    let linkB: NonNullable<PartInstance['attachedTo']> | null;
+    const twinParentId = parent && symmetric ? (parent.mirror ?? parent.id) : null;
+    if (place.kind === 'side') {
+      if (!parent || !parentDef || !hasSideNodes(parentDef)) return { ok: false, reason: 'There is no side to put it on there.' };
+      const lengthM = parentDef.tank ? (parent.params?.lengthM ?? parentDef.heightM) : parentDef.heightM;
+      const alongM = clamp(place.alongM, 0, lengthM);
+      linkA = { instanceId: place.parentId, node: place.node, alongM };
+      linkB = twinParentId ? { instanceId: twinParentId, node: opposite(place.node), alongM } : null;
+    } else {
+      if (!parent || !parentDef || parentDef.sideMount) return { ok: false, reason: 'There is no face to put it on there.' };
+      if (!place.acrossM) return { ok: false, reason: 'Off the axis only: a part on the axis goes in the column.' };
+      linkA = { instanceId: place.parentId, node: place.node, acrossM: place.acrossM };
+      // A twin goes to the other side of the same part's axis, or onto the parent's own twin at the same offset.
+      linkB = twinParentId ? { instanceId: twinParentId, node: place.node, acrossM: parent!.mirror ? place.acrossM : -place.acrossM } : null;
+    }
     if (pair && !symmetric) return { ok: false, reason: 'This is a mirrored pair: turn mirror on to place it.' };
     let pieceB = second;
     if (symmetric && !pieceB) pieceB = flipped(renamed(blueprint, piece(section.parts, section.roots[0]!), section.roots[0]!, taken));
-    const a = first.parts.map((part) => (part.id === first.rootId ? { ...part, attachedTo: { instanceId: place.parentId, node: place.node, alongM } } : part));
-    const b = pieceB && twinParentId ? pieceB.parts.map((part) => (part.id === pieceB!.rootId ? { ...part, attachedTo: { instanceId: twinParentId, node: opposite(place.node), alongM } } : part)) : [];
+    const a = first.parts.map((part) => (part.id === first.rootId ? { ...part, attachedTo: linkA } : part));
+    const b = pieceB && linkB ? pieceB.parts.map((part) => (part.id === pieceB!.rootId ? { ...part, attachedTo: linkB } : part)) : [];
     if (b.length > 0) pairUp(a, b);
     if (b.length > 0) {
       const ai = a.findIndex((part) => part.id === first.rootId);
@@ -235,6 +253,15 @@ export function attachSection(blueprint: Blueprint, catalog: Catalog, section: S
     next = { ...blueprint, parts: [...blueprint.parts, ...a, ...b] };
     ids = [first.rootId, ...(b.length > 0 ? [pieceB!.rootId] : [])];
   } else {
+    // A column off the axis on a face runs away from that face: nothing goes between it and the part it hangs from.
+    const keyPart = place.column === null ? undefined : byId(blueprint.parts, place.column);
+    const faceLink = keyPart?.attachedTo;
+    if (faceLink?.acrossM && (faceLink.node === 'top' || faceLink.node === 'bottom') && !catalog.parts[keyPart!.partId]?.radialDecoupler) {
+      const columnLength = columnParts(blueprint, place.column, catalog).length;
+      if (faceLink.node === 'bottom' ? place.index === 0 : place.index === columnLength) {
+        return { ok: false, reason: 'Nothing goes between a part and the face it hangs from.' };
+      }
+    }
     const twinColumn = place.column !== null && symmetric ? byId(blueprint.parts, place.column)?.mirror : undefined;
     if (pair && !twinColumn) return { ok: false, reason: 'This is a mirrored pair: it goes on a mirrored pair of places, with mirror on.' };
     let pieceB = second;

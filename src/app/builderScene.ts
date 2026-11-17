@@ -1,5 +1,5 @@
 import type { BuilderHandle, BuilderMarkers, BuilderView } from '../render/builderView/builderView';
-import { columnTargetAt, sideTargetAt, surfaceTargetAt, type DropTarget, type Probe } from '../render/builderView/targets';
+import { FINE_GRID_M, GRID_M, columnTargetAt, nodeTargetAt, sideTargetAt, surfaceTargetAt, type DropTarget, type Probe } from '../render/builderView/targets';
 import { drawnX } from '../render/flightView/vesselGraphic';
 import type { Blueprint } from '../sim/data/blueprintSchema';
 import type { PartDef } from '../sim/data/partSchema';
@@ -100,6 +100,9 @@ export class BuilderScene {
   private symmetric = true;
   /** Tank handles move in fixed steps (the setting "Snap tank sizes"), or freely to 0.01 m. */
   snapTankSizes: () => boolean = () => true;
+  /** The setting "Snap to grid" (default on). */
+  snapToGrid: () => boolean = () => true;
+  private shiftDown = false;
   /** A short note to the player (a placement refused, say), until the time given. */
   private notice: { readonly text: string; readonly untilMs: number } | null = null;
   /** What research allows (everything in Sandbox). */
@@ -142,7 +145,13 @@ export class BuilderScene {
     window.addEventListener('pointerdown', (event) => {
       if (!this.carry?.sticky) return;
       const target = event.target as Element | null;
-      if (target === canvas || target?.closest('.builder-palette')) return;
+      if (target === canvas) return;
+      // A click anywhere in the side panel puts the carried part there: it is deleted (a new part is just dropped).
+      if (target?.closest('.builder-panel')) {
+        this.cursor = { x: event.clientX, y: event.clientY };
+        this.drop(event);
+        return;
+      }
       this.cancelCarry();
     });
     canvas.addEventListener(
@@ -337,6 +346,12 @@ export class BuilderScene {
     return assembly;
   }
 
+  /** The grid step for placing (m): the fine grid with Shift held, none with Alt or when snapping to the grid is off. */
+  private gridStepM(): number {
+    if (this.altDown || !this.snapToGrid()) return 0;
+    return this.shiftDown ? FINE_GRID_M : GRID_M;
+  }
+
   /** The point the loose sections are measured from: the command capsule's centre (else the first part), in rocket drawing metres. */
   private anchorOf(assembly: Assembly): Vec2 {
     const part = assembly.allParts.find((candidate) => candidate.def.command) ?? assembly.core[0];
@@ -412,7 +427,7 @@ export class BuilderScene {
     const point = { x: centre.x - offset.x, y: centre.y - offset.y };
     let target: DropTarget | null;
     if (carry.rootDef.sideMount) {
-      target = sideTargetAt(rest, point, !this.altDown);
+      target = sideTargetAt(rest, point, this.gridStepM());
     } else {
       const core = carry.assembly.core;
       const top = Math.max(...core.map((part) => part.bottomM + part.heightM)) - carry.rootCentre.y;
@@ -421,13 +436,18 @@ export class BuilderScene {
       // Beside a tank or the capsule it hangs from the side (no decoupler); over the column it goes in a gap.
       const halfWidth = Math.max(...carry.assembly.core.map((part) => part.diameterM)) / 2;
       const column = columnTargetAt(rest, probe);
-      target = column?.kind === 'column' && column.face ? column : ((carry.rootDef.command || carry.rootDef.decoupler ? null : surfaceTargetAt(rest, point, halfWidth, !this.altDown)) ?? column);
+      const surface = carry.rootDef.command || carry.rootDef.decoupler ? null : surfaceTargetAt(rest, point, halfWidth, this.gridStepM());
+      // Off the axis under or over a part's face (the capsule stays on the axis).
+      const offAxis = carry.rootDef.command ? null : nodeTargetAt(rest, { ...probe, halfWidthM: halfWidth }, this.gridStepM());
+      target = column?.kind === 'column' && column.face ? column : (surface ?? offAxis ?? column);
     }
     if (!target) return null;
     const place: Place =
       target.kind === 'column'
         ? { kind: 'column', column: target.column, index: target.index }
-        : { kind: 'side', parentId: target.parentId, node: target.node, alongM: target.alongM };
+        : target.kind === 'node'
+          ? { kind: 'node', parentId: target.parentId, node: target.node, acrossM: target.acrossM }
+          : { kind: 'side', parentId: target.parentId, node: target.node, alongM: target.alongM };
     return { place, show: target };
   }
 
@@ -438,7 +458,7 @@ export class BuilderScene {
     this.carry = null;
     this.gesture = null;
     const element = document.elementFromPoint(event.clientX, event.clientY);
-    const where = element === this.canvas ? 'rocketArea' : element?.closest('.builder-palette') ? 'palette' : 'elsewhere';
+    const where = element === this.canvas ? 'rocketArea' : element?.closest('.builder-panel') ? 'palette' : 'elsewhere';
     const rest = this.assemblyOf(carry.rest);
     const result = decideDrop({
       catalog: this.sim.catalog,
@@ -637,12 +657,14 @@ export class BuilderScene {
       // The second click sets the carried part down.
       this.cursor = { x: event.clientX, y: event.clientY };
       this.altDown = event.altKey;
+    this.shiftDown = event.shiftKey;
       this.drop(event);
       return;
     }
     if (this.carry) return;
     this.cursor = { x: event.clientX, y: event.clientY };
     this.altDown = event.altKey;
+    this.shiftDown = event.shiftKey;
     const assembly = this.assemblyOf(this.design);
     const point = this.view.toMetres(event.clientX, event.clientY);
     const offset = this.rocketOffset(assembly);
@@ -676,6 +698,7 @@ export class BuilderScene {
   private onMove(event: PointerEvent): void {
     this.cursor = { x: event.clientX, y: event.clientY };
     this.altDown = event.altKey;
+    this.shiftDown = event.shiftKey;
     const gesture = this.gesture;
     if (!this.active || !gesture) return;
 
@@ -827,6 +850,7 @@ export class BuilderScene {
     if (!this.active || !gesture) return;
     this.cursor = { x: event.clientX, y: event.clientY };
     this.altDown = event.altKey;
+    this.shiftDown = event.shiftKey;
     this.continuousTag = null;
     if (gesture.kind === 'carry' && this.carry) {
       // A click (no movement) picks up and the part follows the pointer until the next click.

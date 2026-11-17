@@ -96,6 +96,7 @@ export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
     const parentDef = parent ? catalog.parts[parent.partId] : undefined;
     if (!parent || !parentDef) return;
     const onSide = link.node === 'left' || link.node === 'right';
+    if ((onSide || def.sideMount) && link.acrossM) issues.push(`${where}.attachedTo.acrossM: only a main part on a top or bottom node can be off the axis`);
 
     if (def.sideMount) {
       // A side part sits on a side node of a tank or capsule, at a height within it.
@@ -131,6 +132,12 @@ export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
       return;
     }
     if (link.alongM !== undefined) issues.push(`${where}.attachedTo.alongM: only parts on the side of a tank or capsule have a height`);
+    if (link.acrossM) {
+      // Off the axis on a top or bottom face (Milestone 5): its face must touch the parent's.
+      const diameterOf = (instance: typeof part, d: NonNullable<typeof def>) => instance.params?.diameterM ?? d.diameterM;
+      const reachM = (diameterOf(part, def) + diameterOf(parent, parentDef)) / 2;
+      if (Math.abs(link.acrossM) >= reachM - 0.01) issues.push(`${where}.attachedTo.acrossM: must be within ${(reachM - 0.01).toFixed(2)} m of "${parent.id}"'s axis so the faces touch (got ${link.acrossM})`);
+    }
     if (onSide) {
       // A main part on a side node hangs from a radial decoupler's outer face, facing the way the decoupler does.
       if (!parentDef.radialDecoupler) {

@@ -65,8 +65,9 @@ export function columnOfPart(blueprint: Blueprint, id: string): ColumnKey {
   for (const part of blueprint.parts) {
     if (!part.attachedTo) continue;
     const parent = byId(blueprint, part.attachedTo.instanceId);
-    if (parent && (part.attachedTo.node === 'left' || part.attachedTo.node === 'right') && columnThrough(blueprint, part).some((p) => p.id === id)) {
-      return part.attachedTo.alongM !== undefined ? part.id : parent.id;
+    const offAxis = (part.attachedTo.node === 'top' || part.attachedTo.node === 'bottom') && Boolean(part.attachedTo.acrossM);
+    if (parent && (part.attachedTo.node === 'left' || part.attachedTo.node === 'right' || offAxis) && columnThrough(blueprint, part).some((p) => p.id === id)) {
+      return part.attachedTo.alongM !== undefined || offAxis ? part.id : parent.id;
     }
   }
   return null;
@@ -301,6 +302,11 @@ export function removePart(blueprint: Blueprint, catalog: Catalog, id: string): 
     const link = target.attachedTo;
     const parent = link ? byId(blueprint, link.instanceId) : undefined;
     const onSide = link?.node === 'left' || link?.node === 'right';
+    if (link && parent && (link.node === 'top' || link.node === 'bottom') && link.acrossM) {
+      // The held part of a column off the axis on a face: it and everything beyond it (the whole column).
+      for (const gone of subtree(blueprint, target.id)) removing.add(gone);
+      return;
+    }
     if (onSide && parent && catalog.parts[target.partId]?.sideMount) {
       // A side part: it and all it holds.
       for (const gone of subtree(blueprint, target.id)) removing.add(gone);

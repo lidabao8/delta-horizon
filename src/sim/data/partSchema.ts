@@ -212,4 +212,5 @@ export const isStageable = (part: PartDef): boolean =>
   Boolean(part.engine || part.decoupler || part.radialDecoupler || part.parachute);
 
 /** Main parts that offer left and right side nodes for side parts. */
-export const hasSideNodes = (part: PartDef): boolean => Boolean(part.tank || part.command);
+/** Any main part has sides that other parts can attach to (Milestone 5: parts attach to whatever they touch). Side parts (legs, RCS blocks, side ports) do not. */
+export const hasSideNodes = (part: PartDef): boolean => !part.sideMount;

@@ -6,9 +6,9 @@ import type { Catalog } from '../data/catalog';
  * that both the blueprint rules and the assembly can use it.
  */
 
-/** The part attached to `parentId` on `node`, for the top and bottom nodes (which hold one part each). */
+/** The part attached to `parentId` on `node`, for the top and bottom nodes (which hold one part each on the axis; parts off the axis start columns of their own). */
 const childOn = (blueprint: Blueprint, parentId: string, node: 'top' | 'bottom'): PartInstance | undefined =>
-  blueprint.parts.find((part) => part.attachedTo?.instanceId === parentId && part.attachedTo.node === node);
+  blueprint.parts.find((part) => part.attachedTo?.instanceId === parentId && part.attachedTo.node === node && !part.attachedTo.acrossM);
 
 /**
  * The column a part belongs to, top first: the part, everything stacked on

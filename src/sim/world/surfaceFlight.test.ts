@@ -121,3 +121,34 @@ describe('the push of a decoupler above the part that holds it (B2c)', () => {
     expect(left.alongNs).toBe(-leaving.alongNs);
   });
 });
+
+describe('engines off the axis under a wide tank (Milestone 5)', () => {
+  const wide = (engines: number[]): Blueprint => ({
+    formatVersion: 3,
+    name: 'Wide',
+    parts: [
+      { id: 'capsule', partId: 'capsule', attachedTo: null },
+      { id: 'tank', partId: 'tank', params: { diameterM: 2.5, lengthM: 3 }, attachedTo: { instanceId: 'capsule', node: 'bottom' } },
+      ...engines.map((acrossM, i) => ({ id: `e${i}`, partId: 'engine-a', ...(engines.length === 2 ? { mirror: `e${1 - i}` } : {}), attachedTo: { instanceId: 'tank', node: 'bottom' as const, acrossM } })),
+    ],
+  });
+  const burn = (design: Blueprint) => {
+    let world = spawnInFlight(emptyWorld(), design, 'cradle', orbit, 0, sim, true).world;
+    world = tickWorld(world, [{ type: 'setThrottle', value: 1 }, { type: 'stage' }], sim).world;
+    for (let i = 0; i < 120; i += 1) world = tickWorld(world, [], sim).world;
+    return activeVessel(world)!;
+  };
+
+  it('a symmetric pair draws on the tank and never turns the rocket; both burn', () => {
+    const vessel = burn(wide([0.7, -0.7]));
+    expect(Math.abs(vessel.angularRateRadS)).toBeLessThan(1e-9);
+    expect(vessel.propellant['tank']).toBeLessThan(assemble(vessel.blueprint, catalog).allParts.find((p) => p.instanceId === 'tank')!.propellantCapacityKg);
+  });
+
+  it('a lone off-center engine turns the rocket and the engineer warns of it', () => {
+    const design = wide([0.7]);
+    expect(Math.abs(burn(design).angularRateRadS)).toBeGreaterThan(1e-6);
+    const stats = vesselStats(staged(design, catalog), catalog, { gravityMS2: 9.8, control: { minRadS2: 0.1, maxRadS2: 1, warnFraction: catalog.tuning.thrustOffsetWarnFraction } });
+    expect(stats.stages.some((stage) => stage.offCentre?.warning === true)).toBe(true);
+  });
+});
