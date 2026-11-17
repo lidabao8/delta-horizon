@@ -1,5 +1,5 @@
 import type { BuilderHandle, BuilderMarkers, BuilderView } from '../render/builderView/builderView';
-import { columnTargetAt, sideTargetAt, type DropTarget, type Probe } from '../render/builderView/targets';
+import { columnTargetAt, sideTargetAt, surfaceTargetAt, type DropTarget, type Probe } from '../render/builderView/targets';
 import { drawnX } from '../render/flightView/vesselGraphic';
 import type { Blueprint } from '../sim/data/blueprintSchema';
 import type { PartDef } from '../sim/data/partSchema';
@@ -418,7 +418,10 @@ export class BuilderScene {
       const top = Math.max(...core.map((part) => part.bottomM + part.heightM)) - carry.rootCentre.y;
       const bottom = Math.min(...core.map((part) => part.bottomM)) - carry.rootCentre.y;
       const probe: Probe = { x: point.x, bottomY: point.y + bottom, topY: point.y + top };
-      target = columnTargetAt(rest, probe);
+      // Beside a tank or the capsule it hangs from the side (no decoupler); over the column it goes in a gap.
+      const halfWidth = Math.max(...carry.assembly.core.map((part) => part.diameterM)) / 2;
+      const column = columnTargetAt(rest, probe);
+      target = column?.kind === 'column' && column.face ? column : ((carry.rootDef.command ? null : surfaceTargetAt(rest, point, halfWidth, !this.altDown)) ?? column);
     }
     if (!target) return null;
     const place: Place =
@@ -481,7 +484,7 @@ export class BuilderScene {
     this.view.update({
       assembly: shown,
       selectedId: carry ? null : this.selectedId,
-      selectedIsTank: !carry && Boolean(selected?.def.tank),
+      selectedIsTank: !carry && Boolean(selected?.def.tank || selected?.def.resize),
       dropTarget: snap?.show ?? null,
       ghost:
         carry && centre && carry.moved
@@ -646,7 +649,7 @@ export class BuilderScene {
     const local = { x: point.x - offset.x, y: point.y - offset.y };
 
     const selected = assembly.allParts.find((part) => part.instanceId === this.selectedId);
-    const handle = selected?.def.tank ? this.view.handleAt(selected, local) : null;
+    const handle = selected?.def.tank || selected?.def.resize ? this.view.handleAt(selected, local) : null;
     if (selected && handle) {
       this.gesture = { kind: 'resize', handle, partId: selected.instanceId };
       this.continuousTag = null;
@@ -689,8 +692,8 @@ export class BuilderScene {
       const point = { x: raw.x - offset.x, y: raw.y - offset.y };
       const size =
         gesture.handle === 'length'
-          ? { lengthM: Math.min(snap(point.y - part.bottomM, this.snapTankSizes() ? LENGTH_SNAP_M : FREE_SIZE_STEP_M), this.rules.tankMaxLengthM) }
-          : { diameterM: Math.min(snap(2 * Math.abs(point.x - drawnX(part)), this.snapTankSizes() ? DIAMETER_SNAP_M : FREE_SIZE_STEP_M), this.rules.tankMaxDiameterM) };
+          ? { lengthM: Math.min(snap(point.y - part.bottomM, this.snapTankSizes() ? LENGTH_SNAP_M : FREE_SIZE_STEP_M), part.def.resize ? Math.max(this.rules.tankMaxLengthM, part.def.heightM) : this.rules.tankMaxLengthM) }
+          : { diameterM: Math.min(snap(2 * Math.abs(point.x - drawnX(part)), this.snapTankSizes() ? DIAMETER_SNAP_M : FREE_SIZE_STEP_M), part.def.resize ? Math.max(this.rules.tankMaxDiameterM, part.def.diameterM) : this.rules.tankMaxDiameterM) };
       this.edit(resizeTank(this.design, this.sim.catalog, gesture.partId, size), `resize-${gesture.partId}`);
     } else if (gesture.kind === 'moveRocket') {
       // The whole rocket (and the loose sections measured from it) slides on the table.
@@ -740,7 +743,7 @@ export class BuilderScene {
         thrustLimit: part.thrustLimit,
         isRadialDecoupler: Boolean(part.def.radialDecoupler),
         crossfeed: part.crossfeed,
-        isTank: Boolean(part.def.tank),
+        isTank: Boolean(part.def.tank || part.def.resize),
         stageNumber: instance?.stage !== undefined ? instance.stage + 1 : null,
         stageCount: this.stagingRows().length,
         canDelete: assembly.allParts.length > 1,

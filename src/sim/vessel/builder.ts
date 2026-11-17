@@ -35,21 +35,38 @@ const byId = (blueprint: Blueprint, id: string): PartInstance | undefined => blu
 /** The part a radial decoupler holds in its side column, if any. */
 const heldBy = (blueprint: Blueprint, decouplerId: string): PartInstance | undefined => sideChildren(blueprint, decouplerId)[0];
 
+/**
+ * Whether a column key names a column hanging from the side of a tank or
+ * capsule with no decoupler (format 3): its key is the id of the part held,
+ * where a decoupler's column is keyed by the decoupler. Needs the catalog to
+ * tell the two apart; without it every key is taken for a decoupler's.
+ */
+const isSurfaceKey = (blueprint: Blueprint, column: string, catalog?: Catalog): boolean => {
+  if (!catalog) return false;
+  const key = byId(blueprint, column);
+  return key !== undefined && !catalog.parts[key.partId]?.radialDecoupler;
+};
+
 /** The parts of a column, top first. */
-export function columnParts(blueprint: Blueprint, column: ColumnKey): PartInstance[] {
+export function columnParts(blueprint: Blueprint, column: ColumnKey, catalog?: Catalog): PartInstance[] {
   if (column === null) return coreColumn(blueprint);
+  if (isSurfaceKey(blueprint, column, catalog)) return columnThrough(blueprint, byId(blueprint, column)!);
   const held = heldBy(blueprint, column);
   return held ? columnThrough(blueprint, held) : [];
 }
 
-/** The column a main part is in. */
+/**
+ * The column a main part is in: null for the core, the id of the radial
+ * decoupler holding a side column, or the id of the held part of a column
+ * hanging from the side of a tank or capsule (those links carry a height).
+ */
 export function columnOfPart(blueprint: Blueprint, id: string): ColumnKey {
   if (coreColumn(blueprint).some((part) => part.id === id)) return null;
   for (const part of blueprint.parts) {
     if (!part.attachedTo) continue;
     const parent = byId(blueprint, part.attachedTo.instanceId);
     if (parent && (part.attachedTo.node === 'left' || part.attachedTo.node === 'right') && columnThrough(blueprint, part).some((p) => p.id === id)) {
-      return parent.id;
+      return part.attachedTo.alongM !== undefined ? part.id : parent.id;
     }
   }
   return null;
@@ -60,9 +77,18 @@ export function columnOfPart(blueprint: Blueprint, id: string): ColumnKey {
  * part is the root. In a side column the held part stays held by the
  * decoupler (or, if it has gone, the part now nearest where it was).
  */
-export function rechain(blueprint: Blueprint, column: ColumnKey, order: readonly PartInstance[], heldIndex = 0): Blueprint {
+export function rechain(blueprint: Blueprint, column: ColumnKey, order: readonly PartInstance[], heldIndex = 0, catalog?: Catalog): Blueprint {
   const links = new Map<string, PartInstance['attachedTo']>();
-  if (column === null) {
+  if (column !== null && isSurfaceKey(blueprint, column, catalog)) {
+    // Hanging from the side of a tank or capsule: whichever part is held takes the old held part's link (side and height).
+    const link = byId(blueprint, column)!.attachedTo!;
+    const held = clamp(heldIndex, 0, order.length - 1);
+    order.forEach((part, index) => {
+      if (index === held) links.set(part.id, link);
+      else if (index < held) links.set(part.id, { instanceId: order[index + 1]!.id, node: 'top' });
+      else links.set(part.id, { instanceId: order[index - 1]!.id, node: 'bottom' });
+    });
+  } else if (column === null) {
     order.forEach((part, index) => links.set(part.id, index === 0 ? null : { instanceId: order[index - 1]!.id, node: 'bottom' }));
   } else {
     const decoupler = byId(blueprint, column)!;
@@ -83,8 +109,9 @@ export function rechain(blueprint: Blueprint, column: ColumnKey, order: readonly
 }
 
 /** Index of the held part within its side column (0 for the core). */
-export const heldIndexOf = (blueprint: Blueprint, column: ColumnKey): number => {
+export const heldIndexOf = (blueprint: Blueprint, column: ColumnKey, catalog?: Catalog): number => {
   if (column === null) return 0;
+  if (isSurfaceKey(blueprint, column, catalog)) return columnParts(blueprint, column, catalog).findIndex((part) => part.id === column);
   const held = heldBy(blueprint, column);
   return held ? columnParts(blueprint, column).findIndex((part) => part.id === held.id) : 0;
 };
@@ -178,8 +205,8 @@ export function addPart(
   const id = freshId(blueprint, partId);
 
   const insert = (into: Blueprint, key: ColumnKey, newId: string, mirror?: string): Blueprint => {
-    const order = columnParts(into, key);
-    const held = heldIndexOf(into, key);
+    const order = columnParts(into, key, catalog);
+    const held = heldIndexOf(into, key, catalog);
     const at = clamp(index, 0, order.length);
     const part: PartInstance = {
       id: newId,
@@ -191,7 +218,7 @@ export function addPart(
     const withPart: Blueprint = { ...into, parts: [...into.parts, part] };
     order.splice(at, 0, part);
     // A part put above the held one shifts it down the list; the held part stays held.
-    return rechain(withPart, key, order, order.length === 1 ? 0 : at <= held ? held + 1 : held);
+    return rechain(withPart, key, order, order.length === 1 ? 0 : at <= held ? held + 1 : held, catalog);
   };
 
   const twinColumn = column !== null && symmetric ? byId(blueprint, column)?.mirror : undefined;
@@ -279,6 +306,11 @@ export function removePart(blueprint: Blueprint, catalog: Catalog, id: string): 
       for (const gone of subtree(blueprint, target.id)) removing.add(gone);
       return;
     }
+    if (onSide && parent && !catalog.parts[parent.partId]?.radialDecoupler) {
+      // The held part of a column hanging from the side of a tank or capsule: it and everything beyond it (the whole column).
+      for (const gone of subtree(blueprint, target.id)) removing.add(gone);
+      return;
+    }
     if (onSide && parent) {
       // The held part of a side column: the column goes with its decoupler.
       take(parent.id);
@@ -288,7 +320,7 @@ export function removePart(blueprint: Blueprint, catalog: Catalog, id: string): 
     const column = core.some((p) => p.id === target.id) ? null : columnOfPart(blueprint, target.id);
     removing.add(target.id);
     for (const side of sideChildren(blueprint, target.id)) for (const gone of subtree(blueprint, side.id)) removing.add(gone);
-    columnsToRechain.set(column, columnParts(blueprint, column));
+    columnsToRechain.set(column, columnParts(blueprint, column, catalog));
   };
   take(id);
   if (part.mirror) take(part.mirror);
@@ -297,13 +329,13 @@ export function removePart(blueprint: Blueprint, catalog: Catalog, id: string): 
   let next: Blueprint = { ...blueprint, parts: blueprint.parts.filter((p) => !removing.has(p.id)) };
   for (const [column, before] of columnsToRechain) {
     if (column !== null && removing.has(column)) continue;
-    const held = heldIndexOf(blueprint, column);
+    const held = heldIndexOf(blueprint, column, catalog);
     const order = before.filter((p) => !removing.has(p.id)).map((p) => byId(next, p.id)!);
     if (order.length === 0) continue;
     // The held part is gone: the part below it (or above, if none) is held instead.
     const heldId = before[held]?.id;
     const newHeld = heldId && !removing.has(heldId) ? order.findIndex((p) => p.id === heldId) : Math.min(held, order.length - 1);
-    next = rechain(next, column, order, newHeld);
+    next = rechain(next, column, order, newHeld, catalog);
   }
   next = tidyMirrors(next);
   return hasManualStaging(blueprint, catalog) ? compactStages(next) : next;
@@ -346,7 +378,7 @@ function withParams(blueprint: Blueprint, id: string, change: (params: PartParam
   return { ...blueprint, parts: blueprint.parts.map((p) => (ids.has(p.id) ? { ...p, params: change(p.params ?? {}) } : p)) };
 }
 
-/** Sets a tank's size (and its twin's), kept within the range the part allows. Other parts are left alone. */
+/** Sets a tank's or nose cone's size (and its twin's), kept within the range the part allows. Other parts are left alone. */
 export function resizeTank(
   blueprint: Blueprint,
   catalog: Catalog,
@@ -355,8 +387,9 @@ export function resizeTank(
 ): Blueprint {
   const part = byId(blueprint, id);
   const def = part ? catalog.parts[part.partId] : undefined;
-  if (!part || !def?.tank) return blueprint;
-  const tank = def.tank;
+  // A tank, or a part sized like one (the nose cone).
+  const tank = def?.tank ?? def?.resize;
+  if (!part || !def || !tank) return blueprint;
   return withParams(blueprint, id, (params) => ({
     ...params,
     diameterM: clamp(size.diameterM ?? params.diameterM ?? def.diameterM, tank.minDiameterM, tank.maxDiameterM),

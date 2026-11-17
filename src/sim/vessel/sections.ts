@@ -200,7 +200,8 @@ export function attachSection(blueprint: Blueprint, catalog: Catalog, section: S
   const pair = section.roots.length === 2;
   const isSide = Boolean(rootDef.sideMount);
   if (isSide && place.kind !== 'side') return { ok: false, reason: `The ${rootDef.name.toLowerCase()} goes on the side of a tank or the capsule.` };
-  if (!isSide && place.kind !== 'column') return { ok: false, reason: `The ${rootDef.name.toLowerCase()} goes in a column of the rocket, not on the side of a part.` };
+  // A main part may go in a column, or (format 3) hang from the side of a tank or capsule; the capsule only in a column.
+  if (!isSide && place.kind === 'side' && rootDef.command) return { ok: false, reason: 'The capsule cannot hang from the side of another part.' };
 
   // The pieces to place: the section's own, and a cloned twin if one is wanted and not there.
   const taken = new Set<string>();
@@ -250,13 +251,13 @@ export function attachSection(blueprint: Blueprint, catalog: Catalog, section: S
     const insert = (into: Blueprint, key: ColumnKey, parts: PartInstance[], rootId: string): Blueprint => {
       const merged: Blueprint = { ...into, parts: [...into.parts, ...parts] };
       const own = columnThrough(merged, byId(merged.parts, rootId)!);
-      const order = columnParts(into, key).map((part) => byId(merged.parts, part.id)!);
-      const held = heldIndexOf(into, key);
+      const order = columnParts(into, key, catalog).map((part) => byId(merged.parts, part.id)!);
+      const held = heldIndexOf(into, key, catalog);
       const at = clamp(place.index, 0, order.length);
       order.splice(at, 0, ...own);
       // An empty side column is held by the section's root; otherwise the held part stays held.
       const heldAt = order.length === own.length ? own.findIndex((part) => part.id === rootId) : at <= held ? held + own.length : held;
-      return rechain(merged, key, order, heldAt);
+      return rechain(merged, key, order, heldAt, catalog);
     };
     next = insert(blueprint, place.column, a, first.rootId);
     if (b.length > 0) next = insert(next, twinColumn!, b, pieceB!.rootId);

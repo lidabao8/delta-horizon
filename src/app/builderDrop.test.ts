@@ -40,7 +40,8 @@ describe('letting go of a carried section', () => {
 
   it('a refused place says why and changes nothing', () => {
     const l = lifted();
-    const result = decideDrop(base({ ...l, place: { kind: 'side', parentId: 'lander-tank', node: 'left', alongM: 0.5 } }));
+    const result = decideDrop(base({ ...l, place: { kind: 'side', parentId: 'lander-engine', node: 'left', alongM: 0.2 } }));
+    // (Format 3, Milestone 5b: a main part may hang from the side of a tank, but an engine has no side to hang from.)
     expect(result.kind).toBe('note');
   });
 

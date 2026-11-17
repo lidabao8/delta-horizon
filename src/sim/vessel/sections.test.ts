@@ -133,8 +133,9 @@ describe('detaching and attaching sections', () => {
     const column = attachSection(leg.rest, catalog, leg.section, { kind: 'column', column: null, index: 1 });
     expect(column).toEqual({ ok: false, reason: 'The landing leg goes on the side of a tank or the capsule.' });
     const tank = detached(starterRocket(), 'stage-2-tank');
+    // Format 3 (Milestone 5b): a main part may hang from the side of a tank, so it is placed (its engine and what hangs below fit beside the rocket).
     const side = attachSection(tank.rest, catalog, tank.section, { kind: 'side', parentId: 'lander-tank', node: 'left', alongM: 0.5 });
-    expect(side.ok).toBe(false);
+    expect(side.ok).toBe(true);
     const engine = attachSection(tank.rest, catalog, tank.section, { kind: 'side', parentId: 'lander-engine', node: 'left', alongM: 0.2 });
     expect(engine.ok).toBe(false);
   });

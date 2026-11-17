@@ -8,7 +8,7 @@ export type ColumnKey = string | null;
 /** Where a dragged part would go. */
 export type DropTarget =
   /** Into a column at a gap (0 is above its top part), shown as a bar at height `y` across the column at `x`. */
-  | { readonly kind: 'column'; readonly column: ColumnKey; readonly index: number; readonly x: number; readonly y: number; readonly halfWidth: number }
+  | { readonly kind: 'column'; readonly column: ColumnKey; readonly index: number; readonly x: number; readonly y: number; readonly halfWidth: number; /** The outer face of a free radial decoupler. */ readonly face?: true }
   /** A side part onto the side of a tank or capsule, `alongM` below its top; shown at (`x`, `y`). */
   | { readonly kind: 'side'; readonly parentId: string; readonly node: 'left' | 'right'; readonly alongM: number; readonly x: number; readonly y: number };
 
@@ -23,13 +23,19 @@ export const COLUMN_REACH_ACROSS_M = 0.8;
 /** A free radial decoupler's outer face takes a part whose centre is this close (m). */
 export const FACE_REACH_M = 1;
 
-/** The column key of each of an assembly's columns: the core, then the radial decoupler holding each side column. */
+/**
+ * The column key of each of an assembly's columns: the core, then for a column
+ * held by a radial decoupler the decoupler, and for one hanging from the side
+ * of a tank or capsule (format 3) the part held.
+ */
 export function columnKeys(assembly: Assembly): ColumnKey[] {
   const byId = new Map(assembly.allParts.map((part) => [part.instanceId, part]));
   return assembly.columns.map((column, index) => {
     if (index === 0) return null;
-    const held = column.find((part) => part.parentId !== null && byId.get(part.parentId)?.def.radialDecoupler);
-    return held?.parentId ?? null;
+    const held = column.find((part) => part.parentId !== null && byId.get(part.parentId)?.column !== index);
+    const parent = held?.parentId ? byId.get(held.parentId) : undefined;
+    if (!held) return null;
+    return parent?.def.radialDecoupler ? parent.instanceId : held.instanceId;
   });
 }
 
@@ -74,7 +80,7 @@ export function columnTargetAt(assembly: Assembly, probe: Probe): DropTarget | n
   for (const part of assembly.sideParts) {
     if (!part.def.radialDecoupler || held.has(part.instanceId)) continue;
     const outward = Math.sign(-drawnX(part)) || 1;
-    const face: DropTarget = { kind: 'column', column: part.instanceId, index: 0, x: drawnX(part) - outward * 0.8, y: part.centreM, halfWidth: 0.6 };
+    const face: DropTarget = { kind: 'column', column: part.instanceId, index: 0, x: drawnX(part) - outward * 0.8, y: part.centreM, halfWidth: 0.6, face: true };
     const distance = Math.hypot(probe.x - face.x, centreY - face.y);
     // A face wins over a gap it is close to: it is the only place there.
     if (distance <= FACE_REACH_M && distance - 0.5 < bestDistance) {
@@ -106,6 +112,33 @@ export function sideTargetAt(assembly: Assembly, point: Vec2, snap = true): Drop
     // Drawing −x is the sim's left.
     const node = fromAxis < 0 ? 'left' : 'right';
     best = { kind: 'side', parentId: part.instanceId, node, alongM, x: drawnX(part) + Math.sign(fromAxis || 1) * (part.diameterM / 2), y: top - alongM };
+  }
+  return best;
+}
+
+/**
+ * Where a main part (of half width `halfWidthM`, its centre at `point`) let go
+ * beside a tank or the capsule would hang from its side: its inner edge within
+ * reach of the surface and its centre level with the parent. The part's centre
+ * is the height held (`alongM`, in steps of `SIDE_SNAP_M` unless `snap` is
+ * false). Null when it is not beside one, or sits over the parent's own width.
+ */
+export function surfaceTargetAt(assembly: Assembly, point: Vec2, halfWidthM: number, snap = true): DropTarget | null {
+  let best: DropTarget | null = null;
+  let bestGap = Infinity;
+  for (const part of assembly.allParts) {
+    if (!(part.def.tank || part.def.command)) continue;
+    const top = part.bottomM + part.heightM;
+    if (point.y < part.bottomM || point.y > top) continue;
+    const fromAxis = point.x - drawnX(part);
+    if (Math.abs(fromAxis) <= part.diameterM / 2) continue;
+    const gap = Math.abs(fromAxis) - halfWidthM - part.diameterM / 2;
+    if (gap < -0.3 || gap > 0.6 || gap >= bestGap) continue;
+    bestGap = gap;
+    const raw = top - point.y;
+    const alongM = Math.min(part.heightM, Math.max(0, snap ? Math.round(raw / SIDE_SNAP_M) * SIDE_SNAP_M : raw));
+    const node = fromAxis < 0 ? 'left' : 'right';
+    best = { kind: 'side', parentId: part.instanceId, node, alongM, x: drawnX(part) + Math.sign(fromAxis) * (part.diameterM / 2), y: top - alongM };
   }
   return best;
 }

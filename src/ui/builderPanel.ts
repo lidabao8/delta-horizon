@@ -342,13 +342,13 @@ export class BuilderPanel {
     fact('Dry mass', formatMass(part.dryMassKg));
     if (info?.stage !== null && info?.stage !== undefined) fact('Stage', String(state.staging.findIndex((row) => row.stage === info.stage) + 1));
     if (info?.mirrored) fact('Mirrored', 'with its twin');
-    if (part.def.tank) {
-      fact('Propellant', formatMass(part.propellantCapacityKg));
+    if (part.def.tank || part.def.resize) {
+      if (part.def.tank) fact('Propellant', formatMass(part.propellantCapacityKg));
       fact('Diameter', `${part.diameterM.toFixed(2)} m`);
       fact('Length', `${part.heightM.toFixed(1)} m`);
     }
     this.selection.append(facts);
-    if (part.def.tank) this.selection.append(el('div', 'builder-hint', 'Drag the square handles on the tank to resize it.'));
+    if (part.def.tank || part.def.resize) this.selection.append(el('div', 'builder-hint', 'Drag the square handles to resize it.'));
 
     if (part.def.engine) {
       const row = el('label', 'builder-slider');
