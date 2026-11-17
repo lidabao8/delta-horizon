@@ -71,7 +71,7 @@ describe('automatic staging', () => {
   it('gives every vessel in the old save fixtures the sequence the stack rules give', () => {
     for (const version of [1, 2, 3, 4, 5]) {
       for (const vessel of fixture(`save-v${version}.json`).world.vessels) {
-        const blueprint = parseBlueprint({ ...vessel.blueprint, formatVersion: 2 }, `v${version}`);
+        const blueprint = parseBlueprint({ ...vessel.blueprint, formatVersion: 3 }, `v${version}`);
         expect(storedSequence(blueprint), `v${version} ${vessel.name}`).toEqual(stageList(assemble(blueprint, catalog)));
       }
     }
@@ -149,7 +149,7 @@ describe('design files', () => {
   it('a version 1 design file migrates to the starter rocket as it is now', () => {
     const design = deserializeDesign(fixture('design-v1.json'), catalog, 'design-v1.json');
     expect(design).toEqual(starterRocket());
-    expect(design.formatVersion).toBe(2);
+    expect(design.formatVersion).toBe(3);
   });
 
   it('a version 5 save loads with every vessel staged and its engine state kept', () => {
@@ -158,14 +158,14 @@ describe('design files', () => {
     expect(stagingIssues(vessel.blueprint, catalog)).toEqual([]);
     // The first-stage engine was lit; the next press drops the first stage.
     expect(vessel.nextStage).toBe(1);
-    expect(vessel.blueprint.formatVersion).toBe(2);
+    expect(vessel.blueprint.formatVersion).toBe(3);
   });
 });
 
 /** A core tank with side parts, for the attachment rules. */
 function sided(extra: (PartInstance & Record<string, unknown>)[]): Blueprint {
   return {
-    formatVersion: 2,
+    formatVersion: 3,
     name: 'Sided',
     parts: [
       { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -227,7 +227,7 @@ describe('side attachment rules', () => {
   });
 
   it('refuses a side part as the root, stage numbers on parts that do not stage, and heights on stacked parts', () => {
-    const rootLeg: Blueprint = { formatVersion: 2, name: 'L', parts: [{ id: 'leg', partId: 'landing-leg', attachedTo: null }] };
+    const rootLeg: Blueprint = { formatVersion: 3, name: 'L', parts: [{ id: 'leg', partId: 'landing-leg', attachedTo: null }] };
     expect(designIssues(parseBlueprint(rootLeg, 'test'), catalog).join('\n')).toMatch(/a side part cannot be the root/);
     // A dropped booster is rooted at its radial decoupler: fine as a flying piece.
     expect(issues(rootLeg)).toBe('');

@@ -70,7 +70,7 @@ Approved earlier (roadmap, 2026-11-14): **pick up and place** (click a part, it 
 
 ### Milestone 5a: the builder's interactions
 
-**Status (tick each step when done):** [x] A0  [x] A1  [x] A2  [x] A3  [x] A4  [x] A5  [ ] A6  [x] A7  [x] A8  [x] A9  |  [ ] B0  [ ] B1  [ ] B2a  [ ] B2b  [ ] B2c  [ ] B3  [ ] B4  [ ] B5  [ ] B6  |  [ ] Gimbal
+**Status (tick each step when done):** [x] A0  [x] A1  [x] A2  [x] A3  [x] A4  [x] A5  [ ] A6  [x] A7  [x] A8  [x] A9  |  [x] B0  [x] B1  [ ] B2a  [ ] B2b  [ ] B2c  [ ] B3  [ ] B4  [ ] B5  [ ] B6  |  [ ] Gimbal
 
 **A0. Look first, and records.** Read the builder code, the builder operations and the builder's view; write what each gesture does today into this file, with anything the documents contradict in `docs/handoff.md`. Records: every test design built by today's builder operations gives today's blueprint (pinned in a new record file); Milestone 7's B0 assembly records and every golden pass. **Done when:** the findings are written and the records pass. Physics core: no. Save format: no.
 
@@ -231,3 +231,7 @@ Departures from the plan above (the review wins):
 ## User changes of 2026-11-17 (built)
 
 Click to pick up and click to set down now work **in addition to** drag and drop (a click on the parts list or on a placed part or a loose piece picks it up; it follows the pointer until the next click; Esc, right click or a click on another panel puts it back; a click on the parts list deletes a lifted part; the capsule only selects). Loose and not-yet-snapped sections are drawn at 75% instead of 45%. The rocket no longer moves when parts are added or removed: the workbench's `rocket` offset is adjusted on every design change so the capsule keeps its table position (undo restores the earlier offset with the earlier design).
+
+## B0 and B1 built (2026-11-17)
+
+B0: `goldenFreePlacement.test.ts` (records in `golden/free-placement/`, helper `src/sim/testing/assemblyFigures.ts`). B1: blueprint, design and save formats. Blueprint format 3 (`upgradeBlueprint` turns a format 1 or 2 blueprint into format 3: the one place the version step lives, used by `parseBlueprint`, the design migration 2→3, the save migration 10→11 and the builder's loose pieces); design format 3; save format 11 (every vessel's and docked partner's blueprint, safe to apply twice). The new attachment rules (a main part on the side of a tank or capsule, cone sizes) come with the assembly in B2a so no blueprint can be built that assembles wrongly. New fixtures written once: `save-v10-docked.json` (with its continuation record), `design-v2.json`; `workbench-v1.json` stands. Existing tests changed because they state a version number: `format9`, `target`, `builder`, `sideParts`, `blueprintSchema` (an unknown version is now 4), `careerSave3b` (blueprint version compared as 2 as saved); `golden/builder-ops.json` re-recorded only in its `formatVersion` fields (2→3); the literals `formatVersion: 2` in test designs and `data/starter-rocket.json` became 3. No golden flight record changed.

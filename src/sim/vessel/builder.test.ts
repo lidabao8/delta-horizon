@@ -164,7 +164,7 @@ describe('the design file format', () => {
     const design = resizeTank(starterRocket(), catalog, 'lander-tank', { lengthM: 3.3 });
     const stored = JSON.parse(JSON.stringify(serializeDesign(design)));
     expect(stored.kind).toBe('delta-horizon-design');
-    expect(stored.formatVersion).toBe(2);
+    expect(stored.formatVersion).toBe(3);
     expect(deserializeDesign(stored, catalog, 'test')).toEqual(design);
   });
 

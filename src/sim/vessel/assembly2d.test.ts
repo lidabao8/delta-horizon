@@ -44,7 +44,7 @@ const booster = (side: 'left' | 'right', alongM = 2, tankLengthM = 3, mirrored =
   ];
 };
 
-const design = (parts: Instance[], name = 'Test'): Blueprint => parseBlueprint({ formatVersion: 2, name, parts }, name);
+const design = (parts: Instance[], name = 'Test'): Blueprint => parseBlueprint({ formatVersion: 3, name, parts }, name);
 const mirrored = (): Blueprint => design([...core(), ...booster('left'), ...booster('right')]);
 const part = (assembly: Assembly, id: string) => assembly.allParts.find((candidate) => candidate.instanceId === id)!;
 
@@ -212,7 +212,7 @@ describe('overlapping parts', () => {
     for (const version of [1, 2, 3, 4, 5]) {
       const file = JSON.parse(readFileSync(fileURLToPath(new URL(`../save/fixtures/save-v${version}.json`, import.meta.url)), 'utf8'));
       for (const vessel of file.world.vessels) {
-        const blueprint = parseBlueprint({ ...vessel.blueprint, formatVersion: 2 }, `v${version}`);
+        const blueprint = parseBlueprint({ ...vessel.blueprint, formatVersion: 3 }, `v${version}`);
         expect(overlapIssues(assemble(blueprint, catalog)), `v${version} ${vessel.name}`).toEqual([]);
       }
     }

@@ -19,7 +19,7 @@ export function rcsCraft({ blocks = true, tankLengthM = 2, tankDiameterM = 1.25 
     : [];
   return parseBlueprint(
     {
-      formatVersion: 2,
+      formatVersion: 3,
       name: 'RCS craft',
       parts: [
         { id: 'capsule', partId: 'capsule', attachedTo: null },

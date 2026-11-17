@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Lumen Starter",
   "parts": [
     { "id": "capsule", "partId": "capsule", "attachedTo": null },

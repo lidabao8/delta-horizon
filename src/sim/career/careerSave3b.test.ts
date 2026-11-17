@@ -47,7 +47,8 @@ describe('a career saved before Milestone 3b', () => {
     for (const field of ['career', 'timeS', 'activeVesselId', 'landedOn']) expect(again.world[field], field).toEqual(before.world[field]);
     // Save format 8 (Milestone 7) gave vessels an RCS input and a list of nodes in place of the one node, format 9
     // docked partners and a control part, format 10 switched-off engines; the rest is as saved.
-    const asSaved = (again.world.vessels as any[]).map(({ translate: _t, nodes, docked: _d, controlPartId: _c, disabledEngines: _e, ...vessel }: any) => ({ ...vessel, node: nodes[0] ?? null }));
+    // Save format 11 (Milestone 5b) made the blueprints format 3, which changes only their version number.
+    const asSaved = (again.world.vessels as any[]).map(({ translate: _t, nodes, docked: _d, controlPartId: _c, disabledEngines: _e, ...vessel }: any) => ({ ...vessel, node: nodes[0] ?? null, blueprint: { ...vessel.blueprint, formatVersion: 2 } }));
     expect(asSaved).toEqual(before.world.vessels);
     const career = loaded.world.career!;
     expect(career.researched).toEqual(['basics', 'staging', 'sas', 'tankage']);

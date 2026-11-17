@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Catalog } from '../data/catalog';
 import { DataError, parseData } from '../data/errors';
 import { MILESTONE_IDS } from '../data/careerSchema';
-import { BLUEPRINT_FORMAT_VERSION, BlueprintSchema } from '../data/blueprintSchema';
+import { BLUEPRINT_FORMAT_VERSION, BlueprintSchema, upgradeBlueprint } from '../data/blueprintSchema';
 import { stackIssues, stagingIssues } from '../vessel/blueprint';
 import { activeEngine, autoStage } from '../vessel/staging';
 import { assemble } from '../vessel/assemble';
@@ -17,7 +17,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 10;
+export const SAVE_FORMAT_VERSION = 11;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -236,7 +236,21 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
       ...world,
       vessels: Array.isArray(world['vessels']) ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo10(vessel) : vessel)) : world['vessels'],
     })),
+  // Version 11 (Milestone 5b): blueprints are format 3 (any main part may hang from the side of a tank or capsule). Nothing else changes.
+  10: (file) =>
+    eachWorld(file, (world) => ({
+      ...world,
+      vessels: Array.isArray(world['vessels']) ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo11(vessel) : vessel)) : world['vessels'],
+    })),
 };
+
+/** A vessel (or a docked partner's state) with its blueprint, and every docked partner's, in format 3. Safe to apply twice. */
+function migrateVesselTo11(vessel: Raw): Raw {
+  const docked = Array.isArray(vessel['docked'])
+    ? vessel['docked'].map((dock: unknown) => (isRecord(dock) && isRecord(dock['partner']) ? { ...dock, partner: migrateVesselTo11(dock['partner']) } : dock))
+    : vessel['docked'];
+  return { ...vessel, blueprint: upgradeBlueprint(vessel['blueprint']), docked };
+}
 
 /** A vessel (or a docked partner's state) with format 10's fields: a lead per dock, no engine switched off. */
 function migrateVesselTo10(vessel: Raw): Raw {

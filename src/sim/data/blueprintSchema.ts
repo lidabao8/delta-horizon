@@ -2,11 +2,16 @@ import { z } from 'zod';
 import { parseData } from './errors';
 
 /**
+ * Version 3 (Milestone 5b) lets any main part hang from the left or right of a
+ * tank or capsule (with an `alongM` height), not only from a radial decoupler,
+ * and lets the nose cone carry size params. A version 1 or 2 blueprint is a
+ * valid version 3 one once its version number is changed (`upgradeBlueprint`).
+ *
  * Version 2 (Milestone 3) added side nodes, mirror twins, stored stage
  * numbers and crossfeed. A version 1 blueprint is a valid version 2 one once
  * its version number is changed: saves and design files migrate that way.
  */
-export const BLUEPRINT_FORMAT_VERSION = 2;
+export const BLUEPRINT_FORMAT_VERSION = 3;
 
 /**
  * The attachment points a part offers. Main parts stack on `top` and
@@ -140,6 +145,17 @@ export type AttachLink = NonNullable<z.infer<typeof PartInstanceSchema>['attache
 export type PartInstance = z.infer<typeof PartInstanceSchema>;
 export type PartParams = z.infer<typeof PartParamsSchema>;
 
-/** Validates the structure of a blueprint, or throws a DataError naming `source`. */
+/**
+ * A blueprint of format 1 or 2 with its version changed to the current one;
+ * anything else is returned as it is. The one place the version step lives:
+ * designs, saves and the builder's loose sections all use it.
+ */
+export function upgradeBlueprint(raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
+  const version = (raw as { formatVersion?: unknown }).formatVersion;
+  return version === 1 || version === 2 ? { ...raw, formatVersion: BLUEPRINT_FORMAT_VERSION } : raw;
+}
+
+/** Validates the structure of a blueprint (upgrading an older format first), or throws a DataError naming `source`. */
 export const parseBlueprint = (raw: unknown, source: string): Blueprint =>
-  parseData(BlueprintSchema, raw, source);
+  parseData(BlueprintSchema, upgradeBlueprint(raw), source);

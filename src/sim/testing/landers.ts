@@ -22,7 +22,7 @@ export function legLander(withLegs = true): Blueprint {
     : [];
   return parseBlueprint(
     {
-      formatVersion: 2,
+      formatVersion: 3,
       name: withLegs ? 'Legged lander' : 'Lander',
       parts: [
         { id: 'capsule', partId: 'capsule', attachedTo: null },

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BLUEPRINT_FORMAT_VERSION, type Blueprint } from '../data/blueprintSchema';
+import { upgradeBlueprint, type Blueprint } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import { DataError, parseData } from '../data/errors';
 import { parseDesign } from '../vessel/blueprint';
@@ -10,7 +10,7 @@ import { parseDesign } from '../vessel/blueprint';
  * format 2 blueprint (side nodes, mirror twins, stage numbers). A later format
  * bumps the version and adds a step to `MIGRATIONS`.
  */
-export const DESIGN_FORMAT_VERSION = 2;
+export const DESIGN_FORMAT_VERSION = 3;
 const DESIGN_KIND = 'delta-horizon-design';
 
 export interface DesignFile {
@@ -34,10 +34,12 @@ const MIGRATIONS: Readonly<Record<number, (file: Record<string, unknown>) => Rec
       formatVersion: 2,
       blueprint:
         typeof blueprint === 'object' && blueprint !== null && !Array.isArray(blueprint)
-          ? { ...blueprint, formatVersion: BLUEPRINT_FORMAT_VERSION }
+          ? { ...blueprint, formatVersion: 2 }
           : blueprint,
     };
   },
+  // A format 2 blueprint is a valid format 3 one: only its version changes (Milestone 5b).
+  2: (file) => ({ ...file, formatVersion: 3, blueprint: upgradeBlueprint(file['blueprint']) }),
 };
 
 export const serializeDesign = (blueprint: Blueprint): DesignFile => ({
