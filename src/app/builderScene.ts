@@ -59,6 +59,8 @@ interface Carry {
   /** The table height the rocket's anchor had before the carry, so the rest does not drop. */
   readonly anchorY: number;
   moved: boolean;
+  /** Picked up by a click: it follows the pointer until the next click. */
+  sticky: boolean;
 }
 
 type Gesture =
@@ -136,6 +138,13 @@ export class BuilderScene {
     window.addEventListener('pointermove', (event) => this.onMove(event));
     window.addEventListener('pointerup', (event) => this.onUp(event));
     window.addEventListener('pointercancel', () => this.cancelCarry());
+    // A part picked up by a click is put back if the next click lands on any panel other than the canvas or the parts list.
+    window.addEventListener('pointerdown', (event) => {
+      if (!this.carry?.sticky) return;
+      const target = event.target as Element | null;
+      if (target === canvas || target?.closest('.builder-palette')) return;
+      this.cancelCarry();
+    });
     canvas.addEventListener(
       'wheel',
       (event) => {
@@ -269,7 +278,14 @@ export class BuilderScene {
 
   /** A palette part was pressed: it is carried from now on, and a release without moving does nothing. */
   beginPaletteDrag(partId: string, event: PointerEvent): void {
-    if (!this.active || this.carry) return;
+    if (!this.active) return;
+    if (this.carry?.sticky) {
+      // Clicking the parts list while carrying drops the carried part there (deleting it).
+      this.cursor = { x: event.clientX, y: event.clientY };
+      this.drop(event);
+      return;
+    }
+    if (this.carry) return;
     if (this.rules.parts && !this.rules.parts.has(partId)) return;
     const catalog = this.sim.catalog;
     const params = defaultParams(catalog, partId);
@@ -370,6 +386,7 @@ export class BuilderScene {
       looseIndex,
       anchorY: this.anchorOf(shown).y + this.history.present.rocket.yM,
       moved: false,
+      sticky: false,
     };
     this.gesture = { kind: 'carry' };
     this.continuousTag = null;
@@ -573,8 +590,19 @@ export class BuilderScene {
   }
 
   /** Records a new state of the workbench as one undo step. */
-  private commit(next: Workbench): void {
+  /** The same workbench with the rocket moved so that its capsule (the anchor) stays where it was on the table when the design changed. */
+  private pinned(before: Workbench, after: Workbench): Workbench {
+    if (after.design === before.design || after.rocket !== before.rocket) return after;
+    const was = this.anchorOf(this.assemblyOf(before.design));
+    const now = this.anchorOf(this.assemblyOf(after.design));
+    const dy = was.y - now.y;
+    const dx = was.x - now.x;
+    return dx === 0 && dy === 0 ? after : { ...after, rocket: { xM: after.rocket.xM + dx, yM: after.rocket.yM + dy } };
+  }
+
+  private commit(wanted: Workbench): void {
     const present = this.history.present;
+    const next = this.pinned(present, wanted);
     if (next.design === present.design && next.loose === present.loose && next.rocket === present.rocket) return;
     this.history = record(this.history, next);
     this.continuousTag = null;
@@ -584,7 +612,7 @@ export class BuilderScene {
   /** Applies a new version of the design. With a tag, repeated edits fold into one undo step. */
   private edit(next: Blueprint, tag: string | null = null): void {
     if (next === this.design) return;
-    const workbench = { ...this.history.present, design: next };
+    const workbench = this.pinned(this.history.present, { ...this.history.present, design: next });
     this.history = tag !== null && tag === this.continuousTag ? amend(this.history, workbench) : record(this.history, workbench);
     this.continuousTag = tag;
     this.onChange(workbench);
@@ -601,7 +629,15 @@ export class BuilderScene {
   }
 
   private onCanvasDown(event: PointerEvent): void {
-    if (!this.active || event.button !== 0 || this.carry) return;
+    if (!this.active || event.button !== 0) return;
+    if (this.carry?.sticky) {
+      // The second click sets the carried part down.
+      this.cursor = { x: event.clientX, y: event.clientY };
+      this.altDown = event.altKey;
+      this.drop(event);
+      return;
+    }
+    if (this.carry) return;
     this.cursor = { x: event.clientX, y: event.clientY };
     this.altDown = event.altKey;
     const assembly = this.assemblyOf(this.design);
@@ -790,7 +826,28 @@ export class BuilderScene {
     this.altDown = event.altKey;
     this.continuousTag = null;
     if (gesture.kind === 'carry' && this.carry) {
+      // A click (no movement) picks up and the part follows the pointer until the next click.
+      if (!this.carry.moved && !this.carry.sticky) {
+        this.carry.sticky = true;
+        return;
+      }
+      if (this.carry.sticky) return;
       this.drop(event);
+      return;
+    }
+    if (gesture.kind === 'pressPart') {
+      // A click on a placed part picks it up too (the capsule only selects: it is the whole rocket).
+      this.gesture = null;
+      const root = this.design.parts.find((part) => this.sim.catalog.parts[part.partId]?.command);
+      if (gesture.partId === root?.id) return;
+      this.liftPart(gesture.partId, gesture.startX, gesture.startY, gesture.copy);
+      if (this.carry) this.carry.sticky = true;
+      return;
+    }
+    if (gesture.kind === 'pressLoose') {
+      this.gesture = null;
+      this.liftLoose(gesture.index, gesture.startX, gesture.startY);
+      if (this.carry) this.carry.sticky = true;
       return;
     }
     this.gesture = null;

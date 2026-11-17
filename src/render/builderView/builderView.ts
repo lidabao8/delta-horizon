@@ -13,7 +13,7 @@ const GRID_MAJOR_COLOR = 0x2a3d5c;
 const SELECT_COLOR = 0x6fb3ff;
 const HANDLE_PX = 7;
 /** Loose and not-yet-snapped sections are drawn this faint. */
-const LOOSE_ALPHA = 0.45;
+const LOOSE_ALPHA = 0.75;
 
 export type BuilderHandle = 'length' | 'diameter';
 
