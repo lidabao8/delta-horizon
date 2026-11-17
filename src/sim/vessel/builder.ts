@@ -60,7 +60,7 @@ export function columnOfPart(blueprint: Blueprint, id: string): ColumnKey {
  * part is the root. In a side column the held part stays held by the
  * decoupler (or, if it has gone, the part now nearest where it was).
  */
-function rechain(blueprint: Blueprint, column: ColumnKey, order: readonly PartInstance[], heldIndex = 0): Blueprint {
+export function rechain(blueprint: Blueprint, column: ColumnKey, order: readonly PartInstance[], heldIndex = 0): Blueprint {
   const links = new Map<string, PartInstance['attachedTo']>();
   if (column === null) {
     order.forEach((part, index) => links.set(part.id, index === 0 ? null : { instanceId: order[index - 1]!.id, node: 'bottom' }));
@@ -83,14 +83,14 @@ function rechain(blueprint: Blueprint, column: ColumnKey, order: readonly PartIn
 }
 
 /** Index of the held part within its side column (0 for the core). */
-const heldIndexOf = (blueprint: Blueprint, column: ColumnKey): number => {
+export const heldIndexOf = (blueprint: Blueprint, column: ColumnKey): number => {
   if (column === null) return 0;
   const held = heldBy(blueprint, column);
   return held ? columnParts(blueprint, column).findIndex((part) => part.id === held.id) : 0;
 };
 
 /** An instance id not yet used in the blueprint: "tank-1", "tank-2" and so on. */
-function freshId(blueprint: Blueprint, partId: string, taken: ReadonlySet<string> = new Set()): string {
+export function freshId(blueprint: Blueprint, partId: string, taken: ReadonlySet<string> = new Set()): string {
   const used = new Set([...blueprint.parts.map((part) => part.id), ...taken]);
   for (let n = 1; ; n += 1) {
     const id = `${partId}-${n}`;
@@ -105,7 +105,7 @@ const defaultParams = (catalog: Catalog, partId: string): PartParams | undefined
 };
 
 /** Closes up gaps in the stage numbers, keeping their order. */
-function compactStages(blueprint: Blueprint): Blueprint {
+export function compactStages(blueprint: Blueprint): Blueprint {
   const used = [...new Set(blueprint.parts.flatMap((part) => (part.stage === undefined ? [] : [part.stage])))].sort((a, b) => a - b);
   const renumber = new Map(used.map((stage, index) => [stage, index]));
   return { ...blueprint, parts: blueprint.parts.map((part) => (part.stage === undefined ? part : { ...part, stage: renumber.get(part.stage)! })) };
@@ -117,7 +117,7 @@ function compactStages(blueprint: Blueprint): Blueprint {
  * after them), and closes up the numbers. A design with automatic staging is
  * left without numbers.
  */
-function restage(before: Blueprint, after: Blueprint, catalog: Catalog): Blueprint {
+export function restage(before: Blueprint, after: Blueprint, catalog: Catalog): Blueprint {
   if (!hasManualStaging(before, catalog)) return after;
   const auto = autoStage(after, catalog);
   const highest = Math.max(-1, ...after.parts.flatMap((part) => (part.stage === undefined ? [] : [part.stage])));
@@ -132,7 +132,7 @@ function restage(before: Blueprint, after: Blueprint, catalog: Catalog): Bluepri
 }
 
 /** Drops mirror links that point at parts no longer there. */
-const tidyMirrors = (blueprint: Blueprint): Blueprint => {
+export const tidyMirrors = (blueprint: Blueprint): Blueprint => {
   const ids = new Set(blueprint.parts.map((part) => part.id));
   return {
     ...blueprint,
@@ -240,7 +240,7 @@ export function addSidePart(
 }
 
 /** Every part attached beyond `id` (away from the root), and `id` itself. */
-function subtree(blueprint: Blueprint, id: string): Set<string> {
+export function subtree(blueprint: Blueprint, id: string): Set<string> {
   const ids = new Set([id]);
   for (let grew = true; grew; ) {
     grew = false;
