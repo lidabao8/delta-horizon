@@ -21,9 +21,10 @@ const WORKBENCH_KIND = 'delta-horizon-workbench';
 
 /**
  * A loose piece: a section as a blueprint of its own (one root, whose
- * attachment is null), with the place of its root part's centre relative to
- * the design's anchor (the command capsule's centre), in builder drawing
- * metres (x across as drawn, y up).
+ * attachment is null), with the table position of its root part's centre, in
+ * builder drawing metres (x across as drawn, y up from the floor). Table
+ * positions, not positions relative to the rocket: the rocket grows and
+ * slides, and a loose piece stays where it was let go.
  */
 export interface LoosePiece {
   readonly blueprint: Blueprint;
