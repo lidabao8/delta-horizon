@@ -41,6 +41,8 @@ export interface BuilderFrame {
   /** Loose sections left on the workbench, grayed out, each drawn with its drawing origin at `offset`. */
   readonly loose: readonly { readonly assembly: Assembly; readonly offset: Vec2 }[];
   readonly markers: BuilderMarkers | null;
+  /** The fuel flow of the selected engine: arrows from each tank it draws on to the engine, tier 0 first, in the rocket's drawing metres. */
+  readonly flow: readonly { readonly from: Vec2; readonly to: Vec2; readonly tier: number }[];
   /** Docking port arrows and alignment ticks, in the rocket's drawing metres. */
   readonly portMarks: readonly { readonly at: Vec2; readonly dir: Vec2; readonly kind: 'face' | 'align' }[];
   /** Where the rocket (its hull, selection and markers) is drawn, from the default place, in metres. */
@@ -173,6 +175,16 @@ export class BuilderView {
     }
 
     if (frame.markers) this.drawMarkers(g, frame.markers, px);
+    frame.flow.forEach((arrow) => {
+      const color = arrow.tier === 0 ? 0x6fb3ff : 0x9aa7bd;
+      g.moveTo(arrow.from.x, arrow.from.y).lineTo(arrow.to.x, arrow.to.y).stroke({ width: 2 * px, color, alpha: 0.9 });
+      const dx = arrow.to.x - arrow.from.x;
+      const dy = arrow.to.y - arrow.from.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const ux = dx / length;
+      const uy = dy / length;
+      g.poly([arrow.to.x, arrow.to.y, arrow.to.x - ux * 12 * px + uy * 5 * px, arrow.to.y - uy * 12 * px - ux * 5 * px, arrow.to.x - ux * 12 * px - uy * 5 * px, arrow.to.y - uy * 12 * px + ux * 5 * px]).fill(color);
+    });
     for (const mark of frame.portMarks) {
       if (mark.kind === 'align') {
         g.rect(mark.at.x - 10 * px, mark.at.y - px, 20 * px, 2 * px).fill(0x6fd38a);

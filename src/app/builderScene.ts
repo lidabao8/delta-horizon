@@ -31,6 +31,7 @@ import { builderMenuModel, type BuilderMenuAction } from '../ui/builderMenu';
 import type { Action } from './bindings';
 import { allowed, lockedIssues, type Allowed } from '../sim/career/tech';
 import { builderMarkers, portMarks } from './builderMarkers';
+import { deltaVBudget } from '../sim/vessel/budget';
 import { blockedEngineWarnings } from '../sim/vessel/builderWarnings';
 
 /** A press must move this far before it counts as a drag rather than a click. */
@@ -107,6 +108,7 @@ export class BuilderScene {
   private selectedStage: number | null = null;
   /** Career only: why the design cannot be launched beyond research (too heavy, too dear). */
   private launchIssues: readonly string[] = [];
+  private budgetLegs: ReturnType<typeof deltaVBudget> | undefined;
   private readonly assemblies = new WeakMap<Blueprint, Assembly>();
 
   constructor(
@@ -496,6 +498,7 @@ export class BuilderScene {
           : null,
       loose: loose.map((entry) => ({ assembly: entry.assembly, offset: entry.offset })),
       markers: carry ? null : this.markers(stats),
+      flow: carry ? [] : this.flowArrows(shown, selected?.instanceId ?? null),
       portMarks: [
         ...portMarks(shown),
         ...(carry && centre && carry.moved
@@ -510,6 +513,7 @@ export class BuilderScene {
     if (this.notice && this.notice.untilMs < performance.now()) this.notice = null;
     this.offCentre = stats.stages.some((stage) => stage.offCentre?.warning === true);
     this.panel.update({
+      budget: { legs: this.budgetLegs ??= deltaVBudget(this.sim.bodies), haveMS: stats.totalVacuumDeltaVMS },
       name: this.design.name,
       selected,
       selectedInfo: selected ? this.selectionInfo(selected.instanceId) : null,
@@ -695,6 +699,19 @@ export class BuilderScene {
       if (gesture.kind === 'pressPart') this.liftPart(gesture.partId, gesture.startX, gesture.startY, gesture.copy);
       else this.liftLoose(gesture.index, gesture.startX, gesture.startY);
     }
+  }
+
+  /** Arrows for the selected engine's fuel flow: each tank it draws on to the top of the engine. */
+  private flowArrows(assembly: Assembly, selectedId: string | null): { from: Vec2; to: Vec2; tier: number }[] {
+    const engine = assembly.allParts.find((part) => part.instanceId === selectedId && part.def.engine);
+    if (!engine) return [];
+    const to = { x: drawnX(engine), y: engine.bottomM + engine.heightM };
+    return drainOrder(assembly, engine.instanceId).flatMap((tier, index) =>
+      tier.flatMap((tankId) => {
+        const tank = assembly.allParts.find((part) => part.instanceId === tankId);
+        return tank ? [{ from: { x: drawnX(tank), y: tank.centreM }, to, tier: index }] : [];
+      }),
+    );
   }
 
   /** Right click on a placed part: select it and show its menu. */

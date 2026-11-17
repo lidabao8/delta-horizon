@@ -353,3 +353,16 @@
 .builder-panel > * {
   flex-shrink: 0;
 }
+
+.builder-budget-select {
+  width: 100%;
+  margin-bottom: 0.3rem;
+}
+
+.budget-ok {
+  color: #6fd38a;
+}
+
+.budget-short {
+  color: #e2584d;
+}

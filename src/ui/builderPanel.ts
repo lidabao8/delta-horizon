@@ -5,6 +5,7 @@ import { el } from './dom';
 import { EngineerPanel } from './engineerPanel';
 import { guideTarget } from './guide';
 import { formatMass } from './format';
+import type { BudgetLeg } from '../sim/vessel/budget';
 import { paletteModel } from './paletteGroups';
 import { BuilderMenu, type BuilderMenuAction, type BuilderMenuModel } from './builderMenu';
 
@@ -51,6 +52,8 @@ export interface BuilderSelectionInfo {
 }
 
 export interface BuilderPanelState {
+  /** The Δv budget's legs, and the Δv the rocket has in vacuum. */
+  readonly budget: { readonly legs: readonly BudgetLeg[]; readonly haveMS: number };
   readonly name: string;
   readonly selected: StackPart | null;
   readonly selectedInfo: BuilderSelectionInfo | null;
@@ -96,6 +99,10 @@ export class BuilderPanel {
   private readonly menu: BuilderMenu;
   private readonly name = el('input', 'builder-name');
   private readonly selection = el('div', 'builder-selection');
+  private readonly budgetSelect = el('select', 'builder-budget-select');
+  private readonly budgetText = el('div', 'builder-budget');
+  private budgetLegs: readonly BudgetLeg[] = [];
+  private budgetKey = '';
   private readonly issues = el('ul', 'builder-issues');
   private readonly warnings = el('ul', 'builder-warnings');
   private readonly notice = el('div', 'builder-notice');
@@ -124,6 +131,7 @@ export class BuilderPanel {
       if (event.key === 'Enter') this.name.blur();
     });
 
+    this.budgetSelect.addEventListener('change', () => this.budgetKey = '');
     this.symmetry = button('Mirror: on (R)', actions.toggleSymmetry);
     this.symmetry.title = 'Side parts and booster parts go on in mirrored pairs';
     this.resetStaging = button('Automatic', actions.resetStaging);
@@ -171,6 +179,9 @@ export class BuilderPanel {
       this.notice,
       el('div', 'panel-title', 'Selected part'),
       this.selection,
+      el('div', 'panel-title', 'Δv budget'),
+      this.budgetSelect,
+      this.budgetText,
       el('div', 'panel-title', 'Staging'),
       this.staging,
       this.resetStaging,
@@ -213,6 +224,7 @@ export class BuilderPanel {
     if (state.notice !== null && this.notice.textContent !== state.notice) this.notice.textContent = state.notice;
     this.resetStaging.hidden = !state.manualStaging;
     this.updateStaging(state.staging, state.selectedStage);
+    this.updateBudget(state.budget);
     const warningsKey = state.warnings.join('\n');
     if (warningsKey !== this.warningsKey) {
       this.warningsKey = warningsKey;
@@ -235,6 +247,31 @@ export class BuilderPanel {
       this.issues.replaceChildren(...state.issues.map((issue) => el('li', undefined, issue)));
     }
     this.updateSelection(state);
+  }
+
+  /** The Δv budget: a destination picker, what it needs and what the rocket has. */
+  private updateBudget(budget: BuilderPanelState['budget']): void {
+    if (this.budgetLegs.length !== budget.legs.length) {
+      this.budgetLegs = budget.legs;
+      this.budgetSelect.replaceChildren(...budget.legs.map((leg) => {
+        const option = el('option', undefined, leg.name);
+        option.value = leg.id;
+        return option;
+      }));
+      this.budgetSelect.value = 'lumenLanding';
+    }
+    const leg = budget.legs.find((candidate) => candidate.id === this.budgetSelect.value) ?? budget.legs[0];
+    if (!leg) return;
+    const key = `${leg.id}/${Math.round(budget.haveMS)}`;
+    if (key === this.budgetKey) return;
+    this.budgetKey = key;
+    const margin = budget.haveMS - leg.cumulativeMS;
+    const rows = budget.legs.filter((candidate) => candidate.id !== 'return' && budget.legs.indexOf(candidate) <= budget.legs.indexOf(leg)).map((candidate) => `${candidate.name} ${Math.round(candidate.legMS).toLocaleString('en-US')}`);
+    this.budgetText.replaceChildren(
+      el('div', margin >= 0 ? 'budget-ok' : 'budget-short', `Needs ${Math.round(leg.cumulativeMS).toLocaleString('en-US')} m/s · you have ${Math.round(budget.haveMS).toLocaleString('en-US')} m/s · margin ${margin >= 0 ? '+' : '−'}${Math.abs(Math.round(margin)).toLocaleString('en-US')} m/s`),
+      ...(leg.id === 'return' ? [] : [el('div', 'builder-hint', `${rows.join(' + ')} (m/s)`)]),
+      el('div', 'builder-hint', `Assumes ${leg.assumes}. Ascent uses vacuum Δv; allow extra for steering.`),
+    );
   }
 
   /** The staging list: one row per stage; drag a part onto another row (or onto "New stage") to move it there. */

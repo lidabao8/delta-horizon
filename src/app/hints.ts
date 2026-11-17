@@ -8,7 +8,7 @@ import type { Action } from './bindings';
  * without a browser. The player's settings remember which have been shown.
  */
 
-export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust', 'target', 'rcs', 'pump', 'docked'] as const;
+export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust', 'target', 'rcs', 'pump', 'docked', 'looseParts'] as const;
 export type HintId = (typeof HINT_IDS)[number];
 
 /** Below this height over another body's surface, the landing hint is due. */
@@ -34,6 +34,8 @@ export interface HintContext {
   readonly sasFollowsVelocity?: boolean;
   /** In the builder: the design has a stage whose thrust misses the centre of mass (the engineer's panel warns of it). */
   readonly offCentreThrust?: boolean;
+  /** In the builder: sections are loose on the table (Milestone 5). */
+  readonly looseParts?: boolean;
   /** The flown vessel has a target (Milestone 7). */
   readonly hasTarget?: boolean;
   /** The flown vessel has RCS blocks (Milestone 7). */
@@ -47,6 +49,7 @@ export interface HintContext {
 function isDue(id: HintId, context: HintContext): boolean {
   // The one builder hint: it needs no flight.
   if (id === 'offCentreThrust') return context.offCentreThrust === true;
+  if (id === 'looseParts') return context.looseParts === true;
   const flight = context.readouts;
   if (!flight) return false;
   const flying = !flight.landed;
@@ -191,6 +194,13 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
           'The two vessels are now one: every engine, RCS block and parachute of both works, and Space fires your own stages first, then the other\'s. ' +
           'Right click a part for what it is doing: a tank\'s propellant and the pump (propellant crosses the dock only by pumping), an engine\'s thrust limit and a switch to turn it off ' +
           '(an engine docked nose to nose pushes the other way), a capsule\'s "Control from here", and a docking port\'s Undock.',
+      };
+    case 'looseParts':
+      return {
+        title: 'A loose section',
+        body:
+          'A part let go away from the rocket stays where it is, grayed out. It is not part of the rocket: it is not saved with the design and it does not launch. ' +
+          'Drag it back onto the rocket to join it, drop it on the parts list to delete it, or hold Alt while dragging a part of the rocket to carry a copy.',
       };
     case 'offCentreThrust':
       return {

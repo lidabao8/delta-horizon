@@ -907,6 +907,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       maneuverNodes: allowed(scene.state.career, sim.catalog).maneuverNodes,
       sasFollowsVelocity: allowed(scene.state.career, sim.catalog).sasModes.includes('prograde'),
       offCentreThrust: mode === 'builder' && builder.offCentreWarning,
+      looseParts: mode === 'builder' && builder.looseCount > 0,
       ...flownForHints(inFlight),
     };
     const next = dueHints(context, settings.hintsSeen, settings.hints)[0];
