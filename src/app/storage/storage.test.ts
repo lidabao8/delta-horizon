@@ -149,8 +149,8 @@ describe('DesignLibrary', () => {
 
   it('remembers the design open in the builder, apart from the named designs', async () => {
     expect(await library.loadWorkbench()).toBeNull();
-    await library.saveWorkbench(tall);
-    expect(await library.loadWorkbench()).toEqual(tall);
+    await library.saveWorkbench({ design: tall, loose: [], rocket: { xM: 0, yM: 0 } });
+    expect(await library.loadWorkbench()).toEqual({ design: tall, loose: [], rocket: { xM: 0, yM: 0 } });
     expect((await library.list()).some((entry) => entry.id.startsWith('@work'))).toBe(false);
   });
 

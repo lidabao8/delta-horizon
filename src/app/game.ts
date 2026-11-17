@@ -70,6 +70,7 @@ import { effectiveUiScale } from './settings';
 import { dueHints, hintText, type HintContext } from './hints';
 import { TUTORIAL_START, TUTORIAL_STEPS, advanceTutorial, currentStep, nextStep, type TutorialState } from './tutorial';
 import { BuilderScene } from './builderScene';
+import type { Workbench } from '../sim/save/workbench';
 import { onBooster } from '../sim/vessel/tree';
 import { FlightScene, type EventListener } from './flightScene';
 import { KeyboardInput } from './input';
@@ -567,10 +568,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   // Every change to the design is saved, so it survives a reload.
   let saveTimer = 0;
-  const saveWorkbenchSoon = (design: Blueprint): void => {
+  const saveWorkbenchSoon = (workbench: Workbench): void => {
     window.clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
-      library.saveWorkbench(design).catch((error: unknown) => console.error(error));
+      library.saveWorkbench(workbench).catch((error: unknown) => console.error(error));
     }, 400);
   };
   /** The design library: `onLoad` says what loading a design does (open it in the builder, or launch it). */
@@ -597,14 +598,24 @@ export async function startGame(root: HTMLElement): Promise<void> {
     setThrustLimit: (fraction, done) => builder.setThrustLimit(fraction, done),
     undo: () => builder.undo(),
     redo: () => builder.redo(),
-    newDesign: () => builder.startNew(),
+    newDesign: () => {
+      if (builder.looseCount === 0 || window.confirm('Discard the loose sections on the table?')) builder.startNew();
+    },
     saveDesign: () => {
       library
         .save(builder.design)
-        .then(() => messages.show(`Saved "${builder.design.name}" to your designs`, 'good'))
+        .then(() =>
+          messages.show(
+            `Saved "${builder.design.name}" to your designs${builder.looseCount > 0 ? ' (the loose sections stay on the table and are not saved)' : ''}`,
+            'good',
+          ),
+        )
         .catch((error: unknown) => messages.show(`Could not save: ${error instanceof Error ? error.message : String(error)}`, 'bad'));
     },
-    openLibrary: () => openLibrary((design) => builder.open(design)),
+    openLibrary: () =>
+      openLibrary((design) => {
+        if (builder.looseCount === 0 || window.confirm('Discard the loose sections on the table?')) builder.open(design);
+      }),
     deleteSelected: () => builder.deleteSelected(),
     toggleSymmetry: () => builder.toggleSymmetry(),
     setCrossfeed: (on) => builder.setCrossfeed(on),

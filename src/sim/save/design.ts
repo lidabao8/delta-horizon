@@ -52,6 +52,11 @@ export const serializeDesign = (blueprint: Blueprint): DesignFile => ({
  * DataError naming `source` if anything is wrong.
  */
 export function deserializeDesign(raw: unknown, catalog: Catalog, source: string): Blueprint {
+  return parseDesign(migratedBlueprint(raw, source), catalog, source);
+}
+
+/** The envelope checked and the file upgraded to the current version; the blueprint inside is returned unvalidated. */
+export function migratedBlueprint(raw: unknown, source: string): unknown {
   const envelope = parseData(EnvelopeSchema, raw, source);
   if (envelope.formatVersion > DESIGN_FORMAT_VERSION) {
     throw new DataError(source, [
@@ -64,5 +69,5 @@ export function deserializeDesign(raw: unknown, catalog: Catalog, source: string
     if (!migrate) throw new DataError(source, [`design format ${version} can no longer be read`]);
     file = migrate(file);
   }
-  return parseDesign(file['blueprint'], catalog, source);
+  return file['blueprint'];
 }

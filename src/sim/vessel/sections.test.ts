@@ -4,7 +4,7 @@ import { starterRocket, testCatalog } from '../testing/catalog';
 import { boosterRocket } from '../testing/designs';
 import { assemble } from './assemble';
 import { designIssues } from './blueprint';
-import { addSidePart, columnParts, setStage } from './builder';
+import { addPart, addSidePart, columnParts, setStage } from './builder';
 import { attachSection, detachSection } from './sections';
 
 const catalog = testCatalog();
@@ -63,6 +63,21 @@ describe('detaching and attaching sections', () => {
     const result = detachSection(starterRocket(), catalog, 'capsule');
     expect(result.ok && result.rest).toBeNull();
     expect(result.ok && result.section.parts).toHaveLength(starterRocket().parts.length);
+  });
+
+  it('"beyond" is away from the capsule: a parachute is a section of its own even when it is the top of the column', () => {
+    const edited = addPart(starterRocket(), catalog, 'tank', 9).blueprint;
+    expect(edited.parts.find((part) => part.attachedTo === null)!.id).toBe('parachute');
+    const { rest, section } = detached(edited, 'parachute');
+    expect(section.parts.map((part) => part.id)).toEqual(['parachute']);
+    expect(rest.parts.find((part) => part.attachedTo === null)!.id).toBe('capsule');
+    expect(designIssues(rest, catalog)).toEqual([]);
+    const back = attachSection(rest, catalog, section, { kind: 'column', column: null, index: 0 });
+    expect(back.ok && canon(back.blueprint)).toEqual(canon(edited));
+    // Picking up the capsule takes the whole rocket, wherever the root is stored.
+    const whole = detachSection(edited, catalog, 'capsule');
+    expect(whole.ok && whole.rest).toBeNull();
+    expect(whole.ok && whole.section.parts).toHaveLength(edited.parts.length);
   });
 
   it('a booster with its decoupler leaves with its twin and goes back on the same two places', () => {

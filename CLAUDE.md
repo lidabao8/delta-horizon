@@ -306,6 +306,8 @@ One line per decision, newest at the bottom. Where a later decision replaced an 
 - 2026-11-15 (7b, B1–B4): Save format 10 (format 9: `docked` partners and `controlPartId`; format 10: each dock's `lead` and `disabledEngines`). Every part of a vessel is a box for collisions; only approaching parts respond, inelastically, with momentum kept. Capture: faces within 0.4 m, within 10°, relative speed at most 0.5 m/s and closing at least 0.001 m/s; only the flown vessel docks, never debris; the merged vessel keeps the flown vessel's id and attitude.
 - 2026-11-16 (7b, B5–B8): Undocking pushes the faces apart at 0.4 m/s; the player stays with the capsule they control from; a partner's nodes are dropped at capture. The right-click part menu and `disabledEngines` (B6b). Pumping crosses a dock; engines never do. Docking node (60 science, after Orbital navigation and a first orbit; ports, RCS, target modes) and First docking (₣20,000, 15 science). Docking's values are starting values, untested by hand. Milestone 7 is built.
 
+- 2026-11-16 (Milestone 5, user): approved with answers: drag and drop only (no click to pick up or set down), a part let go away from the rocket stays loose and grayed out; tank size snapping on by default; 5a then 5b; free placement from the start; gimbal after Milestone 5 and before the handoff; docked storage and Milestone 7 stay. A2 built: the workbench (rocket plus loose sections) with its own record version 2, section operations (`sections.ts`), picking up is relative to the capsule.
+
 ## Proposed, not decided
 
 Nothing in this section is a decision. Each line waits for the user; the reasons are in `docs/roadmap.md` part 9. When the user decides one, move it to the decisions log above as a dated line and delete it here.

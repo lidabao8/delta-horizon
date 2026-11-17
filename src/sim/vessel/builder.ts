@@ -99,7 +99,7 @@ export function freshId(blueprint: Blueprint, partId: string, taken: ReadonlySet
 }
 
 /** A tank starts at its default size, an engine at full thrust. */
-const defaultParams = (catalog: Catalog, partId: string): PartParams | undefined => {
+export const defaultParams = (catalog: Catalog, partId: string): PartParams | undefined => {
   const def = catalog.parts[partId]!;
   return def.tank ? { diameterM: def.diameterM, lengthM: def.heightM } : def.engine ? { thrustLimit: 1 } : undefined;
 };

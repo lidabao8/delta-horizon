@@ -2,6 +2,7 @@ import type { Blueprint } from '../../sim/data/blueprintSchema';
 import type { Catalog } from '../../sim/data/catalog';
 import { DataError } from '../../sim/data/errors';
 import { deserializeDesign, serializeDesign, type DesignFile } from '../../sim/save/design';
+import { deserializeWorkbench, serializeWorkbench, type Workbench, type WorkbenchFile } from '../../sim/save/workbench';
 import { DESIGN_STORE, deleteRecord, getAllRecords, getRecord, putRecord } from './db';
 
 /** A stored design as the library lists it. */
@@ -18,7 +19,8 @@ interface DesignRecord {
   readonly id: string;
   readonly name: string;
   readonly updatedAt: number;
-  readonly file: DesignFile;
+  /** A design file; the workbench record (version 2) holds a workbench file instead. */
+  readonly file: DesignFile | WorkbenchFile;
 }
 
 /** The design open in the builder is kept under this id, apart from the named designs. */
@@ -72,16 +74,17 @@ export class DesignLibrary {
     if (id !== STARTER_ID) await deleteRecord(DESIGN_STORE, id);
   }
 
-  /** Remembers the design open in the builder, so it is still there after a reload. */
-  saveWorkbench(blueprint: Blueprint): Promise<void> {
-    return this.put(WORKBENCH_ID, blueprint);
+  /** Remembers what is on the builder's table (the design and any loose sections), so it is still there after a reload. */
+  async saveWorkbench(workbench: Workbench): Promise<void> {
+    const record: DesignRecord = { id: WORKBENCH_ID, name: workbench.design.name, updatedAt: Date.now(), file: serializeWorkbench(workbench) };
+    await putRecord(DESIGN_STORE, record);
   }
 
-  /** The design that was open in the builder last time, or null if there is none or it can no longer be read. */
-  async loadWorkbench(): Promise<Blueprint | null> {
+  /** What was on the builder's table last time, or null if there is nothing or it can no longer be read. A record from before loose sections is a design alone. */
+  async loadWorkbench(): Promise<Workbench | null> {
     try {
       const record = await getRecord<DesignRecord>(DESIGN_STORE, WORKBENCH_ID);
-      return record ? deserializeDesign(record.file, this.catalog, 'the design in the builder') : null;
+      return record ? deserializeWorkbench(record.file, this.catalog, 'the design in the builder') : null;
     } catch {
       return null;
     }

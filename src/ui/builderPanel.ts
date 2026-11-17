@@ -126,7 +126,7 @@ export class BuilderPanel {
     for (const part of parts) {
       const item = el('button', 'button palette-part', part.name);
       item.type = 'button';
-      item.title = 'Drag onto the rocket, or click to add at the bottom';
+      item.title = 'Drag onto the rocket; let go elsewhere to leave it loose';
       item.addEventListener('pointerdown', (event) => {
         event.preventDefault();
         if (item.classList.contains('palette-locked')) return;
@@ -161,7 +161,7 @@ export class BuilderPanel {
       this.careerLine,
       this.launch,
       button('Back to space center', actions.back, 'button builder-back'),
-      el('div', 'builder-hint', 'Tab shows the engineer’s panel. Drag parts to reorder; Delete removes the selected part.'),
+      el('div', 'builder-hint', 'Tab shows the engineer’s panel. Drag parts to move them, or off the rocket to leave them loose; drop one on the part list to delete it. Delete removes the selected part.'),
     );
   }
 
@@ -191,7 +191,7 @@ export class BuilderPanel {
       for (const [id, item] of this.paletteItems) {
         const locked = state.lockedParts.includes(id);
         item.classList.toggle('palette-locked', locked);
-        item.title = locked ? 'Not researched yet: see Research at the space center' : 'Drag onto the rocket, or click to add at the bottom';
+        item.title = locked ? 'Not researched yet: see Research at the space center' : 'Drag onto the rocket; let go elsewhere to leave it loose';
       }
     }
 

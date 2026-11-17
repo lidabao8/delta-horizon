@@ -2,6 +2,9 @@ import { Container, Graphics } from 'pixi.js';
 import type { Vec2 } from '../../sim/math/vec2';
 import type { Assembly, StackPart } from '../../sim/vessel/assemble';
 import { drawVessel, drawnX } from '../flightView/vesselGraphic';
+import type { DropTarget } from './targets';
+
+export type { ColumnKey, DropTarget } from './targets';
 
 const MIN_ZOOM = 8;
 const MAX_ZOOM = 160;
@@ -9,18 +12,10 @@ const GRID_COLOR = 0x1c2a3f;
 const GRID_MAJOR_COLOR = 0x2a3d5c;
 const SELECT_COLOR = 0x6fb3ff;
 const HANDLE_PX = 7;
+/** Loose and not-yet-snapped sections are drawn this faint. */
+const LOOSE_ALPHA = 0.45;
 
 export type BuilderHandle = 'length' | 'diameter';
-
-/** Which column: the core (null), or the side column held by this radial decoupler. */
-export type ColumnKey = string | null;
-
-/** Where a dragged part would go. */
-export type DropTarget =
-  /** Into a column at a gap (0 is above its top part), shown as a bar at height `y` across the column at `x`. */
-  | { readonly kind: 'column'; readonly column: ColumnKey; readonly index: number; readonly x: number; readonly y: number; readonly halfWidth: number }
-  /** A side part onto the side of a tank or capsule, `alongM` below its top; shown at (`x`, `y`). */
-  | { readonly kind: 'side'; readonly parentId: string; readonly node: 'left' | 'right'; readonly alongM: number; readonly x: number; readonly y: number };
 
 /** Centre of mass full and empty, and the first stage's centre of thrust, in drawing metres. */
 export interface BuilderMarkers {
@@ -37,29 +32,23 @@ export interface BuilderFrame {
   readonly selectedIsTank: boolean;
   /** Where a dragged part would drop, or null. */
   readonly dropTarget: DropTarget | null;
-  /** A part being dragged, drawn at the cursor, with the position of its centre in metres. */
-  readonly ghost: { readonly assembly: Assembly; readonly at: Vec2 } | null;
+  /**
+   * A part or section being carried, drawn with its drawing origin at `offset`
+   * (metres); `snapped` when letting go now would join it to the rocket (drawn
+   * in full), otherwise it would stay loose (drawn grayed out).
+   */
+  readonly ghost: { readonly assembly: Assembly; readonly offset: Vec2; readonly snapped: boolean } | null;
+  /** Loose sections left on the workbench, grayed out, each drawn with its drawing origin at `offset`. */
+  readonly loose: readonly { readonly assembly: Assembly; readonly offset: Vec2 }[];
   readonly markers: BuilderMarkers | null;
+  /** Where the rocket (its hull, selection and markers) is drawn, from the default place, in metres. */
+  readonly rocketOffset: Vec2;
   readonly screenWidth: number;
   readonly screenHeight: number;
 }
 
-/** How far beyond a part's side a side part can be dropped onto it (m). */
-const SIDE_REACH_M = 1.2;
-/** Side parts snap to this along their parent (m). */
-export const SIDE_SNAP_M = 0.1;
 const MARKER_COLOR = 0xf2c14e;
 const WARNING_COLOR = 0xe2584d;
-
-/** The column key of each of an assembly's columns: the core, then the radial decoupler holding each side column. */
-export function columnKeys(assembly: Assembly): ColumnKey[] {
-  const byId = new Map(assembly.allParts.map((part) => [part.instanceId, part]));
-  return assembly.columns.map((column, index) => {
-    if (index === 0) return null;
-    const held = column.find((part) => part.parentId !== null && byId.get(part.parentId)?.def.radialDecoupler);
-    return held?.parentId ?? null;
-  });
-}
 
 /**
  * The builder view: a metre grid with the rocket standing on it, base at the
@@ -74,6 +63,8 @@ export class BuilderView {
   private readonly hull = new Graphics();
   private readonly overlay = new Graphics();
   private readonly ghost = new Graphics();
+  private readonly looseLayer = new Container();
+  private looseDrawn: readonly Assembly[] = [];
   private drawn: Assembly | null = null;
   private ghostDrawn: Assembly | null = null;
   private zoom = 40;
@@ -81,7 +72,7 @@ export class BuilderView {
   private origin: Vec2 = { x: 0, y: 0 };
 
   constructor() {
-    this.world.addChild(this.hull, this.ghost, this.overlay);
+    this.world.addChild(this.looseLayer, this.hull, this.ghost, this.overlay);
     this.container.addChild(this.grid, this.world);
   }
 
@@ -128,57 +119,6 @@ export class BuilderView {
     return null;
   }
 
-  /**
-   * Where a main part dropped at `point` would go: the gap nearest the cursor
-   * in the column nearest it across, or the outer face of a radial decoupler
-   * whose side column is still empty.
-   */
-  columnTargetAt(assembly: Assembly, point: Vec2): DropTarget {
-    const keys = columnKeys(assembly);
-    let best: DropTarget | null = null;
-    let bestDistance = Infinity;
-    const consider = (target: DropTarget) => {
-      const distance = Math.hypot((point.x - target.x) * 1.5, point.y - target.y);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        best = target;
-      }
-    };
-    assembly.columns.forEach((column, columnIndex) => {
-      const x = drawnX(column[0]!);
-      const halfWidth = Math.max(...column.map((part) => part.diameterM)) / 2 + 0.4;
-      column.forEach((part, index) => consider({ kind: 'column', column: keys[columnIndex]!, index, x, y: part.bottomM + part.heightM, halfWidth }));
-      consider({ kind: 'column', column: keys[columnIndex]!, index: column.length, x, y: column.at(-1)!.bottomM, halfWidth });
-    });
-    const held = new Set(keys);
-    for (const part of assembly.sideParts) {
-      if (!part.def.radialDecoupler || held.has(part.instanceId)) continue;
-      const outward = Math.sign(-drawnX(part)) || 1;
-      consider({ kind: 'column', column: part.instanceId, index: 0, x: drawnX(part) - outward * 0.8, y: part.centreM, halfWidth: 0.6 });
-    }
-    return best!;
-  }
-
-  /** Where a side part dropped at `point` would go: beside a tank or the capsule, at the cursor's height. */
-  sideTargetAt(assembly: Assembly, point: Vec2): DropTarget | null {
-    let best: DropTarget | null = null;
-    let bestDistance = Infinity;
-    for (const part of assembly.allParts) {
-      if (!(part.def.tank || part.def.command)) continue;
-      const top = part.bottomM + part.heightM;
-      if (point.y < part.bottomM || point.y > top) continue;
-      const fromAxis = point.x - drawnX(part);
-      const beyond = Math.abs(fromAxis) - part.diameterM / 2;
-      if (beyond < -part.diameterM / 4 || beyond > SIDE_REACH_M || beyond >= bestDistance) continue;
-      bestDistance = beyond;
-      const alongM = Math.min(part.heightM, Math.max(0, Math.round((top - point.y) / SIDE_SNAP_M) * SIDE_SNAP_M));
-      // Drawing −x is the sim's left.
-      const node = fromAxis < 0 ? 'left' : 'right';
-      best = { kind: 'side', parentId: part.instanceId, node, alongM, x: drawnX(part) + Math.sign(fromAxis || 1) * (part.diameterM / 2), y: top - alongM };
-    }
-    return best;
-  }
-
   update(frame: BuilderFrame): void {
     // The rocket stands left of centre, leaving room for the side panel.
     this.origin = {
@@ -188,6 +128,8 @@ export class BuilderView {
     this.world.position.set(this.origin.x, this.origin.y);
     this.world.scale.set(this.zoom, -this.zoom);
 
+    this.hull.position.set(frame.rocketOffset.x, frame.rocketOffset.y);
+    this.overlay.position.set(frame.rocketOffset.x, frame.rocketOffset.y);
     this.drawGrid(frame.screenWidth, frame.screenHeight);
     if (this.drawn !== frame.assembly) {
       drawVessel(this.hull, frame.assembly);
@@ -229,6 +171,7 @@ export class BuilderView {
     }
 
     if (frame.markers) this.drawMarkers(g, frame.markers, px);
+    this.updateLoose(frame.loose);
 
     if (frame.ghost) {
       if (this.ghostDrawn !== frame.ghost.assembly) {
@@ -236,11 +179,27 @@ export class BuilderView {
         this.ghostDrawn = frame.ghost.assembly;
       }
       this.ghost.visible = true;
-      this.ghost.alpha = 0.7;
-      this.ghost.position.set(frame.ghost.at.x, frame.ghost.at.y - frame.ghost.assembly.heightM / 2);
+      this.ghost.alpha = frame.ghost.snapped ? 0.8 : LOOSE_ALPHA;
+      this.ghost.position.set(frame.ghost.offset.x, frame.ghost.offset.y);
     } else {
       this.ghost.visible = false;
     }
+  }
+
+  /** Loose sections: drawn like the rocket, grayed out. */
+  private updateLoose(loose: BuilderFrame['loose']): void {
+    const same = loose.length === this.looseDrawn.length && loose.every((piece, index) => piece.assembly === this.looseDrawn[index]);
+    if (!same) {
+      for (const child of this.looseLayer.removeChildren()) child.destroy();
+      for (const piece of loose) {
+        const graphic = new Graphics();
+        drawVessel(graphic, piece.assembly);
+        graphic.alpha = LOOSE_ALPHA;
+        this.looseLayer.addChild(graphic);
+      }
+      this.looseDrawn = loose.map((piece) => piece.assembly);
+    }
+    loose.forEach((piece, index) => this.looseLayer.children[index]!.position.set(piece.offset.x, piece.offset.y));
   }
 
   /** Centre of mass full (filled) and empty (hollow), and the centre of thrust (a downward triangle). */

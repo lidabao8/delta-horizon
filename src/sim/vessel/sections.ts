@@ -74,12 +74,40 @@ function tidyWithin(parts: readonly PartInstance[]): PartInstance[] {
   });
 }
 
+const flipEnd = (node: PartInstance['attachedTo'] extends infer L ? (L extends { node: infer N } ? N : never) : never) =>
+  node === 'top' ? 'bottom' : node === 'bottom' ? 'top' : node;
+
+/**
+ * The same rocket with the command capsule as its root (the rest of the code
+ * roots the core column at its top part, so a parachute can sit above the
+ * capsule). "Beyond" a part means away from the capsule, so a parachute is a
+ * section of its own and the capsule is the only part that holds the whole
+ * rocket. Only links along the core column (top and bottom) are turned round;
+ * a design with no capsule, or the capsule not in the core, is returned as it is.
+ */
+export function rootedAtCommand(blueprint: Blueprint, catalog: Catalog): Blueprint {
+  const command = blueprint.parts.find((part) => catalog.parts[part.partId]?.command);
+  if (!command || command.attachedTo === null) return blueprint;
+  const path: PartInstance[] = [];
+  for (let at: PartInstance | undefined = command; at; at = at.attachedTo ? byId(blueprint.parts, at.attachedTo.instanceId) : undefined) path.push(at);
+  // path[0] is the capsule, the last is the old root; every link on the way must be along the column.
+  if (path.slice(0, -1).some((part) => part.attachedTo!.node !== 'top' && part.attachedTo!.node !== 'bottom')) return blueprint;
+  const links = new Map<string, PartInstance['attachedTo']>();
+  links.set(command.id, null);
+  for (let i = 1; i < path.length; i += 1) {
+    const child = path[i - 1]!;
+    links.set(path[i]!.id, { instanceId: child.id, node: flipEnd(child.attachedTo!.node) });
+  }
+  return { ...blueprint, parts: blueprint.parts.map((part) => (links.has(part.id) ? { ...part, attachedTo: links.get(part.id)! } : part)) };
+}
+
 /**
  * Takes a part and everything beyond it off the rocket. With `symmetric` and
  * a twin that is not part of the same section, the twin's section comes too.
  * The root of the rocket takes the whole rocket (`rest` is null).
  */
-export function detachSection(blueprint: Blueprint, _catalog: Catalog, id: string, symmetric = true): Detached {
+export function detachSection(original: Blueprint, catalog: Catalog, id: string, symmetric = true): Detached {
+  const blueprint = rootedAtCommand(original, catalog);
   const part = byId(blueprint.parts, id);
   if (!part) return { ok: false, reason: `There is no part "${id}".` };
   if (part.attachedTo === null) {
@@ -103,7 +131,7 @@ export function detachSection(blueprint: Blueprint, _catalog: Catalog, id: strin
 /** A section as a blueprint of its own, for assembling and drawing it (its first root is the root). */
 export function sectionBlueprint(name: string, section: Section, rootIndex = 0): Blueprint {
   const rootId = section.roots[rootIndex]!;
-  return asBlueprint(name, piece(section.parts, rootId));
+  return asBlueprint(name, tidyWithin(piece(section.parts, rootId)));
 }
 
 /** Gives a piece fresh ids that do not clash with `blueprint` (or each other). Returns the parts and the new root id. */
