@@ -190,6 +190,22 @@ export const availableTorqueNm = (assembly: Assembly): number =>
 export const controlTorqueNm = (assembly: Assembly, inertiaKgM2: number, tuning: Tuning): number =>
   limitedTorqueNm(availableTorqueNm(assembly), inertiaKgM2, tuning.turnAcceleration.minRadS2, tuning.turnAcceleration.maxRadS2);
 
+/**
+ * Turning torque from burning gimbal engines (Milestone 5): each swings its
+ * nozzle by at most its gimbal angle, so its thrust acts through the lever
+ * from its nozzle to the centre of mass. Zero for every engine without a
+ * gimbal, so a rocket without one steers exactly as before.
+ */
+export function gimbalTorqueNm(burning: EngineStatus['burningEngines'], comM: number, pressurePa: number): number {
+  let torqueNm = 0;
+  for (const { engine, output } of burning) {
+    const gimbalDeg = engine.part.def.engine?.gimbalDeg;
+    if (gimbalDeg === undefined) continue;
+    torqueNm += thrustAt(engine.part.def.engine!, pressurePa, output) * Math.abs(comM - engine.part.bottomM) * Math.sin((gimbalDeg * Math.PI) / 180);
+  }
+  return torqueNm;
+}
+
 /** The velocity a vessel's prograde marker follows, in the reference it is using. */
 export function referenceVelocity(body: Body, r: Vec2, v: Vec2, reference: VelocityReference): Vec2 {
   if (reference === 'orbit') return v;
@@ -305,7 +321,12 @@ function advanceFlying(
     }
   }
 
-  const torqueNm = controlTorqueNm(assembly, props.inertiaKgM2, tuning);
+  // Gimbal engines add turning torque while they burn; with none, exactly the wheels' torque as ever.
+  const gimbalNm = gimbalTorqueNm(status.burningEngines, props.comM, airAt(body, startAltitudeM).pressurePa);
+  const torqueNm =
+    gimbalNm === 0
+      ? controlTorqueNm(assembly, props.inertiaKgM2, tuning)
+      : limitedTorqueNm(availableTorqueNm(assembly) + gimbalNm, props.inertiaKgM2, tuning.turnAcceleration.minRadS2, tuning.turnAcceleration.maxRadS2);
   // RCS, when the player is translating or steering by hand (never on the lift-off step of a landed vessel).
   const rcs = checkContact ? rcsStep(vessel, assembly, () => torqueNm, () => props.inertiaKgM2, tuning) : null;
   // Held for the whole step, whatever the engines do within it: mass is tracked separately below.

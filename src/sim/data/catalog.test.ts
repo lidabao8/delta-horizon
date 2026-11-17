@@ -17,11 +17,12 @@ function dataErrorFrom(load: () => unknown): DataError {
 describe('loadCatalog with the real data files', () => {
   const catalog = testCatalog();
 
-  it('loads the five Milestone 1 parts, the two Milestone 2 engines, the three Milestone 3 parts and the Milestone 7 parts', () => {
+  it('loads the five Milestone 1 parts, the two Milestone 2 engines, the three Milestone 3 parts, the Milestone 7 parts and the gimbal engine', () => {
     expect(catalog.partList.map((part) => part.id)).toEqual([
       'capsule',
       'tank',
       'engine-a',
+      'engine-g',
       'decoupler',
       'parachute',
       'engine-v',

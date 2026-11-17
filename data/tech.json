@@ -130,6 +130,23 @@
       }
     },
     {
+      "id": "thrustVectoring",
+      "name": "Thrust vectoring",
+      "description": "An engine whose nozzle swings, so the rocket can steer while it burns.",
+      "costScience": 45,
+      "requires": [
+        "staging"
+      ],
+      "requiresMilestones": [
+        "reachSpace"
+      ],
+      "unlocks": {
+        "parts": [
+          "engine-g"
+        ]
+      }
+    },
+    {
       "id": "landerEngine",
       "name": "Lander engine",
       "description": "A small, light engine for landers.",

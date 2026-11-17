@@ -56,6 +56,25 @@
       }
     },
     {
+      "id": "engine-g",
+      "name": "Gimbal Engine",
+      "dryMassKg": 850,
+      "diameterM": 1.25,
+      "heightM": 1.5,
+      "crashToleranceMS": 8,
+      "costFunds": 4500,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 1.0
+      },
+      "engine": {
+        "thrustVacN": 400000,
+        "ispVacS": 320,
+        "ispSlS": 280,
+        "gimbalDeg": 6
+      }
+    },
+    {
       "id": "decoupler",
       "name": "Decoupler",
       "dryMassKg": 50,

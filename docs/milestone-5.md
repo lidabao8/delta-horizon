@@ -70,7 +70,7 @@ Approved earlier (roadmap, 2026-11-14): **pick up and place** (click a part, it 
 
 ### Milestone 5a: the builder's interactions
 
-**Status (tick each step when done):** [x] A0  [x] A1  [x] A2  [x] A3  [x] A4  [x] A5  [x] A6  [x] A7  [x] A8  [x] A9  |  [x] B0  [x] B1  [x] B2a  [x] B2b  [x] B2c  [x] B3  [x] B4  [x] B5  [x] B6  |  [ ] Gimbal
+**Status (tick each step when done):** [x] A0  [x] A1  [x] A2  [x] A3  [x] A4  [x] A5  [x] A6  [x] A7  [x] A8  [x] A9  |  [x] B0  [x] B1  [x] B2a  [x] B2b  [x] B2c  [x] B3  [x] B4  [x] B5  [x] B6  |  [x] Gimbal
 
 **A0. Look first, and records.** Read the builder code, the builder operations and the builder's view; write what each gesture does today into this file, with anything the documents contradict in `docs/handoff.md`. Records: every test design built by today's builder operations gives today's blueprint (pinned in a new record file); Milestone 7's B0 assembly records and every golden pass. **Done when:** the findings are written and the records pass. Physics core: no. Save format: no.
 
@@ -247,3 +247,7 @@ B3, the builder for free placement: a column hanging from the side of a tank or 
 ## The 5b review (Opus advisor, 2026-11-17) and what it changed
 
 Verified: every golden, the B0 records, the docking records, `mission.test.ts` and `progression.test.ts` unchanged; migrations safe to apply twice; separation geometry conserves momentum. Fixed: a stack decoupler hanging from the side of a tank would push along or against the axis by height (refused instead: `stackIssues` and `attachSection` say to use a radial decoupler; the builder does not offer it); a format 2 loose piece is tested again; `movePart` takes the catalog; the cone's length handle no longer depends on tank research. Known limits: a turned docked partner with a stack decoupler above the held part of a hung column may push its piece the wrong way (`split.ts` keeps the old rule for turned parts); an older design with a stack decoupler above the held tank of a radial booster column now separates upward instead of into the tank (a correction, logged in `CLAUDE.md`). Not checked by the reviewer or by hand: the order `autoStage` gives a decoupler in a hung column, `portFacing` for a stack port held on a side, landing of a rocket whose side-hung engine reaches below the core.
+
+## Gimbal built (2026-11-17)
+
+Last, as the user decided. `gimbalDeg` on an engine (optional, up to 20°) in the part schema; the Gimbal Engine (`engine-g`: Engine A's thrust and Isp, 850 kg, 4,500 funds, 6°) unlocked by Thrust vectoring (45 science; needs Staging and reaching space). While it burns, `gimbalTorqueNm` (`src/sim/world/advanceVessel.ts`) adds thrust × lever from its nozzle to the center of mass × sin(angle) to the wheel torque before the tuned limit; with no gimbal engine burning the old line runs unchanged, so every record is bit for bit (`gimbal.test.ts` also shows a gimbal rocket turning faster under the same steering). Starting values, not tuned by hand.

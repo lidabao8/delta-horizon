@@ -49,6 +49,8 @@ const EngineSchema = z
     thrustVacN: positive,
     ispVacS: positive,
     ispSlS: positive,
+    /** How far the nozzle swings either way (degrees, Milestone 5). Absent: fixed. A burning gimbal engine adds turning torque. */
+    gimbalDeg: z.number().positive().max(20).optional(),
   })
   .superRefine((engine, ctx) => {
     if (engine.ispSlS > engine.ispVacS) {
