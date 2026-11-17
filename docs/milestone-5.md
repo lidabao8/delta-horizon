@@ -1,6 +1,6 @@
 # Milestone 5: Builder: pick up and place
 
-> **PROPOSED — NOT APPROVED.** Written 2026-11-16 by the session that built Milestone 7, and corrected after the advisor's review (listed at the end). Nothing here is built or decided until the user approves it. The questions at the end need answers first; the answers go into a section "What the answers change", which then wins over the rules and steps.
+> **APPROVED (user, 2026-11-16) and built** (see "What the answers change", which wins over the rules and steps below, and the built notes at the end).
 
 ## What the answers change (user, 2026-11-16) — this section wins over everything below
 
@@ -70,7 +70,7 @@ Approved earlier (roadmap, 2026-11-14): **pick up and place** (click a part, it 
 
 ### Milestone 5a: the builder's interactions
 
-**Status (tick each step when done):** [x] A0  [x] A1  [x] A2  [x] A3  [x] A4  [x] A5  [ ] A6  [x] A7  [x] A8  [x] A9  |  [x] B0  [x] B1  [x] B2a  [x] B2b  [x] B2c  [x] B3  [x] B4  [x] B5  [ ] B6  |  [ ] Gimbal
+**Status (tick each step when done):** [x] A0  [x] A1  [x] A2  [x] A3  [x] A4  [x] A5  [x] A6  [x] A7  [x] A8  [x] A9  |  [x] B0  [x] B1  [x] B2a  [x] B2b  [x] B2c  [x] B3  [x] B4  [x] B5  [x] B6  |  [ ] Gimbal
 
 **A0. Look first, and records.** Read the builder code, the builder operations and the builder's view; write what each gesture does today into this file, with anything the documents contradict in `docs/handoff.md`. Records: every test design built by today's builder operations gives today's blueprint (pinned in a new record file); Milestone 7's B0 assembly records and every golden pass. **Done when:** the findings are written and the records pass. Physics core: no. Save format: no.
 
@@ -243,3 +243,7 @@ Assembly: a main part on the left or right of a tank or capsule (not a radial de
 ## B3–B5 built (2026-11-17)
 
 B3, the builder for free placement: a column hanging from the side of a tank or capsule is keyed by its held part's id (`columnParts`, `columnOfPart`, `heldIndexOf`, `rechain` take the catalog to tell it from a decoupler's column; `columnKeys` in the view follows); `removePart` of a held part takes only its own column (not the parent tank); `attachSection` places a main part on a `side` place (not a capsule), mirror twins as for side parts; dropping a main part beside a tank or the capsule snaps it to the side at its centre's height (`surfaceTargetAt`, inner edge within 0.6 m, steps of 0.1 m, Alt for exact), a free radial decoupler's face still wins, over the column it still goes in a gap; the nose cone has the tank's size handles and menu items (capped by the tank research only beyond its catalog size). Checked in the browser: a tank dragged beside the capsule hangs from it with its mirrored twin. Tests: `surfaceBuilder.test.ts`; `sections.test.ts` and `builderDrop.test.ts` each had a refusal that no longer holds in format 3 (a tank on a tank's side is placed) and were changed. B4: the drawing, mass, drag, feed and flight of such rockets use the assembly, so they follow without change; `surfaceFlight.test.ts` flies a mirrored pair of side tanks with engines and no decoupler (equal-fraction burn, no turning) and a lone one (off-centre warning). B5: free placement needs no research (user decision); `progression.test.ts` and `mission.test.ts` pass unchanged.
+
+## The 5b review (Opus advisor, 2026-11-17) and what it changed
+
+Verified: every golden, the B0 records, the docking records, `mission.test.ts` and `progression.test.ts` unchanged; migrations safe to apply twice; separation geometry conserves momentum. Fixed: a stack decoupler hanging from the side of a tank would push along or against the axis by height (refused instead: `stackIssues` and `attachSection` say to use a radial decoupler; the builder does not offer it); a format 2 loose piece is tested again; `movePart` takes the catalog; the cone's length handle no longer depends on tank research. Known limits: a turned docked partner with a stack decoupler above the held part of a hung column may push its piece the wrong way (`split.ts` keeps the old rule for turned parts); an older design with a stack decoupler above the held tank of a radial booster column now separates upward instead of into the tank (a correction, logged in `CLAUDE.md`). Not checked by the reviewer or by hand: the order `autoStage` gives a decoupler in a hung column, `portFacing` for a stack port held on a side, landing of a rocket whose side-hung engine reaches below the core.

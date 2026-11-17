@@ -202,6 +202,7 @@ export function attachSection(blueprint: Blueprint, catalog: Catalog, section: S
   if (isSide && place.kind !== 'side') return { ok: false, reason: `The ${rootDef.name.toLowerCase()} goes on the side of a tank or the capsule.` };
   // A main part may go in a column, or (format 3) hang from the side of a tank or capsule; the capsule only in a column.
   if (!isSide && place.kind === 'side' && rootDef.command) return { ok: false, reason: 'The capsule cannot hang from the side of another part.' };
+  if (!isSide && place.kind === 'side' && rootDef.decoupler) return { ok: false, reason: 'A stack decoupler goes in a column: use a radial decoupler on the side.' };
 
   // The pieces to place: the section's own, and a cloned twin if one is wanted and not there.
   const taken = new Set<string>();

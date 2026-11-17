@@ -118,3 +118,13 @@ describe('resizing the nose cone', () => {
     expect(reset.dryMassKg).toBe(catalog.parts['nose-cone']!.dryMassKg);
   });
 });
+
+describe('stack decouplers and the side of a tank', () => {
+  it('are refused (a radial decoupler is for the side), in the rules and in the builder operation', () => {
+    const design = base();
+    const bad: Blueprint = { ...design, parts: [...design.parts, { id: 'dec', partId: 'decoupler', attachedTo: { instanceId: 'core', node: 'left', alongM: 1 } }] };
+    expect(designIssues(bad, catalog).join()).toMatch(/use a radial decoupler/);
+    const result = attachSection(design, catalog, { parts: [{ id: 'd2', partId: 'decoupler', attachedTo: null }], roots: ['d2'] }, { kind: 'side', parentId: 'core', node: 'left', alongM: 1 }, false);
+    expect(result).toEqual({ ok: false, reason: 'A stack decoupler goes in a column: use a radial decoupler on the side.' });
+  });
+});

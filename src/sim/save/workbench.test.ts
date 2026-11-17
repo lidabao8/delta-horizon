@@ -29,7 +29,7 @@ describe('the workbench record', () => {
   it('keeps a half-built rocket and the other pieces when one piece is bad', () => {
     const noCapsule = { ...starterRocket(), parts: starterRocket().parts.filter((part) => part.partId !== 'capsule' && part.partId !== 'parachute').map((part, i) => (i === 0 ? { ...part, attachedTo: null } : part)) };
     const file = JSON.parse(JSON.stringify(serializeWorkbench(emptyWorkbench(noCapsule as never))));
-    const good = { blueprint: { formatVersion: 3, name: 'x', parts: [{ id: 'a', partId: 'tank', attachedTo: null }] }, xM: 1, yM: 2 };
+    const good = { blueprint: { formatVersion: 2, name: 'x', parts: [{ id: 'a', partId: 'tank', attachedTo: null }] }, xM: 1, yM: 2 };
     const bad = { blueprint: { formatVersion: 3, name: 'x', parts: [{ id: 'a', partId: 'warp-drive', attachedTo: null }] }, xM: 0, yM: 0 };
     const back = deserializeWorkbench({ ...file, loose: [bad, good] }, catalog, 'test');
     expect(back.loose).toHaveLength(1);

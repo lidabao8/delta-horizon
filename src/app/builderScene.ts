@@ -421,7 +421,7 @@ export class BuilderScene {
       // Beside a tank or the capsule it hangs from the side (no decoupler); over the column it goes in a gap.
       const halfWidth = Math.max(...carry.assembly.core.map((part) => part.diameterM)) / 2;
       const column = columnTargetAt(rest, probe);
-      target = column?.kind === 'column' && column.face ? column : ((carry.rootDef.command ? null : surfaceTargetAt(rest, point, halfWidth, !this.altDown)) ?? column);
+      target = column?.kind === 'column' && column.face ? column : ((carry.rootDef.command || carry.rootDef.decoupler ? null : surfaceTargetAt(rest, point, halfWidth, !this.altDown)) ?? column);
     }
     if (!target) return null;
     const place: Place =
@@ -692,7 +692,7 @@ export class BuilderScene {
       const point = { x: raw.x - offset.x, y: raw.y - offset.y };
       const size =
         gesture.handle === 'length'
-          ? { lengthM: Math.min(snap(point.y - part.bottomM, this.snapTankSizes() ? LENGTH_SNAP_M : FREE_SIZE_STEP_M), part.def.resize ? Math.max(this.rules.tankMaxLengthM, part.def.heightM) : this.rules.tankMaxLengthM) }
+          ? { lengthM: Math.min(snap(point.y - part.bottomM, this.snapTankSizes() ? LENGTH_SNAP_M : FREE_SIZE_STEP_M), part.def.resize ? part.def.resize.maxLengthM : this.rules.tankMaxLengthM) }
           : { diameterM: Math.min(snap(2 * Math.abs(point.x - drawnX(part)), this.snapTankSizes() ? DIAMETER_SNAP_M : FREE_SIZE_STEP_M), part.def.resize ? Math.max(this.rules.tankMaxDiameterM, part.def.diameterM) : this.rules.tankMaxDiameterM) };
       this.edit(resizeTank(this.design, this.sim.catalog, gesture.partId, size), `resize-${gesture.partId}`);
     } else if (gesture.kind === 'moveRocket') {

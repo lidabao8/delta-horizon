@@ -346,18 +346,18 @@ export function removePart(blueprint: Blueprint, catalog: Catalog, id: string): 
  * the move (so "between parts 2 and 3" is index 3 wherever the part started).
  * Parts on its sides go with it.
  */
-export function movePart(blueprint: Blueprint, id: string, index: number): Blueprint {
+export function movePart(blueprint: Blueprint, id: string, index: number, catalog?: Catalog): Blueprint {
   const column = columnOfPart(blueprint, id);
-  const order = columnParts(blueprint, column);
+  const order = columnParts(blueprint, column, catalog);
   const from = order.findIndex((part) => part.id === id);
   if (from === -1) return blueprint;
   const target = clamp(index, 0, order.length);
   const to = target > from ? target - 1 : target;
   if (to === from) return blueprint;
-  const held = order[heldIndexOf(blueprint, column)]!.id;
+  const held = order[heldIndexOf(blueprint, column, catalog)]!.id;
   const [moved] = order.splice(from, 1);
   order.splice(to, 0, moved!);
-  return rechain(blueprint, column, order, order.findIndex((part) => part.id === held));
+  return rechain(blueprint, column, order, order.findIndex((part) => part.id === held), catalog);
 }
 
 /** Moves a side part (and its twin) to `alongM` below the top of its parent. */

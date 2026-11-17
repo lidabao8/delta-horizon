@@ -118,6 +118,8 @@ export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
         issues.push(`${where}.attachedTo: only a radial decoupler, or the side of a tank or capsule, holds a part on its side`);
       } else if (def.command) {
         issues.push(`${where}.attachedTo: the capsule cannot hang from the side of another part`);
+      } else if (def.decoupler) {
+        issues.push(`${where}.attachedTo: a stack decoupler cannot hang from the side of a part: use a radial decoupler`);
       } else if (link.alongM === undefined) {
         issues.push(`${where}.attachedTo.alongM: a part on the side of "${parent.id}" needs its height along it`);
       } else {
