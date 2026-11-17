@@ -59,7 +59,8 @@ interface Carry {
 type Gesture =
   | { readonly kind: 'pan'; lastX: number; lastY: number }
   | { readonly kind: 'resize'; readonly handle: BuilderHandle; readonly partId: string }
-  | { readonly kind: 'pressPart'; readonly partId: string; readonly startX: number; readonly startY: number }
+  | { readonly kind: 'pressPart'; readonly partId: string; readonly startX: number; readonly startY: number; readonly copy: boolean }
+  | { readonly kind: 'moveRocket'; lastX: number; lastY: number }
   | { readonly kind: 'pressLoose'; readonly index: number; readonly startX: number; readonly startY: number }
   | { readonly kind: 'carry' };
 
@@ -624,7 +625,7 @@ export class BuilderScene {
     const part = this.view.partAt(assembly, local);
     if (part) {
       this.selectedId = part.instanceId;
-      this.gesture = { kind: 'pressPart', partId: part.instanceId, startX: event.clientX, startY: event.clientY };
+      this.gesture = { kind: 'pressPart', partId: part.instanceId, startX: event.clientX, startY: event.clientY, copy: event.altKey };
       return;
     }
     for (const entry of [...this.looseDrawn(assembly)].reverse()) {
@@ -660,16 +661,27 @@ export class BuilderScene {
           ? { lengthM: Math.min(snap(point.y - part.bottomM, LENGTH_SNAP_M), this.rules.tankMaxLengthM) }
           : { diameterM: Math.min(snap(2 * Math.abs(point.x - drawnX(part)), DIAMETER_SNAP_M), this.rules.tankMaxDiameterM) };
       this.edit(resizeTank(this.design, this.sim.catalog, gesture.partId, size), `resize-${gesture.partId}`);
+    } else if (gesture.kind === 'moveRocket') {
+      // The whole rocket (and the loose sections measured from it) slides on the table.
+      const zoomed = this.view.toMetres(event.clientX, event.clientY);
+      const before = this.view.toMetres(gesture.lastX, gesture.lastY);
+      const rocket = this.history.present.rocket;
+      const next = { ...this.history.present, rocket: { xM: rocket.xM + zoomed.x - before.x, yM: rocket.yM + zoomed.y - before.y } };
+      this.history = this.continuousTag === 'rocket' ? amend(this.history, next) : record(this.history, next);
+      this.continuousTag = 'rocket';
+      this.onChange(next);
+      gesture.lastX = event.clientX;
+      gesture.lastY = event.clientY;
     } else if (gesture.kind === 'carry') {
       if (this.carry && !this.carry.moved) this.carry.moved = true;
     } else if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > DRAG_THRESHOLD_PX) {
-      if (gesture.kind === 'pressPart') this.liftPart(gesture.partId, gesture.startX, gesture.startY);
+      if (gesture.kind === 'pressPart') this.liftPart(gesture.partId, gesture.startX, gesture.startY, gesture.copy);
       else this.liftLoose(gesture.index, gesture.startX, gesture.startY);
     }
   }
 
   /** A press on a placed part turned into a drag: lift it with everything beyond it. */
-  private liftPart(partId: string, startX: number, startY: number): void {
+  private liftPart(partId: string, startX: number, startY: number, copy: boolean): void {
     const assembly = this.assemblyOf(this.design);
     const part = assembly.allParts.find((candidate) => candidate.instanceId === partId);
     const result = detachSection(this.design, this.sim.catalog, partId, this.symmetric);
@@ -679,13 +691,16 @@ export class BuilderScene {
       return;
     }
     if (result.rest === null) {
-      this.say('The capsule holds the rocket together: drag the parts around it.');
+      // The capsule: the whole rocket slides on the table (a copy of everything is not offered).
+      if (copy) this.say('Alt-click copies a section; the capsule is the whole rocket.');
+      else this.gesture = { kind: 'moveRocket', lastX: startX, lastY: startY };
       return;
     }
     const offset = this.rocketOffset(assembly);
     const pressed = this.view.toMetres(startX, startY);
     const grab = { x: drawnX(part) + offset.x - pressed.x, y: part.centreM + offset.y - pressed.y };
-    this.startCarry('placed', result.section, result.rest, grab, null);
+    // Alt: a copy is carried and the rocket stays as it is.
+    this.startCarry(copy ? 'new' : 'placed', result.section, copy ? this.design : result.rest, grab, null);
     this.carry!.moved = true;
     this.selectedId = null;
   }
