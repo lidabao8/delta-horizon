@@ -217,8 +217,9 @@ describe('side attachment rules', () => {
   });
 
   it('refuses main parts on a side node unless it is a radial decoupler’s outer face, and nothing stacks on a side part', () => {
+    // Format 3 (Milestone 5b): a main part may hang from the side of a tank, but then it needs its height.
     expect(issues(sided([{ id: 't', partId: 'tank', attachedTo: { instanceId: 'core', node: 'left' } }]))).toMatch(
-      /only a radial decoupler holds a part on its side/,
+      /a part on the side of "core" needs its height along it/,
     );
     const inward = booster.map((part) => (part.id === 'bt-l' ? { ...part, attachedTo: { instanceId: 'rd-l', node: 'right' as const } } : part));
     expect(issues(sided(inward))).toMatch(/"rd-l" faces left, so its outer node is left/);
@@ -234,7 +235,7 @@ describe('side attachment rules', () => {
     const stagedTank = sided([]).parts.map((part) => (part.id === 'core' ? { ...part, stage: 1 } : part));
     expect(issues({ ...sided([]), parts: stagedTank })).toMatch(/"Propellant Tank" is not fired by the stage key/);
     const high = sided([]).parts.map((part) => (part.id === 'engine' ? { ...part, attachedTo: { instanceId: 'core', node: 'bottom' as const, alongM: 1 } } : part));
-    expect(issues({ ...sided([]), parts: high })).toMatch(/only side parts on a tank or capsule have a height/);
+    expect(issues({ ...sided([]), parts: high })).toMatch(/only parts on the side of a tank or capsule have a height/);
   });
 
   it('mirror twins must name each other and be the same part', () => {

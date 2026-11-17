@@ -65,8 +65,18 @@ export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
           `${where}.params.lengthM: must be between ${minLengthM} and ${maxLengthM} m (got ${lengthM})`,
         );
       }
+    } else if (def.resize) {
+      const { minDiameterM, maxDiameterM, minLengthM, maxLengthM } = def.resize;
+      const diameterM = params.diameterM ?? def.diameterM;
+      const lengthM = params.lengthM ?? def.heightM;
+      if (diameterM < minDiameterM || diameterM > maxDiameterM) {
+        issues.push(`${where}.params.diameterM: must be between ${minDiameterM} and ${maxDiameterM} m (got ${diameterM})`);
+      }
+      if (lengthM < minLengthM || lengthM > maxLengthM) {
+        issues.push(`${where}.params.lengthM: must be between ${minLengthM} and ${maxLengthM} m (got ${lengthM})`);
+      }
     } else if (params.diameterM !== undefined || params.lengthM !== undefined) {
-      issues.push(`${where}.params: only tanks can be resized, and "${def.name}" is not a tank`);
+      issues.push(`${where}.params: only tanks and nose cones can be resized, and "${def.name}" cannot be`);
     }
     if (params.thrustLimit !== undefined && !def.engine) {
       issues.push(`${where}.params.thrustLimit: only engines have a thrust limit, and "${def.name}" is not an engine`);
@@ -102,7 +112,23 @@ export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
       return;
     }
 
-    if (link.alongM !== undefined) issues.push(`${where}.attachedTo.alongM: only side parts on a tank or capsule have a height`);
+    if (onSide && !parentDef.radialDecoupler) {
+      // Format 3: a main part may hang from the side of a tank or capsule, at a height, with no decoupler between.
+      if (!hasSideNodes(parentDef)) {
+        issues.push(`${where}.attachedTo: only a radial decoupler, or the side of a tank or capsule, holds a part on its side`);
+      } else if (def.command) {
+        issues.push(`${where}.attachedTo: the capsule cannot hang from the side of another part`);
+      } else if (link.alongM === undefined) {
+        issues.push(`${where}.attachedTo.alongM: a part on the side of "${parent.id}" needs its height along it`);
+      } else {
+        const parentHeightM = parentDef.tank ? (parent.params?.lengthM ?? parentDef.heightM) : parentDef.heightM;
+        if (link.alongM > parentHeightM) {
+          issues.push(`${where}.attachedTo.alongM: must be within "${parent.id}" (0 to ${parentHeightM} m, got ${link.alongM})`);
+        }
+      }
+      return;
+    }
+    if (link.alongM !== undefined) issues.push(`${where}.attachedTo.alongM: only parts on the side of a tank or capsule have a height`);
     if (onSide) {
       // A main part on a side node hangs from a radial decoupler's outer face, facing the way the decoupler does.
       if (!parentDef.radialDecoupler) {

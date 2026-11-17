@@ -286,7 +286,9 @@ export function decouplerPushes(vessel: VesselState, decouplerIds: readonly stri
     const parent = decoupler?.parentId ? byId.get(decoupler.parentId) : undefined;
     if (!decoupler || !parent) return [];
     const impulseNs = decoupler.def.decoupler?.ejectImpulseNs ?? decoupler.def.radialDecoupler?.ejectImpulseNs ?? 0;
-    const along = decoupler.def.radialDecoupler ? 0 : decoupler.reversed ? impulseNs : -impulseNs;
+    // A stack decoupler pushes the piece leaving with it away from what it holds: down for one below its parent (always so in the core), up for one above it (a column hanging from the side of a part can have one).
+    const leavesUp = !decoupler.reversed && decoupler.centreM > parent.centreM;
+    const along = decoupler.def.radialDecoupler ? 0 : decoupler.reversed ? impulseNs : leavesUp ? impulseNs : -impulseNs;
     const across = decoupler.def.radialDecoupler ? (decoupler.acrossM - parent.acrossM > 0 ? impulseNs : -impulseNs) : 0;
     return [
       { partId: id, alongNs: along, acrossNs: across, at: null },

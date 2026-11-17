@@ -107,8 +107,11 @@ export function separateStage(world: WorldState, vessel: VesselState, decouplerI
         kickAcrossMS = (sign * impulseNs) / props.massKg;
         keptAcrossNs -= sign * impulseNs;
       } else {
-        kickAlongMS = -impulseNs / props.massKg;
-        keptAlongNs += impulseNs;
+        // The piece leaves away from what it was held by: down for a decoupler below its parent, up for one above it.
+        const parent = decoupler.parentId === null ? undefined : whole.allParts.find((part) => part.instanceId === decoupler.parentId);
+        const up = parent !== undefined && decoupler.centreM > parent.centreM;
+        kickAlongMS = (up ? impulseNs : -impulseNs) / props.massKg;
+        keptAlongNs += up ? -impulseNs : impulseNs;
       }
     }
     return { decouplerId, blueprint, propellant, props, baseAlongM, baseAcrossM, kickAlongMS, kickAcrossMS };

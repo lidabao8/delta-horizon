@@ -104,6 +104,13 @@ function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: Catalog
     dryMassKg += propellantCapacityKg * def.tank.dryMassFraction;
   }
 
+  // A resizable part (the nose cone) keeps the catalog's figures exactly at its catalog size, and scales its mass with its volume away from it.
+  if (def.resize) {
+    diameterM = params.diameterM ?? def.diameterM;
+    heightM = params.lengthM ?? def.heightM;
+    if (diameterM !== def.diameterM || heightM !== def.heightM) dryMassKg = def.dryMassKg * ((diameterM * diameterM * heightM) / (def.diameterM * def.diameterM * def.heightM));
+  }
+
   return {
     instanceId: instance.id,
     def,
@@ -150,6 +157,8 @@ function build(blueprint: Blueprint, catalog: Catalog): Assembly {
         .map((instance) => ({ instance, link: instance.attachedTo! }))
         .sort((a, b) => (a.link.alongM ?? 0) - (b.link.alongM ?? 0) || sideSign(b.link.node) - sideSign(a.link.node));
       for (const { instance, link } of children) {
+        // A main part on the side of a tank or capsule (format 3) is a column of its own, placed after the side parts.
+        if (!catalog.parts[instance.partId]?.sideMount) continue;
         const part = sizePart(instance, blueprint, catalog);
         const sign = sideSign(link.node);
         const centreM = parent.bottomM + parent.heightM - (link.alongM ?? 0);
@@ -158,14 +167,27 @@ function build(blueprint: Blueprint, catalog: Catalog): Assembly {
         sideParts.push(placed);
         if (part.def.radialDecoupler) placeSideColumn(placed, sign);
       }
+      for (const { instance, link } of children) {
+        if (catalog.parts[instance.partId]?.sideMount) continue;
+        const sign = sideSign(link.node);
+        // The column's held part sits flush against the parent's side at the given height: a decoupler of no thickness.
+        const anchor = { acrossM: parent.acrossM + sign * (parent.diameterM / 2), diameterM: 0, centreM: parent.bottomM + parent.heightM - (link.alongM ?? 0) };
+        placeSideColumn(anchor, sign, instance);
+      }
     }
   };
 
   /** A side column hanging from a radial decoupler's outer face, centred on it. */
-  const placeSideColumn = (decoupler: StackPart, sign: number): void => {
-    const held = blueprint.parts.find(
-      (instance) => instance.attachedTo?.instanceId === decoupler.instanceId && instance.attachedTo.node !== 'top' && instance.attachedTo.node !== 'bottom',
-    );
+  const placeSideColumn = (
+    decoupler: Pick<StackPart, 'acrossM' | 'diameterM' | 'centreM'> & { readonly instanceId?: string },
+    sign: number,
+    heldInstance?: PartInstance,
+  ): void => {
+    const held =
+      heldInstance ??
+      blueprint.parts.find(
+        (instance) => instance.attachedTo?.instanceId === decoupler.instanceId && instance.attachedTo?.node !== 'top' && instance.attachedTo?.node !== 'bottom',
+      );
     if (!held) return;
     const instances = columnThrough(blueprint, held);
     const index = columns.length;

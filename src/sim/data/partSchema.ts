@@ -27,6 +27,23 @@ const TankSchema = z
     }
   });
 
+/**
+ * A part that can be sized like a tank (the nose cone, Milestone 5b), within
+ * these ranges. Its mass and price scale with its volume against the size it
+ * has in the catalog; at that size they are exactly the catalog's.
+ */
+const ResizeSchema = z
+  .strictObject({
+    minDiameterM: positive,
+    maxDiameterM: positive,
+    minLengthM: positive,
+    maxLengthM: positive,
+  })
+  .superRefine((resize, ctx) => {
+    if (resize.minDiameterM > resize.maxDiameterM) ctx.addIssue({ code: 'custom', path: ['minDiameterM'], message: 'must not exceed maxDiameterM' });
+    if (resize.minLengthM > resize.maxLengthM) ctx.addIssue({ code: 'custom', path: ['minLengthM'], message: 'must not exceed maxLengthM' });
+  });
+
 const EngineSchema = z
   .strictObject({
     thrustVacN: positive,
@@ -120,6 +137,7 @@ export const PartSchema = z
     drag: DragSchema,
     command: CommandSchema.optional(),
     tank: TankSchema.optional(),
+    resize: ResizeSchema.optional(),
     engine: EngineSchema.optional(),
     decoupler: DecouplerSchema.optional(),
     parachute: ParachuteSchema.optional(),

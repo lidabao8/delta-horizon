@@ -171,7 +171,13 @@
         "topCd": 0.15,
         "bottomCd": 0.8
       },
-      "shape": "cone"
+      "shape": "cone",
+      "resize": {
+        "minDiameterM": 0.5,
+        "maxDiameterM": 5,
+        "minLengthM": 0.5,
+        "maxLengthM": 5
+      }
     },
     {
       "id": "rcs-block",
