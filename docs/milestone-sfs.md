@@ -1,0 +1,116 @@
+# Milestone SFS: A Spaceflight Simulator style builder (free placement, adjacency, rotation)
+
+> **DRAFT, written 2026-11-17, waiting for the user's approval. Nothing is built.** Answers to the questions at the end win over everything above them.
+
+**Goal:** the builder behaves like Spaceflight Simulator's (SFS): every part is a free object with a position and a rotation on a grid; two parts are joined when their faces touch (adjacency); everything joined to the capsule is the rocket, and a part touching nothing is not part of it. Parts can be rotated and flipped, so a tank can lie on its side and an engine can point sideways or backward, and a rocket can have thrust in any direction. Select, drag, rotate and delete are direct. Staging and separation work on the connection graph.
+
+## Where this starts from (read 2026-11-17)
+
+- `npm test` 1,066 pass (108 files), `npm run build` passes, tree clean.
+- **The sim is a stack model.** A blueprint is an attachment tree (`attachedTo: {instanceId, node, alongM?, acrossM?}`). `assemble.ts` places a *core column* exactly as a single stack always was, then *side columns* (hanging from radial decouplers, the side of a tank or capsule, or off-axis on a top/bottom face). Every part stays parallel to the vessel's axis. A `StackPart` has `bottomM`, `centreM` (along) and `acrossM`; a part cannot be turned.
+- Readers of the stack shape (non-test files): `.columns` 8, `.core` 8, `.sideParts` 10, `acrossM` 27, `coreColumn / columnThrough / sideChildren` 8. Core ones: `feed.ts` (an engine fires when last in its column; tank reach walks the tree), `massProps.ts` (centre of mass along and across, inertia), `drag.ts` (end-on drag per column, side area), `contact.ts` (a rectangle per column and per side part), `overlap.ts`, `staging.ts`, `deltaV.ts`, `separation.ts` and `split.ts` (separation by subtree), `merged.ts` (docking), `ports.ts`, `capture.ts`, `collision.ts`, `advanceVessel.ts` (thrust is a signed scalar along the axis; `offsetM` across gives torque), and in the builder `builder.ts`, `sections.ts`, `tree.ts`, `builderScene.ts`, `render/builderView/`.
+- **Useful precedent the documents did not mention:** a docked partner can already be *turned* (`reversed: true`, a 180° turn): its engines push the other way, its legs reach toward the nose, its drag faces swap. So "a part whose axis is not the vessel's" exists in a limited, tested form.
+- `docs/milestone-5.md` says "no rotating parts" and "parts still join by attachment links": this milestone is exactly those two lines.
+
+## The design in one paragraph
+
+Add **blueprint format 4** with two layouts. `layout: 'attached'` is today's format 3 exactly (stack designs, every golden record, every save fixture): it migrates by changing its version number only and keeps flying through today's code, bit for bit. `layout: 'free'` stores, for every part, `x`, `y` (meters on the builder table, on a 0.05 m grid), `rot` (quarter turns) and `flip`. The connection graph is **derived** from the transforms (touching faces), never stored. The assembler turns a free blueprint into the same `Assembly` the rest of the sim reads, with the extra general facts (each part's axis direction, the graph with a root and parents) that the general code needs. The builder works on free layouts; opening a stack design in it **converts it exactly** (reading its current assembly's positions) so what you saw is what you get. Loose parts are simply the parts not connected to the capsule, so the workbench's loose-section machinery goes away.
+
+## Rules (starting values, all to be confirmed)
+
+**Geometry**
+- Parts are the same solids of revolution, drawn and simulated as rectangles (diameter × height) in the screen plane, now at any of **4 orientations (90° steps)** and optionally flipped (mirror left-right). 90° steps keep every footprint an axis-aligned rectangle, so overlap, contact, drag and the grid stay simple and exact. Free angles are a separate later step (see questions).
+- Grid 0.05 m, 0.01 m with Shift, exact with Alt (as now). Positions are of the part's center.
+- **The vessel's frame:** its axis is the capsule's up direction (the root's), so a capsule turned sideways makes the whole rocket turn with it. Along/across numbers in the sim are measured in that frame as today.
+
+**Adjacency (connection by touching)**
+- Two parts are **joined** when their rectangles share part of an edge: gap at most 0.02 m, overlap along the edge at least 0.1 m, no interpenetration beyond 0.02 m.
+- Any face of any part may join any face (SFS-like), except: a **capsule** is the root and may join on any side; **radial decouplers, landing legs, RCS blocks, side docking ports** join by their one inner face (they are side parts); **stack decouplers** join by top and bottom faces only; **docking ports** join by their back face. (To be confirmed.)
+- **The root.** A flown vessel's root is its **control part** (`controlPartId`: the capsule, or the capsule the player controls from in a docked vessel with two). A **dropped piece or debris has no capsule**: its root is the part that held it to the rest (the fired decoupler, as boosters are rooted today), and debris with none is rooted at its heaviest part. Separation writes **free-layout blueprints for both halves**, re-expressed in the piece's own frame. The vessel's axis comes from the root's up direction.
+- The rocket is the set connected to the root. A tree is derived by breadth first search from the capsule; extra joins that close a loop are kept as **ties**. A decoupler is cut when staged: its edge to its parent (the side toward the capsule) is removed, and the piece beyond it leaves **only if no tie still holds it** (a loop through other parts keeps it, like a strut would).
+- Overlapping parts are refused when placing (as today).
+
+**Thrust and feed**
+- An engine's thrust is along its own axis (the nozzle is the face opposite its top, after rotation and flip), so a rotated engine pushes sideways or backward. Torque is the cross product of the nozzle position relative to the center of mass and the thrust vector. Mirrored pairs still cancel exactly (the existing sorting trick, generalized).
+- An engine **can fire** when nothing is joined to its nozzle face and nothing lies in the plume rectangle beyond it (today's rule, "last in its column", is the special case). Warning "stops it firing" as today.
+- **Reach** walks the graph as today: stack decouplers and docking ports are walls; a radial decoupler with crossfeed opens inward only, meaning from the side nearer the capsule to the side farther away; every other join passes propellant. Tanks joined with no decoupler share a drop number and drain as one pool (unchanged rule).
+
+**Staging and separation**
+- `stage` stays a per-part field. Separation splits the graph at the fired decoupler(s) of one stage together, as `splitAtDecouplers` does for the tree; the push direction is the join's normal (away from the decoupler's parent), which replaces the column rules of 5b.
+- Docking: `merged.ts` places a partner by transform (a rigid transform replaces "turned partner": simpler than today).
+
+**Rendering and flight**
+- Parts are drawn rotated and flipped in the builder and in flight; the thrust plume leaves the nozzle face; legs, RCS blocks and ports keep their effect geometry in the part's own frame (rotated with it).
+
+## Records first (nothing flies differently)
+
+| Record | Why |
+|---|---|
+| Every golden record, `mission.test.ts`, `progression.test.ts`, save fixtures v1–v11, `workbench-v1.json`, design fixtures, the B0 assembly figures | The attached layout must pass **unchanged**, with no re-recording. |
+| New: **equivalence test.** Convert every design in `designs.ts`, `docking.ts`, `landers.ts`, `rcs.ts` and the starter rocket to a free layout and assemble it: `assemblyFigures` (mass, center of mass, inertia, drag, contact, feed plan) must agree with the attached assembly to 1e-9 relative, and a **short fixed-command physics run** (N steps at full throttle with fixed steering) must agree at a stated tolerance. No full scripted flight is compared: the pilot's threshold decisions can flip on the last digits | Proves the general code reproduces the stack rules. It cannot be bit for bit (different summation order); that is why the attached path stays. |
+| New golden records, in their own file `goldenFree.test.ts` | A sideways-engine rocket, a lying tank with an engine, a loop-held decoupler; recorded only after the user approves the physics of each. |
+
+## Steps (to be ticked when built)
+
+**Status:** [ ] F0  [ ] F1  [ ] F2  [ ] F3  [ ] F4  [ ] F5  [ ] F6  [ ] F7  [ ] F8  [ ] F9  [ ] F10
+
+**F0. Look first.** Audit every reader of `columns`, `core`, `sideParts`, `acrossM`, `parentId` and the column-key helpers; write, per reader, whether it needs the general form, and write the list into this file. Add the equivalence test harness (converting needs F2; the harness lists the designs). **Done when:** the audit is in this file and the baseline passes. Physics core: no. Advisor: no.
+
+**F1. Format 4 (schema, migrations, fixtures).** `layout`, free parts `{x, y, rot, flip}`, no `attachedTo`; format 3 → 4 changes the version only; designs format 4; save format 12; the workbench record (loose pieces become ordinary free parts; the version 2 record migrates by converting each piece); one helper for the version step (`upgradeBlueprint`), as now. **Tests:** every old fixture loads and flies bit for bit; a free blueprint round-trips; new fixtures `design-v3.json`, `save-v11-*.json`, `workbench-v2.json` (written once, with continuation records). **Save format: yes. Advisor first.**
+
+**F2. Free assembly (position, rotation, adjacency).** `assembleFree`: sizes parts, applies `rot` and `flip`, derives joins, the rooted tree, ties and `parentId`, and fills the existing `Assembly` fields (`allParts`, `columns` as runs of upright parts on a common axis, `sideParts` for side-mount kinds, `lowestM`) plus the new general facts (per-part axis direction, `joins`, `ties`). `vesselAssembly` chooses the path by layout. Exact conversion `freeFromAttached` (attached → free, reading the assembly positions). Overlap rules for free parts. **Tests:** the equivalence test's geometry half; adjacency cases (touch, gap, corner touch, overlap, loop). **Physics core: yes (assembly). Advisor before.**
+
+**F3. Mass, contact, drag for rotated parts.** `massProps` (rotated rectangle inertia, both-axis centers of mass), `contact.ts` (one rectangle per connected run of parts, rotated footprints), `overlap.ts`, `drag.ts` (frontal area and end-on coefficients from the faces that face along the vessel's axis; side area from the projection). **Tests:** hand-worked figures for a tank on its side; equivalence (mass, center of mass, inertia, drag) for the converted designs. **Physics core: yes. Advisor before.**
+
+**F4. Thrust vectors and feed.** Per-engine thrust vector in the vessel frame; sideways thrust adds a force across the axis (the integrator already carries across torque; it needs a force term and the exact-cancellation ordering generalized); the fire rule; reach through the graph; the engineer's panel's thrust figure (vertical component and total); `liftsOff` in `contact.ts` counts only the thrust component along local vertical (sideways engines). **Tests:** a zero-gravity burn by a rotated engine reaches the rocket-equation Δv along its own direction; a mirrored pair of sideways engines cancels exactly; equivalence of feed plans. **Physics core: yes. Advisor before.**
+
+**F5. Staging, separation, docking on the graph.** `autoStage`, `Pilot.stageDue`, the stage list in `staging.ts`, the engineer's panel (`deltaV.ts`), `separation.ts` / `split.ts` (cut at decouplers, ties keep a piece), pumping and ports (`pump.ts`, `ports.ts`), `merged.ts`, `capture.ts`, `collision.ts`. **Tests:** every existing separation, docking and staging test passes through converted designs; a loop-held booster stays on; a decoupler on a sideways stack pushes along the right axis. **Physics core: yes. Advisor before.**
+
+**F6. Builder operations (pure).** `src/sim/vessel/freeBuilder.ts`: add, move, rotate (90°), flip, delete a part; move or delete the connected group (picking up a part takes what is joined to it away from the capsule, as SFS does with a selection; options in the questions); snapping (grid, face-to-face magnet within a reach, edge alignment); mirror twins about the capsule axis; undo; refusals with reasons (overlap, off-grid, "would join nothing"). **Tests** per operation. **Done when:** the tests pass; no gestures yet.
+
+**F7. Builder scene and view.** Replace the section gestures with part gestures: pick up from the grid and drop anywhere; drag placed parts; rotate (a key, with a wheel option) and flip while carrying or selected; join highlights; a loose part is just a part with no join (drawn faded); copy/paste of the selected group; the parts grid and menus keep working; `columnKeys` and the section machinery go. The workbench record shrinks to the free blueprint (plus rocket offset). **Done when:** in the browser the starter rocket can be built from nothing, with a tank turned on its side.
+
+**F8. Converting and mixing old designs.** Opening a stack design in the builder converts it (exact); saving writes format 4 free; "Launch" accepts both layouts. The design library lists both. **Tests:** open, edit, save, load, launch, per old design; the tutorial's builder steps (rewritten) still complete. **Done when:** every library and starter design opens and launches.
+
+**F9. Flight support and drawing.** Rotated and flipped parts, plumes, legs, ports and RCS in flight (`vesselGraphic`, `legs`, `flightView`); the HUD's thrust, off-center and braking figures; collision and capture with turned parts; the scripted pilot flies a rocket with a sideways engine. **New golden records** (`goldenFree.test.ts`). **Done when:** in the browser a rocket with a side-pointing engine flies and turns as expected.
+
+**F10. Hints, documents, review.** Hints for rotate, flip, loose parts; American spelling; `docs/handoff.md`, `docs/design-status.md`, `CLAUDE.md` decisions; hand checks with exact keys.
+
+## What touches the physics core or the save format
+
+| Step | Touches | Advisor |
+|---|---|---|
+| F1 | Blueprint format 4, design format 4, save format 12, workbench record | Before |
+| F2 | Assembly (new free path, old path unchanged) | Before |
+| F3 | Mass properties, contact, drag, overlap | Before |
+| F4 | Thrust vectors, feed, integrator force/torque | Before |
+| F5 | Staging, separation, docking, collision | Before |
+| F9 | Records of new flights; drawing | Before declaring done |
+
+## Before calling it done
+
+- F0–F10 ticked; `npm test` and `npm run build` pass; every existing golden record, `mission.test.ts`, `progression.test.ts` and every save fixture unchanged; the equivalence test passes; new fixtures and records written once.
+- The advisor has reviewed F1–F5 and the whole.
+- Hand checks in `docs/handoff.md`: build the starter rocket in the free builder and fly it to Lumen; a tank on its side; a sideways engine pair; a loop-held booster; open an old design and edit it.
+
+## Risks (to be said plainly)
+
+1. **Size.** About 30 non-test files read the stack shape, and the builder (about 1,400 lines in the scene and view alone) is rewritten. This is the largest milestone so far; I propose 3 sessions (F0–F5 = the sim; F6–F8 = the builder; F9–F10 = flight and review).
+2. **Two assemblers** (attached and free) are a lasting cost. The alternative, converting every design to free at load and retiring the stack path, would need re-recording every golden record, which the rules forbid.
+3. **Adjacency is ambiguous** (loops, corner touches, a part touching two decouplers). The rules above are my starting values; hand checks will tune them.
+4. **Landing and contact** with rotated parts is the least tested area (landing legs on a rotated tank, a side engine reaching below the core).
+5. **Gameplay**: sideways thrust and rockets that need a turning trim are new; balance (`progression.test.ts`) is unaffected because existing designs are unchanged, but new designs are untested by `mission.test.ts`.
+
+## My plan unless you say otherwise (not asked)
+
+- Any face joins any face for ordinary parts; side parts join by their inner face (above). Flip is included. Copy/paste of a connected group is included. Magnet snapping to faces and edges plus the grid is included. Box selection and multi-part single-move are **left out** of the first pass. Mirror twins (R) stay as an option.
+- **Special parts** (landing legs, RCS blocks, side docking ports, parachute) stay upright and join by their inner face in the first pass; rotating them is a later step.
+
+## Questions for the user (the four that change the plan's shape)
+
+1. **Rotation:** 90° steps plus flip first (recommended: footprints stay rectangles, so everything stays exact); then, as a later step, free angles? Or free angles from the start (needs oriented boxes everywhere, noticeably more work)?
+2. **How far "exactly like SFS":** which of these do you want now? (a) any face joins any face; (b) flipping; (c) copy/paste of a group; (d) a connected-group move (pick up a part and what hangs beyond it, as now) *and* a single-part move that leaves the rest; (e) magnet snapping to faces and edges plus grid; (f) selection of several parts with a box; (g) mirror twins kept as an option.
+3. **Old designs:** do they keep their stage numbers and behavior exactly when converted (my plan: yes, exactly), and do they stay in the attached layout until you edit them (my plan), or should every old design convert at load?
+4. **Special parts** (landing legs, RCS blocks, side docking ports, parachute): may they be rotated (more work: their effect geometry rotates) or stay upright and attach by their inner face only (my plan for the first pass)?
+5. **Order:** sim first with a test-only free builder, then the builder, then flight (my plan, 3 sessions), or the builder first on stack-equivalent designs?
+6. **Decoupler semantics:** is "a piece held by another join (a loop) does not leave" acceptable, or must a fired decoupler always drop its far side?
