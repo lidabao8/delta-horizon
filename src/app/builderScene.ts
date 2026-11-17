@@ -30,7 +30,8 @@ import type { BuilderPanel, BuilderSelectionInfo, StagingRow } from '../ui/build
 import { builderMenuModel, type BuilderMenuAction } from '../ui/builderMenu';
 import type { Action } from './bindings';
 import { allowed, lockedIssues, type Allowed } from '../sim/career/tech';
-import { builderMarkers } from './builderMarkers';
+import { builderMarkers, portMarks } from './builderMarkers';
+import { blockedEngineWarnings } from '../sim/vessel/builderWarnings';
 
 /** A press must move this far before it counts as a drag rather than a click. */
 const DRAG_THRESHOLD_PX = 5;
@@ -495,6 +496,12 @@ export class BuilderScene {
           : null,
       loose: loose.map((entry) => ({ assembly: entry.assembly, offset: entry.offset })),
       markers: carry ? null : this.markers(stats),
+      portMarks: [
+        ...portMarks(shown),
+        ...(carry && centre && carry.moved
+          ? portMarks(carry.assembly).map((mark) => ({ ...mark, at: { x: mark.at.x + centre.x - carry.rootCentre.x - rocketOffset.x, y: mark.at.y + centre.y - carry.rootCentre.y - rocketOffset.y } }))
+          : []),
+      ],
       rocketOffset,
       screenWidth,
       screenHeight,
@@ -516,6 +523,7 @@ export class BuilderScene {
             ? [`Stage ${stage.stageNumber}: its thrust passes ${stage.offCentre.offsetM.toFixed(2)} m from the center of mass and will turn the rocket.`]
             : [],
         ),
+        ...blockedEngineWarnings(full),
         ...(this.history.present.loose.length > 0
           ? [`${this.history.present.loose.length === 1 ? '1 loose section is' : `${this.history.present.loose.length} loose sections are`} on the table: not part of the rocket, not saved with the design, not launched.`]
           : []),

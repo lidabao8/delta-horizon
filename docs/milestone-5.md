@@ -70,7 +70,7 @@ Approved earlier (roadmap, 2026-11-14): **pick up and place** (click a part, it 
 
 ### Milestone 5a: the builder's interactions
 
-**Status (tick each step when done):** [x] A0  [x] A1  [x] A2  [x] A3  [x] A4  [x] A5  [ ] A6  [ ] A7  [ ] A8  [ ] A9  |  [ ] B0  [ ] B1  [ ] B2a  [ ] B2b  [ ] B2c  [ ] B3  [ ] B4  [ ] B5  [ ] B6  |  [ ] Gimbal
+**Status (tick each step when done):** [x] A0  [x] A1  [x] A2  [x] A3  [x] A4  [x] A5  [ ] A6  [x] A7  [ ] A8  [ ] A9  |  [ ] B0  [ ] B1  [ ] B2a  [ ] B2b  [ ] B2c  [ ] B3  [ ] B4  [ ] B5  [ ] B6  |  [ ] Gimbal
 
 **A0. Look first, and records.** Read the builder code, the builder operations and the builder's view; write what each gesture does today into this file, with anything the documents contradict in `docs/handoff.md`. Records: every test design built by today's builder operations gives today's blueprint (pinned in a new record file); Milestone 7's B0 assembly records and every golden pass. **Done when:** the findings are written and the records pass. Physics core: no. Save format: no.
 
@@ -198,3 +198,7 @@ The parts grid: `src/ui/paletteGroups.ts` (groups Command, Propellant, Engines, 
 ## A5 built (2026-11-17)
 
 Right click on a placed part opens the builder's part menu (`src/ui/builderMenu.ts`, pure model tested): engine thrust limits (100/75/50/25%, research minimum respected), radial decoupler crossfeed, tank longer/shorter/wider/narrower, fire earlier/later in the staging, delete (twin too). The side panel's controls stay (they still work). A docking port has no facing setting in the data (its facing follows where it is placed), so nothing is offered for it. Checked in the browser.
+
+## A7 built (2026-11-17)
+
+Docking marks and the warning: `portMarks` (`src/app/builderMarkers.ts`) draws a green arrow out of each open port face (also for the part being carried) and, for a side port, ticks at its height on both sides of the rocket; `blockedEngineWarnings` (`src/sim/vessel/builderWarnings.ts`) lists engines with a non-decoupler part attached below them, shown in the panel's warnings. Tests in `src/app/builderWarnings.test.ts`. Not checked in the browser pane (drawing only; hand check 42 added).

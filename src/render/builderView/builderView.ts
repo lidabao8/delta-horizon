@@ -41,6 +41,8 @@ export interface BuilderFrame {
   /** Loose sections left on the workbench, grayed out, each drawn with its drawing origin at `offset`. */
   readonly loose: readonly { readonly assembly: Assembly; readonly offset: Vec2 }[];
   readonly markers: BuilderMarkers | null;
+  /** Docking port arrows and alignment ticks, in the rocket's drawing metres. */
+  readonly portMarks: readonly { readonly at: Vec2; readonly dir: Vec2; readonly kind: 'face' | 'align' }[];
   /** Where the rocket (its hull, selection and markers) is drawn, from the default place, in metres. */
   readonly rocketOffset: Vec2;
   readonly screenWidth: number;
@@ -171,6 +173,15 @@ export class BuilderView {
     }
 
     if (frame.markers) this.drawMarkers(g, frame.markers, px);
+    for (const mark of frame.portMarks) {
+      if (mark.kind === 'align') {
+        g.rect(mark.at.x - 10 * px, mark.at.y - px, 20 * px, 2 * px).fill(0x6fd38a);
+        continue;
+      }
+      const tip = { x: mark.at.x + mark.dir.x * 22 * px, y: mark.at.y + mark.dir.y * 22 * px };
+      const side = { x: -mark.dir.y * 7 * px, y: mark.dir.x * 7 * px };
+      g.poly([tip.x, tip.y, mark.at.x + side.x, mark.at.y + side.y, mark.at.x - side.x, mark.at.y - side.y]).fill(0x6fd38a);
+    }
     this.updateLoose(frame.loose);
 
     if (frame.ghost) {
