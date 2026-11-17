@@ -1,0 +1,115 @@
+import { el } from './dom';
+
+/**
+ * The builder's part menu (Milestone 5 step A5): a right click on a placed
+ * part lists what can be changed about it. The model is pure; the scene says
+ * what each item does.
+ */
+
+export interface BuilderMenuFacts {
+  readonly name: string;
+  readonly isEngine: boolean;
+  readonly thrustLimit: number;
+  readonly isRadialDecoupler: boolean;
+  readonly crossfeed: boolean;
+  readonly isTank: boolean;
+  /** The part's place in the staging list (1 is the first press), or null when the stage key does not fire it. */
+  readonly stageNumber: number | null;
+  readonly stageCount: number;
+  readonly canDelete: boolean;
+  readonly mirrored: boolean;
+  /** The lowest thrust limit research allows (0 in Sandbox). */
+  readonly minThrustLimit: number;
+}
+
+export type BuilderMenuAction =
+  | { readonly kind: 'thrust'; readonly fraction: number }
+  | { readonly kind: 'crossfeed'; readonly on: boolean }
+  | { readonly kind: 'resize'; readonly lengthDeltaM?: number; readonly diameterDeltaM?: number }
+  | { readonly kind: 'stage'; readonly stage: number }
+  | { readonly kind: 'delete' };
+
+export interface BuilderMenuItem {
+  readonly label: string;
+  readonly action: BuilderMenuAction;
+  readonly active?: boolean;
+  readonly disabled?: boolean;
+}
+
+export interface BuilderMenuModel {
+  readonly title: string;
+  readonly items: readonly BuilderMenuItem[];
+}
+
+/** What the menu offers for a part. */
+export function builderMenuModel(facts: BuilderMenuFacts): BuilderMenuModel {
+  const items: BuilderMenuItem[] = [];
+  if (facts.isEngine) {
+    for (const fraction of [1, 0.75, 0.5, 0.25]) {
+      items.push({
+        label: `Thrust limit ${Math.round(fraction * 100)}%`,
+        action: { kind: 'thrust', fraction },
+        active: Math.abs(facts.thrustLimit - fraction) < 0.005,
+        disabled: fraction < facts.minThrustLimit,
+      });
+    }
+  }
+  if (facts.isRadialDecoupler) {
+    items.push({ label: facts.crossfeed ? 'Crossfeed: on (turn off)' : 'Crossfeed: off (turn on)', action: { kind: 'crossfeed', on: !facts.crossfeed } });
+  }
+  if (facts.isTank) {
+    items.push(
+      { label: 'Longer (+0.5 m)', action: { kind: 'resize', lengthDeltaM: 0.5 } },
+      { label: 'Shorter (−0.5 m)', action: { kind: 'resize', lengthDeltaM: -0.5 } },
+      { label: 'Wider (+0.25 m)', action: { kind: 'resize', diameterDeltaM: 0.25 } },
+      { label: 'Narrower (−0.25 m)', action: { kind: 'resize', diameterDeltaM: -0.25 } },
+    );
+  }
+  if (facts.stageNumber !== null) {
+    items.push(
+      { label: `Fire earlier (now stage ${facts.stageNumber})`, action: { kind: 'stage', stage: facts.stageNumber - 2 }, disabled: facts.stageNumber <= 1 },
+      { label: 'Fire later', action: { kind: 'stage', stage: facts.stageNumber }, disabled: false },
+    );
+  }
+  items.push({ label: facts.mirrored ? 'Delete (and its twin)' : 'Delete', action: { kind: 'delete' }, disabled: !facts.canDelete });
+  return { title: facts.name, items };
+}
+
+/** A small popup at the pointer; one item click runs the action and closes it. */
+export class BuilderMenu {
+  readonly element = el('div', 'part-menu builder-menu');
+
+  constructor(private readonly onPick: (action: BuilderMenuAction) => void) {
+    this.element.hidden = true;
+    window.addEventListener('pointerdown', (event) => {
+      if (!this.element.hidden && !this.element.contains(event.target as Node)) this.hide();
+    });
+  }
+
+  get open(): boolean {
+    return !this.element.hidden;
+  }
+
+  show(model: BuilderMenuModel, x: number, y: number): void {
+    this.element.replaceChildren(el('div', 'panel-title', model.title));
+    for (const item of model.items) {
+      const row = el('button', item.active ? 'button button-small button-active' : 'button button-small', item.label);
+      row.type = 'button';
+      row.disabled = item.disabled === true;
+      row.addEventListener('click', () => {
+        this.hide();
+        this.onPick(item.action);
+      });
+      this.element.append(row);
+    }
+    // Outside the panel, which has its own positioning context.
+    if (this.element.parentElement !== document.body) document.body.append(this.element);
+    this.element.hidden = false;
+    this.element.style.left = `${Math.min(x, window.innerWidth - 200)}px`;
+    this.element.style.top = `${Math.min(y, window.innerHeight - 40 * (model.items.length + 1))}px`;
+  }
+
+  hide(): void {
+    this.element.hidden = true;
+  }
+}

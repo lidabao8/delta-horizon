@@ -6,6 +6,7 @@ import { EngineerPanel } from './engineerPanel';
 import { guideTarget } from './guide';
 import { formatMass } from './format';
 import { paletteModel } from './paletteGroups';
+import { BuilderMenu, type BuilderMenuAction, type BuilderMenuModel } from './builderMenu';
 
 export interface BuilderPanelActions {
   /** A palette part was pressed; the scene decides whether it becomes a drag or a click. */
@@ -30,6 +31,8 @@ export interface BuilderPanelActions {
   launch(): void;
   /** Back to the space centre. */
   back(): void;
+  /** An item of the part menu was chosen. */
+  menuAction(action: BuilderMenuAction): void;
 }
 
 /** One stage in the staging list, and the parts it fires (a twin pair once). */
@@ -90,6 +93,7 @@ const button = (label: string, onClick: () => void, className = 'button button-s
 export class BuilderPanel {
   readonly element = el('div', 'builder-panel');
   readonly engineer = new EngineerPanel();
+  private readonly menu: BuilderMenu;
   private readonly name = el('input', 'builder-name');
   private readonly selection = el('div', 'builder-selection');
   private readonly issues = el('ul', 'builder-issues');
@@ -111,6 +115,7 @@ export class BuilderPanel {
   private issuesKey = '';
 
   constructor(parts: readonly PartDef[], private readonly actions: BuilderPanelActions) {
+    this.menu = new BuilderMenu((action) => actions.menuAction(action));
     this.name.type = 'text';
     this.name.maxLength = 40;
     this.name.setAttribute('aria-label', 'Design name');
@@ -156,6 +161,7 @@ export class BuilderPanel {
     this.launch = guideTarget(button('Launch', actions.launch, 'button button-primary builder-launch'), 'launch');
 
     this.element.append(
+      this.menu.element,
       el('div', 'panel-title', 'Design'),
       this.name,
       edit,
@@ -175,6 +181,11 @@ export class BuilderPanel {
       button('Back to space center', actions.back, 'button builder-back'),
       el('div', 'builder-hint', 'Tab shows the engineer’s panel. Drag parts to move them, or off the rocket to leave them loose; drop one on the part list to delete it. Delete removes the selected part.'),
     );
+  }
+
+  /** Shows the part menu at a screen position. */
+  showMenu(model: BuilderMenuModel, x: number, y: number): void {
+    this.menu.show(model, x, y);
   }
 
   /** Gives the parts grid its pictures (image data URLs by part id). */

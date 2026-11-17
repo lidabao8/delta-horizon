@@ -628,6 +628,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (builder.issues.length === 0) launch(builder.design, 'builder');
     },
     back: () => setMode('spaceCentre'),
+    menuAction: (action) => builder.applyMenuAction(action),
   });
   void partThumbnails(pixi, catalog)
     .then((urls) => builderPanel.setThumbnails(urls))

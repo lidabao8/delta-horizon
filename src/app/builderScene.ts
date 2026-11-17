@@ -27,6 +27,7 @@ import { amend, canRedo, canUndo, record, redo, startHistory, undo, type History
 import { attachSection, detachSection, sectionBlueprint, type Place, type Section } from '../sim/vessel/sections';
 import type { SimContext } from '../sim/world/context';
 import type { BuilderPanel, BuilderSelectionInfo, StagingRow } from '../ui/builderPanel';
+import { builderMenuModel, type BuilderMenuAction } from '../ui/builderMenu';
 import type { Action } from './bindings';
 import { allowed, lockedIssues, type Allowed } from '../sim/career/tech';
 import { builderMarkers } from './builderMarkers';
@@ -119,7 +120,11 @@ export class BuilderScene {
     canvas.addEventListener('contextmenu', (event) => {
       if (!this.active) return;
       event.preventDefault();
-      this.cancelCarry();
+      if (this.carry) {
+        this.cancelCarry();
+        return;
+      }
+      this.openMenu(event.clientX, event.clientY);
     });
     window.addEventListener('pointermove', (event) => this.onMove(event));
     window.addEventListener('pointerup', (event) => this.onUp(event));
@@ -677,6 +682,64 @@ export class BuilderScene {
     } else if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > DRAG_THRESHOLD_PX) {
       if (gesture.kind === 'pressPart') this.liftPart(gesture.partId, gesture.startX, gesture.startY, gesture.copy);
       else this.liftLoose(gesture.index, gesture.startX, gesture.startY);
+    }
+  }
+
+  /** Right click on a placed part: select it and show its menu. */
+  private openMenu(x: number, y: number): void {
+    const assembly = this.assemblyOf(this.design);
+    const offset = this.rocketOffset(assembly);
+    const raw = this.view.toMetres(x, y);
+    const part = this.view.partAt(assembly, { x: raw.x - offset.x, y: raw.y - offset.y });
+    if (!part) return;
+    this.selectedId = part.instanceId;
+    const instance = staged(this.design, this.sim.catalog).parts.find((candidate) => candidate.id === part.instanceId);
+    this.panel.showMenu(
+      builderMenuModel({
+        name: part.def.name,
+        isEngine: Boolean(part.def.engine),
+        thrustLimit: part.thrustLimit,
+        isRadialDecoupler: Boolean(part.def.radialDecoupler),
+        crossfeed: part.crossfeed,
+        isTank: Boolean(part.def.tank),
+        stageNumber: instance?.stage !== undefined ? instance.stage + 1 : null,
+        stageCount: this.stagingRows().length,
+        canDelete: assembly.allParts.length > 1,
+        mirrored: instance?.mirror !== undefined,
+        minThrustLimit: this.rules.minThrustLimit,
+      }),
+      x,
+      y,
+    );
+  }
+
+  /** An item of the part menu was chosen, for the selected part. */
+  applyMenuAction(action: BuilderMenuAction): void {
+    const id = this.selectedId;
+    if (!id || this.carry) return;
+    const part = this.assemblyOf(this.design).allParts.find((candidate) => candidate.instanceId === id);
+    if (!part) return;
+    switch (action.kind) {
+      case 'thrust':
+        this.edit(setThrustLimit(this.design, this.sim.catalog, id, Math.max(action.fraction, this.rules.minThrustLimit)));
+        break;
+      case 'crossfeed':
+        this.edit(setCrossfeed(this.design, this.sim.catalog, id, action.on));
+        break;
+      case 'resize':
+        this.edit(
+          resizeTank(this.design, this.sim.catalog, id, {
+            ...(action.lengthDeltaM !== undefined ? { lengthM: Math.min(part.heightM + action.lengthDeltaM, this.rules.tankMaxLengthM) } : {}),
+            ...(action.diameterDeltaM !== undefined ? { diameterM: Math.min(part.diameterM + action.diameterDeltaM, this.rules.tankMaxDiameterM) } : {}),
+          }),
+        );
+        break;
+      case 'stage':
+        this.edit(setStage(this.design, this.sim.catalog, id, action.stage));
+        break;
+      case 'delete':
+        this.deleteSelected();
+        break;
     }
   }
 
