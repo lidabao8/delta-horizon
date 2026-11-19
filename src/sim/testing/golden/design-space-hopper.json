@@ -17,8 +17,8 @@
    "dryMassKg": 800,
    "propellantCapacityKg": 0,
    "thrustLimit": 1,
-   "bottomM": 4.8,
-   "centreM": 5.3999999999999995
+   "bottomM": 4.799999999999999,
+   "centreM": 5.399999999999999
   },
   {
    "id": "tank",
@@ -46,14 +46,14 @@
  "massFull": {
   "massKg": 4450.995333132738,
   "propellantKg": 2591.8139392115795,
-  "comM": 3.245484260977841,
-  "inertiaKgM2": 12114.452370556504
+  "comM": 3.2454842609778405,
+  "inertiaKgM2": 12114.4523705565
  },
  "massEmpty": {
   "massKg": 1859.181393921158,
   "propellantKg": 0,
-  "comM": 3.3785952308847294,
-  "inertiaKgM2": 9543.820687310845
+  "comM": 3.378595230884729,
+  "inertiaKgM2": 9543.820687310843
  },
  "drag": {
   "noseFirstM2": 0.3350704914594364,

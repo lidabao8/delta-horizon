@@ -7,8 +7,8 @@
    "column": 0,
    "diameterM": 1.25,
    "heightM": 1.2,
-   "bottomM": 4.3,
-   "centreM": 4.8999999999999995,
+   "bottomM": 4.300000000000001,
+   "centreM": 4.9,
    "acrossM": 0,
    "dryMassKg": 800,
    "propellantCapacityKg": 0,
@@ -21,8 +21,8 @@
    "column": 0,
    "diameterM": 1.25,
    "heightM": 4,
-   "bottomM": 0.2999999999999998,
-   "centreM": 2.3,
+   "bottomM": 0.3000000000000007,
+   "centreM": 2.3000000000000007,
    "acrossM": 0,
    "dryMassKg": 490.87385212340524,
    "propellantCapacityKg": 4908.738521234052,
@@ -35,8 +35,8 @@
    "column": 0,
    "diameterM": 1.25,
    "heightM": 0.3,
-   "bottomM": -1.6653345369377348e-16,
-   "centreM": 0.14999999999999983,
+   "bottomM": 0,
+   "centreM": 0.15,
    "acrossM": 0,
    "dryMassKg": 50,
    "propellantCapacityKg": 0,
@@ -51,26 +51,26 @@
   ]
  ],
  "sideParts": [],
- "heightM": 5.5,
+ "heightM": 5.500000000000001,
  "lowestM": 0,
  "massFull": {
   "massKg": 6249.612373357458,
   "propellantKg": 4908.738521234052,
-  "comM": 2.6156195748089766,
+  "comM": 2.615619574808977,
   "comAcrossM": 0,
-  "inertiaKgM2": 12922.737261501592
+  "inertiaKgM2": 12922.73726150159
  },
  "massHalf": {
   "massKg": 3795.2431127404316,
   "propellantKg": 2454.369260617026,
-  "comM": 2.819729551284454,
+  "comM": 2.8197295512844547,
   "comAcrossM": 0,
   "inertiaKgM2": 9007.953487307212
  },
  "massEmpty": {
   "massKg": 1340.8738521234052,
   "propellantKg": 0,
-  "comM": 3.7710556081590765,
+  "comM": 3.771055608159078,
   "comAcrossM": 0,
   "inertiaKgM2": 3619.2859945255204
  },
@@ -83,8 +83,8 @@
  },
  "contactStowed": [
   {
-   "alongMinM": -2.6156195748089766,
-   "alongMaxM": 2.8843804251910234,
+   "alongMinM": -2.615619574808977,
+   "alongMaxM": 2.884380425191024,
    "acrossMinM": -0.625,
    "acrossMaxM": 0.625,
    "bottomPartId": "port"
@@ -92,8 +92,8 @@
  ],
  "contactOut": [
   {
-   "alongMinM": -2.6156195748089766,
-   "alongMaxM": 2.8843804251910234,
+   "alongMinM": -2.615619574808977,
+   "alongMaxM": 2.884380425191024,
    "acrossMinM": -0.625,
    "acrossMaxM": 0.625,
    "bottomPartId": "port"

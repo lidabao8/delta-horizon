@@ -49,8 +49,8 @@
    "column": 0,
    "diameterM": 1.25,
    "heightM": 0.2,
-   "bottomM": 5.500000000000001,
-   "centreM": 5.6000000000000005,
+   "bottomM": 5.5,
+   "centreM": 5.6,
    "acrossM": 0,
    "dryMassKg": 50,
    "propellantCapacityKg": 0,
@@ -77,8 +77,8 @@
    "column": 0,
    "diameterM": 1.25,
    "heightM": 1.5,
-   "bottomM": 8.881784197001252e-16,
-   "centreM": 0.7500000000000009,
+   "bottomM": 0,
+   "centreM": 0.75,
    "acrossM": 0,
    "dryMassKg": 700,
    "propellantCapacityKg": 0,
@@ -119,8 +119,8 @@
    "column": 1,
    "diameterM": 1.25,
    "heightM": 1.5,
-   "bottomM": 0.5000000000000009,
-   "centreM": 1.2500000000000009,
+   "bottomM": 0.5,
+   "centreM": 1.25,
    "acrossM": 1.425,
    "dryMassKg": 700,
    "propellantCapacityKg": 0,
@@ -161,8 +161,8 @@
    "column": 2,
    "diameterM": 1.25,
    "heightM": 1.5,
-   "bottomM": 0.5000000000000009,
-   "centreM": 1.2500000000000009,
+   "bottomM": 0.5,
+   "centreM": 1.25,
    "acrossM": -1.425,
    "dryMassKg": 700,
    "propellantCapacityKg": 0,
@@ -175,8 +175,8 @@
    "column": -1,
    "diameterM": 0.3,
    "heightM": 0.8,
-   "bottomM": 3.100000000000001,
-   "centreM": 3.500000000000001,
+   "bottomM": 3.1000000000000005,
+   "centreM": 3.5000000000000004,
    "acrossM": 0.775,
    "dryMassKg": 60,
    "propellantCapacityKg": 0,
@@ -189,8 +189,8 @@
    "column": -1,
    "diameterM": 0.3,
    "heightM": 0.8,
-   "bottomM": 3.100000000000001,
-   "centreM": 3.500000000000001,
+   "bottomM": 3.1000000000000005,
+   "centreM": 3.5000000000000004,
    "acrossM": -0.775,
    "dryMassKg": 60,
    "propellantCapacityKg": 0,
@@ -235,14 +235,14 @@
   "propellantKg": 5730.952223540756,
   "comM": 4.134826500867005,
   "comAcrossM": 0,
-  "inertiaKgM2": 80118.47285561857
+  "inertiaKgM2": 80118.47285561862
  },
  "massEmpty": {
   "massKg": 4996.1904447081515,
   "propellantKg": 0,
   "comM": 4.043243051034152,
   "comAcrossM": 0,
-  "inertiaKgM2": 54267.54124513034
+  "inertiaKgM2": 54267.54124513036
  },
  "drag": {
   "noseFirstM2": 0.7597745483166066,
@@ -260,29 +260,29 @@
    "bottomPartId": "engine"
   },
   {
-   "alongMinM": -3.6626285253392643,
+   "alongMinM": -3.662628525339265,
    "alongMaxM": 1.8373714746607357,
    "acrossMinM": 0.8,
    "acrossMaxM": 2.05,
    "bottomPartId": "be-l"
   },
   {
-   "alongMinM": -3.6626285253392643,
+   "alongMinM": -3.662628525339265,
    "alongMaxM": 1.8373714746607357,
    "acrossMinM": -2.05,
    "acrossMaxM": -0.8,
    "bottomPartId": "be-r"
   },
   {
-   "alongMinM": -1.0626285253392642,
-   "alongMaxM": -0.26262852533926395,
+   "alongMinM": -1.0626285253392647,
+   "alongMaxM": -0.26262852533926484,
    "acrossMinM": 0.625,
    "acrossMaxM": 0.925,
    "bottomPartId": "rd-l"
   },
   {
-   "alongMinM": -1.0626285253392642,
-   "alongMaxM": -0.26262852533926395,
+   "alongMinM": -1.0626285253392647,
+   "alongMaxM": -0.26262852533926484,
    "acrossMinM": -0.925,
    "acrossMaxM": -0.625,
    "bottomPartId": "rd-r"
@@ -297,29 +297,29 @@
    "bottomPartId": "engine"
   },
   {
-   "alongMinM": -3.6626285253392643,
+   "alongMinM": -3.662628525339265,
    "alongMaxM": 1.8373714746607357,
    "acrossMinM": 0.8,
    "acrossMaxM": 2.05,
    "bottomPartId": "be-l"
   },
   {
-   "alongMinM": -3.6626285253392643,
+   "alongMinM": -3.662628525339265,
    "alongMaxM": 1.8373714746607357,
    "acrossMinM": -2.05,
    "acrossMaxM": -0.8,
    "bottomPartId": "be-r"
   },
   {
-   "alongMinM": -1.0626285253392642,
-   "alongMaxM": -0.26262852533926395,
+   "alongMinM": -1.0626285253392647,
+   "alongMaxM": -0.26262852533926484,
    "acrossMinM": 0.625,
    "acrossMaxM": 0.925,
    "bottomPartId": "rd-l"
   },
   {
-   "alongMinM": -1.0626285253392642,
-   "alongMaxM": -0.26262852533926395,
+   "alongMinM": -1.0626285253392647,
+   "alongMaxM": -0.26262852533926484,
    "acrossMinM": -0.925,
    "acrossMaxM": -0.625,
    "bottomPartId": "rd-r"

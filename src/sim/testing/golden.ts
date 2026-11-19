@@ -20,6 +20,38 @@ import { tickWorld } from '../world/warp';
  * and say so in the commit.
  */
 
+/** Compare mode: see `golden`. */
+export const COMPARING_GOLDEN = process.env['COMPARE_GOLDEN'] === '1';
+
+/** The first place two JSON values differ by more than 1e-9 relative (or in shape), or null; tracks the largest relative difference. */
+function compareClose(a: unknown, b: unknown, path: string, worst: { relative: number; where: string }): string | null {
+  if (typeof a === 'number' && typeof b === 'number') {
+    const relative = Math.abs(a - b) / Math.max(1, Math.abs(a), Math.abs(b));
+    if (relative > worst.relative) {
+      worst.relative = relative;
+      worst.where = path;
+    }
+    return relative <= 1e-9 ? null : `${path}: ${a} vs ${b}`;
+  }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return `${path}: length ${a.length} vs ${b.length}`;
+    for (let i = 0; i < a.length; i += 1) {
+      const found = compareClose(a[i], b[i], `${path}[${i}]`, worst);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) {
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    for (const key of keys) {
+      const found = compareClose((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key], `${path}.${key}`, worst);
+      if (found) return found;
+    }
+    return null;
+  }
+  return Object.is(a, b) || a === b ? null : `${path}: ${JSON.stringify(a)} vs ${JSON.stringify(b)}`;
+}
+
 export const UPDATING_GOLDEN = process.env['UPDATE_GOLDEN'] === '1';
 
 /**
@@ -169,6 +201,16 @@ const pathOf = (relative: string): string => fileURLToPath(new URL(relative, imp
  */
 export function golden<T>(relative: string, fresh: () => T, { writeOnce = false } = {}): T {
   const path = pathOf(relative);
+  if (COMPARING_GOLDEN && !writeOnce && existsSync(path)) {
+    // Compare mode (`COMPARE_GOLDEN=1`): the record is read, the fresh figures are made, and the test sees the fresh ones
+    // only when every number agrees within 1e-9 relative; the largest difference is printed. Used before re-recording.
+    const stored = JSON.parse(readFileSync(path, 'utf8')) as T;
+    const now = normalise(fresh());
+    const worst = { relative: 0, where: '' };
+    const problem = compareClose(stored, now, '', worst);
+    process.stderr.write(`[golden] ${relative}: ${problem ?? `within 1e-9 (largest ${worst.relative.toExponential(2)} at ${worst.where || '-'})`}\n`);
+    return problem === null ? now : stored;
+  }
   if (UPDATING_GOLDEN && !(writeOnce && existsSync(path))) {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, `${JSON.stringify(fresh(), null, 1)}\n`);

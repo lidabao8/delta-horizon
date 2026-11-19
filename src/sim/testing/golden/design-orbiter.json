@@ -7,8 +7,8 @@
    "dryMassKg": 100,
    "propellantCapacityKg": 0,
    "thrustLimit": 1,
-   "bottomM": 9.299999999999999,
-   "centreM": 9.499999999999998
+   "bottomM": 9.3,
+   "centreM": 9.5
   },
   {
    "id": "capsule",
@@ -17,8 +17,8 @@
    "dryMassKg": 800,
    "propellantCapacityKg": 0,
    "thrustLimit": 1,
-   "bottomM": 8.1,
-   "centreM": 8.7
+   "bottomM": 8.100000000000001,
+   "centreM": 8.700000000000001
   },
   {
    "id": "lander-tank",
@@ -27,8 +27,8 @@
    "dryMassKg": 147.26215563702155,
    "propellantCapacityKg": 1472.6215563702156,
    "thrustLimit": 1,
-   "bottomM": 6.8999999999999995,
-   "centreM": 7.499999999999999
+   "bottomM": 6.9,
+   "centreM": 7.5
   },
   {
    "id": "lander-engine",
@@ -37,8 +37,8 @@
    "dryMassKg": 700,
    "propellantCapacityKg": 0,
    "thrustLimit": 0.5,
-   "bottomM": 5.3999999999999995,
-   "centreM": 6.1499999999999995
+   "bottomM": 5.400000000000001,
+   "centreM": 6.150000000000001
   },
   {
    "id": "decoupler",
@@ -47,8 +47,8 @@
    "dryMassKg": 50,
    "propellantCapacityKg": 0,
    "thrustLimit": 1,
-   "bottomM": 5.199999999999999,
-   "centreM": 5.299999999999999
+   "bottomM": 5.200000000000001,
+   "centreM": 5.300000000000001
   },
   {
    "id": "stage-tank",
@@ -57,8 +57,8 @@
    "dryMassKg": 454.05831321414985,
    "propellantCapacityKg": 4540.583132141498,
    "thrustLimit": 1,
-   "bottomM": 1.4999999999999991,
-   "centreM": 3.349999999999999
+   "bottomM": 1.5000000000000018,
+   "centreM": 3.350000000000002
   },
   {
    "id": "stage-engine",
@@ -67,23 +67,23 @@
    "dryMassKg": 700,
    "propellantCapacityKg": 0,
    "thrustLimit": 1,
-   "bottomM": -8.881784197001252e-16,
-   "centreM": 0.7499999999999991
+   "bottomM": 0,
+   "centreM": 0.75
   }
  ],
- "heightM": 9.7,
+ "heightM": 9.700000000000001,
  "maxDiameterM": 1.25,
  "massFull": {
   "massKg": 8964.525157362885,
   "propellantKg": 6013.204688511713,
-  "comM": 4.672436737777804,
-  "inertiaKgM2": 56431.67746615161
+  "comM": 4.672436737777806,
+  "inertiaKgM2": 56431.67746615159
  },
  "massEmpty": {
   "massKg": 2951.3204688511714,
   "propellantKg": 0,
-  "comM": 5.296124796176201,
-  "inertiaKgM2": 29625.136830900945
+  "comM": 5.296124796176203,
+  "inertiaKgM2": 29625.13683090095
  },
  "drag": {
   "noseFirstM2": 0.3350704914594364,

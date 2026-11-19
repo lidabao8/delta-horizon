@@ -7,8 +7,8 @@
    "dryMassKg": 100,
    "propellantCapacityKg": 0,
    "thrustLimit": 1,
-   "bottomM": 16.1,
-   "centreM": 16.3
+   "bottomM": 16.099999999999998,
+   "centreM": 16.299999999999997
   },
   {
    "id": "capsule",
@@ -17,8 +17,8 @@
    "dryMassKg": 800,
    "propellantCapacityKg": 0,
    "thrustLimit": 1,
-   "bottomM": 14.900000000000002,
-   "centreM": 15.500000000000002
+   "bottomM": 14.9,
+   "centreM": 15.5
   },
   {
    "id": "lander-tank",
@@ -27,8 +27,8 @@
    "dryMassKg": 245.43692606170262,
    "propellantCapacityKg": 2454.369260617026,
    "thrustLimit": 1,
-   "bottomM": 12.900000000000002,
-   "centreM": 13.900000000000002
+   "bottomM": 12.9,
+   "centreM": 13.9
   },
   {
    "id": "lander-engine",
@@ -37,8 +37,8 @@
    "dryMassKg": 700,
    "propellantCapacityKg": 0,
    "thrustLimit": 0.1,
-   "bottomM": 11.400000000000002,
-   "centreM": 12.150000000000002
+   "bottomM": 11.4,
+   "centreM": 12.15
   },
   {
    "id": "decoupler-2",
@@ -47,8 +47,8 @@
    "dryMassKg": 50,
    "propellantCapacityKg": 0,
    "thrustLimit": 1,
-   "bottomM": 11.200000000000003,
-   "centreM": 11.300000000000002
+   "bottomM": 11.200000000000001,
+   "centreM": 11.3
   },
   {
    "id": "stage-2-tank",
@@ -57,8 +57,8 @@
    "dryMassKg": 490.87385212340524,
    "propellantCapacityKg": 4908.738521234052,
    "thrustLimit": 1,
-   "bottomM": 7.200000000000003,
-   "centreM": 9.200000000000003
+   "bottomM": 7.200000000000001,
+   "centreM": 9.200000000000001
   },
   {
    "id": "stage-2-engine",
@@ -67,8 +67,8 @@
    "dryMassKg": 700,
    "propellantCapacityKg": 0,
    "thrustLimit": 1,
-   "bottomM": 5.700000000000003,
-   "centreM": 6.450000000000003
+   "bottomM": 5.700000000000001,
+   "centreM": 6.450000000000001
   },
   {
    "id": "decoupler-1",
@@ -77,8 +77,8 @@
    "dryMassKg": 50,
    "propellantCapacityKg": 0,
    "thrustLimit": 1,
-   "bottomM": 5.500000000000003,
-   "centreM": 5.600000000000002
+   "bottomM": 5.500000000000002,
+   "centreM": 5.600000000000001
   },
   {
    "id": "stage-1-tank",
@@ -87,8 +87,8 @@
    "dryMassKg": 1256.6370614359173,
    "propellantCapacityKg": 12566.370614359172,
    "thrustLimit": 1,
-   "bottomM": 1.5000000000000027,
-   "centreM": 3.5000000000000027
+   "bottomM": 1.5,
+   "centreM": 3.5
   },
   {
    "id": "stage-1-engine",
@@ -97,22 +97,22 @@
    "dryMassKg": 700,
    "propellantCapacityKg": 0,
    "thrustLimit": 1,
-   "bottomM": 2.6645352591003757e-15,
-   "centreM": 0.7500000000000027
+   "bottomM": 0,
+   "centreM": 0.75
   }
  ],
- "heightM": 16.5,
+ "heightM": 16.499999999999996,
  "maxDiameterM": 2,
  "massFull": {
   "massKg": 25022.426235831274,
   "propellantKg": 19929.478396210252,
-  "comM": 6.554291144643568,
+  "comM": 6.5542911446435665,
   "inertiaKgM2": 464189.0673952897
  },
  "massEmpty": {
   "massKg": 5092.947839621025,
   "propellantKg": 0,
-  "comM": 8.000443693892354,
+  "comM": 8.000443693892352,
   "inertiaKgM2": 141534.6941262809
  },
  "drag": {

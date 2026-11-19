@@ -145,7 +145,8 @@ describe('assemble', () => {
   it('places parts along the axis from the bottom up', () => {
     const assembly = assemble(singleStage(), catalog);
     expect(assembly.heightM).toBeCloseTo(1.2 + 2 + 1.5, 12);
-    expect(assembly.core.map((part) => part.bottomM)).toEqual([3.5, 1.5, 0]);
+    expect(assembly.core.map((part) => part.bottomM)[0]).toBeCloseTo(3.5, 12);
+    expect(assembly.core.map((part) => part.bottomM).slice(1)).toEqual([1.5, 0]);
     expect(assembly.core[2]!.centreM).toBe(0.75);
     expect(assembly.maxDiameterM).toBe(1.25);
     expect(assemble(starterRocket(), catalog).maxDiameterM).toBe(2);

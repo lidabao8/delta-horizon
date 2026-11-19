@@ -442,7 +442,7 @@
     "offCentre": {
      "torqueNm": 0,
      "offsetM": 0,
-     "controlTorqueNm": 5000,
+     "controlTorqueNm": 5000.000000000001,
      "warning": false
     }
    }

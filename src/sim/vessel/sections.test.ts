@@ -9,6 +9,9 @@ import { attachSection, detachSection } from './sections';
 
 const catalog = testCatalog();
 
+/** Positions come from places relative to the root, so a different root gives the same spot to the last digit or two. */
+const rounded = (value: number): number => Math.round(value * 1e9) / 1e9 + 0;
+
 /** A blueprint with its parts in id order, so two versions of one design compare equal. */
 const canon = (blueprint: Blueprint) => ({
   parts: [...blueprint.parts]
@@ -16,7 +19,7 @@ const canon = (blueprint: Blueprint) => ({
     .sort((a, b) => a.id.localeCompare(b.id)),
   // Where everything is: the root may be a different part (the top of the core) without anything having moved.
   placed: assemble(blueprint, catalog)
-    .allParts.map((part) => [part.instanceId, part.bottomM, part.acrossM, part.diameterM, part.heightM])
+    .allParts.map((part) => [part.instanceId, rounded(part.bottomM), rounded(part.acrossM), part.diameterM, part.heightM])
     .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
 });
 

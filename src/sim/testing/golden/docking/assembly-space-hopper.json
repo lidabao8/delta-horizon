@@ -21,8 +21,8 @@
    "column": 0,
    "diameterM": 1.25,
    "heightM": 1.2,
-   "bottomM": 4.8,
-   "centreM": 5.3999999999999995,
+   "bottomM": 4.799999999999999,
+   "centreM": 5.399999999999999,
    "acrossM": 0,
    "dryMassKg": 800,
    "propellantCapacityKg": 0,
@@ -71,23 +71,23 @@
  "massFull": {
   "massKg": 4450.995333132738,
   "propellantKg": 2591.8139392115795,
-  "comM": 3.245484260977841,
+  "comM": 3.2454842609778405,
   "comAcrossM": 0,
-  "inertiaKgM2": 12114.452370556504
+  "inertiaKgM2": 12114.4523705565
  },
  "massHalf": {
   "massKg": 3155.0883635269474,
   "propellantKg": 1295.9069696057898,
   "comM": 3.2847030418903733,
   "comAcrossM": 0,
-  "inertiaKgM2": 10840.754628151062
+  "inertiaKgM2": 10840.754628151059
  },
  "massEmpty": {
   "massKg": 1859.181393921158,
   "propellantKg": 0,
-  "comM": 3.3785952308847294,
+  "comM": 3.378595230884729,
   "comAcrossM": 0,
-  "inertiaKgM2": 9543.820687310845
+  "inertiaKgM2": 9543.820687310843
  },
  "drag": {
   "noseFirstM2": 0.3350704914594364,
@@ -98,8 +98,8 @@
  },
  "contactStowed": [
   {
-   "alongMinM": -3.245484260977841,
-   "alongMaxM": 3.1545157390221594,
+   "alongMinM": -3.2454842609778405,
+   "alongMaxM": 3.15451573902216,
    "acrossMinM": -0.625,
    "acrossMaxM": 0.625,
    "bottomPartId": "engine"
@@ -107,8 +107,8 @@
  ],
  "contactOut": [
   {
-   "alongMinM": -3.245484260977841,
-   "alongMaxM": 3.1545157390221594,
+   "alongMinM": -3.2454842609778405,
+   "alongMaxM": 3.15451573902216,
    "acrossMinM": -0.625,
    "acrossMaxM": 0.625,
    "bottomPartId": "engine"

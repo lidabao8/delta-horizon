@@ -4,7 +4,7 @@
    "id": "capsule",
    "diameterM": 1.25,
    "heightM": 1.2,
-   "bottomM": 3.5,
+   "bottomM": 3.4999999999999996,
    "centreM": 4.1,
    "acrossM": 0,
    "dryMassKg": 800,
@@ -51,7 +51,7 @@
    "propellantCapacityKg": 0
   }
  ],
- "heightM": 4.7,
+ "heightM": 4.699999999999999,
  "lowestM": 0,
  "massFull": {
   "massKg": 4379.806186678728,
@@ -77,7 +77,7 @@
  "contactStowed": [
   {
    "alongMinM": -2.4714599243272017,
-   "alongMaxM": 2.2285400756727984,
+   "alongMaxM": 2.2285400756727975,
    "acrossMinM": -0.625,
    "acrossMaxM": 0.625,
    "bottomPartId": "engine"
@@ -100,7 +100,7 @@
  "contactOut": [
   {
    "alongMinM": -2.4714599243272017,
-   "alongMaxM": 2.2285400756727984,
+   "alongMaxM": 2.2285400756727975,
    "acrossMinM": -0.625,
    "acrossMaxM": 0.625,
    "bottomPartId": "engine"

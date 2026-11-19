@@ -7,7 +7,7 @@
    "dryMassKg": 800,
    "propellantCapacityKg": 0,
    "thrustLimit": 1,
-   "bottomM": 3.5,
+   "bottomM": 3.4999999999999996,
    "centreM": 4.1
   },
   {
@@ -31,7 +31,7 @@
    "centreM": 0.75
   }
  ],
- "heightM": 4.7,
+ "heightM": 4.699999999999999,
  "maxDiameterM": 1.25,
  "massFull": {
   "massKg": 4199.806186678728,

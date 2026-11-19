@@ -33,6 +33,20 @@ const PartParamsSchema = z.strictObject({
   crossfeed: z.boolean().optional(),
 });
 
+/**
+ * Where a part sits on the builder table (Milestone SFS): `x` to the right and
+ * `y` up, in meters from the centre of the root part; `rot` in quarter turns
+ * counter-clockwise from upright (a part's top is its up); `flip` mirrors it
+ * left for right. The table's up is the rocket's frame.
+ */
+export const PlaceSchema = z.strictObject({
+  x: z.number().finite(),
+  y: z.number().finite(),
+  rot: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  flip: z.boolean(),
+});
+export type Place = z.infer<typeof PlaceSchema>;
+
 const PartInstanceSchema = z.strictObject({
   /** Unique within the blueprint. */
   id: z.string().min(1),
@@ -56,6 +70,8 @@ const PartInstanceSchema = z.strictObject({
       acrossM: z.number().finite().optional(),
     })
     .nullable(),
+  /** Where the part sits. Absent in a blueprint nothing has placed yet (the assembler then places it by the stacking rules). */
+  place: PlaceSchema.optional(),
   /** The other part of a mirrored pair. The builder edits twins together; the sim ignores this. */
   mirror: z.string().min(1).optional(),
   /**
