@@ -9,6 +9,7 @@ import { hasSideNodes, isStageable } from '../data/partSchema';
 import { DataError } from '../data/errors';
 import { assemble } from './assemble';
 import { overlapIssues } from './overlap';
+import { withStoredPlaces } from './placement';
 
 /** One entry of a stack being turned into a blueprint. */
 export interface StackEntry {
@@ -202,5 +203,6 @@ export function parseDesign(raw: unknown, catalog: Catalog, source: string): Blu
   const blueprint = parseBlueprint(raw, source);
   const issues = designIssues(blueprint, catalog);
   if (issues.length > 0) throw new DataError(source, issues);
-  return blueprint;
+  // Every part of a stored design carries its place (format 4): old designs get the one the stacking rules gave them.
+  return withStoredPlaces(blueprint, catalog);
 }

@@ -21,7 +21,7 @@ const sim: SimContext = simWithRootBody({ mu: 0, atmosphere: null, rotationRateR
 const middle = (): Blueprint =>
   parseBlueprint(
     {
-      formatVersion: 3,
+      formatVersion: 4,
       name: 'Middle',
       parts: [
         { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -39,7 +39,7 @@ const middle = (): Blueprint =>
 const tugWithDecoupler = (): Blueprint =>
   parseBlueprint(
     {
-      formatVersion: 3,
+      formatVersion: 4,
       name: 'Split tug',
       parts: [
         { id: 'capsule', partId: 'capsule', attachedTo: null },

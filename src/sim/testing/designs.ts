@@ -100,7 +100,7 @@ export function boosterRocket({
       { id: `nc-${s}`, partId: 'nose-cone', ...twin('nc'), attachedTo: { instanceId: `bt-${s}`, node: 'top' } },
     );
   }
-  return { formatVersion: 3, name: 'Boosters', parts };
+  return { formatVersion: 4, name: 'Boosters', parts };
 }
 
 /**
@@ -135,7 +135,7 @@ export function comparisonBoosted(crossfeed: boolean): Blueprint {
       { id: `nc-${s}`, partId: 'nose-cone', mirror: `nc-${o}`, attachedTo: { instanceId: `bt-${s}`, node: 'top' } },
     );
   }
-  return { formatVersion: 3, name: crossfeed ? 'Asparagus' : 'Boosted', parts };
+  return { formatVersion: 4, name: crossfeed ? 'Asparagus' : 'Boosted', parts };
 }
 
 /** Below the top: a 1.25 m × 4 m stage on Engine A, a decoupler, and a 1.5 m first stage on Engine A, its length given. */
@@ -148,5 +148,5 @@ export function comparisonStack(firstStageLengthM: number): Blueprint {
     { id: 's1-tank', partId: 'tank', params: { diameterM: 1.5, lengthM: firstStageLengthM }, attachedTo: { instanceId: 'dec-1', node: 'bottom' } },
     { id: 's1-engine', partId: 'engine-a', attachedTo: { instanceId: 's1-tank', node: 'bottom' } },
   );
-  return { formatVersion: 3, name: 'Stack', parts };
+  return { formatVersion: 4, name: 'Stack', parts };
 }

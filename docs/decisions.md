@@ -207,3 +207,4 @@ Nothing in this section is a decision. Each line waits for the user; the reasons
 - 2026-11-19: Fire rule: an engine fires when nothing lies in a strip as wide as it and one diameter long beyond its nozzle face (`canFire`); equal to "last in its column" for every existing design. A part hung off-axis under an engine now blocks it (before, it did not).
 - 2026-11-19: Burn direction is the net thrust vector: node gain is 2D, SAS maneuver mode aims the push (`burnTurnRad`), a pair whose push cancels gives no direction.
 - 2026-11-19: Across positions are measured from the root's x (`rootX - x`), so a piece cut from a bigger vessel keeps its places.
+- 2026-11-19: Format 4/12: places are kept as the parent vessel's when a piece is cut away (no translation; across is measured from the root's x). The builder works on place-free blueprints; places are written at load.

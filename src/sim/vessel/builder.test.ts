@@ -7,6 +7,7 @@ import { designIssues } from './blueprint';
 import { coreColumn } from './tree';
 import { addPart, movePart, newDesign, removePart, renameDesign, resizeTank, setThrustLimit } from './builder';
 import { amend, canRedo, canUndo, record, redo, startHistory, undo } from './history';
+import { withStoredPlaces, withoutPlaces } from './placement';
 
 const catalog = testCatalog();
 const ids = (blueprint: Parameters<typeof coreColumn>[0]): string[] => coreColumn(blueprint).map((part) => part.id);
@@ -54,7 +55,7 @@ describe('builder operations', () => {
     const design = removePart(starterRocket(), catalog, 'decoupler-1');
     expect(ids(design)).not.toContain('decoupler-1');
     expect(ids(design)).toHaveLength(9);
-    expect(removePart(design, catalog, 'no-such-part')).toBe(design);
+    expect(removePart(design, catalog, 'no-such-part')).toEqual(withoutPlaces(design));
     const single = newDesign('One', catalog);
     expect(removePart(single, catalog, 'capsule-1')).toBe(single);
   });
@@ -66,9 +67,9 @@ describe('builder operations', () => {
     // The bottom engine to the top.
     expect(ids(movePart(design, 'stage-1-engine', 0))[0]).toBe('stage-1-engine');
     // Dropping a part on either side of itself changes nothing.
-    expect(movePart(design, 'capsule', 1)).toBe(design);
-    expect(movePart(design, 'capsule', 2)).toBe(design);
-    expect(movePart(design, 'missing', 2)).toBe(design);
+    expect(movePart(design, 'capsule', 1)).toEqual(withoutPlaces(design));
+    expect(movePart(design, 'capsule', 2)).toEqual(withoutPlaces(design));
+    expect(movePart(design, 'missing', 2)).toEqual(withoutPlaces(design));
     // Parameters travel with the part.
     const moved = movePart(design, 'lander-engine', 10);
     expect(assemble(moved, catalog).core.at(-1)!.thrustLimit).toBe(0.1);
@@ -84,7 +85,7 @@ describe('builder operations', () => {
     expect(size(resizeTank(design, catalog, 'lander-tank', { diameterM: 2 }))).toEqual([2, 2]);
     expect(size(resizeTank(design, catalog, 'lander-tank', { diameterM: 9, lengthM: 99 }))).toEqual([2.5, 12]);
     expect(size(resizeTank(design, catalog, 'lander-tank', { diameterM: 0.1, lengthM: 0 }))).toEqual([0.6, 0.5]);
-    expect(resizeTank(design, catalog, 'capsule', { lengthM: 5 })).toBe(design);
+    expect(resizeTank(design, catalog, 'capsule', { lengthM: 5 })).toEqual(withoutPlaces(design));
   });
 
   it('sets an engine’s thrust limit within 1–100%', () => {
@@ -94,12 +95,12 @@ describe('builder operations', () => {
     expect(limit(setThrustLimit(design, catalog, 'stage-1-engine', 0.4))).toBe(0.4);
     expect(limit(setThrustLimit(design, catalog, 'stage-1-engine', 0))).toBe(0.01);
     expect(limit(setThrustLimit(design, catalog, 'stage-1-engine', 3))).toBe(1);
-    expect(setThrustLimit(design, catalog, 'stage-1-tank', 0.4)).toBe(design);
+    expect(setThrustLimit(design, catalog, 'stage-1-tank', 0.4)).toEqual(withoutPlaces(design));
   });
 
   it('renames, ignoring blank names', () => {
     expect(renameDesign(starterRocket(), '  Moonshot ').name).toBe('Moonshot');
-    expect(renameDesign(starterRocket(), '   ')).toBe(starterRocket());
+    expect(renameDesign(starterRocket(), '   ')).toEqual(withoutPlaces(starterRocket()));
   });
 
   it('every operation leaves a structurally sound blueprint', () => {
@@ -164,8 +165,8 @@ describe('the design file format', () => {
     const design = resizeTank(starterRocket(), catalog, 'lander-tank', { lengthM: 3.3 });
     const stored = JSON.parse(JSON.stringify(serializeDesign(design)));
     expect(stored.kind).toBe('delta-horizon-design');
-    expect(stored.formatVersion).toBe(3);
-    expect(deserializeDesign(stored, catalog, 'test')).toEqual(design);
+    expect(stored.formatVersion).toBe(4);
+    expect(deserializeDesign(stored, catalog, "test")).toEqual(withStoredPlaces(design, catalog));
   });
 
   const issuesOf = (raw: unknown): string => {

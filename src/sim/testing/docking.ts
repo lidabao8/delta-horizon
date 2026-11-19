@@ -15,7 +15,7 @@ export { asPartner } from '../world/dock';
 export function tug({ name = 'Tug', sidePort = false, tankLengthM = 2 } = {}): Blueprint {
   return parseBlueprint(
     {
-      formatVersion: 3,
+      formatVersion: 4,
       name,
       parts: [
         { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -38,7 +38,7 @@ export function tug({ name = 'Tug', sidePort = false, tankLengthM = 2 } = {}): B
 export function tanker({ name = 'Tanker' } = {}): Blueprint {
   return parseBlueprint(
     {
-      formatVersion: 3,
+      formatVersion: 4,
       name,
       parts: [
         { id: 'capsule', partId: 'capsule', attachedTo: null },

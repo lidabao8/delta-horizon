@@ -6,6 +6,7 @@ import { BLUEPRINT_FORMAT_VERSION, BlueprintSchema, upgradeBlueprint } from '../
 import { stackIssues, stagingIssues } from '../vessel/blueprint';
 import { activeEngine, autoStage } from '../vessel/staging';
 import { assemble } from '../vessel/assemble';
+import { withStoredPlaces } from '../vessel/placement';
 import { dockRefusal, vesselAssembly } from '../vessel/merged';
 import type { Tuning } from '../data/tuningSchema';
 import { DOCK_SEPARATOR, type VesselState, type WorldState } from '../world/state';
@@ -17,7 +18,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 11;
+export const SAVE_FORMAT_VERSION = 12;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -242,7 +243,25 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
       ...world,
       vessels: Array.isArray(world['vessels']) ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo11(vessel) : vessel)) : world['vessels'],
     })),
+  // Version 12 (Milestone SFS): blueprints are format 4: every part has a `place`, written from what the stacking rules made of the design.
+  11: (file, catalog) =>
+    eachWorld(file, (world) => ({
+      ...world,
+      vessels: Array.isArray(world['vessels']) ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo12(vessel, catalog) : vessel)) : world['vessels'],
+    })),
 };
+
+/** A vessel (or a docked partner's state) with its blueprint, and every docked partner's, in format 4 with their places. Safe to apply twice. */
+function migrateVesselTo12(vessel: Raw, catalog: Catalog): Raw {
+  const docked = Array.isArray(vessel['docked'])
+    ? vessel['docked'].map((dock: unknown) => (isRecord(dock) && isRecord(dock['partner']) ? { ...dock, partner: migrateVesselTo12(dock['partner'], catalog) } : dock))
+    : vessel['docked'];
+  const upgraded = upgradeBlueprint(vessel['blueprint']);
+  const parsed = BlueprintSchema.safeParse(upgraded);
+  // A blueprint that cannot be read is left alone, so the full validation afterwards reports it.
+  const blueprint = parsed.success && stackIssues(parsed.data, catalog).length === 0 ? withStoredPlaces(parsed.data, catalog) : upgraded;
+  return { ...vessel, blueprint, docked };
+}
 
 /** A vessel (or a docked partner's state) with its blueprint, and every docked partner's, in format 3. Safe to apply twice. */
 function migrateVesselTo11(vessel: Raw): Raw {

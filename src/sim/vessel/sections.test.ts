@@ -15,7 +15,7 @@ const rounded = (value: number): number => Math.round(value * 1e9) / 1e9 + 0;
 /** A blueprint with its parts in id order, so two versions of one design compare equal. */
 const canon = (blueprint: Blueprint) => ({
   parts: [...blueprint.parts]
-    .map(({ attachedTo: _link, ...part }) => part)
+    .map(({ attachedTo: _link, place: _place, ...part }) => part)
     .sort((a, b) => a.id.localeCompare(b.id)),
   // Where everything is: the root may be a different part (the top of the core) without anything having moved.
   placed: assemble(blueprint, catalog)

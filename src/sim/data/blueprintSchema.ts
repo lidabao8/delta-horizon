@@ -2,6 +2,13 @@ import { z } from 'zod';
 import { parseData } from './errors';
 
 /**
+ * Version 4 (Milestone SFS) gives each part a `place` (where it sits on the
+ * builder table, which way up, mirrored or not). A version 1, 2 or 3 blueprint
+ * is a valid version 4 one once its version number is changed
+ * (`upgradeBlueprint`); the places are then written from what the stacking
+ * rules made of it, where the catalog is at hand (`withStoredPlaces`, on
+ * loading a design, a save or the workbench).
+ *
  * Version 3 (Milestone 5b) lets any main part hang from the left or right of a
  * tank or capsule (with an `alongM` height), not only from a radial decoupler,
  * and lets the nose cone carry size params. A version 1 or 2 blueprint is a
@@ -11,7 +18,7 @@ import { parseData } from './errors';
  * numbers and crossfeed. A version 1 blueprint is a valid version 2 one once
  * its version number is changed: saves and design files migrate that way.
  */
-export const BLUEPRINT_FORMAT_VERSION = 3;
+export const BLUEPRINT_FORMAT_VERSION = 4;
 
 /**
  * The attachment points a part offers. Main parts stack on `top` and
@@ -101,6 +108,11 @@ export const BlueprintSchema = z
       ids.add(part.id);
     });
 
+    const placed = blueprint.parts.filter((part) => part.place).length;
+    if (placed !== 0 && placed !== blueprint.parts.length) {
+      ctx.addIssue({ code: 'custom', path: ['parts'], message: 'either every part has a place or none does' });
+    }
+
     const roots = blueprint.parts.filter((part) => part.attachedTo === null);
     if (roots.length !== 1) {
       ctx.addIssue({
@@ -167,14 +179,14 @@ export type PartInstance = z.infer<typeof PartInstanceSchema>;
 export type PartParams = z.infer<typeof PartParamsSchema>;
 
 /**
- * A blueprint of format 1 or 2 with its version changed to the current one;
+ * A blueprint of format 1, 2 or 3 with its version changed to the current one;
  * anything else is returned as it is. The one place the version step lives:
  * designs, saves and the builder's loose sections all use it.
  */
 export function upgradeBlueprint(raw: unknown): unknown {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
   const version = (raw as { formatVersion?: unknown }).formatVersion;
-  return version === 1 || version === 2 ? { ...raw, formatVersion: BLUEPRINT_FORMAT_VERSION } : raw;
+  return version === 1 || version === 2 || version === 3 ? { ...raw, formatVersion: BLUEPRINT_FORMAT_VERSION } : raw;
 }
 
 /** Validates the structure of a blueprint (upgrading an older format first), or throws a DataError naming `source`. */

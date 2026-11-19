@@ -1,3 +1,4 @@
+import { withoutPlaces } from '../sim/vessel/placement';
 import type { BuilderHandle, BuilderMarkers, BuilderView } from '../render/builderView/builderView';
 import { FINE_GRID_M, GRID_M, columnTargetAt, nodeTargetAt, sideTargetAt, surfaceTargetAt, type DropTarget, type Probe } from '../render/builderView/targets';
 import { drawnX } from '../render/flightView/vesselGraphic';
@@ -82,6 +83,17 @@ const snap = (value: number, step: number): number => Math.round(value / step) *
  * rocket there; let go anywhere else, it stays where it is, grayed out, loose.
  * All changes to the workbench go through `edit` and `commit`.
  */
+/** The workbench with every blueprint's places taken off (see `BuilderScene.pinned`): the same object when there are none. */
+function unplaced(workbench: Workbench): Workbench {
+  const design = withoutPlaces(workbench.design);
+  const loose = workbench.loose.map((piece) => {
+    const blueprint = withoutPlaces(piece.blueprint);
+    return blueprint === piece.blueprint ? piece : { ...piece, blueprint };
+  });
+  const same = design === workbench.design && loose.every((piece, index) => piece === workbench.loose[index]);
+  return same ? workbench : { ...workbench, design, loose: same ? workbench.loose : loose };
+}
+
 export class BuilderScene {
   private history: History<Workbench>;
   private selectedId: string | null = null;
@@ -124,7 +136,7 @@ export class BuilderScene {
     private readonly canvas: HTMLCanvasElement,
     private readonly onChange: (workbench: Workbench) => void,
   ) {
-    this.history = startHistory('design' in workbench ? workbench : emptyWorkbench(workbench));
+    this.history = startHistory(unplaced('design' in workbench ? workbench : emptyWorkbench(workbench)));
     this.rules = allowed(null, sim.catalog);
     this.engineerBodyId = sim.bodies.rootId;
 
@@ -614,7 +626,9 @@ export class BuilderScene {
 
   /** Records a new state of the workbench as one undo step. */
   /** The same workbench with the rocket moved so that its capsule (the anchor) stays where it was on the table when the design changed. */
-  private pinned(before: Workbench, after: Workbench): Workbench {
+  private pinned(before: Workbench, afterPlaced: Workbench): Workbench {
+    // The builder edits attachment trees and does not write places yet (Milestone SFS, session 2), so it works on blueprints without them.
+    const after = unplaced(afterPlaced);
     if (after.design === before.design || after.rocket !== before.rocket) return after;
     const was = this.anchorOf(this.assemblyOf(before.design));
     const now = this.anchorOf(this.assemblyOf(after.design));

@@ -1,3 +1,4 @@
+import { withoutPlaces } from './placement';
 import type { AttachNode, Blueprint, PartInstance, PartParams } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import { isStageable } from '../data/partSchema';
@@ -49,6 +50,7 @@ const isSurfaceKey = (blueprint: Blueprint, column: string, catalog?: Catalog): 
 
 /** The parts of a column, top first. */
 export function columnParts(blueprint: Blueprint, column: ColumnKey, catalog?: Catalog): PartInstance[] {
+  blueprint = withoutPlaces(blueprint);
   if (column === null) return coreColumn(blueprint);
   if (isSurfaceKey(blueprint, column, catalog)) return columnThrough(blueprint, byId(blueprint, column)!);
   const held = heldBy(blueprint, column);
@@ -61,6 +63,7 @@ export function columnParts(blueprint: Blueprint, column: ColumnKey, catalog?: C
  * hanging from the side of a tank or capsule (those links carry a height).
  */
 export function columnOfPart(blueprint: Blueprint, id: string): ColumnKey {
+  blueprint = withoutPlaces(blueprint);
   if (coreColumn(blueprint).some((part) => part.id === id)) return null;
   for (const part of blueprint.parts) {
     if (!part.attachedTo) continue;
@@ -79,6 +82,7 @@ export function columnOfPart(blueprint: Blueprint, id: string): ColumnKey {
  * decoupler (or, if it has gone, the part now nearest where it was).
  */
 export function rechain(blueprint: Blueprint, column: ColumnKey, order: readonly PartInstance[], heldIndex = 0, catalog?: Catalog): Blueprint {
+  blueprint = withoutPlaces(blueprint);
   const links = new Map<string, PartInstance['attachedTo']>();
   if (column !== null && isSurfaceKey(blueprint, column, catalog)) {
     // Hanging from the side of a tank or capsule: whichever part is held takes the old held part's link (side and height).
@@ -119,6 +123,7 @@ export const heldIndexOf = (blueprint: Blueprint, column: ColumnKey, catalog?: C
 
 /** An instance id not yet used in the blueprint: "tank-1", "tank-2" and so on. */
 export function freshId(blueprint: Blueprint, partId: string, taken: ReadonlySet<string> = new Set()): string {
+  blueprint = withoutPlaces(blueprint);
   const used = new Set([...blueprint.parts.map((part) => part.id), ...taken]);
   for (let n = 1; ; n += 1) {
     const id = `${partId}-${n}`;
@@ -134,6 +139,7 @@ export const defaultParams = (catalog: Catalog, partId: string): PartParams | un
 
 /** Closes up gaps in the stage numbers, keeping their order. */
 export function compactStages(blueprint: Blueprint): Blueprint {
+  blueprint = withoutPlaces(blueprint);
   const used = [...new Set(blueprint.parts.flatMap((part) => (part.stage === undefined ? [] : [part.stage])))].sort((a, b) => a - b);
   const renumber = new Map(used.map((stage, index) => [stage, index]));
   return { ...blueprint, parts: blueprint.parts.map((part) => (part.stage === undefined ? part : { ...part, stage: renumber.get(part.stage)! })) };
@@ -199,6 +205,7 @@ export function addPart(
   column: ColumnKey = null,
   symmetric = true,
 ): Added {
+  blueprint = withoutPlaces(blueprint);
   const def = catalog.parts[partId];
   if (!def) throw new Error(`Unknown part "${partId}".`);
   if (def.sideMount) throw new Error(`"${def.name}" goes on the side of a part, not in a column.`);
@@ -250,6 +257,7 @@ export function addSidePart(
   alongM: number,
   symmetric = true,
 ): Added {
+  blueprint = withoutPlaces(blueprint);
   const def = catalog.parts[partId];
   if (!def) throw new Error(`Unknown part "${partId}".`);
   if (!def.sideMount) throw new Error(`"${def.name}" is not a side part.`);
@@ -269,6 +277,7 @@ export function addSidePart(
 
 /** Every part attached beyond `id` (away from the root), and `id` itself. */
 export function subtree(blueprint: Blueprint, id: string): Set<string> {
+  blueprint = withoutPlaces(blueprint);
   const ids = new Set([id]);
   for (let grew = true; grew; ) {
     grew = false;
@@ -290,6 +299,7 @@ export function subtree(blueprint: Blueprint, id: string): Set<string> {
  * empty.
  */
 export function removePart(blueprint: Blueprint, catalog: Catalog, id: string): Blueprint {
+  blueprint = withoutPlaces(blueprint);
   const part = byId(blueprint, id);
   if (!part) return blueprint;
   const core = coreColumn(blueprint);
@@ -353,6 +363,7 @@ export function removePart(blueprint: Blueprint, catalog: Catalog, id: string): 
  * Parts on its sides go with it.
  */
 export function movePart(blueprint: Blueprint, id: string, index: number, catalog?: Catalog): Blueprint {
+  blueprint = withoutPlaces(blueprint);
   const column = columnOfPart(blueprint, id);
   const order = columnParts(blueprint, column, catalog);
   const from = order.findIndex((part) => part.id === id);
@@ -368,6 +379,7 @@ export function movePart(blueprint: Blueprint, id: string, index: number, catalo
 
 /** Moves a side part (and its twin) to `alongM` below the top of its parent. */
 export function moveSidePart(blueprint: Blueprint, id: string, alongM: number): Blueprint {
+  blueprint = withoutPlaces(blueprint);
   const part = byId(blueprint, id);
   if (!part?.attachedTo || part.attachedTo.alongM === undefined || part.attachedTo.alongM === alongM) return blueprint;
   const ids = new Set([id, ...(part.mirror ? [part.mirror] : [])]);
@@ -391,6 +403,7 @@ export function resizeTank(
   id: string,
   size: { readonly diameterM?: number; readonly lengthM?: number },
 ): Blueprint {
+  blueprint = withoutPlaces(blueprint);
   const part = byId(blueprint, id);
   const def = part ? catalog.parts[part.partId] : undefined;
   // A tank, or a part sized like one (the nose cone).
@@ -405,6 +418,7 @@ export function resizeTank(
 
 /** Sets an engine's thrust limit (and its twin's), kept within 1–100%. Other parts are left alone. */
 export function setThrustLimit(blueprint: Blueprint, catalog: Catalog, id: string, thrustLimit: number): Blueprint {
+  blueprint = withoutPlaces(blueprint);
   const part = byId(blueprint, id);
   if (!part || !catalog.parts[part.partId]?.engine) return blueprint;
   return withParams(blueprint, id, (params) => ({ ...params, thrustLimit: clamp(thrustLimit, MIN_THRUST_LIMIT, 1) }));
@@ -412,6 +426,7 @@ export function setThrustLimit(blueprint: Blueprint, catalog: Catalog, id: strin
 
 /** Turns a radial decoupler's crossfeed (and its twin's) on or off. Other parts are left alone. */
 export function setCrossfeed(blueprint: Blueprint, catalog: Catalog, id: string, crossfeed: boolean): Blueprint {
+  blueprint = withoutPlaces(blueprint);
   const part = byId(blueprint, id);
   if (!part || !catalog.parts[part.partId]?.radialDecoupler || Boolean(part.params?.crossfeed) === crossfeed) return blueprint;
   return withParams(blueprint, id, (params) => ({ ...params, crossfeed }));
@@ -423,6 +438,7 @@ export function setCrossfeed(blueprint: Blueprint, catalog: Catalog, id: string,
  * from then on (manual staging), closed up so there are no empty stages.
  */
 export function setStage(blueprint: Blueprint, catalog: Catalog, id: string, stage: number): Blueprint {
+  blueprint = withoutPlaces(blueprint);
   const numbered = hasManualStaging(blueprint, catalog) ? blueprint : autoStage(blueprint, catalog);
   const part = byId(numbered, id);
   if (!part || part.stage === undefined) return blueprint;
@@ -432,12 +448,14 @@ export function setStage(blueprint: Blueprint, catalog: Catalog, id: string, sta
 
 /** Back to the automatic staging sequence: the design's stage numbers are dropped. */
 export function resetStaging(blueprint: Blueprint): Blueprint {
+  blueprint = withoutPlaces(blueprint);
   if (!blueprint.parts.some((part) => part.stage !== undefined)) return blueprint;
   return { ...blueprint, parts: blueprint.parts.map(({ stage: _stage, ...part }) => part) };
 }
 
 /** Renames the design. A blank name is ignored. */
 export function renameDesign(blueprint: Blueprint, name: string): Blueprint {
+  blueprint = withoutPlaces(blueprint);
   const trimmed = name.trim();
   return trimmed && trimmed !== blueprint.name ? { ...blueprint, name: trimmed } : blueprint;
 }

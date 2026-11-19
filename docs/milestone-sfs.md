@@ -68,7 +68,7 @@ Add **blueprint format 4** with two layouts. `layout: 'attached'` is today's for
 
 ## Steps (to be ticked when built)
 
-**Status:** [x] F0  [ ] F1  [x] F2  [x] F3  [x] F4  [ ] F5  [ ] F6  [ ] F7  [ ] F8  [ ] F9  [ ] F10
+**Status:** [x] F0  [x] F1  [x] F2  [x] F3  [x] F4  [ ] F5  [ ] F6  [ ] F7  [ ] F8  [ ] F9  [ ] F10
 
 **F0. Look first.** Audit every reader of `columns`, `core`, `sideParts`, `acrossM`, `parentId` and the column-key helpers; write, per reader, whether it needs the general form, and write the list into this file. Add the equivalence test harness (converting needs F2; the harness lists the designs). **Done when:** the audit is in this file and the baseline passes. Physics core: no. Advisor: no.
 
@@ -156,3 +156,5 @@ Still open: the user's approval of this plan as a whole (nothing is built until 
 **Touches that are not tree edges** (`touchReport.test.ts`, rule: gap <= 0.02 m, overlap >= 0.1 m): none in 15 of 17 designs; the leg lander (engine against both legs) and the boosters with RCS blocks (booster tank against the RCS block) have two each. A geometry-derived join would have changed those; the stored tree keeps them as they were.
 
 **F2/F3/F4 built.** One assembler: every blueprint is placed from `place` (stored, or, until F1 stores them, written by the stack rules), so all designs fly through the general path. `placedEquivalence.test.ts` shows it matches the stack rules on 17 designs within 1e-9 (in fact 1e-15); with `COMPARE_GOLDEN=1` every flight record agrees to 0 and only the assembly-figure records moved by at most 4e-15, so those four files were re-recorded alone. `sideways.test.ts` (hand-worked tank and engine lying on their side) and `sidewaysThrust.test.ts` (rocket equation across the axis, exact cancellation of a mirrored pair, torque by lever) cover rotated parts.
+
+**F1 built.** Blueprint, design format 4; save format 12 (migration 11 to 12 writes each vessel's, partner's and revert world's places); the schema refuses a blueprint with places on some parts only; `parseDesign` writes places on load (`withStoredPlaces`); the workbench record is unchanged (still version 2, the builder strips places while it edits: `BuilderScene.pinned`, and the builder functions strip their input). The advisor subagent (Opus) reviewed the plan: kept the migration where the catalog is, asked for the all-or-none rule and no places written at workbench load (done), warned that continuation records may move by ulps (they did: `flight-starter-early-drops` and `docking/assembly-starter` moved by under 2e-15 and were re-recorded alone), and that vessels launched from the builder carry no places until a load writes them (known; they fly identically). Known wrong value: `flip` is true for anything hung on a right node, including right-hung booster tanks. Fixtures written once: `design-v3.json`, `save-v11-docked.json` (+ `-after`); `format12.test.ts`.

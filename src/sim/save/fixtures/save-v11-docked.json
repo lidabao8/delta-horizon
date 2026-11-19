@@ -1,0 +1,211 @@
+{
+ "kind": "delta-horizon-save",
+ "formatVersion": 11,
+ "world": {
+  "timeS": 0,
+  "vessels": [
+   {
+    "id": "vessel-2",
+    "name": "Host",
+    "blueprint": {
+     "formatVersion": 3,
+     "name": "Host",
+     "parts": [
+      {
+       "id": "capsule",
+       "partId": "capsule",
+       "attachedTo": null
+      },
+      {
+       "id": "port",
+       "partId": "docking-port",
+       "attachedTo": {
+        "instanceId": "capsule",
+        "node": "top"
+       }
+      },
+      {
+       "id": "tank",
+       "partId": "tank",
+       "params": {
+        "diameterM": 1.25,
+        "lengthM": 2
+       },
+       "attachedTo": {
+        "instanceId": "capsule",
+        "node": "bottom"
+       }
+      },
+      {
+       "id": "engine",
+       "partId": "engine-l",
+       "attachedTo": {
+        "instanceId": "tank",
+        "node": "bottom"
+       },
+       "stage": 0
+      },
+      {
+       "id": "rcs-l",
+       "partId": "rcs-block",
+       "mirror": "rcs-r",
+       "attachedTo": {
+        "instanceId": "tank",
+        "node": "left",
+        "alongM": 1
+       }
+      },
+      {
+       "id": "rcs-r",
+       "partId": "rcs-block",
+       "mirror": "rcs-l",
+       "attachedTo": {
+        "instanceId": "tank",
+        "node": "right",
+        "alongM": 1
+       }
+      }
+     ]
+    },
+    "propellant": {
+     "tank": 2454.369260617026,
+     "d1/tank": 2454.369260617026
+    },
+    "bodyId": "cradle",
+    "motion": {
+     "kind": "physics",
+     "r": {
+      "x": 4.408728476930471e-11,
+      "y": 720000
+     },
+     "v": {
+      "x": 2362.3787446836996,
+      "y": 0
+     }
+    },
+    "angleRad": 0,
+    "angularRateRadS": 0,
+    "throttle": 0,
+    "steer": 0,
+    "translate": {
+     "along": 0,
+     "across": 0
+    },
+    "nextStage": 0,
+    "legs": {
+     "deployed": true,
+     "changedAtS": null
+    },
+    "launchedAtS": 0,
+    "isDebris": false,
+    "sasMode": "hold",
+    "sasHoldAngleRad": 0,
+    "velocityReference": "orbit",
+    "parachute": {
+     "status": "stowed"
+    },
+    "nodes": [],
+    "records": [],
+    "fundedShare": 1,
+    "docked": [
+     {
+      "dockId": "d1",
+      "hostPortId": "port",
+      "portId": "port",
+      "partner": {
+       "id": "vessel-1",
+       "name": "Visitor",
+       "blueprint": {
+        "formatVersion": 3,
+        "name": "Visitor",
+        "parts": [
+         {
+          "id": "capsule",
+          "partId": "capsule",
+          "attachedTo": null
+         },
+         {
+          "id": "port",
+          "partId": "docking-port",
+          "attachedTo": {
+           "instanceId": "capsule",
+           "node": "top"
+          }
+         },
+         {
+          "id": "tank",
+          "partId": "tank",
+          "params": {
+           "diameterM": 1.25,
+           "lengthM": 2
+          },
+          "attachedTo": {
+           "instanceId": "capsule",
+           "node": "bottom"
+          }
+         },
+         {
+          "id": "engine",
+          "partId": "engine-l",
+          "attachedTo": {
+           "instanceId": "tank",
+           "node": "bottom"
+          },
+          "stage": 0
+         },
+         {
+          "id": "rcs-l",
+          "partId": "rcs-block",
+          "mirror": "rcs-r",
+          "attachedTo": {
+           "instanceId": "tank",
+           "node": "left",
+           "alongM": 1
+          }
+         },
+         {
+          "id": "rcs-r",
+          "partId": "rcs-block",
+          "mirror": "rcs-l",
+          "attachedTo": {
+           "instanceId": "tank",
+           "node": "right",
+           "alongM": 1
+          }
+         }
+        ]
+       },
+       "nextStage": 0,
+       "launchedAtS": 0,
+       "isDebris": false,
+       "sasMode": "hold",
+       "sasHoldAngleRad": 0,
+       "velocityReference": "orbit",
+       "nodes": [],
+       "records": [],
+       "fundedShare": 1,
+       "docked": [],
+       "controlPartId": null,
+       "disabledEngines": []
+      },
+      "lead": "vessel-1"
+     }
+    ],
+    "controlPartId": null,
+    "disabledEngines": []
+   }
+  ],
+  "activeVesselId": "vessel-2",
+  "nextVesselNumber": 3,
+  "warpTarget": null,
+  "target": null,
+  "landedOn": [],
+  "career": null,
+  "warp": {
+   "kind": "physics",
+   "factor": 1
+  }
+ },
+ "revertToLaunch": null,
+ "revertToBuilder": null
+}

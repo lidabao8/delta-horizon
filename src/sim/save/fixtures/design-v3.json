@@ -1,0 +1,102 @@
+{
+ "kind": "delta-horizon-design",
+ "formatVersion": 3,
+ "blueprint": {
+  "formatVersion": 3,
+  "name": "Lumen Starter",
+  "parts": [
+   {
+    "id": "capsule",
+    "partId": "capsule",
+    "attachedTo": null
+   },
+   {
+    "id": "parachute",
+    "partId": "parachute",
+    "attachedTo": {
+     "instanceId": "capsule",
+     "node": "top"
+    }
+   },
+   {
+    "id": "lander-tank",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 2
+    },
+    "attachedTo": {
+     "instanceId": "capsule",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "lander-engine",
+    "partId": "engine-a",
+    "params": {
+     "thrustLimit": 0.1
+    },
+    "attachedTo": {
+     "instanceId": "lander-tank",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "decoupler-2",
+    "partId": "decoupler",
+    "attachedTo": {
+     "instanceId": "lander-engine",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "stage-2-tank",
+    "partId": "tank",
+    "params": {
+     "diameterM": 1.25,
+     "lengthM": 4
+    },
+    "attachedTo": {
+     "instanceId": "decoupler-2",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "stage-2-engine",
+    "partId": "engine-a",
+    "attachedTo": {
+     "instanceId": "stage-2-tank",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "decoupler-1",
+    "partId": "decoupler",
+    "attachedTo": {
+     "instanceId": "stage-2-engine",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "stage-1-tank",
+    "partId": "tank",
+    "params": {
+     "diameterM": 2,
+     "lengthM": 4
+    },
+    "attachedTo": {
+     "instanceId": "decoupler-1",
+     "node": "bottom"
+    }
+   },
+   {
+    "id": "stage-1-engine",
+    "partId": "engine-a",
+    "attachedTo": {
+     "instanceId": "stage-1-tank",
+     "node": "bottom"
+    }
+   }
+  ]
+ }
+}

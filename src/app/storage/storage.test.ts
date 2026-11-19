@@ -1,3 +1,4 @@
+import { withStoredPlaces } from '../../sim/vessel/placement';
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { DataError } from '../../sim/data/errors';
@@ -136,7 +137,7 @@ describe('DesignLibrary', () => {
 
   it('saves, loads, renames and deletes named designs', async () => {
     const id = await library.save(tall);
-    expect(await library.load(id)).toEqual(tall);
+    expect(await library.load(id)).toEqual(withStoredPlaces(tall, catalog));
     // Saving again under the same name replaces it rather than adding another.
     expect(await library.save(tall)).toBe(id);
     expect((await library.list()).filter((entry) => entry.name === 'Tall Boy')).toHaveLength(1);

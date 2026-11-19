@@ -11,7 +11,7 @@ const catalog = testCatalog();
 
 /** A capsule on a 2 m tank and an engine: room beside it for a long tank hanging from its side. */
 const base = (): Blueprint => ({
-  formatVersion: 3,
+  formatVersion: 4,
   name: 'Base',
   parts: [
     { id: 'capsule', partId: 'capsule', attachedTo: null },

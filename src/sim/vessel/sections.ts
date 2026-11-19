@@ -1,3 +1,4 @@
+import { withoutPlaces } from './placement';
 import type { Blueprint, PartInstance } from '../data/blueprintSchema';
 import { BLUEPRINT_FORMAT_VERSION } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
@@ -88,6 +89,7 @@ const flipEnd = (node: PartInstance['attachedTo'] extends infer L ? (L extends {
  * a design with no capsule, or the capsule not in the core, is returned as it is.
  */
 export function rootedAtCommand(blueprint: Blueprint, catalog: Catalog): Blueprint {
+  blueprint = withoutPlaces(blueprint);
   const command = blueprint.parts.find((part) => catalog.parts[part.partId]?.command);
   if (!command || command.attachedTo === null) return blueprint;
   const path: PartInstance[] = [];
@@ -109,6 +111,7 @@ export function rootedAtCommand(blueprint: Blueprint, catalog: Catalog): Bluepri
  * The root of the rocket takes the whole rocket (`rest` is null).
  */
 export function detachSection(original: Blueprint, catalog: Catalog, id: string, symmetric = true): Detached {
+  original = withoutPlaces(original);
   const blueprint = rootedAtCommand(original, catalog);
   const part = byId(blueprint.parts, id);
   if (!part) return { ok: false, reason: `There is no part "${id}".` };
@@ -199,6 +202,7 @@ function withStages(before: Blueprint, after: Blueprint, incoming: ReadonlySet<s
  * places; a single section with `symmetric` on gets a twin copy.
  */
 export function attachSection(blueprint: Blueprint, catalog: Catalog, section: Section, place: Place, symmetric = true): Attached {
+  blueprint = withoutPlaces(blueprint);
   const rootPart = byId(section.parts, section.roots[0]!);
   const rootDef = rootPart ? catalog.parts[rootPart.partId] : undefined;
   if (!rootPart || !rootDef) return { ok: false, reason: 'That section is empty.' };

@@ -44,13 +44,29 @@ export function placesOf(blueprint: Blueprint, catalog: Catalog): ReadonlyMap<st
   if (!places) {
     if (blueprint.parts.every((part) => part.place)) {
       places = new Map(blueprint.parts.map((part) => [part.id, part.place!]));
-    } else if (blueprint.parts.some((part) => part.place && (part.place.rot !== 0))) {
-      // The stacking rules cannot place a turned part: a blueprint that mixes placed and unplaced parts must not lose its turns silently.
-      throw new Error(`Blueprint "${blueprint.name}" has turned parts but not every part has a place.`);
+    } else if (blueprint.parts.some((part) => part.place)) {
+      // The schema refuses this; reaching it is a bug (a half-edited blueprint), and silently re-placing would lose places and turns.
+      throw new Error(`Blueprint "${blueprint.name}" has places on some parts but not all.`);
     } else {
       places = stackPlaces(blueprint, catalog);
     }
     perCatalog.set(blueprint, places);
   }
   return places;
+}
+
+/**
+ * The blueprint with a `place` on every part: itself when it has them, otherwise with the stacking rules' places written in.
+ * Applied when an old design or save is loaded (format 4), so everything that is stored carries its places.
+ */
+export function withStoredPlaces(blueprint: Blueprint, catalog: Catalog): Blueprint {
+  if (blueprint.parts.every((part) => part.place)) return blueprint;
+  const places = stackPlaces(blueprint, catalog);
+  return { ...blueprint, parts: blueprint.parts.map((part) => ({ ...part, place: places.get(part.id)! })) };
+}
+
+/** The blueprint with every part's `place` removed: what the builder returns until it writes places itself. */
+export function withoutPlaces(blueprint: Blueprint): Blueprint {
+  if (blueprint.parts.every((part) => !part.place)) return blueprint;
+  return { ...blueprint, parts: blueprint.parts.map(({ place: _place, ...rest }) => rest) };
 }

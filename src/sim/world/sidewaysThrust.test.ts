@@ -34,7 +34,7 @@ describe('a rocket laid on its side: every part lies on the table, so the engine
   // Capsule, tank and engine in a row along the table's x axis, all centred at y = 0 and turned a quarter.
   const row = (): Blueprint => {
     const stack: Blueprint = {
-      formatVersion: 3,
+      formatVersion: 4,
       name: 'Sideways',
       parts: [
         { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -86,7 +86,7 @@ describe('a mirrored pair of engines lying on opposite sides', () => {
   // Capsule, tank, and an engine on each side of the tank, tops toward it (rot 3 on the left pushes right; rot 1 on the right pushes left).
   const pair = (): Blueprint => {
     const stack: Blueprint = {
-      formatVersion: 3,
+      formatVersion: 4,
       name: 'Pair',
       parts: [
         { id: 'capsule', partId: 'capsule', attachedTo: null },

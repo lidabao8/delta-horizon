@@ -13,7 +13,7 @@ import { tickWorld } from './warp';
 const sim = testSim();
 const orbit = { r: { x: 0, y: 7.4e6 }, v: { x: -2300, y: 0 } };
 const rocket = (engine: string): Blueprint => ({
-  formatVersion: 3,
+  formatVersion: 4,
   name: 'Gimbal test',
   parts: [
     { id: 'capsule', partId: 'capsule', attachedTo: null },

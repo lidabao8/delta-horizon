@@ -13,7 +13,7 @@ const catalog = testCatalog();
 
 /** A capsule on a wide (2.5 m) tank, with two engines hanging off the axis from the tank's bottom face, a mirrored pair. */
 const twinEngines = (acrossM = 0.7): Blueprint => ({
-  formatVersion: 3,
+  formatVersion: 4,
   name: 'Wide tank, two engines',
   parts: [
     { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -48,7 +48,7 @@ describe('parts off the axis on a face (Milestone 5)', () => {
 
   it('can put a tank off the center of the capsule', () => {
     const design: Blueprint = {
-      formatVersion: 3,
+      formatVersion: 4,
       name: 'Off-center tank',
       parts: [
         { id: 'capsule', partId: 'capsule', attachedTo: null },

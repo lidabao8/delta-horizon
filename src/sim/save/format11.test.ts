@@ -23,7 +23,7 @@ describe('design format 3', () => {
   it('a format 2 design file loads as the same design, format 3', () => {
     const design = deserializeDesign(fixture('design-v2.json'), catalog, 'design-v2.json');
     expect(design).toEqual(starterRocket());
-    expect(design.formatVersion).toBe(3);
+    expect(design.formatVersion).toBe(4);
   });
 });
 
@@ -34,9 +34,9 @@ describe('save format 11', () => {
     const loaded = deserializeSave(raw, sim.catalog, 'save-v10-docked.json').world;
     const docked = loaded.vessels.flatMap((vessel) => [vessel, ...vessel.docked.map((dock) => dock.partner)]);
     expect(docked.length).toBeGreaterThan(1);
-    for (const vessel of docked) expect(vessel.blueprint.formatVersion).toBe(3);
+    for (const vessel of docked) expect(vessel.blueprint.formatVersion).toBe(4);
     const saved = serializeSave({ world: loaded, revertToLaunch: null, revertToBuilder: null }, sim.catalog);
-    expect(saved.formatVersion).toBe(11);
+    expect(saved.formatVersion).toBe(12);
     // Loading the saved file again (the migration is safe to apply twice) gives the same world.
     expect(normalise(deserializeSave(JSON.parse(JSON.stringify(saved)), sim.catalog, 'again').world)).toEqual(normalise(loaded));
   });

@@ -17,7 +17,7 @@ const catalog = testCatalog();
 const tug = () =>
   parseBlueprint(
     {
-      formatVersion: 3,
+      formatVersion: 4,
       name: 'Tug',
       parts: [
         { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -34,7 +34,7 @@ const tug = () =>
 const tanker = () =>
   parseBlueprint(
     {
-      formatVersion: 3,
+      formatVersion: 4,
       name: 'Tanker',
       parts: [
         { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -64,7 +64,7 @@ describe('docking ports', () => {
     // A port at the bottom of a column faces down.
     const bottom = parseBlueprint(
       {
-        formatVersion: 3,
+        formatVersion: 4,
         name: 'Bottom port',
         parts: [
           { id: 'capsule', partId: 'capsule', attachedTo: null },

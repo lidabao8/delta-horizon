@@ -1,0 +1,340 @@
+{
+ "checkpoints": [
+  {
+   "timeS": 0,
+   "activeVesselId": "vessel-2",
+   "nextVesselNumber": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-2",
+     "name": "Host",
+     "parts": [
+      "port",
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 2454.369260617026,
+      "d1/tank": 2454.369260617026
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 4.408728476930471e-11,
+       "y": 720000
+      },
+      "v": {
+       "x": 2362.3787446836996,
+       "y": 0
+      }
+     },
+     "angleRad": 0,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 0,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "port",
+      "tank",
+      "engine",
+      "rcs-l",
+      "rcs-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ],
+   "warp": {
+    "kind": "physics",
+    "factor": 1
+   }
+  },
+  {
+   "timeS": 2.499999999999996,
+   "activeVesselId": "vessel-2",
+   "nextVesselNumber": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-2",
+     "name": "Host",
+     "parts": [
+      "port",
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 2454.369260617026,
+      "d1/tank": 2454.369260617026
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 5905.8806322970195,
+       "y": 719975.7777689173
+      },
+      "v": {
+       "x": 2362.299269567228,
+       "y": -19.377676214413224
+      }
+     },
+     "angleRad": 0,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 0,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "port",
+      "tank",
+      "engine",
+      "rcs-l",
+      "rcs-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ],
+   "warp": {
+    "kind": "physics",
+    "factor": 1
+   }
+  },
+  {
+   "timeS": 4.999999999999988,
+   "activeVesselId": "vessel-2",
+   "nextVesselNumber": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-2",
+     "name": "Host",
+     "parts": [
+      "port",
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 2454.369260617026,
+      "d1/tank": 2454.369260617026
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 11811.36389346782,
+       "y": 719903.1127054361
+      },
+      "v": {
+       "x": 2362.060849565216,
+       "y": -38.75404862174003
+      }
+     },
+     "angleRad": 0,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 0,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "port",
+      "tank",
+      "engine",
+      "rcs-l",
+      "rcs-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ],
+   "warp": {
+    "kind": "physics",
+    "factor": 1
+   }
+  },
+  {
+   "timeS": 7.499999999999979,
+   "activeVesselId": "vessel-2",
+   "nextVesselNumber": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-2",
+     "name": "Host",
+     "parts": [
+      "port",
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 2454.369260617026,
+      "d1/tank": 2454.369260617026
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 17716.052439122974,
+       "y": 719782.0096987516
+      },
+      "v": {
+       "x": 2361.6635007195114,
+       "y": -58.12781350261931
+      }
+     },
+     "angleRad": 0,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 0,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "port",
+      "tank",
+      "engine",
+      "rcs-l",
+      "rcs-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ],
+   "warp": {
+    "kind": "physics",
+    "factor": 1
+   }
+  },
+  {
+   "timeS": 10.000000000000076,
+   "activeVesselId": "vessel-2",
+   "nextVesselNumber": 3,
+   "landedOn": [],
+   "career": null,
+   "vessels": [
+    {
+     "id": "vessel-2",
+     "name": "Host",
+     "parts": [
+      "port",
+      "capsule",
+      "tank",
+      "engine"
+     ],
+     "propellant": {
+      "tank": 2454.369260617026,
+      "d1/tank": 2454.369260617026
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 23619.54897834465,
+       "y": 719612.4768971546
+      },
+      "v": {
+       "x": 2361.1072497653226,
+       "y": -77.49766731313467
+      }
+     },
+     "angleRad": 0,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 0,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "port",
+      "tank",
+      "engine",
+      "rcs-l",
+      "rcs-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": true,
+      "changedAtS": null
+     }
+    }
+   ],
+   "warp": {
+    "kind": "physics",
+    "factor": 1
+   }
+  }
+ ],
+ "events": []
+}
