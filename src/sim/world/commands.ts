@@ -1,7 +1,7 @@
 import { sasRestAngle } from '../flight/attitude';
 import type { SasMode, VelocityReference } from '../flight/sas';
 import { clamp } from '../math/angles';
-import { assemble } from '../vessel/assemble';
+import { assemble, isSideways } from '../vessel/assemble';
 import { hasLegs, massProps } from '../vessel/massProps';
 import type { PartDef } from '../data/partSchema';
 import { nextStageToFire } from '../vessel/staging';
@@ -280,7 +280,8 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
  * event, in that order, however many parts take part.
  */
 function stage(world: WorldState, vessel: VesselState, sim: SimContext): CommandResult {
-  if (vessel.docked.length > 0) return stageMerged(world, vessel, sim);
+  // A docked vessel, or one with a part lying on its side, separates through the splitter, which does not assume a stack.
+  if (vessel.docked.length > 0 || vesselAssembly(vessel, sim.catalog).allParts.some(isSideways)) return stageMerged(world, vessel, sim);
   const firing = nextStageToFire(vessel.blueprint, vessel.nextStage);
   if (firing === null) return unchanged(world);
   const inStage = (partOf: (def: PartDef) => unknown) =>

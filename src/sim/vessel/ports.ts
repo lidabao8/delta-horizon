@@ -13,6 +13,8 @@ export type PortFacing = 'up' | 'down' | 'left' | 'right';
 export function portFacing(assembly: Assembly, port: StackPart): PortFacing | null {
   const kind = port.def.dockingPort?.kind;
   if (!kind) return null;
+  // A port lying on its side has no open face the dock rules can place (docks needing a quarter turn are refused).
+  if (port.turns === 1 || port.turns === 3) return null;
   if (kind === 'side') {
     // Outward from the part it is mounted on, wherever that part is (a booster's inner face, a turned partner).
     const parent = port.parentId === null ? undefined : assembly.allParts.find((part) => part.instanceId === port.parentId);

@@ -208,3 +208,4 @@ Nothing in this section is a decision. Each line waits for the user; the reasons
 - 2026-11-19: Burn direction is the net thrust vector: node gain is 2D, SAS maneuver mode aims the push (`burnTurnRad`), a pair whose push cancels gives no direction.
 - 2026-11-19: Across positions are measured from the root's x (`rootX - x`), so a piece cut from a bigger vessel keeps its places.
 - 2026-11-19: Format 4/12: places are kept as the parent vessel's when a piece is cut away (no translation; across is measured from the root's x). The builder works on place-free blueprints; places are written at load.
+- 2026-11-19: Staging with a part on its side goes through `splitVessel`, not `separateStage`; docks that need a quarter turn are refused.

@@ -1,5 +1,5 @@
 import type { Vec2 } from '../math/vec2';
-import type { Assembly } from '../vessel/assemble';
+import { acrossSpanM, alongSpanM, type Assembly } from '../vessel/assemble';
 import type { MassProps } from '../vessel/massProps';
 
 /**
@@ -27,9 +27,9 @@ export function partBoxes(assembly: Assembly): readonly PartBox[] {
     boxes = assembly.allParts.map((part) => ({
       partId: part.instanceId,
       alongMinM: part.bottomM,
-      alongMaxM: part.bottomM + part.heightM,
-      acrossMinM: part.acrossM - part.diameterM / 2,
-      acrossMaxM: part.acrossM + part.diameterM / 2,
+      alongMaxM: part.bottomM + alongSpanM(part),
+      acrossMinM: part.acrossM - acrossSpanM(part) / 2,
+      acrossMaxM: part.acrossM + acrossSpanM(part) / 2,
     }));
     boxCache.set(assembly, boxes);
   }

@@ -1,4 +1,5 @@
 import type { Vec2 } from '../math/vec2';
+import { isSideways } from '../vessel/assemble';
 import { splitAtDecouplers } from '../vessel/staging';
 import { massProps } from '../vessel/massProps';
 import { vesselAssembly } from '../vessel/merged';
@@ -288,6 +289,17 @@ export function decouplerPushes(vessel: VesselState, decouplerIds: readonly stri
     const impulseNs = decoupler.def.decoupler?.ejectImpulseNs ?? decoupler.def.radialDecoupler?.ejectImpulseNs ?? 0;
     // A stack decoupler pushes the piece leaving with it away from what it holds: down for one below its parent (always so in the core), up for one above it (a column hanging from the side of a part can have one).
     const leavesUp = !decoupler.reversed && decoupler.centreM > parent.centreM;
+    if (isSideways(decoupler) || isSideways(parent)) {
+      // A decoupler or a part lying on its side: the piece leaves along the line from what holds it to the decoupler.
+      const dAlong = decoupler.centreM - parent.centreM;
+      const dAcross = decoupler.acrossM - parent.acrossM;
+      const length = Math.hypot(dAlong, dAcross) || 1;
+      const [along, across] = [(impulseNs * dAlong) / length, (impulseNs * dAcross) / length];
+      return [
+        { partId: id, alongNs: along, acrossNs: across, at: null },
+        { partId: parent.instanceId, alongNs: -along, acrossNs: -across, at: null },
+      ];
+    }
     const along = decoupler.def.radialDecoupler ? 0 : decoupler.reversed ? impulseNs : leavesUp ? impulseNs : -impulseNs;
     const across = decoupler.def.radialDecoupler ? (decoupler.acrossM - parent.acrossM > 0 ? impulseNs : -impulseNs) : 0;
     return [

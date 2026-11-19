@@ -127,3 +127,48 @@ describe('a mirrored pair of engines lying on opposite sides', () => {
     world = tickWorld(world, [], sim).world;
   });
 });
+
+describe('a decoupler in a stack lying on its side (Milestone SFS, F5)', () => {
+  // A row on the table, tops toward the vessel's left: capsule, tank, decoupler, tank, engine, left to right.
+  const row = (): Blueprint => {
+    const ids = ['capsule', 'tank-a', 'decoupler', 'tank-b', 'engine'];
+    const stack: Blueprint = {
+      formatVersion: 4,
+      name: 'Row',
+      parts: [
+        { id: 'capsule', partId: 'capsule', attachedTo: null },
+        { id: 'tank-a', partId: 'tank', params: { diameterM: 1.25, lengthM: 2 }, attachedTo: { instanceId: 'capsule', node: 'bottom' } },
+        { id: 'decoupler', partId: 'decoupler', attachedTo: { instanceId: 'tank-a', node: 'bottom' } },
+        { id: 'tank-b', partId: 'tank', params: { diameterM: 1.25, lengthM: 2 }, attachedTo: { instanceId: 'decoupler', node: 'bottom' } },
+        { id: 'engine', partId: 'engine-a', attachedTo: { instanceId: 'tank-b', node: 'bottom' } },
+      ],
+    };
+    const placedParts = assemble(stack, catalog).allParts;
+    const overrides: Record<string, { x: number; y: number; rot: 1 }> = {};
+    // Centres along x: running sum of lengths.
+    let cursor = 0;
+    for (const id of ids) {
+      const length = placedParts.find((part) => part.instanceId === id)!.heightM;
+      overrides[id] = { x: cursor + length / 2, y: 0, rot: 1 };
+      cursor += length;
+    }
+    return withPlaces(stack, overrides, { engine: 0, decoupler: 1 });
+  };
+
+  it('drops the far side along the join, away from the capsule, and conserves momentum', () => {
+    const start = spawnInFlight(emptyWorld(), row(), 'cradle', START, 0, sim, false).world;
+    let world = tickWorld(start, [{ type: 'setSasMode', mode: 'off' } as never, { type: 'stage' }], sim).world;
+    world = tickWorld(world, [{ type: 'stage' }], sim).world;
+    expect(world.vessels).toHaveLength(2);
+    const kept = world.vessels.find((vessel) => !vessel.isDebris)!;
+    const debris = world.vessels.find((vessel) => vessel.isDebris)!;
+    expect(kept.blueprint.parts.map((part) => part.id).sort()).toEqual(['capsule', 'tank-a']);
+    expect(debris.blueprint.parts.map((part) => part.id)).toContain('engine');
+    // The row lies along the table's x axis, so across the vessel: the debris leaves toward the right (−y with the nose along +x).
+    const keptV = (kept.motion as { v: { y: number } }).v;
+    const debrisV = (debris.motion as { v: { y: number } }).v;
+    expect(debrisV.y).toBeLessThan(keptV.y);
+    const massOf = (vessel: typeof kept) => massProps(assemble(vessel.blueprint, catalog), vessel.propellant).massKg;
+    expect(massOf(kept) * keptV.y + massOf(debris) * debrisV.y).toBeCloseTo(0, 6);
+  });
+});
