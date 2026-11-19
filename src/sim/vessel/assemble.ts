@@ -49,6 +49,8 @@ export interface StackPart {
   readonly turns?: 1 | 2 | 3;
   /** Mirrored left for right (placed that way). Only legs, ports and radial decouplers have a left and a right to mirror. */
   readonly flipped?: true;
+  /** A part of a docked partner that docked the other way up (Milestone 7b): its frame is turned half a turn against the vessel's. Not set by a part's own place. */
+  readonly dockTurned?: true;
 }
 
 /**

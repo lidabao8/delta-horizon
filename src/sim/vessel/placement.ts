@@ -25,7 +25,8 @@ export function stackPlaces(blueprint: Blueprint, catalog: Catalog): Map<string,
       x: 0 - (part.acrossM - (root?.acrossM ?? 0)),
       y: part.centreM - (root?.centreM ?? 0),
       rot: 0,
-      flip: links.get(part.instanceId)?.node === 'right',
+      // Only parts with a left and a right (side parts, radial decouplers, ports) can be mirrored.
+      flip: links.get(part.instanceId)?.node === 'right' && Boolean(part.def.sideMount || part.def.radialDecoupler || part.def.dockingPort),
     });
   }
   return places;

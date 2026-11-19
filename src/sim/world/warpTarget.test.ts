@@ -240,7 +240,7 @@ describe('save format 7', () => {
     expect(normalise({ checkpoints, events })).toEqual(
       golden('golden/warp-transfer-to-lumen.json', () => {
         throw new Error('the B0 record must already exist');
-      }),
+      }, { writeOnce: true }),
     );
   });
 });

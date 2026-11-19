@@ -159,7 +159,7 @@ export function splitVessel(
     }
     const comAlongM = alongMoment / massKg;
     const comAcrossM = acrossMoment / massKg;
-    const turned = wholePart.get(subUnits[root]!.prefix + subUnits[root]!.state.blueprint.parts[0]!.id)!.reversed === true;
+    const turned = wholePart.get(subUnits[root]!.prefix + subUnits[root]!.state.blueprint.parts[0]!.id)!.dockTurned === true;
     return { members, root, massKg, comAlongM, comAcrossM, turned };
   });
 
@@ -289,7 +289,7 @@ export function decouplerPushes(vessel: VesselState, decouplerIds: readonly stri
     const impulseNs = decoupler.def.decoupler?.ejectImpulseNs ?? decoupler.def.radialDecoupler?.ejectImpulseNs ?? 0;
     // A stack decoupler pushes the piece leaving with it away from what it holds: down for one below its parent (always so in the core), up for one above it (a column hanging from the side of a part can have one).
     const leavesUp = !decoupler.reversed && decoupler.centreM > parent.centreM;
-    if (isSideways(decoupler) || isSideways(parent)) {
+    if (isSideways(decoupler) || isSideways(parent) || (decoupler.turns !== undefined && decoupler.dockTurned !== true)) {
       // A decoupler or a part lying on its side: the piece leaves along the line from what holds it to the decoupler.
       const dAlong = decoupler.centreM - parent.centreM;
       const dAcross = decoupler.acrossM - parent.acrossM;

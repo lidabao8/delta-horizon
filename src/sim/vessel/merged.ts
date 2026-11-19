@@ -1,6 +1,6 @@
 import type { Blueprint } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
-import { assemble, type Assembly, type StackPart } from './assemble';
+import { alongSpanM, assemble, type Assembly, type StackPart } from './assemble';
 import { faceCentre, portFacing } from './ports';
 import { DOCK_SEPARATOR } from '../world/state';
 
@@ -59,19 +59,21 @@ function attach(host: Assembly, partner: Assembly, dockId: string, portId: strin
   const columnOffset = host.columns.length;
   const moved = new Map<StackPart, StackPart>();
   for (const part of partner.allParts) {
-    const { reversed: _wasReversed, turns: wasTurns, ...rest } = part;
+    const { reversed: _wasReversed, turns: wasTurns, dockTurned: wasDockTurned, ...rest } = part;
+    const dockTurned = place.reversed !== (wasDockTurned === true);
     // Turned end for end (a half turn more) when the partner docked the other way up; a quarter-turned part stays a quarter off.
     const turns = (((wasTurns ?? 0) + (place.reversed ? 2 : 0)) % 4) as 0 | 1 | 2 | 3;
     const placed: StackPart = {
       ...rest,
       instanceId: prefix + part.instanceId,
       parentId: part.parentId === null ? null : prefix + part.parentId,
-      bottomM: place.reversed ? place.alongM - (part.bottomM + part.heightM) : part.bottomM + place.alongM,
+      bottomM: place.reversed ? place.alongM - (part.bottomM + alongSpanM(part)) : part.bottomM + place.alongM,
       centreM: place.reversed ? place.alongM - part.centreM : part.centreM + place.alongM,
       acrossM: place.reversed ? place.acrossM - part.acrossM : part.acrossM + place.acrossM,
       column: part.column < 0 ? -1 : part.column + columnOffset,
       ...(turns === 2 ? { reversed: true as const } : {}),
       ...(turns !== 0 ? { turns } : {}),
+      ...(dockTurned ? { dockTurned: true as const } : {}),
     };
     moved.set(part, placed);
   }

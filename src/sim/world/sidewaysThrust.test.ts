@@ -172,3 +172,37 @@ describe('a decoupler in a stack lying on its side (Milestone SFS, F5)', () => {
     expect(massOf(kept) * keptV.y + massOf(debris) * debrisV.y).toBeCloseTo(0, 6);
   });
 });
+
+describe('a decoupler placed upside down (rot 2) in an upright stack', () => {
+  const stack = (): Blueprint =>
+    withPlaces(
+      {
+        formatVersion: 4,
+        name: 'Upside down',
+        parts: [
+          { id: 'capsule', partId: 'capsule', attachedTo: null },
+          { id: 'tank-a', partId: 'tank', params: { diameterM: 1.25, lengthM: 2 }, attachedTo: { instanceId: 'capsule', node: 'bottom' } },
+          { id: 'decoupler', partId: 'decoupler', attachedTo: { instanceId: 'tank-a', node: 'bottom' } },
+          { id: 'tank-b', partId: 'tank', params: { diameterM: 1.25, lengthM: 2 }, attachedTo: { instanceId: 'decoupler', node: 'bottom' } },
+        ],
+      },
+      { decoupler: { rot: 2 } },
+      { decoupler: 0 },
+    );
+
+  it('still sends the lower piece away from the capsule, and turns no piece', () => {
+    const start = spawnInFlight(emptyWorld(), stack(), 'cradle', START, 0.3, sim, false).world;
+    const world = tickWorld(start, [{ type: 'setSasMode', mode: 'off' } as never, { type: 'stage' }], sim).world;
+    expect(world.vessels).toHaveLength(2);
+    const kept = world.vessels.find((vessel) => !vessel.isDebris)!;
+    const debris = world.vessels.find((vessel) => vessel.isDebris)!;
+    expect(kept.angleRad).toBeCloseTo(0.3, 9);
+    expect(debris.angleRad).toBeCloseTo(0.3, 9);
+    // The nose points along (cos 0.3, sin 0.3): the debris leaves the other way.
+    const along = (vessel: typeof kept) => {
+      const v = (vessel.motion as { v: { x: number; y: number } }).v;
+      return v.x * Math.cos(0.3) + v.y * Math.sin(0.3);
+    };
+    expect(along(debris)).toBeLessThan(along(kept));
+  });
+});
