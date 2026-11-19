@@ -9,7 +9,7 @@ import { parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type Parachut
 import { attitudeControl, type SasMode, type VelocityReference } from '../flight/sas';
 import type { Tuning } from '../data/tuningSchema';
 import type { Vec2 } from '../math/vec2';
-import type { Assembly, StackPart } from '../vessel/assemble';
+import { isSideways, partAcrossDirection, partDirection, type Assembly, type StackPart } from '../vessel/assemble';
 import { dragProfile } from '../vessel/drag';
 import { fullMassFlowKgS, thrustAt } from '../vessel/engine';
 import { NODE_DONE_BELOW_MS } from '../orbit/maneuver';
@@ -83,8 +83,7 @@ export function partOwner(
   return { holder, id };
 }
 
-/** +1 for a part that points the way the vessel does, −1 for one turned end for end (a docked partner's). */
-export const partDirection = (part: StackPart): number => (part.reversed ? -1 : 1);
+export { partDirection, partAcrossDirection };
 
 /**
  * Whether an engine has been switched off in flight (Milestone 7b step B6b):
@@ -134,9 +133,19 @@ export const totalThrustN = (burning: EngineStatus['burningEngines'], pressurePa
   return thrustN;
 };
 
+/** Total thrust of the burning engines across the vessel's axis (positive to its left, N): only engines lying on their side push that way. */
+export const totalAcrossThrustN = (burning: EngineStatus['burningEngines'], pressurePa: number): number => {
+  let thrustN = 0;
+  for (const { engine, output } of burning) {
+    if (isSideways(engine.part)) thrustN += partAcrossDirection(engine.part) * thrustAt(engine.part.def.engine!, pressurePa, output);
+  }
+  return thrustN;
+};
+
 /** The burning engines as the integrator wants them, with where each one's thrust passes the centre of mass. */
-function flightEngines(burning: EngineStatus['burningEngines'], comAcrossM: number) {
+function flightEngines(burning: EngineStatus['burningEngines'], comAcrossM: number, comM = 0) {
   // A turned engine pushes the other way along the axis; its line of thrust's offset, signed by that, gives its torque.
+  // One lying on its side pushes across the axis, and its height above the centre of mass is the lever of its turn.
   const engines: BurningEngine[] = burning.map(({ engine, output }) => ({
     def: engine.part.def.engine!,
     output,
@@ -144,6 +153,7 @@ function flightEngines(burning: EngineStatus['burningEngines'], comAcrossM: numb
     offsetM: engine.part.reversed ? -(engine.part.acrossM - comAcrossM) : engine.part.acrossM - comAcrossM,
     centreM: engine.part.centreM,
     ...(engine.part.reversed ? { direction: -1 as const } : {}),
+    ...(isSideways(engine.part) ? { across: partAcrossDirection(engine.part) as 1 | -1, leverM: engine.part.centreM - comM } : {}),
   }));
   return { engines, ...enginesBySide(engines) };
 }
@@ -200,7 +210,8 @@ export function gimbalTorqueNm(burning: EngineStatus['burningEngines'], comM: nu
   let torqueNm = 0;
   for (const { engine, output } of burning) {
     const gimbalDeg = engine.part.def.engine?.gimbalDeg;
-    if (gimbalDeg === undefined) continue;
+    // An engine lying on its side has no gimbal: its nozzle swings along the axis, which would not turn it as a lever.
+    if (gimbalDeg === undefined || isSideways(engine.part)) continue;
     torqueNm += thrustAt(engine.part.def.engine!, pressurePa, output) * Math.abs(comM - engine.part.bottomM) * Math.sin((gimbalDeg * Math.PI) / 180);
   }
   return torqueNm;
@@ -224,12 +235,31 @@ export function vesselDragAreas(
 ): DragAreas {
   const profile = dragProfile(assembly);
   const legs = legsAreOut && profile.legsNoseFirstM2 > 0;
+  // Parts lying on their side meet air along the axis with their side faces (absent for every ordinary vessel).
+  const lyingM2 = profile.lyingAreaM2 === undefined ? 0 : sideDragCoefficient * profile.lyingAreaM2;
   return {
-    noseFirstM2: legs ? profile.noseFirstM2 + profile.legsNoseFirstM2 : profile.noseFirstM2,
-    tailFirstM2: legs ? profile.tailFirstM2 + profile.legsTailFirstM2 : profile.tailFirstM2,
+    noseFirstM2: (legs ? profile.noseFirstM2 + profile.legsNoseFirstM2 : profile.noseFirstM2) + lyingM2,
+    tailFirstM2: (legs ? profile.tailFirstM2 + profile.legsTailFirstM2 : profile.tailFirstM2) + lyingM2,
     sideM2: sideDragCoefficient * profile.sideAreaM2,
     fixedM2: parachuteDragAreaM2(assembly, parachute, timeS, parachuteOpeningTimeS),
   };
+}
+
+/**
+ * How far the net push of the lit engines points to the left of the nose (rad), when some engine lies on its side: 0 for every other vessel.
+ * In maneuver mode SAS aims the push, not the nose, at the burn. An engine pair whose pushes cancel gives 0: no direction to aim.
+ */
+export function burnTurnRad(vessel: VesselState, assembly: Assembly): number {
+  if (!assembly.allParts.some((part) => part.def.engine && isSideways(part))) return 0;
+  let alongN = 0;
+  let acrossN = 0;
+  for (const engine of feedPlan(assembly, vessel.propellant).engines) {
+    if (engine.pool === null || !engineLit(vessel, engine.part) || engineSwitchedOff(vessel, engine.part)) continue;
+    const thrustN = thrustAt(engine.part.def.engine!, 0, engine.part.thrustLimit);
+    alongN += partDirection(engine.part) * thrustN;
+    acrossN += partAcrossDirection(engine.part) * thrustN;
+  }
+  return Math.hypot(alongN, acrossN) > 0 && acrossN !== 0 ? Math.atan2(acrossN, alongN) : 0;
 }
 
 /** The direction of the vessel's planned burn, or null without a node. */
@@ -331,7 +361,8 @@ function advanceFlying(
   const rcs = checkContact ? rcsStep(vessel, assembly, () => torqueNm, () => props.inertiaKgM2, tuning) : null;
   // Held for the whole step, whatever the engines do within it: mass is tracked separately below.
   // SAS points the nose of the capsule the vessel is controlled from (Milestone 7b): turned by π when that capsule is.
-  const offsetRad = controlOffsetRad(vessel, assembly);
+  const turnRad = sasMode === 'maneuver' ? burnTurnRad(vessel, assembly) : 0;
+  const offsetRad = turnRad !== 0 ? turnRad : controlOffsetRad(vessel, assembly);
   const sasControl = attitudeControl(vessel.steer, torqueNm, tuning.sasNaturalFrequencyRadS, {
     mode: sasMode,
     holdAngleRad: offsetRad === 0 ? vessel.sasHoldAngleRad : vessel.sasHoldAngleRad + offsetRad,
@@ -361,6 +392,7 @@ function advanceFlying(
   let massKg = props.massKg;
   let elapsedS = 0;
   let nodeGainMS = 0;
+  let nodeGainAcrossMS = 0;
   let next: FlightVars = {
     rx: r0.x,
     ry: r0.y,
@@ -375,12 +407,15 @@ function advanceFlying(
     for (const kg of next.pools) poolsKg += kg;
     const params: FlightParams =
       thrusters.length > 0
-        ? { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM), thrusters }
-        : { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM) };
+        ? { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM, props.comM), thrusters }
+        : { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM, props.comM) };
     const segment = integrateSegment(next, params, dtS - elapsedS);
     next = segment.vars;
     if (burning.length > 0 || thrusters.length > 0) propellant = drainPools(propellant, plan.pools, next.pools);
-    if (burning.length > 0) nodeGainMS += (totalThrustN(burning, startPressurePa) / props.massKg) * segment.elapsedS;
+    if (burning.length > 0) {
+      nodeGainMS += (totalThrustN(burning, startPressurePa) / props.massKg) * segment.elapsedS;
+      if (params.pushLeftEngines || params.pushRightEngines) nodeGainAcrossMS += (totalAcrossThrustN(burning, startPressurePa) / props.massKg) * segment.elapsedS;
+    }
     let endPoolsKg = 0;
     for (const kg of next.pools) endPoolsKg += kg;
     massKg = params.fixedMassKg + endPoolsKg;
@@ -476,8 +511,9 @@ function advanceFlying(
     }
     if (node.remaining) {
       const remaining = {
-        x: node.remaining.x - Math.cos(vessel.angleRad) * nodeGainMS,
-        y: node.remaining.y - Math.sin(vessel.angleRad) * nodeGainMS,
+        // The velocity gained: along the nose and, for engines lying on their side, across it.
+        x: node.remaining.x - (nodeGainAcrossMS === 0 ? Math.cos(vessel.angleRad) * nodeGainMS : Math.cos(vessel.angleRad) * nodeGainMS - Math.sin(vessel.angleRad) * nodeGainAcrossMS),
+        y: node.remaining.y - (nodeGainAcrossMS === 0 ? Math.sin(vessel.angleRad) * nodeGainMS : Math.sin(vessel.angleRad) * nodeGainMS + Math.cos(vessel.angleRad) * nodeGainAcrossMS),
       };
       if (Math.hypot(remaining.x, remaining.y) < NODE_DONE_BELOW_MS) {
         node = null;

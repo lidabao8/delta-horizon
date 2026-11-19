@@ -1,4 +1,4 @@
-import type { Assembly, StackPart } from './assemble';
+import { isSideways, type Assembly, type StackPart } from './assemble';
 
 /**
  * How much drag an assembly makes, by the direction the air comes from. The
@@ -16,6 +16,13 @@ export interface DragProfile {
   /** The legs' own faces, nose-first and tail-first (m²): added only while they are deployed. */
   readonly legsNoseFirstM2: number;
   readonly legsTailFirstM2: number;
+  /**
+   * Silhouette area (diameter × length) of the parts lying on their side,
+   * which meet air along the axis with their side faces: multiplied by the
+   * side drag coefficient and added to both end-on values when used. Absent
+   * when no part lies on its side.
+   */
+  readonly lyingAreaM2?: number;
 }
 
 const faceArea = (diameterM: number): number => (Math.PI / 4) * diameterM * diameterM;
@@ -54,7 +61,13 @@ export function dragProfile(assembly: Assembly): DragProfile {
     const bottom = (part: StackPart) => part.def.drag.bottomCd;
     let noseFirstM2 = 0;
     let tailFirstM2 = 0;
+    let lyingAreaM2 = 0;
     for (const column of assembly.columns) {
+      // A part lying on its side is a column of its own, and shows its whole silhouette to air along the axis.
+      if (isSideways(column[0]!)) {
+        lyingAreaM2 += column[0]!.diameterM * column[0]!.heightM;
+        continue;
+      }
       // A turned column (a docked partner the other way up) meets the air with its bottom faces first going nose-first.
       if (column[0]?.reversed) {
         noseFirstM2 += endOnDrag([...column].reverse(), bottom);
@@ -80,9 +93,11 @@ export function dragProfile(assembly: Assembly): DragProfile {
     profile = {
       noseFirstM2,
       tailFirstM2,
-      sideAreaM2: assembly.allParts.reduce((sum, part) => sum + part.diameterM * part.heightM, 0),
+      // Air across the axis meets a part lying on its side with its round end.
+      sideAreaM2: assembly.allParts.reduce((sum, part) => sum + (isSideways(part) ? faceArea(part.diameterM) : part.diameterM * part.heightM), 0),
       legsNoseFirstM2,
       legsTailFirstM2,
+      ...(lyingAreaM2 > 0 ? { lyingAreaM2 } : {}),
     };
     cache.set(assembly, profile);
   }

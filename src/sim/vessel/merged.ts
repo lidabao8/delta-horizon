@@ -59,8 +59,9 @@ function attach(host: Assembly, partner: Assembly, dockId: string, portId: strin
   const columnOffset = host.columns.length;
   const moved = new Map<StackPart, StackPart>();
   for (const part of partner.allParts) {
-    const { reversed: wasReversed, ...rest } = part;
-    const turned = place.reversed !== (wasReversed === true);
+    const { reversed: _wasReversed, turns: wasTurns, ...rest } = part;
+    // Turned end for end (a half turn more) when the partner docked the other way up; a quarter-turned part stays a quarter off.
+    const turns = (((wasTurns ?? 0) + (place.reversed ? 2 : 0)) % 4) as 0 | 1 | 2 | 3;
     const placed: StackPart = {
       ...rest,
       instanceId: prefix + part.instanceId,
@@ -69,7 +70,8 @@ function attach(host: Assembly, partner: Assembly, dockId: string, portId: strin
       centreM: place.reversed ? place.alongM - part.centreM : part.centreM + place.alongM,
       acrossM: place.reversed ? place.acrossM - part.acrossM : part.acrossM + place.acrossM,
       column: part.column < 0 ? -1 : part.column + columnOffset,
-      ...(turned ? { reversed: true as const } : {}),
+      ...(turns === 2 ? { reversed: true as const } : {}),
+      ...(turns !== 0 ? { turns } : {}),
     };
     moved.set(part, placed);
   }
@@ -148,11 +150,11 @@ export function dockRefusal(vessel: Dockable, catalog: Catalog): string | null {
 /**
  * How the capsule a vessel is controlled from is turned against the vessel
  * (Milestone 7b step B6): π when it is a docked partner's capsule turned end
- * for end, else 0. SAS and the attitude dial point that capsule's nose; the
+ * for end, π/2 or 3π/2 for a capsule placed on its side, else 0. SAS and the attitude dial point that capsule's nose; the
  * hull, its drawing and its contact keep the vessel's own angle.
  */
 export function controlOffsetRad(vessel: { readonly controlPartId: string | null }, assembly: Assembly): number {
   if (vessel.controlPartId === null) return 0;
   const part = assembly.allParts.find((candidate) => candidate.instanceId === vessel.controlPartId);
-  return part?.def.command && part.reversed ? Math.PI : 0;
+  return part?.def.command && part.turns !== undefined ? part.turns * (Math.PI / 2) : 0;
 }

@@ -1,6 +1,6 @@
 import type { Blueprint, PartInstance, Place } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
-import type { Assembly, StackPart } from './assemble';
+import { acrossSpanM, alongSpanM, type Assembly, type StackPart } from './assemble';
 import { sizePart } from './sizing';
 
 /**
@@ -28,11 +28,14 @@ export function assemblePlaced(blueprint: Blueprint, catalog: Catalog, places: R
     if (!place) throw new Error(`Blueprint "${blueprint.name}" has no place for part "${id}".`);
     return place;
   };
+  const root = blueprint.parts.find((instance) => instance.attachedTo === null);
   const sized = new Map(blueprint.parts.map((instance) => [instance.id, sizePart(instance, blueprint, catalog)]));
   const sizeOf = (id: string) => sized.get(id)!;
   const sideways = (id: string): boolean => placeOf(id).rot % 2 === 1;
   const spanAlongM = (id: string): number => (sideways(id) ? sizeOf(id).diameterM : sizeOf(id).heightM);
-  const acrossOf = (id: string): number => 0 - placeOf(id).x;
+  // Measured from the root, so a piece cut away from a bigger vessel (its places still the vessel's) sits where it did.
+  const rootX = root ? placeOf(root.id).x : 0;
+  const acrossOf = (id: string): number => rootX - placeOf(id).x;
   const isSideMount = (instance: PartInstance): boolean => Boolean(sizeOf(instance.id).def.sideMount);
 
   const childrenOf = new Map<string, PartInstance[]>();
@@ -63,7 +66,6 @@ export function assemblePlaced(blueprint: Blueprint, catalog: Catalog, places: R
   };
 
   // Which parts are in which column, in the order the stack rules always gave them.
-  const root = blueprint.parts.find((instance) => instance.attachedTo === null);
   const columnIds: string[][] = [];
   const sideIds: string[] = [];
   const seen = new Set<string>();
@@ -131,7 +133,7 @@ export function assemblePlaced(blueprint: Blueprint, catalog: Catalog, places: R
   const sideParts = sideIds.map((id) => build(id, -1));
   const core = columns[0]!;
   const sideColumnParts = columns.slice(1).flat();
-  const heightM = core.reduce((highest, part) => Math.max(highest, part.bottomM + (part.turns === 1 || part.turns === 3 ? part.diameterM : part.heightM)), 0);
+  const heightM = core.reduce((highest, part) => Math.max(highest, part.bottomM + alongSpanM(part)), 0);
 
   return {
     core,
@@ -139,7 +141,7 @@ export function assemblePlaced(blueprint: Blueprint, catalog: Catalog, places: R
     columns,
     sideParts,
     heightM,
-    maxDiameterM: core.reduce((widest, part) => Math.max(widest, part.turns === 1 || part.turns === 3 ? part.heightM : part.diameterM), 0),
+    maxDiameterM: core.reduce((widest, part) => Math.max(widest, acrossSpanM(part)), 0),
     lowestM: [...sideColumnParts, ...sideParts].reduce((lowest, part) => Math.min(lowest, part.bottomM), 0),
   };
 }

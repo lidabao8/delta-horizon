@@ -68,7 +68,7 @@ Add **blueprint format 4** with two layouts. `layout: 'attached'` is today's for
 
 ## Steps (to be ticked when built)
 
-**Status:** [ ] F0  [ ] F1  [ ] F2  [ ] F3  [ ] F4  [ ] F5  [ ] F6  [ ] F7  [ ] F8  [ ] F9  [ ] F10
+**Status:** [x] F0  [ ] F1  [x] F2  [x] F3  [x] F4  [ ] F5  [ ] F6  [ ] F7  [ ] F8  [ ] F9  [ ] F10
 
 **F0. Look first.** Audit every reader of `columns`, `core`, `sideParts`, `acrossM`, `parentId` and the column-key helpers; write, per reader, whether it needs the general form, and write the list into this file. Add the equivalence test harness (converting needs F2; the harness lists the designs). **Done when:** the audit is in this file and the baseline passes. Physics core: no. Advisor: no.
 
@@ -147,3 +147,12 @@ Still open: the user's approval of this plan as a whole (nothing is built until 
 - The golden records (`golden*.test.ts`, `goldenFree*`, `goldenWarp`, `goldenRendezvous`, `goldenDocking`) are re-recorded **once, each in its own file** (`UPDATE_GOLDEN=1 npx vitest run <file>`), not with `npm run golden:update`.
 - **Safety rule that keeps this cheap and honest:** before re-recording, diff old against new. Every figure must agree within 1e-9 relative (only summation order should differ). A larger difference is a bug to fix, not a record to accept. The F0 equivalence test (mass, center of mass, inertia, feed plans, a short fixed-command physics run) is therefore kept, and it is the proof; save fixtures v1–v11 still load and continue, with continuation records re-recorded the same way.
 - `mission.test.ts` and `progression.test.ts` must pass **unchanged** (they are balance checks, not records); if one needs a change, stop and report.
+
+
+## Session 1 built notes (2026-11-19)
+
+**F0 audit (readers of the stack shape, and what each needed).** Kept as stack-shaped on purpose (all-upright designs and singleton columns for lying parts): `tree.ts` (`columnThrough`, `coreColumn`, `sideChildren`: now used only by `stackAssemble.ts`, migration and `separation`/`staging` for the attached tree), `sections.ts`/`builder.ts`/`builderScene.ts`/`render/builderView` (the builder, session 2). Generalized: `assemble.ts` (now a dispatcher; the old code is `stackAssemble.ts`, the new one `placed.ts`, places from `placement.ts`), `massProps.ts` (`contactShape` spans), `drag.ts` (lying parts: `lyingAreaM2`, side area from the round end), `overlap.ts` (spans), `feed.ts` (`canFire`: nozzle clear, plume strip one diameter long), `forces.ts` and `integrator` (across thrust, torque by height above the center of mass, mirrored pairs cancel exactly), `advanceVessel.ts` (`partDirection`, `partAcrossDirection`, node gain across, `burnTurnRad` for SAS maneuver mode, `gimbalTorqueNm` skips lying engines, `liftsOff` sees only the along part), `deltaV.ts` (TWR on the along part, torque with the lever), `maneuverInfo.ts` (net push), `merged.ts` (`turns` kept through docking; `controlOffsetRad` = turns x quarter turn). Still to do in F5: `staging.ts` (`ringOf`, `subtreeIds`, `activeEngine`, `stageList`, core-only), `separation.ts`, `split.ts`, `ports.ts` (half-turn only; lying ports are refused), `capture.ts`, `collision.ts`, `testing/flights.ts` Pilot, `scenarios.ts`.
+
+**Touches that are not tree edges** (`touchReport.test.ts`, rule: gap <= 0.02 m, overlap >= 0.1 m): none in 15 of 17 designs; the leg lander (engine against both legs) and the boosters with RCS blocks (booster tank against the RCS block) have two each. A geometry-derived join would have changed those; the stored tree keeps them as they were.
+
+**F2/F3/F4 built.** One assembler: every blueprint is placed from `place` (stored, or, until F1 stores them, written by the stack rules), so all designs fly through the general path. `placedEquivalence.test.ts` shows it matches the stack rules on 17 designs within 1e-9 (in fact 1e-15); with `COMPARE_GOLDEN=1` every flight record agrees to 0 and only the assembly-figure records moved by at most 4e-15, so those four files were re-recorded alone. `sideways.test.ts` (hand-worked tank and engine lying on their side) and `sidewaysThrust.test.ts` (rocket equation across the axis, exact cancellation of a mirrored pair, torque by lever) cover rotated parts.

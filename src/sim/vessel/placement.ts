@@ -42,9 +42,14 @@ export function placesOf(blueprint: Blueprint, catalog: Catalog): ReadonlyMap<st
   }
   let places = perCatalog.get(blueprint);
   if (!places) {
-    places = blueprint.parts.every((part) => part.place)
-      ? new Map(blueprint.parts.map((part) => [part.id, part.place!]))
-      : stackPlaces(blueprint, catalog);
+    if (blueprint.parts.every((part) => part.place)) {
+      places = new Map(blueprint.parts.map((part) => [part.id, part.place!]));
+    } else if (blueprint.parts.some((part) => part.place && (part.place.rot !== 0))) {
+      // The stacking rules cannot place a turned part: a blueprint that mixes placed and unplaced parts must not lose its turns silently.
+      throw new Error(`Blueprint "${blueprint.name}" has turned parts but not every part has a place.`);
+    } else {
+      places = stackPlaces(blueprint, catalog);
+    }
     perCatalog.set(blueprint, places);
   }
   return places;

@@ -55,8 +55,8 @@ export function nodeInfo(vessel: VesselState, timeS: number, sim: SimContext): N
   const bottom = activeEngine(assembly);
   const engines = lit.length > 0 ? lit : bottom ? [bottom] : [];
   let burnTimeS: number | null = null;
-  if (engines.length > 0 && engines.some((engine) => engine.reversed)) {
-    // Docked, with an engine turned the other way (Milestone 7b): the net push along the nose, at the total flow.
+  if (engines.length > 0 && engines.some((engine) => engine.turns !== undefined)) {
+    // Docked with an engine turned the other way (Milestone 7b), or an engine placed on its side: the net push along the nose, at the total flow.
     const { flowKgS } = enginesTogether(engines, 0);
     let netN = 0;
     for (const engine of engines) netN += partDirection(engine) * thrustAt(engine.def.engine!, 0, engine.thrustLimit);

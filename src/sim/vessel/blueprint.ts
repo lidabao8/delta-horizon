@@ -84,6 +84,9 @@ export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
     if (params.crossfeed !== undefined && !def.radialDecoupler) {
       issues.push(`${where}.params.crossfeed: only radial decouplers have crossfeed, and "${def.name}" is not one`);
     }
+    if (part.place && part.place.rot !== 0 && def.sideMount) {
+      issues.push(`${where}.place.rot: "${def.name}" is a side part and stays upright for now`);
+    }
     if (part.stage !== undefined && !isStageable(def)) {
       issues.push(`${where}.stage: "${def.name}" is not fired by the stage key, so it has no stage`);
     }

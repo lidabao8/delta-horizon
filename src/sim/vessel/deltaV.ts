@@ -2,7 +2,7 @@ import { G0_MS2, STANDARD_PRESSURE_PA } from '../constants';
 import type { Blueprint } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import { limitedTorqueNm } from '../flight/attitude';
-import { assemble, type Assembly, type PropellantState, type StackPart } from './assemble';
+import { assemble, partAcrossDirection, partDirection, type Assembly, type PropellantState, type StackPart } from './assemble';
 import { fullMassFlowKgS, ispAt, thrustAt } from './engine';
 import { drainPools, feedPlan, fireableEngines } from './feed';
 import { massProps } from './massProps';
@@ -86,17 +86,20 @@ export const burnTimeFor = (deltaVMS: number, startMassKg: number, ispS: number,
   (startMassKg * (1 - Math.exp(-deltaVMS / (ispS * G0_MS2)))) / massFlowKgS;
 
 /** The engines burning together, at full throttle: their thrust, flow and combined Isp at a pressure. */
-export function enginesTogether(engines: readonly StackPart[], pressurePa: number): { thrustN: number; flowKgS: number; ispS: number } {
+export function enginesTogether(engines: readonly StackPart[], pressurePa: number): { thrustN: number; flowKgS: number; ispS: number; alongN: number } {
   let thrustN = 0;
+  let alongN = 0;
   let flowKgS = 0;
   for (const engine of engines) {
     thrustN += thrustAt(engine.def.engine!, pressurePa, engine.thrustLimit);
+    // The part of it along the nose: all of it for an engine standing upright, none for one lying on its side.
+    alongN += partDirection(engine) * thrustAt(engine.def.engine!, pressurePa, engine.thrustLimit);
     flowKgS += fullMassFlowKgS(engine.def.engine!) * engine.thrustLimit;
   }
   // Engines of one Isp give exactly that Isp; a mix gives the thrust-weighted one, ΣF / (g₀ Σṁ).
   const isps = engines.map((engine) => ispAt(engine.def.engine!, pressurePa));
   const ispS = isps.length > 0 && isps.every((isp) => isp === isps[0]) ? isps[0]! : thrustN / (G0_MS2 * flowKgS);
-  return { thrustN, flowKgS, ispS };
+  return { thrustN, flowKgS, ispS, alongN };
 }
 
 const stagedCache = new WeakMap<Catalog, WeakMap<Blueprint, Blueprint>>();
@@ -136,8 +139,13 @@ function beyond(blueprint: Blueprint, rootId: string): Set<string> {
 }
 
 /** Turning torque of `engines`' vacuum thrust about a centre of mass `comAcrossM` from the axis (N·m, positive counter-clockwise). */
-const thrustTorqueNm = (engines: readonly StackPart[], comAcrossM: number): number =>
-  engines.reduce((sum, engine) => sum - (engine.acrossM - comAcrossM) * thrustAt(engine.def.engine!, 0, engine.thrustLimit), 0);
+const thrustTorqueNm = (engines: readonly StackPart[], comAcrossM: number, comM: number): number =>
+  engines.reduce((sum, engine) => {
+    const thrustN = thrustAt(engine.def.engine!, 0, engine.thrustLimit);
+    const across = partAcrossDirection(engine);
+    // An engine lying on its side also turns the vessel by its height above the centre of mass.
+    return across === 0 ? sum - (engine.acrossM - comAcrossM) * thrustN : sum + (engine.centreM - comM) * across * thrustN - (engine.acrossM - comAcrossM) * partDirection(engine) * thrustN;
+  }, 0);
 
 /**
  * Δv, thrust-to-weight and burn time for every stage, flying the stage key's
@@ -242,16 +250,16 @@ export function vesselStats(blueprint: Blueprint, catalog: Catalog, options: Sta
         ispS: atStart.ispS,
         thrustN: atStart.thrustN,
         deltaVMS,
-        twrAtIgnition: atStart.thrustN / (startMassKg * options.gravityMS2),
-        twrAtBurnout: atEnd.thrustN / (massKg * options.gravityMS2),
+        twrAtIgnition: atStart.alongN / (startMassKg * options.gravityMS2),
+        twrAtBurnout: atEnd.alongN / (massKg * options.gravityMS2),
       };
     };
 
     const vacuumThrustN = enginesTogether(igniting, 0).thrustN;
     let offCentre: OffCentreThrust | null = null;
     if (options.control) {
-      const atStart = thrustTorqueNm(igniting, startProps.comAcrossM);
-      const atEnd = thrustTorqueNm(igniting, endProps.comAcrossM);
+      const atStart = thrustTorqueNm(igniting, startProps.comAcrossM, startProps.comM);
+      const atEnd = thrustTorqueNm(igniting, endProps.comAcrossM, endProps.comM);
       const torqueNm = Math.abs(atEnd) > Math.abs(atStart) ? atEnd : atStart;
       const rawTorqueNm = assembly.allParts.reduce((sum, part) => sum + (part.def.command?.torqueNm ?? 0), 0);
       const controlTorqueNm = limitedTorqueNm(rawTorqueNm, startProps.inertiaKgM2, options.control.minRadS2, options.control.maxRadS2);

@@ -74,6 +74,34 @@ export interface Assembly {
   readonly docks?: readonly { readonly hostPortId: string; readonly portId: string }[];
 }
 
+/** Whether a part lies on its side (a quarter turn either way): its length runs across the axis. */
+export const isSideways = (part: Pick<StackPart, 'turns'>): boolean => part.turns === 1 || part.turns === 3;
+
+/** How far a part reaches along the vessel's axis: its length, or its diameter when it lies on its side. */
+export const alongSpanM = (part: Pick<StackPart, 'turns' | 'heightM' | 'diameterM'>): number => (isSideways(part) ? part.diameterM : part.heightM);
+
+/** How far a part reaches across the vessel's axis: its diameter, or its length when it lies on its side. */
+export const acrossSpanM = (part: Pick<StackPart, 'turns' | 'heightM' | 'diameterM'>): number => (isSideways(part) ? part.heightM : part.diameterM);
+
+const UPS = [
+  { along: 1, across: 0 },
+  { along: 0, across: 1 },
+  { along: -1, across: 0 },
+  { along: 0, across: -1 },
+] as const;
+
+/**
+ * Which way a part's top points, in vessel axes (a unit vector along and across the axis; across is positive to the vessel's left).
+ * An engine pushes the vessel this way: its nozzle faces the opposite way.
+ */
+export const partUp = (part: Pick<StackPart, 'turns'>): { readonly along: number; readonly across: number } => UPS[part.turns ?? 0]!;
+
+/** +1 for a part that points the way the vessel does, −1 for one turned end for end, 0 for one lying on its side: the part of its push along the nose. */
+export const partDirection = (part: Pick<StackPart, 'turns'>): number => (part.turns === undefined ? 1 : partUp(part).along);
+
+/** +1 for a part pushing toward the vessel's left, −1 toward its right, 0 for one pushing along the axis. */
+export const partAcrossDirection = (part: Pick<StackPart, 'turns'>): number => (part.turns === undefined ? 0 : partUp(part).across);
+
 const cache = new WeakMap<Catalog, WeakMap<Blueprint, Assembly>>();
 
 /**

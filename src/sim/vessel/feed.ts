@@ -1,10 +1,11 @@
-import type { Assembly, PropellantState, StackPart } from './assemble';
+import { acrossSpanM, alongSpanM, partUp, type Assembly, type PropellantState, type StackPart } from './assemble';
 
 /**
  * Which tanks feed which engines, and in what order.
  *
- * - **Fire:** an engine can fire only when it is the last part of its column
- *   (nothing below it).
+ * - **Fire:** an engine can fire only when nothing is joined to its nozzle
+ *   face and nothing lies in the plume beyond it (`canFire`). For an engine
+ *   standing upright that is the old rule: the last part of its column.
  * - **Reach:** an engine draws on every tank it reaches by walking the
  *   attachment tree. A stack decoupler is a wall. A radial decoupler with
  *   crossfeed on lets propellant flow inward only: an engine on its parent's
@@ -30,6 +31,42 @@ interface Topology {
 }
 
 const topologies = new WeakMap<Assembly, Topology>();
+
+/** Parts may touch; they block only by overlapping more than this (m). */
+const PLUME_TOLERANCE_M = 1e-6;
+
+/**
+ * Whether an engine's nozzle is clear: no other part lies in the plume, a
+ * strip as wide as the engine and one engine diameter long, starting at the
+ * nozzle face (the face opposite the engine's top, wherever it points). A part
+ * joined to the nozzle face lies in it, so this covers "something is attached
+ * below the engine" as well as a part hung in the way.
+ */
+export function canFire(assembly: Assembly, engine: StackPart): boolean {
+  const up = partUp(engine);
+  const plumeM = engine.diameterM;
+  const halfAlongM = alongSpanM(engine) / 2;
+  const halfAcrossM = acrossSpanM(engine) / 2;
+  const centreAlongM = engine.bottomM + halfAlongM;
+  // The strip: along `nozzle`, which is the opposite of the engine's up.
+  const alongRange: [number, number] =
+    up.along === 0 ? [centreAlongM - halfAlongM, centreAlongM + halfAlongM] : up.along > 0 ? [centreAlongM - halfAlongM - plumeM, centreAlongM - halfAlongM] : [centreAlongM + halfAlongM, centreAlongM + halfAlongM + plumeM];
+  const acrossRange: [number, number] =
+    up.across === 0 ? [engine.acrossM - halfAcrossM, engine.acrossM + halfAcrossM] : up.across > 0 ? [engine.acrossM - halfAcrossM - plumeM, engine.acrossM - halfAcrossM] : [engine.acrossM + halfAcrossM, engine.acrossM + halfAcrossM + plumeM];
+  return !assembly.allParts.some((part) => {
+    if (part === engine) return false;
+    const partAlongMin = part.bottomM;
+    const partAlongMax = part.bottomM + alongSpanM(part);
+    const partAcrossMin = part.acrossM - acrossSpanM(part) / 2;
+    const partAcrossMax = part.acrossM + acrossSpanM(part) / 2;
+    return (
+      partAlongMin < alongRange[1] - PLUME_TOLERANCE_M &&
+      alongRange[0] < partAlongMax - PLUME_TOLERANCE_M &&
+      partAcrossMin < acrossRange[1] - PLUME_TOLERANCE_M &&
+      acrossRange[0] < partAcrossMax - PLUME_TOLERANCE_M
+    );
+  });
+}
 
 function topology(assembly: Assembly): Topology {
   let found = topologies.get(assembly);
@@ -71,10 +108,7 @@ function topology(assembly: Assembly): Topology {
     return reach;
   };
 
-  const engines = assembly.columns
-    .map((column) => column.at(-1))
-    .filter((part): part is StackPart => part?.def.engine !== undefined)
-    .map((part) => ({ part, reach: reachOf(part) }));
+  const engines = assembly.allParts.filter((part) => part.def.engine !== undefined && canFire(assembly, part)).map((part) => ({ part, reach: reachOf(part) }));
 
   const thrusters = assembly.sideParts.filter((part) => part.def.rcs !== undefined).map((part) => ({ part, reach: reachOf(part) }));
 

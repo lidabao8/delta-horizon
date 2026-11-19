@@ -1,4 +1,4 @@
-import type { Assembly, PropellantState, StackPart } from './assemble';
+import { acrossSpanM, alongSpanM, type Assembly, type PropellantState, type StackPart } from './assemble';
 
 export interface MassProps {
   readonly massKg: number;
@@ -160,10 +160,10 @@ export function contactShape(assembly: Assembly, props: Pick<MassProps, 'comM' |
     const turned = column[0]!.reversed === true;
     const top = turned ? column.at(-1)! : column[0]!;
     const bottom = turned ? column[0]! : column.at(-1)!;
-    const columnHalf = column.reduce((widest, part) => Math.max(widest, part.diameterM), 0) / 2;
+    const columnHalf = column.reduce((widest, part) => Math.max(widest, acrossSpanM(part)), 0) / 2;
     rects.push({
       alongMinM: bottom.bottomM - comM,
-      alongMaxM: top.bottomM + top.heightM - comM,
+      alongMaxM: top.bottomM + alongSpanM(top) - comM,
       acrossMinM: top.acrossM - columnHalf - comAcrossM,
       acrossMaxM: top.acrossM + columnHalf - comAcrossM,
       bottomPartId: bottom.instanceId,
@@ -185,9 +185,9 @@ export function contactShape(assembly: Assembly, props: Pick<MassProps, 'comM' |
     }
     rects.push({
       alongMinM: part.bottomM - comM,
-      alongMaxM: part.bottomM + part.heightM - comM,
-      acrossMinM: part.acrossM - part.diameterM / 2 - comAcrossM,
-      acrossMaxM: part.acrossM + part.diameterM / 2 - comAcrossM,
+      alongMaxM: part.bottomM + alongSpanM(part) - comM,
+      acrossMinM: part.acrossM - acrossSpanM(part) / 2 - comAcrossM,
+      acrossMaxM: part.acrossM + acrossSpanM(part) / 2 - comAcrossM,
       bottomPartId: part.instanceId,
     });
   }

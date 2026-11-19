@@ -69,6 +69,14 @@ export interface FlightParams {
    */
   readonly leftEngines: readonly number[];
   readonly rightEngines: readonly number[];
+  /**
+   * Indices of the engines lying on their side that push to the left and to
+   * the right of the vessel (Milestone SFS), each list in the same order for
+   * twins so a mirrored pair cancels exactly. Absent when no engine pushes
+   * across the axis.
+   */
+  readonly pushLeftEngines?: readonly number[];
+  readonly pushRightEngines?: readonly number[];
   readonly control: AttitudeControl;
   /** RCS blocks firing this step (Milestone 7); left out or empty when none fire. */
   readonly thrusters?: readonly FiringThruster[];
@@ -107,16 +115,38 @@ export interface BurningEngine {
   readonly centreM: number;
   /** −1 for an engine turned end for end (a docked partner's, Milestone 7b): it pushes toward the tail. Absent otherwise. */
   readonly direction?: -1;
+  /**
+   * An engine lying on its side (Milestone SFS) pushes across the axis, not along it: +1 toward the vessel's left, −1 toward its right.
+   * Absent for every engine that pushes along the axis.
+   */
+  readonly across?: 1 | -1;
+  /** For an engine pushing across the axis: its height above the centre of mass (m), the lever of the turn it makes. */
+  readonly leverM?: number;
 }
 
 /** The left and right lists for `FlightParams`, from the engines' offsets. */
-export function enginesBySide(engines: readonly BurningEngine[]): { leftEngines: number[]; rightEngines: number[] } {
+export function enginesBySide(engines: readonly BurningEngine[]): {
+  leftEngines: number[];
+  rightEngines: number[];
+  pushLeftEngines?: number[];
+  pushRightEngines?: number[];
+} {
   const order = (a: number, b: number) =>
     Math.abs(engines[a]!.offsetM) - Math.abs(engines[b]!.offsetM) || engines[a]!.centreM - engines[b]!.centreM;
   const indices = engines.map((_, index) => index);
+  const along = indices.filter((index) => engines[index]!.across === undefined);
+  const base = {
+    leftEngines: along.filter((index) => engines[index]!.offsetM > 0).sort(order),
+    rightEngines: along.filter((index) => engines[index]!.offsetM < 0).sort(order),
+  };
+  const across = indices.filter((index) => engines[index]!.across !== undefined);
+  if (across.length === 0) return base;
+  // Height first, then distance from the axis, the same for both twins of a mirrored pair.
+  const byHeight = (a: number, b: number) => engines[a]!.centreM - engines[b]!.centreM || Math.abs(engines[a]!.offsetM) - Math.abs(engines[b]!.offsetM);
   return {
-    leftEngines: indices.filter((index) => engines[index]!.offsetM > 0).sort(order),
-    rightEngines: indices.filter((index) => engines[index]!.offsetM < 0).sort(order),
+    ...base,
+    pushLeftEngines: across.filter((index) => engines[index]!.across === 1).sort(byHeight),
+    pushRightEngines: across.filter((index) => engines[index]!.across === -1).sort(byHeight),
   };
 }
 
@@ -151,6 +181,7 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
     let thrustN = 0;
     // A turned engine (direction −1) pushes toward the tail.
     params.engines.forEach((engine, index) => {
+      if (engine.across !== undefined) return;
       thrustN += engine.direction === -1 ? -thrusts[index]! : thrusts[index]!;
     });
     ax += (thrustN * Math.cos(vars.angleRad)) / massKg;
@@ -165,6 +196,20 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
       const moment = (side: readonly number[]) =>
         side.reduce((sum, index) => sum + Math.abs(params.engines[index]!.offsetM) * thrusts[index]!, 0);
       thrustTorqueNm = -(moment(params.leftEngines) - moment(params.rightEngines));
+    }
+    if (params.pushLeftEngines || params.pushRightEngines) {
+      // Engines lying on their side push across the axis, and turn the vessel by their height above the centre of mass:
+      // torque = lever × across force. Each side is summed in the same order, so a mirrored pair cancels exactly.
+      const left = params.pushLeftEngines ?? [];
+      const right = params.pushRightEngines ?? [];
+      const force = (side: readonly number[]) => side.reduce((sum, index) => sum + thrusts[index]!, 0);
+      const lever = (side: readonly number[]) => side.reduce((sum, index) => sum + params.engines[index]!.leverM! * thrusts[index]!, 0);
+      const acrossN = force(left) - force(right);
+      const cos = Math.cos(vars.angleRad);
+      const sin = Math.sin(vars.angleRad);
+      ax += (-acrossN * sin) / massKg;
+      ay += (acrossN * cos) / massKg;
+      thrustTorqueNm += lever(left) - lever(right);
     }
   }
 
