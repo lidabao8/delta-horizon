@@ -11,7 +11,7 @@ import { vesselKinematics } from './kinematics';
 import { burnNode } from './nodes';
 import type { VesselState } from './state';
 import { vesselAssembly } from '../vessel/merged';
-import { engineLit, engineSwitchedOff, partDirection } from './advanceVessel';
+import { engineLit, engineSwitchedOff, partAcrossDirection, partDirection } from './advanceVessel';
 import { thrustAt } from '../vessel/engine';
 import { G0_MS2 } from '../constants';
 
@@ -58,8 +58,14 @@ export function nodeInfo(vessel: VesselState, timeS: number, sim: SimContext): N
   if (engines.length > 0 && engines.some((engine) => engine.turns !== undefined)) {
     // Docked with an engine turned the other way (Milestone 7b), or an engine placed on its side: the net push along the nose, at the total flow.
     const { flowKgS } = enginesTogether(engines, 0);
-    let netN = 0;
-    for (const engine of engines) netN += partDirection(engine) * thrustAt(engine.def.engine!, 0, engine.thrustLimit);
+    let alongN = 0;
+    let acrossN = 0;
+    for (const engine of engines) {
+      alongN += partDirection(engine) * thrustAt(engine.def.engine!, 0, engine.thrustLimit);
+      acrossN += partAcrossDirection(engine) * thrustAt(engine.def.engine!, 0, engine.thrustLimit);
+    }
+    // The push burnTurnRad aims: along and across together (just the along part with nothing lying on its side).
+    const netN = acrossN === 0 ? alongN : Math.hypot(alongN, acrossN);
     if (netN > 0) burnTimeS = burnTimeFor(deltaVMS, massProps(assembly, vessel.propellant).massKg, netN / (G0_MS2 * flowKgS), flowKgS);
   } else if (engines.length > 0) {
     const { flowKgS, ispS } = enginesTogether(engines, 0);

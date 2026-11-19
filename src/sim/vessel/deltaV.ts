@@ -144,7 +144,7 @@ const thrustTorqueNm = (engines: readonly StackPart[], comAcrossM: number, comM:
     const thrustN = thrustAt(engine.def.engine!, 0, engine.thrustLimit);
     const across = partAcrossDirection(engine);
     // An engine lying on its side also turns the vessel by its height above the centre of mass.
-    return across === 0 ? sum - (engine.acrossM - comAcrossM) * thrustN : sum + (engine.centreM - comM) * across * thrustN - (engine.acrossM - comAcrossM) * partDirection(engine) * thrustN;
+    return across === 0 ? sum - (engine.acrossM - comAcrossM) * partDirection(engine) * thrustN : sum + (engine.centreM - comM) * across * thrustN - (engine.acrossM - comAcrossM) * partDirection(engine) * thrustN;
   }, 0);
 
 /**

@@ -142,6 +142,13 @@ export const totalAcrossThrustN = (burning: EngineStatus['burningEngines'], pres
   return thrustN;
 };
 
+/** The size of the net push of the burning engines, along and across the axis together (N): what the HUD shows. For a vessel with nothing lying on its side it is `totalThrustN`. */
+export const netThrustN = (burning: EngineStatus['burningEngines'], pressurePa: number): number => {
+  const alongN = totalThrustN(burning, pressurePa);
+  const acrossN = totalAcrossThrustN(burning, pressurePa);
+  return acrossN === 0 ? alongN : Math.hypot(alongN, acrossN);
+};
+
 /** The burning engines as the integrator wants them, with where each one's thrust passes the centre of mass. */
 function flightEngines(burning: EngineStatus['burningEngines'], comAcrossM: number, comM = 0) {
   // A turned engine pushes the other way along the axis; its line of thrust's offset, signed by that, gives its torque.

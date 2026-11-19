@@ -8,7 +8,7 @@ import { angleDelta } from '../math/angles';
 import { elementsFromState, timeToApoapsis, timeToPeriapsis } from '../orbit/elements';
 import { contactShape, hasLegs, massProps } from '../vessel/massProps';
 import { legsMoving, legsOut } from './legs';
-import { armedParachuteWait, engineLit, engineStatus, partOwner, totalThrustN } from './advanceVessel';
+import { armedParachuteWait, engineLit, engineStatus, netThrustN, partOwner } from './advanceVessel';
 import { fireableEngines } from '../vessel/feed';
 import type { Assembly, StackPart } from '../vessel/assemble';
 import { nextStageToFire, stageContents, type StageContents } from '../vessel/staging';
@@ -176,7 +176,7 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
       orbitalSpeedMS > MIN_MARKER_SPEED_MS ? angleDelta(verticalRad, Math.atan2(v.y, v.x)) : null,
     throttle: vessel.throttle,
     thrusting: status.burning,
-    thrustN: status.burning ? totalThrustN(status.burningEngines, air.pressurePa) : 0,
+    thrustN: status.burning ? netThrustN(status.burningEngines, air.pressurePa) : 0,
     nextStage: nextStage === null ? null : stageContents(owner ? owner.holder.blueprint : vessel.blueprint, sim.catalog, nextStage),
     legs: !withLegs ? null : legsMoving(vessel.legs, timeS, tuning) ? 'moving' : legsAreOut ? 'out' : 'stowed',
     massKg: props.massKg,

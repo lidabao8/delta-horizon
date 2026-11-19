@@ -6,7 +6,7 @@ import { testCatalog } from '../testing/catalog';
 import { withPlaces } from '../testing/placed';
 import { assemble } from '../vessel/assemble';
 import { massProps } from '../vessel/massProps';
-import { engineStatus, totalAcrossThrustN, totalThrustN } from './advanceVessel';
+import { burnTurnRad, engineStatus, netThrustN, totalAcrossThrustN, totalThrustN } from './advanceVessel';
 import { spawnInFlight } from './spawn';
 import { activeVessel, emptyWorld, type WorldState } from './state';
 import { tickWorld } from './warp';
@@ -71,6 +71,15 @@ describe('a rocket laid on its side: every part lies on the table, so the engine
     // The thrust line passes through every centre, so it passes through the centre of mass to rounding.
     expect(Math.abs(after.angularRateRadS)).toBeLessThan(1e-12);
     expect(propellantKg(start) - propellantKg(world)).toBeGreaterThan(0);
+  });
+
+  it('aims the push, not the nose, in maneuver mode, and the HUD shows the whole push', () => {
+    const vessel = activeVessel(burn(row(), 1).world)!;
+    const assembly = assemble(vessel.blueprint, catalog);
+    // The engine pushes toward the vessel's left: a quarter turn counter-clockwise of the nose.
+    expect(burnTurnRad(vessel, assembly)).toBeCloseTo(Math.PI / 2, 12);
+    const status = engineStatus(vessel, assembly);
+    expect(netThrustN(status.burningEngines, 0)).toBeCloseTo(engineDef.thrustVacN, 6);
   });
 
   it('adds no thrust along the nose to the readouts, so it cannot lift a landed vessel', () => {
