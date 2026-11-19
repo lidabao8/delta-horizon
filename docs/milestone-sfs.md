@@ -139,3 +139,11 @@ Add **blueprint format 4** with two layouts. `layout: 'attached'` is today's for
 4. **Order:** simulation (F0–F5), then the builder (F6–F8), then flight and review (F9–F10), three sessions.
 
 Still open: the user's approval of this plan as a whole (nothing is built until given).
+
+## Change of answer 2 (user, 2026-11-19) — wins over the reading above
+
+**Give every part an explicit `place` at load and re-record the golden records.** The migration (format 4) writes each old part's `place` from its current assembly, and every design then flies through the one general path. Consequences, agreed by the user:
+- The stack-only path and its "bit for bit" gating are **dropped**: one assembler, one set of formulas. This removes the gating work of review item 4 and most of the equivalence machinery.
+- The golden records (`golden*.test.ts`, `goldenFree*`, `goldenWarp`, `goldenRendezvous`, `goldenDocking`) are re-recorded **once, each in its own file** (`UPDATE_GOLDEN=1 npx vitest run <file>`), not with `npm run golden:update`.
+- **Safety rule that keeps this cheap and honest:** before re-recording, diff old against new. Every figure must agree within 1e-9 relative (only summation order should differ). A larger difference is a bug to fix, not a record to accept. The F0 equivalence test (mass, center of mass, inertia, feed plans, a short fixed-command physics run) is therefore kept, and it is the proof; save fixtures v1–v11 still load and continue, with continuation records re-recorded the same way.
+- `mission.test.ts` and `progression.test.ts` must pass **unchanged** (they are balance checks, not records); if one needs a change, stop and report.
