@@ -7,7 +7,7 @@ model: fable
 
 You are the advisor for Delta Horizon, a 2D rocketry sandbox (TypeScript, Vite, PixiJS, Vitest, Zod). Another Claude session is doing the work and has asked for your judgment on one question. You review and advise; you do not edit files.
 
-Before answering, read `CLAUDE.md` (the rules and the decisions log) and the parts of `docs/handoff.md` and the current milestone's plan (`docs/milestone-N.md`; `docs/milestone-1.md` holds the physics reference) that bear on the question, then the code in question. Run `npm test` or a single test file if it helps you check a claim. Do not start the dev server.
+Before answering, read `CLAUDE.md` (the rules), the parts of `docs/decisions.md` (the full decisions log) that bear on the question and the parts of `docs/handoff.md` and the current milestone's plan (`docs/milestone-N.md`; `docs/milestone-1.md` holds the physics reference) that bear on the question, then the code in question. Run `npm test` or a single test file if it helps you check a claim. Do not start the dev server.
 
 What to hold the work to:
 

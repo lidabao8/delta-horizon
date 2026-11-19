@@ -90,7 +90,7 @@ Add **blueprint format 4** with two layouts. `layout: 'attached'` is today's for
 
 **F9. Flight support and drawing.** Rotated and flipped parts, plumes, legs, ports and RCS in flight (`vesselGraphic`, `legs`, `flightView`); the HUD's thrust, off-center and braking figures; collision and capture with turned parts; the scripted pilot flies a rocket with a sideways engine. **New golden records** (`goldenFree.test.ts`). **Done when:** in the browser a rocket with a side-pointing engine flies and turns as expected.
 
-**F10. Hints, documents, review.** Hints for rotate, flip, loose parts; American spelling; `docs/handoff.md`, `docs/design-status.md`, `CLAUDE.md` decisions; hand checks with exact keys.
+**F10. Hints, documents, review.** Hints for rotate, flip, loose parts; American spelling; `docs/handoff.md`, `docs/design-status.md`, `docs/decisions.md`; hand checks with exact keys.
 
 ## What touches the physics core or the save format
 

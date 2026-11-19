@@ -6,7 +6,7 @@ You are taking over Delta Horizon, a 2D rocketry game in TypeScript (Vite, PixiJ
 
 ## Read first
 
-1. `CLAUDE.md` (rules, decisions log; the 2026-11-16 and 2026-11-17 lines for Milestone 5) and `docs/handoff.md` ("Milestone 5: the builder", known limits, hand checks 40–48).
+1. `CLAUDE.md` (rules), `docs/decisions.md` (the decisions log; the 2026-11-16 and 2026-11-17 lines for Milestone 5) and `docs/handoff.md` ("Milestone 5: the builder", known limits, hand checks 40–48).
 2. `docs/milestone-5.md`: what the builder does now: the workbench with loose pieces, drag and click to carry, sections (`src/sim/vessel/sections.ts`), grid snapping, free placement on sides (`alongM`) and off-axis on faces (`acrossM`), formats 3 and 11.
 3. The code that assumes a tree of axial stacks, which is what this changes: `src/sim/vessel/assemble.ts` (core column, side columns, `placeColumnAt`), `tree.ts`, `builder.ts`, `sections.ts`, `feed.ts` (an engine fires when last in its column; tank reach by walking the tree), `staging.ts` and `src/sim/world/separation.ts`/`split.ts` (separation by subtree), `massProps.ts` (contact rectangles, mass, inertia), `drag.ts` (end-on drag by column), `merged.ts` (docking), `src/sim/world/advanceVessel.ts` and `src/sim/flight/` (thrust is along the vessel's axis, with a signed across offset giving torque), `src/render/builderView/`, `src/app/builderScene.ts`.
 
@@ -26,7 +26,7 @@ Parts are free objects with a position and a rotation on a grid. Any part can go
 ## How to work
 
 - **Plan first.** Write `docs/milestone-sfs.md` in the style of the other milestone files (goal, rules with starting values, numbered steps with "done when", what touches the physics core and the save format and where the advisor is consulted, records first, hand checks, before-calling-it-done list, questions for the user), and **wait for the user's approval** before building. Ask about: rotation granularity (90° steps, 15°, free), how far "exactly like SFS" goes (flipping, snapping rules and node markers, connection by touching only, copy/paste of assemblies), whether the old stack designs keep their staging and numbers, and the order (builder first on stack-equivalent designs, then rotation, then flight support).
-- Then follow the plan step by step without asking again; chain `npm test && npm run build && git commit` so a failure stops the commit; look at the game in the browser pane for anything visible (it runs slowly while hidden: wait, then screenshot; the page's CSS size can differ from the screenshot's); tick steps with a short "Built" note; log decisions in `CLAUDE.md`; commit on `main`, do not push.
+- Then follow the plan step by step without asking again; chain `npm test && npm run build && git commit` so a failure stops the commit; look at the game in the browser pane for anything visible (it runs slowly while hidden: wait, then screenshot; the page's CSS size can differ from the screenshot's); tick steps with a short "Built" note; log decisions in `docs/decisions.md`; commit on `main`, do not push.
 - Existing records and fixtures are never re-recorded; new ones go in their own files (`UPDATE_GOLDEN=1 npx vitest run <that file>`), checked with `git status`. Do not use `npm run golden:update`.
 - Every reader of a flying vessel's parts uses `vesselAssembly(vessel, catalog)` (guard test `mergedAssembly.test.ts`).
 - Consult the advisor before the format, before each change to the physics core (mass, thrust, drag, contact, feed, separation), and before declaring done.
