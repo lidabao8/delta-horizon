@@ -36,6 +36,8 @@ What of `DESIGN.md` exists, section by section, first written 2026-11-14 and upd
 - Thermal: **partly built (Milestone 10).** The part leading into the air heats (v³√ρ with an extra power of speed), parts keep temperatures that cool in closed form, a heat shield's ablator absorbs heat, a part over its limit is lost (the vessel is destroyed); the game rules have a heat multiplier. Engines heat their own parts, plasma blackout is a HUD notice, the hull glows and scorches. Not built: conduction between parts.
 - Isp versus pressure: **built.** Nozzle expansion as separate engines (the vacuum engine): **built.**
 - Realism toggles (limited ignitions, gimbal, spool-up, boil-off): **not built.**
+- Electricity (Milestone 9): **built.** Batteries, body-mounted cells and a deployable array (opens in vacuum), a fuel cell; solar power falls with the square of the distance from Halcyon and is zero in a body's shadow; a probe core draws power and with none cannot steer, run SAS or send science; capsules have a built-in battery. RTGs, reactors and dust storms are not built (dust storms are cut).
+- Probes (Milestone 9): **built.** A probe core is a command part with no crew; "First satellite" and "First relay" milestones.
 - Control: **partly built.** Capsule reaction wheels (limited to a turn-rate range); SAS hold, prograde, retrograde (orbit or surface), maneuver, and since Milestone 7a radial out, radial in, target and anti-target. RCS blocks (Milestone 7a): translation on the arrow keys, and extra torque when steering by hand (never for SAS). Propellant pumped between tanks by hand. Not built: gimbal (asked for by the user in Milestone 7b; not yet placed in the roadmap), autopilots. In flight (Milestone 7b) a right click on a part shows a menu: a tank's propellant and the pump, an engine's status, Isp, thrust limit and an off switch, a port's Undock, a capsule's Control from here.
 - Flight readouts (Milestone 4a): **built.** Δv left in the stage and the vessel (vacuum and at the pressure around it), time to impact, and the latest braking start, as pure readouts the HUD shows. Autopilots stay deferred: the readouts say when, the player burns.
 
@@ -48,12 +50,12 @@ What of `DESIGN.md` exists, section by section, first written 2026-11-14 and upd
 - Encounter prediction and closest-approach marker: **built.** Gravity-assist previews: **not built.**
 - Transfer window planner: **partly built.** A Lumen helper (Milestone 4b) marks the next window from a roughly circular orbit around Cradle and places the node for it; the planner for every body is Milestone 12.
 - Aerobraking and aerocapture predictions: **not built.**
-- Comm network overlay: **not built.**
+- Comm network overlay: **built (Milestone 9).** Range, line of sight (a body in the way), relays; the map draws the links in use as lines and the flight HUD has a Link row. No signal delay (cut); a lost link never stops control, only the sending of science.
 - Two map scales: **partly built.** One map that zooms from the vessel to Cradle and Lumen; there is no star system.
 
 ## 5. The home system
 
-- Cradle and Lumen: **built.** Halcyon (the root star), Ember, Vesper, Pip, Rust with Flint and Ash: **built (Milestone 11): the bodies, the system map (N key), warp to 1,000,000×, Ember's day-side heat, Vesper's crushing air, Rust's thin air, milestones and science values.** Dust storms and sunlight falling with distance are not built (they need Milestone 9). The Shards, Hearth, Titanus, Aster and the outer reaches: **not built** (the Shards and Hearth were declined by the user).
+- Cradle and Lumen: **built.** Halcyon (the root star), Ember, Vesper, Pip, Rust with Flint and Ash: **built (Milestone 11): the bodies, the system map (N key), warp to 1,000,000×, Ember's day-side heat, Vesper's crushing air, Rust's thin air, milestones and science values.** Sunlight falling with distance, and shadow, are **built (Milestone 9)**; dust storms are cut. The Shards, Hearth, Titanus, Aster and the outer reaches: **not built** (the Shards and Hearth were declined by the user).
 
 ## 6. Career systems
 

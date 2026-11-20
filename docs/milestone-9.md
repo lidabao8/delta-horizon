@@ -25,19 +25,19 @@
 
 **Transmitting.** Running an instrument now needs a link and charge: with both, it pays its 40% at once as before and the result is also carried (so 60% on return); without, the result is still recorded and carried and the run is paid in full when it is brought home (the career counts it as run at that moment). The automatic situation records a vessel makes by flying (paid 40% as it records) are flight telemetry and are not gated: they are the existing balance.
 
-**Parts** (starting values; see `data/parts.json`): Probe Core (60 kg, uncrewed, 25 W + 30 W SAS, 60 kJ battery), Battery Cell (overlay, 100 kJ), Battery Pack (stack, 1.5 MJ), Solar Cells (overlay, 30 W), Solar Array (side, deployable, 120 W), Fuel Cell (overlay, 200 W), Whip Antenna (overlay, 3e9 m), Dish Antenna (side, 2e10 m), Relay Dish (side, relay, 8e10 m).
+**Parts** (starting values; see `data/parts.json`): Probe Core (60 kg, uncrewed, 25 W + 30 W SAS, 100 kJ battery, built-in radio 3e7 m), Battery Cell (overlay, 100 kJ), Battery Pack (stack, 1.5 MJ), Solar Cells (overlay, 45 W), Solar Array (side, deployable, 120 W), Fuel Cell (overlay, 200 W), Whip Antenna (overlay, 3e9 m), Dish Antenna (side, 2e10 m), Relay Dish (side, relay, 8e10 m).
 
 ## Balance guard
 
 - Existing designs fly exactly as before: no existing golden or expected value changes. A capsule's battery adds no mass, no cost and no draw.
-- A probe's early life is forgiving: a probe core alone lasts about 2 orbits with SAS and 5 without; one Battery Cell adds a few orbits; one set of Solar Cells keeps it alive in the sun at Cradle with SAS off; shadow in low orbit is about 30% of the orbit and survivable with a cell.
+- A probe's early life is forgiving (worked out first, pinned by `probeBalance.test.ts`): a bare probe core lasts about one lap of a 120 km Cradle orbit (1,900 s) with SAS on and two with it off; one Battery Cell makes that three and a half laps with SAS off; one set of Solar Cells averages about 32 W over a lap at Cradle (more than the 25 W the core draws, less than the 55 W of SAS), so it keeps a probe alive with SAS off; the Solar Array (120 W) carries SAS too; the dark third of a lap costs 18 kJ at 55 W, well under the core's 100 kJ. At Rust the same cells fall short (about 16 W).
 - The science budget (`scienceBudget.test.ts`) must pass: no new instruments; the new milestone's science is small.
 
 ## Formats
 
 - **Save format 15:** a vessel's optional `chargeJ`; migration from 14 (nothing to add), fixture of a format 14 save. Blueprints and designs stay format 4 (new parts only).
 
-## Steps
+## Steps (all built 2026-11-20; commits 9a to 9d)
 
 | # | Step | Done when | Physics core / save format / warp | Advisor |
 |---|---|---|---|---|
@@ -65,3 +65,12 @@ Panels do not point; shadow is by the host body, its moons and its parent only; 
 ## Questions answered by the user
 
 1 Solar falls with distance and shadow counts, dust storms are cut. 2 A lost link never stops control. 3 A probe with no charge loses steering, SAS and transmitting. 4 Capsules get a built-in battery. 5 No play-testing: balance by script.
+
+## Built (what differs from the plan above)
+
+- **9a** `src/sim/power/` (`summary.ts`: what a vessel's parts do about electricity, cached per assembly; `sunlight.ts`: flux and shadow by segment against sphere) and `src/sim/world/charge.ts` (`advanceCharge`, `catchUpCharge`, `controlLost`, `shareCharge`, `poolCharge`, `powerReadout`). Charge is brought up to date **eagerly**: every `stepPhysics` for every vessel, and `catchUpCharge` after every rails-warp tick, along each vessel's path at the start of the tick (so a sphere change at the end of the tick does not bend it). The advisor's timestamp idea was not needed because of that: `chargeJ` is always as of the world's time. A vessel that makes and spends no power, or whose battery stays full with nothing drawn, comes back as the same object, so nothing existing changes (goldens untouched). Save format 15 (`chargeJ` optional, migration 14 to 15 adds nothing, fixture `save-v14-orbit.json`).
+- **9a-3** A dark probe's torque is 0, SAS is off and RCS does not fire (`advanceFlying`, `rcsFiring`, so rails warp's thrusting test agrees); gimbal torque is ignored too. A probe core counts as the rocket's one command part (`designIssues` still says "exactly one capsule"; the message was not reworded).
+- **9b** The fuel cell load-follows the deficit and burns the first tanks in part order. Deployable arrays are out only where air density is 0 (no staging, no state). SAS draw applies only to a vessel in physics (never on rails or landed).
+- **9c** `src/sim/world/comms.ts`: `commNetwork(world, sim)` finds the routes outward from the station through relays; `transmitStatus`. **Instrument runs only** need a link and charge (`transmitJ` 20 kJ from the pool). The automatic situation science (40% as a capsule or probe records a place) is flight telemetry and stays ungated. A result run without a link is stored and pays in full on recovery (`payRecovery` adds it to `career.experiments`); a stored result can be sent later (run it again: the panel button says Send).
+- **9d** Power and link panel (`src/ui/powerPanel.ts`, flight view only), map comm overlay (teal lines, `MapFrame.commLinks`), palette group "Power and radio", drawings for the new parts, four tech nodes (Probes, Solar power, Dish antennas, Relays and fuel cells; 170 science), milestones **First satellite** (20,000 funds, 20 science) and **First relay** (35,000, 30), hints (probe power, no link), four dev scenarios (probe in sun, in shadow, nearly flat, relay pair at Rust).
+- **Test changes, with the reason:** `catalog.test.ts` lists the nine new part ids; save tests expect version 15; `goldenReturn.test.ts` researches the tree as it was (the four new nodes are filtered out) so the recorded career list is unchanged; `groundHazards.test.ts` gives one 6-hour physics test a 30 s timeout (it timed out at 5 s when the whole suite ran at once; it was already near the limit). No golden file or expected flight value changed.
