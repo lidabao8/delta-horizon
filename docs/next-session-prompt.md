@@ -53,3 +53,11 @@ Roadmap item 8: science becomes something the player plans a mission around, a g
 2. Rewrite this file for whatever the user chooses next (6, S or 9; each needs its own plan and approval).
 3. Commit.
 4. Give the user a short, plain summary: what was built; what the code contradicted in the documents; which existing tests changed and why; what you could not check; what the advisor changed; and the decisions you need from him.
+
+## Queued after Milestone 8 (user, 2026-11-20)
+
+1. Draw nozzle and exhaust swinging with gimbal angle (gimbal is built).
+2. Remove the Gimbal Engine; every engine gimbals (migrate old designs; goldens).
+3. RCS exhaust effects and an RCS on/off option.
+
+See the log in `docs/decisions.md`.
