@@ -44,7 +44,7 @@ describe('the body figures in the Milestone 1 plan', () => {
     expect(halcyon.childIds).toEqual(['ember', 'vesper', 'cradle', 'rust']);
     expect(system.rootId).toBe('halcyon');
     expect(system.homeId).toBe('cradle');
-    expect(cradle.childIds).toEqual(['lumen']);
+    expect(cradle.childIds).toEqual(['lumen', 'pip']);
     expect(relativeError(cradle.soiRadiusM, 93_000_000)).toBeLessThan(0.01);
     // Lumen's whole orbit, with its own sphere, sits well inside Cradle's.
     expect(11_500_000 + lumen.soiRadiusM).toBeLessThan(cradle.soiRadiusM / 5);

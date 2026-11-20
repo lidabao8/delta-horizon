@@ -124,6 +124,25 @@
       }
     },
     {
+      "id": "pip",
+      "name": "Pip",
+      "parent": "cradle",
+      "radiusM": 8000,
+      "gravParamM3S2": 6400000.0,
+      "tidallyLocked": true,
+      "orbit": {
+        "semiMajorAxisM": 25000000.0,
+        "eccentricity": 0.02,
+        "argPeriapsisRad": 1.0,
+        "meanAnomalyAtEpochRad": 3.0,
+        "direction": "cw"
+      },
+      "appearance": {
+        "groundColor": "#7a746c",
+        "soilColor": "#4a4640"
+      }
+    },
+    {
       "id": "rust",
       "name": "Rust",
       "parent": "halcyon",

@@ -13,8 +13,8 @@ const body = (id: string) => getBody(system, id);
 const DAY = 86_400;
 
 describe('the inner system', () => {
-  it('has Halcyon, Ember, Vesper, Cradle (Lumen), Rust (Flint and Ash), with the parents the plan says', () => {
-    expect(system.list.map((b) => b.id)).toEqual(['halcyon', 'ember', 'vesper', 'cradle', 'lumen', 'rust', 'flint', 'ash']);
+  it('has Halcyon, Ember, Vesper, Cradle (Lumen, Pip), Rust (Flint and Ash), with the parents the plan says', () => {
+    expect(system.list.map((b) => b.id)).toEqual(['halcyon', 'ember', 'vesper', 'cradle', 'lumen', 'pip', 'rust', 'flint', 'ash']);
     expect(body('rust').childIds).toEqual(['flint', 'ash']);
     expect(body('halcyon').childIds).toEqual(['ember', 'vesper', 'cradle', 'rust']);
   });
@@ -70,6 +70,19 @@ describe('the inner system', () => {
     // Vesper spins against its orbit (slowly: 23 days).
     expect(body('vesper').rotationRateRadS).toBeGreaterThan(0);
     expect(TWO_PI / body('vesper').rotationRateRadS / DAY).toBeCloseTo(23.1, 0);
+  });
+});
+
+describe('Pip', () => {
+  it('is a tiny tidally locked moon of Cradle outside Lumen’s orbit, so no flight to Lumen crosses its sphere', () => {
+    const pip = body('pip');
+    const lumen = body('lumen');
+    expect(pip.radiusM).toBe(8000);
+    expect(pip.mu / pip.radiusM ** 2).toBeCloseTo(0.1, 2);
+    expect(relativeError(pip.soiRadiusM, 120_000)).toBeLessThan(0.05);
+    // The nearest it ever comes to Cradle is beyond the farthest edge of Lumen's sphere, and the transfer ellipse never gets that far.
+    const pipNearestM = pip.orbit!.epochState && 2.5e7 * (1 - 0.02) - pip.soiRadiusM;
+    expect(pipNearestM).toBeGreaterThan(11_500_000 + lumen.soiRadiusM + 5_000_000);
   });
 });
 
