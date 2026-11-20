@@ -1,0 +1,417 @@
+{
+ "parts": [
+  {
+   "id": "parachute",
+   "partId": "parachute",
+   "parentId": "capsule",
+   "column": 0,
+   "diameterM": 0.6,
+   "heightM": 0.4,
+   "bottomM": 16.099999999999998,
+   "centreM": 16.299999999999997,
+   "acrossM": 0,
+   "dryMassKg": 100,
+   "propellantCapacityKg": 0,
+   "stage": null
+  },
+  {
+   "id": "capsule",
+   "partId": "capsule",
+   "parentId": null,
+   "column": 0,
+   "diameterM": 1.25,
+   "heightM": 1.2,
+   "bottomM": 14.9,
+   "centreM": 15.5,
+   "acrossM": 0,
+   "dryMassKg": 800,
+   "propellantCapacityKg": 0,
+   "stage": null
+  },
+  {
+   "id": "lander-tank",
+   "partId": "tank",
+   "parentId": "capsule",
+   "column": 0,
+   "diameterM": 1.25,
+   "heightM": 2,
+   "bottomM": 12.9,
+   "centreM": 13.9,
+   "acrossM": 0,
+   "dryMassKg": 245.43692606170262,
+   "propellantCapacityKg": 2454.369260617026,
+   "stage": null
+  },
+  {
+   "id": "lander-engine",
+   "partId": "engine-a",
+   "parentId": "lander-tank",
+   "column": 0,
+   "diameterM": 1.25,
+   "heightM": 1.5,
+   "bottomM": 11.4,
+   "centreM": 12.15,
+   "acrossM": 0,
+   "dryMassKg": 700,
+   "propellantCapacityKg": 0,
+   "stage": null
+  },
+  {
+   "id": "decoupler-2",
+   "partId": "decoupler",
+   "parentId": "lander-engine",
+   "column": 0,
+   "diameterM": 1.25,
+   "heightM": 0.2,
+   "bottomM": 11.200000000000001,
+   "centreM": 11.3,
+   "acrossM": 0,
+   "dryMassKg": 50,
+   "propellantCapacityKg": 0,
+   "stage": null
+  },
+  {
+   "id": "stage-2-tank",
+   "partId": "tank",
+   "parentId": "decoupler-2",
+   "column": 0,
+   "diameterM": 1.25,
+   "heightM": 4,
+   "bottomM": 7.200000000000001,
+   "centreM": 9.200000000000001,
+   "acrossM": 0,
+   "dryMassKg": 490.87385212340524,
+   "propellantCapacityKg": 4908.738521234052,
+   "stage": null
+  },
+  {
+   "id": "stage-2-engine",
+   "partId": "engine-a",
+   "parentId": "stage-2-tank",
+   "column": 0,
+   "diameterM": 1.25,
+   "heightM": 1.5,
+   "bottomM": 5.700000000000001,
+   "centreM": 6.450000000000001,
+   "acrossM": 0,
+   "dryMassKg": 700,
+   "propellantCapacityKg": 0,
+   "stage": null
+  },
+  {
+   "id": "decoupler-1",
+   "partId": "decoupler",
+   "parentId": "stage-2-engine",
+   "column": 0,
+   "diameterM": 1.25,
+   "heightM": 0.2,
+   "bottomM": 5.500000000000002,
+   "centreM": 5.600000000000001,
+   "acrossM": 0,
+   "dryMassKg": 50,
+   "propellantCapacityKg": 0,
+   "stage": null
+  },
+  {
+   "id": "stage-1-tank",
+   "partId": "tank",
+   "parentId": "decoupler-1",
+   "column": 0,
+   "diameterM": 2,
+   "heightM": 4,
+   "bottomM": 1.5,
+   "centreM": 3.5,
+   "acrossM": 0,
+   "dryMassKg": 1256.6370614359173,
+   "propellantCapacityKg": 12566.370614359172,
+   "stage": null
+  },
+  {
+   "id": "stage-1-engine",
+   "partId": "engine-a",
+   "parentId": "stage-1-tank",
+   "column": 0,
+   "diameterM": 1.25,
+   "heightM": 1.5,
+   "bottomM": 0,
+   "centreM": 0.75,
+   "acrossM": 0,
+   "dryMassKg": 700,
+   "propellantCapacityKg": 0,
+   "stage": null
+  },
+  {
+   "id": "tank-1",
+   "partId": "tank",
+   "parentId": "lander-tank",
+   "column": 1,
+   "diameterM": 1,
+   "heightM": 1,
+   "bottomM": 13.4,
+   "centreM": 13.9,
+   "acrossM": -1.125,
+   "dryMassKg": 78.53981633974483,
+   "propellantCapacityKg": 785.3981633974482,
+   "stage": null
+  }
+ ],
+ "columns": [
+  [
+   "parachute",
+   "capsule",
+   "lander-tank",
+   "lander-engine",
+   "decoupler-2",
+   "stage-2-tank",
+   "stage-2-engine",
+   "decoupler-1",
+   "stage-1-tank",
+   "stage-1-engine"
+  ],
+  [
+   "tank-1"
+  ]
+ ],
+ "sideParts": [],
+ "heightM": 16.499999999999996,
+ "lowestM": 0,
+ "massFull": {
+  "massKg": 25886.364215568465,
+  "propellantKg": 20714.8765596077,
+  "comM": 6.799448665235722,
+  "comAcrossM": -0.03754603076394205,
+  "inertiaKgM2": 510433.7683995329
+ },
+ "massHalf": {
+  "massKg": 15528.92593576462,
+  "propellantKg": 10357.43827980385,
+  "comM": 7.014347012421606,
+  "comAcrossM": -0.0341391131934183,
+  "inertiaKgM2": 330975.57018951303
+ },
+ "massEmpty": {
+  "massKg": 5171.48765596077,
+  "propellantKg": 0,
+  "comM": 8.090040749825302,
+  "comAcrossM": -0.017085469261513248,
+  "inertiaKgM2": 144336.08519683784
+ },
+ "drag": {
+  "noseFirstM2": 1.4837153054282044,
+  "tailFirstM2": 2.758711048933537,
+  "sideAreaM2": 24.15039816339745,
+  "legsNoseFirstM2": 0,
+  "legsTailFirstM2": 0,
+  "lyingAreaM2": 1
+ },
+ "contactStowed": [
+  {
+   "alongMinM": -6.799448665235722,
+   "alongMaxM": 9.700551334764274,
+   "acrossMinM": -0.962453969236058,
+   "acrossMaxM": 1.0375460307639421,
+   "bottomPartId": "stage-1-engine"
+  },
+  {
+   "alongMinM": 6.600551334764279,
+   "alongMaxM": 7.600551334764279,
+   "acrossMinM": -1.5874539692360579,
+   "acrossMaxM": -0.587453969236058,
+   "bottomPartId": "tank-1"
+  }
+ ],
+ "contactOut": [
+  {
+   "alongMinM": -6.799448665235722,
+   "alongMaxM": 9.700551334764274,
+   "acrossMinM": -0.962453969236058,
+   "acrossMaxM": 1.0375460307639421,
+   "bottomPartId": "stage-1-engine"
+  },
+  {
+   "alongMinM": 6.600551334764279,
+   "alongMaxM": 7.600551334764279,
+   "acrossMinM": -1.5874539692360579,
+   "acrossMaxM": -0.587453969236058,
+   "bottomPartId": "tank-1"
+  }
+ ],
+ "stats": {
+  "stages": [
+   {
+    "stageNumber": 1,
+    "stage": 0,
+    "engineId": "stage-1-engine",
+    "engineIds": [
+     "stage-1-engine"
+    ],
+    "thrustLimit": 1,
+    "startMassKg": 25886.364215568465,
+    "endMassKg": 13319.993601209293,
+    "propellantKg": 12566.370614359172,
+    "burnTimeS": 98.58719870824429,
+    "vacuum": {
+     "ispS": 320,
+     "thrustN": 400000,
+     "deltaVMS": 2085.129674236591,
+     "twrAtIgnition": 1.575680855737408,
+     "twrAtBurnout": 3.0622123208388046
+    },
+    "seaLevel": {
+     "ispS": 280,
+     "thrustN": 350000,
+     "deltaVMS": 1824.4884649570172,
+     "twrAtIgnition": 1.378720748770232,
+     "twrAtBurnout": 2.6794357807339537
+    },
+    "thrustAcrossM": 0,
+    "offCentre": {
+     "torqueNm": -29187.10793122611,
+     "offsetM": 0.07296776982806527,
+     "controlTorqueNm": 51043.37683995329,
+     "warning": true
+    }
+   },
+   {
+    "stageNumber": 2,
+    "stage": 1,
+    "engineId": "stage-2-engine",
+    "engineIds": [
+     "stage-2-engine"
+    ],
+    "thrustLimit": 1,
+    "startMassKg": 11313.356539773378,
+    "endMassKg": 6404.618018539326,
+    "propellantKg": 4908.738521234052,
+    "burnTimeS": 38.51062449540793,
+    "vacuum": {
+     "ispS": 320,
+     "thrustN": 400000,
+     "deltaVMS": 1785.484140257272,
+     "twrAtIgnition": 3.6053534046876403,
+     "twrAtBurnout": 6.368630947395615
+    },
+    "seaLevel": {
+     "ispS": 280,
+     "thrustN": 350000,
+     "deltaVMS": 1562.2986227251129,
+     "twrAtIgnition": 3.1546842291016852,
+     "twrAtBurnout": 5.572552078971163
+    },
+    "thrustAcrossM": 0,
+    "offCentre": {
+     "torqueNm": -60701.83885383415,
+     "offsetM": 0.1517545971345854,
+     "controlTorqueNm": 9200.41840385743,
+     "warning": true
+    }
+   },
+   {
+    "stageNumber": 3,
+    "stage": 2,
+    "engineId": "lander-engine",
+    "engineIds": [
+     "lander-engine"
+    ],
+    "thrustLimit": 0.1,
+    "startMassKg": 5163.744166415921,
+    "endMassKg": 1923.9767424014472,
+    "propellantKg": 3239.7674240144743,
+    "burnTimeS": 254.17012166969232,
+    "vacuum": {
+     "ispS": 320,
+     "thrustN": 40000.00000000001,
+     "deltaVMS": 3098.172306132057,
+     "twrAtIgnition": 0.7899045189806129,
+     "twrAtBurnout": 2.120017753863596
+    },
+    "seaLevel": {
+     "ispS": 280,
+     "thrustN": 35000.00000000001,
+     "deltaVMS": 2710.90076786555,
+     "twrAtIgnition": 0.6911664541080362,
+     "twrAtBurnout": 1.8550155346306463
+    },
+    "thrustAcrossM": 0,
+    "offCentre": {
+     "torqueNm": -7528.879788627831,
+     "offsetM": 0.18822199471569573,
+     "controlTorqueNm": 5000,
+     "warning": true
+    }
+   }
+  ],
+  "totalMassKg": 25886.364215568465,
+  "totalVacuumDeltaVMS": 6968.78612062592,
+  "totalSeaLevelDeltaVMS": 6097.68785554768
+ },
+ "reach": [
+  {
+   "id": "stage-1-engine",
+   "reach": [
+    "stage-1-tank"
+   ]
+  }
+ ],
+ "rcsReach": [],
+ "feedFull": {
+  "pools": [
+   {
+    "tanks": [
+     "stage-1-tank"
+    ],
+    "amountKg": 12566.370614359172
+   }
+  ],
+  "engines": [
+   {
+    "id": "stage-1-engine",
+    "pool": 0,
+    "tier": [
+     "stage-1-tank"
+    ]
+   }
+  ],
+  "thrusters": []
+ },
+ "feedHalf": {
+  "pools": [
+   {
+    "tanks": [
+     "stage-1-tank"
+    ],
+    "amountKg": 6283.185307179586
+   }
+  ],
+  "engines": [
+   {
+    "id": "stage-1-engine",
+    "pool": 0,
+    "tier": [
+     "stage-1-tank"
+    ]
+   }
+  ],
+  "thrusters": []
+ },
+ "feedFullWithRcs": {
+  "pools": [
+   {
+    "tanks": [
+     "stage-1-tank"
+    ],
+    "amountKg": 12566.370614359172
+   }
+  ],
+  "engines": [
+   {
+    "id": "stage-1-engine",
+    "pool": 0,
+    "tier": [
+     "stage-1-tank"
+    ]
+   }
+  ],
+  "thrusters": []
+ }
+}

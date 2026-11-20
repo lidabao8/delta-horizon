@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { DataError } from '../data/errors';
 import { starterRocket, testCatalog } from '../testing/catalog';
 import { boosterRocket } from '../testing/designs';
-import { detachSection, sectionBlueprint } from '../vessel/sections';
+import { lift } from '../vessel/freeBuilder';
+import { withStoredPlaces } from '../vessel/placement';
 import { deserializeWorkbench, emptyWorkbench, serializeWorkbench, WORKBENCH_FORMAT_VERSION } from './workbench';
 
 const catalog = testCatalog();
@@ -17,9 +18,9 @@ describe('the workbench record', () => {
   });
 
   it('round-trips a rocket with loose pieces', () => {
-    const detached = detachSection(boosterRocket({}), catalog, 'rd-l', false);
-    if (!detached.ok || detached.rest === null) throw new Error('detach failed');
-    const workbench = { design: detached.rest, loose: [{ blueprint: sectionBlueprint('Loose', detached.section), xM: 3.5, yM: -1.25 }], rocket: { xM: 0, yM: 0 } };
+    const lifted = lift(withStoredPlaces(boosterRocket({}), catalog), catalog, 'rd-l');
+    if (!lifted) throw new Error('lift failed');
+    const workbench = { design: lifted.rest, loose: [{ blueprint: lifted.piece, xM: 3.5, yM: -1.25 }], rocket: { xM: 0, yM: 0 } };
     const text = JSON.stringify(serializeWorkbench(workbench));
     const back = deserializeWorkbench(JSON.parse(text), catalog, 'test');
     expect(back).toEqual(JSON.parse(JSON.stringify(workbench)));

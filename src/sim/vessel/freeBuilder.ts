@@ -166,6 +166,8 @@ export function retree(blueprint: Blueprint, catalog: Catalog, rootId: string): 
       members.push(id);
       for (const next of joined.get(id)!) if (!component.has(next)) (component.set(next, components.length), queue.push(next));
     }
+    // Blueprint order, so a re-derived tree lists its parts as before (feed and staging read that order).
+    members.sort((a, b) => parts.findIndex((part) => part.id === a) - parts.findIndex((part) => part.id === b));
     components.push(members);
   }
 
