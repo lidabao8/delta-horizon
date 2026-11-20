@@ -15,7 +15,7 @@ Then run `npm install` if needed, `npm test` (1,154 tests in 120 files), `npm ru
 
 ## What the user decided for Milestone 10 (2026-11-20)
 
-One milestone, no 10a/10b split; a Lumen return needs a heat shield (done, tested both ways); heat is a game rule with a slider (done); he cannot play-test now, so balance is by script only; fairing contents are hidden from view but the physics still counts them (the drag-and-heat reading of that sentence was asked and is **still open**: ask him once before building fairings).
+One milestone, no 10a/10b split; a Lumen return needs a heat shield (done, tested both ways); heat is a game rule with a slider (done); he cannot play-test now, so balance is by script only; fairing contents are hidden from view but the physics still counts them (he answered: contents keep mass and joint loads, add no drag, and the fairing takes the heat).
 
 ## What is left of Milestone 10 (in the order I would do it)
 
