@@ -92,6 +92,10 @@ export const VesselSchema = z.strictObject({
   docked: z.array(DockedSchema),
   controlPartId: z.string().min(1).nullable(),
   disabledEngines: z.array(z.string().min(1)),
+  /** How hot its parts are and how much ablator is left (Milestone 10); absent while everything is cold. */
+  heat: z
+    .strictObject({ timeS: finite, tempsK: z.record(z.string(), finite.positive()), ablatorKg: z.record(z.string(), finite.nonnegative()) })
+    .optional(),
 });
 
 const RulesSchema = z.strictObject({
@@ -102,6 +106,8 @@ const RulesSchema = z.strictObject({
   startFundsMult: finite.positive(),
   revertAllowed: z.boolean(),
   quickloadAllowed: z.boolean(),
+  heatMultiplier: finite.min(0).max(2),
+  structureFailure: z.boolean(),
   scienceMode: z.boolean(),
 });
 

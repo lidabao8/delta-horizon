@@ -18,7 +18,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 13;
+export const SAVE_FORMAT_VERSION = 14;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -259,6 +259,12 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
         ? { experiments: [], experimentsReturned: [], flybys: [], sampleBonus: [], ...world['career'] }
         : (world['career'] ?? null),
       vessels: Array.isArray(world['vessels']) ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo13(vessel) : vessel)) : world['vessels'],
+    })),
+  // Version 14 (Milestone 10): the rules gain a heat multiplier (1) and the structure switch (on); a vessel may carry heat (absent when cold).
+  13: (file) =>
+    eachWorld(file, (world) => ({
+      ...world,
+      rules: isRecord(world['rules']) ? { heatMultiplier: 1, structureFailure: true, ...world['rules'] } : world['rules'],
     })),
 };
 

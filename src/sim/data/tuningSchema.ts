@@ -62,6 +62,21 @@ export const TuningSchema = z
       .strictObject({ mach: z.array(z.number().nonnegative()).min(2), multiplier: z.array(positive).min(2) })
       .refine((curve) => curve.mach.length === curve.multiplier.length && curve.mach.every((m, i) => i === 0 || m > curve.mach[i - 1]!), 'Mach must rise and match the multipliers')
       .optional(),
+    /** Heating from the air (Milestone 10): flux (W/m²) = fluxCoefficient × √ρ × v³ on the part leading into the air. */
+    heat: z
+      .strictObject({
+        fluxCoefficient: positive,
+        /** Heating also rises as (v / referenceSpeedMS)^extraSpeedExponent, on top of v³. */
+        referenceSpeedMS: positive,
+        extraSpeedExponent: z.number().nonnegative(),
+        specificHeatJKgK: positive,
+        /** What a part cools toward (K), and the time constant of the cooling, in closed form so a rails warp step can be any length. */
+        equilibriumK: positive,
+        coolingTimeS: positive,
+        /** The most a part with no `maxTempK` of its own can take (K). */
+        defaultMaxTempK: positive,
+      })
+      .optional(),
     parachuteOpeningTimeS: positive,
     /** An armed parachute opens by itself once the vessel is descending below this height above the ground (and slow enough). */
     parachuteOpenBelowM: positive,

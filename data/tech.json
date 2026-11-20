@@ -96,6 +96,23 @@
       }
     },
     {
+      "id": "heatShields",
+      "name": "Heat shields",
+      "description": "An ablative shield for the front of a capsule: the fast return from Lumen burns an unprotected one up.",
+      "costScience": 35,
+      "requires": [
+        "navigation"
+      ],
+      "requiresMilestones": [
+        "orbit"
+      ],
+      "unlocks": {
+        "parts": [
+          "heat-shield"
+        ]
+      }
+    },
+    {
       "id": "deepThrottle",
       "name": "Deep throttling",
       "description": "Engines can be limited down to 10% thrust: gentle enough to land on Lumen.",

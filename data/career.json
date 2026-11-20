@@ -170,7 +170,9 @@
       "partCostMult": 0.75,
       "startFundsMult": 1.5,
       "revertAllowed": true,
-      "quickloadAllowed": true
+      "quickloadAllowed": true,
+      "heatMultiplier": 0.5,
+      "structureFailure": true
     },
     "standard": {
       "fundsRewardMult": 1,
@@ -178,7 +180,9 @@
       "partCostMult": 1,
       "startFundsMult": 1,
       "revertAllowed": true,
-      "quickloadAllowed": true
+      "quickloadAllowed": true,
+      "heatMultiplier": 1,
+      "structureFailure": true
     },
     "hardcore": {
       "fundsRewardMult": 0.75,
@@ -186,7 +190,9 @@
       "partCostMult": 1.25,
       "startFundsMult": 0.5,
       "revertAllowed": false,
-      "quickloadAllowed": false
+      "quickloadAllowed": false,
+      "heatMultiplier": 1.25,
+      "structureFailure": true
     }
   },
   "scienceModePad": [

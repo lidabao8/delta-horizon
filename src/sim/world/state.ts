@@ -33,6 +33,8 @@ export interface LegsState {
 export const LEGS_OUT: LegsState = { deployed: true, changedAtS: null };
 
 /** One vessel or piece of debris. Plain data: everything here is saved. */
+import type { HeatState } from '../flight/heat';
+
 export interface VesselState {
   readonly id: string;
   readonly name: string;
@@ -90,6 +92,8 @@ export interface VesselState {
   readonly controlPartId: string | null;
   /** Its own engines switched off in flight, by part id (Milestone 7b, step B6b): lit or not, they do not burn. */
   readonly disabledEngines: readonly string[];
+  /** How hot its parts are and how much ablator is left (Milestone 10); absent while everything is cold. */
+  readonly heat?: HeatState;
 }
 
 /** One experiment's result: which part ran it, and the key `experiment@body:band[#region]`. */

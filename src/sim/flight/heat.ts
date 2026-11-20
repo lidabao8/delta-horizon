@@ -1,0 +1,105 @@
+import type { Assembly, StackPart } from '../vessel/assemble';
+import { isSideways } from '../vessel/assemble';
+import type { Tuning } from '../data/tuningSchema';
+
+/**
+ * How hot a vessel's parts are (Milestone 10). Only parts the air has heated are listed; every other part sits at
+ * the tuning file's equilibrium temperature. `timeS` is the world time of the last update, so a long gap (a rails warp
+ * step, a vessel out of physics) is caught up in closed form on the next update: temperatures decay toward equilibrium
+ * as `T = Teq + (T − Teq)·exp(−gap/τ)`, exact for any gap.
+ */
+export interface HeatState {
+  readonly timeS: number;
+  readonly tempsK: Readonly<Record<string, number>>;
+  /** Ablator left in a heat shield that has begun to wear away, by part id; a shield not listed is full. */
+  readonly ablatorKg: Readonly<Record<string, number>>;
+}
+
+type HeatTuning = NonNullable<Tuning['heat']>;
+
+/** Heat flux into a part facing the air (W/m²): k·√ρ·v³·(v/vRef)^n (v is the speed through the air). The extra power of speed makes the fast returns from Lumen hot and orbital returns and ascents not. */
+export const heatFluxWm2 = (heat: HeatTuning, densityKgM3: number, speedMS: number): number =>
+  heat.fluxCoefficient * Math.sqrt(densityKgM3) * speedMS ** 3 * (speedMS / heat.referenceSpeedMS) ** heat.extraSpeedExponent;
+
+/** The hottest a part can get before it is lost (K). */
+export const maxTempK = (part: StackPart, heat: HeatTuning): number => part.def.maxTempK ?? heat.defaultMaxTempK;
+
+/**
+ * The parts the air meets first: the end of each column that faces the oncoming air (the top going nose-first, the
+ * bottom going tail-first). Columns lying on their side take no heating here.
+ */
+export function leadingParts(assembly: Assembly, noseFirst: boolean): StackPart[] {
+  const lead: StackPart[] = [];
+  for (const column of assembly.columns) {
+    if (column.length === 0 || isSideways(column[0]!)) continue;
+    // A turned column (a docked partner the other way up) meets the air with its other end.
+    const top = column[0]!.reversed ? !noseFirst : noseFirst;
+    lead.push(top ? column[0]! : column[column.length - 1]!);
+  }
+  return lead;
+}
+
+const faceAreaM2 = (diameterM: number): number => (Math.PI / 4) * diameterM * diameterM;
+
+/** A shield's ablator when full (kg). */
+export const fullAblatorKg = (part: StackPart): number => (part.def.heatShield ? part.def.heatShield.ablatorFraction * part.dryMassKg : 0);
+
+export interface HeatStepResult {
+  readonly heat: HeatState | undefined;
+  /** The first part over its limit, or null. */
+  readonly failedPartId: string | null;
+  /** The hottest any part is, as a fraction of its own limit (0 when everything is cold). */
+  readonly peakFraction: number;
+}
+
+/**
+ * Advances the heat of a vessel to `timeS` (the end of a step of `dtS`): cools every hot part toward equilibrium over
+ * the time since the last update, then heats the leading parts with `fluxWm2` (already scaled by the rules' heat
+ * multiplier) for `dtS`. A heat shield with ablator left spends ablator instead of warming. Returns the same
+ * `heat` object when nothing is hot and nothing is heating, so cold flights are untouched.
+ */
+export function stepHeat(
+  heat: HeatState | undefined,
+  timeS: number,
+  dtS: number,
+  leading: readonly StackPart[],
+  fluxWm2: number,
+  assembly: Assembly,
+  tuning: HeatTuning,
+): HeatStepResult {
+  if (!heat && fluxWm2 <= 0) return { heat: undefined, failedPartId: null, peakFraction: 0 };
+  const tempsK: Record<string, number> = {};
+  const ablatorKg: Record<string, number> = { ...(heat?.ablatorKg ?? {}) };
+  if (heat) {
+    const decay = Math.exp(-Math.max(0, timeS - heat.timeS) / tuning.coolingTimeS);
+    for (const [id, kelvin] of Object.entries(heat.tempsK)) {
+      const cooled = tuning.equilibriumK + (kelvin - tuning.equilibriumK) * decay;
+      // Parts that have cooled to within a hundredth of a kelvin of equilibrium are forgotten.
+      if (cooled - tuning.equilibriumK > 0.01) tempsK[id] = cooled;
+    }
+  }
+  if (fluxWm2 > 0) {
+    for (const part of leading) {
+      const powerW = fluxWm2 * faceAreaM2(part.diameterM);
+      const shield = part.def.heatShield;
+      const left = ablatorKg[part.instanceId] ?? fullAblatorKg(part);
+      if (shield && left > 0) {
+        ablatorKg[part.instanceId] = Math.max(0, left - (powerW * dtS) / shield.ablationJPerKg);
+      } else {
+        const heatCapacityJK = Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK;
+        tempsK[part.instanceId] = (tempsK[part.instanceId] ?? tuning.equilibriumK) + (powerW * dtS) / heatCapacityJK;
+      }
+    }
+  }
+  let failedPartId: string | null = null;
+  let peakFraction = 0;
+  for (const part of assembly.allParts) {
+    const kelvin = tempsK[part.instanceId];
+    if (kelvin === undefined) continue;
+    const fraction = kelvin / maxTempK(part, tuning);
+    if (fraction > peakFraction) peakFraction = fraction;
+    if (fraction > 1 && failedPartId === null) failedPartId = part.instanceId;
+  }
+  const hot = Object.keys(tempsK).length > 0 || Object.keys(ablatorKg).length > 0;
+  return { heat: hot ? { timeS, tempsK, ablatorKg } : undefined, failedPartId, peakFraction };
+}

@@ -164,6 +164,8 @@ describe('a career, played from the first flight', () => {
     // Booster, a vacuum-engine transfer stage, a descent stage, and an ascent stage on the lander engine that brings the capsule home.
     const tank = (d: number, l: number) => ({ diameterM: d, lengthM: l });
     const returner = stack('Lumen return', [
+      // The fast return from Lumen burns an unprotected capsule: a heat shield goes in front (Milestone 10).
+      ['shield', 'heat-shield'],
       ...capsuleParts,
       ['ascent-tank', 'tank', tank(1.25, 1.2)],
       ['ascent-engine', 'engine-l'],
@@ -189,9 +191,12 @@ describe('a career, played from the first flight', () => {
     expect(ascent.vacuum.thrustN / (ascent.startMassKg * (lumen.mu / lumen.radiusM ** 2))).toBeGreaterThan(3);
   });
 
-  it('flies the Lumen return: lands, lifts off, comes home under the parachute, and earns the last milestone', () => {
+  /** The whole Lumen return, flown by the scripted pilot, with or without a heat shield in front of the capsule (Milestone 10). */
+  const flyLumenReturn = (shield: boolean): { pilot: Pilot; summary: () => string } => {
     const tank = (d: number, l: number) => ({ diameterM: d, lengthM: l });
     const returner = stack('Lumen return', [
+      // The fast return from Lumen burns an unprotected capsule: a heat shield goes in front (Milestone 10).
+      ...(shield ? [['shield', 'heat-shield'] as [string, string]] : []),
       ...capsuleParts,
       ['ascent-tank', 'tank', tank(1.25, 1.2)],
       ['ascent-engine', 'engine-l'],
@@ -218,11 +223,24 @@ describe('a career, played from the first flight', () => {
     // Drop the descent stage on the ground and climb to a low orbit on the ascent stage.
     pilot.flyToOrbit(40, { apoapsisM: 30_000, periapsisM: 20_000, kickAboveM: 500 });
     expect(pilot.flying && (pilot.read().periapsisAltitudeM ?? 0) > 15_000, summary()).toBe(true);
-    pilot.headHome(30_000);
+    pilot.headHome(24_000);
     comeHome(pilot);
+    return { pilot, summary };
+  };
+
+  it('flies the Lumen return: lands, lifts off, comes home under the parachute, and earns the last milestone', () => {
+    const { pilot, summary } = flyLumenReturn(true);
     const reached = pilot.events.flatMap((event) => (event.type === 'milestoneReached' ? [event.milestone] : []));
-    console.log(summary());
     expect(reached, summary()).toContain('returnFromLumen');
+    expect(pilot.events.some((event) => event.type === 'destroyed'), summary()).toBe(false);
+  }, 600_000);
+
+  it('the same return without a heat shield burns up in Cradle\'s air (Milestone 10: a Lumen return needs one)', () => {
+    const { pilot, summary } = flyLumenReturn(false);
+    const lost = pilot.events.filter((event) => event.type === 'destroyed');
+    expect(lost.map((event) => (event.type === 'destroyed' ? event.cause : '')), summary()).toEqual(['heat']);
+    const reached = pilot.events.flatMap((event) => (event.type === 'milestoneReached' ? [event.milestone] : []));
+    expect(reached).not.toContain('returnFromLumen');
   }, 600_000);
 
   it('cannot skip a launchpad: the most the 2.7 t pad takes does not reach space, at full or half thrust', () => {

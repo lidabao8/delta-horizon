@@ -23,6 +23,8 @@ export const STANDARD_RULES: GameRules = {
   startFundsMult: 1,
   revertAllowed: true,
   quickloadAllowed: true,
+  heatMultiplier: 1,
+  structureFailure: true,
   scienceMode: false,
 };
 

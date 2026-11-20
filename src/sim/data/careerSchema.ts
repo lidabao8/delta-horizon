@@ -57,6 +57,10 @@ export const RulesValuesSchema = z.strictObject({
   startFundsMult: positive,
   revertAllowed: z.boolean(),
   quickloadAllowed: z.boolean(),
+  /** Scales the heat the air puts into a vessel (Milestone 10): 0 is no heating, 1 the standard game, up to 2. */
+  heatMultiplier: z.number().min(0).max(2),
+  /** Whether a part loaded past its limit breaks (joints and pressure). Heat damage is switched off by a heat multiplier of 0. */
+  structureFailure: z.boolean(),
 });
 export type RulesValues = z.infer<typeof RulesValuesSchema>;
 

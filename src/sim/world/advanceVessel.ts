@@ -3,6 +3,7 @@ import { longitudeAt, rotatingFrameVelocity } from '../bodies/rotation';
 import { getBody, type Body } from '../bodies/system';
 import { limitedTorqueNm, sasRestAngle } from '../flight/attitude';
 import { assessTouchdown, landedPose, liftsOff, lowestCorner, lowestCornerAltitude } from '../flight/contact';
+import { heatFluxWm2, leadingParts, stepHeat } from '../flight/heat';
 import { enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
 import { integrateSegment } from '../flight/integrator';
 import { parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type ParachuteState, type ParachuteWait } from '../flight/parachute';
@@ -298,6 +299,8 @@ export function advanceVessel(
   sim: SimContext,
   /** The direction from the vessel to its target at the start of the step, for SAS's target modes; null with none. */
   targetDirectionRad: number | null = null,
+  /** The game rules' heat multiplier (Milestone 10): 0 puts no heat into the vessel. */
+  heatMultiplier = 1,
 ): VesselAdvance {
   const assembly = vesselAssembly(vessel, sim.catalog);
   const status = engineStatus(vessel, assembly);
@@ -305,7 +308,7 @@ export function advanceVessel(
   if (vessel.motion.kind === 'rails') return { vessel, events: [] };
   return vessel.motion.kind === 'landed'
     ? advanceLanded(vessel, vessel.motion.longitudeRad, assembly, status, timeS, dtS, sim, targetDirectionRad)
-    : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad);
+    : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad, heatMultiplier);
 }
 
 /**
@@ -338,6 +341,7 @@ function advanceFlying(
   sim: SimContext,
   checkContact: boolean,
   targetDirectionRad: number | null = null,
+  heatMultiplier = 1,
 ): VesselAdvance {
   const body = getBody(sim.bodies, vessel.bodyId);
   const tuning = sim.catalog.tuning;
@@ -545,9 +549,39 @@ function advanceFlying(
     }
   }
 
+  // Heat (Milestone 10): the air heats the part leading into it; a part over its limit is lost, and with it the vessel.
+  let heat = vessel.heat;
+  if (tuning.heat) {
+    const relX = v.x + body.rotationRateRadS * r.y;
+    const relY = v.y - body.rotationRateRadS * r.x;
+    const speedMS = Math.hypot(relX, relY);
+    const density = airAt(body, endAltitudeM).densityKgM3;
+    const flux = density > 0 && speedMS > 0 ? heatMultiplier * heatFluxWm2(tuning.heat, density, speedMS) : 0;
+    const noseFirst = relX * Math.cos(next.angleRad) + relY * Math.sin(next.angleRad) >= 0;
+    const result = stepHeat(vessel.heat, endTimeS, dtS, flux > 0 ? leadingParts(assembly, noseFirst) : [], flux, assembly, tuning.heat);
+    heat = result.heat;
+    if (result.failedPartId !== null && heatMultiplier > 0) {
+      events.push({
+        type: 'destroyed',
+        timeS: endTimeS,
+        vesselId: vessel.id,
+        vesselName: vessel.name,
+        isDebris: vessel.isDebris,
+        bodyId: body.id,
+        longitudeRad: longitudeAt(body, r, endTimeS),
+        cause: 'heat',
+        descentSpeedMS: 0,
+        horizontalSpeedMS: 0,
+        tiltRad: 0,
+      });
+      return { vessel: null, events };
+    }
+  }
+
   return {
     vessel: {
       ...vessel,
+      ...(heat ? { heat } : vessel.heat ? { heat: undefined } : {}),
       // The burn eats into the first node; once it is done, the next one in the chain is first.
       nodes: node === plannedNode ? vessel.nodes : node ? [node, ...vessel.nodes.slice(1)] : vessel.nodes.slice(1),
       motion: { kind: 'physics', r, v },

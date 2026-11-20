@@ -179,6 +179,30 @@
       }
     },
     {
+      "id": "heat-shield",
+      "name": "Heat Shield",
+      "dryMassKg": 200,
+      "diameterM": 1.25,
+      "heightM": 0.25,
+      "crashToleranceMS": 8,
+      "costFunds": 1200,
+      "drag": {
+        "topCd": 0.3,
+        "bottomCd": 1.0
+      },
+      "maxTempK": 1800,
+      "heatShield": {
+        "ablatorFraction": 0.5,
+        "ablationJPerKg": 25000000
+      },
+      "resize": {
+        "minDiameterM": 0.6,
+        "maxDiameterM": 5,
+        "minLengthM": 0.15,
+        "maxLengthM": 0.6
+      }
+    },
+    {
       "id": "nose-cone",
       "name": "Nose Cone",
       "dryMassKg": 40,
@@ -190,6 +214,7 @@
         "topCd": 0.15,
         "bottomCd": 0.8
       },
+      "maxTempK": 2400,
       "shape": "cone",
       "resize": {
         "minDiameterM": 0.5,

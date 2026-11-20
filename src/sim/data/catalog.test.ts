@@ -29,6 +29,7 @@ describe('loadCatalog with the real data files', () => {
       'engine-l',
       'radial-decoupler',
       'landing-leg',
+      'heat-shield',
       'nose-cone',
       'rcs-block',
       'docking-port',

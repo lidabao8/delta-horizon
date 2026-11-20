@@ -36,7 +36,7 @@ describe('save format 11', () => {
     expect(docked.length).toBeGreaterThan(1);
     for (const vessel of docked) expect(vessel.blueprint.formatVersion).toBe(4);
     const saved = serializeSave({ world: loaded, revertToLaunch: null, revertToBuilder: null }, sim.catalog);
-    expect(saved.formatVersion).toBe(13);
+    expect(saved.formatVersion).toBe(14);
     // Loading the saved file again (the migration is safe to apply twice) gives the same world.
     expect(normalise(deserializeSave(JSON.parse(JSON.stringify(saved)), sim.catalog, 'again').world)).toEqual(normalise(loaded));
   });

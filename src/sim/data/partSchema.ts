@@ -170,6 +170,13 @@ export const PartSchema = z
      */
     overlay: z.boolean().optional(),
     instrument: InstrumentSchema.optional(),
+    /** The hottest the part can get before it is lost (K) (Milestone 10). Absent: the tuning file's default. */
+    maxTempK: positive.optional(),
+    /**
+     * A heat shield (Milestone 10): while it has ablator left, the heat it takes burns the ablator away and its own temperature
+     * stays put. `ablatorFraction` of its mass is ablator (so a resized shield scales); `ablationJPerKg` is the heat a kilogram absorbs.
+     */
+    heatShield: z.strictObject({ ablatorFraction: z.number().gt(0).lt(1), ablationJPerKg: positive }).optional(),
     /** How a part with no capability block is drawn: `cone` tapers to a point. Looks only; drag comes from `drag`. */
     shape: z.enum(['cone']).optional(),
   })
