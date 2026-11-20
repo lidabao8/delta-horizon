@@ -67,6 +67,8 @@ export interface BuilderPanelState {
   readonly stats: VesselStats;
   readonly engineerPanelOpen: boolean;
   readonly engineerBodyId: string;
+  /** The engineer's structural preview line (Milestone 10); empty when there is nothing to say. */
+  readonly structureNote?: string;
   readonly engineerBodies: readonly { readonly id: string; readonly name: string }[];
   readonly symmetric: boolean;
   /** A short note to the player, or null. */
@@ -216,7 +218,7 @@ export class BuilderPanel {
     this.redo.disabled = !state.canRedo;
     this.launch.disabled = state.issues.length > 0;
     this.engineer.element.hidden = !state.engineerPanelOpen;
-    if (state.engineerPanelOpen) this.engineer.update(state.stats, state.engineerBodies, state.engineerBodyId, this.actions.setEngineerBody);
+    if (state.engineerPanelOpen) this.engineer.update(state.stats, state.engineerBodies, state.engineerBodyId, this.actions.setEngineerBody, state.structureNote ?? '');
     const mirrorText = `Mirror: ${state.symmetric ? 'on' : 'off'} (R)`;
     if (this.symmetry.textContent !== mirrorText) this.symmetry.textContent = mirrorText;
     this.symmetry.classList.toggle('button-active', state.symmetric);

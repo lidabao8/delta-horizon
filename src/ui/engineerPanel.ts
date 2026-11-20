@@ -75,6 +75,7 @@ export class EngineerPanel {
     bodies: readonly { readonly id: string; readonly name: string }[] = [],
     bodyId = '',
     onBody: (bodyId: string) => void = () => {},
+    structureNote = '',
   ): void {
     this.onBody = onBody;
     const bodyKey = bodies.map((body) => body.id).join(',');
@@ -85,10 +86,10 @@ export class EngineerPanel {
     if (this.bodySelect.value !== bodyId) this.bodySelect.value = bodyId;
     const bodyName = bodies.find((body) => body.id === bodyId)?.name ?? 'Cradle';
     const summary = engineerSummary(stats);
-    const key = JSON.stringify([summary, bodyId]);
+    const key = JSON.stringify([summary, bodyId, structureNote]);
     if (key === this.last) return;
     this.last = key;
-    this.note.textContent = `TWR is at ignition, against ${bodyName}'s surface gravity; "sea" is at its surface pressure.`;
+    this.note.textContent = `TWR is at ignition, against ${bodyName}'s surface gravity; "sea" is at its surface pressure.${structureNote ? ` ${structureNote}` : ''}`;
 
     this.body.replaceChildren();
     for (const row of summary.rows) {

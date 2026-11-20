@@ -8,6 +8,7 @@ import type { Blueprint } from '../sim/data/blueprintSchema';
 import type { PartDef } from '../sim/data/partSchema';
 import type { Vec2 } from '../sim/math/vec2';
 import { blankWorkbench, emptyWorkbench, type LoosePiece, type Workbench } from '../sim/save/workbench';
+import { structureNote, structurePreview } from '../sim/vessel/structurePreview';
 import { getBody } from '../sim/bodies/system';
 import { assemble, type Assembly } from '../sim/vessel/assemble';
 import { designIssues } from '../sim/vessel/blueprint';
@@ -672,6 +673,7 @@ export class BuilderScene {
       stats,
       engineerPanelOpen: this.engineerPanelOpen,
       engineerBodyId: this.engineerBodyId,
+      structureNote: this.blank ? '' : structureNote(structurePreview(this.assemblyOf(this.design), getBody(this.sim.bodies, this.engineerBodyId), this.sim.catalog.tuning), this.sim.catalog.tuning),
       engineerBodies: this.sim.bodies.list.filter((body) => body.radiusM > 0).map((body) => ({ id: body.id, name: body.name })),
       minThrustLimit: this.rules.minThrustLimit,
       lockedParts: this.rules.parts ? this.sim.catalog.partList.filter((part) => !this.rules.parts!.has(part.id)).map((part) => part.id) : [],

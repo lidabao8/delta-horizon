@@ -11,6 +11,7 @@ import { findScenario } from '../world/scenarios';
 import { tickWorld } from '../world/warp';
 import type { SimEvent } from '../world/events';
 import { getBody } from '../bodies/system';
+import { structureNote, structurePreview } from '../vessel/structurePreview';
 import { jointLimitN, jointLoads, overPressure, worstJoint } from './structure';
 
 const sim = testSim();
@@ -111,5 +112,16 @@ describe('breaking up', () => {
     // The parts are all accounted for: nothing is lost or counted twice.
     const ids = world.vessels.flatMap((vessel) => vessel.blueprint.parts.map((part) => part.id)).sort();
     expect(ids).toEqual(['capsule', 'engine', 'tank']);
+  });
+});
+
+describe('the structural preview in the builder', () => {
+  it('uses the flight\'s own loads at the stated condition, and the starter rocket has a wide margin', () => {
+    const body = getBody(sim.bodies, sim.bodies.rootId);
+    const preview = structurePreview(assemble(starterRocket(), catalog), body, catalog.tuning)!;
+    expect(preview.worstRatio).toBeGreaterThan(0);
+    expect(preview.worstRatio).toBeLessThan(0.6);
+    expect(preview.dynamicPressurePa).toBeGreaterThan(0);
+    expect(structureNote(preview, catalog.tuning)).toMatch(/full thrust at sea level, plus drag at 300 m\/s at 5 km.*% of its limit/);
   });
 });
