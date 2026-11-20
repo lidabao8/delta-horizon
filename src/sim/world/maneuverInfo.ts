@@ -11,7 +11,8 @@ import { vesselKinematics } from './kinematics';
 import { burnNode } from './nodes';
 import type { VesselState } from './state';
 import { vesselAssembly } from '../vessel/merged';
-import { engineLit, engineSwitchedOff, partAcrossDirection, partDirection } from './advanceVessel';
+import { burnEngines, engineLit, engineSwitchedOff } from './advanceVessel';
+import { isSideways, partAcrossDirection, partDirection } from '../vessel/assemble';
 import { thrustAt } from '../vessel/engine';
 import { G0_MS2 } from '../constants';
 
@@ -53,7 +54,9 @@ export function nodeInfo(vessel: VesselState, timeS: number, sim: SimContext): N
         .engines.filter((engine) => engine.pool !== null && engineLit(vessel, engine.part) && !engineSwitchedOff(vessel, engine.part))
         .map((engine) => engine.part);
   const bottom = activeEngine(assembly);
-  const engines = lit.length > 0 ? lit : bottom ? [bottom] : [];
+  const sideways = assembly.allParts.some((part) => part.def.engine && isSideways(part));
+  const planned = lit.length === 0 && sideways ? burnEngines(vessel, assembly) : [];
+  const engines = lit.length > 0 ? lit : planned.length > 0 ? planned : bottom ? [bottom] : [];
   let burnTimeS: number | null = null;
   if (engines.length > 0 && engines.some((engine) => engine.turns !== undefined)) {
     // Docked with an engine turned the other way (Milestone 7b), or an engine placed on its side: the net push along the nose, at the total flow.

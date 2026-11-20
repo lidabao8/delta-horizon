@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DataError } from '../data/errors';
 import { starterRocket, testCatalog } from '../testing/catalog';
 import { boosterRocket } from '../testing/designs';
+import { assemble } from '../vessel/assemble';
 import { lift } from '../vessel/freeBuilder';
 import { withStoredPlaces } from '../vessel/placement';
 import { deserializeWorkbench, emptyWorkbench, serializeWorkbench, WORKBENCH_FORMAT_VERSION } from './workbench';
@@ -15,6 +16,18 @@ describe('the workbench record', () => {
     const workbench = deserializeWorkbench(fixture('workbench-v1.json'), catalog, 'fixture');
     expect(workbench.loose).toEqual([]);
     expect(workbench.design.name).toBe('Lumen Starter');
+  });
+
+  it('reads a version 2 record written before the free builder (no places) and places its parts with the old stack rules', () => {
+    const workbench = deserializeWorkbench(fixture('workbench-v2-pre-sfs.json'), catalog, 'fixture');
+    expect(workbench.loose).toHaveLength(1);
+    expect(workbench.design.parts.some((part) => part.place !== undefined)).toBe(false);
+    const placed = withStoredPlaces(workbench.design, catalog);
+    expect(placed.parts.every((part) => part.place !== undefined)).toBe(true);
+    // The same assembly either way: the places are what the stack rules would give.
+    const plain = assemble(workbench.design, catalog);
+    const free = assemble(placed, catalog);
+    expect(free.allParts.map((part) => [part.instanceId, part.centreM])).toEqual(plain.allParts.map((part) => [part.instanceId, part.centreM]));
   });
 
   it('round-trips a rocket with loose pieces', () => {

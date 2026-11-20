@@ -6,7 +6,7 @@ import { testCatalog } from '../testing/catalog';
 import { withPlaces } from '../testing/placed';
 import { assemble } from '../vessel/assemble';
 import { massProps } from '../vessel/massProps';
-import { burnTurnRad, engineStatus, netThrustN, totalAcrossThrustN, totalThrustN } from './advanceVessel';
+import { burnEngines, burnTurnRad, engineStatus, netThrustN, totalAcrossThrustN, totalThrustN } from './advanceVessel';
 import { spawnInFlight } from './spawn';
 import { activeVessel, emptyWorld, type WorldState } from './state';
 import { tickWorld } from './warp';
@@ -80,6 +80,14 @@ describe('a rocket laid on its side: every part lies on the table, so the engine
     expect(burnTurnRad(vessel, assembly)).toBeCloseTo(Math.PI / 2, 12);
     const status = engineStatus(vessel, assembly);
     expect(netThrustN(status.burningEngines, 0)).toBeCloseTo(engineDef.thrustVacN, 6);
+  });
+
+  it('aims at the engine the next press will light, before any is lit', () => {
+    const start = spawnInFlight(emptyWorld(), row(), 'cradle', START, 0, sim, false).world;
+    const vessel = activeVessel(start)!;
+    const assembly = assemble(vessel.blueprint, catalog);
+    expect(burnEngines(vessel, assembly).map((engine) => engine.def.id)).toEqual(['engine-a']);
+    expect(burnTurnRad(vessel, assembly)).toBeCloseTo(Math.PI / 2, 12);
   });
 
   it('adds no thrust along the nose to the readouts, so it cannot lift a landed vessel', () => {

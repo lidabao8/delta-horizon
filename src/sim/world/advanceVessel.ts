@@ -15,7 +15,7 @@ import { fullMassFlowKgS, thrustAt } from '../vessel/engine';
 import { NODE_DONE_BELOW_MS } from '../orbit/maneuver';
 import { contactShape, hasLegs, legTipAngleRad, massProps, standingHeightM, type MassProps } from '../vessel/massProps';
 import { legsOut, settledLegs } from './legs';
-import { activeEngine } from '../vessel/staging';
+import { activeEngine, nextStageToFire } from '../vessel/staging';
 import { drainPools, feedPlan, fireableEngines, type FeedPlan, type PlannedEngine } from '../vessel/feed';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
@@ -253,6 +253,20 @@ export function vesselDragAreas(
 }
 
 /**
+ * The engines whose push aims a maneuver burn, for a vessel with an engine on its side: those lit and able to draw
+ * propellant; before any is lit, those the next press of the stage key will light (a single vessel; a docked one
+ * waits for its engines to be lit).
+ */
+export function burnEngines(vessel: VesselState, assembly: Assembly): StackPart[] {
+  const usable = feedPlan(assembly, vessel.propellant).engines.filter((engine) => engine.pool !== null && !engineSwitchedOff(vessel, engine.part));
+  const lit = usable.filter((engine) => engineLit(vessel, engine.part));
+  if (lit.length > 0 || vessel.isDebris || vessel.docked.length > 0) return lit.map((engine) => engine.part);
+  const next = nextStageToFire(vessel.blueprint, vessel.nextStage);
+  if (next === null) return [];
+  return usable.filter((engine) => engine.part.stage === next).map((engine) => engine.part);
+}
+
+/**
  * How far the net push of the lit engines points to the left of the nose (rad), when some engine lies on its side: 0 for every other vessel.
  * In maneuver mode SAS aims the push, not the nose, at the burn. An engine pair whose pushes cancel gives 0: no direction to aim.
  */
@@ -260,11 +274,10 @@ export function burnTurnRad(vessel: VesselState, assembly: Assembly): number {
   if (!assembly.allParts.some((part) => part.def.engine && isSideways(part))) return 0;
   let alongN = 0;
   let acrossN = 0;
-  for (const engine of feedPlan(assembly, vessel.propellant).engines) {
-    if (engine.pool === null || !engineLit(vessel, engine.part) || engineSwitchedOff(vessel, engine.part)) continue;
-    const thrustN = thrustAt(engine.part.def.engine!, 0, engine.part.thrustLimit);
-    alongN += partDirection(engine.part) * thrustN;
-    acrossN += partAcrossDirection(engine.part) * thrustN;
+  for (const engine of burnEngines(vessel, assembly)) {
+    const thrustN = thrustAt(engine.def.engine!, 0, engine.thrustLimit);
+    alongN += partDirection(engine) * thrustN;
+    acrossN += partAcrossDirection(engine) * thrustN;
   }
   return Math.hypot(alongN, acrossN) > 0 && acrossN !== 0 ? Math.atan2(acrossN, alongN) : 0;
 }

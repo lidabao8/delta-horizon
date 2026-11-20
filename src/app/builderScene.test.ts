@@ -1,0 +1,75 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { simWithRootBody } from '../sim/testing/sim';
+import { boosterRocket } from '../sim/testing/designs';
+import { withStoredPlaces } from '../sim/vessel/placement';
+import type { BuilderPanel } from '../ui/builderPanel';
+import type { BuilderView } from '../render/builderView/builderView';
+import type { Workbench } from '../sim/save/workbench';
+import { BuilderScene } from './builderScene';
+import { testCatalog } from '../sim/testing/catalog';
+
+/**
+ * The builder's scene driven with a stub view, panel and canvas (Milestone SFS):
+ * the operations a gesture ends in (turn, flip, delete, undo) reach the stored
+ * rocket with its places, joins and twins intact.
+ */
+beforeAll(() => {
+  vi.stubGlobal('window', { addEventListener: () => undefined });
+});
+
+function scene() {
+  const catalog = testCatalog();
+  const sim = { ...simWithRootBody({ mu: 0, atmosphere: null, rotationRateRadS: 0 }), catalog };
+  const changes: Workbench[] = [];
+  const canvas = { addEventListener: () => undefined } as unknown as HTMLCanvasElement;
+  const built = new BuilderScene(sim, withStoredPlaces(boosterRocket({}), catalog), {} as BuilderView, {} as BuilderPanel, canvas, (wb) => changes.push(wb));
+  const select = (id: string) => {
+    (built as unknown as { selectedId: string | null }).selectedId = id;
+  };
+  return { built, select, changes };
+}
+
+const placeOf = (design: { parts: { id: string; place?: unknown }[] }, id: string) => design.parts.find((part) => part.id === id)?.place;
+
+describe('the builder scene, with its parts picked by id', () => {
+  it('starts with every part placed', () => {
+    const { built } = scene();
+    expect(built.design.parts.every((part) => part.place !== undefined)).toBe(true);
+  });
+
+  it('turns the selected main part a quarter and undoes it', () => {
+    const { built, select } = scene();
+    const before = JSON.stringify(placeOf(built.design, 'capsule'));
+    // The lowest main part, an engine on the end of the stack: turning it keeps it joined and cuts nothing loose.
+    const id = built.design.parts.filter((part) => part.mirror === undefined && part.attachedTo !== null).at(-1)!.id;
+    select(id);
+    const placeBefore = JSON.stringify(placeOf(built.design, id));
+    expect(built.handleAction('rotatePart')).toBe(true);
+    expect(JSON.stringify(placeOf(built.design, id))).not.toBe(placeBefore);
+    built.undo();
+    expect(JSON.stringify(placeOf(built.design, id))).toBe(placeBefore);
+    expect(JSON.stringify(placeOf(built.design, 'capsule'))).toBe(before);
+  });
+
+  it('refuses to turn a side part, leaving the rocket as it was', () => {
+    const { built, select } = scene();
+    const side = built.design.parts.find((part) => part.mirror !== undefined);
+    expect(side).toBeDefined();
+    select(side!.id);
+    const before = JSON.stringify(built.design);
+    built.handleAction('rotatePart');
+    expect(JSON.stringify(built.design)).toBe(before);
+  });
+
+  it('deletes a mirrored part together with its twin, and undo brings both back', () => {
+    const { built, select } = scene();
+    const side = built.design.parts.find((part) => part.mirror !== undefined)!;
+    const count = built.design.parts.length;
+    select(side.id);
+    built.deleteSelected();
+    expect(built.design.parts.some((part) => part.id === side.id || part.id === side.mirror)).toBe(false);
+    expect(built.design.parts.length).toBeLessThan(count - 1);
+    built.undo();
+    expect(built.design.parts).toHaveLength(count);
+  });
+});
