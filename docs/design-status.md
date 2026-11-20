@@ -102,7 +102,7 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 
 
 ## 13. Saving and loading
 
-- **Built:** named saves, autosave and continue, quicksave and quickload, revert to launch or builder, a design library shared by all saves, export and import to files, versioned JSON with migrations (now version 10: docked partners, the control part, each dock's lead and switched-off engines; version 8 targets, RCS input, chained nodes; version 7 saved the warp level as kind and factor, and the warp-to target). Designs with locked parts cannot be launched in a career.
+- **Built:** named saves, autosave and continue, quicksave and quickload, revert to launch or builder, a design library shared by all saves, export and import to files, versioned JSON with migrations (now version 12 with every part's place; before that, version 10: docked partners, the control part, each dock's lead and switched-off engines; version 8 targets, RCS input, chained nodes; version 7 saved the warp level as kind and factor, and the warp-to target). Designs with locked parts cannot be launched in a career.
 
 ## 14. Game shell
 
