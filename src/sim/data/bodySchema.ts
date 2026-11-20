@@ -72,6 +72,12 @@ export const BodySchema = z
     home: z.literal(true).optional(),
     /** A star (Milestone 11): it has no surface to stand on; a vessel that reaches it is burned up. */
     star: z.literal(true).optional(),
+    /**
+     * Heat from the ground and sky on the side facing the star (Milestone 11d, Ember): `fluxWm2` on every part of a vessel at the
+     * point facing the star, falling with the cosine of the angle from it and to nothing at `reachM` above the surface. Only a body
+     * that orbits a star can have it.
+     */
+    surfaceHeat: z.strictObject({ fluxWm2: positive, reachM: positive }).optional(),
     appearance: AppearanceSchema,
   })
   .superRefine((body, ctx) => {

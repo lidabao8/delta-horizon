@@ -128,7 +128,7 @@ export type SimEvent =
       readonly vesselId: string;
       readonly vesselName: string;
       readonly partName: string;
-      readonly cause: 'structure' | 'heat';
+      readonly cause: 'structure' | 'heat' | 'pressure';
     }
   | {
       readonly type: 'destroyed';
@@ -140,7 +140,7 @@ export type SimEvent =
       /** Body-fixed longitude of the wreck. */
       readonly longitudeRad: number;
       /** Why the touchdown check failed, or `collision` with another vessel (Milestone 7b). */
-      readonly cause: 'vertical speed' | 'horizontal speed' | 'tilt' | 'collision' | 'heat' | 'structure' | 'star';
+      readonly cause: 'vertical speed' | 'horizontal speed' | 'tilt' | 'collision' | 'heat' | 'structure' | 'pressure' | 'star';
       readonly descentSpeedMS: number;
       readonly horizontalSpeedMS: number;
       readonly tiltRad: number;

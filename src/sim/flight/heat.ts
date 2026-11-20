@@ -2,6 +2,8 @@ import type { Assembly, StackPart } from '../vessel/assemble';
 import { isSideways, massParts } from '../vessel/assemble';
 import { enclosedParts } from '../vessel/fairing';
 import type { Tuning } from '../data/tuningSchema';
+import { bodyStateAt, type Body } from '../bodies/system';
+import type { Vec2 } from '../math/vec2';
 
 /**
  * How hot a vessel's parts are (Milestone 10). Only parts the air has heated are listed; every other part sits at
@@ -45,6 +47,52 @@ export function leadingParts(assembly: Assembly, noseFirst: boolean): StackPart[
 
 const faceAreaM2 = (diameterM: number): number => (Math.PI / 4) * diameterM * diameterM;
 
+/**
+ * Heat from the ground and sky on the side of a body facing its star (Milestone 11d: Ember), W/m² on every part. It is the
+ * body's `surfaceHeat` flux times the cosine of the angle between the vessel's position and the star's direction (nothing on the
+ * night side), fading to nothing `reachM` above the surface. Zero for a body without the field.
+ */
+export function surfaceHeatFluxWm2(body: Body, r: Vec2, altitudeM: number, timeS: number): number {
+  const heat = body.surfaceHeat;
+  if (!heat || altitudeM >= heat.reachM) return 0;
+  const toStar = bodyStateAt(body, timeS).r;
+  const starDistance = Math.hypot(toStar.x, toStar.y);
+  const radius = Math.hypot(r.x, r.y);
+  if (starDistance === 0 || radius === 0) return 0;
+  const cosine = -(r.x * toStar.x + r.y * toStar.y) / (radius * starDistance);
+  return cosine <= 0 ? 0 : heat.fluxWm2 * cosine * Math.max(0, 1 - altitudeM / heat.reachM);
+}
+
+/**
+ * Warp catch-up for steady ambient heat (a constant `ambientWm2` on every part from `fromS` to `toS`): each part moves toward
+ * its steady temperature `Teq + flux·A·τ/(m·c)` in closed form, exact for any gap, so a landed vessel under rails warp heats
+ * (or a step of any length is taken at once). The parts' temperatures first cool to `fromS`.
+ */
+export function ambientCatchUp(
+  heat: HeatState | undefined,
+  fromS: number,
+  toS: number,
+  ambientWm2: number,
+  assembly: Assembly,
+  tuning: HeatTuning,
+): HeatStepResult {
+  const tempsK = heat ? cooledTo(heat, fromS, tuning) : {};
+  const decay = Math.exp(-Math.max(0, toS - fromS) / tuning.coolingTimeS);
+  let failedPartId: string | null = null;
+  let peakFraction = 0;
+  const next: Record<string, number> = {};
+  for (const part of massParts(assembly)) {
+    const start = tempsK[part.instanceId] ?? tuning.equilibriumK;
+    const steady = tuning.equilibriumK + (ambientWm2 * faceAreaM2(part.diameterM) * tuning.coolingTimeS) / (Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK);
+    const kelvin = steady + (start - steady) * decay;
+    if (kelvin - tuning.equilibriumK > 1e-6) next[part.instanceId] = kelvin;
+    const fraction = kelvin / maxTempK(part, tuning);
+    if (fraction > peakFraction) peakFraction = fraction;
+    if (fraction > 1 && failedPartId === null) failedPartId = part.instanceId;
+  }
+  return { heat: { timeS: toS, tempsK: next, ablatorKg: heat?.ablatorKg ?? {} }, failedPartId, peakFraction };
+}
+
 /** A shield's ablator when full (kg). */
 export const fullAblatorKg = (part: StackPart): number => (part.def.heatShield ? part.def.heatShield.ablatorFraction * part.dryMassKg : 0);
 
@@ -87,8 +135,10 @@ export function stepHeat(
   tuning: HeatTuning,
   /** Heat (W) a burning engine puts into its own part, by part id (Milestone 10); absent when none burn. */
   engineWatts?: Readonly<Record<string, number>>,
+  /** Heat (W/m²) on every part from the ground and sky (Milestone 11d); 0 almost everywhere. */
+  ambientWm2 = 0,
 ): HeatStepResult {
-  if (!heat && fluxWm2 <= 0 && !engineWatts) return { heat: undefined, failedPartId: null, peakFraction: 0 };
+  if (!heat && fluxWm2 <= 0 && !engineWatts && ambientWm2 <= 0) return { heat: undefined, failedPartId: null, peakFraction: 0 };
   const tempsK = heat ? cooledTo(heat, timeS, tuning) : {};
   const ablatorKg: Record<string, number> = { ...(heat?.ablatorKg ?? {}) };
   if (fluxWm2 > 0) {
@@ -102,6 +152,11 @@ export function stepHeat(
         const heatCapacityJK = Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK;
         tempsK[part.instanceId] = (tempsK[part.instanceId] ?? tuning.equilibriumK) + (powerW * dtS) / heatCapacityJK;
       }
+    }
+  }
+  if (ambientWm2 > 0) {
+    for (const part of massParts(assembly)) {
+      tempsK[part.instanceId] = (tempsK[part.instanceId] ?? tuning.equilibriumK) + (ambientWm2 * faceAreaM2(part.diameterM) * dtS) / (Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK);
     }
   }
   if (engineWatts) {

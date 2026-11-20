@@ -31,6 +31,10 @@
       "appearance": {
         "groundColor": "#7d6a5a",
         "soilColor": "#4d4038"
+      },
+      "surfaceHeat": {
+        "fluxWm2": 600000,
+        "reachM": 20000
       }
     },
     {

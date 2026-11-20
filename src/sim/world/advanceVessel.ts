@@ -4,8 +4,9 @@ import { getBody, type Body } from '../bodies/system';
 import { limitedTorqueNm, sasRestAngle } from '../flight/attitude';
 import { assessTouchdown, landedPose, liftsOff, lowestCorner, lowestCornerAltitude } from '../flight/contact';
 import { G0_MS2 } from '../constants';
-import { heatFluxWm2, leadingParts, stepHeat } from '../flight/heat';
-import { jointLoads, overPressure, partThrusts, worstJoint } from '../flight/structure';
+import { heatFluxWm2, leadingParts, stepHeat, surfaceHeatFluxWm2 } from '../flight/heat';
+import { landedEffects } from './surfaceHeat';
+import { crushedPart, jointLoads, overPressure, partThrusts, worstJoint } from '../flight/structure';
 import { dragAreaAt, enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
 import { integrateSegment } from '../flight/integrator';
 import { drogueAreaM2, drogueOpenBelowM, drogueSafeSpeedMS, fullParachuteAreaM2, parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type ParachuteState, type ParachuteWait } from '../flight/parachute';
@@ -596,7 +597,7 @@ function advanceFlying(
   // any other part leaves with what hangs beyond it, as the caller's split. The first loss in a step is the one that counts.
   let cutAt: string | undefined;
   let blueprintNow = vessel.blueprint;
-  const lose = (partId: string, cause: 'structure' | 'heat'): 'destroyed' | 'lost' => {
+  const lose = (partId: string, cause: 'structure' | 'heat' | 'pressure'): 'destroyed' | 'lost' => {
     const part = massParts(assembly).find((candidate) => candidate.instanceId === partId);
     const isDocked = partId.includes(DOCK_SEPARATOR);
     const destroyAll = (): 'destroyed' => {
@@ -628,6 +629,9 @@ function advanceFlying(
       const sound = speedOfSoundAt(body, endAltitudeM);
       if (sound !== null) areaM2 = fixedParams.drag.fixedM2 + (areaM2 - fixedParams.drag.fixedM2) * machMultiplier(tuning.transonicDrag, speedMS / sound);
     }
+    // Thick air crushes hollow parts (Milestone 11d: Vesper): the part furthest over its limit goes, with what hangs beyond it.
+    const crushed = crushedPart(massParts(assembly), air.pressurePa, tuning.structure);
+    if (crushed && lose(crushed.instanceId, 'pressure') === 'destroyed') return { vessel: null, events };
     const loads = jointLoads(assembly, propellant, partThrusts(burning, air.pressurePa), q * areaM2, cosAttack, tuning.structure);
     const worst = worstJoint(loads);
     const lead = leadingParts(assembly, cosAttack >= 0);
@@ -661,7 +665,9 @@ function advanceFlying(
         engineWatts[engine.part.instanceId] = (engineWatts[engine.part.instanceId] ?? 0) + jetWatts * tuning.heat.engineHeatFraction;
       }
     }
-    const result = stepHeat(vessel.heat, endTimeS, dtS, flux > 0 ? leadingParts(assembly, noseFirst) : [], flux, assembly, tuning.heat, engineWatts);
+    // The day side of a body with surface heat (Ember) heats every part, near the ground (Milestone 11d).
+    const ambient = heatMultiplier * surfaceHeatFluxWm2(body, r, endAltitudeM, endTimeS);
+    const result = stepHeat(vessel.heat, endTimeS, dtS, flux > 0 ? leadingParts(assembly, noseFirst) : [], flux, assembly, tuning.heat, engineWatts, ambient);
     heat = result.heat;
     if (result.failedPartId !== null && heatMultiplier > 0) {
       if (lose(result.failedPartId, 'heat') === 'destroyed') return { vessel: null, events };
@@ -790,14 +796,14 @@ function advanceLanded(
   }
 
   const after = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legsAreOut), timeS + dtS);
-  return {
-    vessel: {
-      ...vessel,
-      propellant,
-      angleRad: after.angleRad,
-      angularRateRadS: after.angularRateRadS,
-      sasHoldAngleRad: after.angleRad,
-    },
-    events,
+  const standing: VesselState = {
+    ...vessel,
+    propellant,
+    angleRad: after.angleRad,
+    angularRateRadS: after.angularRateRadS,
+    sasHoldAngleRad: after.angleRad,
   };
+  // What the ground does to a standing vessel: a day side's heat (Ember), thick air's crush (Vesper). Nothing on any other world.
+  const ground = landedEffects(standing, longitudeRad, timeS, timeS + dtS, sim, flightRules.heatMultiplier, flightRules.structureFailure);
+  return { vessel: ground.vessel, events: [...events, ...ground.events] };
 }

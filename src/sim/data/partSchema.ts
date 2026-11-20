@@ -184,6 +184,8 @@ export const PartSchema = z
     maxTempK: positive.optional(),
     /** The most dynamic pressure the part can take (Pa) (Milestone 10). Absent: the tuning file's default. */
     maxQPa: positive.optional(),
+    /** The most ambient air pressure the part can take (Pa) (Milestone 11d: Vesper's air crushes hollow parts). Absent: the tuning file's default. */
+    maxAmbientPressurePa: positive.optional(),
     /**
      * A heat shield (Milestone 10): while it has ablator left, the heat it takes burns the ablator away and its own temperature
      * stays put. `ablatorFraction` of its mass is ablator (so a resized shield scales); `ablationJPerKg` is the heat a kilogram absorbs.

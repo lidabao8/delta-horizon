@@ -83,6 +83,20 @@ export function worstJoint(loads: readonly JointLoad[]): { readonly joint: Joint
 export const overPressure = (part: StackPart, dynamicPressurePa: number, tuning: StructureTuning): boolean =>
   dynamicPressurePa > (part.def.maxQPa ?? tuning.defaultMaxQPa);
 
+/** The part the ambient air pressure crushes first (the one furthest over its limit), or null (Milestone 11d: Vesper's air). */
+export function crushedPart(parts: readonly StackPart[], ambientPa: number, tuning: StructureTuning): StackPart | null {
+  const limit = tuning.defaultMaxAmbientPressurePa;
+  if (limit === undefined && parts.every((part) => part.def.maxAmbientPressurePa === undefined)) return null;
+  let worst: { part: StackPart; ratio: number } | null = null;
+  for (const part of parts) {
+    const max = part.def.maxAmbientPressurePa ?? limit;
+    if (max === undefined) continue;
+    const ratio = ambientPa / max;
+    if (ratio > 1 && (!worst || ratio > worst.ratio)) worst = { part, ratio };
+  }
+  return worst?.part ?? null;
+}
+
 /** The thrust of the burning engines along the nose, by the part each is in. */
 export function partThrusts(
   burning: readonly { readonly engine: { readonly part: StackPart }; readonly output: number }[],

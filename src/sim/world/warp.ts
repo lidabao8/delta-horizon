@@ -15,6 +15,7 @@ import { updateCareer } from '../career/update';
 import { stopsAtItsTime } from './warpTarget';
 import { fastWarpBlocker, isFastPhysicsWarp, physicsIndexAtMost } from './fastWarp';
 import { withLiveWorldTarget } from './target';
+import { catchUpLanded } from './surfaceHeat';
 
 /** Every warp level in order: the physics levels, then the rails levels. */
 export const warpLevels = (tuning: Tuning): number[] => [...tuning.physicsWarpLevels, ...tuning.railsWarpLevels];
@@ -297,8 +298,10 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
 
   if (isRailsWarp(current, tuning)) {
     const result = railsTick(current, warpFactor(current, tuning) * FIXED_DT_S, sim);
-    const career = updateCareer(result.world, sim);
-    return { world: career.world, events: [...events, ...result.events, ...career.events] };
+    // Heat and crush of a standing vessel's ground are caught up across the whole tick (Milestone 11d).
+    const ground = catchUpLanded(result.world, current.timeS, sim);
+    const career = updateCareer(ground.world, sim);
+    return { world: career.world, events: [...events, ...result.events, ...ground.events, ...career.events] };
   }
 
   const steps = warpFactor(current, tuning);

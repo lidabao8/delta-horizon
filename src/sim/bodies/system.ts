@@ -37,6 +37,7 @@ export interface Body {
   readonly launchSite: { readonly name: string; readonly longitudeRad: number } | null;
   /** A star has no surface to land on: touching it burns a vessel up. */
   readonly isStar: boolean;
+  readonly surfaceHeat: { readonly fluxWm2: number; readonly reachM: number } | null;
 }
 
 export interface BodySystem {
@@ -110,6 +111,7 @@ export function buildBodySystem(defs: readonly BodyDef[]): BodySystem {
       soiRadiusM,
       launchSite: def.launchSite ?? null,
       isStar: def.star === true,
+      surfaceHeat: def.surfaceHeat ?? null,
     };
     bodies[body.id] = body;
     list.push(body);

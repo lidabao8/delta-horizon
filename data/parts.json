@@ -14,7 +14,8 @@
       },
       "command": {
         "torqueNm": 5000
-      }
+      },
+      "maxAmbientPressurePa": 3000000
     },
     {
       "id": "tank",
@@ -35,7 +36,8 @@
         "maxLengthM": 12,
         "propellantDensityKgM3": 1000,
         "dryMassFraction": 0.1
-      }
+      },
+      "maxAmbientPressurePa": 400000
     },
     {
       "id": "engine-a",
@@ -105,7 +107,8 @@
       "parachute": {
         "deployedDragAreaM2": 1600,
         "maxSafeDeploySpeedMS": 600
-      }
+      },
+      "maxAmbientPressurePa": 3000000
     },
     {
       "id": "engine-v",
@@ -176,7 +179,8 @@
       "leg": {
         "reachBelowM": 2.6,
         "reachOutM": 0.8
-      }
+      },
+      "maxAmbientPressurePa": 3000000
     },
     {
       "id": "drogue-chute",
@@ -222,7 +226,8 @@
         "ispVacS": 250,
         "ispSlS": 225,
         "solid": true
-      }
+      },
+      "maxAmbientPressurePa": 3000000
     },
     {
       "id": "fairing",
@@ -260,7 +265,8 @@
       },
       "strut": {
         "strengthN": 600000
-      }
+      },
+      "maxAmbientPressurePa": 3000000
     },
     {
       "id": "heat-shield",
@@ -285,7 +291,8 @@
         "maxDiameterM": 5,
         "minLengthM": 0.15,
         "maxLengthM": 0.6
-      }
+      },
+      "maxAmbientPressurePa": 3000000
     },
     {
       "id": "nose-cone",

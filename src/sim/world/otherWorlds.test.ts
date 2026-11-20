@@ -21,6 +21,9 @@ import { newCareer } from '../career/state';
 const sim = testSim();
 const WORLDS = ['ember', 'vesper', 'rust', 'pip', 'flint', 'ash'] as const;
 
+/** The game's structure rule off, so that Vesper's air (which crushes the starter rocket's tanks) does not end tests of something else. */
+const noCrush = (world: WorldState): WorldState => ({ ...world, rules: { ...world.rules, structureFailure: false } });
+
 function run(world: WorldState, steps: number): { world: WorldState; events: SimEvent[] } {
   const events: SimEvent[] = [];
   let current = world;
@@ -36,7 +39,7 @@ describe.each(WORLDS)('%s', (id) => {
   const body = getBody(sim.bodies, id);
 
   it('a rocket standing on its ground stays standing and turns with it, with no events', () => {
-    const start = findScenario(`landed-${id}`).build(sim, starterRocket());
+    const start = noCrush(findScenario(`landed-${id}`).build(sim, starterRocket()));
     const { world, events } = run(start, 600);
     const vessel = activeVessel(world)!;
     expect(vessel.motion.kind).toBe('landed');
@@ -105,7 +108,7 @@ describe('engines in thick and thin air (the advisor’s check)', () => {
   });
 
   it.each(['vesper', 'rust', 'ember'])('the engine burns on %s: thrust, propellant used, finite figures', (id) => {
-    let world = findScenario(`landed-${id}`).build(sim, starterRocket());
+    let world = noCrush(findScenario(`landed-${id}`).build(sim, starterRocket()));
     const before = Object.values(activeVessel(world)!.propellant).reduce((a, b) => a + b, 0);
     world = tickWorld(world, [{ type: 'stage' }, { type: 'setThrottle', value: 1 }], sim).world;
     for (let i = 0; i < 300; i += 1) world = tickWorld(world, [], sim).world;

@@ -46,6 +46,8 @@ export function describeLoss(event: DestroyedEvent, bodyName: string): string {
       return `${event.vesselName} broke apart in the air of ${bodyName}: a joint or a part was loaded past its limit.`;
     case 'heat':
       return `${event.vesselName} burned up in the air of ${bodyName}.`;
+    case 'pressure':
+      return `${event.vesselName} was crushed by the air of ${bodyName}.`;
     case 'star':
       return `${event.vesselName} fell into ${bodyName} and burned up.`;
   }
@@ -125,7 +127,7 @@ export function eventMessage(
         ? { text: `Landed on ${bodyName(event.bodyId)} at ${formatSpeed(event.descentSpeedMS)}`, tone: 'good' }
         : null;
     case 'partLost':
-      return concernsActive ? { text: `${event.partName} ${event.cause === 'heat' ? 'burned away' : 'broke off under load'}`, tone: 'bad' } : null;
+      return concernsActive ? { text: `${event.partName} ${event.cause === 'heat' ? 'burned away' : event.cause === 'pressure' ? 'was crushed by the air' : 'broke off under load'}`, tone: 'bad' } : null;
     case 'destroyed':
       return { text: describeLoss(event, bodyName(event.bodyId)), tone: concernsActive ? 'bad' : 'info' };
     case 'debrisRemoved':
