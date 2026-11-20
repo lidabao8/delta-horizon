@@ -57,6 +57,8 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
       const timeAfterS = current.timeS + FIXED_DT_S;
       const split = splitVessel({ ...current, timeS: timeAfterS, vessels: [advanced.vessel], nextVesselNumber }, advanced.vessel, { decouplerIds: [advanced.cutAt] }, [], sim);
       nextVesselNumber = split.world.nextVesselNumber;
+      // The flown piece may now be another one (a docked vessel flown from a partner's capsule).
+      if (vessel.id === activeVesselId) activeVesselId = split.world.activeVesselId;
       vessels.push(...split.pieces);
       events.push(...split.events);
     } else if (advanced.vessel) vessels.push(advanced.vessel);

@@ -421,6 +421,12 @@ function stageMerged(world: WorldState, vessel: VesselState, sim: SimContext): C
     kept = findVessel(current, vessel.id)!;
   }
 
+  // Fairings of this stage are jettisoned (Milestone 10), wherever in the merged vessel they are.
+  for (const fairingId of parts((def) => def.fairing)) {
+    kept = withOwner(kept, fairingId, (holder, id) => ({ ...holder, blueprint: { ...holder.blueprint, parts: holder.blueprint.parts.filter((part) => part.id !== id) } }));
+    current = withVessel(current, kept);
+  }
+
   // The owner's engines of this stage that can fire, by their ids in the vessel as it is now.
   const prefix = prefixOfOwner(kept, owner.ownerId);
   const ownerStage = (id: string) => partOwner(kept, id)?.holder.blueprint.parts.find((part) => part.id === partOwner(kept, id)!.id)?.stage;

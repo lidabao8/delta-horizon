@@ -1,7 +1,7 @@
 import { thrustAt } from '../vessel/engine';
 import type { Assembly, PropellantState, StackPart } from '../vessel/assemble';
 import type { Tuning } from '../data/tuningSchema';
-import { acrossSpanM, alongSpanM, massParts, partDirection } from '../vessel/assemble';
+import { acrossSpanM, alongSpanM, partDirection } from '../vessel/assemble';
 
 type StructureTuning = NonNullable<Tuning['structure']>;
 
@@ -44,9 +44,13 @@ export function jointLoads(
   tuning: StructureTuning,
 ): JointLoad[] {
   const core = assembly.core;
-  const massOf = (part: StackPart): number => part.dryMassKg + (propellant[part.instanceId] ?? 0);
+  // An overlay (a fairing, an instrument) rides on its host: its mass loads the joints above and below it with the host's.
+  const overlayKg = new Map<string, number>();
+  for (const overlay of assembly.overlays ?? []) if (overlay.parentId !== null) overlayKg.set(overlay.parentId, (overlayKg.get(overlay.parentId) ?? 0) + overlay.dryMassKg);
+  const massOf = (part: StackPart): number => part.dryMassKg + (propellant[part.instanceId] ?? 0) + (overlayKg.get(part.instanceId) ?? 0);
   let totalMassKg = 0;
-  for (const part of massParts(assembly)) totalMassKg += massOf(part);
+  for (const part of assembly.allParts) totalMassKg += massOf(part);
+  for (const overlay of assembly.overlays ?? []) if (overlay.parentId === null) totalMassKg += overlay.dryMassKg;
   let totalThrustN = 0;
   for (const thrust of thrusts) totalThrustN += thrust.thrustN;
   const axialAcceleration = (totalThrustN - dragN * cosAttack) / totalMassKg;

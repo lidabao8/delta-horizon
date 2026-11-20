@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { surfaceStateAt } from '../bodies/rotation';
 import { getBody } from '../bodies/system';
 import { testSim } from '../testing/sim';
+import { assemble } from '../vessel/assemble';
 import { blueprintFromStack } from '../vessel/blueprint';
+import { pumpBlocker } from '../vessel/pump';
 import { spawnInFlight } from './spawn';
 import { emptyWorld, type WorldState } from './state';
 import { stepPhysics } from './step';
@@ -96,5 +98,20 @@ describe('drogue chute (Milestone 10)', () => {
     const parachute = world.vessels[0]!.parachute as any;
     expect(parachute.status).toBe('deployed');
     expect(parachute.drogueAtS).toBeDefined();
+  });
+});
+
+describe('a solid motor and the pump', () => {
+  it('propellant cannot be pumped into or out of a solid motor', () => {
+    const catalogAssembly = assemble(
+      blueprintFromStack('Pump', [
+        { id: 'capsule', partId: 'capsule' },
+        { id: 'tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 1 } },
+        { id: 'solid', partId: 'solid-motor' },
+      ]),
+      sim.catalog,
+    );
+    expect(pumpBlocker(catalogAssembly, 'tank', 'solid')).toBe('notATank');
+    expect(pumpBlocker(catalogAssembly, 'solid', 'tank')).toBe('notATank');
   });
 });

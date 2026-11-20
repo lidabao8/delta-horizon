@@ -62,7 +62,8 @@ export function pumpBlocker(assembly: Assembly, fromId: string, toId: string): P
   if (fromId === toId) return 'sameTank';
   const from = assembly.allParts.find((part) => part.instanceId === fromId);
   const to = assembly.allParts.find((part) => part.instanceId === toId);
-  if (!from || !to || from.propellantCapacityKg <= 0 || to.propellantCapacityKg <= 0) return 'notATank';
+  // A solid motor's propellant is its own and cannot be pumped into or out of it (Milestone 10).
+  if (!from || !to || from.propellantCapacityKg <= 0 || to.propellantCapacityKg <= 0 || from.def.engine?.solid || to.def.engine?.solid) return 'notATank';
   return pumpableTanks(assembly, fromId).some((tank) => tank.instanceId === toId) ? null : 'walled';
 }
 

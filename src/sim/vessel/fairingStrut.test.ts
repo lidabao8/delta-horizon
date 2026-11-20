@@ -3,7 +3,7 @@ import { testCatalog } from '../testing/catalog';
 import { testSim } from '../testing/sim';
 import type { Blueprint } from '../data/blueprintSchema';
 import { leadingParts } from '../flight/heat';
-import { radialJointLoads } from '../flight/structure';
+import { jointLoads, radialJointLoads } from '../flight/structure';
 import { assemble } from './assemble';
 import { blueprintFromStack } from './blueprint';
 import { dragProfile } from './drag';
@@ -52,6 +52,16 @@ describe('fairings (Milestone 10)', () => {
   it('take the heat in place of what they cover', () => {
     expect(leadingParts(assembly, true).map((part) => part.instanceId)).toEqual(['fairing']);
     expect(leadingParts(assemble(plain, catalog), true).map((part) => part.instanceId)).toEqual(['capsule']);
+  });
+
+  it('load the joints with their mass: a fairing rides on its host', () => {
+    const tuning = catalog.tuning.structure!;
+    const thrust = [{ partId: 'engine', thrustN: 400_000 }];
+    const full = { tank: assembly.allParts.find((part) => part.instanceId === 'tank')!.propellantCapacityKg };
+    const bare = jointLoads(assemble(plain, catalog), full, thrust, 0, 1, tuning);
+    const fitted = jointLoads(assembly, full, thrust, 0, 1, tuning);
+    // The joint under the capsule carries the capsule and its fairing.
+    expect(fitted[0]!.loadN).toBeGreaterThan(bare[0]!.loadN);
   });
 
   it('keep the mass of what they cover and add their own', () => {

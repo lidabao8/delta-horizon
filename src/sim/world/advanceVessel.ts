@@ -118,12 +118,12 @@ export function engineSwitchedOff(vessel: VesselState, engine: StackPart): boole
 
 /** The engines of `plan` that burn: lit, switched on, with the throttle up and a pool to draw on. */
 function burningIn(vessel: VesselState, plan: FeedPlan): EngineStatus['burningEngines'] {
-  // A solid motor (Milestone 10) has no throttle and no shutdown: once lit it burns at full thrust until its propellant is spent.
+  // A solid motor (Milestone 10) has no throttle and no shutdown: once lit it burns at its set thrust limit (fixed when built) until its propellant is spent.
   const solid = (engine: PlannedEngine): boolean => engine.part.def.engine?.solid === true;
   if (vessel.throttle <= 0 && !plan.engines.some(solid)) return [];
   return plan.engines
     .filter((engine) => engine.pool !== null && engineLit(vessel, engine.part) && (solid(engine) || (vessel.throttle > 0 && !engineSwitchedOff(vessel, engine.part))))
-    .map((engine) => ({ engine, output: solid(engine) ? 1 : vessel.throttle * engine.part.thrustLimit }));
+    .map((engine) => ({ engine, output: solid(engine) ? engine.part.thrustLimit : vessel.throttle * engine.part.thrustLimit }));
 }
 
 export function engineStatus(vessel: VesselState, assembly: Assembly): EngineStatus {
@@ -599,7 +599,9 @@ function advanceFlying(
       events.push({ type: 'destroyed', timeS: endTimeS, vesselId: vessel.id, vesselName: vessel.name, isDebris: vessel.isDebris, bodyId: body.id, longitudeRad: longitudeAt(body, r, endTimeS), cause, descentSpeedMS: 0, horizontalSpeedMS: 0, tiltRad: 0 });
       return 'destroyed';
     };
-    if (!part || isDocked) return destroyAll();
+    if (!part) return destroyAll();
+    // A docked partner's part would need the splitter through merged ids: for now it takes the whole vessel (an own fairing just burns off).
+    if (isDocked) return destroyAll();
     if (cutAt === undefined) {
       if (part.def.overlay) blueprintNow = { ...blueprintNow, parts: blueprintNow.parts.filter((instance) => instance.id !== partId) };
       else if (part.parentId === null) return destroyAll();
