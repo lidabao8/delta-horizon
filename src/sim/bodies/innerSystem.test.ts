@@ -137,4 +137,16 @@ describe('elliptical planet orbits', () => {
     }
     expect(Math.sign(body('ember').rotationRateRadS)).toBe(-1);
   });
+
+  it('Ember (eccentricity 0.10) keeps one face to Halcyon within about 12 degrees, drifting back and forth once an orbit', () => {
+    const ember = body('ember');
+    let worst = 0;
+    for (let i = 0; i < 200; i += 1) {
+      const t = (i * ember.orbit!.periodS) / 200;
+      const toHalcyon = bodyStateAt(ember, t).r;
+      worst = Math.max(worst, Math.abs(angleDelta(longitudeAt(ember, { x: -toHalcyon.x, y: -toHalcyon.y }, t), 0)));
+    }
+    expect((worst * 180) / Math.PI).toBeGreaterThan(5);
+    expect((worst * 180) / Math.PI).toBeLessThan(12.5);
+  });
 });

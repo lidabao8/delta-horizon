@@ -86,7 +86,12 @@ export function buildBodySystem(defs: readonly BodyDef[]): BodySystem {
       // One turn per orbit, the same way round, starting with the body's
       // +x axis (longitude zero) pointing at the parent.
       rotationRateRadS = (directionSign(def.orbit.direction) * TWO_PI) / orbit.periodS;
-      rotationAtEpochRad = vangle(vneg(orbit.epochState.r));
+      // On a circular orbit that is simply the direction to the parent at the epoch. On an eccentric one the face
+      // is aligned with the parent at the MEAN position, so it swings evenly (about 2e radians) to each side.
+      rotationAtEpochRad =
+        def.orbit.eccentricity === 0
+          ? vangle(vneg(orbit.epochState.r))
+          : def.orbit.argPeriapsisRad + directionSign(def.orbit.direction) * def.orbit.meanAnomalyAtEpochRad + Math.PI;
     } else {
       rotationRateRadS = (directionSign(def.rotationDirection!) * TWO_PI) / def.rotationPeriodS!;
     }
