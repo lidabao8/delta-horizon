@@ -22,6 +22,18 @@ describe('save format 14', () => {
     expect(serializeSave(loaded, catalog).formatVersion).toBe(14);
   });
 
+  it('a format 13 save with a docked pair and both revert worlds loads in every world, with Standard heat rules', () => {
+    const raw = fixture('save-v13-docked-revert.json');
+    expect(raw.formatVersion).toBe(13);
+    const loaded = deserializeSave(raw, catalog, 'v13');
+    for (const world of [loaded.world, loaded.revertToLaunch!, loaded.revertToBuilder!]) {
+      expect(world.rules.heatMultiplier).toBe(1);
+      expect(world.rules.structureFailure).toBe(true);
+    }
+    expect(loaded.world.vessels.some((vessel) => vessel.docked.length > 0)).toBe(true);
+    expect(JSON.stringify(serializeSave(deserializeSave(JSON.parse(JSON.stringify(serializeSave(loaded, catalog))), catalog, 'again'), catalog))).toBe(JSON.stringify(serializeSave(loaded, catalog)));
+  });
+
   it('a vessel carrying heat saves and loads the same, bit for bit', () => {
     const world = findScenario('pad').build(sim, starterRocket());
     const hot = { ...world, vessels: world.vessels.map((vessel) => ({ ...vessel, heat: { timeS: 12.5, tempsK: { capsule: 640.25 }, ablatorKg: { shield: 31.5 } } })) };

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { testCatalog } from '../testing/catalog';
 import { assemble } from '../vessel/assemble';
 import { blueprintFromStack } from '../vessel/blueprint';
-import { fullAblatorKg, heatFluxWm2, leadingParts, maxTempK, stepHeat } from './heat';
+import { cooledTo, fullAblatorKg, heatFluxWm2, leadingParts, maxTempK, stepHeat } from './heat';
 
 const catalog = testCatalog();
 const tuning = catalog.tuning.heat!;
@@ -82,5 +82,12 @@ describe('stepping heat', () => {
     expect(a).toBeCloseTo(b, 6);
     // And it is back at equilibrium, forgotten, after enough time.
     expect(stepHeat(hot, 1e6, 0, [], 0, bare, tuning).heat).toBeUndefined();
+  });
+
+  it('the readout and the step cool a hot part the same way, to any later time (cooledTo)', () => {
+    const lead = leadingParts(bare, true);
+    const hot = stepHeat(undefined, 0, 1, lead, 2e5, bare, tuning).heat!;
+    const later = stepHeat(hot, 900, 0, [], 0, bare, tuning).heat!;
+    expect(cooledTo(hot, 900, tuning)['chute']).toBe(later.tempsK['chute']);
   });
 });

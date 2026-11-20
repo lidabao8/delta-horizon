@@ -37,3 +37,7 @@ Plan each step briefly, build it with tests, run `set -o pipefail; npm test 2>&1
 ## At the end
 
 Update `docs/handoff.md`, `docs/design-status.md` and `CLAUDE.md`; rewrite this file for whatever the user chooses next (list the options: the queued gimbal and RCS follow-ups, 6, 9, 11 and the others in `docs/roadmap.md`, and ask him; do not pick); commit; give the user a short plain summary: what was built, what the code contradicted, which tests and records changed and why, what you could not check, what the advisor changed, and the decisions you need from him.
+
+## Also from the advisor's review (not fixed)
+
+See the Milestone 10 section of `docs/handoff.md`: dock and undock heat mixing, side-column joint loads, the departures from the plan that still need the user's sign-off (destroy instead of split, 1.5x pressure margin, one cooling constant), and the ablator display.

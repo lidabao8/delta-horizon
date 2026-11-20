@@ -44,6 +44,21 @@ const faceAreaM2 = (diameterM: number): number => (Math.PI / 4) * diameterM * di
 /** A shield's ablator when full (kg). */
 export const fullAblatorKg = (part: StackPart): number => (part.def.heatShield ? part.def.heatShield.ablatorFraction * part.dryMassKg : 0);
 
+/**
+ * The part temperatures cooled to `timeS` (K), by part id: the closed-form decay of every hot part toward equilibrium over
+ * the time since the last update. Parts within a hundredth of a kelvin of equilibrium are left out. The one place this is
+ * worked out, for `stepHeat` and for the HUD, so the readout agrees with the sim after a landing or a rails warp.
+ */
+export function cooledTo(heat: HeatState, timeS: number, tuning: HeatTuning): Record<string, number> {
+  const tempsK: Record<string, number> = {};
+  const decay = Math.exp(-Math.max(0, timeS - heat.timeS) / tuning.coolingTimeS);
+  for (const [id, kelvin] of Object.entries(heat.tempsK)) {
+    const cooled = tuning.equilibriumK + (kelvin - tuning.equilibriumK) * decay;
+    if (cooled - tuning.equilibriumK > 0.01) tempsK[id] = cooled;
+  }
+  return tempsK;
+}
+
 export interface HeatStepResult {
   readonly heat: HeatState | undefined;
   /** The first part over its limit, or null. */
@@ -68,16 +83,8 @@ export function stepHeat(
   tuning: HeatTuning,
 ): HeatStepResult {
   if (!heat && fluxWm2 <= 0) return { heat: undefined, failedPartId: null, peakFraction: 0 };
-  const tempsK: Record<string, number> = {};
+  const tempsK = heat ? cooledTo(heat, timeS, tuning) : {};
   const ablatorKg: Record<string, number> = { ...(heat?.ablatorKg ?? {}) };
-  if (heat) {
-    const decay = Math.exp(-Math.max(0, timeS - heat.timeS) / tuning.coolingTimeS);
-    for (const [id, kelvin] of Object.entries(heat.tempsK)) {
-      const cooled = tuning.equilibriumK + (kelvin - tuning.equilibriumK) * decay;
-      // Parts that have cooled to within a hundredth of a kelvin of equilibrium are forgotten.
-      if (cooled - tuning.equilibriumK > 0.01) tempsK[id] = cooled;
-    }
-  }
   if (fluxWm2 > 0) {
     for (const part of leading) {
       const powerW = fluxWm2 * faceAreaM2(part.diameterM);

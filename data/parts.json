@@ -193,7 +193,7 @@
       "maxTempK": 1800,
       "heatShield": {
         "ablatorFraction": 0.5,
-        "ablationJPerKg": 25000000
+        "ablationJPerKg": 80000000
       },
       "resize": {
         "minDiameterM": 0.6,

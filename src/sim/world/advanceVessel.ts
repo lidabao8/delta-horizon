@@ -315,7 +315,7 @@ export function advanceVessel(
   // A vessel on rails needs no stepping: its position is a function of time.
   if (vessel.motion.kind === 'rails') return { vessel, events: [] };
   return vessel.motion.kind === 'landed'
-    ? advanceLanded(vessel, vessel.motion.longitudeRad, assembly, status, timeS, dtS, sim, targetDirectionRad)
+    ? advanceLanded(vessel, vessel.motion.longitudeRad, assembly, status, timeS, dtS, sim, targetDirectionRad, flightRules)
     : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad, flightRules);
 }
 
@@ -685,6 +685,7 @@ function advanceLanded(
   dtS: number,
   sim: SimContext,
   targetDirectionRad: number | null,
+  flightRules: FlightRules = DEFAULT_FLIGHT_RULES,
 ): VesselAdvance {
   const body = getBody(sim.bodies, vessel.bodyId);
   const props = massProps(assembly, vessel.propellant);
@@ -704,7 +705,7 @@ function advanceLanded(
         launchedAtS: vessel.launchedAtS ?? timeS,
       };
       // No contact check on this step: it is leaving the ground, not arriving.
-      const flown = advanceFlying(released, pose.r, pose.v, assembly, status, timeS, dtS, sim, false, targetDirectionRad);
+      const flown = advanceFlying(released, pose.r, pose.v, assembly, status, timeS, dtS, sim, false, targetDirectionRad, flightRules);
       return {
         vessel: flown.vessel,
         events: [{ type: 'liftoff', timeS, vesselId: vessel.id, bodyId: body.id }, ...flown.events],
