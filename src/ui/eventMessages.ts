@@ -122,6 +122,8 @@ export function eventMessage(
       return concernsActive
         ? { text: `Landed on ${bodyName(event.bodyId)} at ${formatSpeed(event.descentSpeedMS)}`, tone: 'good' }
         : null;
+    case 'partLost':
+      return concernsActive ? { text: `${event.partName} ${event.cause === 'heat' ? 'burned away' : 'broke off under load'}`, tone: 'bad' } : null;
     case 'destroyed':
       return { text: describeLoss(event, bodyName(event.bodyId)), tone: concernsActive ? 'bad' : 'info' };
     case 'debrisRemoved':

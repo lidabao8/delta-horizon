@@ -7,6 +7,9 @@ import { surfaceStateAt } from '../bodies/rotation';
 import { spawnInFlight } from '../world/spawn';
 import { emptyWorld } from '../world/state';
 import { stepPhysics } from '../world/step';
+import { findScenario } from '../world/scenarios';
+import { tickWorld } from '../world/warp';
+import type { SimEvent } from '../world/events';
 import { getBody } from '../bodies/system';
 import { jointLimitN, jointLoads, overPressure, worstJoint } from './structure';
 
@@ -88,5 +91,25 @@ describe('breaking up', () => {
       events.push(...step.events);
     }
     expect(events.filter((event) => event.type === 'destroyed')).toEqual([]);
+  });
+
+  it('a weak joint splits the vessel where it gives way: the part below flies off as debris and the rest flies on', () => {
+    const weak = { ...sim, catalog: { ...sim.catalog, tuning: { ...sim.catalog.tuning, structure: { ...sim.catalog.tuning.structure!, jointNPerM2: 2000 } } } };
+    let world = findScenario('pad').build(weak, singleStageRocket());
+    world = tickWorld(world, [{ type: 'setThrottle', value: 1 }, { type: 'stage' }], weak).world;
+    const events: SimEvent[] = [];
+    for (let i = 0; i < 20 && world.vessels.length < 2; i += 1) {
+      const step = stepPhysics(world, weak);
+      world = step.world;
+      events.push(...step.events);
+    }
+    expect(events.filter((event) => event.type === 'partLost')).not.toHaveLength(0);
+    expect(world.vessels.length).toBeGreaterThanOrEqual(2);
+    const kept = world.vessels.find((vessel) => !vessel.isDebris)!;
+    expect(kept.id).toBe('vessel-1');
+    expect(world.vessels.some((vessel) => vessel.isDebris)).toBe(true);
+    // The parts are all accounted for: nothing is lost or counted twice.
+    const ids = world.vessels.flatMap((vessel) => vessel.blueprint.parts.map((part) => part.id)).sort();
+    expect(ids).toEqual(['capsule', 'engine', 'tank']);
   });
 });

@@ -75,10 +75,14 @@ export const TuningSchema = z
         coolingTimeS: positive,
         /** The most a part with no `maxTempK` of its own can take (K). */
         defaultMaxTempK: positive,
+        /** Heat flux (W/m²) above which the air around the vessel glows as plasma and blacks out radio (Milestone 10). Absent: never. */
+        blackoutFluxWm2: positive.optional(),
+        /** Heat a burning engine puts into its own part, as a fraction of its jet power (thrust × exhaust speed / 2) (Milestone 10). Absent: none. */
+        engineHeatFraction: positive.optional(),
       })
       .optional(),
     /** Structure (Milestone 10): what a joint carries per square meter of its smaller face (N/m²), and the most dynamic pressure a part takes unless it says otherwise (Pa). */
-    structure: z.strictObject({ jointNPerM2: positive, defaultMaxQPa: positive }).optional(),
+    structure: z.strictObject({ jointNPerM2: positive, defaultMaxQPa: positive, radialJointN: positive.optional() }).optional(),
     parachuteOpeningTimeS: positive,
     /** An armed parachute opens by itself once the vessel is descending below this height above the ground (and slow enough). */
     parachuteOpenBelowM: positive,

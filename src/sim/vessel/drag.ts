@@ -1,4 +1,5 @@
 import { isSideways, type Assembly, type StackPart } from './assemble';
+import { enclosedParts } from './fairing';
 
 /**
  * How much drag an assembly makes, by the direction the air comes from. The
@@ -46,6 +47,23 @@ function endOnDrag(parts: readonly StackPart[], coefficient: (part: StackPart) =
   return total;
 }
 
+/** A column with the parts a fairing covers taken out and the fairing put in where the first of them was. */
+function withFairings(column: readonly StackPart[], enclosed: ReadonlyMap<string, StackPart>): readonly StackPart[] {
+  const first = column.findIndex((part) => enclosed.has(part.instanceId));
+  if (first < 0) return column;
+  const result: StackPart[] = [];
+  const placed = new Set<StackPart>();
+  column.forEach((part) => {
+    const fairing = enclosed.get(part.instanceId);
+    if (!fairing) result.push(part);
+    else if (!placed.has(fairing)) {
+      placed.add(fairing);
+      result.push(fairing);
+    }
+  });
+  return result;
+}
+
 const cache = new WeakMap<Assembly, DragProfile>();
 
 /**
@@ -62,7 +80,10 @@ export function dragProfile(assembly: Assembly): DragProfile {
     let noseFirstM2 = 0;
     let tailFirstM2 = 0;
     let lyingAreaM2 = 0;
-    for (const column of assembly.columns) {
+    // Parts a fairing covers show the air the fairing's own face instead (Milestone 10); with no fairing, `columns` is the assembly's own.
+    const enclosed = enclosedParts(assembly);
+    const columns = enclosed.size === 0 ? assembly.columns : assembly.columns.map((column) => withFairings(column, enclosed));
+    for (const column of columns) {
       // A part lying on its side is a column of its own, and shows its whole silhouette to air along the axis.
       if (isSideways(column[0]!)) {
         lyingAreaM2 += column[0]!.diameterM * column[0]!.heightM;
@@ -94,7 +115,11 @@ export function dragProfile(assembly: Assembly): DragProfile {
       noseFirstM2,
       tailFirstM2,
       // Air across the axis meets a part lying on its side with its round end.
-      sideAreaM2: assembly.allParts.reduce((sum, part) => sum + (isSideways(part) ? faceArea(part.diameterM) : part.diameterM * part.heightM), 0),
+      sideAreaM2:
+        enclosed.size === 0
+          ? assembly.allParts.reduce((sum, part) => sum + (isSideways(part) ? faceArea(part.diameterM) : part.diameterM * part.heightM), 0)
+          : assembly.allParts.reduce((sum, part) => sum + (enclosed.has(part.instanceId) ? 0 : isSideways(part) ? faceArea(part.diameterM) : part.diameterM * part.heightM), 0) +
+            [...new Set(enclosed.values())].reduce((sum, fairing) => sum + fairing.diameterM * fairing.heightM, 0),
       legsNoseFirstM2,
       legsTailFirstM2,
       ...(lyingAreaM2 > 0 ? { lyingAreaM2 } : {}),

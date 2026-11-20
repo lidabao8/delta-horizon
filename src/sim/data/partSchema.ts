@@ -175,6 +175,10 @@ export const PartSchema = z
      * mass and cost, and adds no drag, contact or collision.
      */
     overlay: z.boolean().optional(),
+    /** A fairing (Milestone 10): an overlay shell of a size of its own; what it wholly covers is hidden from the air and the fairing takes its drag and heat. Jettisoned by staging. */
+    fairing: z.boolean().optional(),
+    /** A strut (Milestone 10): touching the core and a side column, it adds `strengthN` to the radial joint that holds that column. */
+    strut: z.strictObject({ strengthN: positive }).optional(),
     instrument: InstrumentSchema.optional(),
     /** The hottest the part can get before it is lost (K) (Milestone 10). Absent: the tuning file's default. */
     maxTempK: positive.optional(),
@@ -195,6 +199,7 @@ export const PartSchema = z
     if (part.dockingPort && (part.dockingPort.kind === 'side') !== Boolean(part.sideMount)) {
       ctx.addIssue({ code: 'custom', path: ['dockingPort', 'kind'], message: 'a side docking port must be a side part, and a stack port must not be' });
     }
+    if (part.fairing && !part.overlay) ctx.addIssue({ code: 'custom', path: ['fairing'], message: 'a fairing is an overlay part' });
     if (part.instrument && !part.overlay) ctx.addIssue({ code: 'custom', path: ['instrument'], message: 'an instrument is an overlay part' });
     if (part.overlay && (part.sideMount || part.command || part.tank || part.engine || part.decoupler || part.parachute || part.radialDecoupler || part.leg || part.rcs || part.dockingPort)) {
       ctx.addIssue({ code: 'custom', path: ['overlay'], message: 'an overlay part is a small instrument: not a side part, capsule, tank, engine, decoupler, parachute, leg, RCS block or port' });
@@ -246,7 +251,7 @@ export type RcsDef = z.infer<typeof RcsSchema>;
 
 /** Parts the stage key fires: engines light, decouplers separate, parachutes arm. */
 export const isStageable = (part: PartDef): boolean =>
-  Boolean(part.engine || part.decoupler || part.radialDecoupler || part.parachute);
+  Boolean(part.engine || part.decoupler || part.radialDecoupler || part.parachute || part.fairing);
 
 /** Main parts that offer left and right side nodes for side parts. */
 /** Any main part has sides that other parts can attach to (Milestone 5: parts attach to whatever they touch). Side parts (legs, RCS blocks, side ports) do not. */

@@ -1,5 +1,6 @@
 import type { Assembly, StackPart } from '../vessel/assemble';
-import { isSideways } from '../vessel/assemble';
+import { isSideways, massParts } from '../vessel/assemble';
+import { enclosedParts } from '../vessel/fairing';
 import type { Tuning } from '../data/tuningSchema';
 
 /**
@@ -30,11 +31,14 @@ export const maxTempK = (part: StackPart, heat: HeatTuning): number => part.def.
  */
 export function leadingParts(assembly: Assembly, noseFirst: boolean): StackPart[] {
   const lead: StackPart[] = [];
+  const enclosed = enclosedParts(assembly);
   for (const column of assembly.columns) {
     if (column.length === 0 || isSideways(column[0]!)) continue;
     // A turned column (a docked partner the other way up) meets the air with its other end.
     const top = column[0]!.reversed ? !noseFirst : noseFirst;
-    lead.push(top ? column[0]! : column[column.length - 1]!);
+    const end = top ? column[0]! : column[column.length - 1]!;
+    // A part inside a fairing is not met by the air: the fairing is (Milestone 10).
+    lead.push(enclosed.get(end.instanceId) ?? end);
   }
   return lead;
 }
@@ -81,8 +85,10 @@ export function stepHeat(
   fluxWm2: number,
   assembly: Assembly,
   tuning: HeatTuning,
+  /** Heat (W) a burning engine puts into its own part, by part id (Milestone 10); absent when none burn. */
+  engineWatts?: Readonly<Record<string, number>>,
 ): HeatStepResult {
-  if (!heat && fluxWm2 <= 0) return { heat: undefined, failedPartId: null, peakFraction: 0 };
+  if (!heat && fluxWm2 <= 0 && !engineWatts) return { heat: undefined, failedPartId: null, peakFraction: 0 };
   const tempsK = heat ? cooledTo(heat, timeS, tuning) : {};
   const ablatorKg: Record<string, number> = { ...(heat?.ablatorKg ?? {}) };
   if (fluxWm2 > 0) {
@@ -98,9 +104,16 @@ export function stepHeat(
       }
     }
   }
+  if (engineWatts) {
+    for (const part of assembly.allParts) {
+      const watts = engineWatts[part.instanceId];
+      if (watts === undefined) continue;
+      tempsK[part.instanceId] = (tempsK[part.instanceId] ?? tuning.equilibriumK) + (watts * dtS) / (Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK);
+    }
+  }
   let failedPartId: string | null = null;
   let peakFraction = 0;
-  for (const part of assembly.allParts) {
+  for (const part of massParts(assembly)) {
     const kelvin = tempsK[part.instanceId];
     if (kelvin === undefined) continue;
     const fraction = kelvin / maxTempK(part, tuning);

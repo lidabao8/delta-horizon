@@ -228,6 +228,21 @@
       }
     },
     {
+      "id": "structure",
+      "name": "Struts and fairings",
+      "description": "Struts that strengthen the joint holding a booster, and fairings that shield what they cover from the air.",
+      "costScience": 30,
+      "requires": [
+        "sideBoosters"
+      ],
+      "unlocks": {
+        "parts": [
+          "strut",
+          "fairing"
+        ]
+      }
+    },
+    {
       "id": "landingLegs",
       "name": "Landing legs",
       "description": "Legs that swing out for a softer, steadier landing on Lumen.",

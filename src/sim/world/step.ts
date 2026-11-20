@@ -14,6 +14,7 @@ import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
 import { toPhysics, toRails } from './rails';
+import { splitVessel } from './split';
 import { changeBody, soiChangedEvent, soiTarget } from './soi';
 import type { VesselState, WorldState } from './state';
 
@@ -45,12 +46,20 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
   const events: SimEvent[] = [];
   const vessels: VesselState[] = [];
   let activeVesselId = current.activeVesselId;
+  let nextVesselNumber = current.nextVesselNumber;
   for (const vessel of current.vessels) {
     // Only the flown vessel has a target, and only its target modes look for it.
     const aim = vessel.id === activeVesselId && isTargetMode(vessel.sasMode) ? (targetReadouts(current, sim)?.bearingRad ?? null) : null;
     const advanced = advanceVessel(vessel, current.timeS, FIXED_DT_S, sim, aim, current.rules);
     events.push(...advanced.events);
-    if (advanced.vessel) vessels.push(advanced.vessel);
+    if (advanced.vessel && advanced.cutAt !== undefined) {
+      // A joint or part gave way (Milestone 10): the vessel splits there; what hung beyond it flies off as debris.
+      const timeAfterS = current.timeS + FIXED_DT_S;
+      const split = splitVessel({ ...current, timeS: timeAfterS, vessels: [advanced.vessel], nextVesselNumber }, advanced.vessel, { decouplerIds: [advanced.cutAt] }, [], sim);
+      nextVesselNumber = split.world.nextVesselNumber;
+      vessels.push(...split.pieces);
+      events.push(...split.events);
+    } else if (advanced.vessel) vessels.push(advanced.vessel);
     else if (vessel.id === activeVesselId) activeVesselId = null;
   }
 
@@ -77,7 +86,7 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
   }
 
   return {
-    world: { ...current, vessels: manageRange(vessels, activeVesselId, timeS, sim, events), activeVesselId, timeS, landedOn },
+    world: { ...current, vessels: manageRange(vessels, activeVesselId, timeS, sim, events), activeVesselId, timeS, landedOn, nextVesselNumber },
     events,
   };
 }

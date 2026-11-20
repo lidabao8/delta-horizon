@@ -3,6 +3,7 @@ import { longitudeAt, rotatingFrameVelocity } from '../bodies/rotation';
 import { getBody, type Body } from '../bodies/system';
 import { limitedTorqueNm, sasRestAngle } from '../flight/attitude';
 import { assessTouchdown, landedPose, liftsOff, lowestCorner, lowestCornerAltitude } from '../flight/contact';
+import { G0_MS2 } from '../constants';
 import { heatFluxWm2, leadingParts, stepHeat } from '../flight/heat';
 import { jointLoads, overPressure, partThrusts, worstJoint } from '../flight/structure';
 import { dragAreaAt, enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
@@ -11,9 +12,9 @@ import { drogueAreaM2, drogueOpenBelowM, drogueSafeSpeedMS, fullParachuteAreaM2,
 import { attitudeControl, type SasMode, type VelocityReference } from '../flight/sas';
 import type { Tuning } from '../data/tuningSchema';
 import type { Vec2 } from '../math/vec2';
-import { isSideways, partAcrossDirection, partDirection, type Assembly, type StackPart } from '../vessel/assemble';
+import { isSideways, massParts, partAcrossDirection, partDirection, type Assembly, type StackPart } from '../vessel/assemble';
 import { dragProfile } from '../vessel/drag';
-import { fullMassFlowKgS, thrustAt } from '../vessel/engine';
+import { fullMassFlowKgS, ispAt, thrustAt } from '../vessel/engine';
 import { NODE_DONE_BELOW_MS } from '../orbit/maneuver';
 import { contactShape, hasLegs, legTipAngleRad, massProps, standingHeightM, type MassProps } from '../vessel/massProps';
 import { legsOut, settledLegs } from './legs';
@@ -30,6 +31,12 @@ import { controlOffsetRad, vesselAssembly } from '../vessel/merged';
 /** Thrust within this long of the suggested start time begins the node's burn. */
 const NODE_BURN_WINDOW_S = 60;
 
+/** The part of a joint that leaves when it gives way: the child in the attachment tree (the lower part when neither is the other's parent). */
+function childOf(assembly: Assembly, upperId: string, lowerId: string): string {
+  const upper = assembly.allParts.find((part) => part.instanceId === upperId);
+  return upper !== undefined && upper.parentId === lowerId ? upperId : lowerId;
+}
+
 /** The game rules the flight step reads (Milestone 10). */
 export interface FlightRules {
   readonly heatMultiplier: number;
@@ -41,6 +48,11 @@ export interface VesselAdvance {
   /** The vessel after the step, or null if it was destroyed. */
   readonly vessel: VesselState | null;
   readonly events: readonly SimEvent[];
+  /**
+   * Set when a joint or part gave way this step (Milestone 10): the part and everything attached beyond it (away from the root)
+   * leave the vessel as debris. The caller splits the returned vessel there (`splitVessel`).
+   */
+  readonly cutAt?: string;
 }
 
 /** What a vessel's engines are doing right now, worked out from its parts and state. */
@@ -576,6 +588,27 @@ function advanceFlying(
     }
   }
 
+  // A part lost to load or heat (Milestone 10): an overlay (a fairing) just burns off; the root part going takes the vessel with it;
+  // any other part leaves with what hangs beyond it, as the caller's split. The first loss in a step is the one that counts.
+  let cutAt: string | undefined;
+  let blueprintNow = vessel.blueprint;
+  const lose = (partId: string, cause: 'structure' | 'heat'): 'destroyed' | 'lost' => {
+    const part = massParts(assembly).find((candidate) => candidate.instanceId === partId);
+    const isDocked = partId.includes(DOCK_SEPARATOR);
+    const destroyAll = (): 'destroyed' => {
+      events.push({ type: 'destroyed', timeS: endTimeS, vesselId: vessel.id, vesselName: vessel.name, isDebris: vessel.isDebris, bodyId: body.id, longitudeRad: longitudeAt(body, r, endTimeS), cause, descentSpeedMS: 0, horizontalSpeedMS: 0, tiltRad: 0 });
+      return 'destroyed';
+    };
+    if (!part || isDocked) return destroyAll();
+    if (cutAt === undefined) {
+      if (part.def.overlay) blueprintNow = { ...blueprintNow, parts: blueprintNow.parts.filter((instance) => instance.id !== partId) };
+      else if (part.parentId === null) return destroyAll();
+      else cutAt = partId;
+      events.push({ type: 'partLost', timeS: endTimeS, vesselId: vessel.id, vesselName: vessel.name, partName: part.def.name, cause });
+    }
+    return 'lost';
+  };
+
   // Structure (Milestone 10): a joint carrying more than it can, or air pressing harder than the leading part can take, breaks the vessel up.
   if (tuning.structure && flightRules.structureFailure) {
     const relX = v.x + body.rotationRateRadS * r.y;
@@ -593,21 +626,12 @@ function advanceFlying(
     const worst = worstJoint(loads);
     const lead = leadingParts(assembly, cosAttack >= 0);
     const brokenPressure = q > 0 && lead.some((part) => overPressure(part, q, tuning.structure!));
-    if ((worst !== null && worst.ratio > 1) || brokenPressure) {
-      events.push({
-        type: 'destroyed',
-        timeS: endTimeS,
-        vesselId: vessel.id,
-        vesselName: vessel.name,
-        isDebris: vessel.isDebris,
-        bodyId: body.id,
-        longitudeRad: longitudeAt(body, r, endTimeS),
-        cause: 'structure',
-        descentSpeedMS: 0,
-        horizontalSpeedMS: 0,
-        tiltRad: 0,
-      });
-      return { vessel: null, events };
+    const overloaded = worst !== null && worst.ratio > 1;
+    if (overloaded || brokenPressure) {
+      // A joint gives way where it is: the child side of it leaves. Air pressure takes the part that leads into the air.
+      const failing = overloaded ? childOf(assembly, worst!.joint.upperId, worst!.joint.lowerId) : lead.find((part) => overPressure(part, q, tuning.structure!))!.instanceId;
+      const lost = lose(failing, 'structure');
+      if (lost === 'destroyed') return { vessel: null, events };
     }
   }
 
@@ -620,29 +644,29 @@ function advanceFlying(
     const density = airAt(body, endAltitudeM).densityKgM3;
     const flux = density > 0 && speedMS > 0 ? heatMultiplier * heatFluxWm2(tuning.heat, density, speedMS) : 0;
     const noseFirst = relX * Math.cos(next.angleRad) + relY * Math.sin(next.angleRad) >= 0;
-    const result = stepHeat(vessel.heat, endTimeS, dtS, flux > 0 ? leadingParts(assembly, noseFirst) : [], flux, assembly, tuning.heat);
+    // A burning engine heats its own part by a small share of its jet power (thrust × exhaust speed / 2).
+    let engineWatts: Record<string, number> | undefined;
+    if (tuning.heat.engineHeatFraction !== undefined && burning.length > 0) {
+      engineWatts = {};
+      const pressurePa = airAt(body, endAltitudeM).pressurePa;
+      for (const { engine, output } of burning) {
+        const def = engine.part.def.engine!;
+        const jetWatts = (thrustAt(def, pressurePa, output) * ispAt(def, pressurePa) * G0_MS2) / 2;
+        engineWatts[engine.part.instanceId] = (engineWatts[engine.part.instanceId] ?? 0) + jetWatts * tuning.heat.engineHeatFraction;
+      }
+    }
+    const result = stepHeat(vessel.heat, endTimeS, dtS, flux > 0 ? leadingParts(assembly, noseFirst) : [], flux, assembly, tuning.heat, engineWatts);
     heat = result.heat;
     if (result.failedPartId !== null && heatMultiplier > 0) {
-      events.push({
-        type: 'destroyed',
-        timeS: endTimeS,
-        vesselId: vessel.id,
-        vesselName: vessel.name,
-        isDebris: vessel.isDebris,
-        bodyId: body.id,
-        longitudeRad: longitudeAt(body, r, endTimeS),
-        cause: 'heat',
-        descentSpeedMS: 0,
-        horizontalSpeedMS: 0,
-        tiltRad: 0,
-      });
-      return { vessel: null, events };
+      if (lose(result.failedPartId, 'heat') === 'destroyed') return { vessel: null, events };
     }
   }
 
   return {
+    ...(cutAt !== undefined ? { cutAt } : {}),
     vessel: {
       ...vessel,
+      ...(blueprintNow !== vessel.blueprint ? { blueprint: blueprintNow } : {}),
       ...(heat ? { heat } : vessel.heat ? { heat: undefined } : {}),
       // The burn eats into the first node; once it is done, the next one in the chain is first.
       nodes: node === plannedNode ? vessel.nodes : node ? [node, ...vessel.nodes.slice(1)] : vessel.nodes.slice(1),

@@ -1,5 +1,5 @@
 import { airAt, airFlow } from '../bodies/atmosphere';
-import { cooledTo, maxTempK } from '../flight/heat';
+import { cooledTo, fullAblatorKg, heatFluxWm2, maxTempK } from '../flight/heat';
 import { rotatingFrameVelocity } from '../bodies/rotation';
 import { getBody } from '../bodies/system';
 import { lowestCornerAltitude } from '../flight/contact';
@@ -11,7 +11,7 @@ import { contactShape, hasLegs, massProps } from '../vessel/massProps';
 import { legsMoving, legsOut } from './legs';
 import { armedParachuteWait, engineLit, engineStatus, netThrustN, partOwner } from './advanceVessel';
 import { fireableEngines } from '../vessel/feed';
-import type { Assembly, StackPart } from '../vessel/assemble';
+import { massParts, type Assembly, type StackPart } from '../vessel/assemble';
 import { nextStageToFire, stageContents, type StageContents } from '../vessel/staging';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
@@ -101,6 +101,8 @@ export interface FlightReadouts {
   /** The hottest part's temperature over its limit (0 when cold; 1 and the part is lost), and that part's name. */
   readonly heatFraction: number;
   readonly hottestPartName: string | null;
+  /** Whether the air around the vessel is glowing as plasma, which blacks out radio (Milestone 10). */
+  readonly plasmaBlackout: boolean;
 }
 
 /**
@@ -216,6 +218,10 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     dynamicPressurePa: 0.5 * air.densityKgM3 * surfaceSpeedMS * surfaceSpeedMS,
     machNumber: airFlow(body, radiusM - body.radiusM, surfaceSpeedMS).machNumber,
     ...heatReadout(vessel, assembly, sim, timeS),
+    plasmaBlackout:
+      sim.catalog.tuning.heat?.blackoutFluxWm2 !== undefined &&
+      air.densityKgM3 > 0 &&
+      heatFluxWm2(sim.catalog.tuning.heat, air.densityKgM3, surfaceSpeedMS) >= sim.catalog.tuning.heat.blackoutFluxWm2,
   };
 }
 
@@ -226,7 +232,7 @@ function heatReadout(vessel: VesselState, assembly: Assembly, sim: SimContext, t
   const temps = cooledTo(vessel.heat, timeS, heat);
   let heatFraction = 0;
   let hottestPartName: string | null = null;
-  for (const part of assembly.allParts) {
+  for (const part of massParts(assembly)) {
     const kelvin = temps[part.instanceId];
     if (kelvin === undefined) continue;
     const fraction = (kelvin - heat.equilibriumK) / (maxTempK(part, heat) - heat.equilibriumK);
@@ -236,4 +242,20 @@ function heatReadout(vessel: VesselState, assembly: Assembly, sim: SimContext, t
     }
   }
   return { heatFraction, hottestPartName };
+}
+
+/**
+ * How the vessel looks after the air (Milestone 10), from the real temperatures: `glow` is the hottest part against its
+ * limit (0 cold, 1 about to be lost), `scorch` is the most any heat shield's ablator has worn away (0 fresh, 1 gone).
+ */
+export function heatLook(vessel: VesselState, assembly: Assembly, timeS: number, sim: SimContext): { glow: number; scorch: number } {
+  const heat = sim.catalog.tuning.heat;
+  if (!heat || !vessel.heat) return { glow: 0, scorch: 0 };
+  let scorch = 0;
+  for (const part of assembly.allParts) {
+    const left = vessel.heat.ablatorKg[part.instanceId];
+    const full = fullAblatorKg(part);
+    if (left !== undefined && full > 0) scorch = Math.max(scorch, 1 - left / full);
+  }
+  return { glow: Math.min(1, heatReadout(vessel, assembly, sim, timeS).heatFraction), scorch };
 }

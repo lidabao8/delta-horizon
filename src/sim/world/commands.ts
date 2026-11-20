@@ -332,6 +332,13 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
     kept = findVessel(current, vessel.id)!;
   }
 
+  // Fairings of this stage are jettisoned (Milestone 10): the shell is dropped and what it covered meets the air.
+  const fairings = inStage((def) => def.fairing).map((part) => part.id);
+  if (fairings.length > 0) {
+    kept = { ...kept, blueprint: { ...kept.blueprint, parts: kept.blueprint.parts.filter((part) => !fairings.includes(part.id)) } };
+    current = withVessel(current, kept);
+  }
+
   const lit = fireableEngines(assemble(kept.blueprint, sim.catalog))
     .filter(({ part }) => part.stage === firing)
     .map(({ part }) => part.instanceId);

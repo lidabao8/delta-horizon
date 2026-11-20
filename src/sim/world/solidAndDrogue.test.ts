@@ -63,7 +63,7 @@ describe('drogue chute (Milestone 10)', () => {
     { id: 'chute', partId: 'parachute' },
     { id: 'capsule', partId: 'capsule' },
   ]);
-  const falling = (altitudeM: number, speedMS: number) => {
+  const falling = (altitudeM: number, speedMS: number): WorldState => {
     const state = surfaceStateAt(body, 0.3, 0, altitudeM);
     const radius = Math.hypot(state.r.x, state.r.y);
     const up = { x: state.r.x / radius, y: state.r.y / radius };

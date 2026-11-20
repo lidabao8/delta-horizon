@@ -325,8 +325,8 @@ export class FlightHud {
     this.airflow.value.set(
       `${readouts.machNumber === null ? '—' : readouts.machNumber.toFixed(2)} · ${(readouts.dynamicPressurePa / 1000).toFixed(1)} kPa (max ${(this.maxQPa / 1000).toFixed(1)})`,
     );
-    this.heat.row.hidden = readouts.heatFraction < 0.02;
-    this.heat.value.set(`${Math.round(readouts.heatFraction * 100)}% of limit${readouts.hottestPartName ? ` (${readouts.hottestPartName})` : ''}`);
+    this.heat.row.hidden = readouts.heatFraction < 0.02 && !readouts.plasmaBlackout;
+    this.heat.value.set(`${readouts.plasmaBlackout ? 'PLASMA BLACKOUT · ' : ''}${Math.round(readouts.heatFraction * 100)}% of limit${readouts.hottestPartName ? ` (${readouts.hottestPartName})` : ''}`);
     this.heat.row.classList.toggle('readout-warning', readouts.heatFraction >= 0.8);
     this.parachute.row.hidden = !readouts.hasParachute;
     this.parachute.value.set(parachuteText(readouts));

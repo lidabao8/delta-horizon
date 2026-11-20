@@ -25,7 +25,7 @@ import { vesselsInRange } from '../sim/world/fleet';
 import type { SimContext } from '../sim/world/context';
 import type { SimEvent } from '../sim/world/events';
 import { vesselKinematics } from '../sim/world/kinematics';
-import { flightReadouts } from '../sim/world/readouts';
+import { flightReadouts, heatLook } from '../sim/world/readouts';
 import { activeVessel, findVessel, type VesselState, type WorldState } from '../sim/world/state';
 import { tickWorld, warpLevels } from '../sim/world/warp';
 import type { FlightStats } from '../ui/flightSummary';
@@ -294,9 +294,12 @@ export class FlightScene {
       const open = parachuteOpenFraction(vessel.parachute, timeS, this.sim.catalog.tuning.parachuteOpeningTimeS);
       const air = referenceVelocity(body, now.r, now.v, 'surface');
       const props = massProps(assembly, vessel.propellant);
+      const look = heatLook(vessel, assembly, timeS, this.sim);
       vessels.push({
         id: vessel.id,
         blueprint: vessel.blueprint,
+        heatGlow: look.glow,
+        scorch: look.scorch,
         assembly,
         r,
         angleRad: before.angleRad + alpha * angleDelta(before.angleRad, now.angleRad),

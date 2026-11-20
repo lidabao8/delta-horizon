@@ -16,6 +16,19 @@ import { SkyLayer } from './sky';
 import { StarLayer } from './stars';
 import { drawVessel, plumeSources, type BurningEngine } from './vesselGraphic';
 
+/**
+ * The tint of a vessel's hull (Milestone 10): white when cold, darkened by up to a third as its heat shield wears away, and
+ * pushed toward glowing orange-red as its hottest part nears its limit.
+ */
+export function heatTint(glow: number, scorch: number): number {
+  const dark = 1 - 0.35 * Math.min(1, Math.max(0, scorch));
+  const g = Math.min(1, Math.max(0, glow * 1.5));
+  const red = Math.round(255 * dark);
+  const green = Math.round(255 * dark * (1 - 0.55 * g));
+  const blue = Math.round(255 * dark * (1 - 0.85 * g));
+  return (red << 16) | (green << 8) | blue;
+}
+
 /** One vessel as it should appear this frame. */
 export interface FrameVessel {
   readonly id: string;
@@ -35,6 +48,10 @@ export interface FrameVessel {
   readonly engines: readonly BurningEngine[];
   /** How far out the landing legs are, 0 (folded) to 1 (out), for drawing them. */
   readonly legsOut: number;
+  /** The hottest part against its limit, 0–1: the re-entry glow (Milestone 10). Absent: cold. */
+  readonly heatGlow?: number;
+  /** How far a heat shield's ablator has worn, 0–1: the scorched look. Absent: none. */
+  readonly scorch?: number;
   /** Air pressure around the vessel as a fraction of the body's sea-level pressure. */
   readonly pressureFraction: number;
   /** The open parachute, or null when there is none to draw. */
@@ -246,6 +263,7 @@ export class FlightView {
       }
 
       const tiny = sprite.heightM * frame.camera.zoom < MARKER_BELOW_PX;
+      sprite.hull.tint = heatTint(vessel.heatGlow ?? 0, vessel.scorch ?? 0);
       sprite.hull.visible = !tiny;
       sprite.plumeLayer.visible = !tiny;
       sprite.marker.visible = tiny;

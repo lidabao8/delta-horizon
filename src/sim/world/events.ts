@@ -122,6 +122,15 @@ export type SimEvent =
       readonly horizontalSpeedMS: number;
     }
   | {
+      /** A part (and what hung beyond it) broke away under load or heat (Milestone 10), or a fairing burned off; the rest of the vessel flies on. */
+      readonly type: 'partLost';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly vesselName: string;
+      readonly partName: string;
+      readonly cause: 'structure' | 'heat';
+    }
+  | {
       readonly type: 'destroyed';
       readonly timeS: number;
       readonly vesselId: string;

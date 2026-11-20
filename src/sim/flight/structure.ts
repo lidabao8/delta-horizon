@@ -1,7 +1,7 @@
 import { thrustAt } from '../vessel/engine';
 import type { Assembly, PropellantState, StackPart } from '../vessel/assemble';
 import type { Tuning } from '../data/tuningSchema';
-import { partDirection } from '../vessel/assemble';
+import { acrossSpanM, alongSpanM, massParts, partDirection } from '../vessel/assemble';
 
 type StructureTuning = NonNullable<Tuning['structure']>;
 
@@ -46,7 +46,7 @@ export function jointLoads(
   const core = assembly.core;
   const massOf = (part: StackPart): number => part.dryMassKg + (propellant[part.instanceId] ?? 0);
   let totalMassKg = 0;
-  for (const part of assembly.allParts) totalMassKg += massOf(part);
+  for (const part of massParts(assembly)) totalMassKg += massOf(part);
   let totalThrustN = 0;
   for (const thrust of thrusts) totalThrustN += thrust.thrustN;
   const axialAcceleration = (totalThrustN - dragN * cosAttack) / totalMassKg;
@@ -61,6 +61,7 @@ export function jointLoads(
     const loadN = Math.abs(massAboveKg * axialAcceleration + dragOnUpperN - thrustAboveN);
     loads.push({ upperId: upper.instanceId, lowerId: core[index + 1]!.instanceId, loadN, limitN: jointLimitN(upper, core[index + 1]!, tuning) });
   }
+  loads.push(...radialJointLoads(assembly, propellant, thrusts, axialAcceleration, tuning));
   return loads;
 }
 
@@ -84,4 +85,63 @@ export function partThrusts(
   pressurePa: number,
 ): PartThrust[] {
   return burning.map(({ engine, output }) => ({ partId: engine.part.instanceId, thrustN: partDirection(engine.part) * thrustAt(engine.part.def.engine!, pressurePa, output) }));
+}
+
+const TOUCH_M = 1e-3;
+
+const boxesTouch = (a: StackPart, b: StackPart): boolean => {
+  const aLow = a.bottomM;
+  const aHigh = a.bottomM + alongSpanM(a);
+  const bLow = b.bottomM;
+  const bHigh = b.bottomM + alongSpanM(b);
+  const aLeft = a.acrossM - acrossSpanM(a) / 2;
+  const aRight = a.acrossM + acrossSpanM(a) / 2;
+  const bLeft = b.acrossM - acrossSpanM(b) / 2;
+  const bRight = b.acrossM + acrossSpanM(b) / 2;
+  return aLow <= bHigh + TOUCH_M && bLow <= aHigh + TOUCH_M && aLeft <= bRight + TOUCH_M && bLeft <= aRight + TOUCH_M;
+};
+
+/**
+ * The load on each radial decoupler that holds a side column (Milestone 10): the column's thrust against its own inertia,
+ * `|T − m·a|`, along the vessel's axis. Its limit is the tuning file's radial joint strength plus that of every strut touching
+ * both the core and the column. Empty with no radial joint strength in the tuning file.
+ */
+export function radialJointLoads(
+  assembly: Assembly,
+  propellant: PropellantState,
+  thrusts: readonly PartThrust[],
+  axialAcceleration: number,
+  tuning: StructureTuning,
+): JointLoad[] {
+  if (tuning.radialJointN === undefined) return [];
+  const radial = assembly.sideParts.filter((part) => part.def.radialDecoupler);
+  if (radial.length === 0) return [];
+  const children = new Map<string, StackPart[]>();
+  for (const part of assembly.allParts) {
+    if (part.parentId === null) continue;
+    children.set(part.parentId, [...(children.get(part.parentId) ?? []), part]);
+  }
+  const struts = assembly.allParts.filter((part) => part.def.strut);
+  const loads: JointLoad[] = [];
+  for (const decoupler of radial) {
+    const column: StackPart[] = [];
+    const walk = [...(children.get(decoupler.instanceId) ?? [])];
+    while (walk.length > 0) {
+      const part = walk.pop()!;
+      column.push(part);
+      walk.push(...(children.get(part.instanceId) ?? []));
+    }
+    if (column.length === 0) continue;
+    let massKg = 0;
+    let thrustN = 0;
+    const ids = new Set(column.map((part) => part.instanceId));
+    for (const part of column) massKg += part.dryMassKg + (propellant[part.instanceId] ?? 0);
+    for (const thrust of thrusts) if (ids.has(thrust.partId)) thrustN += thrust.thrustN;
+    let limitN = tuning.radialJointN;
+    for (const strut of struts) {
+      if (assembly.core.some((part) => boxesTouch(strut, part)) && column.some((part) => boxesTouch(strut, part))) limitN += strut.def.strut!.strengthN;
+    }
+    loads.push({ upperId: decoupler.parentId ?? decoupler.instanceId, lowerId: decoupler.instanceId, loadN: Math.abs(thrustN - massKg * axialAcceleration), limitN });
+  }
+  return loads;
 }

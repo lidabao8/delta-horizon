@@ -225,6 +225,44 @@
       }
     },
     {
+      "id": "fairing",
+      "name": "Fairing",
+      "dryMassKg": 60,
+      "diameterM": 1.5,
+      "heightM": 2,
+      "crashToleranceMS": 8,
+      "costFunds": 600,
+      "drag": {
+        "topCd": 0.2,
+        "bottomCd": 0.8
+      },
+      "maxTempK": 1500,
+      "overlay": true,
+      "fairing": true,
+      "resize": {
+        "minDiameterM": 0.6,
+        "maxDiameterM": 5,
+        "minLengthM": 0.5,
+        "maxLengthM": 6
+      }
+    },
+    {
+      "id": "strut",
+      "name": "Strut",
+      "dryMassKg": 12,
+      "diameterM": 0.12,
+      "heightM": 1.2,
+      "crashToleranceMS": 8,
+      "costFunds": 80,
+      "drag": {
+        "topCd": 0.3,
+        "bottomCd": 0.3
+      },
+      "strut": {
+        "strengthN": 600000
+      }
+    },
+    {
       "id": "heat-shield",
       "name": "Heat Shield",
       "dryMassKg": 200,
