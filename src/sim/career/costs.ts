@@ -5,12 +5,12 @@ import { massProps } from '../vessel/massProps';
 import { fullPropellant } from '../vessel/assemble';
 
 /** A part's cost without its propellant: the catalog price, plus a tank's structure by volume. */
-export function partCostFunds(part: StackPart, catalog: Catalog): number {
+export function partCostFunds(part: StackPart, catalog: Catalog, partCostMult = 1): number {
   const structure = part.def.tank ? Math.PI * (part.diameterM / 2) ** 2 * part.heightM * catalog.career.tankCostPerM3 : 0;
   // A resizable part (the nose cone) costs the catalog price at its catalog size, and scales with its volume away from it.
   const def = part.def;
   const scale = def.resize && (part.diameterM !== def.diameterM || part.heightM !== def.heightM) ? (part.diameterM ** 2 * part.heightM) / (def.diameterM ** 2 * def.heightM) : 1;
-  return def.costFunds * scale + structure;
+  return (def.costFunds * scale + structure) * partCostMult;
 }
 
 /** What launching a design costs: every part, and full tanks. */
@@ -21,9 +21,9 @@ export interface DesignCost {
   readonly massKg: number;
 }
 
-export function designCost(blueprint: Blueprint, catalog: Catalog): DesignCost {
+export function designCost(blueprint: Blueprint, catalog: Catalog, partCostMult = 1): DesignCost {
   const assembly = assemble(blueprint, catalog);
-  const partsFunds = assembly.allParts.reduce((sum, part) => sum + partCostFunds(part, catalog), 0);
+  const partsFunds = assembly.allParts.reduce((sum, part) => sum + partCostFunds(part, catalog, partCostMult), 0);
   const full = fullPropellant(assembly);
   const propellantKg = Object.values(full).reduce((sum, kg) => sum + kg, 0);
   const propellantFunds = propellantKg * catalog.career.propellantCostPerKg;
@@ -36,9 +36,9 @@ export function designCost(blueprint: Blueprint, catalog: Catalog): DesignCost {
 }
 
 /** What recovering a vessel pays back: a share of its parts and of the propellant left in it. */
-export function recoveryFunds(blueprint: Blueprint, propellant: PropellantState, catalog: Catalog): number {
+export function recoveryFunds(blueprint: Blueprint, propellant: PropellantState, catalog: Catalog, partCostMult = 1): number {
   const assembly = assemble(blueprint, catalog);
-  const partsFunds = assembly.allParts.reduce((sum, part) => sum + partCostFunds(part, catalog), 0);
+  const partsFunds = assembly.allParts.reduce((sum, part) => sum + partCostFunds(part, catalog, partCostMult), 0);
   const leftKg = Object.values(propellant).reduce((sum, kg) => sum + kg, 0);
   return (
     partsFunds * catalog.career.recoveryPartFraction +

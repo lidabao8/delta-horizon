@@ -44,11 +44,13 @@ describe('a career saved before Milestone 3b', () => {
     // (Compared field by field rather than as a whole file, so a later save format can still pass.)
     const again = serializeSave({ world: loaded.world, revertToLaunch: null, revertToBuilder: null }, sim.catalog) as unknown as { world: Record<string, unknown> };
     const before = raw as unknown as { world: Record<string, unknown> };
-    for (const field of ['career', 'timeS', 'activeVesselId', 'landedOn']) expect(again.world[field], field).toEqual(before.world[field]);
+    for (const field of ['timeS', 'activeVesselId', 'landedOn']) expect(again.world[field], field).toEqual(before.world[field]);
+    // Save format 13 (Milestone 8) added the experiment lists to the career, and nothing else changed in it.
+    expect(again.world['career']).toEqual({ ...(before.world['career'] as object), experiments: [], experimentsReturned: [], flybys: [], sampleBonus: [] });
     // Save format 8 (Milestone 7) gave vessels an RCS input and a list of nodes in place of the one node, format 9
     // docked partners and a control part, format 10 switched-off engines; the rest is as saved.
     // Save format 11 (Milestone 5b) made the blueprints format 3, which changes only their version number; format 12 gave each part a place.
-    const asSaved = (again.world.vessels as any[]).map(({ translate: _t, nodes, docked: _d, controlPartId: _c, disabledEngines: _e, ...vessel }: any) => ({ ...vessel, node: nodes[0] ?? null, blueprint: { ...vessel.blueprint, formatVersion: 2, parts: vessel.blueprint.parts.map(({ place: _p, ...part }: any) => part) } }));
+    const asSaved = (again.world.vessels as any[]).map(({ translate: _t, nodes, docked: _d, controlPartId: _c, disabledEngines: _e, science: _sc, ...vessel }: any) => ({ ...vessel, node: nodes[0] ?? null, blueprint: { ...vessel.blueprint, formatVersion: 2, parts: vessel.blueprint.parts.map(({ place: _p, ...part }: any) => part) } }));
     expect(asSaved).toEqual(before.world.vessels);
     const career = loaded.world.career!;
     expect(career.researched).toEqual(['basics', 'staging', 'sas', 'tankage']);

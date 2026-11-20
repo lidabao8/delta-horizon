@@ -15,20 +15,32 @@ export interface CareerState {
   readonly recorded: readonly string[];
   /** Situations brought home on a recovered vessel, whose returned share has been paid. */
   readonly returned: readonly string[];
+  /** Experiments (`experiment@body:band[#region]`) whose transmitted share has been paid (Milestone 8d). */
+  readonly experiments: readonly string[];
+  /** Experiments whose returned share has been paid on a recovery. */
+  readonly experimentsReturned: readonly string[];
+  /** Bodies a flyby has been made of (Milestone 8c). */
+  readonly flybys: readonly string[];
+  /** Bodies whose sample-return bonus has been paid (Milestone 8d). */
+  readonly sampleBonus: readonly string[];
   /** Index into the launchpad levels in `data/career.json`. */
   readonly launchpadLevel: number;
 }
 
 /** A new career: the starting funds, the free starting node, the first launchpad. */
-export function newCareer(catalog: Catalog): CareerState {
+export function newCareer(catalog: Catalog, startFundsMult = 1): CareerState {
   const start = catalog.tech.find((node) => node.requires.length === 0 && node.costScience === 0)!;
   return {
-    funds: catalog.career.startFunds,
+    funds: catalog.career.startFunds * startFundsMult,
     science: 0,
     researched: [start.id],
     milestones: [],
     recorded: [],
     returned: [],
+    experiments: [],
+    experimentsReturned: [],
+    flybys: [],
+    sampleBonus: [],
     launchpadLevel: 0,
   };
 }

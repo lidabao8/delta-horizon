@@ -100,7 +100,8 @@ export function worldSnapshot(world: WorldState) {
     nextVesselNumber: world.nextVesselNumber,
     warpIndex: world.warpIndex,
     landedOn: world.landedOn,
-    career: world.career,
+    // The fields the records were taken with; the experiment lists added in Milestone 8 are not part of them.
+    career: world.career && (({ experiments: _e, experimentsReturned: _r, flybys: _f, sampleBonus: _s, ...old }) => old)(world.career),
     vessels: world.vessels.map(vesselSnapshot),
   };
 }

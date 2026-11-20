@@ -133,8 +133,8 @@ describe('old save versions', () => {
    */
   const asBefore6 = (world: any): any =>
     world && {
-      ...Object.fromEntries(Object.entries(world).filter(([key]) => key !== 'warpTarget' && key !== 'target')),
-      vessels: world.vessels.map(({ nextStage: _n, legs: _l, translate: _t, nodes, docked: _d, controlPartId: _c, disabledEngines: _e, ...vessel }: any) => ({
+      ...Object.fromEntries(Object.entries(world).filter(([key]) => key !== 'warpTarget' && key !== 'target' && key !== 'rules')),
+      vessels: world.vessels.map(({ nextStage: _n, legs: _l, translate: _t, nodes, docked: _d, controlPartId: _c, disabledEngines: _e, science: _sc, ...vessel }: any) => ({
         ...vessel,
         node: nodes[0] ? { timeS: nodes[0].timeS, progradeMS: nodes[0].progradeMS, radialMS: nodes[0].radialMS, remaining: nodes[0].remaining } : null,
         blueprint: { ...vessel.blueprint, formatVersion: 1, parts: vessel.blueprint.parts.map(({ stage: _s, place: _p, ...part }: any) => part) },
@@ -167,7 +167,7 @@ describe('old save versions', () => {
     const raw = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/save-v4.json', import.meta.url)), 'utf8'));
     expect(raw.formatVersion).toBe(4);
     const loaded = load(raw);
-    expect(loaded.world.career).toEqual(raw.world.career);
+    expect(loaded.world.career).toEqual({ ...raw.world.career, experiments: [], experimentsReturned: [], flybys: [], sampleBonus: [] });
     expect(loaded.world.vessels.map((vessel) => vessel.fundedShare)).toEqual(raw.world.vessels.map(() => 1));
     expect(loaded.world.vessels.map((vessel) => vessel.records)).toEqual(raw.world.vessels.map((vessel: any) => vessel.records));
   });

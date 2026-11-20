@@ -32,7 +32,7 @@ export function launchRefusal(world: WorldState, blueprint: Blueprint, sim: SimC
   if (!career) return null;
   const issues = lockedIssues(blueprint, allowed(career, sim.catalog), sim.catalog);
   if (issues.length > 0) return { kind: 'locked', issues };
-  const cost = designCost(blueprint, sim.catalog);
+  const cost = designCost(blueprint, sim.catalog, world.rules.partCostMult);
   const limitKg = launchMassLimitKg(career, sim);
   if (cost.massKg > limitKg) return { kind: 'tooHeavy', massKg: cost.massKg, limitKg };
   const funds = launchFunds(career, sim);
@@ -48,7 +48,7 @@ export function launchRefusal(world: WorldState, blueprint: Blueprint, sim: SimC
  */
 export function payForLaunch(world: WorldState, blueprint: Blueprint, sim: SimContext): WorldState {
   if (!world.career) return world;
-  const cost = designCost(blueprint, sim.catalog).totalFunds;
+  const cost = designCost(blueprint, sim.catalog, world.rules.partCostMult).totalFunds;
   return { ...world, career: { ...world.career, funds: Math.max(0, world.career.funds - cost) } };
 }
 
@@ -62,7 +62,7 @@ export function launchDesign(world: WorldState, blueprint: Blueprint, bodyId: st
   const spawned = spawnOnPad(paid, blueprint, bodyId, sim);
   const career = world.career;
   if (!career) return spawned.world;
-  const cost = designCost(blueprint, sim.catalog).totalFunds;
+  const cost = designCost(blueprint, sim.catalog, world.rules.partCostMult).totalFunds;
   const fundedShare = cost > 0 ? Math.min(1, Math.max(0, career.funds / cost)) : 1;
   return {
     ...spawned.world,

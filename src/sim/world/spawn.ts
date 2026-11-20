@@ -61,6 +61,7 @@ function addVessel(
     parachute: STOWED,
     nodes: [],
     records: [],
+    science: [],
     fundedShare: 1,
     docked: [],
     controlPartId: null,

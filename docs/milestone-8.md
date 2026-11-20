@@ -1,6 +1,6 @@
 # Milestone 8: Science depth, game rules and Science mode
 
-> **DRAFT 2026-11-20, waiting for the user's approval.** Nothing here is built. Answers to the questions at the end win over everything above them. Start values are for planning; the balance step tunes them with the advisor.
+> **APPROVED 2026-11-20 (the user said "build milestone 8" with the recommended answers); in progress.** Sub-milestones are 8a to 8h. Answers to the questions at the end win over everything above them. Start values are for planning; the balance step tunes them with the advisor.
 
 **Goal:** science becomes something the player plans a mission around; a game's rules are chosen when it is created; Science mode (the tree, no money) becomes worth playing.
 
@@ -54,14 +54,14 @@ Host behavior: a host that turns, flips or is resized keeps the part at the same
 
 | # | Step | Done when | Physics core / save format | Advisor |
 |---|---|---|---|---|
-| M0 | Rules in the world: `rules` object, presets, defaults reproduce today; menu at creation, read-only in pause menu | Standard game identical bit-for-bit; every fixture loads | **Save format 13** | Before |
-| M1 | Overlay link, small-part data schema, builder placement and drawing | A part can be placed, turned with its host, lifted, deleted, saved, loaded | **Blueprint/design 5**; **mass props** | Before |
-| M2 | Regions and the flyby situation in data and sim | Region of a vessel is readable; flyby event emitted once | save (read-only data) | |
-| M3 | Experiments: data, running them, results on the vessel, payout, recovery, split, docking | One scripted mission per experiment pays as expected; no double pay | save | |
-| M4 | Science list panel and HUD experiment list | Collected, remaining, worth readable | | |
-| M5 | Science mode and the launchpad milestone gate | A Science-mode game reaches orbit with the scripted pilot | save | |
-| M6 | Five instrument tech nodes, `scienceBudget.test.ts`, balance | Budget test passes; `progression` and `mission` unchanged | | **Before settling** |
-| M7 | Hand checks, docs, advisor review | Handoff list from 49; milestone note ticked | | Before done |
+| 8a | Rules in the world: `rules` object, presets, defaults reproduce today; menu at creation, read-only in pause menu | Standard game identical bit-for-bit; every fixture loads | **Save format 13** | Before |
+| 8b | Overlay link, small-part data schema, builder placement and drawing | A part can be placed, turned with its host, lifted, deleted, saved, loaded | **Blueprint/design 5**; **mass props** | Before |
+| 8c | Regions and the flyby situation in data and sim | Region of a vessel is readable; flyby event emitted once | save (read-only data) | |
+| 8d | Experiments: data, running them, results on the vessel, payout, recovery, split, docking | One scripted mission per experiment pays as expected; no double pay | save | |
+| 8e | Science list panel and HUD experiment list | Collected, remaining, worth readable | | |
+| 8f | Science mode and the launchpad milestone gate | A Science-mode game reaches orbit with the scripted pilot | save | |
+| 8g | Five instrument tech nodes, `scienceBudget.test.ts`, balance | Budget test passes; `progression` and `mission` unchanged | | **Before settling** |
+| 8h | Hand checks, docs, advisor review | Handoff list from 49; milestone note ticked | | Before done |
 
 Records: new golden files only (`goldenInstruments.test.ts`, one with an overlay design and one without proving no change). No existing record is re-recorded.
 
@@ -80,4 +80,8 @@ Every golden record, `mission.test.ts`, `progression.test.ts` and every fixture 
 3. **Regions, and "each situation pays once":** yes to both.
 4. **The balance change (roadmap decision 15):** the guard above (instruments cannot out-earn the tree; capsule records unchanged).
 5. **Split into 8a (rules, regions, experiments, science list) and 8b (Science mode, instrument nodes, balance)?** Recommended: one milestone, in the step order above, with a commit per step.
-6. **Hand check 8:** can you play a career by hand first? Recommended: yes, before M6 settles the balance.
+6. **Hand check 8:** can you play a career by hand first? Recommended: yes, before 8g settles the balance.
+
+## Built notes
+
+- **8a built 2026-11-20.** Save format 13: `world.rules` (presets Relaxed, Standard, Hardcore in `data/career.json`; Standard defaults for every old save), the career's `experiments`, `experimentsReturned`, `flybys` and `sampleBonus`, and `vessel.science` (objects `{partId, key}`, kept with the part when a vessel or a docked partner is split). Advisor changes: the funds multiplier applies to milestone and sponsorship funds only (never refunds); the part cost multiplier applies to launch and recovery alike; `startFunds` is a multiplier used once at creation; Hardcore turns off Revert and quickload. The New game dialog has a rules choice for careers. Tests: `format13.test.ts`, fixtures `save-v12-career(.json, -after.json)` (the docked migration is covered by `save-v11-docked.json`). Existing tests changed only for the new format number and the new default fields; `golden.ts` records the career without the new lists, so no record was re-recorded. Docked partners keep their own `science` in `partner.science` (not under prefixed ids on the host, as the advisor suggested); revisit in 8d if the merged-assembly cache rebuild on each run matters.

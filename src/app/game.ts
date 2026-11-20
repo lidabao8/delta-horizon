@@ -11,7 +11,9 @@ import type { MusicMood } from '../audio/music';
 import { BuilderView } from '../render/builderView/builderView';
 import { designCost } from '../sim/career/costs';
 import { fundsFloor, launchDesign, launchFunds, launchMassLimitKg, launchRefusal, type LaunchRefusal } from '../sim/career/launch';
+import { rulesFor } from '../sim/career/rules';
 import { newCareer } from '../sim/career/state';
+type RulePreset = 'relaxed' | 'standard' | 'hardcore';
 import { allowed } from '../sim/career/tech';
 import { careerSummary, showMissionControl, showResearch } from '../ui/careerScreens';
 import { FlightView } from '../render/flightView/flightView';
@@ -203,6 +205,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const quickload = (): void => {
     const game = currentGame;
     if (!game) return;
+    if (!scene.state.rules.quickloadAllowed) {
+      messages.show('Quickloading is off in this game.', 'bad');
+      return;
+    }
     loadSave(game, `${game.id}/quick`).then(
       () => messages.show('Quickloaded'),
       (error: unknown) => messages.show(error instanceof DataError ? error.message : 'There is no quicksave to load yet.', 'bad'),
@@ -285,10 +291,13 @@ export async function startGame(root: HTMLElement): Promise<void> {
       ],
     };
   };
-  const revertButtons = (): OverlayButton[] => [
-    { label: 'Revert to launch', onClick: revertToLaunch },
-    ...(beforeLaunch ? [{ label: 'Revert to builder', onClick: revertToBuilder }] : []),
-  ];
+  const revertButtons = (): OverlayButton[] =>
+    scene.state.rules.revertAllowed
+      ? [
+          { label: 'Revert to launch', onClick: revertToLaunch },
+          ...(beforeLaunch ? [{ label: 'Revert to builder', onClick: revertToBuilder }] : []),
+        ]
+      : [];
 
   const openPauseMenu = (): void => {
     pauseMenuOpen = true;
@@ -340,7 +349,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       'Flight ended',
       [describeLoss(event, bodyName(event.bodyId)), reportElement()],
       [
-        { label: 'Revert to launch', onClick: revertToLaunch, primary: true },
+        ...(scene.state.rules.revertAllowed ? [{ label: 'Revert to launch', onClick: revertToLaunch, primary: true }] : []),
         ...revertButtons().slice(1),
         { label: 'Space center', onClick: () => leaveTo('spaceCentre') },
       ],
@@ -649,7 +658,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   /** Why the open design cannot be launched in this career, beyond research: its mass and its cost. */
   const launchIssues = (funds: number, limitKg: number): string[] => {
     if (builder.blank) return [];
-    const cost = designCost(builder.design, sim.catalog);
+    const cost = designCost(builder.design, sim.catalog, scene.state.rules.partCostMult);
     const issues: string[] = [];
     if (cost.massKg > limitKg) issues.push(`Too heavy for the launchpad: ${formatMass(cost.massKg)}, and it takes ${formatMass(limitKg)}. Upgrade it in Mission control.`);
     if (cost.totalFunds > funds) issues.push(`Costs ${formatFunds(Math.ceil(cost.totalFunds))}, and you can spend ${formatFunds(Math.floor(funds))}.`);
@@ -658,7 +667,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   /** The design's cost and mass against the funds and the launchpad, for the builder in a career. */
   const builderCareerText = (funds: number, limitKg: number): string => {
     if (builder.blank) return `Funds ${formatFunds(funds)} · Launchpad takes ${formatMass(limitKg)}`;
-    const cost = designCost(builder.design, sim.catalog);
+    const cost = designCost(builder.design, sim.catalog, scene.state.rules.partCostMult);
     return `Cost ${formatFunds(cost.totalFunds)} of ${formatFunds(funds)} · Mass ${formatMass(cost.massKg)} of ${formatMass(limitKg)}`;
   };
 
@@ -700,11 +709,12 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   // ---- The main menu ----------------------------------------------------------------------
 
-  const startNewGame = (name: string, career: boolean): void => {
+  const startNewGame = (name: string, career: boolean, preset: RulePreset): void => {
     store.createGame(name).then(
       (game) => {
         currentGame = game;
-        scene.load(career ? { ...emptyWorld(), career: newCareer(sim.catalog) } : emptyWorld());
+        const rules = rulesFor(preset, sim.catalog);
+        scene.load(career ? { ...emptyWorld(), career: newCareer(sim.catalog, rules.startFundsMult), rules } : emptyWorld());
         beforeLaunch = null;
         // A new game starts with a bare table: just the grid.
         builder.startNew();

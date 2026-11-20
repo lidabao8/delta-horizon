@@ -7,7 +7,7 @@ import type { SimContext } from './context';
 import { rebuild, unitOf, unitsOf, type Edge, type Unit, type Units } from './dock';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
-import { NO_TRANSLATE, type VesselState, type WorldState } from './state';
+import { NO_TRANSLATE, scienceOf, type VesselState, type WorldState } from './state';
 import { isTargetMode } from '../flight/sas';
 
 /**
@@ -101,13 +101,13 @@ export function splitVessel(
     }
     const split = splitAtDecouplers(unit.state.blueprint, own);
     const keptIds = new Set(split.kept.parts.map((part) => part.id));
-    addSub({ state: { ...unit.state, blueprint: split.kept }, propellant: tanksOf(keptIds), prefix: unit.prefix, lead: unit.lead, identity: true, from: index });
+    addSub({ state: { ...unit.state, blueprint: split.kept, science: scienceOf(unit.state.science, keptIds) }, propellant: tanksOf(keptIds), prefix: unit.prefix, lead: unit.lead, identity: true, from: index });
     for (const piece of split.pieces) {
       const ids = new Set(piece.blueprint.parts.map((part) => part.id));
       const id = `vessel-${nextVesselNumber}`;
       nextVesselNumber += 1;
       addSub({
-        state: { ...unit.state, id, name: piece.blueprint.name, blueprint: piece.blueprint, isDebris: true, nextStage: unit.state.nextStage, nodes: [], records: [], sasMode: 'off', disabledEngines: [] },
+        state: { ...unit.state, id, name: piece.blueprint.name, blueprint: piece.blueprint, isDebris: true, nextStage: unit.state.nextStage, nodes: [], records: [], science: scienceOf(unit.state.science, ids), sasMode: 'off', disabledEngines: [] },
         propellant: tanksOf(ids),
         prefix: unit.prefix,
         lead: unit.lead,

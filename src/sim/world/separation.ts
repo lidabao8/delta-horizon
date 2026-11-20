@@ -7,7 +7,7 @@ import { coreColumn } from '../vessel/tree';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
-import { NO_TRANSLATE, type VesselState, type WorldState } from './state';
+import { NO_TRANSLATE, scienceOf, type VesselState, type WorldState } from './state';
 
 export interface Separation {
   readonly world: WorldState;
@@ -130,6 +130,7 @@ export function separateStage(world: WorldState, vessel: VesselState, decouplerI
   const kept: VesselState = {
     ...vessel,
     blueprint: split.kept,
+    science: scienceOf(vessel.science, new Set(split.kept.parts.map((part) => part.id))),
     propellant: keptPropellant,
     motion: { kind: 'physics', ...keptState },
     angleRad,
@@ -165,6 +166,7 @@ export function separateStage(world: WorldState, vessel: VesselState, decouplerI
       parachute: STOWED,
       nodes: [],
       records: [],
+      science: scienceOf(vessel.science, new Set(piece.blueprint.parts.map((part) => part.id))),
       fundedShare: vessel.fundedShare,
       docked: [],
       controlPartId: null,

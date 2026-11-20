@@ -18,7 +18,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 12;
+export const SAVE_FORMAT_VERSION = 13;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -93,6 +93,7 @@ const fromSaved = (world: SavedWorld, tuning: Tuning): WorldState => ({
   target: world.target,
   landedOn: world.landedOn,
   career: world.career,
+  rules: world.rules,
 });
 
 const EnvelopeSchema = z.looseObject({
@@ -249,7 +250,25 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
       ...world,
       vessels: Array.isArray(world['vessels']) ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo12(vessel, catalog) : vessel)) : world['vessels'],
     })),
+  // Version 13 (Milestone 8a): the game's rules (Standard for every old game), the career's experiment lists, and the science a vessel carries.
+  12: (file) =>
+    eachWorld(file, (world) => ({
+      ...world,
+      rules: world['rules'] ?? { preset: 'standard', fundsRewardMult: 1, scienceRewardMult: 1, partCostMult: 1, startFundsMult: 1, revertAllowed: true, quickloadAllowed: true, scienceMode: false },
+      career: isRecord(world['career'])
+        ? { experiments: [], experimentsReturned: [], flybys: [], sampleBonus: [], ...world['career'] }
+        : (world['career'] ?? null),
+      vessels: Array.isArray(world['vessels']) ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo13(vessel) : vessel)) : world['vessels'],
+    })),
 };
+
+/** A vessel (or a docked partner's state) that carries no experiment results yet. Safe to apply twice. */
+function migrateVesselTo13(vessel: Raw): Raw {
+  const docked = Array.isArray(vessel['docked'])
+    ? vessel['docked'].map((dock: unknown) => (isRecord(dock) && isRecord(dock['partner']) ? { ...dock, partner: migrateVesselTo13(dock['partner']) } : dock))
+    : vessel['docked'];
+  return { ...vessel, science: vessel['science'] ?? [], docked };
+}
 
 /** A vessel (or a docked partner's state) with its blueprint, and every docked partner's, in format 4 with their places. Safe to apply twice. */
 function migrateVesselTo12(vessel: Raw, catalog: Catalog): Raw {

@@ -7,7 +7,7 @@ export interface MainMenuActions {
   /** Continues the most recently played game from its latest save. */
   continueGame(): void;
   /** Starts a game: a Career (funds, science, research) or a Sandbox (everything unlocked). */
-  newGame(name: string, career: boolean): void;
+  newGame(name: string, career: boolean, preset: 'relaxed' | 'standard' | 'hardcore'): void;
   openSettings(): void;
   listGames(): Promise<GameRecord[]>;
   listSaves(gameId: string): Promise<SaveSummary[]>;
@@ -115,9 +115,22 @@ export class MainMenu {
     input.type = 'text';
     input.maxLength = 40;
     input.value = 'My space program';
+    const rulesSelect = el('select', 'builder-name');
+    for (const [value, text] of [
+      ['relaxed', 'Relaxed: bigger rewards, cheaper parts, 1.5x starting funds'],
+      ['standard', 'Standard'],
+      ['hardcore', 'Hardcore: smaller rewards, dearer parts, half the starting funds, no reverting or quickloading'],
+    ] as const) {
+      const option = el('option', '', text);
+      option.value = value;
+      rulesSelect.append(option);
+    }
+    rulesSelect.value = 'standard';
+    const rulesLabel = el('label', 'overlay-field');
+    rulesLabel.append(el('span', 'readout-label', 'Rules (career; fixed once the game starts)'), rulesSelect);
     const start = (career: boolean): void => {
       this.overlay.hide();
-      this.actions.newGame(input.value, career);
+      this.actions.newGame(input.value, career, rulesSelect.value as 'relaxed' | 'standard' | 'hardcore');
     };
     input.addEventListener('keydown', (event) => {
       event.stopPropagation();
@@ -127,6 +140,7 @@ export class MainMenu {
     label.append(el('span', 'readout-label', 'Name of the game'), input);
     this.overlay.show('New game', [
       label,
+      rulesLabel,
       'Career: earn funds and science by flying, and research new parts on the way to Lumen. Sandbox: every part unlocked and nothing costs anything.',
     ], [
       { label: 'Start a career', onClick: () => start(true), primary: true },

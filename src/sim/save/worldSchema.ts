@@ -87,10 +87,22 @@ export const VesselSchema = z.strictObject({
   parachute: ParachuteSchema,
   nodes: z.array(NodeSchema),
   records: z.array(z.string()),
+  science: z.array(z.strictObject({ partId: z.string().min(1), key: z.string().min(1) })),
   fundedShare: finite.min(0).max(1),
   docked: z.array(DockedSchema),
   controlPartId: z.string().min(1).nullable(),
   disabledEngines: z.array(z.string().min(1)),
+});
+
+const RulesSchema = z.strictObject({
+  preset: z.enum(['relaxed', 'standard', 'hardcore', 'custom']),
+  fundsRewardMult: finite.positive(),
+  scienceRewardMult: finite.positive(),
+  partCostMult: finite.positive(),
+  startFundsMult: finite.positive(),
+  revertAllowed: z.boolean(),
+  quickloadAllowed: z.boolean(),
+  scienceMode: z.boolean(),
 });
 
 const CareerSchema = z.strictObject({
@@ -100,6 +112,10 @@ const CareerSchema = z.strictObject({
   milestones: z.array(z.string()),
   recorded: z.array(z.string()),
   returned: z.array(z.string()),
+  experiments: z.array(z.string()),
+  experimentsReturned: z.array(z.string()),
+  flybys: z.array(z.string()),
+  sampleBonus: z.array(z.string()),
   launchpadLevel: z.number().int().nonnegative(),
 });
 
@@ -121,6 +137,7 @@ export const WorldSchema = z
     target: z.strictObject({ vesselId: z.string().min(1), kind: z.enum(['vessel', 'body']), id: z.string().min(1) }).nullable(),
     landedOn: z.array(z.string()),
     career: CareerSchema.nullable(),
+    rules: RulesSchema,
   })
   .superRefine((world, ctx) => {
     const ids = new Set<string>();

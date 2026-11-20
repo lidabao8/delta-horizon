@@ -5,6 +5,7 @@ import type { ManeuverNode } from '../orbit/maneuver';
 import type { SasMode, VelocityReference } from '../flight/sas';
 import type { PropellantState } from '../vessel/assemble';
 import type { CareerState } from '../career/state';
+import { STANDARD_RULES, type GameRules } from '../career/rules';
 
 /**
  * How a vessel's position is tracked.
@@ -75,6 +76,8 @@ export interface VesselState {
   readonly nodes: readonly ManeuverNode[];
   /** Science situations this vessel has recorded and carries (`body:band`). Paid in full when it is recovered. */
   readonly records: readonly string[];
+  /** Experiment results it carries (Milestone 8d), each owned by the instrument part that ran it. Paid on recovery. */
+  readonly science: readonly ExperimentResult[];
   /**
    * The share (0–1) of its launch cost paid from the career's own funds rather
    * than topped up from the funds floor. Recovery refunds only this share, so
@@ -87,6 +90,12 @@ export interface VesselState {
   readonly controlPartId: string | null;
   /** Its own engines switched off in flight, by part id (Milestone 7b, step B6b): lit or not, they do not burn. */
   readonly disabledEngines: readonly string[];
+}
+
+/** One experiment's result: which part ran it, and the key `experiment@body:band[#region]`. */
+export interface ExperimentResult {
+  readonly partId: string;
+  readonly key: string;
 }
 
 /** Joins the id of a docked partner's part to its dock: `d1/tank`. Part ids never contain the separator. */
@@ -182,6 +191,8 @@ export interface WorldState {
   readonly landedOn: readonly string[];
   /** A career's funds, science and research; null in a Sandbox game. */
   readonly career: CareerState | null;
+  /** The rules chosen when the game was created (Milestone 8a); Sandbox has the standard ones. */
+  readonly rules: GameRules;
 }
 
 export const emptyWorld = (): WorldState => ({
@@ -194,6 +205,7 @@ export const emptyWorld = (): WorldState => ({
   target: null,
   landedOn: [],
   career: null,
+  rules: STANDARD_RULES,
 });
 
 export const findVessel = (world: WorldState, id: string | null): VesselState | undefined =>
@@ -217,3 +229,10 @@ export const withVessel = (world: WorldState, vessel: VesselState): WorldState =
   ...world,
   vessels: world.vessels.map((other) => (other.id === vessel.id ? vessel : other)),
 });
+
+/** The results that belong to the parts in `ids`: what a vessel keeps or a piece takes when it is split. */
+export const scienceOf = (science: readonly ExperimentResult[], ids: ReadonlySet<string>): readonly ExperimentResult[] => {
+  if (science.length === 0) return science;
+  const mine = science.filter((result) => ids.has(result.partId));
+  return mine.length === science.length ? science : mine;
+};

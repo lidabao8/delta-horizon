@@ -33,6 +33,22 @@ const ScienceBodySchema = z.strictObject({
   lowSpaceBelowM: positive,
 });
 
+/** The game's rules (Milestone 8a): chosen when a game is created and fixed after. Standard is today's game exactly. */
+export const RULE_PRESET_IDS = ['relaxed', 'standard', 'hardcore'] as const;
+export const RulesValuesSchema = z.strictObject({
+  /** Multiplies milestone and sponsorship funds. Never refunds of parts. */
+  fundsRewardMult: positive,
+  /** Multiplies every science reward. */
+  scienceRewardMult: positive,
+  /** Multiplies the price of parts, for launching and for recovery alike. */
+  partCostMult: positive,
+  /** Multiplies the starting funds, once, when the career is created. */
+  startFundsMult: positive,
+  revertAllowed: z.boolean(),
+  quickloadAllowed: z.boolean(),
+});
+export type RulesValues = z.infer<typeof RulesValuesSchema>;
+
 /** Career rules and numbers: `data/career.json`. */
 export const CareerFileSchema = z.strictObject({
   startFunds: nonNegative,
@@ -83,6 +99,8 @@ export const CareerFileSchema = z.strictObject({
       Object.fromEntries(MILESTONE_IDS.map((id) => [id, nonNegative.optional()])) as Record<MilestoneId, z.ZodOptional<z.ZodNumber>>,
     ),
   }),
+  /** What each preset fills in (Milestone 8a). */
+  rulePresets: z.strictObject(Object.fromEntries(RULE_PRESET_IDS.map((id) => [id, RulesValuesSchema])) as Record<(typeof RULE_PRESET_IDS)[number], typeof RulesValuesSchema>),
   /** Launchpad levels in order; the first is the one a career starts with (its cost is ignored). */
   launchpad: z
     .array(z.strictObject({ massLimitKg: positive, costFunds: nonNegative }))

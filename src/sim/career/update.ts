@@ -8,6 +8,7 @@ import { recoveryFunds, sponsorshipFunds } from './costs';
 import { dockingMilestones, flightMilestones, returnMilestones } from './milestones';
 import { scienceShares, situationOf } from './science';
 import { credit, type CareerState } from './state';
+import type { GameRules } from './rules';
 import { vesselAssembly } from '../vessel/merged';
 
 /** Only a vessel with a capsule records science. */
@@ -21,14 +22,17 @@ function payMilestones(
   vesselId: string,
   timeS: number,
   sim: SimContext,
+  rules: GameRules,
 ): { career: CareerState; events: SimEvent[] } {
   let next = career;
   const events: SimEvent[] = [];
   for (const id of ids) {
     if (next.milestones.includes(id)) continue;
     const reward = sim.catalog.career.milestones[id];
-    next = { ...credit(next, reward.funds, reward.science), milestones: [...next.milestones, id] };
-    events.push({ type: 'milestoneReached', timeS, vesselId, milestone: id, funds: reward.funds, science: reward.science });
+    const funds = reward.funds * rules.fundsRewardMult;
+    const science = reward.science * rules.scienceRewardMult;
+    next = { ...credit(next, funds, science), milestones: [...next.milestones, id] };
+    events.push({ type: 'milestoneReached', timeS, vesselId, milestone: id, funds, science });
   }
   return { career: next, events };
 }
@@ -56,13 +60,13 @@ export function updateCareer(world: WorldState, sim: SimContext): { world: World
   if (situation && !records.includes(situation)) {
     records = [...records, situation];
     if (!next.recorded.includes(situation)) {
-      const { transmitted } = scienceShares(situation, sim.catalog);
+      const transmitted = scienceShares(situation, sim.catalog).transmitted * world.rules.scienceRewardMult;
       next = { ...credit(next, 0, transmitted), recorded: [...next.recorded, situation] };
       events.push({ type: 'scienceRecorded', timeS: world.timeS, vesselId: vessel.id, situation, science: transmitted });
     }
   }
 
-  const paid = payMilestones(next, [...flightMilestones(readouts, body, homeId, sim.catalog), ...dockingMilestones(vessel, readouts.landed)], vessel.id, world.timeS, sim);
+  const paid = payMilestones(next, [...flightMilestones(readouts, body, homeId, sim.catalog), ...dockingMilestones(vessel, readouts.landed)], vessel.id, world.timeS, sim, world.rules);
   next = paid.career;
   events.push(...paid.events);
 
@@ -106,22 +110,22 @@ export function payRecovery(world: WorldState, vessel: VesselState, sim: SimCont
   const records = vessel.docked.length === 0 ? vessel.records : [...new Set([...vessel.records, ...vessel.docked.flatMap((dock) => dock.partner.records)])];
   // Only the share the career paid for itself comes back; sponsorship is earned by flying.
   let partsFunds = 0;
-  for (const owner of owners) partsFunds += recoveryFunds(owner.blueprint, owner.propellant, sim.catalog) * owner.fundedShare;
+  for (const owner of owners) partsFunds += recoveryFunds(owner.blueprint, owner.propellant, sim.catalog, world.rules.partCostMult) * owner.fundedShare;
   const funds = vessel.docked.length === 0
-    ? recoveryFunds(vessel.blueprint, vessel.propellant, sim.catalog) * vessel.fundedShare + sponsorshipFunds(vessel.records, sim.catalog)
-    : partsFunds + sponsorshipFunds(records, sim.catalog);
+    ? recoveryFunds(vessel.blueprint, vessel.propellant, sim.catalog, world.rules.partCostMult) * vessel.fundedShare + sponsorshipFunds(vessel.records, sim.catalog) * world.rules.fundsRewardMult
+    : partsFunds + sponsorshipFunds(records, sim.catalog) * world.rules.fundsRewardMult;
   let science = 0;
   const returned = [...career.returned];
   for (const situation of records) {
     if (returned.includes(situation)) continue;
-    science += scienceShares(situation, sim.catalog).returned;
+    science += scienceShares(situation, sim.catalog).returned * world.rules.scienceRewardMult;
     returned.push(situation);
   }
   let next: CareerState = { ...credit(career, funds, science), returned };
   const events: SimEvent[] = [
     { type: 'recoveryPaid', timeS: world.timeS, vesselId: vessel.id, vesselName: vessel.name, funds, science },
   ];
-  const paid = payMilestones(next, returnMilestones(records, sim.bodies.rootId), vessel.id, world.timeS, sim);
+  const paid = payMilestones(next, returnMilestones(records, sim.bodies.rootId), vessel.id, world.timeS, sim, world.rules);
   next = paid.career;
   events.push(...paid.events);
   return { world: { ...world, career: next }, events };

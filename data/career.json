@@ -101,5 +101,31 @@
       "massLimitKg": 100000,
       "costFunds": 100000
     }
-  ]
+  ],
+  "rulePresets": {
+    "relaxed": {
+      "fundsRewardMult": 1.5,
+      "scienceRewardMult": 1.5,
+      "partCostMult": 0.75,
+      "startFundsMult": 1.5,
+      "revertAllowed": true,
+      "quickloadAllowed": true
+    },
+    "standard": {
+      "fundsRewardMult": 1,
+      "scienceRewardMult": 1,
+      "partCostMult": 1,
+      "startFundsMult": 1,
+      "revertAllowed": true,
+      "quickloadAllowed": true
+    },
+    "hardcore": {
+      "fundsRewardMult": 0.75,
+      "scienceRewardMult": 0.75,
+      "partCostMult": 1.25,
+      "startFundsMult": 0.5,
+      "revertAllowed": false,
+      "quickloadAllowed": false
+    }
+  }
 }
