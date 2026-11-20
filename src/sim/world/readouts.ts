@@ -1,4 +1,5 @@
 import { airAt, airFlow } from '../bodies/atmosphere';
+import { maxTempK } from '../flight/heat';
 import { rotatingFrameVelocity } from '../bodies/rotation';
 import { getBody } from '../bodies/system';
 import { lowestCornerAltitude } from '../flight/contact';
@@ -97,6 +98,9 @@ export interface FlightReadouts {
   readonly dynamicPressurePa: number;
   /** Speed through the air over the speed of sound, or null where there is no air or no temperature. */
   readonly machNumber: number | null;
+  /** The hottest part's temperature over its limit (0 when cold; 1 and the part is lost), and that part's name. */
+  readonly heatFraction: number;
+  readonly hottestPartName: string | null;
 }
 
 /**
@@ -211,5 +215,24 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     airDensityKgM3: air.densityKgM3,
     dynamicPressurePa: 0.5 * air.densityKgM3 * surfaceSpeedMS * surfaceSpeedMS,
     machNumber: airFlow(body, radiusM - body.radiusM, surfaceSpeedMS).machNumber,
+    ...heatReadout(vessel, assembly, sim),
   };
+}
+
+/** The hottest part of a vessel against its own limit (Milestone 10), for the HUD. */
+function heatReadout(vessel: VesselState, assembly: Assembly, sim: SimContext): { heatFraction: number; hottestPartName: string | null } {
+  const heat = sim.catalog.tuning.heat;
+  if (!heat || !vessel.heat) return { heatFraction: 0, hottestPartName: null };
+  let heatFraction = 0;
+  let hottestPartName: string | null = null;
+  for (const part of assembly.allParts) {
+    const kelvin = vessel.heat.tempsK[part.instanceId];
+    if (kelvin === undefined) continue;
+    const fraction = (kelvin - heat.equilibriumK) / (maxTempK(part, heat) - heat.equilibriumK);
+    if (fraction > heatFraction) {
+      heatFraction = fraction;
+      hottestPartName = part.def.name;
+    }
+  }
+  return { heatFraction, hottestPartName };
 }

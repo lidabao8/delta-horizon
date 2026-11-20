@@ -25,6 +25,7 @@
   },
   "transonicDrag": { "mach": [0.8, 1.1, 2.5, 4], "multiplier": [1, 1.4, 1.12, 1.1] },
   "heat": { "fluxCoefficient": 0.0083, "referenceSpeedMS": 2500, "extraSpeedExponent": 3, "specificHeatJKgK": 900, "equilibriumK": 250, "coolingTimeS": 1200, "defaultMaxTempK": 1400 },
+  "structure": { "jointNPerM2": 12000000, "defaultMaxQPa": 1500000 },
   "parachuteOpeningTimeS": 2,
   "parachuteOpenBelowM": 1000,
   "turnAcceleration": { "minRadS2": 0.1, "maxRadS2": 1.0 },

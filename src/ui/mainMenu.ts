@@ -7,7 +7,9 @@ export interface MainMenuActions {
   /** Continues the most recently played game from its latest save. */
   continueGame(): void;
   /** Starts a game: a Career (funds, science, research) or a Sandbox (everything unlocked). */
-  newGame(name: string, kind: 'career' | 'sandbox' | 'science', preset: 'relaxed' | 'standard' | 'hardcore'): void;
+  newGame(name: string, kind: 'career' | 'sandbox' | 'science', preset: 'relaxed' | 'standard' | 'hardcore', heatMultiplier: number): void;
+  /** The heat multiplier a preset sets (the slider starts there). */
+  presetHeatMultiplier(preset: 'relaxed' | 'standard' | 'hardcore'): number;
   openSettings(): void;
   listGames(): Promise<GameRecord[]>;
   listSaves(gameId: string): Promise<SaveSummary[]>;
@@ -128,9 +130,30 @@ export class MainMenu {
     rulesSelect.value = 'standard';
     const rulesLabel = el('label', 'overlay-field');
     rulesLabel.append(el('span', 'readout-label', 'Rules (career; fixed once the game starts)'), rulesSelect);
+    const preset = (): 'relaxed' | 'standard' | 'hardcore' => rulesSelect.value as 'relaxed' | 'standard' | 'hardcore';
+    // The heat slider (0 to 2) starts at the preset's value; moving it away from that makes the rules Custom.
+    const heatSlider = el('input', 'overlay-slider');
+    heatSlider.type = 'range';
+    heatSlider.min = '0';
+    heatSlider.max = '2';
+    heatSlider.step = '0.05';
+    heatSlider.value = String(this.actions.presetHeatMultiplier('standard'));
+    const heatText = el('span', 'readout-value');
+    const showHeat = (): void => {
+      const value = Number(heatSlider.value);
+      heatText.textContent = value === 0 ? 'off: nothing overheats' : `${value.toFixed(2)}x${value === this.actions.presetHeatMultiplier(preset()) ? '' : ' (custom rules)'}`;
+    };
+    rulesSelect.addEventListener('change', () => {
+      heatSlider.value = String(this.actions.presetHeatMultiplier(preset()));
+      showHeat();
+    });
+    heatSlider.addEventListener('input', showHeat);
+    showHeat();
+    const heatLabel = el('label', 'overlay-field');
+    heatLabel.append(el('span', 'readout-label', 'Heat from re-entry (0 = none, 1 = standard, 2 = double)'), heatSlider, heatText);
     const start = (kind: 'career' | 'sandbox' | 'science'): void => {
       this.overlay.hide();
-      this.actions.newGame(input.value, kind, rulesSelect.value as 'relaxed' | 'standard' | 'hardcore');
+      this.actions.newGame(input.value, kind, preset(), Number(heatSlider.value));
     };
     input.addEventListener('keydown', (event) => {
       event.stopPropagation();
@@ -141,6 +164,7 @@ export class MainMenu {
     this.overlay.show('New game', [
       label,
       rulesLabel,
+      heatLabel,
       'Career: earn funds and science by flying, and research new parts on the way to Lumen. Science: the same tree with no money; the launchpad grows with milestones. Sandbox: every part unlocked and nothing costs anything.',
     ], [
       { label: 'Start a career', onClick: () => start('career'), primary: true },

@@ -11,7 +11,7 @@ import type { MusicMood } from '../audio/music';
 import { BuilderView } from '../render/builderView/builderView';
 import { designCost } from '../sim/career/costs';
 import { fundsFloor, launchDesign, launchFunds, launchMassLimitKg, launchRefusal, type LaunchRefusal } from '../sim/career/launch';
-import { rulesFor } from '../sim/career/rules';
+import { rulesFor, STANDARD_RULES } from '../sim/career/rules';
 import { newCareer } from '../sim/career/state';
 type RulePreset = 'relaxed' | 'standard' | 'hardcore';
 import { allowed } from '../sim/career/tech';
@@ -715,13 +715,15 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   // ---- The main menu ----------------------------------------------------------------------
 
-  const startNewGame = (name: string, kind: 'career' | 'sandbox' | 'science', preset: RulePreset): void => {
+  const startNewGame = (name: string, kind: 'career' | 'sandbox' | 'science', preset: RulePreset, heatMultiplier: number): void => {
     const career = kind !== 'sandbox';
     store.createGame(name).then(
       (game) => {
         currentGame = game;
-        const rules = rulesFor(preset, sim.catalog, kind === 'science');
-        scene.load(career ? { ...emptyWorld(), career: newCareer(sim.catalog, rules.startFundsMult), rules } : emptyWorld());
+        const preRules = rulesFor(preset, sim.catalog, kind === 'science');
+        // A heat multiplier moved off the preset's value makes the rules Custom.
+        const rules = heatMultiplier === preRules.heatMultiplier ? preRules : { ...preRules, preset: 'custom' as const, heatMultiplier };
+        scene.load(career ? { ...emptyWorld(), career: newCareer(sim.catalog, rules.startFundsMult), rules } : { ...emptyWorld(), rules: heatMultiplier === STANDARD_RULES.heatMultiplier ? STANDARD_RULES : { ...STANDARD_RULES, preset: 'custom' as const, heatMultiplier } });
         beforeLaunch = null;
         // A new game starts with a bare table: just the grid.
         builder.startNew();
@@ -764,6 +766,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       })().catch((error: unknown) => messages.show(errorText(error), 'bad'));
     },
     newGame: startNewGame,
+    presetHeatMultiplier: (preset) => sim.catalog.career.rulePresets[preset].heatMultiplier,
     openSettings: () => openSettings(() => overlay.hide()),
     listGames: () => store.listGames(),
     listSaves: (gameId) => store.listSaves(gameId),

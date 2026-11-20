@@ -172,6 +172,8 @@ export const PartSchema = z
     instrument: InstrumentSchema.optional(),
     /** The hottest the part can get before it is lost (K) (Milestone 10). Absent: the tuning file's default. */
     maxTempK: positive.optional(),
+    /** The most dynamic pressure the part can take (Pa) (Milestone 10). Absent: the tuning file's default. */
+    maxQPa: positive.optional(),
     /**
      * A heat shield (Milestone 10): while it has ablator left, the heat it takes burns the ablator away and its own temperature
      * stays put. `ablatorFraction` of its mass is ablator (so a resized shield scales); `ablationJPerKg` is the heat a kilogram absorbs.

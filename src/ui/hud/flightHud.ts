@@ -167,6 +167,10 @@ export class FlightHud {
   private readonly braking = readout('Brake in');
   private readonly sasMenu: SasMenu;
   private readonly atmosphereBar = new AtmosphereBar();
+  private readonly airflow = readout('Mach · Q');
+  private readonly heat = readout('Heat');
+  private maxQPa = 0;
+  private lastMissionS = -1;
   private readonly parachute = readout('Parachute');
   private readonly legs = readout('Legs');
   private readonly nextStage = readout('Next stage');
@@ -227,7 +231,9 @@ export class FlightHud {
     this.reference = new TextCell(reference);
 
     const right = el('div', 'hud-panel hud-column');
-    right.append(this.throttle.row, this.propellant.row, this.stageDeltaV.row, this.totalDeltaV.row, this.nextStage.row, this.parachute.row, this.legs.row);
+    right.append(this.throttle.row, this.propellant.row, this.stageDeltaV.row, this.totalDeltaV.row, this.nextStage.row, this.airflow.row, this.heat.row, this.parachute.row, this.legs.row);
+    this.airflow.row.hidden = true;
+    this.heat.row.hidden = true;
     guideTarget(this.parachute.row, 'parachute');
     guideTarget(this.stageDeltaV.row, 'deltaV');
     guideTarget(this.braking.row, 'braking');
@@ -279,6 +285,8 @@ export class FlightHud {
       }
       this.reference.set('');
       this.legs.row.hidden = true;
+      this.airflow.row.hidden = true;
+      this.heat.row.hidden = true;
       this.impact.row.hidden = true;
       this.braking.row.hidden = true;
       this.attitude.update(0, null);
@@ -308,6 +316,18 @@ export class FlightHud {
       ...(state.sasKey ? { key: state.sasKey } : {}),
     });
     this.nextStage.value.set(nextStageText(readouts.nextStage));
+    // Mach and dynamic pressure (Q) in the air, with the highest Q so far this flight; the heat of the hottest part against its limit.
+    const mission = readouts.missionTimeS ?? 0;
+    if (mission < this.lastMissionS || readouts.missionTimeS === null) this.maxQPa = 0;
+    this.lastMissionS = mission;
+    this.maxQPa = Math.max(this.maxQPa, readouts.dynamicPressurePa);
+    this.airflow.row.hidden = readouts.airDensityKgM3 <= 0 && this.maxQPa <= 0;
+    this.airflow.value.set(
+      `${readouts.machNumber === null ? '—' : readouts.machNumber.toFixed(2)} · ${(readouts.dynamicPressurePa / 1000).toFixed(1)} kPa (max ${(this.maxQPa / 1000).toFixed(1)})`,
+    );
+    this.heat.row.hidden = readouts.heatFraction < 0.02;
+    this.heat.value.set(`${Math.round(readouts.heatFraction * 100)}% of limit${readouts.hottestPartName ? ` (${readouts.hottestPartName})` : ''}`);
+    this.heat.row.classList.toggle('readout-warning', readouts.heatFraction >= 0.8);
     this.parachute.row.hidden = !readouts.hasParachute;
     this.parachute.value.set(parachuteText(readouts));
     this.legs.row.hidden = readouts.legs === null;

@@ -48,7 +48,7 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
   for (const vessel of current.vessels) {
     // Only the flown vessel has a target, and only its target modes look for it.
     const aim = vessel.id === activeVesselId && isTargetMode(vessel.sasMode) ? (targetReadouts(current, sim)?.bearingRad ?? null) : null;
-    const advanced = advanceVessel(vessel, current.timeS, FIXED_DT_S, sim, aim, current.rules.heatMultiplier);
+    const advanced = advanceVessel(vessel, current.timeS, FIXED_DT_S, sim, aim, current.rules);
     events.push(...advanced.events);
     if (advanced.vessel) vessels.push(advanced.vessel);
     else if (vessel.id === activeVesselId) activeVesselId = null;

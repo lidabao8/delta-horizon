@@ -42,6 +42,8 @@ export function describeLoss(event: DestroyedEvent, bodyName: string): string {
       return `${event.vesselName} touched down on ${bodyName} tilted ${Math.round((event.tiltRad * 180) / Math.PI)}° from upright.`;
     case 'collision':
       return `${event.vesselName} broke up in a collision at ${formatSpeed(event.collision?.closingSpeedMS ?? 0)}.`;
+    case 'structure':
+      return `${event.vesselName} broke apart in the air of ${bodyName}: a joint or a part was loaded past its limit.`;
     case 'heat':
       return `${event.vesselName} burned up in the air of ${bodyName}.`;
   }

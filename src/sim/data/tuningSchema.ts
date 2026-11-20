@@ -77,6 +77,8 @@ export const TuningSchema = z
         defaultMaxTempK: positive,
       })
       .optional(),
+    /** Structure (Milestone 10): what a joint carries per square meter of its smaller face (N/m²), and the most dynamic pressure a part takes unless it says otherwise (Pa). */
+    structure: z.strictObject({ jointNPerM2: positive, defaultMaxQPa: positive }).optional(),
     parachuteOpeningTimeS: positive,
     /** An armed parachute opens by itself once the vessel is descending below this height above the ground (and slow enough). */
     parachuteOpenBelowM: positive,

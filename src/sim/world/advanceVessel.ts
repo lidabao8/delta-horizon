@@ -1,10 +1,11 @@
-import { airAt } from '../bodies/atmosphere';
+import { airAt, machMultiplier, speedOfSoundAt } from '../bodies/atmosphere';
 import { longitudeAt, rotatingFrameVelocity } from '../bodies/rotation';
 import { getBody, type Body } from '../bodies/system';
 import { limitedTorqueNm, sasRestAngle } from '../flight/attitude';
 import { assessTouchdown, landedPose, liftsOff, lowestCorner, lowestCornerAltitude } from '../flight/contact';
 import { heatFluxWm2, leadingParts, stepHeat } from '../flight/heat';
-import { enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
+import { jointLoads, overPressure, partThrusts, worstJoint } from '../flight/structure';
+import { dragAreaAt, enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
 import { integrateSegment } from '../flight/integrator';
 import { parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type ParachuteState, type ParachuteWait } from '../flight/parachute';
 import { attitudeControl, type SasMode, type VelocityReference } from '../flight/sas';
@@ -28,6 +29,13 @@ import { controlOffsetRad, vesselAssembly } from '../vessel/merged';
 
 /** Thrust within this long of the suggested start time begins the node's burn. */
 const NODE_BURN_WINDOW_S = 60;
+
+/** The game rules the flight step reads (Milestone 10). */
+export interface FlightRules {
+  readonly heatMultiplier: number;
+  readonly structureFailure: boolean;
+}
+export const DEFAULT_FLIGHT_RULES: FlightRules = { heatMultiplier: 1, structureFailure: true };
 
 export interface VesselAdvance {
   /** The vessel after the step, or null if it was destroyed. */
@@ -299,8 +307,8 @@ export function advanceVessel(
   sim: SimContext,
   /** The direction from the vessel to its target at the start of the step, for SAS's target modes; null with none. */
   targetDirectionRad: number | null = null,
-  /** The game rules' heat multiplier (Milestone 10): 0 puts no heat into the vessel. */
-  heatMultiplier = 1,
+  /** The game rules that bear on flight (Milestone 10): the heat multiplier (0 puts no heat into the vessel) and whether overloads break things. */
+  flightRules: FlightRules = DEFAULT_FLIGHT_RULES,
 ): VesselAdvance {
   const assembly = vesselAssembly(vessel, sim.catalog);
   const status = engineStatus(vessel, assembly);
@@ -308,7 +316,7 @@ export function advanceVessel(
   if (vessel.motion.kind === 'rails') return { vessel, events: [] };
   return vessel.motion.kind === 'landed'
     ? advanceLanded(vessel, vessel.motion.longitudeRad, assembly, status, timeS, dtS, sim, targetDirectionRad)
-    : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad, heatMultiplier);
+    : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad, flightRules);
 }
 
 /**
@@ -341,8 +349,9 @@ function advanceFlying(
   sim: SimContext,
   checkContact: boolean,
   targetDirectionRad: number | null = null,
-  heatMultiplier = 1,
+  flightRules: FlightRules = DEFAULT_FLIGHT_RULES,
 ): VesselAdvance {
+  const heatMultiplier = flightRules.heatMultiplier;
   const body = getBody(sim.bodies, vessel.bodyId);
   const tuning = sim.catalog.tuning;
   const props = massProps(assembly, vessel.propellant);
@@ -546,6 +555,41 @@ function advanceFlying(
       } else {
         node = { ...node, remaining };
       }
+    }
+  }
+
+  // Structure (Milestone 10): a joint carrying more than it can, or air pressing harder than the leading part can take, breaks the vessel up.
+  if (tuning.structure && flightRules.structureFailure) {
+    const relX = v.x + body.rotationRateRadS * r.y;
+    const relY = v.y - body.rotationRateRadS * r.x;
+    const speedMS = Math.hypot(relX, relY);
+    const air = airAt(body, endAltitudeM);
+    const cosAttack = speedMS > 0 ? (relX * Math.cos(next.angleRad) + relY * Math.sin(next.angleRad)) / speedMS : 1;
+    const q = 0.5 * air.densityKgM3 * speedMS * speedMS;
+    let areaM2 = dragAreaAt(fixedParams.drag, cosAttack);
+    if (tuning.transonicDrag && air.densityKgM3 > 0) {
+      const sound = speedOfSoundAt(body, endAltitudeM);
+      if (sound !== null) areaM2 = fixedParams.drag.fixedM2 + (areaM2 - fixedParams.drag.fixedM2) * machMultiplier(tuning.transonicDrag, speedMS / sound);
+    }
+    const loads = jointLoads(assembly, propellant, partThrusts(burning, air.pressurePa), q * areaM2, cosAttack, tuning.structure);
+    const worst = worstJoint(loads);
+    const lead = leadingParts(assembly, cosAttack >= 0);
+    const brokenPressure = q > 0 && lead.some((part) => overPressure(part, q, tuning.structure!));
+    if ((worst !== null && worst.ratio > 1) || brokenPressure) {
+      events.push({
+        type: 'destroyed',
+        timeS: endTimeS,
+        vesselId: vessel.id,
+        vesselName: vessel.name,
+        isDebris: vessel.isDebris,
+        bodyId: body.id,
+        longitudeRad: longitudeAt(body, r, endTimeS),
+        cause: 'structure',
+        descentSpeedMS: 0,
+        horizontalSpeedMS: 0,
+        tiltRad: 0,
+      });
+      return { vessel: null, events };
     }
   }
 
