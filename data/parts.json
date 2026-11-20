@@ -597,6 +597,23 @@
       }
     },
     {
+      "id": "long-antenna",
+      "name": "Long Antenna",
+      "dryMassKg": 9,
+      "diameterM": 0.2,
+      "heightM": 0.8,
+      "crashToleranceMS": 10,
+      "costFunds": 700,
+      "drag": {
+        "topCd": 0.3,
+        "bottomCd": 0.3
+      },
+      "overlay": true,
+      "antenna": {
+        "rangeM": 8000000000
+      }
+    },
+    {
       "id": "dish-antenna",
       "name": "Dish Antenna",
       "dryMassKg": 20,
@@ -628,6 +645,24 @@
       "sideMount": true,
       "antenna": {
         "rangeM": 80000000000,
+        "relay": true
+      }
+    },
+    {
+      "id": "small-relay",
+      "name": "Small Relay",
+      "dryMassKg": 30,
+      "diameterM": 0.5,
+      "heightM": 0.6,
+      "crashToleranceMS": 10,
+      "costFunds": 1800,
+      "drag": {
+        "topCd": 0.3,
+        "bottomCd": 0.3
+      },
+      "sideMount": true,
+      "antenna": {
+        "rangeM": 12000000000,
         "relay": true
       }
     }

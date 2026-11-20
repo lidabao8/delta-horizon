@@ -54,8 +54,10 @@ describe('loadCatalog with the real data files', () => {
       'fuel-cell',
       'whip-antenna',
       'solar-array',
+      'long-antenna',
       'dish-antenna',
       'relay-dish',
+      'small-relay',
     ]);
     expect(catalog.parts['engine-a']?.engine).toEqual({ thrustVacN: 400000, ispVacS: 320, ispSlS: 280 });
     expect(catalog.parts['capsule']?.command?.torqueNm).toBe(5000);

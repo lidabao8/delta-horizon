@@ -361,7 +361,7 @@
     {
       "id": "dishes",
       "name": "Dish antennas",
-      "description": "A dish that reaches the other worlds of the inner system from Cradle when they are not on the far side of the sun.",
+      "description": "A long antenna and a dish that reach the other worlds of the inner system from Cradle when they are not on the far side of the sun.",
       "costScience": 45,
       "requires": [
         "probes"
@@ -371,6 +371,7 @@
       ],
       "unlocks": {
         "parts": [
+          "long-antenna",
           "dish-antenna"
         ]
       }
@@ -378,7 +379,7 @@
     {
       "id": "relays",
       "name": "Relays and fuel cells",
-      "description": "A relay dish that passes a link on, so a probe behind a world can still be heard; and a fuel cell that burns propellant for power when the sun fails.",
+      "description": "Relay dishes that pass a link on, so a probe behind a world can still be heard; and a fuel cell that burns propellant for power when the sun fails.",
       "costScience": 60,
       "requires": [
         "dishes",
@@ -386,6 +387,7 @@
       ],
       "unlocks": {
         "parts": [
+          "small-relay",
           "relay-dish",
           "fuel-cell"
         ]
