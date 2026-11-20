@@ -1,6 +1,6 @@
 # Handoff: where things stand
 
-**Next: the user chooses.** Milestone 9 (probes, power and comms) is built (below), and so is Milestone 11. `docs/next-session-prompt.md` lists the options (Milestone 12, 13 and the rest of the roadmap, the queued gimbal and RCS follow-ups); it does not pick for the user.
+**Next, at the user's request: Milestone 6 (Visual effects), then Milestone S (Part sprites)**; `docs/next-session-prompt.md` is the prompt (it includes the open question of where sprite images come from, to settle with the user before planning S). Milestones 9 and 11 are built (below). Other options after those are listed in the prompt.
 
 Updated 2026-11-20, after Milestone 9. Read `CLAUDE.md` (rules; the full decisions are in `docs/decisions.md`), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). Each milestone's plan is `docs/milestone-N.md`. The sections below run newest first; older history is in `docs/archive/handoff-history.md`. Still queued, not scheduled: gimbal visuals, every engine gimbals (remove the Gimbal Engine), RCS exhaust effects and an RCS off switch. `docs/roadmap.md` holds the approved order for everything after. `git log --oneline` has one commit per step.
 
