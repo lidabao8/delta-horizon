@@ -183,13 +183,10 @@ One line per decision, newest at the bottom. Where a later decision replaced an 
 
 Nothing in this section is a decision. Each line waits for the user; the reasons are in `docs/roadmap.md` part 9. When the user decides one, move it to the decisions log above as a dated line and delete it here.
 
-- Proposed: Science mode's launchpad levels open with milestones, because it has no funds.
-- Proposed: regions (named arcs of a body's surface) as the 2D form of biomes; each situation still pays once.
 - Proposed: a lost comm link never stops the player controlling a probe; it stops transmission only.
 - Proposed deferrals: rovers and terrain, radiation dose.
 - Open: where sprite images come from, and under what licence.
 - Open: `DESIGN.md` and `docs/design-status.md` have stale lines (`docs/roadmap.md` part 9) and `DESIGN.md` §7 and §10 still describe Hardcore as its own mode; they are edited only with the user's approval.
-- Open since the first roadmap: should a Lumen return need a heat shield?
 
 ## Milestones built (moved from CLAUDE.md's "Current milestone")
 
@@ -227,3 +224,4 @@ Nothing in this section is a decision. Each line waits for the user; the reasons
 - 2026-11-20: Milestone 10 completed (the user asked for the unbuilt parts): a joint or part that gives way splits the vessel (splitVessel at the child side; the root part going destroys the vessel; an overlay fairing just burns off); radial decouplers carry loads (limit 1 MN, a strut adds 600 kN); fairings are overlay parts, parts wholly inside add no drag and take no heat (the fairing does), they keep mass and joint loads and are jettisoned by staging; drogue chute (opens below 9 km under 400 m/s while armed, stays out); solid motors (a fixed-size tank and an engine in one part, draw only on themselves, no throttle or shutdown; a light rocket on one overheats, it needs weight to stay below the heat speed); engines heat their own part by 0.1% of jet power; plasma blackout at 5 MW/m²; glow and scorch tint from real temperatures; the engineer's panel shows the worst joint at full thrust at sea level plus drag at 300 m/s at 5 km. Tech: Drogue chutes, Solid motors, Struts and fairings, Heat shields.
 - 2026-11-20: Advisor's second review of Milestone 10: fixed fairing staging on docked or turned vessels, pumping into solids (refused), active vessel after a split, solid motors use their thrust limit (fixed when built), overlay mass in joint loads. `drogueAtS` was added to the save-14 schema without a version bump (optional, format not yet released). The rest is listed in docs/handoff.md.
 - 2026-11-20: Engine heat is a game rule (rules.engineHeat, a checkbox in the new-game dialog, on by default; custom rules when off). Engine heating is 0.05% of jet power. After a break the capsule's side stays the vessel (identities swap with the root piece). Fixed a threshold that dropped heat under 0.01 K per step. Other fixes from the advisor's second review are listed in docs/handoff.md.
+- 2026-11-20 (docs cleanup, user): three proposals closed as already decided: Science mode's launchpad opens with milestones and regions as longitude arcs (both in the Milestone 8 plan the user approved), and a Lumen return needs a heat shield (Milestone 10 approval). Finished-milestone history in `docs/handoff.md` moved unchanged to `docs/archive/handoff-history.md`. While iterating, run only the affected test files; the full `npm test` still runs before every commit. The advisor subagent is required before a milestone is declared done, not before every step.

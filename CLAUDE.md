@@ -108,14 +108,14 @@ Physics code needs unit tests. At minimum:
 - Boundary: nothing under `src/sim/` imports PixiJS or references `document` or `window`.
 - Saves: saving then loading gives an identical world, and the sim continues bit-for-bit the same from a loaded state as from the original. Old-version fixtures migrate.
 
-Run `npm test` before declaring any physics change done.
+While working, run only the affected test files (`npx vitest run <file>`). Run the full `npm test` before declaring any physics change done and before every commit.
 
 ## Workflow
 
 - **Plan before big changes.** For anything touching more than a few files, describe the plan first and wait for approval.
 - **Approved milestone plans are followed step by step** without asking again. Tick each step in its status list when it is done. Ask only when you need to deviate from it.
 - **Explain setup plainly.** The user is not a command-line expert. Run setup commands yourself where you can, and give exact commands when they must run something.
-- **Consult the advisor** before changing the physics core, orbit code, coordinate system or save format, and before declaring a milestone done. The advisor is the `advisor` subagent in `.claude/agents/advisor.md`, which runs on Fable: call it with the Agent tool, giving the question, the files involved and what you have tried. If it is not available in a session, say so and carry on.
+- **Consult the advisor** before changing the physics core, orbit code, coordinate system or save format, and before declaring a milestone done. The advisor is the `advisor` subagent in `.claude/agents/advisor.md`, which runs on Fable (pass `model: "opus"` when Fable is out of usage credits): call it with the Agent tool, giving the question, the files involved and what you have tried. One review per question is enough: if the session also has a built-in advisor tool, do not ask both the same thing. If no advisor is available, say so and carry on.
 - **Commit after each working feature** with a clear message. Don't commit broken builds.
 - **Stay in scope.** Don't add features from later eras or later milestones. If something in DESIGN.md seems needed early, ask first.
 - **Keep the decisions current.** When we make a decision, add it as one dated line at the bottom of the log in `docs/decisions.md`, not here. Change this file only when a decision changes one of its rules, the current milestone or the summary below.
@@ -126,7 +126,7 @@ Run `npm test` before declaring any physics change done.
 
 **Milestones 1, 2, 3, 3b, 4, 5, 7, SFS and 8 are built** (list in `docs/decisions.md`; each `docs/milestone-N.md` holds its plan, values and status).
 
-**Milestone SFS (a Spaceflight Simulator style builder) is built** (`docs/milestone-sfs.md`: free placement, quarter turns and flip on a grid, joins by touching faces, every part's `place` stored, one placed assembler). **Milestone 8 (science depth, game rules, Science mode) is built** (`docs/milestone-8.md`: rules in the world, four instruments as overlay parts, regions, flyby, experiments paid by location, a science list, Science mode). **Milestone 10 (atmosphere, heat and structure) is built** (`docs/milestone-10.md` built notes; `docs/handoff.md` lists the reductions); `docs/next-session-prompt.md` is the prompt for what comes next. Still queued, not scheduled: gimbal visuals, every engine gimbals, RCS exhaust effects and an RCS off switch (`docs/decisions.md`, 2026-11-20).
+**Milestone 10 (atmosphere, heat and structure) is built** too. What each milestone holds, its reductions and its hand checks are in `docs/handoff.md`; `docs/next-session-prompt.md` is the prompt for what comes next. Still queued, not scheduled: gimbal visuals, every engine gimbals, RCS exhaust effects and an RCS off switch (`docs/decisions.md`, 2026-11-20).
 
 For any session, read `docs/handoff.md` (state, known limits, hand checks) and `docs/design-status.md` (what of DESIGN.md exists). Follow an approved milestone plan step by step without asking again; ask only to depart from it.
 

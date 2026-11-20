@@ -707,7 +707,7 @@ Milestones 3b, 4, 5 and 6 are the safest to build while checks wait: none depend
 
 ### Decisions for the user
 
-Each with a recommendation. **Decided on 2026-11-14: 1, 3, 4, 5, 6, 12, 13 and 17** (see "Decisions taken" at the top; decision 5 went against the recommendation: the user chose image sprites). **Still open: 2, 7, 8, 9, 10, 11, 14, 15, 16**, plus where sprite art comes from.
+Each with a recommendation. **Decided on 2026-11-14: 1, 3, 4, 5, 6, 12, 13 and 17** (see "Decisions taken" at the top; decision 5 went against the recommendation: the user chose image sprites). **Decided later: 7 and 15** (Milestone 8 plan, 2026-11-20), **8** (American spelling, 2026-11-14), **9** (yes, Milestone 10, 2026-11-20) and **10** (a chain of nodes, Milestone 7a, 2026-11-15); see `docs/decisions.md`. **Still open: 2, 11, 14, 16**, plus where sprite art comes from.
 
 1. **The order in part 1.** Recommended as written. The one open slot is Visual effects (Milestone 6): before docking as proposed, or after it.
 2. **Which hand checks have been done?** So the list in `docs/handoff.md` can be made true and the risks in part 8 re-judged.

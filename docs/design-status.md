@@ -1,6 +1,6 @@
 # Design status
 
-What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 2, 3 and 3b built; Milestone 3b finished Milestone 3's steps 8–10). **Built**, **partly built** or **not built**, with one line on what exists. `CLAUDE.md`'s decisions override `DESIGN.md` where they differ.
+What of `DESIGN.md` exists, section by section, first written 2026-11-14 and updated in places through Milestone 10 (2026-11-20); lines not touched since may be out of date, so check `docs/handoff.md` for the current state. **Built**, **partly built** or **not built**, with one line on what exists. `CLAUDE.md`'s decisions override `DESIGN.md` where they differ.
 
 ## 1. Design pillars
 

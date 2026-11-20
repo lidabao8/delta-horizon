@@ -1,8 +1,8 @@
 # Prompt for the next session: choose what comes after Milestone 10
 
-> Written 2026-11-20, after Milestone 10 (atmosphere, heat and structure) was built. Run it on **Opus**. For reviews use the `advisor` subagent (`.claude/agents/advisor.md`; pass `model: "opus"` when Fable is out of usage credits, as it was in the last session). If no advisor can be started, say so and carry on.
+> Written 2026-11-20, after Milestone 10 (atmosphere, heat and structure) was built. Run it on **Opus**. For reviews use the `advisor` subagent as `CLAUDE.md` says.
 
-You are taking over Delta Horizon, a 2D rocketry game in TypeScript (Vite, PixiJS, Vitest, Zod). The user, Terence, is not a command-line expert and wants a complete, playable game. Run setup commands yourself and explain things plainly. When he must do something, give exact clicks and keys.
+You are taking over Delta Horizon, a 2D rocketry game in TypeScript (Vite, PixiJS, Vitest, Zod). The user, Terence, is not a command-line expert and wants a complete, playable game; when he must do something, give exact clicks and keys.
 
 ## Read first
 
@@ -20,7 +20,7 @@ You are taking over Delta Horizon, a 2D rocketry game in TypeScript (Vite, PixiJ
 
 ## Rules that stand
 
-Plan before big changes and wait for approval; approved plans are followed step by step. Commit after each working feature with `set -o pipefail; npm test 2>&1 | tail -6 && npm run build && git add -A && git commit -m "..."` (never chain with `;`), on `main`, do not push. The sim is pure and deterministic; every time-dependent system defines its warp catch-up; data lives in `data/*.json` and `data/tuning.json`; American spelling for what the player reads; consult the advisor before changing the physics core, orbit code or save format, and before declaring a milestone done. The heat numbers sit on a knife-edge for the scripted Lumen return: if a change to drag, mass or heat moves the pilot, stop and ask. Browser pane: the page is 1024x768 but screenshots are 800x600 (multiply by 1.28); `window.__dh` has the world, readouts, dispatch and scenarios.
+Everything in `CLAUDE.md` holds. In addition: commit with `set -o pipefail; npm test 2>&1 | tail -6 && npm run build && git add -A && git commit -m "..."` (never chain with `;`), on `main`, do not push. The heat numbers sit on a knife-edge for the scripted Lumen return: if a change to drag, mass or heat moves the pilot, stop and ask. Browser pane: the page is 1024x768 but screenshots are 800x600 (multiply by 1.28); `window.__dh` has the world, readouts, dispatch and scenarios.
 
 ## At the end
 
