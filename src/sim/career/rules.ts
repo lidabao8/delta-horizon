@@ -25,6 +25,7 @@ export const STANDARD_RULES: GameRules = {
   quickloadAllowed: true,
   heatMultiplier: 1,
   structureFailure: true,
+  engineHeat: true,
   scienceMode: false,
 };
 

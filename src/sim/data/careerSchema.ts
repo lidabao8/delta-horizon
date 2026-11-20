@@ -61,6 +61,8 @@ export const RulesValuesSchema = z.strictObject({
   heatMultiplier: z.number().min(0).max(2),
   /** Whether a part loaded past its limit breaks (joints and pressure). Heat damage is switched off by a heat multiplier of 0. */
   structureFailure: z.boolean(),
+  /** Whether a burning engine heats its own part (Milestone 10). */
+  engineHeat: z.boolean(),
 });
 export type RulesValues = z.infer<typeof RulesValuesSchema>;
 

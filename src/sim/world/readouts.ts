@@ -11,6 +11,7 @@ import { contactShape, hasLegs, massProps } from '../vessel/massProps';
 import { legsMoving, legsOut } from './legs';
 import { armedParachuteWait, engineLit, engineStatus, netThrustN, partOwner } from './advanceVessel';
 import { fireableEngines } from '../vessel/feed';
+import { drogueAreaM2 } from '../flight/parachute';
 import { massParts, type Assembly, type StackPart } from '../vessel/assemble';
 import { nextStageToFire, stageContents, type StageContents } from '../vessel/staging';
 import type { SimContext } from './context';
@@ -74,6 +75,8 @@ export interface FlightReadouts {
   readonly parachute: ParachuteState['status'];
   /** Whether the vessel carries a parachute at all. */
   readonly hasParachute: boolean;
+  /** A drogue chute has opened (Milestone 10). */
+  readonly drogueOut: boolean;
   /** Why an armed parachute has not opened yet (null when it is not armed, or opens now). */
   readonly parachuteWait: ParachuteWait | null;
   /** The height an armed parachute opens below. */
@@ -103,6 +106,8 @@ export interface FlightReadouts {
   readonly hottestPartName: string | null;
   /** Whether the air around the vessel is glowing as plasma, which blacks out radio (Milestone 10). */
   readonly plasmaBlackout: boolean;
+  /** The least ablator left in any heat shield that has begun to wear, 0–1, or null when there is none or it is untouched. */
+  readonly shieldLeft: number | null;
 }
 
 /**
@@ -133,7 +138,7 @@ function stageTanks(vessel: VesselState, assembly: Assembly): StackPart[] {
   return tanks;
 }
 
-export function flightReadouts(vessel: VesselState, timeS: number, sim: SimContext): FlightReadouts {
+export function flightReadouts(vessel: VesselState, timeS: number, sim: SimContext, heatMultiplier = 1): FlightReadouts {
   const body = getBody(sim.bodies, vessel.bodyId);
   const assembly = vesselAssembly(vessel, sim.catalog);
   const props = massProps(assembly, vessel.propellant);
@@ -203,7 +208,8 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
           ? angleDelta(verticalRad, Math.atan2(relY, relX))
           : null,
     parachute: vessel.parachute.status,
-    hasParachute: fullParachuteAreaM2(assembly) > 0,
+    hasParachute: fullParachuteAreaM2(assembly) > 0 || drogueAreaM2(assembly) > 0,
+    drogueOut: vessel.parachute.status !== 'stowed' && vessel.parachute.status !== 'destroyed' && vessel.parachute.drogueAtS !== undefined,
     parachuteOpenBelowM: sim.catalog.tuning.parachuteOpenBelowM,
     parachuteWait:
       vessel.parachute.status === 'armed' && !landed ? armedParachuteWait(vessel, r, v, assembly, props, legsAreOut, sim) : null,
@@ -218,10 +224,11 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     dynamicPressurePa: 0.5 * air.densityKgM3 * surfaceSpeedMS * surfaceSpeedMS,
     machNumber: airFlow(body, radiusM - body.radiusM, surfaceSpeedMS).machNumber,
     ...heatReadout(vessel, assembly, sim, timeS),
+    shieldLeft: shieldLeftOf(vessel, assembly),
     plasmaBlackout:
       sim.catalog.tuning.heat?.blackoutFluxWm2 !== undefined &&
       air.densityKgM3 > 0 &&
-      heatFluxWm2(sim.catalog.tuning.heat, air.densityKgM3, surfaceSpeedMS) >= sim.catalog.tuning.heat.blackoutFluxWm2,
+      heatMultiplier * heatFluxWm2(sim.catalog.tuning.heat, air.densityKgM3, surfaceSpeedMS) >= sim.catalog.tuning.heat.blackoutFluxWm2,
   };
 }
 
@@ -257,5 +264,18 @@ export function heatLook(vessel: VesselState, assembly: Assembly, timeS: number,
     const full = fullAblatorKg(part);
     if (left !== undefined && full > 0) scorch = Math.max(scorch, 1 - left / full);
   }
-  return { glow: Math.min(1, heatReadout(vessel, assembly, sim, timeS).heatFraction), scorch };
+  // A part has to get well hot before the hull shows it: a long engine burn warms a part without making the rocket glow.
+  return { glow: Math.min(1, Math.max(0, (heatReadout(vessel, assembly, sim, timeS).heatFraction - 0.4) / 0.6)), scorch };
+}
+
+/** The least ablator left in any worn heat shield (0–1), or null when none has begun to wear. */
+function shieldLeftOf(vessel: VesselState, assembly: Assembly): number | null {
+  if (!vessel.heat) return null;
+  let least: number | null = null;
+  for (const part of assembly.allParts) {
+    const left = vessel.heat.ablatorKg[part.instanceId];
+    const full = fullAblatorKg(part);
+    if (left !== undefined && full > 0) least = Math.min(least ?? 1, left / full);
+  }
+  return least;
 }

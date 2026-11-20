@@ -176,6 +176,12 @@ export function vesselStats(blueprint: Blueprint, catalog: Catalog, options: Sta
       current = splitAtDecouplers(current, decouplers.map((part) => part.id)).kept;
       assembly = assemble(current, catalog);
     }
+    // A fairing of this press is jettisoned (Milestone 10): its mass is not carried by the stages after it.
+    const fairings = firing.filter((part) => catalog.parts[part.partId]?.fairing).map((part) => part.id);
+    if (fairings.length > 0) {
+      current = { ...current, parts: current.parts.filter((part) => !fairings.includes(part.id)) };
+      assembly = assemble(current, catalog);
+    }
     const lit = fireableEngines(assembly)
       .map(({ part }) => part)
       .filter((part) => part.stage !== null && part.stage <= press);

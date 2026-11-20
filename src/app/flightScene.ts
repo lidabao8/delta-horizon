@@ -18,7 +18,7 @@ import { FIXED_DT_S } from '../sim/constants';
 import { TWO_PI, angleDelta, wrapPi } from '../sim/math/angles';
 import { vlerp, type Vec2 } from '../sim/math/vec2';
 import { massProps } from '../sim/vessel/massProps';
-import { fullParachuteAreaM2, parachuteOpenFraction } from '../sim/flight/parachute';
+import { drogueAreaM2, fullParachuteAreaM2, parachuteOpenFraction } from '../sim/flight/parachute';
 import { engineStatus, referenceVelocity } from '../sim/world/advanceVessel';
 import { applyCommand, type Command } from '../sim/world/commands';
 import { vesselsInRange } from '../sim/world/fleet';
@@ -240,7 +240,7 @@ export class FlightScene {
 
     const flown = activeVessel(this.world);
     if (flown) {
-      const readouts = flightReadouts(flown, this.world.timeS, this.sim);
+      const readouts = flightReadouts(flown, this.world.timeS, this.sim, this.world.rules.heatMultiplier);
       this.highestAltitudeM = Math.max(this.highestAltitudeM, readouts.altitudeM);
       this.topSpeedMS = Math.max(this.topSpeedMS, readouts.surfaceSpeedMS);
       this.lastFlightTimeS = readouts.missionTimeS;
@@ -291,7 +291,12 @@ export class FlightScene {
           : now;
       const r = vlerp(before.r, now.r, alpha);
       const assembly = vesselAssembly(vessel, this.sim.catalog);
-      const open = parachuteOpenFraction(vessel.parachute, timeS, this.sim.catalog.tuning.parachuteOpeningTimeS);
+      const mainOpen = parachuteOpenFraction(vessel.parachute, timeS, this.sim.catalog.tuning.parachuteOpeningTimeS);
+      // A drogue (Milestone 10) is drawn as a small canopy until the main opens.
+      const drogueAt = vessel.parachute.status === 'armed' || vessel.parachute.status === 'deployed' ? vessel.parachute.drogueAtS : undefined;
+      const drogueOpen = drogueAt === undefined ? 0 : Math.min(1, Math.max(0, (timeS - drogueAt) / this.sim.catalog.tuning.parachuteOpeningTimeS));
+      const open = mainOpen > 0 ? mainOpen : drogueOpen;
+      const canopyAreaM2 = mainOpen > 0 ? fullParachuteAreaM2(assembly) : drogueAreaM2(assembly);
       const air = referenceVelocity(body, now.r, now.v, 'surface');
       const props = massProps(assembly, vessel.propellant);
       const look = heatLook(vessel, assembly, timeS, this.sim);
@@ -316,7 +321,7 @@ export class FlightScene {
           open > 0 && vessel.motion.kind !== 'landed'
             ? {
                 open,
-                dragAreaM2: fullParachuteAreaM2(assembly),
+                dragAreaM2: canopyAreaM2,
                 // It streams out behind the motion through the air; at rest it hangs straight up.
                 trailRad: Math.hypot(air.x, air.y) > 1 ? Math.atan2(-air.y, -air.x) : Math.atan2(now.r.y, now.r.x),
               }
@@ -762,7 +767,7 @@ export class FlightScene {
   hudState(): HudState {
     const vessel = activeVessel(this.world);
     const root = getBody(this.sim.bodies, this.sim.bodies.rootId);
-    const readouts = vessel ? flightReadouts(vessel, this.world.timeS, this.sim) : null;
+    const readouts = vessel ? flightReadouts(vessel, this.world.timeS, this.sim, this.world.rules.heatMultiplier) : null;
     return {
       readouts,
       planning: vessel && readouts ? planningReadouts(vessel, this.world.timeS, readouts, this.sim) : null,

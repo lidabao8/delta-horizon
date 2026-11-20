@@ -108,6 +108,7 @@ const RulesSchema = z.strictObject({
   quickloadAllowed: z.boolean(),
   heatMultiplier: finite.min(0).max(2),
   structureFailure: z.boolean(),
+  engineHeat: z.boolean(),
   scienceMode: z.boolean(),
 });
 

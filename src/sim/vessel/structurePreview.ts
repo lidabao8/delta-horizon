@@ -1,10 +1,11 @@
-import { airAt } from '../bodies/atmosphere';
+import { airAt, machMultiplier, speedOfSoundAt } from '../bodies/atmosphere';
 import type { Body } from '../bodies/system';
 import type { Tuning } from '../data/tuningSchema';
 import { dragAreaAt, uniformDrag } from '../flight/forces';
 import { jointLoads, partThrusts, worstJoint } from '../flight/structure';
 import type { Assembly } from './assemble';
 import { dragProfile } from './drag';
+import { fireableEngines } from './feed';
 
 /**
  * The builder's structural preview (Milestone 10), at a stated reference condition and not at "the expected max Q": every
@@ -19,19 +20,28 @@ export interface StructurePreview {
   readonly dynamicPressurePa: number;
 }
 
+const nameOf = (assembly: Assembly, id: string): string => assembly.allParts.find((part) => part.instanceId === id)?.def.name ?? id;
+
 export function structurePreview(assembly: Assembly, body: Body, tuning: Tuning): StructurePreview | null {
   const structure = tuning.structure;
   if (!structure) return null;
   const propellant = Object.fromEntries(assembly.allParts.filter((part) => part.propellantCapacityKg > 0).map((part) => [part.instanceId, part.propellantCapacityKg]));
-  const burning = assembly.allParts.filter((part) => part.def.engine).map((part) => ({ engine: { part }, output: part.thrustLimit }));
+  // The first stage at lift-off: engines that can fire with nothing beyond them are the ones lit first (the lowest stage number).
+  const firing = fireableEngines(assembly).map(({ part }) => part);
+  const firstStage = firing.reduce((lowest, part) => Math.min(lowest, part.stage ?? Infinity), Infinity);
+  const burning = firing.filter((part) => (part.stage ?? Infinity) === firstStage || firstStage === Infinity).map((part) => ({ engine: { part }, output: part.thrustLimit }));
   const seaLevelPa = body.atmosphere?.seaLevelPressurePa ?? 0;
   const speedMS = structure.previewSpeedMS ?? 0;
   const density = speedMS > 0 ? airAt(body, structure.previewAltitudeM ?? 0).densityKgM3 : 0;
   const q = 0.5 * density * speedMS * speedMS;
   const profile = dragProfile(assembly);
-  const dragN = q * dragAreaAt({ ...uniformDrag(profile.noseFirstM2), sideM2: profile.sideAreaM2 }, 1);
+  let areaM2 = dragAreaAt({ ...uniformDrag(profile.noseFirstM2), sideM2: profile.sideAreaM2 }, 1);
+  // The flight's transonic rise at that speed.
+  const sound = tuning.transonicDrag && density > 0 ? speedOfSoundAt(body, structure.previewAltitudeM ?? 0) : null;
+  if (tuning.transonicDrag && sound !== null) areaM2 *= machMultiplier(tuning.transonicDrag, speedMS / sound);
+  const dragN = q * areaM2;
   const worst = worstJoint(jointLoads(assembly, propellant, partThrusts(burning, seaLevelPa), dragN, 1, structure));
-  return { worstRatio: worst?.ratio ?? 0, worstJoint: worst ? `${worst.joint.upperId} / ${worst.joint.lowerId}` : null, dynamicPressurePa: q };
+  return { worstRatio: worst?.ratio ?? 0, worstJoint: worst ? `${nameOf(assembly, worst.joint.upperId)} / ${nameOf(assembly, worst.joint.lowerId)}` : null, dynamicPressurePa: q };
 }
 
 /** The preview as a line for the engineer's panel. */

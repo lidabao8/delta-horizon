@@ -50,7 +50,7 @@ export const fullAblatorKg = (part: StackPart): number => (part.def.heatShield ?
 
 /**
  * The part temperatures cooled to `timeS` (K), by part id: the closed-form decay of every hot part toward equilibrium over
- * the time since the last update. Parts within a hundredth of a kelvin of equilibrium are left out. The one place this is
+ * the time since the last update. Parts within a millionth of a kelvin of equilibrium are left out. The one place this is
  * worked out, for `stepHeat` and for the HUD, so the readout agrees with the sim after a landing or a rails warp.
  */
 export function cooledTo(heat: HeatState, timeS: number, tuning: HeatTuning): Record<string, number> {
@@ -58,7 +58,7 @@ export function cooledTo(heat: HeatState, timeS: number, tuning: HeatTuning): Re
   const decay = Math.exp(-Math.max(0, timeS - heat.timeS) / tuning.coolingTimeS);
   for (const [id, kelvin] of Object.entries(heat.tempsK)) {
     const cooled = tuning.equilibriumK + (kelvin - tuning.equilibriumK) * decay;
-    if (cooled - tuning.equilibriumK > 0.01) tempsK[id] = cooled;
+    if (cooled - tuning.equilibriumK > 1e-6) tempsK[id] = cooled;
   }
   return tempsK;
 }

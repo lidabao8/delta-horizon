@@ -715,15 +715,15 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   // ---- The main menu ----------------------------------------------------------------------
 
-  const startNewGame = (name: string, kind: 'career' | 'sandbox' | 'science', preset: RulePreset, heatMultiplier: number): void => {
+  const startNewGame = (name: string, kind: 'career' | 'sandbox' | 'science', preset: RulePreset, heatMultiplier: number, engineHeat: boolean): void => {
     const career = kind !== 'sandbox';
     store.createGame(name).then(
       (game) => {
         currentGame = game;
         const preRules = rulesFor(preset, sim.catalog, kind === 'science');
         // A heat multiplier moved off the preset's value makes the rules Custom.
-        const rules = heatMultiplier === preRules.heatMultiplier ? preRules : { ...preRules, preset: 'custom' as const, heatMultiplier };
-        scene.load(career ? { ...emptyWorld(), career: newCareer(sim.catalog, rules.startFundsMult), rules } : { ...emptyWorld(), rules: heatMultiplier === STANDARD_RULES.heatMultiplier ? STANDARD_RULES : { ...STANDARD_RULES, preset: 'custom' as const, heatMultiplier } });
+        const rules = heatMultiplier === preRules.heatMultiplier && engineHeat === preRules.engineHeat ? preRules : { ...preRules, preset: 'custom' as const, heatMultiplier, engineHeat };
+        scene.load(career ? { ...emptyWorld(), career: newCareer(sim.catalog, rules.startFundsMult), rules } : { ...emptyWorld(), rules: heatMultiplier === STANDARD_RULES.heatMultiplier && engineHeat === STANDARD_RULES.engineHeat ? STANDARD_RULES : { ...STANDARD_RULES, preset: 'custom' as const, heatMultiplier, engineHeat } });
         beforeLaunch = null;
         // A new game starts with a bare table: just the grid.
         builder.startNew();

@@ -264,7 +264,7 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   13: (file) =>
     eachWorld(file, (world) => ({
       ...world,
-      rules: isRecord(world['rules']) ? { heatMultiplier: 1, structureFailure: true, ...world['rules'] } : world['rules'],
+      rules: isRecord(world['rules']) ? { heatMultiplier: 1, structureFailure: true, engineHeat: true, ...world['rules'] } : world['rules'],
     })),
 };
 

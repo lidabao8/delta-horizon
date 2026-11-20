@@ -7,7 +7,7 @@ export interface MainMenuActions {
   /** Continues the most recently played game from its latest save. */
   continueGame(): void;
   /** Starts a game: a Career (funds, science, research) or a Sandbox (everything unlocked). */
-  newGame(name: string, kind: 'career' | 'sandbox' | 'science', preset: 'relaxed' | 'standard' | 'hardcore', heatMultiplier: number): void;
+  newGame(name: string, kind: 'career' | 'sandbox' | 'science', preset: 'relaxed' | 'standard' | 'hardcore', heatMultiplier: number, engineHeat: boolean): void;
   /** The heat multiplier a preset sets (the slider starts there). */
   presetHeatMultiplier(preset: 'relaxed' | 'standard' | 'hardcore'): number;
   openSettings(): void;
@@ -151,9 +151,14 @@ export class MainMenu {
     showHeat();
     const heatLabel = el('label', 'overlay-field');
     heatLabel.append(el('span', 'readout-label', 'Heat from re-entry (0 = none, 1 = standard, 2 = double)'), heatSlider, heatText);
+    const engineHeat = el('input');
+    engineHeat.type = 'checkbox';
+    engineHeat.checked = true;
+    const engineHeatLabel = el('label', 'overlay-field');
+    engineHeatLabel.append(el('span', 'readout-label', 'Burning engines heat their own parts (off: only the air heats)'), engineHeat);
     const start = (kind: 'career' | 'sandbox' | 'science'): void => {
       this.overlay.hide();
-      this.actions.newGame(input.value, kind, preset(), Number(heatSlider.value));
+      this.actions.newGame(input.value, kind, preset(), Number(heatSlider.value), engineHeat.checked);
     };
     input.addEventListener('keydown', (event) => {
       event.stopPropagation();
@@ -165,6 +170,7 @@ export class MainMenu {
       label,
       rulesLabel,
       heatLabel,
+      engineHeatLabel,
       'Career: earn funds and science by flying, and research new parts on the way to Lumen. Science: the same tree with no money; the launchpad grows with milestones. Sandbox: every part unlocked and nothing costs anything.',
     ], [
       { label: 'Start a career', onClick: () => start('career'), primary: true },

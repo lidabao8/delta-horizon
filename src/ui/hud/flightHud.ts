@@ -121,18 +121,19 @@ function setGauge(target: Gauge, fraction: number, text: string): void {
 
 /** The parachute's state in a few words; when armed, why it has not opened yet. */
 function parachuteText(readouts: FlightReadouts): string {
+  const drogue = readouts.drogueOut ? ' · drogue out' : '';
   switch (readouts.parachute) {
     case 'stowed':
       return 'Packed';
     case 'armed':
       switch (readouts.parachuteWait) {
         case null:
-          return 'Armed';
+          return `Armed${drogue}`;
         default:
-          return `Armed · ${readouts.parachuteWait}`;
+          return `Armed · ${readouts.parachuteWait}${drogue}`;
       }
     case 'deployed':
-      return readouts.parachuteOpenFraction < 1 ? `Opening ${formatPercent(readouts.parachuteOpenFraction)}` : 'Open';
+      return `${readouts.parachuteOpenFraction < 1 ? `Opening ${formatPercent(readouts.parachuteOpenFraction)}` : 'Open'}${drogue}`;
     case 'destroyed':
       return 'Torn off';
   }
@@ -325,8 +326,10 @@ export class FlightHud {
     this.airflow.value.set(
       `${readouts.machNumber === null ? '—' : readouts.machNumber.toFixed(2)} · ${(readouts.dynamicPressurePa / 1000).toFixed(1)} kPa (max ${(this.maxQPa / 1000).toFixed(1)})`,
     );
-    this.heat.row.hidden = readouts.heatFraction < 0.02 && !readouts.plasmaBlackout;
-    this.heat.value.set(`${readouts.plasmaBlackout ? 'PLASMA BLACKOUT · ' : ''}${Math.round(readouts.heatFraction * 100)}% of limit${readouts.hottestPartName ? ` (${readouts.hottestPartName})` : ''}`);
+    this.heat.row.hidden = readouts.heatFraction < 0.02 && !readouts.plasmaBlackout && readouts.shieldLeft === null;
+    this.heat.value.set(
+      `${readouts.plasmaBlackout ? 'PLASMA BLACKOUT · ' : ''}${Math.round(readouts.heatFraction * 100)}% of limit${readouts.hottestPartName ? ` (${readouts.hottestPartName})` : ''}${readouts.shieldLeft !== null ? ` · shield ${Math.round(readouts.shieldLeft * 100)}% left` : ''}`,
+    );
     this.heat.row.classList.toggle('readout-warning', readouts.heatFraction >= 0.8);
     this.parachute.row.hidden = !readouts.hasParachute;
     this.parachute.value.set(parachuteText(readouts));

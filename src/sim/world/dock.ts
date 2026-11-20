@@ -136,7 +136,23 @@ export function rebuild(
     if (prefix !== undefined && prefix !== '') control = prefix + owner.id;
   }
   const own = from.units[root]!.state;
-  const vessel: VesselState = { ...base, ...own, propellant, docked, controlPartId: control };
+  const { heat: _baseHeat, ...baseRest } = base;
+  const merged: VesselState = { ...baseRest, ...own, propellant, docked, controlPartId: control };
+  // Heat (Milestone 10) belongs to the vessel's own parts and the partners still docked to it: the base's heat does not leak onto
+  // another unit's parts (ids can collide), and entries for partners that are gone are dropped.
+  const prefixes = docked.map((dock) => `${dock.dockId}${DOCK_SEPARATOR}`);
+  const heat = own.heat ?? (base.id === own.id ? base.heat : undefined);
+  const keep = (id: string): boolean => !id.includes(DOCK_SEPARATOR) || prefixes.some((prefix) => id.startsWith(prefix));
+  const vessel: VesselState = heat
+    ? {
+        ...merged,
+        heat: {
+          timeS: heat.timeS,
+          tempsK: Object.fromEntries(Object.entries(heat.tempsK).filter(([id]) => keep(id))),
+          ablatorKg: Object.fromEntries(Object.entries(heat.ablatorKg).filter(([id]) => keep(id))),
+        },
+      }
+    : merged;
   return { vessel, taken: order };
 }
 

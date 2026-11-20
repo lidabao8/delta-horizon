@@ -41,8 +41,10 @@ function childOf(assembly: Assembly, upperId: string, lowerId: string): string {
 export interface FlightRules {
   readonly heatMultiplier: number;
   readonly structureFailure: boolean;
+  /** Whether a burning engine heats its own part. */
+  readonly engineHeat: boolean;
 }
-export const DEFAULT_FLIGHT_RULES: FlightRules = { heatMultiplier: 1, structureFailure: true };
+export const DEFAULT_FLIGHT_RULES: FlightRules = { heatMultiplier: 1, structureFailure: true, engineHeat: true };
 
 export interface VesselAdvance {
   /** The vessel after the step, or null if it was destroyed. */
@@ -600,9 +602,9 @@ function advanceFlying(
       return 'destroyed';
     };
     if (!part) return destroyAll();
-    // A docked partner's part would need the splitter through merged ids: for now it takes the whole vessel (an own fairing just burns off).
-    if (isDocked) return destroyAll();
     if (cutAt === undefined) {
+      // A docked partner's part is cut through its merged id (the splitter reads those); a partner's fairing takes the vessel (it has no blueprint here to strip).
+      if (part.def.overlay && isDocked) return destroyAll();
       if (part.def.overlay) blueprintNow = { ...blueprintNow, parts: blueprintNow.parts.filter((instance) => instance.id !== partId) };
       else if (part.parentId === null) return destroyAll();
       else cutAt = partId;
@@ -648,7 +650,7 @@ function advanceFlying(
     const noseFirst = relX * Math.cos(next.angleRad) + relY * Math.sin(next.angleRad) >= 0;
     // A burning engine heats its own part by a small share of its jet power (thrust × exhaust speed / 2).
     let engineWatts: Record<string, number> | undefined;
-    if (tuning.heat.engineHeatFraction !== undefined && burning.length > 0) {
+    if (flightRules.engineHeat && tuning.heat.engineHeatFraction !== undefined && burning.length > 0) {
       engineWatts = {};
       const pressurePa = airAt(body, endAltitudeM).pressurePa;
       for (const { engine, output } of burning) {

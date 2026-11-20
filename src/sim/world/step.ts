@@ -59,8 +59,10 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
       nextVesselNumber = split.world.nextVesselNumber;
       // The flown piece may now be another one (a docked vessel flown from a partner's capsule).
       if (vessel.id === activeVesselId) activeVesselId = split.world.activeVesselId;
-      vessels.push(...split.pieces);
-      events.push(...split.events);
+      const pieces = capsuleStays(split.pieces, sim);
+      vessels.push(...pieces);
+      // A break is not a staging: no "stage separated" message.
+      events.push(...split.events.filter((event) => event.type !== 'stageSeparated'));
     } else if (advanced.vessel) vessels.push(advanced.vessel);
     else if (vessel.id === activeVesselId) activeVesselId = null;
   }
@@ -232,3 +234,38 @@ const lostEvent = (vessel: VesselState, timeS: number, cause: 'atmosphere' | 'im
   vessel.isDebris
     ? { type: 'debrisRemoved', timeS, vesselId: vessel.id }
     : { type: 'lostUnattended', timeS, vesselId: vessel.id, vesselName: vessel.name, bodyId: vessel.bodyId, cause };
+
+/** Whether a vessel carries a command part (a capsule). */
+const hasCommand = (vessel: VesselState, sim: SimContext): boolean => vessel.blueprint.parts.some((part) => sim.catalog.parts[part.partId]?.command !== undefined);
+
+/**
+ * After a part gave way (Milestone 10) the vessel the player flies is the one with the capsule, whichever side of the break
+ * the first-placed part (the root) was on. When the kept piece has no capsule and another piece has, the two swap identity:
+ * the capsule's piece becomes the vessel (id, name, controls, plans) and the old kept piece becomes debris.
+ */
+function capsuleStays(pieces: readonly VesselState[], sim: SimContext): VesselState[] {
+  const kept = pieces[0];
+  if (!kept || hasCommand(kept, sim)) return [...pieces];
+  const at = pieces.findIndex((piece, index) => index > 0 && hasCommand(piece, sim));
+  if (at < 0) return [...pieces];
+  const piece = pieces[at]!;
+  const flown: VesselState = {
+    ...piece,
+    id: kept.id,
+    name: kept.name,
+    isDebris: kept.isDebris,
+    throttle: kept.throttle,
+    steer: kept.steer,
+    translate: kept.translate,
+    sasMode: kept.sasMode,
+    sasHoldAngleRad: kept.sasHoldAngleRad,
+    velocityReference: kept.velocityReference,
+    nodes: kept.nodes,
+    records: kept.records,
+    fundedShare: kept.fundedShare,
+    launchedAtS: kept.launchedAtS,
+    nextStage: kept.nextStage,
+  };
+  const debris: VesselState = { ...kept, id: piece.id, name: piece.name, isDebris: true, throttle: 0, sasMode: 'off', nodes: [], records: [] };
+  return pieces.map((candidate, index) => (index === 0 ? flown : index === at ? debris : candidate));
+}
