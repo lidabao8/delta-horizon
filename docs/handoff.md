@@ -1,6 +1,6 @@
 # Handoff: where things stand
 
-**Next: Milestone 12 (transfer planning and Era 4 propulsion), the user's choice (2026-11-20).** Milestone 11 (the inner system, 11a to 11d) is built (below). `docs/next-session-prompt.md` is the Milestone 12 prompt: the session plans first and waits for approval; it must ask whether Milestone 9 (power) comes first. Milestone 9 (probes, power and comms) is not built and sunlight is left out. Hand checks 55 to 77 are still waiting for the user.
+**Next: Milestone 9 (probes, power and comms), the user's choice (2026-11-20, changed from Milestone 12).** Milestone 11 (the inner system, 11a to 11d) is built (below). `docs/next-session-prompt.md` is the Milestone 9 prompt: the session plans first and waits for approval. Milestone 12 (transfer planning, Era 4 propulsion) comes after it, since ion engines need power. Milestone 9 (probes, power and comms) is not built and sunlight is left out. Hand checks 55 to 77 are still waiting for the user.
 
 Updated 2026-11-20, after Milestone 10. Read `CLAUDE.md` (rules; the full decisions are in `docs/decisions.md`), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). Each milestone's plan is `docs/milestone-N.md`. The sections below run newest first; older history is in `docs/archive/handoff-history.md`. Still queued, not scheduled: gimbal visuals, every engine gimbals (remove the Gimbal Engine), RCS exhaust effects and an RCS off switch. `docs/roadmap.md` holds the approved order for everything after. `git log --oneline` has one commit per step.
 
