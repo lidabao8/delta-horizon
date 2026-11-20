@@ -35,6 +35,8 @@ export const ACTION_LABELS = {
   quickload: 'Quickload',
   deleteSelected: 'Delete the selected part or node',
   toggleSymmetry: 'Mirror symmetry on or off (builder)',
+  rotatePart: 'Turn the carried or selected part a quarter turn (builder)',
+  flipPart: 'Flip the carried or selected part left for right (builder)',
   undo: 'Undo (builder)',
   redo: 'Redo (builder)',
 } as const;
@@ -86,6 +88,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   quickload: [{ code: 'F9' }],
   deleteSelected: [{ code: 'Delete' }, { code: 'Backspace' }],
   toggleSymmetry: [{ code: 'KeyR' }],
+  rotatePart: [{ code: 'KeyE' }],
+  flipPart: [{ code: 'KeyF' }],
   undo: [{ code: 'KeyZ', meta: true }],
   redo: [{ code: 'KeyZ', meta: true, shift: true }],
 };

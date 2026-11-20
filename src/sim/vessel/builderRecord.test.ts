@@ -1,3 +1,4 @@
+import { withoutPlaces } from './placement';
 import { describe, expect, it } from 'vitest';
 import { golden, normalise } from '../testing/golden';
 import { starterRocket, testCatalog } from '../testing/catalog';
@@ -30,7 +31,7 @@ function script() {
   results['limited'] = setThrustLimit(design, catalog, 'engine-a-1', 0.4);
   results['removed'] = removePart(design, catalog, 'decoupler-1');
   // The starter rocket edited.
-  const starter = starterRocket();
+  const starter = withoutPlaces(starterRocket());
   results['starterStaged'] = setStage(starter, catalog, 'lander-engine', 0);
   results['starterWithoutChute'] = removePart(starter, catalog, 'parachute');
   // A booster rocket: side parts, mirror twins, crossfeed.

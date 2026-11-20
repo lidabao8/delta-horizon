@@ -122,6 +122,7 @@ export const BlueprintSchema = z
       });
     }
 
+    const hasPlaces = placed === blueprint.parts.length;
     const parentOf = new Map(blueprint.parts.map((part) => [part.id, part.attachedTo?.instanceId]));
     const usedNodes = new Set<string>();
     blueprint.parts.forEach((part, index) => {
@@ -134,7 +135,7 @@ export const BlueprintSchema = z
       }
       // A side node can hold several side parts (they are kept apart by not overlapping); top and bottom hold one.
       const nodeKey = `${link.instanceId}/${link.node}`;
-      if ((link.node === 'top' || link.node === 'bottom') && usedNodes.has(nodeKey)) {
+      if (!hasPlaces && (link.node === 'top' || link.node === 'bottom') && usedNodes.has(nodeKey)) {
         ctx.addIssue({
           code: 'custom',
           path,

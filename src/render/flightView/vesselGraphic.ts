@@ -1,5 +1,5 @@
 import type { Graphics } from 'pixi.js';
-import type { Assembly, StackPart } from '../../sim/vessel/assemble';
+import { isSideways, partUp, type Assembly, type StackPart } from '../../sim/vessel/assemble';
 import { PALETTE } from '../palette';
 import { portFacing } from '../../sim/vessel/ports';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
@@ -17,13 +17,22 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0): void {
   // A part turned end for end (a docked partner's, Milestone 7b) is drawn upside down about its own centre:
   // its sides are already right where it sits, only its top and bottom swap.
   const pen = (part: StackPart): Graphics => (part.reversed ? (upsideDown(g, part.centreM) as unknown as Graphics) : g);
+  // A part lying on its side (Milestone SFS) is drawn upright about its own centre, then every point is turned a quarter about it.
+  const drawTurned = (part: StackPart): void => {
+    const upright: StackPart = { ...part, turns: undefined, bottomM: part.centreM - part.heightM / 2 };
+    drawPart(quarterTurned(g, drawnX(part), part.centreM, part.turns === 1 ? 1 : 3) as unknown as Graphics, upright, assembly);
+  };
   // Side parts behind, then each column bottom first, so each part overlaps the one below it cleanly.
   for (const part of assembly.sideParts) {
     if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true));
     else drawPart(pen(part), part, assembly);
   }
   for (const column of [...assembly.columns].reverse()) {
-    for (let index = column.length - 1; index >= 0; index -= 1) drawPart(pen(column[index]!), column[index]!, assembly);
+    for (let index = column.length - 1; index >= 0; index -= 1) {
+      const part = column[index]!;
+      if (isSideways(part)) drawTurned(part);
+      else drawPart(pen(part), part, assembly);
+    }
   }
 }
 
@@ -37,6 +46,32 @@ function upsideDown(g: Graphics, centreY: number) {
     poly: (points: number[]) => (g.poly(points.map((value, index) => (index % 2 === 0 ? value : y(value)))), pen),
     moveTo: (x: number, cy: number) => (g.moveTo(x, y(cy)), pen),
     lineTo: (x: number, cy: number) => (g.lineTo(x, y(cy)), pen),
+    fill: (style: Parameters<Graphics['fill']>[0]) => (g.fill(style), pen),
+    stroke: (style: Parameters<Graphics['stroke']>[0]) => (g.stroke(style), pen),
+  };
+  return pen;
+}
+
+/**
+ * The drawing calls `drawPart` makes, with every point turned a quarter about
+ * (`cx`, `cy`): counter-clockwise for 1 (the part's top toward the screen's
+ * left), clockwise for 3. Rectangles become polygons.
+ */
+function quarterTurned(g: Graphics, cx: number, cy: number, turns: 1 | 3) {
+  const sign = turns === 1 ? 1 : -1;
+  const point = (x: number, y: number): [number, number] => [cx - sign * (y - cy), cy + sign * (x - cx)];
+  const flat = (points: number[]): number[] => {
+    const out: number[] = [];
+    for (let i = 0; i < points.length; i += 2) out.push(...point(points[i]!, points[i + 1]!));
+    return out;
+  };
+  const pen = {
+    rect: (x: number, y: number, w: number, h: number) => (g.poly(flat([x, y, x + w, y, x + w, y + h, x, y + h])), pen),
+    roundRect: (x: number, y: number, w: number, h: number, _radius: number) => (g.poly(flat([x, y, x + w, y, x + w, y + h, x, y + h])), pen),
+    circle: (x: number, y: number, r: number) => (g.circle(...point(x, y), r), pen),
+    poly: (points: number[]) => (g.poly(flat(points)), pen),
+    moveTo: (x: number, y: number) => (g.moveTo(...point(x, y)), pen),
+    lineTo: (x: number, y: number) => (g.lineTo(...point(x, y)), pen),
     fill: (style: Parameters<Graphics['fill']>[0]) => (g.fill(style), pen),
     stroke: (style: Parameters<Graphics['stroke']>[0]) => (g.stroke(style), pen),
   };
@@ -146,6 +181,8 @@ export interface PlumeSource {
   readonly id: string;
   /** The flame points toward the nose: the engine of a docked partner turned end for end (Milestone 7b). */
   readonly up?: true;
+  /** An engine lying on its side: the angle the flame is turned by from pointing toward the tail (rad). */
+  readonly turnRad?: number;
   /** The centre of the nozzle exit: the middle of the engine's base. */
   readonly x: number;
   readonly y: number;
@@ -164,7 +201,12 @@ export function plumeSources(assembly: Assembly, burning: readonly BurningEngine
     const engine = assembly.allParts.find((part) => part.instanceId === id);
     if (!engine?.def.engine || output <= 0) continue;
     // A turned engine's nozzle is at its top in the merged vessel, and its flame points toward the nose.
-    if (engine.reversed) sources.push({ id, up: true, x: drawnX(engine), y: engine.bottomM + engine.heightM, nozzleWidthM: engine.diameterM * 0.8, output });
+    if (isSideways(engine)) {
+      // Lying on its side: the nozzle is on the side its top is not, and the flame leaves that way.
+      const dir = { x: partUp(engine).across, y: -partUp(engine).along };
+      const reach = engine.heightM / 2;
+      sources.push({ id, up: true, turnRad: Math.atan2(dir.x, -dir.y), x: drawnX(engine) + dir.x * reach, y: engine.centreM + dir.y * reach, nozzleWidthM: engine.diameterM * 0.8, output });
+    } else if (engine.reversed) sources.push({ id, up: true, x: drawnX(engine), y: engine.bottomM + engine.heightM, nozzleWidthM: engine.diameterM * 0.8, output });
     else sources.push({ id, x: drawnX(engine), y: engine.bottomM, nozzleWidthM: engine.diameterM * 0.8, output });
   }
   return sources;

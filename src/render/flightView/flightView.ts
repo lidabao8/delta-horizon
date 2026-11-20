@@ -201,7 +201,7 @@ export class FlightView {
       }
       plume.position.set(source.x, source.y);
       // A turned engine's flame points toward the nose (the drawing's flames point toward its tail).
-      plume.rotation = source.up ? Math.PI : 0;
+      plume.rotation = source.turnRad ?? (source.up ? Math.PI : 0);
       drawPlume(plume, {
         output: source.output,
         vacuum: 1 - Math.min(1, vessel.pressureFraction),

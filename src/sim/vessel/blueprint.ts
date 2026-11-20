@@ -42,6 +42,8 @@ export function blueprintFromStack(name: string, entries: readonly StackEntry[])
 export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
   const issues: string[] = [];
   const byId = new Map(blueprint.parts.map((part) => [part.id, part]));
+  // A placed design's joins come from its geometry (the builder works them out); the stacking rules on nodes do not apply to it.
+  const placed = blueprint.parts.every((part) => part.place);
 
   blueprint.parts.forEach((part, index) => {
     const where = `parts[${index}] (${part.id})`;
@@ -95,7 +97,7 @@ export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
     // A side part may be the root of a dropped piece (a booster falls away with its radial decoupler);
     // designs must not start with one (see designIssues).
     const link = part.attachedTo;
-    if (!link) return;
+    if (!link || placed) return;
     const parent = byId.get(link.instanceId);
     const parentDef = parent ? catalog.parts[parent.partId] : undefined;
     if (!parent || !parentDef) return;

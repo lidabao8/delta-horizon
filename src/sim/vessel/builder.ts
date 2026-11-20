@@ -50,7 +50,6 @@ const isSurfaceKey = (blueprint: Blueprint, column: string, catalog?: Catalog): 
 
 /** The parts of a column, top first. */
 export function columnParts(blueprint: Blueprint, column: ColumnKey, catalog?: Catalog): PartInstance[] {
-  blueprint = withoutPlaces(blueprint);
   if (column === null) return coreColumn(blueprint);
   if (isSurfaceKey(blueprint, column, catalog)) return columnThrough(blueprint, byId(blueprint, column)!);
   const held = heldBy(blueprint, column);
@@ -63,7 +62,6 @@ export function columnParts(blueprint: Blueprint, column: ColumnKey, catalog?: C
  * hanging from the side of a tank or capsule (those links carry a height).
  */
 export function columnOfPart(blueprint: Blueprint, id: string): ColumnKey {
-  blueprint = withoutPlaces(blueprint);
   if (coreColumn(blueprint).some((part) => part.id === id)) return null;
   for (const part of blueprint.parts) {
     if (!part.attachedTo) continue;
@@ -123,7 +121,6 @@ export const heldIndexOf = (blueprint: Blueprint, column: ColumnKey, catalog?: C
 
 /** An instance id not yet used in the blueprint: "tank-1", "tank-2" and so on. */
 export function freshId(blueprint: Blueprint, partId: string, taken: ReadonlySet<string> = new Set()): string {
-  blueprint = withoutPlaces(blueprint);
   const used = new Set([...blueprint.parts.map((part) => part.id), ...taken]);
   for (let n = 1; ; n += 1) {
     const id = `${partId}-${n}`;
@@ -139,7 +136,6 @@ export const defaultParams = (catalog: Catalog, partId: string): PartParams | un
 
 /** Closes up gaps in the stage numbers, keeping their order. */
 export function compactStages(blueprint: Blueprint): Blueprint {
-  blueprint = withoutPlaces(blueprint);
   const used = [...new Set(blueprint.parts.flatMap((part) => (part.stage === undefined ? [] : [part.stage])))].sort((a, b) => a - b);
   const renumber = new Map(used.map((stage, index) => [stage, index]));
   return { ...blueprint, parts: blueprint.parts.map((part) => (part.stage === undefined ? part : { ...part, stage: renumber.get(part.stage)! })) };
@@ -418,7 +414,6 @@ export function resizeTank(
 
 /** Sets an engine's thrust limit (and its twin's), kept within 1–100%. Other parts are left alone. */
 export function setThrustLimit(blueprint: Blueprint, catalog: Catalog, id: string, thrustLimit: number): Blueprint {
-  blueprint = withoutPlaces(blueprint);
   const part = byId(blueprint, id);
   if (!part || !catalog.parts[part.partId]?.engine) return blueprint;
   return withParams(blueprint, id, (params) => ({ ...params, thrustLimit: clamp(thrustLimit, MIN_THRUST_LIMIT, 1) }));
@@ -426,7 +421,6 @@ export function setThrustLimit(blueprint: Blueprint, catalog: Catalog, id: strin
 
 /** Turns a radial decoupler's crossfeed (and its twin's) on or off. Other parts are left alone. */
 export function setCrossfeed(blueprint: Blueprint, catalog: Catalog, id: string, crossfeed: boolean): Blueprint {
-  blueprint = withoutPlaces(blueprint);
   const part = byId(blueprint, id);
   if (!part || !catalog.parts[part.partId]?.radialDecoupler || Boolean(part.params?.crossfeed) === crossfeed) return blueprint;
   return withParams(blueprint, id, (params) => ({ ...params, crossfeed }));
@@ -438,7 +432,6 @@ export function setCrossfeed(blueprint: Blueprint, catalog: Catalog, id: string,
  * from then on (manual staging), closed up so there are no empty stages.
  */
 export function setStage(blueprint: Blueprint, catalog: Catalog, id: string, stage: number): Blueprint {
-  blueprint = withoutPlaces(blueprint);
   const numbered = hasManualStaging(blueprint, catalog) ? blueprint : autoStage(blueprint, catalog);
   const part = byId(numbered, id);
   if (!part || part.stage === undefined) return blueprint;
@@ -448,14 +441,12 @@ export function setStage(blueprint: Blueprint, catalog: Catalog, id: string, sta
 
 /** Back to the automatic staging sequence: the design's stage numbers are dropped. */
 export function resetStaging(blueprint: Blueprint): Blueprint {
-  blueprint = withoutPlaces(blueprint);
   if (!blueprint.parts.some((part) => part.stage !== undefined)) return blueprint;
   return { ...blueprint, parts: blueprint.parts.map(({ stage: _stage, ...part }) => part) };
 }
 
 /** Renames the design. A blank name is ignored. */
 export function renameDesign(blueprint: Blueprint, name: string): Blueprint {
-  blueprint = withoutPlaces(blueprint);
   const trimmed = name.trim();
   return trimmed && trimmed !== blueprint.name ? { ...blueprint, name: trimmed } : blueprint;
 }

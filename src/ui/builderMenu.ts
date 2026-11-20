@@ -17,6 +17,8 @@ export interface BuilderMenuFacts {
   readonly stageNumber: number | null;
   readonly stageCount: number;
   readonly canDelete: boolean;
+  /** Whether the part can be turned and flipped: not the root, not a side part (they stay upright for now). */
+  readonly canTurn?: boolean;
   readonly mirrored: boolean;
   /** The lowest thrust limit research allows (0 in Sandbox). */
   readonly minThrustLimit: number;
@@ -27,6 +29,8 @@ export type BuilderMenuAction =
   | { readonly kind: 'crossfeed'; readonly on: boolean }
   | { readonly kind: 'resize'; readonly lengthDeltaM?: number; readonly diameterDeltaM?: number }
   | { readonly kind: 'stage'; readonly stage: number }
+  | { readonly kind: 'turn' }
+  | { readonly kind: 'flip' }
   | { readonly kind: 'delete' };
 
 export interface BuilderMenuItem {
@@ -70,6 +74,9 @@ export function builderMenuModel(facts: BuilderMenuFacts): BuilderMenuModel {
       { label: `Fire earlier (now stage ${facts.stageNumber})`, action: { kind: 'stage', stage: facts.stageNumber - 2 }, disabled: facts.stageNumber <= 1 },
       { label: 'Fire later', action: { kind: 'stage', stage: facts.stageNumber }, disabled: false },
     );
+  }
+  if (facts.canTurn) {
+    items.push({ label: 'Turn a quarter (E)', action: { kind: 'turn' } }, { label: 'Flip (F)', action: { kind: 'flip' } });
   }
   items.push({ label: facts.mirrored ? 'Delete (and its twin)' : 'Delete', action: { kind: 'delete' }, disabled: !facts.canDelete });
   return { title: facts.name, items };

@@ -1,10 +1,10 @@
 import { Container, Graphics } from 'pixi.js';
 import type { Vec2 } from '../../sim/math/vec2';
-import type { Assembly, StackPart } from '../../sim/vessel/assemble';
+import { acrossSpanM, alongSpanM, type Assembly, type StackPart } from '../../sim/vessel/assemble';
 import { drawVessel, drawnX } from '../flightView/vesselGraphic';
-import type { DropTarget } from './targets';
 
-export type { ColumnKey, DropTarget } from './targets';
+/** Where a dragged part would snap, for the old drop marks (unused by the free builder, which shows the ghost instead). */
+export type DropTarget = never;
 
 const MIN_ZOOM = 8;
 const MAX_ZOOM = 160;
@@ -30,8 +30,8 @@ export interface BuilderFrame {
   readonly selectedId: string | null;
   /** Whether the selected part can be resized, so handles are shown. */
   readonly selectedIsTank: boolean;
-  /** Where a dragged part would drop, or null. */
-  readonly dropTarget: DropTarget | null;
+  /** Whether the length handle is at the bottom of the selected part (it grows toward the tail). */
+  readonly handleAtBottom?: boolean;
   /**
    * A part or section being carried, drawn with its drawing origin at `offset`
    * (metres); `snapped` when letting go now would join it to the rocket (drawn
@@ -100,25 +100,25 @@ export class BuilderView {
     return { x: (screenX - this.origin.x) / this.zoom, y: (this.origin.y - screenY) / this.zoom };
   }
 
-  /** The part under a point (metres), with a little slack so narrow parts are easy to hit. */
+  /** The part under a point (metres), with a little slack so narrow parts are easy to hit. The last drawn (on top) wins. */
   partAt(assembly: Assembly, point: Vec2): StackPart | null {
     const slackM = 6 / this.zoom;
-    // Side parts first: they are small and sit against bigger ones.
-    for (const part of [...assembly.sideParts, ...assembly.allParts.filter((p) => p.column >= 0)]) {
-      const halfWidth = part.diameterM / 2 + slackM;
-      if (point.y >= part.bottomM && point.y < part.bottomM + part.heightM && Math.abs(point.x - drawnX(part)) <= halfWidth) {
+    const parts = [...assembly.sideParts, ...assembly.allParts.filter((p) => p.column >= 0)];
+    for (const part of parts) {
+      const halfWidth = acrossSpanM(part) / 2 + slackM;
+      if (point.y >= part.bottomM && point.y < part.bottomM + alongSpanM(part) && Math.abs(point.x - drawnX(part)) <= halfWidth) {
         return part;
       }
     }
     return null;
   }
 
-  /** The resize handle of `part` under a point, if any. */
-  handleAt(part: StackPart, point: Vec2): BuilderHandle | null {
+  /** The resize handle of `part` under a point, if any: the length handle is at the end that grows (the bottom when `atBottom`). */
+  handleAt(part: StackPart, point: Vec2, atBottom = false): BuilderHandle | null {
     const reach = (HANDLE_PX + 5) / this.zoom;
     const x = point.x - drawnX(part);
-    const top = part.bottomM + part.heightM;
-    if (Math.abs(x) <= reach && Math.abs(point.y - top) <= reach) return 'length';
+    const end = atBottom ? part.bottomM : part.bottomM + part.heightM;
+    if (Math.abs(x) <= reach && Math.abs(point.y - end) <= reach) return 'length';
     if (Math.abs(x - part.diameterM / 2) <= reach && Math.abs(point.y - part.centreM) <= reach) return 'diameter';
     return null;
   }
@@ -148,34 +148,19 @@ export class BuilderView {
     if (selected) {
       const half = selected.diameterM / 2;
       const cx = drawnX(selected);
-      g.rect(cx - half - 2 * px, selected.bottomM - 2 * px, selected.diameterM + 4 * px, selected.heightM + 4 * px).stroke({
+      g.rect(cx - acrossSpanM(selected) / 2 - 2 * px, selected.bottomM - 2 * px, acrossSpanM(selected) + 4 * px, alongSpanM(selected) + 4 * px).stroke({
         width: 2 * px,
         color: SELECT_COLOR,
       });
       if (frame.selectedIsTank) {
         const size = HANDLE_PX * px;
         for (const [x, y] of [
-          [cx, selected.bottomM + selected.heightM],
+          [cx, frame.handleAtBottom ? selected.bottomM : selected.bottomM + selected.heightM],
           [cx + half, selected.centreM],
         ] as const) {
           g.rect(x - size, y - size, 2 * size, 2 * size).fill(SELECT_COLOR).stroke({ width: 1.5 * px, color: 0x0b0f17 });
         }
       }
-    }
-
-    const target = frame.dropTarget;
-    if (target?.kind === 'node') {
-      const { x, y, halfWidth: half } = target;
-      g.rect(x - half, y - 2 * px, 2 * half, 4 * px).fill(0xf2c14e);
-      g.circle(x, y, 5 * px).fill(0xf2c14e);
-    } else if (target?.kind === 'column') {
-      const { x, y, halfWidth: half } = target;
-      g.rect(x - half, y - 2 * px, 2 * half, 4 * px).fill(0xf2c14e);
-      g.poly([x - half - 10 * px, y + 6 * px, x - half, y, x - half - 10 * px, y - 6 * px]).fill(0xf2c14e);
-      g.poly([x + half + 10 * px, y + 6 * px, x + half, y, x + half + 10 * px, y - 6 * px]).fill(0xf2c14e);
-    } else if (target?.kind === 'side') {
-      g.circle(target.x, target.y, 6 * px).fill(0xf2c14e);
-      g.rect(target.x - 12 * px, target.y - 1.5 * px, 24 * px, 3 * px).fill(0xf2c14e);
     }
 
     if (frame.markers) this.drawMarkers(g, frame.markers, px);

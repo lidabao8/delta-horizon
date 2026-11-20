@@ -95,12 +95,12 @@ describe('builder operations', () => {
     expect(limit(setThrustLimit(design, catalog, 'stage-1-engine', 0.4))).toBe(0.4);
     expect(limit(setThrustLimit(design, catalog, 'stage-1-engine', 0))).toBe(0.01);
     expect(limit(setThrustLimit(design, catalog, 'stage-1-engine', 3))).toBe(1);
-    expect(setThrustLimit(design, catalog, 'stage-1-tank', 0.4)).toEqual(withoutPlaces(design));
+    expect(setThrustLimit(design, catalog, "stage-1-tank", 0.4)).toBe(design);
   });
 
   it('renames, ignoring blank names', () => {
     expect(renameDesign(starterRocket(), '  Moonshot ').name).toBe('Moonshot');
-    expect(renameDesign(starterRocket(), '   ')).toEqual(withoutPlaces(starterRocket()));
+    expect(renameDesign(starterRocket(), "   ")).toBe(starterRocket());
   });
 
   it('every operation leaves a structurally sound blueprint', () => {
