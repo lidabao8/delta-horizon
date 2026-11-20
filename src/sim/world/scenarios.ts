@@ -4,7 +4,7 @@ import type { Blueprint } from '../data/blueprintSchema';
 import { assemble } from '../vessel/assemble';
 import { splitAtDecoupler, stageList } from '../vessel/staging';
 import type { SimContext } from './context';
-import { spawnInFlight, spawnOnPad } from './spawn';
+import { spawnInFlight, spawnLanded, spawnOnPad } from './spawn';
 import { emptyWorld, type WorldState } from './state';
 import { joinRecords } from './dock';
 import { newCareer } from '../career/state';
@@ -30,6 +30,33 @@ function withoutFirstStage(rocket: Blueprint, sim: SimContext): Blueprint {
 }
 
 const rootBody = (sim: SimContext) => getBody(sim.bodies, sim.bodies.homeId);
+
+/** How high a low circular orbit round a body goes: above its air, and clear of the ground by a fifth of its radius at least. */
+export const lowOrbitAltitudeM = (radiusM: number, airTopM: number): number => Math.max(airTopM > 0 ? airTopM + 20_000 : 0, 0.2 * radiusM);
+
+/** Two scenarios for each world beyond Cradle's moon Lumen (Milestone 11b): a low orbit round it, and the rocket standing on its ground. */
+function otherWorldScenarios(): Scenario[] {
+  return ['ember', 'vesper', 'rust', 'pip', 'flint', 'ash'].flatMap((id): Scenario[] => [
+    {
+      id: `orbit-${id}`,
+      name: `Low orbit at ${id[0]!.toUpperCase()}${id.slice(1)}`,
+      description: 'First stage gone, in a circular orbit just above the air (or the ground), flying with the body’s spin.',
+      build: (sim, rocket) => {
+        const body = getBody(sim.bodies, id);
+        const radiusM = body.radiusM + lowOrbitAltitudeM(body.radiusM, body.atmosphere?.topAltitudeM ?? 0);
+        const direction = Math.sign(body.rotationRateRadS) || 1;
+        const speedMS = Math.sqrt(body.mu / radiusM);
+        return spawnInFlight(emptyWorld(), withoutFirstStage(rocket, sim), id, { r: { x: 0, y: radiusM }, v: { x: -direction * speedMS, y: 0 } }, direction > 0 ? Math.PI : 0, sim, true).world;
+      },
+    },
+    {
+      id: `landed-${id}`,
+      name: `Landed on ${id[0]!.toUpperCase()}${id.slice(1)}`,
+      description: 'The whole rocket standing on the ground, fueled.',
+      build: (sim, rocket) => spawnLanded(emptyWorld(), rocket, id, Math.PI / 2, sim).world,
+    },
+  ]);
+}
 
 export const SCENARIOS: readonly Scenario[] = [
   {
@@ -362,6 +389,7 @@ export const SCENARIOS: readonly Scenario[] = [
       return spawnOnPad(world, rocket, body.id, sim).world;
     },
   },
+  ...otherWorldScenarios(),
 ];
 
 export function findScenario(id: string): Scenario {

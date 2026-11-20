@@ -82,13 +82,20 @@ function addVessel(
 export function spawnOnPad(world: WorldState, blueprint: Blueprint, bodyId: string, sim: SimContext): Spawned {
   const body = getBody(sim.bodies, bodyId);
   if (!body.launchSite) throw new Error(`${body.name} has no launch site.`);
+  return spawnLanded(world, blueprint, bodyId, body.launchSite.longitudeRad, sim);
+}
+
+/** Puts a fully fuelled vessel standing on a body's surface at a longitude (any body with ground) and makes it the active vessel. */
+export function spawnLanded(world: WorldState, blueprint: Blueprint, bodyId: string, longitudeRad: number, sim: SimContext): Spawned {
+  const body = getBody(sim.bodies, bodyId);
+  if (body.isStar) throw new Error(`${body.name} has no surface to stand on.`);
   const assembly = assemble(blueprint, sim.catalog);
-  const pose = landedPose(body, body.launchSite.longitudeRad, standingHeightM(assembly, massProps(assembly, fullPropellant(assembly)), LEGS_OUT.deployed), world.timeS);
+  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, fullPropellant(assembly)), LEGS_OUT.deployed), world.timeS);
   return addVessel(
     world,
     blueprint,
     bodyId,
-    { kind: 'landed', longitudeRad: body.launchSite.longitudeRad },
+    { kind: 'landed', longitudeRad },
     pose.angleRad,
     pose.angularRateRadS,
     false,
