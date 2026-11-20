@@ -53,7 +53,7 @@ What of `DESIGN.md` exists, section by section, first written 2026-11-14 and upd
 
 ## 5. The home system
 
-- Cradle and Lumen: **built.** Halcyon (the root star), Ember, Vesper, Pip, Rust with Flint and Ash: **built as bodies (Milestone 11a and 11b; hooks, system map and faster warp come in 11c and 11d).** The Shards, Hearth, Titanus, Aster and the outer reaches: **not built** (the Shards and Hearth were declined by the user).
+- Cradle and Lumen: **built.** Halcyon (the root star), Ember, Vesper, Pip, Rust with Flint and Ash: **built (Milestone 11): the bodies, the system map (N key), warp to 1,000,000×, Ember's day-side heat, Vesper's crushing air, Rust's thin air, milestones and science values.** Dust storms and sunlight falling with distance are not built (they need Milestone 9). The Shards, Hearth, Titanus, Aster and the outer reaches: **not built** (the Shards and Hearth were declined by the user).
 
 ## 6. Career systems
 

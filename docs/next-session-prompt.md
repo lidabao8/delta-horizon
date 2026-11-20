@@ -1,27 +1,27 @@
-# Prompt for the next session: Milestone 11c and 11d (finish the inner system)
+# Prompt for the next session: the user's choice (Milestone 11 is built)
 
-> Written 2026-11-20, after 11a and 11b were built. The plan is **approved** (`docs/milestone-11.md`): the user said "build 11a" and then "build 11b too, don't pause". Run it on **Opus**. For reviews use the `advisor` subagent (`.claude/agents/advisor.md`) or the built-in advisor tool, not both for one question. **The advisor must be consulted BEFORE each orbit-code, coordinate-system or save-format change** (in 11a it was consulted after; do not repeat that).
+> Written 2026-11-20, after all of Milestone 11 (the inner system, 11a to 11d) was built and committed. **The user has not yet chosen what comes next: ask them first, and list the options below. Do not pick for them.** Run on **Opus**. For reviews use the `advisor` subagent (`.claude/agents/advisor.md`) or the built-in advisor tool, not both for one question; consult it **before** any change to the physics core, orbit code, coordinate system or save format.
 
 You are taking over Delta Horizon, a 2D rocketry game in TypeScript (Vite, PixiJS, Vitest, Zod). The user, Terence, is not a command-line expert and wants a complete, playable game. Run setup commands yourself and explain things plainly.
 
 ## Read first
-1. `CLAUDE.md`, then `docs/decisions.md` (the last lines: Milestone 11 decisions), then `docs/handoff.md` (the "Milestone 11a and 11b" section: state, limits, hand checks 67 to 69), then **`docs/milestone-11.md`** (the approved plan: steps 11c and 11d, their "done when", the table of sensitive steps).
-2. The code: `src/sim/bodies/system.ts` (root, home, `isStar`), `src/sim/world/soi.ts`, `rails.ts`, `warp.ts` (`railsTick`), `src/sim/orbit/events.ts` and `patches.ts` (the one event finder), `src/app/flightScene.ts` (`mapFrame`: it filters the map to the vessel's body family as a stopgap), `src/render/mapView/mapView.ts`, `data/bodies.json`, `data/tuning.json` (`railsWarpLevels`).
-3. Run `npm install` if needed, `npm test` (1,250 tests in 132 files), `npm run build`, `git log --oneline | head`. Tell the user if anything fails.
+1. `CLAUDE.md`, then `docs/decisions.md` (the last lines), then `docs/handoff.md` (the Milestone 11c/11d and 11a/11b sections: state, findings, hand checks 67 to 77 that the user still has to do), then `docs/design-status.md` and `docs/roadmap.md`.
+2. Run `npm install` if needed, `npm test` (1,302 tests in 136 files), `npm run build`, `git log --oneline | head`. Tell the user if anything fails.
 
-## What is left (from the plan)
-- **11c-1: the system map.** A scope control: Local (today) and System (Halcyon at the center, planet orbits as ellipses, the vessel's patch chain across spheres). Subtract in float64 before drawing; test that drawn coordinates at Rust's distance stay small. Remove the map's stopgap family filter in `flightScene.mapFrame` once the scopes exist. Look at the HUD and flight view for a vessel in Halcyon's frame (altitude and "Surface" speed are measured against Halcyon; decide what the HUD should show out there).
-- **11c-2: the event finder across planets** (advisor first): SOI exit from Cradle, entry to Rust and then Flint or Ash, closest approach, a 5-patch chain, search horizon sized from periods up to 217 days. Already verified in 11b: Pip's, Ash's and Flint's small spheres are caught at top warp (`smallSpheres.test.ts`). Test a Cradle to Rust transfer predicted equals rails warp.
-- **11c-3: rails warp to 1,000,000×**: append it to `railsWarpLevels` (old saves keep their index), the `Pilot` flies a Cradle to Rust transfer and capture as a new test; `mission.test.ts` and `progression.test.ts` must not change.
-- **11c-4: HUD and map date** in days and years once long.
-- **11d:** Ember day-side surface heat and Vesper's per-part crush pressure (plan question 3, recommended: both, with new body and part fields and a high default so Cradle is unaffected; state the warp catch-up in a code comment); science multipliers and regions for the new worlds (a balance call: instruments must not buy the tree, `scienceBudget.test.ts`; advisor first); career milestones ("Land on Rust", "Land on Vesper", "Land on Ember", "Reach Pip", "Land on a Rust moon", "Orbit Halcyon"); the engineer's panel body selector and Δv budget legs; a few hints; a scripted Rust landing and Vesper aerobrake as balance checks. Vesper's air ends abruptly at 140 km with about 2e-4 kg/m3 left: look at it.
+## The options to put to the user
+- **Milestone 9: probes, power and comms** (not built; it also brings sunlight falling with distance, which the inner-system hooks left out, and Rust's dust storms).
+- **Milestone 12: transfer planning and Era 4 propulsion** (the transfer window planner, aerocapture predictions, nuclear thermal; the Rust transfer is now flown by hand from the map).
+- **Later roadmap items** in `docs/roadmap.md` (13 crew and life support, 14 contracts and facilities, 15 reusability, 16 ISRU and depots, 17 Hardcore and Challenges, 18 whole-game balance and the finished tech tree, S part sprites).
+- **Fixes from Milestone 11 the user may want:** direct aerocapture at Vesper is impossible with the Milestone 10 heating (see the handoff: change Vesper's air or the heating power?); the science-budget guard and the tree's size (Milestone 18); the "Lumen transfer" panel showing at any body; Halcyon-frame HUD wording; a scripted planet transfer for the pilot.
+- **Still queued from before:** gimbal visuals, every engine gimbals (remove the Gimbal Engine), RCS exhaust effects and an RCS off switch, and the small Milestone 10 loose ends (`docs/handoff.md`).
+- **The user's hand checks** 8, 55 to 66 and 67 to 77 have never been done: offer to walk through them.
 
-## Rules (from the milestone and CLAUDE.md)
-- Never change an expected value in `mission.test.ts` or `progression.test.ts`, or re-record a golden, without asking the user. Cradle to Lumen must fly exactly as before.
-- Save format stays 14 unless a new saved field is needed (then one bump with a migration and an old fixture).
-- No probes, power, comms (9), no transfer planner (12), no crew, contracts, reusability, sprites. No Shards or Hearth. No sunlight.
-- Each step: tests, `set -o pipefail; npm test 2>&1 | tail -6 && npm run build && git add -A && git commit -m "..."`, look in the browser at anything visible (dev server on port 5173 may already run: use `preview_start` with `url`), tick the step in `docs/milestone-11.md`, log decisions in `docs/decisions.md`. Commit on `main`, do not push.
-- If the user's play-testing is unavailable (assume so), balance is by script only; hand checks go in `docs/handoff.md` from 70 on.
+## Rules (from CLAUDE.md and the milestone work)
+- Plan before big changes and wait for approval; follow an approved plan step by step; keep `docs/decisions.md` current with one dated line per decision.
+- Never change an expected value in `mission.test.ts` or `progression.test.ts`, or re-record a golden record, without asking the user. The goldens include `goldenMission` and `goldenReturn` (Cradle to Lumen and back, made before Halcyon became the root).
+- Save format stays 14 unless a new saved field is needed (then one bump with a migration and an old-version fixture).
+- Each step: tests, `set -o pipefail; npm test 2>&1 | tail -6 && npm run build && git add -A && git commit -m "..."`; look in the browser at anything visible (a dev server may already run on port 5173: use `preview_start` with a `url`); commit on `main`, do not push.
+- Facts that bite: `homeId` (Cradle) is not `rootId` (Halcyon); `warpToIndex(tuning)` is the "top" level the tests use, the real top is 1,000,000×; a game day is Cradle's 6 hours; Vesper's air crushes tanks, so scenarios there use a capsule.
 
 ## At the end
-Update `docs/handoff.md`, `docs/design-status.md`, `CLAUDE.md`; rewrite this file as the prompt for whatever the user chooses next (do not pick for them; list: Milestone 9, 12, the queued gimbal and RCS follow-ups, the small Milestone 10 loose ends); commit; give a short plain summary including questions needing the user's decision (moon names Flint and Ash are placeholders; play-testing).
+Update `docs/handoff.md`, `docs/design-status.md`, `CLAUDE.md`; rewrite this file for what comes after; commit; give the user a short plain summary with the decisions you need from them.
