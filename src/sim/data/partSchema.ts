@@ -51,6 +51,8 @@ const EngineSchema = z
     ispSlS: positive,
     /** How far the nozzle swings either way (degrees, Milestone 5). Absent: fixed. A burning gimbal engine adds turning torque. */
     gimbalDeg: z.number().positive().max(20).optional(),
+    /** A solid rocket motor (Milestone 10): no throttle and no shutdown, it burns its own propellant (the part is also a fixed-size tank) from the moment it is lit until it is spent. */
+    solid: z.boolean().optional(),
   })
   .superRefine((engine, ctx) => {
     if (engine.ispSlS > engine.ispVacS) {
@@ -131,6 +133,10 @@ const ParachuteSchema = z.strictObject({
   /** Drag coefficient times area when fully open (m²). */
   deployedDragAreaM2: positive,
   maxSafeDeploySpeedMS: positive,
+  /** A drogue (Milestone 10): it opens by itself while the vessel is armed, descending, below `openBelowM` and slower than its safe speed, and stays out, slowing the vessel for the main chutes. */
+  drogue: z.boolean().optional(),
+  /** The height a drogue opens below (m). Mains use the tuning file's `parachuteOpenBelowM`. */
+  openBelowM: positive.optional(),
 });
 
 /**

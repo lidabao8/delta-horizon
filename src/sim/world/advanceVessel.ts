@@ -7,7 +7,7 @@ import { heatFluxWm2, leadingParts, stepHeat } from '../flight/heat';
 import { jointLoads, overPressure, partThrusts, worstJoint } from '../flight/structure';
 import { dragAreaAt, enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
 import { integrateSegment } from '../flight/integrator';
-import { parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type ParachuteState, type ParachuteWait } from '../flight/parachute';
+import { drogueAreaM2, drogueOpenBelowM, drogueSafeSpeedMS, fullParachuteAreaM2, parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type ParachuteState, type ParachuteWait } from '../flight/parachute';
 import { attitudeControl, type SasMode, type VelocityReference } from '../flight/sas';
 import type { Tuning } from '../data/tuningSchema';
 import type { Vec2 } from '../math/vec2';
@@ -106,10 +106,12 @@ export function engineSwitchedOff(vessel: VesselState, engine: StackPart): boole
 
 /** The engines of `plan` that burn: lit, switched on, with the throttle up and a pool to draw on. */
 function burningIn(vessel: VesselState, plan: FeedPlan): EngineStatus['burningEngines'] {
-  if (vessel.throttle <= 0) return [];
+  // A solid motor (Milestone 10) has no throttle and no shutdown: once lit it burns at full thrust until its propellant is spent.
+  const solid = (engine: PlannedEngine): boolean => engine.part.def.engine?.solid === true;
+  if (vessel.throttle <= 0 && !plan.engines.some(solid)) return [];
   return plan.engines
-    .filter((engine) => engine.pool !== null && engineLit(vessel, engine.part) && !engineSwitchedOff(vessel, engine.part))
-    .map((engine) => ({ engine, output: vessel.throttle * engine.part.thrustLimit }));
+    .filter((engine) => engine.pool !== null && engineLit(vessel, engine.part) && (solid(engine) || (vessel.throttle > 0 && !engineSwitchedOff(vessel, engine.part))))
+    .map((engine) => ({ engine, output: solid(engine) ? 1 : vessel.throttle * engine.part.thrustLimit }));
 }
 
 export function engineStatus(vessel: VesselState, assembly: Assembly): EngineStatus {
@@ -364,10 +366,26 @@ function advanceFlying(
   let startReference: VelocityReference = vessel.velocityReference;
   const startAltitudeM = Math.hypot(r0.x, r0.y) - body.radiusM;
 
+  // A drogue opens first (Milestone 10): armed, in air, below its height, descending and slow enough.
+  if (parachute.status === 'armed' && parachute.drogueAtS === undefined && drogueAreaM2(assembly) > 0) {
+    const wait = parachuteWait({
+      densityKgM3: airAt(body, startAltitudeM).densityKgM3,
+      heightM: startAltitudeM,
+      airspeedMS: Math.hypot(referenceVelocity(body, r0, v0, 'surface').x, referenceVelocity(body, r0, v0, 'surface').y),
+      verticalSpeedMS: (r0.x * v0.x + r0.y * v0.y) / Math.hypot(r0.x, r0.y),
+      safeSpeedMS: drogueSafeSpeedMS(assembly),
+      openBelowM: drogueOpenBelowM(assembly),
+    });
+    if (wait === null) {
+      parachute = { status: 'armed', drogueAtS: timeS };
+      events.push({ type: 'parachuteDeployed', timeS, vesselId: vessel.id });
+    }
+  }
+
   // An armed parachute opens by itself once low, descending and slow enough.
   // SAS then hangs the vessel tail-down under it, so it lands upright.
-  if (parachute.status === 'armed' && armedParachuteWait(vessel, r0, v0, assembly, props, legsAreOut, sim) === null) {
-    parachute = { status: 'deployed', deployedAtS: timeS };
+  if (parachute.status === 'armed' && fullParachuteAreaM2(assembly) > 0 && armedParachuteWait(vessel, r0, v0, assembly, props, legsAreOut, sim) === null) {
+    parachute = parachute.drogueAtS === undefined ? { status: 'deployed', deployedAtS: timeS } : { status: 'deployed', deployedAtS: timeS, drogueAtS: parachute.drogueAtS };
     sasMode = 'retrograde';
     startReference = 'surface';
     events.push({ type: 'parachuteDeployed', timeS, vesselId: vessel.id });

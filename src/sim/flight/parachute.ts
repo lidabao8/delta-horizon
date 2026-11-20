@@ -7,22 +7,30 @@ import type { Assembly } from '../vessel/assemble';
  */
 export type ParachuteState =
   | { readonly status: 'stowed' }
-  | { readonly status: 'armed' }
-  | { readonly status: 'deployed'; readonly deployedAtS: number }
+  | { readonly status: 'armed'; readonly drogueAtS?: number }
+  | { readonly status: 'deployed'; readonly deployedAtS: number; readonly drogueAtS?: number }
   | { readonly status: 'destroyed' };
 
 export const STOWED: ParachuteState = { status: 'stowed' };
 
-/** Drag area (Cd·A) of every parachute on the vessel when fully open. */
+/** Drag area (Cd·A) of every main parachute on the vessel when fully open (drogues are counted apart). */
 export const fullParachuteAreaM2 = (assembly: Assembly): number =>
-  assembly.allParts.reduce((sum, part) => sum + (part.def.parachute?.deployedDragAreaM2 ?? 0), 0);
+  assembly.allParts.reduce((sum, part) => sum + (part.def.parachute && !part.def.parachute.drogue ? part.def.parachute.deployedDragAreaM2 : 0), 0);
 
-/** The fastest airspeed the vessel's parachutes survive, or Infinity if it has none. */
+/** The fastest airspeed the vessel's main parachutes survive, or Infinity if it has none. */
 export const safeParachuteSpeedMS = (assembly: Assembly): number =>
   assembly.allParts.reduce(
-    (slowest, part) => Math.min(slowest, part.def.parachute?.maxSafeDeploySpeedMS ?? Infinity),
+    (slowest, part) => Math.min(slowest, part.def.parachute && !part.def.parachute.drogue ? part.def.parachute.maxSafeDeploySpeedMS : Infinity),
     Infinity,
   );
+
+/** Drag area of every drogue when open (m²), the fastest airspeed they open at (m/s) and the height they open below (m). */
+export const drogueAreaM2 = (assembly: Assembly): number =>
+  assembly.allParts.reduce((sum, part) => sum + (part.def.parachute?.drogue ? part.def.parachute.deployedDragAreaM2 : 0), 0);
+export const drogueSafeSpeedMS = (assembly: Assembly): number =>
+  assembly.allParts.reduce((slowest, part) => Math.min(slowest, part.def.parachute?.drogue ? part.def.parachute.maxSafeDeploySpeedMS : Infinity), Infinity);
+export const drogueOpenBelowM = (assembly: Assembly): number =>
+  assembly.allParts.reduce((highest, part) => (part.def.parachute?.drogue ? Math.max(highest, part.def.parachute.openBelowM ?? 0) : highest), 0);
 
 /** Why an armed parachute has not opened yet. */
 export type ParachuteWait = 'no air' | 'too high' | 'climbing' | 'too fast';
@@ -64,4 +72,9 @@ export const parachuteDragAreaM2 = (
   state: ParachuteState,
   timeS: number,
   openingTimeS: number,
-): number => fullParachuteAreaM2(assembly) * parachuteOpenFraction(state, timeS, openingTimeS);
+): number => {
+  const main = fullParachuteAreaM2(assembly) * parachuteOpenFraction(state, timeS, openingTimeS);
+  // A drogue that has opened stays open (a vessel with none adds exactly nothing).
+  if (state.status === 'destroyed' || state.status === 'stowed' || state.drogueAtS === undefined) return main;
+  return main + drogueAreaM2(assembly) * clamp((timeS - state.drogueAtS) / openingTimeS, 0, 1);
+};

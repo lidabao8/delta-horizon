@@ -179,6 +179,52 @@
       }
     },
     {
+      "id": "drogue-chute",
+      "name": "Drogue Chute",
+      "dryMassKg": 25,
+      "diameterM": 0.4,
+      "heightM": 0.3,
+      "crashToleranceMS": 8,
+      "costFunds": 250,
+      "drag": {
+        "topCd": 0.35,
+        "bottomCd": 0.8
+      },
+      "parachute": {
+        "deployedDragAreaM2": 20,
+        "maxSafeDeploySpeedMS": 400,
+        "drogue": true,
+        "openBelowM": 9000
+      }
+    },
+    {
+      "id": "solid-motor",
+      "name": "Solid Rocket Motor",
+      "dryMassKg": 300,
+      "diameterM": 1.25,
+      "heightM": 2.4,
+      "crashToleranceMS": 8,
+      "costFunds": 900,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 0.8
+      },
+      "tank": {
+        "minDiameterM": 1.25,
+        "maxDiameterM": 1.25,
+        "minLengthM": 2.4,
+        "maxLengthM": 2.4,
+        "propellantDensityKgM3": 1700,
+        "dryMassFraction": 0.08
+      },
+      "engine": {
+        "thrustVacN": 600000,
+        "ispVacS": 250,
+        "ispSlS": 225,
+        "solid": true
+      }
+    },
+    {
       "id": "heat-shield",
       "name": "Heat Shield",
       "dryMassKg": 200,
@@ -191,6 +237,7 @@
         "bottomCd": 1.0
       },
       "maxTempK": 1800,
+      "maxQPa": 3000000,
       "heatShield": {
         "ablatorFraction": 0.5,
         "ablationJPerKg": 80000000
@@ -215,6 +262,7 @@
         "bottomCd": 0.8
       },
       "maxTempK": 2400,
+      "maxQPa": 3000000,
       "shape": "cone",
       "resize": {
         "minDiameterM": 0.5,

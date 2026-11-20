@@ -88,7 +88,9 @@ function topology(assembly: Assembly): Topology {
     const queue: { part: StackPart; from: string | null }[] = [{ part: engine, from: null }];
     while (queue.length > 0) {
       const { part, from } = queue.shift()!;
-      if (part.propellantCapacityKg > 0) reach.push(part);
+      // A solid motor's propellant is its own: no other engine draws on it, and it draws on no other tank.
+      if (part.propellantCapacityKg > 0 && (!part.def.engine?.solid || part === engine)) reach.push(part);
+      if (engine.def.engine?.solid && part === engine) continue;
       let next: StackPart[];
       // A stack decoupler and a docking port are walls (engines never draw across a dock).
       if ((part.def.decoupler || part.def.dockingPort) && part !== engine) next = [];

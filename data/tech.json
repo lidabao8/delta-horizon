@@ -96,6 +96,34 @@
       }
     },
     {
+      "id": "drogueChutes",
+      "name": "Drogue chutes",
+      "description": "A small chute that opens high and slows a fast fall before the main parachute.",
+      "costScience": 25,
+      "requires": [
+        "sas"
+      ],
+      "unlocks": {
+        "parts": [
+          "drogue-chute"
+        ]
+      }
+    },
+    {
+      "id": "solidMotors",
+      "name": "Solid motors",
+      "description": "Cheap, strong motors with no throttle and no shutdown: once lit, they burn until they are spent.",
+      "costScience": 30,
+      "requires": [
+        "staging"
+      ],
+      "unlocks": {
+        "parts": [
+          "solid-motor"
+        ]
+      }
+    },
+    {
       "id": "heatShields",
       "name": "Heat shields",
       "description": "An ablative shield for the front of a capsule: the fast return from Lumen burns an unprotected one up.",
