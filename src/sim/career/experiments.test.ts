@@ -37,8 +37,8 @@ const fly = (instruments: string[], bodyId: string, altitudeM: number, speedMS =
   return spawnInFlight(world, fitted(...instruments), bodyId, { r, v }, 0, sim).world;
 };
 
-const run = (world: WorldState, partId: string): { world: WorldState; events: SimEvent[] } => applyCommand(world, { type: 'runExperiment', partId }, sim);
-const refusal = (result: { events: SimEvent[] }) => result.events.find((event) => event.type === 'experimentRefused');
+const run = (world: WorldState, partId: string): { world: WorldState; events: readonly SimEvent[] } => applyCommand(world, { type: 'runExperiment', partId }, sim);
+const refusal = (result: { events: readonly SimEvent[] }) => result.events.find((event) => event.type === 'experimentRefused');
 
 describe('where an instrument works', () => {
   it('a thermometer works in the air and pays 40% of its value, once', () => {
@@ -92,7 +92,7 @@ describe('pay by location', () => {
     const lumen = body('lumen');
     const names = [0, 90, 180, 270].map((deg) => regionAt(lumen, (deg * Math.PI) / 180, catalog)!.id);
     expect(new Set(names).size).toBe(4);
-    const [a, b] = [0, 270].map((deg) => regionAt(lumen, (deg * Math.PI) / 180, catalog)!.multiplier);
+    const [a = 0, b = 0] = [0, 270].map((deg) => regionAt(lumen, (deg * Math.PI) / 180, catalog)!.multiplier);
     expect(b).toBeGreaterThan(a);
   });
 
