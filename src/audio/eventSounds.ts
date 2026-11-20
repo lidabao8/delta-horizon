@@ -42,6 +42,7 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
     case 'legsMoving':
       return active ? cue('click') : null;
     case 'legsRefused':
+    case 'experimentRefused':
       return active ? cue('denied') : null;
     case 'parachuteDeployed':
       return active ? cue('parachute') : null;
@@ -68,6 +69,7 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
     case 'milestoneReached':
       return active ? cue('chime') : null;
     case 'scienceRecorded':
+    case 'experimentDone':
     case 'recoveryPaid':
       return active ? cue('click') : null;
     case 'liftoff':

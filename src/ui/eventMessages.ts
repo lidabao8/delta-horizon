@@ -14,6 +14,7 @@ const BAND_NAMES: Readonly<Record<string, string>> = {
   highAir: 'high in the air over',
   lowSpace: 'in space near',
   highSpace: 'in space high over',
+  flyby: 'flying past',
 };
 
 /** A science situation in words: "high in the air over Cradle". */
@@ -149,6 +150,17 @@ export function eventMessage(
       return concernsActive ? { text: 'Maneuver complete', tone: 'good' } : null;
     case 'scienceRecorded':
       return concernsActive ? { text: `Science recorded: ${situationName(event.situation, bodyName)} (+${formatScience(event.science)})`, tone: 'good' } : null;
+    case 'experimentDone': {
+      const [instrument = '', where = ''] = event.key.split('@');
+      const [situation = '', region] = where.split('#');
+      const name = capitalise(instrument.replace(/-/g, ' '));
+      const place = `${situationName(situation, bodyName)}${region ? `, ${region}` : ''}`;
+      return concernsActive ? { text: event.science > 0 ? `${name}: ${place} (+${formatScience(event.science)})` : `${name}: ${place} stored (already counted)`, tone: 'good' } : null;
+    }
+    case 'experimentRefused': {
+      const why = { notInstrument: 'That is not an instrument', wrongPlace: 'That instrument does not work here', alreadyDone: 'Already done here', railsWarp: 'Not while time-warping fast' }[event.reason];
+      return concernsActive ? { text: why, tone: 'bad' } : null;
+    }
     case 'milestoneReached':
       return { text: `Milestone: ${MILESTONE_NAMES[event.milestone] ?? event.milestone} (+${formatFunds(event.funds)}, +${formatScience(event.science)})`, tone: 'good' };
     case 'recoveryPaid':

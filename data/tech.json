@@ -235,23 +235,9 @@
       }
     },
     {
-      "id": "imaging",
-      "name": "Imaging",
-      "description": "A camera: its pictures are worth most when they are brought home.",
-      "costScience": 30,
-      "requires": [
-        "instruments"
-      ],
-      "unlocks": {
-        "parts": [
-          "camera"
-        ]
-      }
-    },
-    {
       "id": "fields",
-      "name": "Particles and fields",
-      "description": "A Geiger counter and a magnetometer for high air and space.",
+      "name": "Magnetic fields",
+      "description": "A magnetometer for high air and space, and for flying past a world.",
       "costScience": 40,
       "requires": [
         "instruments",
@@ -259,7 +245,6 @@
       ],
       "unlocks": {
         "parts": [
-          "geiger-counter",
           "magnetometer"
         ]
       }
@@ -267,30 +252,14 @@
     {
       "id": "surfaceScience",
       "name": "Surface science",
-      "description": "A seismometer and a sample scoop for the ground of another world.",
+      "description": "A seismometer for the ground of another world: where you land decides what it is worth.",
       "costScience": 45,
       "requires": [
         "landerEngine"
       ],
       "unlocks": {
         "parts": [
-          "seismometer",
-          "surface-sample"
-        ]
-      }
-    },
-    {
-      "id": "orbitalSurvey",
-      "name": "Orbital survey",
-      "description": "A mapping camera that reads a world from low orbit, region by region.",
-      "costScience": 60,
-      "requires": [
-        "fields",
-        "navigation"
-      ],
-      "unlocks": {
-        "parts": [
-          "mapping-camera"
+          "seismometer"
         ]
       }
     }

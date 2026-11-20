@@ -36,12 +36,8 @@ describe('loadCatalog with the real data files', () => {
       // Milestone 8: the instruments, small parts that sit inside a host part.
       'thermometer',
       'barometer',
-      'camera',
-      'geiger-counter',
       'magnetometer',
       'seismometer',
-      'mapping-camera',
-      'surface-sample',
     ]);
     expect(catalog.parts['engine-a']?.engine).toEqual({ thrustVacN: 400000, ispVacS: 320, ispSlS: 280 });
     expect(catalog.parts['capsule']?.command?.torqueNm).toBe(5000);

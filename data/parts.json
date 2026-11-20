@@ -270,10 +270,11 @@
           "lowAir",
           "highAir",
           "lowSpace",
-          "highSpace"
+          "highSpace",
+          "flyby"
         ],
         "value": 1.0,
-        "regional": false
+        "regional": true
       }
     },
     {
@@ -294,56 +295,8 @@
           "lowAir",
           "highAir"
         ],
-        "value": 1.2,
-        "regional": false
-      }
-    },
-    {
-      "id": "camera",
-      "name": "Camera",
-      "dryMassKg": 20,
-      "diameterM": 0.3,
-      "heightM": 0.2,
-      "crashToleranceMS": 20,
-      "costFunds": 600,
-      "drag": {
-        "topCd": 0.01,
-        "bottomCd": 0.01
-      },
-      "overlay": true,
-      "instrument": {
-        "bands": [
-          "landed",
-          "lowAir",
-          "highAir",
-          "lowSpace"
-        ],
-        "value": 1.0,
-        "regional": true,
-        "returnedOnly": true
-      }
-    },
-    {
-      "id": "geiger-counter",
-      "name": "Geiger Counter",
-      "dryMassKg": 15,
-      "diameterM": 0.3,
-      "heightM": 0.2,
-      "crashToleranceMS": 20,
-      "costFunds": 700,
-      "drag": {
-        "topCd": 0.01,
-        "bottomCd": 0.01
-      },
-      "overlay": true,
-      "instrument": {
-        "bands": [
-          "highAir",
-          "lowSpace",
-          "highSpace"
-        ],
-        "value": 1.5,
-        "regional": false
+        "value": 1.4,
+        "regional": true
       }
     },
     {
@@ -361,11 +314,13 @@
       "overlay": true,
       "instrument": {
         "bands": [
+          "highAir",
           "lowSpace",
-          "highSpace"
+          "highSpace",
+          "flyby"
         ],
-        "value": 1.5,
-        "regional": false
+        "value": 1.6,
+        "regional": true
       }
     },
     {
@@ -385,52 +340,8 @@
         "bands": [
           "landed"
         ],
-        "value": 2.0,
+        "value": 2.2,
         "regional": true
-      }
-    },
-    {
-      "id": "mapping-camera",
-      "name": "Orbital Mapping Camera",
-      "dryMassKg": 40,
-      "diameterM": 0.3,
-      "heightM": 0.2,
-      "crashToleranceMS": 20,
-      "costFunds": 1800,
-      "drag": {
-        "topCd": 0.01,
-        "bottomCd": 0.01
-      },
-      "overlay": true,
-      "instrument": {
-        "bands": [
-          "lowSpace"
-        ],
-        "value": 2.5,
-        "regional": true
-      }
-    },
-    {
-      "id": "surface-sample",
-      "name": "Surface Sample",
-      "dryMassKg": 25,
-      "diameterM": 0.3,
-      "heightM": 0.2,
-      "crashToleranceMS": 20,
-      "costFunds": 800,
-      "drag": {
-        "topCd": 0.01,
-        "bottomCd": 0.01
-      },
-      "overlay": true,
-      "instrument": {
-        "bands": [
-          "landed"
-        ],
-        "value": 2.0,
-        "regional": true,
-        "returnedOnly": true,
-        "sample": true
       }
     }
   ]

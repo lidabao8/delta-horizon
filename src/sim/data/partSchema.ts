@@ -117,15 +117,14 @@ const DockingPortSchema = z.strictObject({
 
 /**
  * An instrument (Milestone 8d): an experiment the player runs while the vessel is in one of `bands`. It pays `value` times the
- * band's science value times the body's multiplier, once per situation (and region, where `regional`), 40% when it is run and
- * 60% when it is brought home; `returnedOnly` pays all of it on recovery. `sample` marks the surface sample (bonus on return).
+ * band's science value times the body's multiplier times the region's, once per situation and region, 40% when it is run and
+ * 60% when it is brought home.
  */
 export const InstrumentSchema = z.strictObject({
-  bands: z.array(z.enum(['landed', 'lowAir', 'highAir', 'lowSpace', 'highSpace'])).min(1),
+  bands: z.array(z.enum(['landed', 'lowAir', 'highAir', 'lowSpace', 'highSpace', 'flyby'])).min(1),
   value: positive,
+  /** Where the band has regions (landed, low air, low space), the instrument pays per region. */
   regional: z.boolean(),
-  returnedOnly: z.boolean().optional(),
-  sample: z.boolean().optional(),
 });
 
 const ParachuteSchema = z.strictObject({

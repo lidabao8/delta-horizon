@@ -147,6 +147,22 @@ export type SimEvent =
       readonly science: number;
     }
   | {
+      /** An instrument was run (Milestone 8d); `science` is what was paid now (0 when this was done before, or in Sandbox). */
+      readonly type: 'experimentDone';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly partId: string;
+      readonly key: string;
+      readonly science: number;
+    }
+  | {
+      readonly type: 'experimentRefused';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly partId: string;
+      readonly reason: 'notInstrument' | 'wrongPlace' | 'alreadyDone' | 'railsWarp';
+    }
+  | {
       readonly type: 'milestoneReached';
       readonly timeS: number;
       readonly vesselId: string;

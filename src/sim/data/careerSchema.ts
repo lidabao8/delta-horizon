@@ -24,7 +24,18 @@ export type MilestoneId = (typeof MILESTONE_IDS)[number];
 
 const RewardSchema = z.strictObject({ funds: nonNegative, science: nonNegative });
 
+/** A named arc of a body's surface, by body-fixed longitude in degrees (Milestone 8c): the 2D form of a biome. */
+const RegionSchema = z.strictObject({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  fromDeg: z.number(),
+  toDeg: z.number(),
+  /** Every experiment done here is worth this much more. */
+  multiplier: positive,
+});
+
 const ScienceBodySchema = z.strictObject({
+  regions: z.array(RegionSchema).optional(),
   /** Every situation at this body is worth its band's value times this. */
   multiplier: positive,
   /** Below this height the air is "low"; above it, up to the top of the atmosphere, "high". Bodies without air ignore it. */
@@ -74,6 +85,8 @@ export const CareerFileSchema = z.strictObject({
   science: z.strictObject({
     /** The share of a situation's value credited when it is first recorded; the rest comes on recovery. */
     transmitFraction: fraction,
+    /** The value of a flyby: in space around a body on a path that will not come back (instruments only). */
+    flyby: nonNegative,
     bands: z.strictObject({
       landed: nonNegative,
       lowAir: nonNegative,

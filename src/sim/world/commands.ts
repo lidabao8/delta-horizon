@@ -22,6 +22,8 @@ import { warpTargetTime } from './warpTarget';
 import { placeNode, withoutNode } from './nodes';
 import { research, upgradeLaunchpad } from '../career/launch';
 import { allowed } from '../career/tech';
+import { experimentAt, experimentShares, placeOf } from '../career/experiments';
+import { credit } from '../career/state';
 import { vesselAssembly } from '../vessel/merged';
 import { advanceOwner, nextStageOwner, ownedBy, prefixOfOwner } from './mergedStaging';
 import { decouplerPushes, splitVessel } from './split';
@@ -104,7 +106,9 @@ export type Command =
   /** Career: buy the next launchpad level. Refused if there is none or it is not affordable. */
   | { readonly type: 'upgradeLaunchpad' }
   /** Swings the landing legs out, or in. Refused while landed; nothing happens on a vessel without legs. */
-  | { readonly type: 'toggleLegs' };
+  | { readonly type: 'toggleLegs' }
+  /** Runs an instrument (Milestone 8d): it must be in a situation it works in, and not in rails warp. Pays the first time anyone does it here. */
+  | { readonly type: 'runExperiment'; readonly partId: string };
 
 export interface CommandResult {
   readonly world: WorldState;
@@ -190,6 +194,34 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
         ...owner,
         disabledEngines: command.enabled ? owner.disabledEngines.filter((other) => other !== id) : [...new Set([...owner.disabledEngines, id])],
       })));
+    }
+
+    case 'runExperiment': {
+      const refuse = (reason: 'notInstrument' | 'wrongPlace' | 'alreadyDone' | 'railsWarp'): CommandResult => ({
+        world,
+        events: [{ type: 'experimentRefused', timeS: world.timeS, vesselId: vessel.id, partId: command.partId, reason }],
+      });
+      const part = vesselAssembly(vessel, sim.catalog).overlays?.find((candidate) => candidate.instanceId === command.partId);
+      if (!part?.def.instrument) return refuse('notInstrument');
+      // The situation is sampled now, so a vessel in rails warp (which can pass through a band unseen) cannot run one.
+      if (isRailsWarp(world, sim.catalog.tuning)) return refuse('railsWarp');
+      const found = experimentAt(part.def, placeOf(vessel, world, sim));
+      if ('refusal' in found) return refuse(found.refusal);
+      const owned = (merged: string): { science: VesselState['science'] } => {
+        const at = merged.indexOf(DOCK_SEPARATOR);
+        return at < 0 ? vessel : vessel.docked.find((dock) => dock.dockId === merged.slice(0, at))!.partner;
+      };
+      const localId = command.partId.includes(DOCK_SEPARATOR) ? command.partId.slice(command.partId.indexOf(DOCK_SEPARATOR) + 1) : command.partId;
+      if (owned(command.partId).science.some((result) => result.partId === localId && result.key === found.key)) return refuse('alreadyDone');
+      const next = withOwner<Pick<VesselState, 'blueprint' | 'disabledEngines' | 'science'>>(vessel, command.partId, (owner, id) => ({ ...owner, science: [...owner.science, { partId: id, key: found.key }] }));
+      let career = world.career;
+      let paid = 0;
+      if (career && !career.experiments.includes(found.key)) {
+        paid = experimentShares(found.key, sim.catalog).transmitted * world.rules.scienceRewardMult;
+        career = { ...credit(career, 0, paid), experiments: [...career.experiments, found.key] };
+      }
+      const done = updated(world, next);
+      return { world: { ...done.world, career }, events: [{ type: 'experimentDone', timeS: world.timeS, vesselId: vessel.id, partId: command.partId, key: found.key, science: paid }] };
     }
 
     case 'setControlPart': {

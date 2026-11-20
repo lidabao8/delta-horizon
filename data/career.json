@@ -24,13 +24,74 @@
       "cradle": {
         "multiplier": 1,
         "lowAirBelowM": 18000,
-        "lowSpaceBelowM": 250000
+        "lowSpaceBelowM": 250000,
+        "regions": [
+          {
+            "id": "plains",
+            "name": "Launch plains",
+            "fromDeg": -45,
+            "toDeg": 45,
+            "multiplier": 1.0
+          },
+          {
+            "id": "dunes",
+            "name": "Dune seas",
+            "fromDeg": 45,
+            "toDeg": 135,
+            "multiplier": 1.25
+          },
+          {
+            "id": "badlands",
+            "name": "Badlands",
+            "fromDeg": 135,
+            "toDeg": 225,
+            "multiplier": 1.5
+          },
+          {
+            "id": "crags",
+            "name": "Cold crags",
+            "fromDeg": 225,
+            "toDeg": 315,
+            "multiplier": 1.75
+          }
+        ]
       },
       "lumen": {
         "multiplier": 4,
-        "lowSpaceBelowM": 50000
+        "lowSpaceBelowM": 50000,
+        "regions": [
+          {
+            "id": "maria",
+            "name": "Dark maria",
+            "fromDeg": -45,
+            "toDeg": 45,
+            "multiplier": 1.0
+          },
+          {
+            "id": "highlands",
+            "name": "Highlands",
+            "fromDeg": 45,
+            "toDeg": 135,
+            "multiplier": 1.4
+          },
+          {
+            "id": "craters",
+            "name": "Crater fields",
+            "fromDeg": 135,
+            "toDeg": 225,
+            "multiplier": 1.7
+          },
+          {
+            "id": "rilles",
+            "name": "Rille valleys",
+            "fromDeg": 225,
+            "toDeg": 315,
+            "multiplier": 2.0
+          }
+        ]
       }
-    }
+    },
+    "flyby": 15
   },
   "milestoneAltitudeM": 10000,
   "orbitMinPeriapsisM": 10000,

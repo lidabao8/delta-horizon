@@ -7,6 +7,7 @@ import { DOCK_SEPARATOR, activeVessel, type VesselState, type WorldState } from 
 import { recoveryFunds, sponsorshipFunds } from './costs';
 import { dockingMilestones, flightMilestones, returnMilestones } from './milestones';
 import { scienceShares, situationOf } from './science';
+import { allResults, experimentShares } from './experiments';
 import { credit, type CareerState } from './state';
 import type { GameRules } from './rules';
 import { vesselAssembly } from '../vessel/merged';
@@ -121,7 +122,14 @@ export function payRecovery(world: WorldState, vessel: VesselState, sim: SimCont
     science += scienceShares(situation, sim.catalog).returned * world.rules.scienceRewardMult;
     returned.push(situation);
   }
-  let next: CareerState = { ...credit(career, funds, science), returned };
+  // Instrument results: the returned share, once per (instrument, situation, region) in the whole game.
+  const experimentsReturned = [...career.experimentsReturned];
+  for (const result of allResults(vessel)) {
+    if (experimentsReturned.includes(result.key)) continue;
+    science += experimentShares(result.key, sim.catalog).returned * world.rules.scienceRewardMult;
+    experimentsReturned.push(result.key);
+  }
+  let next: CareerState = { ...credit(career, funds, science), returned, ...(experimentsReturned.length === career.experimentsReturned.length ? {} : { experimentsReturned }) };
   const events: SimEvent[] = [
     { type: 'recoveryPaid', timeS: world.timeS, vesselId: vessel.id, vesselName: vessel.name, funds, science },
   ];
