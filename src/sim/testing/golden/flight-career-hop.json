@@ -153,12 +153,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 744.6850189142714,
-       "y": 641019.27261798
+       "x": 744.6870930810966,
+       "y": 641014.4840603317
       },
       "v": {
-       "x": 186.16822487564343,
-       "y": 517.2890035463596
+       "x": 186.171585202664,
+       "y": 510.1795100842469
       }
      },
      "angleRad": 1.5707959364663933,
@@ -217,12 +217,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 1117.0334618660274,
-       "y": 642324.1510900203
+       "x": 1117.0500775440792,
+       "y": 642292.9566276174
       },
       "v": {
-       "x": 186.18657664701036,
-       "y": 788.7426454492582
+       "x": 186.19787334884094,
+       "y": 769.8266978929091
       }
      },
      "angleRad": 1.5707963160712213,
@@ -281,12 +281,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 1472.3782908912988,
-       "y": 644158.9249650994
+       "x": 1472.49172979156,
+       "y": 644080.7514454399
       },
       "v": {
-       "x": 158.39278360217915,
-       "y": 969.5121432430224
+       "x": 158.60491315687344,
+       "y": 940.0165469172523
       }
      },
      "angleRad": 1.8985774273873386,
@@ -345,12 +345,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 1795.1345416188103,
-       "y": 645879.7756372031
+       "x": 1796.1413336245791,
+       "y": 645731.9438946706
       },
       "v": {
-       "x": 163.82134808375304,
-       "y": 770.3650246231155
+       "x": 164.46374154591356,
+       "y": 731.1367040631662
       }
      },
      "angleRad": 1.9449314850690471,
@@ -409,12 +409,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 2126.033390495615,
-       "y": 647296.608072912
+       "x": 2128.6793674770506,
+       "y": 647061.8315098853
       },
       "v": {
-       "x": 166.80767326772028,
-       "y": 655.647215976888
+       "x": 167.79126756228072,
+       "y": 608.2237680416276
       }
      },
      "angleRad": 1.945780489286276,
@@ -473,12 +473,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 2461.609322455659,
-       "y": 648527.7955635731
+       "x": 2466.493544878442,
+       "y": 648191.7422532262
       },
       "v": {
-       "x": 168.63458634967506,
-       "y": 579.9749326336646
+       "x": 169.87636543010686,
+       "y": 526.4717424656279
       }
      },
      "angleRad": 1.9457960393415878,
@@ -537,12 +537,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 2800.1684269979114,
-       "y": 649629.7015841338
+       "x": 2807.7384109952886,
+       "y": 649182.099782994
       },
       "v": {
-       "x": 169.84782828893637,
-       "y": 524.3974021820386
+       "x": 171.2829705726342,
+       "y": 466.596785652554
       }
      },
      "angleRad": 1.9457963241507972,
@@ -603,12 +603,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 3140.757160698322,
-       "y": 650633.0809487401
+       "x": 3151.3527746827394,
+       "y": 650066.6308013729
       },
       "v": {
-       "x": 170.69230154595257,
-       "y": 480.48714019123014
+       "x": 172.27678438441612,
+       "y": 419.6042517674771
       }
      },
      "angleRad": 1.94579632936726,
@@ -669,12 +669,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 3482.777657229801,
-       "y": 651556.5027593132
+       "x": 3496.6654340462383,
+       "y": 650865.9172291198
       },
       "v": {
-       "x": 171.29513175739928,
-       "y": 443.9138703658349
+       "x": 172.99857881963405,
+       "y": 380.7751199708081
       }
      },
      "angleRad": 1.9457963294628036,
@@ -735,12 +735,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 4858.592697316394,
-       "y": 654640.7997724689
+       "x": 4887.350557010335,
+       "y": 653425.354042555
       },
       "v": {
-       "x": 172.40037940873557,
-       "y": 333.8666463732885
+       "x": 174.3338777637935,
+       "y": 267.4571291768793
       }
      },
      "angleRad": 1.9457963294645835,
@@ -801,12 +801,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 6238.522448497946,
-       "y": 656958.7894609876
+       "x": 6282.429308572176,
+       "y": 655220.3051943545
       },
       "v": {
-       "x": 172.4701894541493,
-       "y": 247.72634089526736
+       "x": 174.31733350227378,
+       "y": 183.2880065246113
       }
      },
      "angleRad": 1.9457963294645835,
@@ -837,7 +837,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -845,8 +845,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -868,12 +867,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 7616.760994838767,
-       "y": 658625.2181331838
+       "x": 7675.126307852095,
+       "y": 656375.3554564988
       },
       "v": {
-       "x": 172.0229535472548,
-       "y": 169.66510193843
+       "x": 173.79107030272078,
+       "y": 106.10251873644289
       }
      },
      "angleRad": 1.9457963294645835,
@@ -890,8 +889,7 @@
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -905,7 +903,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -913,8 +911,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -936,12 +933,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 8989.99235782969,
-       "y": 659681.4319265512
+       "x": 9062.177095673527,
+       "y": 656923.858188379
       },
       "v": {
-       "x": 171.2363585043773,
-       "y": 94.68761242966627
+       "x": 172.92466927049907,
+       "y": 31.196741365239674
       }
      },
      "angleRad": 1.9457963294645835,
@@ -958,8 +955,7 @@
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -973,7 +969,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -981,8 +977,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1004,12 +999,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 10355.86780685376,
-       "y": 660142.9558073757
+       "x": 10441.817037241482,
+       "y": 656875.67781019
       },
       "v": {
-       "x": 170.2005926149212,
-       "y": 20.76325830829985
+       "x": 172.02364978787006,
+       "y": -43.10227675978183
       }
      },
      "angleRad": 1.9457963294645835,
@@ -1026,8 +1021,7 @@
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1041,7 +1035,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -1049,8 +1043,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1072,12 +1065,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 11713.253247383353,
-       "y": 660014.3580515155
+       "x": 11815.01939192015,
+       "y": 656239.6681706342
       },
       "v": {
-       "x": 169.163991592039,
-       "y": -52.79188918197413
+       "x": 171.316007868895,
+       "y": -115.32737990153996
       }
      },
      "angleRad": 1.9457963294645835,
@@ -1094,8 +1087,7 @@
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1109,7 +1101,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -1117,8 +1109,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1140,12 +1131,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 13062.691081863302,
-       "y": 659301.9917835031
+       "x": 13183.742824849985,
+       "y": 655044.6889678506
       },
       "v": {
-       "x": 168.21718128209596,
-       "y": -124.93008093178427
+       "x": 170.9363484931241,
+       "y": -182.13682008333092
       }
      },
      "angleRad": 1.9457963294645835,
@@ -1162,8 +1153,7 @@
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1177,7 +1167,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -1185,8 +1175,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1208,12 +1197,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 14405.2842693967,
-       "y": 658024.6368670545
+       "x": 14551.475707258802,
+       "y": 653354.3570889563
       },
       "v": {
-       "x": 167.48156442591048,
-       "y": -193.57434089225978
+       "x": 171.11129538166747,
+       "y": -238.0195189085323
       }
      },
      "angleRad": 1.9457963294645835,
@@ -1230,8 +1219,7 @@
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1245,7 +1233,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -1253,8 +1241,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1276,12 +1263,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 15743.542690054957,
-       "y": 656224.2983033228
+       "x": 15924.27528023588,
+       "y": 651295.1869966715
       },
       "v": {
-       "x": 167.1801109928895,
-       "y": -254.80216184787713
+       "x": 172.3074354340433,
+       "y": -271.79501511004577
       }
      },
      "angleRad": 1.9457963294645835,
@@ -1298,8 +1285,7 @@
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1313,7 +1299,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -1321,8 +1307,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1344,12 +1329,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 17082.213093833492,
-       "y": 653985.8747383832
+       "x": 17311.170145118856,
+       "y": 649086.310221974
       },
       "v": {
-       "x": 167.64793437375926,
-       "y": -301.63541694237176
+       "x": 174.51161617435315,
+       "y": -276.031034901363
       }
      },
      "angleRad": 1.9457963294645835,
@@ -1366,8 +1351,7 @@
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1381,7 +1365,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -1389,8 +1373,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1412,12 +1395,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 18428.916418884484,
-       "y": 651462.8596448075
+       "x": 18716.748482369083,
+       "y": 646931.8261331578
       },
       "v": {
-       "x": 169.23241503217673,
-       "y": -324.2576871962398
+       "x": 176.83353175480516,
+       "y": -260.45641079738857
       }
      },
      "angleRad": 1.9457963294645835,
@@ -1434,8 +1417,7 @@
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1449,7 +1431,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -1457,8 +1439,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1480,12 +1461,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 19792.994216079696,
-       "y": 648882.30070951
+       "x": 20139.347020300473,
+       "y": 644943.7041819497
       },
       "v": {
-       "x": 171.93922706381355,
-       "y": -315.64266843639575
+       "x": 178.7607265731297,
+       "y": -234.80265161140818
       }
      },
      "angleRad": 1.9457963294645835,
@@ -1502,8 +1483,7 @@
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1517,7 +1497,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -1525,8 +1505,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1548,12 +1527,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 21181.203444582956,
-       "y": 646482.451627777
+       "x": 21575.65675304318,
+       "y": 643189.3776000105
       },
       "v": {
-       "x": 175.10750427990433,
-       "y": -281.2803594074203
+       "x": 180.21767942417807,
+       "y": -203.7996283738997
       }
      },
      "angleRad": 1.9457963294645835,
@@ -1570,8 +1549,7 @@
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1585,7 +1563,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -1593,8 +1571,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1616,12 +1593,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 22593.43060361872,
-       "y": 644405.2807759786
+       "x": 23021.21127581801,
+       "y": 641673.5125806064
       },
       "v": {
-       "x": 177.81433574697266,
-       "y": -237.96768584012872
+       "x": 181.07634992322457,
+       "y": -176.09021784273403
       }
      },
      "angleRad": 1.9457963294645835,
@@ -1638,8 +1615,7 @@
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1653,7 +1629,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -1661,8 +1637,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1684,30 +1659,30 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 24023.75051028967,
-       "y": 642660.8266183226
+       "x": 24475.758082030323,
+       "y": 640483.1851628342
       },
       "v": {
-       "x": 179.6096001769616,
-       "y": -199.590775077607
+       "x": 186.0374686253999,
+       "y": -14.880166294181382
       }
      },
-     "angleRad": 1.9457963294645835,
-     "angularRateRadS": 2.442490654175347e-15,
+     "angleRad": 1.6689298064797298,
+     "angularRateRadS": -0.18494880665183674,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
-     "sasMode": "hold",
+     "sasMode": "retrograde",
      "sasHoldAngleRad": 1.945796329464586,
      "velocityReference": "surface",
      "parachute": {
-      "status": "armed"
+      "status": "deployed",
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1721,7 +1696,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -1729,8 +1704,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1752,30 +1726,30 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 25464.960247316067,
-       "y": 641186.6095909354
+       "x": 25964.68631559257,
+       "y": 640387.5809605188
       },
       "v": {
-       "x": 180.57611292446774,
-       "y": -170.49097246986943
+       "x": 186.10196592694066,
+       "y": -12.002604077563445
       }
      },
-     "angleRad": 1.9457963294645835,
-     "angularRateRadS": 2.442490654175347e-15,
+     "angleRad": 1.5308332014719546,
+     "angularRateRadS": -0.000291229059193017,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
-     "sasMode": "hold",
+     "sasMode": "retrograde",
      "sasHoldAngleRad": 1.945796329464586,
      "velocityReference": "surface",
      "parachute": {
-      "status": "armed"
+      "status": "deployed",
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1789,7 +1763,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -1797,8 +1771,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1820,16 +1793,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 26928.343071532894,
-       "y": 640371.2591705585
+       "x": 27453.349905881914,
+       "y": 640289.8851431764
       },
       "v": {
-       "x": 186.0902491379664,
-       "y": -12.292181779179714
+       "x": 186.06377956711236,
+       "y": -12.42134630666687
       }
      },
-     "angleRad": 1.5326018266159114,
-     "angularRateRadS": -0.005807601760630297,
+     "angleRad": 1.5285050817201098,
+     "angularRateRadS": -0.0002909703467112296,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -1839,12 +1812,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1858,7 +1830,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -1866,8 +1838,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1889,16 +1860,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 28416.90949055476,
-       "y": 640271.2500123552
+       "x": 28941.704354785004,
+       "y": 640188.8394864697
       },
       "v": {
-       "x": 186.05129185875933,
-       "y": -12.71045259976294
+       "x": 186.0246805026789,
+       "y": -12.840063464259137
       }
      },
-     "angleRad": 1.5270023386782412,
-     "angularRateRadS": -0.00029097371919584863,
+     "angleRad": 1.526177106092431,
+     "angularRateRadS": -0.0002909696574127975,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -1908,12 +1879,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1927,7 +1897,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -1935,8 +1905,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -1958,16 +1927,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 29905.161358095036,
-       "y": 640167.8919123681
+       "x": 30429.742358825326,
+       "y": 640084.444201873
       },
       "v": {
-       "x": 186.0115229340079,
-       "y": -13.129067828720762
+       "x": 185.9846682763797,
+       "y": -13.25875282549364
       }
      },
-     "angleRad": 1.5246743578718598,
-     "angularRateRadS": -0.00029097010995436667,
+     "angleRad": 1.5238491359531314,
+     "angularRateRadS": -0.0002909689746531652,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -1977,12 +1946,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -1996,7 +1964,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2004,8 +1972,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2027,16 +1994,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 31393.09142341809,
-       "y": 640061.1850038281
+       "x": 31917.456610923793,
+       "y": 639976.6995226349
       },
       "v": {
-       "x": 185.97084122939006,
-       "y": -13.547654283316675
+       "x": 185.9437424442794,
+       "y": -13.677411672046095
       }
      },
-     "angleRad": 1.5223463841288138,
-     "angularRateRadS": -0.0002909694229766838,
+     "angleRad": 1.521521171250756,
+     "angularRateRadS": -0.0002909682983025832,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -2046,12 +2013,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -2065,7 +2031,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2073,8 +2039,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2096,16 +2061,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 32880.692382500405,
-       "y": 639951.1295278309
+       "x": 33404.83980050037,
+       "y": 639865.6057037244
       },
       "v": {
-       "x": 185.9292463008691,
-       "y": -13.966209239602827
+       "x": 185.90190257506066,
+       "y": -14.09603729200413
       }
      },
-     "angleRad": 1.5200184158564516,
-     "angularRateRadS": -0.00029096874241688763,
+     "angleRad": 1.5191932119343943,
+     "angularRateRadS": -0.00029096762824913343,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -2115,12 +2080,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -2134,7 +2098,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2142,8 +2106,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2165,16 +2128,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 34367.95692781684,
-       "y": 639837.7257472371
+       "x": 34891.88461357462,
+       "y": 639751.1630217822
       },
       "v": {
-       "x": 185.8867377170837,
-       "y": -14.384729980138207
+       "x": 185.85914824991252,
+       "y": -14.514626979782937
       }
      },
-     "angleRad": 1.5176904530034934,
-     "angularRateRadS": -0.00029096806823445526,
+     "angleRad": 1.5168652579538364,
+     "angularRateRadS": -0.0002909669644553826,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -2184,12 +2147,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -2203,7 +2165,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2211,8 +2173,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2234,16 +2195,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 35854.87774844186,
-       "y": 639720.9739466207
+       "x": 36378.583732865045,
+       "y": 639633.3717750655
       },
       "v": {
-       "x": 185.8433150592331,
-       "y": -14.803213793902868
+       "x": 185.81547906241988,
+       "y": -14.933178036040887
       }
      },
-     "angleRad": 1.5153624955192855,
-     "angularRateRadS": -0.0002909674003376905,
+     "angleRad": 1.5145373092594834,
+     "angularRateRadS": -0.00029096630682816485,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -2253,12 +2214,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -2272,7 +2232,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2280,8 +2240,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2303,16 +2262,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 37341.44753014917,
-       "y": 639600.8744322194
+       "x": 37864.92983788829,
+       "y": 639512.232283404
       },
       "v": {
-       "x": 185.79897792096557,
-       "y": -15.221657976213173
+       "x": 185.77089461845665,
+       "y": -15.351687767599989
       }
      },
-     "angleRad": 1.513034543353864,
-     "angularRateRadS": -0.0002909667386511488,
+     "angleRad": 1.5122093658023374,
+     "angularRateRadS": -0.0002909656552640495,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -2322,12 +2281,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -2341,7 +2299,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2349,8 +2307,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2372,16 +2329,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 38827.65895551112,
-       "y": 639477.4275318823
+       "x": 39350.915605056856,
+       "y": 639387.7448881489
       },
       "v": {
-       "x": 185.7537259082695,
-       "y": -15.640059828638863
+       "x": 185.7253945360788,
+       "y": -15.770153487365983
       }
      },
-     "angleRad": 1.5107065964577762,
-     "angularRateRadS": -0.00029096608310041346,
+     "angleRad": 1.509881427533988,
+     "angularRateRadS": -0.0002909650097256938,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -2391,12 +2348,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -2410,7 +2366,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2418,8 +2374,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2441,16 +2396,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 40313.504703997154,
-       "y": 639350.6335950227
+       "x": 40836.53370777577,
+       "y": 639259.9099521218
       },
       "v": {
-       "x": 185.70755863936702,
-       "y": -16.058416658922944
+       "x": 185.67897844542037,
+       "y": -16.1885725142495
       }
      },
-     "angleRad": 1.508378654782263,
-     "angularRateRadS": -0.00029096543361313847,
+     "angleRad": 1.5075534944066682,
+     "angularRateRadS": -0.000290964370129063,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -2460,12 +2415,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -2479,7 +2433,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2487,8 +2441,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2510,16 +2463,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 41798.97745207098,
-       "y": 639220.4929925649
+       "x": 42321.77681653944,
+       "y": 639128.7278595706
       },
       "v": {
-       "x": 185.66047574460742,
-       "y": -16.476725780900857
+       "x": 185.63164598859126,
+       "y": -16.6069421730911
       }
      },
-     "angleRad": 1.5060507182791543,
-     "angularRateRadS": -0.00029096479010426674,
+     "angleRad": 1.5052255663731582,
+     "angularRateRadS": -0.0002909637363665581,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -2529,12 +2482,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -2548,7 +2500,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2556,8 +2508,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2579,16 +2530,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 43284.06987328729,
-       "y": 639087.0061168998
+       "x": 43806.6375990264,
+       "y": 638994.19901612
       },
       "v": {
-       "x": 185.61247686636494,
-       "y": -16.89498451442426
+       "x": 185.5833968195758,
+       "y": -17.025259794586074
       }
      },
-     "angleRad": 1.5037227869008152,
-     "angularRateRadS": -0.0002909641525341969,
+     "angleRad": 1.5028976433868153,
+     "angularRateRadS": -0.00029096310844544716,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -2598,12 +2549,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -2617,7 +2567,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2625,8 +2575,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2648,16 +2597,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 44768.774638387324,
-       "y": 638950.1733818344
+       "x": 45291.10872019447,
+       "y": 638856.323848727
       },
       "v": {
-       "x": 185.56356165893715,
-       "y": -17.313190185284814
+       "x": 185.53423060413576,
+       "y": -17.443522715212875
       }
      },
-     "angleRad": 1.501394860600279,
-     "angularRateRadS": -0.0002909635207753442,
+     "angleRad": 1.5005697254015626,
+     "angularRateRadS": -0.000290962486211518,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -2667,12 +2616,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -2686,7 +2634,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2694,8 +2642,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2717,16 +2664,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 46253.08441539436,
-       "y": 638809.9952225505
+       "x": 46775.182842374175,
+       "y": 638715.1028056346
       },
       "v": {
-       "x": 185.51372978844543,
-       "y": -17.731340125141816
+       "x": 185.48414701971137,
+       "y": -17.861728277161045
       }
      },
-     "angleRad": 1.4990669393310554,
-     "angularRateRadS": -0.0002909628947999862,
+     "angleRad": 1.4982418123718784,
+     "angularRateRadS": -0.0002909618696266067,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -2736,12 +2683,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -2755,7 +2701,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2763,8 +2709,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2786,16 +2731,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 47736.99186970758,
-       "y": 638666.4720955484
+       "x": 48258.85262536224,
+       "y": 638570.5363563233
       },
       "v": {
-       "x": 185.46298093273572,
-       "y": -18.149431671446084
+       "x": 185.43314575532605,
+       "y": -18.279873828260765
       }
      },
-     "angleRad": 1.4967390230472761,
-     "angularRateRadS": -0.0002909622745141174,
+     "angleRad": 1.4959139042528034,
+     "angularRateRadS": -0.00029096125866450275,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -2805,12 +2750,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -2824,7 +2768,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2832,8 +2776,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2855,16 +2798,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 49220.48966419518,
-       "y": 638519.6044786082
+       "x": 49742.110726513216,
+       "y": 638422.6249914694
       },
       "v": {
-       "x": 185.4113147812832,
-       "y": -18.567462167371698
+       "x": 185.38122651149354,
+       "y": -18.697956721915904
       }
      },
-     "angleRad": 1.494411111703625,
-     "angularRateRadS": -0.000290961659853887,
+     "angleRad": 1.493586000999923,
+     "angularRateRadS": -0.0002909606531974761,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -2874,12 +2817,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -2893,7 +2835,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2901,8 +2843,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2924,16 +2865,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 50703.57045928778,
-       "y": 638369.3928707422
+       "x": 51224.94980083168,
+       "y": 638271.3692229022
       },
       "v": {
-       "x": 185.3587310350972,
-       "y": -18.985428961745857
+       "x": 185.32838900012496,
+       "y": -19.115974317037526
       }
      },
-     "angleRad": 1.4920832052553097,
-     "angularRateRadS": -0.00029096105078583046,
+     "angleRad": 1.491258102569333,
+     "angularRateRadS": -0.0002909600531903241,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -2943,12 +2884,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -2962,7 +2902,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -2970,8 +2910,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -2993,16 +2932,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 52186.226913069615,
-       "y": 638215.8377921478
+       "x": 52707.36250106278,
+       "y": 638116.7695835569
       },
       "v": {
-       "x": 185.30522940662806,
-       "y": -19.403329408980053
+       "x": 185.2746329444384,
+       "y": -19.53392397797794
       }
      },
-     "angleRad": 1.4897553036581073,
-     "angularRateRadS": -0.00029096044718251144,
+     "angleRad": 1.4889302089176673,
+     "angularRateRadS": -0.00029095945858266704,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -3012,12 +2951,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3031,7 +2969,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3039,8 +2977,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3062,16 +2999,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 53668.45168137029,
-       "y": 638058.9397841659
+       "x": 54189.3414777821,
+       "y": 637958.8266274293
       },
       "v": {
-       "x": 185.25080961967527,
-       "y": -19.821160869004654
+       "x": 185.21995807886876,
+       "y": -19.951803074465605
       }
      },
-     "angleRad": 1.4874274068682738,
-     "angularRateRadS": -0.0002909598490353081,
+     "angleRad": 1.4866023200020768,
+     "angularRateRadS": -0.0002909588692720774,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -3081,12 +3018,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3100,7 +3036,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3108,8 +3044,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3131,16 +3066,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 55150.23741785448,
-       "y": 637898.6994092368
+       "x": 55670.8793794856,
+       "y": 637797.5409295378
       },
       "v": {
-       "x": 185.19547140929848,
-       "y": -20.238920707203583
+       "x": 185.16436414898067,
+       "y": -20.369608981544427
       }
      },
-     "angleRad": 1.4850995148426676,
-     "angularRateRadS": -0.00029095925623746194,
+     "angleRad": 1.4842744357802364,
+     "angularRateRadS": -0.000290958285245635,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -3150,12 +3085,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3169,7 +3103,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3177,8 +3111,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3200,16 +3133,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 56631.57677411232,
-       "y": 637735.1172508554
+       "x": 57151.96885267767,
+       "y": 637632.9130858829
       },
       "v": {
-       "x": 185.1392145217283,
-       "y": -20.656606294350834
+       "x": 185.1078509113841,
+       "y": -20.787339079513917
       }
      },
-     "angleRad": 1.4827716275385687,
-     "angularRateRadS": -0.0002909586687294465,
+     "angleRad": 1.481946556210274,
+     "angularRateRadS": -0.00029095770639640437,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -3219,12 +3152,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3238,7 +3170,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3246,8 +3178,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3269,16 +3200,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 58112.46239974821,
-       "y": 637568.1939135289
+       "x": 58632.60254195979,
+       "y": 637464.9437133976
       },
       "v": {
-       "x": 185.08203871427884,
-       "y": -21.07421500654719
+       "x": 185.05041813364625,
+       "y": -21.204990753865697
       }
      },
-     "angleRad": 1.4804437449138412,
-     "angularRateRadS": -0.000290958086492186,
+     "angleRad": 1.4796186812508691,
+     "angularRateRadS": -0.00029095713268290383,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -3288,12 +3219,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3307,7 +3237,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3315,8 +3245,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3338,16 +3267,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 59592.88694246908,
-       "y": 637397.9300227364
+       "x": 60112.773090117335,
+       "y": 637293.6334499097
       },
       "v": {
-       "x": 185.0239437552637,
-       "y": -21.49174422516121
+       "x": 184.99206559421015,
+       "y": -21.62256139522711
       }
      },
-     "angleRad": 1.47811586692679,
-     "angularRateRadS": -0.0002909575094349594,
+     "angleRad": 1.4772908108611849,
+     "angularRateRadS": -0.00029095656405225633,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -3357,12 +3286,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3376,7 +3304,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3384,8 +3312,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3407,16 +3334,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 61072.843048172006,
-       "y": 637224.3262248809
+       "x": 61592.47313820636,
+       "y": 637118.9829541069
       },
       "v": {
-       "x": 184.9649294239101,
-       "y": -21.909191336767197
+       "x": 184.93279308231317,
+       "y": -22.040048399305416
       }
      },
-     "angleRad": 1.4757879935362548,
-     "angularRateRadS": -0.0002909569374554705,
+     "angleRad": 1.4749629450007937,
+     "angularRateRadS": -0.0002909560004523492,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -3426,12 +3353,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3445,7 +3371,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3453,8 +3379,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3476,16 +3401,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 62552.323361031325,
-       "y": 637047.3831872563
+       "x": 63071.695325639994,
+       "y": 636940.9929054851
       },
       "v": {
-       "x": 184.90499551027736,
-       "y": -22.326553733089117
+       "x": 184.87260039790502,
+       "y": -22.457449166828788
       }
      },
-     "angleRad": 1.4734601247015395,
-     "angularRateRadS": -0.0002909563705699963,
+     "angleRad": 1.4726350836298248,
+     "angularRateRadS": -0.00029095544178578875,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -3495,12 +3420,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3514,7 +3438,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3522,8 +3446,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3545,16 +3468,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 64031.32052358496,
-       "y": 636867.1015980018
+       "x": 64550.43229027337,
+       "y": 636759.6640043192
       },
       "v": {
-       "x": 184.8441418151757,
-       "y": -22.743828810942958
+       "x": 184.81148735156918,
+       "y": -22.87476110349409
       }
      },
-     "angleRad": 1.4711322603824448,
-     "angularRateRadS": -0.0002909558086741915,
+     "angleRad": 1.4703072267088353,
+     "angularRateRadS": -0.0002909548880555685,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -3564,12 +3487,11 @@
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3583,7 +3505,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3591,8 +3513,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3612,33 +3533,25 @@
      },
      "bodyId": "cradle",
      "motion": {
-      "kind": "physics",
-      "r": {
-       "x": 65509.827176819934,
-       "y": 636683.48216606
-      },
-      "v": {
-       "x": 184.78236815008532,
-       "y": -23.161013972180086
-      }
+      "kind": "landed",
+      "longitudeRad": 1.5733243453142784
      },
-     "angleRad": 1.4688044005392111,
-     "angularRateRadS": -0.0002909552516863349,
+     "angleRad": 1.4674410373599565,
+     "angularRateRadS": -0.0002908882086657216,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
-     "sasMode": "retrograde",
-     "sasHoldAngleRad": 1.945796329464586,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.4674410373599565,
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3652,7 +3565,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3660,8 +3573,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3681,33 +3593,25 @@
      },
      "bodyId": "cradle",
      "motion": {
-      "kind": "physics",
-      "r": {
-       "x": 66987.83596025765,
-       "y": 636496.5256211406
-      },
-      "v": {
-       "x": 184.71967433707795,
-       "y": -23.578106623633406
-      }
+      "kind": "landed",
+      "longitudeRad": 1.5733243453142784
      },
-     "angleRad": 1.4664765451325579,
-     "angularRateRadS": -0.00029095469961518616,
+     "angleRad": 1.4651139316906328,
+     "angularRateRadS": -0.0002908882086657216,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
-     "sasMode": "retrograde",
-     "sasHoldAngleRad": 1.945796329464586,
+     "sasMode": "hold",
+     "sasHoldAngleRad": 1.4651139316906328,
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3721,7 +3625,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3729,8 +3633,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3751,25 +3654,24 @@
      "bodyId": "cradle",
      "motion": {
       "kind": "landed",
-      "longitudeRad": 1.574148131220535
+      "longitudeRad": 1.5733243453142784
      },
-     "angleRad": 1.4636106119275658,
+     "angleRad": 1.4627868260213093,
      "angularRateRadS": -0.0002908882086657216,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "hold",
-     "sasHoldAngleRad": 1.4636106119275658,
+     "sasHoldAngleRad": 1.4627868260213093,
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3783,7 +3685,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3791,8 +3693,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3813,25 +3714,24 @@
      "bodyId": "cradle",
      "motion": {
       "kind": "landed",
-      "longitudeRad": 1.574148131220535
+      "longitudeRad": 1.5733243453142784
      },
-     "angleRad": 1.461283506258242,
+     "angleRad": 1.4604597203519856,
      "angularRateRadS": -0.0002908882086657216,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "hold",
-     "sasHoldAngleRad": 1.461283506258242,
+     "sasHoldAngleRad": 1.4604597203519856,
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3845,7 +3745,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3853,8 +3753,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3875,25 +3774,24 @@
      "bodyId": "cradle",
      "motion": {
       "kind": "landed",
-      "longitudeRad": 1.574148131220535
+      "longitudeRad": 1.5733243453142784
      },
-     "angleRad": 1.4589564005889184,
+     "angleRad": 1.4581326146826619,
      "angularRateRadS": -0.0002908882086657216,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "hold",
-     "sasHoldAngleRad": 1.4589564005889184,
+     "sasHoldAngleRad": 1.4581326146826619,
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3907,7 +3805,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3915,8 +3813,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3937,25 +3834,24 @@
      "bodyId": "cradle",
      "motion": {
       "kind": "landed",
-      "longitudeRad": 1.574148131220535
+      "longitudeRad": 1.5733243453142784
      },
-     "angleRad": 1.4566292949195947,
+     "angleRad": 1.4558055090133382,
      "angularRateRadS": -0.0002908882086657216,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "hold",
-     "sasHoldAngleRad": 1.4566292949195947,
+     "sasHoldAngleRad": 1.4558055090133382,
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -3969,7 +3865,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -3977,8 +3873,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -3999,25 +3894,24 @@
      "bodyId": "cradle",
      "motion": {
       "kind": "landed",
-      "longitudeRad": 1.574148131220535
+      "longitudeRad": 1.5733243453142784
      },
-     "angleRad": 1.454302189250271,
+     "angleRad": 1.4534784033440145,
      "angularRateRadS": -0.0002908882086657216,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "hold",
-     "sasHoldAngleRad": 1.454302189250271,
+     "sasHoldAngleRad": 1.4534784033440145,
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -4031,7 +3925,7 @@
    "landedOn": [],
    "career": {
     "funds": 31000,
-    "science": 11,
+    "science": 7,
     "researched": [
      "basics"
     ],
@@ -4039,8 +3933,7 @@
      "reach10km"
     ],
     "recorded": [
-     "cradle:lowAir",
-     "cradle:highAir"
+     "cradle:lowAir"
     ],
     "returned": [],
     "launchpadLevel": 0
@@ -4061,25 +3954,24 @@
      "bodyId": "cradle",
      "motion": {
       "kind": "landed",
-      "longitudeRad": 1.574148131220535
+      "longitudeRad": 1.5733243453142784
      },
-     "angleRad": 1.4519750835809475,
+     "angleRad": 1.451151297674691,
      "angularRateRadS": -0.0002908882086657216,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "hold",
-     "sasHoldAngleRad": 1.4519750835809475,
+     "sasHoldAngleRad": 1.451151297674691,
      "velocityReference": "surface",
      "parachute": {
       "status": "deployed",
-      "deployedAtS": 152.4166666666801
+      "deployedAtS": 138.8000000000026
      },
      "node": null,
      "records": [
-      "cradle:lowAir",
-      "cradle:highAir"
+      "cradle:lowAir"
      ],
      "fundedShare": 1
     }
@@ -4114,22 +4006,17 @@
   },
   {
    "type": "milestoneReached",
-   "timeS": 16.716666666667,
-   "vesselId": "vessel-1"
-  },
-  {
-   "type": "scienceRecorded",
-   "timeS": 40.46666666666565,
+   "timeS": 17.833333333333602,
    "vesselId": "vessel-1"
   },
   {
    "type": "parachuteDeployed",
-   "timeS": 152.4166666666801,
+   "timeS": 138.8000000000026,
    "vesselId": "vessel-1"
   },
   {
    "type": "landed",
-   "timeS": 374.3499999999882,
+   "timeS": 361.0833333333336,
    "vesselId": "vessel-1"
   }
  ]

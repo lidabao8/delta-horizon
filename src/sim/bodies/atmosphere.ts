@@ -30,3 +30,48 @@ export function airAt(body: Body, altitudeM: number): AirState {
 /** True at altitudes inside the body's atmosphere. */
 export const inAtmosphere = (body: Body, altitudeM: number): boolean =>
   body.atmosphere !== null && altitudeM < body.atmosphere.topAltitudeM;
+
+/** Air temperature (K) at `altitudeM`, or null where there is no air or no temperature data. */
+export function temperatureAt(body: Body, altitudeM: number): number | null {
+  const atmosphere = body.atmosphere;
+  if (!atmosphere?.temperature || altitudeM >= atmosphere.topAltitudeM) return null;
+  const { seaLevelK, lapseKPerM, minK } = atmosphere.temperature;
+  return Math.max(minK, seaLevelK - lapseKPerM * Math.max(altitudeM, 0));
+}
+
+const AIR_GAMMA_R = 1.4 * 287;
+
+/** Speed of sound (m/s) at `altitudeM`, or null where it is not defined. */
+export function speedOfSoundAt(body: Body, altitudeM: number): number | null {
+  const kelvin = temperatureAt(body, altitudeM);
+  return kelvin === null ? null : Math.sqrt(AIR_GAMMA_R * kelvin);
+}
+
+/** A drag multiplier curve of Mach number (`tuning.transonicDrag`). */
+export interface MachCurve {
+  readonly mach: readonly number[];
+  readonly multiplier: readonly number[];
+}
+
+/** The curve's multiplier at `mach`: linear between points, flat beyond the ends. */
+export function machMultiplier(curve: MachCurve, mach: number): number {
+  const last = curve.mach.length - 1;
+  if (mach <= curve.mach[0]!) return curve.multiplier[0]!;
+  if (mach >= curve.mach[last]!) return curve.multiplier[last]!;
+  let at = 1;
+  while (curve.mach[at]! < mach) at += 1;
+  const t = (mach - curve.mach[at - 1]!) / (curve.mach[at]! - curve.mach[at - 1]!);
+  return curve.multiplier[at - 1]! + t * (curve.multiplier[at]! - curve.multiplier[at - 1]!);
+}
+
+/**
+ * Mach number and dynamic pressure for air moving at `speedMS` past a vessel at `altitudeM`. One helper for the sim
+ * and the HUD, so the readouts cannot drift from the forces.
+ */
+export function airFlow(body: Body, altitudeM: number, speedMS: number): { machNumber: number | null; dynamicPressurePa: number } {
+  const sound = speedOfSoundAt(body, altitudeM);
+  return {
+    machNumber: sound === null ? null : speedMS / sound,
+    dynamicPressurePa: 0.5 * airAt(body, altitudeM).densityKgM3 * speedMS * speedMS,
+  };
+}

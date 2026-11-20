@@ -23,6 +23,7 @@
     "captureMinClosingMS": 0.001,
     "undockSpeedMS": 0.2
   },
+  "transonicDrag": { "mach": [0.8, 1.1, 2.5, 4], "multiplier": [1, 1.4, 1.12, 1.1] },
   "parachuteOpeningTimeS": 2,
   "parachuteOpenBelowM": 1000,
   "turnAcceleration": { "minRadS2": 0.1, "maxRadS2": 1.0 },

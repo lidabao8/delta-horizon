@@ -15,6 +15,14 @@ const AtmosphereSchema = z.strictObject({
   scaleHeightM: positive,
   /** The atmosphere ends abruptly here: density and pressure are zero at and above it. */
   topAltitudeM: positive,
+  /** Air temperature (Milestone 10): sea-level value, how fast it falls with height, and the coldest it gets. It sets the speed of sound. */
+  temperature: z
+    .strictObject({
+      seaLevelK: positive,
+      lapseKPerM: z.number().nonnegative(),
+      minK: positive,
+    })
+    .optional(),
 });
 
 const OrbitSchema = z.strictObject({

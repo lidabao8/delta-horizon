@@ -396,6 +396,7 @@ function advanceFlying(
     body,
     inertiaKgM2: props.inertiaKgM2,
     drag: vesselDragAreas(assembly, tuning.sideDragCoefficient, parachute, timeS, tuning.parachuteOpeningTimeS, legsAreOut),
+    ...(tuning.transonicDrag ? { transonic: tuning.transonicDrag } : {}),
     control: offsetRad !== 0 && sasControl.kind === 'sas' ? { ...sasControl, targetRad: sasControl.targetRad - offsetRad } : sasControl,
   };
 

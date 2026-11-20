@@ -12,7 +12,8 @@
         "seaLevelDensityKgM3": 1.225,
         "seaLevelPressurePa": 101325,
         "scaleHeightM": 5600,
-        "topAltitudeM": 70000
+        "topAltitudeM": 70000,
+        "temperature": { "seaLevelK": 288, "lapseKPerM": 0.0065, "minK": 215 }
       },
       "launchSite": {
         "name": "Cradle Launch Site",

@@ -57,6 +57,11 @@ export const TuningSchema = z
     warpStopBeforeImpactS: z.number().nonnegative(),
     /** How long before another vessel's event a "warp to" it stops, in the tracking station (Milestone 7). */
     warpStopBeforeEventS: z.number().nonnegative(),
+    /** Drag multiplier by Mach number (Milestone 10): matching lists, Mach rising; linear between points, flat beyond the ends. Absent: no transonic rise. */
+    transonicDrag: z
+      .strictObject({ mach: z.array(z.number().nonnegative()).min(2), multiplier: z.array(positive).min(2) })
+      .refine((curve) => curve.mach.length === curve.multiplier.length && curve.mach.every((m, i) => i === 0 || m > curve.mach[i - 1]!), 'Mach must rise and match the multipliers')
+      .optional(),
     parachuteOpeningTimeS: positive,
     /** An armed parachute opens by itself once the vessel is descending below this height above the ground (and slow enough). */
     parachuteOpenBelowM: positive,

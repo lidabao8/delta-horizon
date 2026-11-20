@@ -154,7 +154,7 @@ describe('a career, played from the first flight', () => {
     expect(rows, log.join('\n')).toEqual([
       [30.1, 20],
       [45.5, 70],
-      [47.6, 55],
+      [48.6, 55],
       [25, 102],
       [80.1, 182],
     ]);
@@ -218,7 +218,7 @@ describe('a career, played from the first flight', () => {
     // Drop the descent stage on the ground and climb to a low orbit on the ascent stage.
     pilot.flyToOrbit(40, { apoapsisM: 30_000, periapsisM: 20_000, kickAboveM: 500 });
     expect(pilot.flying && (pilot.read().periapsisAltitudeM ?? 0) > 15_000, summary()).toBe(true);
-    pilot.headHome(40_000);
+    pilot.headHome(30_000);
     comeHome(pilot);
     const reached = pilot.events.flatMap((event) => (event.type === 'milestoneReached' ? [event.milestone] : []));
     console.log(summary());

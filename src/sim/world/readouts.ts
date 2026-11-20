@@ -1,4 +1,4 @@
-import { airAt } from '../bodies/atmosphere';
+import { airAt, airFlow } from '../bodies/atmosphere';
 import { rotatingFrameVelocity } from '../bodies/rotation';
 import { getBody } from '../bodies/system';
 import { lowestCornerAltitude } from '../flight/contact';
@@ -95,6 +95,8 @@ export interface FlightReadouts {
   readonly airDensityKgM3: number;
   /** ½ρv² against the moving air (Pa). */
   readonly dynamicPressurePa: number;
+  /** Speed through the air over the speed of sound, or null where there is no air or no temperature. */
+  readonly machNumber: number | null;
 }
 
 /**
@@ -208,5 +210,6 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     missionTimeS: vessel.launchedAtS === null ? null : timeS - vessel.launchedAtS,
     airDensityKgM3: air.densityKgM3,
     dynamicPressurePa: 0.5 * air.densityKgM3 * surfaceSpeedMS * surfaceSpeedMS,
+    machNumber: airFlow(body, radiusM - body.radiusM, surfaceSpeedMS).machNumber,
   };
 }

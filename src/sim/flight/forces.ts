@@ -1,4 +1,4 @@
-import { airAt } from '../bodies/atmosphere';
+import { airAt, machMultiplier, speedOfSoundAt, type MachCurve } from '../bodies/atmosphere';
 import type { Body } from '../bodies/system';
 import type { EngineDef } from '../data/partSchema';
 import { fullMassFlowKgS, thrustAt } from '../vessel/engine';
@@ -78,6 +78,8 @@ export interface FlightParams {
   readonly pushLeftEngines?: readonly number[];
   readonly pushRightEngines?: readonly number[];
   readonly control: AttitudeControl;
+  /** Drag multiplier by Mach number (Milestone 10); absent: none, and drag is computed exactly as before. */
+  readonly transonic?: MachCurve;
   /** RCS blocks firing this step (Milestone 7); left out or empty when none fire. */
   readonly thrusters?: readonly FiringThruster[];
 }
@@ -233,7 +235,13 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
     if (speed > 0) {
       // How squarely the nose faces the oncoming air decides how much drag there is.
       const cosAttack = (relX * Math.cos(vars.angleRad) + relY * Math.sin(vars.angleRad)) / speed;
-      const factor = (-0.5 * air.densityKgM3 * speed * dragAreaAt(params.drag, cosAttack)) / massKg;
+      let areaM2 = dragAreaAt(params.drag, cosAttack);
+      if (params.transonic) {
+        // The rise applies to the vessel's own drag, not to an open parachute.
+        const sound = speedOfSoundAt(body, radiusM - body.radiusM);
+        if (sound !== null) areaM2 = params.drag.fixedM2 + (areaM2 - params.drag.fixedM2) * machMultiplier(params.transonic, speed / sound);
+      }
+      const factor = (-0.5 * air.densityKgM3 * speed * areaM2) / massKg;
       // Drag only: the force is straight against the motion through the air. There is no lift.
       ax += factor * relX;
       ay += factor * relY;
