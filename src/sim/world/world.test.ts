@@ -262,8 +262,8 @@ describe('the launch pad', () => {
     expect(second.world.vessels.map((vessel) => vessel.id)).toEqual(['vessel-1', 'vessel-2']);
     expect(second.world.activeVesselId).toBe('vessel-2');
     expect(() => spawnOnPad(emptyWorld(), capsuleOnly(), 'lumen', sim)).toThrow('Lumen has no launch site.');
-    expect(() => spawnInFlight(emptyWorld(), capsuleOnly(), 'vesper', { r: { x: 1, y: 0 }, v: { x: 0, y: 0 } }, 0, sim)).toThrow(
-      'Unknown body "vesper"',
+    expect(() => spawnInFlight(emptyWorld(), capsuleOnly(), 'zephyr', { r: { x: 1, y: 0 }, v: { x: 0, y: 0 } }, 0, sim)).toThrow(
+      'Unknown body "zephyr"',
     );
   });
 });

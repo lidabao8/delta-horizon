@@ -6,7 +6,7 @@
       "parent": null,
       "star": true,
       "radiusM": 70000000,
-      "gravParamM3S2": 1.327e18,
+      "gravParamM3S2": 1.327e+18,
       "rotationPeriodS": 2200000,
       "rotationDirection": "ccw",
       "appearance": {
@@ -15,11 +15,63 @@
       }
     },
     {
+      "id": "ember",
+      "name": "Ember",
+      "parent": "halcyon",
+      "radiusM": 240000,
+      "gravParamM3S2": 210000000000,
+      "tidallyLocked": true,
+      "orbit": {
+        "semiMajorAxisM": 5850000000,
+        "eccentricity": 0.1,
+        "argPeriapsisRad": 0.5,
+        "meanAnomalyAtEpochRad": 1,
+        "direction": "cw"
+      },
+      "appearance": {
+        "groundColor": "#7d6a5a",
+        "soilColor": "#4d4038"
+      }
+    },
+    {
+      "id": "vesper",
+      "name": "Vesper",
+      "parent": "halcyon",
+      "radiusM": 600000,
+      "gravParamM3S2": 3200000000000,
+      "rotationPeriodS": 2000000,
+      "rotationDirection": "ccw",
+      "atmosphere": {
+        "seaLevelDensityKgM3": 26,
+        "seaLevelPressurePa": 2000000,
+        "scaleHeightM": 12000,
+        "topAltitudeM": 140000,
+        "temperature": {
+          "seaLevelK": 400,
+          "lapseKPerM": 0.0008,
+          "minK": 230
+        }
+      },
+      "orbit": {
+        "semiMajorAxisM": 10800000000,
+        "eccentricity": 0.01,
+        "argPeriapsisRad": 3,
+        "meanAnomalyAtEpochRad": 2.5,
+        "direction": "cw"
+      },
+      "appearance": {
+        "groundColor": "#c9a64b",
+        "soilColor": "#7a5c2b",
+        "skyLowColor": "#e8c98a",
+        "skyHighColor": "#9a6b2f"
+      }
+    },
+    {
       "id": "cradle",
       "name": "Cradle",
       "parent": "halcyon",
       "radiusM": 640000,
-      "gravParamM3S2": 4.0182e12,
+      "gravParamM3S2": 4018200000000,
       "rotationPeriodS": 21600,
       "rotationDirection": "cw",
       "atmosphere": {
@@ -45,7 +97,7 @@
       },
       "home": true,
       "orbit": {
-        "semiMajorAxisM": 1.5e10,
+        "semiMajorAxisM": 15000000000,
         "eccentricity": 0.02,
         "argPeriapsisRad": 0,
         "meanAnomalyAtEpochRad": 0,
@@ -57,7 +109,7 @@
       "name": "Lumen",
       "parent": "cradle",
       "radiusM": 180000,
-      "gravParamM3S2": 5.184e10,
+      "gravParamM3S2": 51840000000,
       "tidallyLocked": true,
       "orbit": {
         "semiMajorAxisM": 11500000,
@@ -69,6 +121,77 @@
       "appearance": {
         "groundColor": "#a9a7a0",
         "soilColor": "#6f6d68"
+      }
+    },
+    {
+      "id": "rust",
+      "name": "Rust",
+      "parent": "halcyon",
+      "radiusM": 340000,
+      "gravParamM3S2": 430000000000,
+      "rotationPeriodS": 22200,
+      "rotationDirection": "cw",
+      "atmosphere": {
+        "seaLevelDensityKgM3": 0.03,
+        "seaLevelPressurePa": 1100,
+        "scaleHeightM": 8000,
+        "topAltitudeM": 60000,
+        "temperature": {
+          "seaLevelK": 215,
+          "lapseKPerM": 0,
+          "minK": 215
+        }
+      },
+      "orbit": {
+        "semiMajorAxisM": 22800000000,
+        "eccentricity": 0.09,
+        "argPeriapsisRad": 0,
+        "meanAnomalyAtEpochRad": 0.768,
+        "direction": "cw"
+      },
+      "appearance": {
+        "groundColor": "#b5532f",
+        "soilColor": "#6e301b",
+        "skyLowColor": "#d9a07a",
+        "skyHighColor": "#6b4a3c"
+      }
+    },
+    {
+      "id": "flint",
+      "name": "Flint",
+      "parent": "rust",
+      "radiusM": 14000,
+      "gravParamM3S2": 25000000,
+      "tidallyLocked": true,
+      "orbit": {
+        "semiMajorAxisM": 1200000,
+        "eccentricity": 0.01,
+        "argPeriapsisRad": 0,
+        "meanAnomalyAtEpochRad": 0,
+        "direction": "cw"
+      },
+      "appearance": {
+        "groundColor": "#8c8c8c",
+        "soilColor": "#555555"
+      }
+    },
+    {
+      "id": "ash",
+      "name": "Ash",
+      "parent": "rust",
+      "radiusM": 9000,
+      "gravParamM3S2": 10000000,
+      "tidallyLocked": true,
+      "orbit": {
+        "semiMajorAxisM": 3000000,
+        "eccentricity": 0.01,
+        "argPeriapsisRad": 0,
+        "meanAnomalyAtEpochRad": 2,
+        "direction": "ccw"
+      },
+      "appearance": {
+        "groundColor": "#6d5f58",
+        "soilColor": "#3f3733"
       }
     }
   ]

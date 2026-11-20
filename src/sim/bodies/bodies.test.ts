@@ -41,7 +41,7 @@ describe('the body figures in the Milestone 1 plan', () => {
     const halcyon = getBody(system, 'halcyon');
     expect(halcyon.soiRadiusM).toBe(Infinity);
     expect(halcyon.orbit).toBeNull();
-    expect(halcyon.childIds).toEqual(['cradle']);
+    expect(halcyon.childIds).toEqual(['ember', 'vesper', 'cradle', 'rust']);
     expect(system.rootId).toBe('halcyon');
     expect(system.homeId).toBe('cradle');
     expect(cradle.childIds).toEqual(['lumen']);
@@ -120,7 +120,7 @@ describe('body motion', () => {
   });
 
   it('throws a clear error for an unknown body or a child listed before its parent', () => {
-    expect(() => getBody(system, 'vesper')).toThrow('Unknown body "vesper"');
+    expect(() => getBody(system, 'zephyr')).toThrow('Unknown body "zephyr"');
     const defs = [...testCatalog().bodyList].reverse();
     expect(() => buildBodySystem(defs)).toThrow(/listed before its parent/);
   });

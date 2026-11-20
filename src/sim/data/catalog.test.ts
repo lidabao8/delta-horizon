@@ -14,6 +14,9 @@ function dataErrorFrom(load: () => unknown): DataError {
   throw new Error('expected a DataError, but the data loaded');
 }
 
+/** Lumen's place in data/bodies.json. */
+const LUMEN = 4;
+
 describe('loadCatalog with the real data files', () => {
   const catalog = testCatalog();
 
@@ -48,8 +51,8 @@ describe('loadCatalog with the real data files', () => {
     expect(catalog.parts['capsule']?.command?.torqueNm).toBe(5000);
   });
 
-  it('loads Halcyon, Cradle and Lumen, parent first; Cradle is home', () => {
-    expect(catalog.bodyList.map((body) => body.id)).toEqual(['halcyon', 'cradle', 'lumen']);
+  it('loads the system, parent first; Cradle is home', () => {
+    expect(catalog.bodyList.map((body) => body.id)).toEqual(['halcyon', 'ember', 'vesper', 'cradle', 'lumen', 'rust', 'flint', 'ash']);
     expect(catalog.rootBodyId).toBe('halcyon');
     expect(catalog.homeBodyId).toBe('cradle');
     expect(catalog.bodies['cradle']?.parent).toBe('halcyon');
@@ -77,7 +80,10 @@ describe('loadCatalog with the real data files', () => {
   it('orders bodies parent first whatever the file order', () => {
     const raw = readRawCatalog();
     raw.bodies.bodies.reverse();
-    expect(loadCatalog(raw).bodyList.map((body) => body.id)).toEqual(['halcyon', 'cradle', 'lumen']);
+    const ids = loadCatalog(raw).bodyList.map((body) => body.id);
+    expect(ids[0]).toBe('halcyon');
+    for (const body of loadCatalog(raw).bodyList) if (body.parent) expect(ids.indexOf(body.parent)).toBeLessThan(ids.indexOf(body.id));
+    expect(ids).toHaveLength(8);
   });
 });
 
@@ -103,10 +109,10 @@ describe('loadCatalog rejects bad data with a readable message', () => {
 
   it('an unknown parent body', () => {
     const raw = readRawCatalog();
-    raw.bodies.bodies[2].parent = 'cradel';
+    raw.bodies.bodies[LUMEN].parent = 'cradel';
     const error = dataErrorFrom(() => loadCatalog(raw));
     expect(error.source).toBe('data/bodies.json');
-    expect(error.issues).toEqual(['bodies[2] (lumen).parent: unknown parent body "cradel"']);
+    expect(error.issues).toEqual(['bodies[4] (lumen).parent: unknown parent body "cradel"']);
   });
 
   it('a wrong type and a misspelt key, reporting every problem at once', () => {
@@ -130,32 +136,43 @@ describe('loadCatalog rejects bad data with a readable message', () => {
 
   it('a body with neither a rotation nor a tidal lock', () => {
     const raw = readRawCatalog();
-    delete raw.bodies.bodies[2].tidallyLocked;
+    delete raw.bodies.bodies[LUMEN].tidallyLocked;
     const issues = dataErrorFrom(() => loadCatalog(raw)).issues.join('\n');
-    expect(issues).toMatch(/bodies\[2\] \(lumen\)\.rotationPeriodS: is missing/);
+    expect(issues).toMatch(/bodies\[4\] \(lumen\)\.rotationPeriodS: is missing/);
   });
 
   it('a body with both a rotation and a tidal lock', () => {
     const raw = readRawCatalog();
-    raw.bodies.bodies[2].rotationPeriodS = 1000;
-    raw.bodies.bodies[2].rotationDirection = 'cw';
+    raw.bodies.bodies[LUMEN].rotationPeriodS = 1000;
+    raw.bodies.bodies[LUMEN].rotationDirection = 'cw';
     expect(dataErrorFrom(() => loadCatalog(raw)).issues.join('\n')).toMatch(/not both/);
   });
 
   it('two root bodies, a root with an orbit, and a child without one', () => {
     const twoRoots = readRawCatalog();
-    twoRoots.bodies.bodies[2].parent = null;
+    twoRoots.bodies.bodies[LUMEN].parent = null;
     expect(dataErrorFrom(() => loadCatalog(twoRoots)).issues.join('\n')).toMatch(/cannot have an orbit/);
 
     const noOrbit = readRawCatalog();
-    delete noOrbit.bodies.bodies[2].orbit;
+    delete noOrbit.bodies.bodies[LUMEN].orbit;
     expect(dataErrorFrom(() => loadCatalog(noOrbit)).issues.join('\n')).toMatch(/needs an orbit/);
+  });
+
+  it('a moon whose sphere of influence is too small, or does not fit inside its parent’s', () => {
+    const tooBig = readRawCatalog();
+    const flint = tooBig.bodies.bodies.find((body: { id: string }) => body.id === 'flint');
+    flint.radiusM = 100_000;
+    expect(dataErrorFrom(() => loadCatalog(tooBig)).issues.join('\n')).toMatch(/at least 1.5 times the body's radius/);
+
+    const tooFar = readRawCatalog();
+    tooFar.bodies.bodies.find((body: { id: string }) => body.id === 'flint').orbit.semiMajorAxisM = 5.8e7;
+    expect(dataErrorFrom(() => loadCatalog(tooFar)).issues.join('\n')).toMatch(/outside the parent's sphere of influence/);
   });
 
   it('bodies whose parents form a loop', () => {
     const raw = readRawCatalog();
-    raw.bodies.bodies.push({ ...raw.bodies.bodies[2], id: 'a', name: 'A', parent: 'b' });
-    raw.bodies.bodies.push({ ...raw.bodies.bodies[2], id: 'b', name: 'B', parent: 'a' });
+    raw.bodies.bodies.push({ ...raw.bodies.bodies[LUMEN], id: 'a', name: 'A', parent: 'b' });
+    raw.bodies.bodies.push({ ...raw.bodies.bodies[LUMEN], id: 'b', name: 'B', parent: 'a' });
     expect(dataErrorFrom(() => loadCatalog(raw)).issues.join('\n')).toMatch(/loops back on itself/);
   });
 
@@ -206,12 +223,12 @@ describe('the career and tech data', () => {
     expect(dataErrorFrom(() => loadCatalog(raw)).issues.join('\n')).toMatch(/must be a node listed earlier/);
   });
 
-  it('refuses a tech node that unlocks an unknown part, and a career file missing a body', () => {
+  it('refuses a tech node that unlocks an unknown part, and a career file naming an unknown body', () => {
     const raw = readRawCatalog();
     raw.tech.nodes[1].unlocks.parts = ['warp-drive'];
     expect(dataErrorFrom(() => loadCatalog(raw)).issues.join('\n')).toMatch(/unknown part "warp-drive"/);
-    const noLumen = readRawCatalog();
-    delete noLumen.career.science.bodies.lumen;
-    expect(dataErrorFrom(() => loadCatalog(noLumen)).issues.join('\n')).toMatch(/no entry for body "lumen"/);
+    const unknown = readRawCatalog();
+    unknown.career.science.bodies.zephyr = unknown.career.science.bodies.lumen;
+    expect(dataErrorFrom(() => loadCatalog(unknown)).issues.join('\n')).toMatch(/unknown body "zephyr"/);
   });
 });

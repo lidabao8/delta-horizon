@@ -45,9 +45,7 @@ export function loadCatalog(raw: RawCatalog): Catalog {
   const careerIssues = Object.keys(career.science.bodies)
     .filter((id) => !bodies.some((body) => body.id === id))
     .map((id) => `science.bodies: unknown body "${id}"`);
-  for (const body of bodies) {
-    if (!career.science.bodies[body.id]) careerIssues.push(`science.bodies: no entry for body "${body.id}"`);
-  }
+  // A body with no entry pays no science yet (Halcyon, the bodies of Milestone 11 until their values are set).
   if (careerIssues.length > 0) throw new DataError('data/career.json', careerIssues);
   const techIssues = techTreeIssues(tech, new Set(partList.map((part) => part.id)));
   if (techIssues.length > 0) throw new DataError('data/tech.json', techIssues);

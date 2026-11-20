@@ -240,8 +240,8 @@ describe('corrupt saves', () => {
 
   it('are rejected when they name a body or part the game does not have', () => {
     const body = good();
-    body.world.vessels[0].bodyId = 'vesper';
-    expect(messageOf(body)).toMatch(/unknown body "vesper"/);
+    body.world.vessels[0].bodyId = 'zephyr';
+    expect(messageOf(body)).toMatch(/unknown body "zephyr"/);
 
     const part = good();
     part.world.vessels[0].blueprint.parts[0].partId = 'warp-drive';

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { soiRadius } from '../bodies/soi';
 
 const positive = z.number().positive();
 
@@ -143,6 +144,25 @@ export const BodiesFileSchema = z
         message: `exactly one body must be the root (parent: null), found ${roots.length}`,
       });
     }
+
+    // Every sphere of influence must be worth having and must fit inside its parent's (Milestone 11).
+    const sphereOf = (body: z.infer<typeof BodySchema>): number => {
+      const parent = body.parent === null ? undefined : byId.get(body.parent);
+      return parent && body.orbit ? soiRadius(body.orbit.semiMajorAxisM, body.gravParamM3S2, parent.gravParamM3S2) : Infinity;
+    };
+    file.bodies.forEach((body, index) => {
+      if (body.parent === null || !body.orbit || !byId.has(body.parent)) return;
+      const sphere = sphereOf(body);
+      if (sphere < 1.5 * body.radiusM) {
+        ctx.addIssue({ code: 'custom', path: ['bodies', index, 'orbit'], message: `the sphere of influence (${Math.round(sphere)} m) must be at least 1.5 times the body's radius` });
+      }
+      const parent = byId.get(body.parent)!;
+      const parentSphere = sphereOf(parent);
+      const farthestM = body.orbit.semiMajorAxisM * (1 + body.orbit.eccentricity) + sphere;
+      if (Number.isFinite(parentSphere) && farthestM >= parentSphere) {
+        ctx.addIssue({ code: 'custom', path: ['bodies', index, 'orbit'], message: `the orbit and sphere of influence reach ${Math.round(farthestM)} m, outside the parent's sphere of influence (${Math.round(parentSphere)} m)` });
+      }
+    });
 
     file.bodies.forEach((body, index) => {
       if (body.parent === null) return;

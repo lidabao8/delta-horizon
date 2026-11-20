@@ -89,19 +89,6 @@
             "multiplier": 2.0
           }
         ]
-      },
-      "halcyon": {
-        "multiplier": 2,
-        "lowSpaceBelowM": 70000000,
-        "regions": [
-          {
-            "id": "photosphere",
-            "name": "Photosphere",
-            "fromDeg": 0,
-            "toDeg": 360,
-            "multiplier": 1.0
-          }
-        ]
       }
     },
     "flyby": 15
