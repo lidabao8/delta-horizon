@@ -1,6 +1,6 @@
 # Handoff: where things stand
 
-**Next (the user's choice, 2026-11-20): Milestone 9, probes, power and comms.** `docs/next-session-prompt.md` is its prompt: the session plans first and waits for approval. Hand checks 55 to 66 are still waiting for the user.
+**Next (the user's choice, 2026-11-20, changed from Milestone 9): Milestone 11, the inner system** (Halcyon as the root, Ember, Vesper, Rust, Pip). Milestone 9 (probes, power and comms) is not built; the roadmap lists it as a dependency for sunlight hooks. `docs/next-session-prompt.md` is its prompt: the session plans first and waits for approval. Hand checks 55 to 66 are still waiting for the user.
 
 Updated 2026-11-20, after Milestone 10. Read `CLAUDE.md` (rules; the full decisions are in `docs/decisions.md`), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). Each milestone's plan is `docs/milestone-N.md`. The sections below run newest first; older history is in `docs/archive/handoff-history.md`. Still queued, not scheduled: gimbal visuals, every engine gimbals (remove the Gimbal Engine), RCS exhaust effects and an RCS off switch. `docs/roadmap.md` holds the approved order for everything after. `git log --oneline` has one commit per step.
 

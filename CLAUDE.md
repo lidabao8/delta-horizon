@@ -126,7 +126,7 @@ While working, run only the affected test files (`npx vitest run <file>`). Run t
 
 **Milestones 1, 2, 3, 3b, 4, 5, 7, SFS and 8 are built** (list in `docs/decisions.md`; each `docs/milestone-N.md` holds its plan, values and status).
 
-**Milestone 10 (atmosphere, heat and structure) is built** too. What each milestone holds, its reductions and its hand checks are in `docs/handoff.md` (older milestones: `docs/archive/handoff-history.md`); **Next, at the user's request: Milestone 9 (probes, power and comms)**, which needs its own plan and approval; `docs/next-session-prompt.md` is its prompt. Still queued, not scheduled: gimbal visuals, every engine gimbals, RCS exhaust effects and an RCS off switch (`docs/decisions.md`, 2026-11-20).
+**Milestone 10 (atmosphere, heat and structure) is built** too. What each milestone holds, its reductions and its hand checks are in `docs/handoff.md` (older milestones: `docs/archive/handoff-history.md`); **Next, at the user's request: Milestone 11 (the inner system)**, which needs its own plan and approval (Milestone 9, probes, power and comms, is not built); `docs/next-session-prompt.md` is its prompt. Still queued, not scheduled: gimbal visuals, every engine gimbals, RCS exhaust effects and an RCS off switch (`docs/decisions.md`, 2026-11-20).
 
 For any session, read `docs/handoff.md` (state, known limits, hand checks) and `docs/design-status.md` (what of DESIGN.md exists). Follow an approved milestone plan step by step without asking again; ask only to depart from it.
 
