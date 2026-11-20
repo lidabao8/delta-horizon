@@ -110,7 +110,7 @@ export class FlightScene {
     this.world = world;
     this.previous = world;
     this.revertPoint = world;
-    this.bodyId = activeVessel(world)?.bodyId ?? sim.bodies.rootId;
+    this.bodyId = activeVessel(world)?.bodyId ?? sim.bodies.homeId;
     this.log = logFor(world);
   }
 
@@ -131,7 +131,7 @@ export class FlightScene {
     this.liftedOff = false;
     this.wreck = null;
     this.queued = [];
-    this.bodyId = activeVessel(world)?.bodyId ?? this.sim.bodies.rootId;
+    this.bodyId = activeVessel(world)?.bodyId ?? this.sim.bodies.homeId;
     this.alignment.reset();
     this.highestAltitudeM = 0;
     this.topSpeedMS = 0;
@@ -352,7 +352,14 @@ export class FlightScene {
   mapFrame(screenWidth: number, screenHeight: number): MapFrame {
     const timeS = this.world.timeS;
     const target = liveTarget(this.world);
-    const bodies: MapBody[] = this.sim.bodies.list.map((body) => {
+    // Until the system map exists (Milestone 11c) the map shows the family of the body the vessel is at: that body,
+    // its parent (never a star), and its children. Orbits and sphere rings are drawn for its children, and for the
+    // body itself when it is a moon, which is what the map showed when Cradle was the root.
+    const here = getBody(this.sim.bodies, activeVessel(this.world)?.bodyId ?? this.sim.bodies.homeId);
+    const parent = here.parentId === null ? null : getBody(this.sim.bodies, here.parentId);
+    const shown = (body: Body): boolean => body.id === here.id || body.parentId === here.id || (parent !== null && !parent.isStar && body.id === parent.id);
+    const withOrbit = (body: Body): boolean => body.parentId === here.id || (body.id === here.id && parent !== null && parent.parentId !== null);
+    const bodies: MapBody[] = this.sim.bodies.list.filter(shown).map((body) => {
       const appearance = this.sim.catalog.bodies[body.id]!.appearance;
       const parentPosition = body.parentId ? bodyRootStateAt(this.sim.bodies, body.parentId, timeS).r : { x: 0, y: 0 };
       return {
@@ -363,10 +370,11 @@ export class FlightScene {
         color: hexToNumber(appearance.groundColor),
         atmosphereM: body.atmosphere?.topAltitudeM ?? 0,
         skyColor: hexToNumber(appearance.skyLowColor ?? appearance.groundColor),
-        soiRadiusM: body.soiRadiusM,
-        orbit: body.orbit ? elementsFromState(body.orbit.epochState, body.orbit.parentMu) : null,
+        soiRadiusM: withOrbit(body) ? body.soiRadiusM : Infinity,
+        orbit: body.orbit && withOrbit(body) ? elementsFromState(body.orbit.epochState, body.orbit.parentMu) : null,
         orbitCentre: parentPosition,
         target: target?.kind === 'body' && target.id === body.id,
+        home: body.id === this.sim.bodies.homeId,
       };
     });
 
@@ -766,7 +774,7 @@ export class FlightScene {
   /** What the HUD should show right now. */
   hudState(): HudState {
     const vessel = activeVessel(this.world);
-    const root = getBody(this.sim.bodies, this.sim.bodies.rootId);
+    const root = getBody(this.sim.bodies, this.sim.bodies.homeId);
     const readouts = vessel ? flightReadouts(vessel, this.world.timeS, this.sim, this.world.rules.heatMultiplier) : null;
     return {
       readouts,

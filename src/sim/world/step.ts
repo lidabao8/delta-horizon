@@ -74,7 +74,7 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
   // The first landing on each body away from home is announced once.
   let landedOn = current.landedOn;
   for (const event of [...events]) {
-    if (event.type !== 'landed' || event.bodyId === sim.bodies.rootId || landedOn.includes(event.bodyId)) continue;
+    if (event.type !== 'landed' || event.bodyId === sim.bodies.homeId || landedOn.includes(event.bodyId)) continue;
     if (vessels.find((vessel) => vessel.id === event.vesselId)?.isDebris !== false) continue;
     landedOn = [...landedOn, event.bodyId];
     events.push({ type: 'firstLanding', timeS: event.timeS, vesselId: event.vesselId, bodyId: event.bodyId });

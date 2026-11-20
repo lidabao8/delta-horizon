@@ -67,6 +67,10 @@ export const BodySchema = z
     atmosphere: AtmosphereSchema.optional(),
     orbit: OrbitSchema.optional(),
     launchSite: LaunchSiteSchema.optional(),
+    /** The player's home world (Milestone 11): where new games, the builder and the career start. At most one body has it; with none, the root is home. */
+    home: z.literal(true).optional(),
+    /** A star (Milestone 11): it has no surface to stand on; a vessel that reaches it is burned up. */
+    star: z.literal(true).optional(),
     appearance: AppearanceSchema,
   })
   .superRefine((body, ctx) => {
@@ -121,6 +125,15 @@ export const BodiesFileSchema = z
       }
       byId.set(body.id, body);
     });
+
+    const homes = file.bodies.filter((body) => body.home);
+    if (homes.length > 1) {
+      ctx.addIssue({ code: 'custom', path: ['bodies'], message: `at most one body can be home, found ${homes.length}` });
+    }
+    const home = homes[0];
+    if (home && !home.launchSite) {
+      ctx.addIssue({ code: 'custom', path: ['bodies'], message: `the home body "${home.id}" needs a launch site` });
+    }
 
     const roots = file.bodies.filter((body) => body.parent === null);
     if (roots.length !== 1) {

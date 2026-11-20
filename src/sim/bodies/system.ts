@@ -35,6 +35,8 @@ export interface Body {
   /** Infinite for the root body. */
   readonly soiRadiusM: number;
   readonly launchSite: { readonly name: string; readonly longitudeRad: number } | null;
+  /** A star has no surface to land on: touching it burns a vessel up. */
+  readonly isStar: boolean;
 }
 
 export interface BodySystem {
@@ -42,6 +44,8 @@ export interface BodySystem {
   /** Parents before children. */
   readonly list: readonly Body[];
   readonly rootId: string;
+  /** The player's home world (where games start); the root body unless a body is flagged `home`. */
+  readonly homeId: string;
 }
 
 const ROOT_STATE: StateVector = { r: VEC_ZERO, v: VEC_ZERO };
@@ -100,6 +104,7 @@ export function buildBodySystem(defs: readonly BodyDef[]): BodySystem {
       rotationAtEpochRad,
       soiRadiusM,
       launchSite: def.launchSite ?? null,
+      isStar: def.star === true,
     };
     bodies[body.id] = body;
     list.push(body);
@@ -107,7 +112,8 @@ export function buildBodySystem(defs: readonly BodyDef[]): BodySystem {
 
   const root = list[0];
   if (!root || root.parentId !== null) throw new Error('buildBodySystem: the first body must be the root.');
-  return { bodies, list, rootId: root.id };
+  const home = defs.find((def) => def.home) ?? defs.find((def) => def.id === root.id)!;
+  return { bodies, list, rootId: root.id, homeId: home.id };
 }
 
 /** Looks a body up by id, throwing a clear error rather than returning undefined. */

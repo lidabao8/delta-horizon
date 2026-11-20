@@ -218,7 +218,7 @@ export function logTick(log: FlightLog, before: WorldState, after: WorldState, e
       isRailsWarp(after, sim.catalog.tuning),
     );
     log.thrust((readouts.thrustN / readouts.massKg) * (after.timeS - before.timeS));
-    if (!after.career) log.milestones(flightMilestones(readouts, getBody(sim.bodies, flown.bodyId), sim.bodies.rootId, sim.catalog));
+    if (!after.career) log.milestones(flightMilestones(readouts, getBody(sim.bodies, flown.bodyId), sim.bodies.homeId, sim.catalog));
   }
   log.events(events, before.activeVesselId);
 }

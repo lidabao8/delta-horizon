@@ -37,17 +37,27 @@ describe('the body figures in the Milestone 1 plan', () => {
     expect(lumen.soiRadiusM).toBe(soiRadius(11_500_000, lumen.mu, cradle.mu));
   });
 
-  it('Cradle has no sphere-of-influence limit and no orbit', () => {
-    expect(cradle.soiRadiusM).toBe(Infinity);
-    expect(cradle.orbit).toBeNull();
+  it('Halcyon is the root with no sphere-of-influence limit; Cradle is home, orbits it and has a sphere of about 93,000 km', () => {
+    const halcyon = getBody(system, 'halcyon');
+    expect(halcyon.soiRadiusM).toBe(Infinity);
+    expect(halcyon.orbit).toBeNull();
+    expect(halcyon.childIds).toEqual(['cradle']);
+    expect(system.rootId).toBe('halcyon');
+    expect(system.homeId).toBe('cradle');
     expect(cradle.childIds).toEqual(['lumen']);
-    expect(system.rootId).toBe('cradle');
+    expect(relativeError(cradle.soiRadiusM, 93_000_000)).toBeLessThan(0.01);
+    // Lumen's whole orbit, with its own sphere, sits well inside Cradle's.
+    expect(11_500_000 + lumen.soiRadiusM).toBeLessThan(cradle.soiRadiusM / 5);
+  });
+
+  it('the Cradle year is about 116 days', () => {
+    expect(relativeError(cradle.orbit!.periodS / 86_400, 116)).toBeLessThan(0.01);
   });
 });
 
 describe('body motion', () => {
   it('the root body stays at the origin', () => {
-    expect(bodyStateAt(cradle, 12_345)).toEqual({ r: { x: 0, y: 0 }, v: { x: 0, y: 0 } });
+    expect(bodyStateAt(getBody(system, 'halcyon'), 12_345)).toEqual({ r: { x: 0, y: 0 }, v: { x: 0, y: 0 } });
   });
 
   it('Lumen starts on the +x axis and orbits clockwise in a circle', () => {
@@ -74,12 +84,18 @@ describe('body motion', () => {
   });
 
   it('gives the state relative to the root by adding up the parents', () => {
-    expect(bodyRootStateAt(system, 'lumen', 777)).toEqual(bodyStateAt(lumen, 777));
-    expect(bodyRootStateAt(system, 'cradle', 777)).toEqual({ r: { x: 0, y: 0 }, v: { x: 0, y: 0 } });
+    const around = bodyStateAt(cradle, 777);
+    const moon = bodyStateAt(lumen, 777);
+    const total = bodyRootStateAt(system, 'lumen', 777);
+    expect(total.r).toEqual({ x: around.r.x + moon.r.x, y: around.r.y + moon.r.y });
+    expect(total.v).toEqual({ x: around.v.x + moon.v.x, y: around.v.y + moon.v.y });
+    expect(bodyRootStateAt(system, 'cradle', 777)).toEqual(around);
+    expect(bodyRootStateAt(system, 'halcyon', 777)).toEqual({ r: { x: 0, y: 0 }, v: { x: 0, y: 0 } });
   });
 
   it('places a body from an eccentric orbit and a mean anomaly', () => {
     const defs: BodyDef[] = [
+      testCatalog().bodies['halcyon']!,
       testCatalog().bodies['cradle']!,
       {
         ...testCatalog().bodies['lumen']!,

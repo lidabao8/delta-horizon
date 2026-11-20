@@ -20,7 +20,7 @@ export function testSim(): SimContext {
  */
 export function simWithRootBody(overrides: Partial<Body>): SimContext {
   const base = testSim();
-  const root: Body = { ...base.bodies.bodies[base.bodies.rootId]!, ...overrides };
+  const root: Body = { ...base.bodies.bodies[base.bodies.homeId]!, ...overrides };
   return {
     catalog: base.catalog,
     bodies: {

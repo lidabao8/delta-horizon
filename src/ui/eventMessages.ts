@@ -46,6 +46,8 @@ export function describeLoss(event: DestroyedEvent, bodyName: string): string {
       return `${event.vesselName} broke apart in the air of ${bodyName}: a joint or a part was loaded past its limit.`;
     case 'heat':
       return `${event.vesselName} burned up in the air of ${bodyName}.`;
+    case 'star':
+      return `${event.vesselName} fell into ${bodyName} and burned up.`;
   }
 }
 

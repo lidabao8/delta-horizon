@@ -93,7 +93,7 @@ export function switchVessel(world: WorldState, vesselId: string, sim: SimContex
 
 /** Whether a vessel can be recovered: it must be landed on the root body. */
 export const canRecover = (vessel: VesselState, sim: SimContext): boolean =>
-  vessel.motion.kind === 'landed' && vessel.bodyId === sim.bodies.rootId;
+  vessel.motion.kind === 'landed' && vessel.bodyId === sim.bodies.homeId;
 
 /** Removes a vessel from the world: recovered if it is landed at home, otherwise its flight is simply ended. */
 export function removeVessel(world: WorldState, vesselId: string, sim: SimContext): FleetResult {

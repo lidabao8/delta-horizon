@@ -1,4 +1,4 @@
-import { bodyRootStateAt } from '../bodies/system';
+import { bodyStateAt } from '../bodies/system';
 import { allowed } from '../career/tech';
 import { angleDelta } from '../math/angles';
 import { elementsFromState } from '../orbit/elements';
@@ -187,7 +187,7 @@ export class Pilot {
    */
   transferToLumen(): void {
     const sim = this.sim;
-    const cradle = sim.bodies.bodies[sim.bodies.rootId]!;
+    const cradle = sim.bodies.bodies[sim.bodies.homeId]!;
     const lumen = sim.bodies.bodies['lumen']!;
     const lumenRadiusM = Math.hypot(lumen.orbit!.epochState.r.x, lumen.orbit!.epochState.r.y);
     const direction = Math.sign(lumen.rotationRateRadS) || -1;
@@ -197,7 +197,7 @@ export class Pilot {
     const leadRad = direction * (Math.PI - (2 * Math.PI * transferS) / lumen.orbit!.periodS);
     const leadNow = (): number => {
       const r = position();
-      const moon = bodyRootStateAt(sim.bodies, 'lumen', this.world.timeS).r;
+      const moon = bodyStateAt(sim.bodies.bodies['lumen']!, this.world.timeS).r;
       return angleDelta(Math.atan2(r.y, r.x), Math.atan2(moon.y, moon.x));
     };
     this.tick([{ type: 'setSasMode', mode: 'prograde' }, { type: 'setVelocityReference', reference: 'orbit' }]);
@@ -243,7 +243,7 @@ export class Pilot {
    */
   headHome(entryM: number): void {
     const sim = this.sim;
-    const cradle = sim.bodies.bodies[sim.bodies.rootId]!;
+    const cradle = sim.bodies.bodies[sim.bodies.homeId]!;
     const vessel = this.vessel();
     const { r, v } = vesselKinematics(vessel, this.world.timeS, sim);
     const options = { clearanceM: groundClearanceM(vessel, sim), searchOrbits: 1, maxPatches: 3 };

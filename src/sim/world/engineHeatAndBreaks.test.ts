@@ -52,7 +52,7 @@ describe('a break keeps the capsule side as the vessel', () => {
 
 describe('the structural preview', () => {
   it('counts only the first stage and names parts', () => {
-    const body = getBody(sim.bodies, sim.bodies.rootId);
+    const body = getBody(sim.bodies, sim.bodies.homeId);
     const staged = blueprintFromStack('Two stage', [
       { id: 'capsule', partId: 'capsule' },
       { id: 'upper', partId: 'tank', params: { diameterM: 1.25, lengthM: 1 } },

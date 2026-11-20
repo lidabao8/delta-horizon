@@ -125,7 +125,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const catalog = loadCatalog({ parts: partsJson, bodies: bodiesJson, tuning: tuningJson, career: careerJson, tech: techJson });
   const sim = createSimContext(catalog);
   const rocket = parseDesign(starterRocketJson, catalog, 'data/starter-rocket.json');
-  const homeId = sim.bodies.rootId;
+  const homeId = sim.bodies.homeId;
   const dayLengthS = TWO_PI / Math.abs(getBody(sim.bodies, homeId).rotationRateRadS);
   const bodyName = (bodyId: string): string => getBody(sim.bodies, bodyId).name;
 

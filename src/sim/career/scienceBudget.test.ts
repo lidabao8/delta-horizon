@@ -10,7 +10,7 @@ import { situationValue } from './science';
  */
 const sim = testSim();
 const catalog = sim.catalog;
-const rows = scienceList({ experiments: [], experimentsReturned: [] }, catalog, sim.bodies.rootId);
+const rows = scienceList({ experiments: [], experimentsReturned: [] }, catalog, sim.bodies.homeId);
 const sum = (pick: (row: (typeof rows)[number]) => boolean): number => rows.filter(pick).reduce((total, row) => total + row.worth, 0);
 const treeCost = catalog.tech.reduce((total, node) => total + node.costScience, 0);
 const milestoneScience = (ids: readonly string[]): number => ids.reduce((total, id) => total + (catalog.career.milestones as Record<string, { science: number }>)[id]!.science, 0);

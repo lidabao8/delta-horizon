@@ -23,6 +23,8 @@ export interface Catalog {
   /** Bodies ordered so that every parent comes before its children. */
   readonly bodyList: readonly BodyDef[];
   readonly rootBodyId: string;
+  /** The player's home world: the body flagged `home`, or the root when none is. */
+  readonly homeBodyId: string;
   readonly tuning: Tuning;
   readonly career: CareerData;
   /** Tech nodes in file order; every node's requirements come earlier in the list. */
@@ -56,6 +58,7 @@ export function loadCatalog(raw: RawCatalog): Catalog {
     bodies: Object.fromEntries(bodyList.map((body) => [body.id, body])),
     bodyList,
     rootBodyId: root.id,
+    homeBodyId: (bodyList.find((body) => body.home) ?? root).id,
     tuning,
     career,
     tech,

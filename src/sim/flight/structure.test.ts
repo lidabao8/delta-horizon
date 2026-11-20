@@ -62,7 +62,7 @@ describe('joint loads', () => {
 describe('breaking up', () => {
   /** The single-stage rocket 2 km up, falling straight down at `speedMS`. */
   const diving = (speedMS: number, structureFailure: boolean) => {
-    const body = getBody(sim.bodies, sim.bodies.rootId);
+    const body = getBody(sim.bodies, sim.bodies.homeId);
     const state = surfaceStateAt(body, 0.3, 0, 8000);
     const radiusM = Math.hypot(state.r.x, state.r.y);
     const up = { x: state.r.x / radiusM, y: state.r.y / radiusM };
@@ -117,7 +117,7 @@ describe('breaking up', () => {
 
 describe('the structural preview in the builder', () => {
   it('uses the flight\'s own loads at the stated condition, and the starter rocket has a wide margin', () => {
-    const body = getBody(sim.bodies, sim.bodies.rootId);
+    const body = getBody(sim.bodies, sim.bodies.homeId);
     const preview = structurePreview(assemble(starterRocket(), catalog), body, catalog.tuning)!;
     expect(preview.worstRatio).toBeGreaterThan(0);
     expect(preview.worstRatio).toBeLessThan(0.6);

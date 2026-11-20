@@ -19,7 +19,7 @@ export const TARGET_ID = 'vessel-1';
  */
 export function pairInOrbit(sim: SimContext): WorldState {
   const first = findScenario('low-orbit').build(sim, starterRocket());
-  const body = getBody(sim.bodies, sim.bodies.rootId);
+  const body = getBody(sim.bodies, sim.bodies.homeId);
   const direction = Math.sign(body.rotationRateRadS) || 1;
   const radiusM = body.radiusM + 80_060;
   const speedMS = Math.sqrt(body.mu / radiusM);

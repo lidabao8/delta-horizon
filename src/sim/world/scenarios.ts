@@ -29,14 +29,14 @@ function withoutFirstStage(rocket: Blueprint, sim: SimContext): Blueprint {
   return first?.kind === 'decouple' ? splitAtDecoupler(rocket, first.decouplerId).upper : rocket;
 }
 
-const rootBody = (sim: SimContext) => getBody(sim.bodies, sim.bodies.rootId);
+const rootBody = (sim: SimContext) => getBody(sim.bodies, sim.bodies.homeId);
 
 export const SCENARIOS: readonly Scenario[] = [
   {
     id: 'pad',
     name: 'On the pad',
     description: 'The rocket on the launch pad, fueled and ready.',
-    build: (sim, rocket) => spawnOnPad(emptyWorld(), rocket, sim.bodies.rootId, sim).world,
+    build: (sim, rocket) => spawnOnPad(emptyWorld(), rocket, sim.bodies.homeId, sim).world,
   },
   {
     id: 'low-orbit',
@@ -139,7 +139,7 @@ export const SCENARIOS: readonly Scenario[] = [
         { id: 'tank', partId: 'tank', params: { diameterM: 1, lengthM: 1.25 } },
         { id: 'engine', partId: 'engine-a' },
       ]);
-      return spawnOnPad({ ...emptyWorld(), career: newCareer(sim.catalog) }, sounder, sim.bodies.rootId, sim).world;
+      return spawnOnPad({ ...emptyWorld(), career: newCareer(sim.catalog) }, sounder, sim.bodies.homeId, sim).world;
     },
   },
   {
@@ -156,7 +156,7 @@ export const SCENARIOS: readonly Scenario[] = [
         milestones: [...fresh.milestones, 'reach10km' as const, 'reachSpace' as const, 'returnFromSpace' as const, 'orbit' as const, 'lumenFlyby' as const],
         launchpadLevel: 3,
       };
-      return spawnOnPad({ ...emptyWorld(), career }, rocket, sim.bodies.rootId, sim).world;
+      return spawnOnPad({ ...emptyWorld(), career }, rocket, sim.bodies.homeId, sim).world;
     },
   },
   {
@@ -178,7 +178,7 @@ export const SCENARIOS: readonly Scenario[] = [
           { id: 'leg', partId: 'landing-leg', attachedTo: { instanceId: 'core', node: 'right', alongM: 3.9 } },
         ],
       };
-      return spawnOnPad(emptyWorld(), lopsided, sim.bodies.rootId, sim).world;
+      return spawnOnPad(emptyWorld(), lopsided, sim.bodies.homeId, sim).world;
     },
   },
   {

@@ -143,7 +143,7 @@ export class BuilderScene {
   ) {
     this.history = startHistory(placedWorkbench(sim, 'design' in workbench ? workbench : emptyWorkbench(workbench)));
     this.rules = allowed(null, sim.catalog);
-    this.engineerBodyId = sim.bodies.rootId;
+    this.engineerBodyId = sim.bodies.homeId;
 
     canvas.addEventListener('pointerdown', (event) => this.onCanvasDown(event));
     canvas.addEventListener('contextmenu', (event) => {
@@ -674,7 +674,7 @@ export class BuilderScene {
       engineerPanelOpen: this.engineerPanelOpen,
       engineerBodyId: this.engineerBodyId,
       structureNote: this.blank ? '' : structureNote(structurePreview(this.assemblyOf(this.design), getBody(this.sim.bodies, this.engineerBodyId), this.sim.catalog.tuning), this.sim.catalog.tuning),
-      engineerBodies: this.sim.bodies.list.filter((body) => body.radiusM > 0).map((body) => ({ id: body.id, name: body.name })),
+      engineerBodies: this.sim.bodies.list.filter((body) => !body.isStar).map((body) => ({ id: body.id, name: body.name })),
       minThrustLimit: this.rules.minThrustLimit,
       lockedParts: this.rules.parts ? this.sim.catalog.partList.filter((part) => !this.rules.parts!.has(part.id)).map((part) => part.id) : [],
       symmetric: this.symmetric,

@@ -14,7 +14,7 @@ import { stepPhysics } from './step';
  * a shield (`progression.test.ts`).
  */
 const sim = testSim();
-const cradle = sim.bodies.bodies[sim.bodies.rootId]!;
+const cradle = sim.bodies.bodies[sim.bodies.homeId]!;
 const designs = {
   'parachute and capsule': blueprintFromStack('A', [{ id: 'chute', partId: 'parachute' }, { id: 'capsule', partId: 'capsule' }]),
   'with an empty tank and engine': blueprintFromStack('B', [

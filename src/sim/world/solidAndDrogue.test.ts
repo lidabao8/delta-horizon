@@ -12,7 +12,7 @@ import { findScenario } from './scenarios';
 import { tickWorld } from './warp';
 
 const sim = testSim();
-const body = getBody(sim.bodies, sim.bodies.rootId);
+const body = getBody(sim.bodies, sim.bodies.homeId);
 
 describe('solid rocket motor (Milestone 10)', () => {
   const rocket = blueprintFromStack('Solid', [

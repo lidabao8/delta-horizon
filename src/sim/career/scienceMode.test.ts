@@ -23,7 +23,7 @@ describe('Science mode (8f)', () => {
   it('has no money: a launch is free and refused only for mass or research', () => {
     const world = { ...scienceWorld(), career: { ...scienceWorld().career!, funds: 0 } };
     expect(launchRefusal(world, starterRocket(), sim)?.kind).not.toBe('tooExpensive');
-    const flown = launchDesign(world, starterRocket(), sim.bodies.rootId, sim);
+    const flown = launchDesign(world, starterRocket(), sim.bodies.homeId, sim);
     expect(flown.career!.funds).toBe(0);
     expect(flown.vessels[0]!.fundedShare).toBe(1);
   });

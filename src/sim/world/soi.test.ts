@@ -20,9 +20,11 @@ const TOP = warpLevels(sim.catalog.tuning).length - 1;
 const spawn = (bodyId: string, r: { x: number; y: number }, v: { x: number; y: number }): WorldState =>
   spawnInFlight(emptyWorld(), capsuleOnly(), bodyId, { r, v }, 0, sim).world;
 
-/** Position and velocity relative to the root body, whatever body the vessel belongs to. */
+/** Position and velocity relative to Cradle's centre, whatever body the vessel belongs to (Cradle itself moves round Halcyon). */
 function absolute(vessel: VesselState, timeS: number) {
-  const body = bodyRootStateAt(sim.bodies, vessel.bodyId, timeS);
+  const home = bodyRootStateAt(sim.bodies, 'cradle', timeS);
+  const there = bodyRootStateAt(sim.bodies, vessel.bodyId, timeS);
+  const body = { r: { x: there.r.x - home.r.x, y: there.r.y - home.r.y }, v: { x: there.v.x - home.v.x, y: there.v.y - home.v.y } };
   const { r, v } = vesselKinematics(vessel, timeS, sim);
   return { r: { x: body.r.x + r.x, y: body.r.y + r.y }, v: { x: body.v.x + v.x, y: body.v.y + v.y } };
 }

@@ -45,7 +45,7 @@ export function regionAt(body: Body, longitudeRad: number, catalog: Catalog): { 
 export function placeOf(vessel: VesselState, world: WorldState, sim: SimContext): Place | null {
   const body = getBody(sim.bodies, vessel.bodyId);
   const readouts = flightReadouts(vessel, world.timeS, sim);
-  const base = situationOf(readouts, body, sim.bodies.rootId, sim.catalog);
+  const base = situationOf(readouts, body, sim.bodies.homeId, sim.catalog);
   if (!base) return null;
   const band = base.split(':')[1]!;
   const kin = vesselKinematics(vessel, world.timeS, sim);

@@ -11,7 +11,7 @@ const LABEL_STYLE = { fontFamily: 'system-ui, -apple-system, sans-serif', fontSi
 export interface MapBody {
   readonly id: string;
   readonly name: string;
-  /** Centre, relative to the root body. */
+  /** Centre, relative to the root body (Halcyon). */
   readonly position: Vec2;
   readonly radiusM: number;
   readonly color: number;
@@ -25,6 +25,8 @@ export interface MapBody {
   readonly orbitCentre: Vec2;
   /** The flown vessel's target: drawn with a target ring. */
   readonly target?: boolean;
+  /** The player's home world: where the map looks when nothing else is in focus. */
+  readonly home?: boolean;
 }
 
 export interface MapVessel {
@@ -184,7 +186,7 @@ export class MapView {
         ? frame.vessels.find((vessel) => vessel.id === this.focus?.id)?.position
         : frame.bodies.find((body) => body.id === this.focus?.id)?.position) ??
       frame.vessels.find((vessel) => vessel.active)?.position ??
-      frame.bodies[0]?.position ?? { x: 0, y: 0 };
+      (frame.bodies.find((body) => body.home) ?? frame.bodies[0])?.position ?? { x: 0, y: 0 };
     this.centre = { x: focusPosition.x + this.pan.x, y: focusPosition.y + this.pan.y };
 
     this.lines.clear();

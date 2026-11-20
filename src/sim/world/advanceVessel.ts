@@ -505,9 +505,11 @@ function advanceFlying(
     const touchdown = assessTouchdown(body, r, v, next.angleRad, limits);
     const longitudeRad = longitudeAt(body, r, endTimeS);
 
-    if (!touchdown.safe) {
+    if (!touchdown.safe || body.isStar) {
       const cause =
-        touchdown.tiltRad > limits.maxTiltRad
+        body.isStar
+          ? 'star'
+          : touchdown.tiltRad > limits.maxTiltRad
           ? 'tilt'
           : touchdown.horizontalSpeedMS > limits.maxHorizontalSpeedMS
             ? 'horizontal speed'

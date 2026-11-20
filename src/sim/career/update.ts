@@ -57,7 +57,7 @@ export function updateCareer(world: WorldState, sim: SimContext): { world: World
 
   const body = getBody(sim.bodies, vessel.bodyId);
   const readouts = flightReadouts(vessel, world.timeS, sim);
-  const homeId = sim.bodies.rootId;
+  const homeId = sim.bodies.homeId;
   const events: SimEvent[] = [];
   let next = career;
   let records = vessel.records;
@@ -139,7 +139,7 @@ export function payRecovery(world: WorldState, vessel: VesselState, sim: SimCont
   const events: SimEvent[] = [
     { type: 'recoveryPaid', timeS: world.timeS, vesselId: vessel.id, vesselName: vessel.name, funds, science },
   ];
-  const paid = payMilestones(next, returnMilestones(records, sim.bodies.rootId), vessel.id, world.timeS, sim, world.rules);
+  const paid = payMilestones(next, returnMilestones(records, sim.bodies.homeId), vessel.id, world.timeS, sim, world.rules);
   next = paid.career;
   events.push(...paid.events);
   return { world: { ...world, career: next }, events };

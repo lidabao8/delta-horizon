@@ -1,9 +1,23 @@
 {
   "bodies": [
     {
+      "id": "halcyon",
+      "name": "Halcyon",
+      "parent": null,
+      "star": true,
+      "radiusM": 70000000,
+      "gravParamM3S2": 1.327e18,
+      "rotationPeriodS": 2200000,
+      "rotationDirection": "ccw",
+      "appearance": {
+        "groundColor": "#ffd27a",
+        "soilColor": "#ff9f3a"
+      }
+    },
+    {
       "id": "cradle",
       "name": "Cradle",
-      "parent": null,
+      "parent": "halcyon",
       "radiusM": 640000,
       "gravParamM3S2": 4.0182e12,
       "rotationPeriodS": 21600,
@@ -13,7 +27,11 @@
         "seaLevelPressurePa": 101325,
         "scaleHeightM": 5600,
         "topAltitudeM": 70000,
-        "temperature": { "seaLevelK": 288, "lapseKPerM": 0.0065, "minK": 215 }
+        "temperature": {
+          "seaLevelK": 288,
+          "lapseKPerM": 0.0065,
+          "minK": 215
+        }
       },
       "launchSite": {
         "name": "Cradle Launch Site",
@@ -24,6 +42,14 @@
         "soilColor": "#4a3d2e",
         "skyLowColor": "#8fc3ec",
         "skyHighColor": "#23467c"
+      },
+      "home": true,
+      "orbit": {
+        "semiMajorAxisM": 1.5e10,
+        "eccentricity": 0.02,
+        "argPeriapsisRad": 0,
+        "meanAnomalyAtEpochRad": 0,
+        "direction": "cw"
       }
     },
     {
