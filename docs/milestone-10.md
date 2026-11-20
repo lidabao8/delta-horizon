@@ -78,3 +78,20 @@ All tests and the build pass; no expected value in `mission.test.ts` or `progres
 3. **Rules:** heating multiplier, joint failure and pressure failure as listed, plus Sandbox "no heat damage" and "no structural damage"? Recommended: yes.
 4. **Can you play-test before the balance is settled?** Hand checks 8 and 55 (a career by hand; science and funds) were never done. Recommended: play for a short session before step 10a-7, so the new numbers are tuned against a game that has been played.
 5. **Fairings for every design?** Recommended: parts are only hidden when a fairing is placed around them and closed; no automatic fairings.
+
+
+## Built notes (2026-11-20)
+
+| Step | State |
+|---|---|
+| 10a-1 Temperature profile, speed of sound, Mach, Q readouts | **Built.** Cradle 288 K, 6.5 K/km, 215 K floor; `airFlow` helper; HUD row. |
+| 10a-2 Transonic drag; re-record air goldens | **Built.** Curve 1 / 1.4 at Mach 1.1 / 1.12 / 1.1; not applied to open parachutes. Five records re-recorded and one old-format after-record. |
+| 10a-3 Joint loads, breaking | **Built in a reduced form:** loads on core-column joints and a dynamic-pressure limit; an overload destroys the vessel (no split at the joint, no delay, no bending, no side columns). |
+| 10a-4 Struts, structural preview | **Not built.** |
+| 10a-5 Fairings, interstages, cargo bays | **Not built.** The reading for later: contents hidden from view, physics still counts them. |
+| 10a-6 Drogue chute, solid motors, per-part pressure limits | **Not built** (per-part `maxQPa` exists in the schema; only the default is used). |
+| 10b-1 Part temperatures, flux, cooling | **Built** (leading part only; no conduction; one cooling time constant). |
+| 10b-2 Rails-warp cooling | **Built** as a stored last-update time and closed-form decay on the next step. |
+| 10b-3 Heat shields and ablator | **Built.** A Lumen return needs one (tested both ways). |
+| 10b-4 Rules, Sandbox aids, blackout, glow, scorch marks | **Rules built** (heat multiplier slider 0 to 2, structure switch, in the new-game dialog; Sandbox uses the slider). Blackout, glow, scorch marks **not built.** |
+| Tech nodes | One: Heat shields. |
