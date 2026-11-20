@@ -1,5 +1,6 @@
-import { surfaceStateAt } from '../bodies/rotation';
-import { getBody } from '../bodies/system';
+import { longitudeAt, surfaceStateAt } from '../bodies/rotation';
+import { bodyStateAt, getBody } from '../bodies/system';
+import { aimedTransferFromOrbit } from './aimedTransfer';
 import type { Blueprint } from '../data/blueprintSchema';
 import { assemble } from '../vessel/assemble';
 import { splitAtDecoupler, stageList } from '../vessel/staging';
@@ -52,8 +53,22 @@ function otherWorldScenarios(): Scenario[] {
     {
       id: `landed-${id}`,
       name: `Landed on ${id[0]!.toUpperCase()}${id.slice(1)}`,
-      description: 'The whole rocket standing on the ground, fueled.',
-      build: (sim, rocket) => spawnLanded(emptyWorld(), rocket, id, Math.PI / 2, sim).world,
+      description:
+        id === 'vesper'
+          ? "A capsule with a parachute standing on Vesper's ground (the air crushes tanks and engines, so the rocket itself cannot stand there)."
+          : id === 'ember'
+            ? "The whole rocket standing on Ember's night side (longitude 180° from the point facing Halcyon): safe from the day side's heat."
+            : 'The whole rocket standing on the ground, fueled.',
+      build: (sim, rocket) => {
+        const body = getBody(sim.bodies, id);
+        if (id === 'vesper') return spawnLanded(emptyWorld(), blueprintFromStack('Capsule with parachute', [{ id: 'chute', partId: 'parachute' }, { id: 'capsule', partId: 'capsule' }]), id, 0, sim).world;
+        if (id === 'ember') {
+          const toStar = bodyStateAt(body, 0).r;
+          const noonRad = longitudeAt(body, { x: -toStar.x, y: -toStar.y }, 0);
+          return spawnLanded(emptyWorld(), rocket, id, noonRad + Math.PI, sim).world;
+        }
+        return spawnLanded(emptyWorld(), rocket, id, Math.PI / 2, sim).world;
+      },
     },
   ]);
 }
@@ -390,6 +405,16 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   ...otherWorldScenarios(),
+  {
+    id: 'transfer-rust',
+    name: 'On the way to Rust',
+    description: 'First stage gone, just after a prograde burn from a 100 km Cradle orbit aimed at Rust: the path leaves Cradle, circles Halcyon for about 80 days and meets Rust (warp up to 1,000,000×). The map\'s N key shows the system.',
+    build: (sim, rocket) => {
+      const { state } = aimedTransferFromOrbit(sim.bodies, 'rust', 100_000, 0, 82 * 86_400, 1.5e7);
+      const heading = Math.atan2(state.v.y, state.v.x);
+      return spawnInFlight(emptyWorld(), withoutFirstStage(rocket, sim), 'cradle', state, heading, sim, true).world;
+    },
+  },
 ];
 
 export function findScenario(id: string): Scenario {

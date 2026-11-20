@@ -77,6 +77,12 @@ export interface EventOptions {
   readonly clearanceM: number;
   /** The encounter search looks this many vessel orbits ahead. */
   readonly searchOrbits: number;
+  /**
+   * Whether the hot zone above a day side (a body with `surfaceHeat` and no air, Ember) ends a coast like an atmosphere does: warp
+   * stops for the flown vessel there, since the heat is only worked out in physics. Default true; rails warp turns it off for
+   * vessels nobody is flying, which are not removed at that boundary.
+   */
+  readonly heatZone?: boolean;
 }
 
 const speedAt = (mu: number, radiusM: number, semiMajorAxisM: number): number =>
@@ -167,6 +173,10 @@ export function findNextEvent(
   } else {
     const inS = timeToRadius(state, body.mu, body.radiusM + options.clearanceM, 'inward');
     if (inS !== null) candidates.push({ kind: 'impact', inS });
+    if (body.surfaceHeat && options.heatZone !== false) {
+      const zoneS = timeToRadius(state, body.mu, body.radiusM + body.surfaceHeat.reachM, 'inward');
+      if (zoneS !== null) candidates.push({ kind: 'atmosphereEntry', inS: zoneS });
+    }
   }
   if (Number.isFinite(body.soiRadiusM)) {
     const inS = timeToRadius(state, body.mu, body.soiRadiusM, 'outward');

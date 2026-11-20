@@ -52,3 +52,13 @@ describe('readout formatting', () => {
     expect(formatGameDate(21_600 * 1500 + 3661, 21_600)).toBe('Day 1,501  01:01:01');
   });
 });
+
+import { testCatalog } from '../sim/testing/catalog';
+import { GAME_DAY_S } from './format';
+
+describe('the game day', () => {
+  it('is the home world’s turn, as the date counts it', () => {
+    const home = testCatalog().bodies['cradle']!;
+    expect(GAME_DAY_S).toBe(home.rotationPeriodS);
+  });
+});

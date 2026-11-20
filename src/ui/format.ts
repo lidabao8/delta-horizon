@@ -35,7 +35,7 @@ export const formatPercent = (fraction: number): string => `${Math.round(fractio
 const two = (value: number): string => String(value).padStart(2, '0');
 
 /** A duration as h:mm:ss, with hours growing as large as needed: "00:01:23", "125:00:07". */
-/** A game day, as the date shows it: one turn of Cradle (6 hours). */
+/** A game day, as the date shows it: one turn of the home world, Cradle (6 hours: `rotationPeriodS` in data/bodies.json, checked by a test). A Cradle year is about 464 of them, a transfer to Rust about 328 (82 days of 24 hours). */
 export const GAME_DAY_S = 21_600;
 
 /** Past a thousand hours (a transfer between planets is months) a duration counts game days: "324d 04:00:00". */

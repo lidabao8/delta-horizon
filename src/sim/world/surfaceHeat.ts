@@ -1,7 +1,7 @@
 import { airAt } from '../bodies/atmosphere';
 import { getBody } from '../bodies/system';
 import { surfaceStateAt } from '../bodies/rotation';
-import { ambientCatchUp, surfaceHeatFluxWm2 } from '../flight/heat';
+import { ambientCatchUp, ambientTimeToFailureS, surfaceHeatFluxWm2 } from '../flight/heat';
 import { crushedPart } from '../flight/structure';
 import { massParts } from '../vessel/assemble';
 import { vesselAssembly } from '../vessel/merged';
@@ -71,4 +71,13 @@ export function catchUpLanded(world: WorldState, fromS: number, sim: SimContext)
     else if (vessel.id === activeVesselId) activeVesselId = null;
   }
   return changed ? { world: { ...world, vessels, activeVesselId }, events } : { world, events };
+}
+
+/** Seconds until the day side's heat takes the first part of a standing vessel over its limit (Infinity where there is none), for rails warp to stop before. */
+export function landedHeatFailureInS(vessel: VesselState, longitudeRad: number, nowS: number, sim: SimContext, heatMultiplier: number): number {
+  const body = getBody(sim.bodies, vessel.bodyId);
+  const tuning = sim.catalog.tuning;
+  if (!tuning.heat || !body.surfaceHeat || heatMultiplier <= 0) return Infinity;
+  const flux = heatMultiplier * surfaceHeatFluxWm2(body, surfaceStateAt(body, longitudeRad, nowS, 0).r, 0, nowS);
+  return flux > 0 ? ambientTimeToFailureS(vessel.heat, nowS, flux, vesselAssembly(vessel, sim.catalog), tuning.heat) : Infinity;
 }

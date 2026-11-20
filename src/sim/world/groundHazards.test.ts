@@ -75,23 +75,62 @@ describe('Ember’s day side', () => {
     expect(vesselAssembly(vessel, sim.catalog).allParts.length).toBeGreaterThan(0);
   });
 
-  it('heats a vessel waiting out a rails warp on the day side, and loses it, as physics would', () => {
+  it('under rails warp on the day side, warp stops before the heat can destroy the vessel; the same at the night side runs on', () => {
     let world = standing(noon);
-    let lost = false;
+    const stops: SimEvent[] = [];
     const first = tickWorld(world, [{ type: 'setWarp', index: LAST }], sim);
     world = first.world;
-    lost = first.events.some((event) => event.type === 'destroyed' && event.cause === 'heat');
-    for (let tick = 0; tick < 600 && !lost && activeVessel(world); tick += 1) {
+    stops.push(...first.events);
+    for (let tick = 0; tick < 2000 && activeVessel(world) && world.warpIndex > 0; tick += 1) {
       const result = tickWorld(world, [], sim);
       world = result.world;
-      lost = result.events.some((event) => event.type === 'destroyed' && event.cause === 'heat');
+      stops.push(...result.events);
     }
-    expect(lost).toBe(true);
-    // And on the night side, the same warp leaves it alone.
+    expect(stops).toContainEqual(expect.objectContaining({ type: 'warpStopped', reason: 'heat' }));
+    expect(stops.some((event) => event.type === 'destroyed')).toBe(false);
+    expect(activeVessel(world)).toBeDefined();
+    expect(world.warpIndex).toBe(0);
+    // It stopped close to the limit: the Heat row is nearly full.
+    expect(flightReadouts(activeVessel(world)!, world.timeS, sim).heatFraction).toBeGreaterThan(0.9);
     let night = standing(midnight);
     night = tickWorld(night, [{ type: 'setWarp', index: LAST }], sim).world;
     for (let tick = 0; tick < 100; tick += 1) night = tickWorld(night, [], sim).world;
     expect(activeVessel(night)).toBeDefined();
+    expect(night.warpIndex).toBe(LAST);
+  });
+
+  it('a descent over noon ends the same way in physics and on rails: both meet the hot zone over noon, and warp stops at its edge', () => {
+    // An orbit with a periapsis of 5 km and an apoapsis of 60 km, starting at the apoapsis above midnight, so the periapsis is over noon.
+    const start = surfaceStateAt(ember, midnight, 0, 0);
+    const apo = ember.radiusM + 60_000;
+    const peri = ember.radiusM + 5_000;
+    const a = (apo + peri) / 2;
+    const vApo = Math.sqrt(ember.mu * (2 / apo - 1 / a));
+    const up = { x: start.r.x / ember.radiusM, y: start.r.y / ember.radiusM };
+    const state = { r: { x: up.x * apo, y: up.y * apo }, v: { x: up.y * vApo, y: -up.x * vApo } };
+    const spawned = spawnInFlight(emptyWorld(), capsuleOnly(), 'ember', state, 0, sim).world;
+    let rails = tickWorld(spawned, [{ type: 'setWarp', index: LAST }], sim);
+    const railsEvents = [...rails.events];
+    let railsWorld = rails.world;
+    for (let tick = 0; tick < 3000 && railsWorld.warpIndex > 0; tick += 1) {
+      rails = tickWorld(railsWorld, [], sim);
+      railsWorld = rails.world;
+      railsEvents.push(...rails.events);
+    }
+    expect(railsEvents).toContainEqual(expect.objectContaining({ type: 'warpStopped', reason: 'heat' }));
+    const stoppedAt = flightReadouts(activeVessel(railsWorld)!, railsWorld.timeS, sim).altitudeM;
+    expect(stoppedAt).toBeGreaterThan(19_000);
+    expect(stoppedAt).toBeLessThan(60_000);
+    // The same orbit flown in physics heats the vessel only from the same place: nothing before the zone's edge, something after.
+    let world = spawned;
+    let firstHeatAltitudeM = Infinity;
+    for (let i = 0; i < 60 * 3000 && activeVessel(world) && firstHeatAltitudeM === Infinity; i += 1) {
+      world = stepWorld(world, [], sim).world;
+      const vessel = activeVessel(world);
+      if (vessel?.heat) firstHeatAltitudeM = flightReadouts(vessel, world.timeS, sim).altitudeM;
+    }
+    expect(firstHeatAltitudeM).toBeLessThanOrEqual(20_000);
+    expect(firstHeatAltitudeM).toBeGreaterThan(19_000 - 1500);
   });
 
   it('also heats a vessel flying low over the day side, and not one flying above the reach', () => {

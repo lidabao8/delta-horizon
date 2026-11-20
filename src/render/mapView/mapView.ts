@@ -237,13 +237,14 @@ export class MapView {
       if (body.orbit) {
         // An orbit many screens wide is a straight line to the eye (Cradle's round Halcyon, seen from low Cradle orbit): skip it.
         const orbitPx = (body.orbit.semiLatusRectumM / Math.max(1e-6, 1 - body.orbit.eccentricity)) * this.zoom;
-        if (orbitPx < HUGE_SCREENS * screenPx) this.drawConic(body.orbit, body.orbitCentre, Infinity, BODY_ORBIT_COLOR, 1);
+        // Nor one whose center is far off screen and is not big enough to reach it (Flint's orbit round Rust, seen from Cradle).
+        if (orbitPx < HUGE_SCREENS * screenPx && !this.farOff(this.toScreen(body.orbitCentre), orbitPx)) this.drawConic(body.orbit, body.orbitCentre, Infinity, BODY_ORBIT_COLOR, 1);
       }
       if (Number.isFinite(body.soiRadiusM)) {
         // The sphere of influence ring only while it is a few pixels to a few screens across.
         const ringPx = body.soiRadiusM * this.zoom;
-        if (ringPx > 5 && ringPx < 4 * screenPx) {
-          const at = this.toScreen(body.position);
+        const at = this.toScreen(body.position);
+        if (ringPx > 5 && ringPx < 4 * screenPx && !this.farOff(at, ringPx)) {
           this.lines.circle(at.x, at.y, ringPx).stroke({ width: 1, color: BODY_ORBIT_COLOR, alpha: 0.6 });
         }
       }

@@ -15,7 +15,7 @@ import { updateCareer } from '../career/update';
 import { stopsAtItsTime } from './warpTarget';
 import { fastWarpBlocker, isFastPhysicsWarp, physicsIndexAtMost } from './fastWarp';
 import { withLiveWorldTarget } from './target';
-import { catchUpLanded } from './surfaceHeat';
+import { catchUpLanded, landedHeatFailureInS } from './surfaceHeat';
 
 /** Every warp level in order: the physics levels, then the rails levels. */
 export const warpLevels = (tuning: Tuning): number[] => [...tuning.physicsWarpLevels, ...tuning.railsWarpLevels];
@@ -63,7 +63,7 @@ export function setWarp(given: WorldState, index: number, sim: SimContext): Step
     const events: SimEvent[] = [];
     const vessels: VesselState[] = [];
     for (const vessel of world.vessels) {
-      if (vessel.motion.kind === 'physics' && railsBlocker({ ...vessel, throttle: 0, steer: 0, translate: NO_TRANSLATE }, sim) === 'atmosphere') {
+      if (vessel.motion.kind === 'physics' && railsBlocker({ ...vessel, throttle: 0, steer: 0, translate: NO_TRANSLATE }, sim, vessel.id === given.activeVesselId) === 'atmosphere') {
         events.push(lost(vessel, world.timeS, 'atmosphere'));
         continue;
       }
@@ -116,6 +116,7 @@ const lost = (vessel: VesselState, timeS: number, cause: 'atmosphere' | 'impact'
 
 /** What the event finder said for an orbit, kept so each tick of a long warp does not search again. */
 interface KnownEvent {
+  readonly heatZone: boolean;
   readonly event: OrbitEvent | null;
   /** World time of the state the event's time is measured from. */
   readonly fromS: number;
@@ -123,19 +124,20 @@ interface KnownEvent {
 const knownEvents = new WeakMap<object, KnownEvent>();
 
 /** The next event for a vessel on rails, as an absolute world time. */
-function nextEventOf(vessel: VesselState, timeS: number, sim: SimContext): { kind: OrbitEvent['kind']; atS: number; childId?: string } | null {
+function nextEventOf(vessel: VesselState, timeS: number, sim: SimContext, heatZone: boolean): { kind: OrbitEvent['kind']; atS: number; childId?: string } | null {
   const motion = vessel.motion;
   if (motion.kind !== 'rails') return null;
   let known = knownEvents.get(motion);
   // A search horizon that has been reached means the next stretch must be searched.
   const stale = known?.event?.kind === 'searchHorizon' && known.fromS + known.event.inS <= timeS;
-  if (!known || stale) {
+  if (!known || stale || known.heatZone !== heatZone) {
     const body = getBody(sim.bodies, vessel.bodyId);
     const search = findNextEvent(railsStateAt(vessel, timeS, sim), body, timeS, sim.bodies, {
       clearanceM: groundClearanceM(vessel, sim),
       searchOrbits: sim.catalog.tuning.encounterSearchOrbits,
+      heatZone,
     });
-    known = { event: search.event, fromS: timeS };
+    known = { event: search.event, fromS: timeS, heatZone };
     knownEvents.set(motion, known);
   }
   if (!known.event) return null;
@@ -160,9 +162,9 @@ function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResul
   let first: { vessel: VesselState; kind: OrbitEvent['kind']; childId?: string; active: boolean } | null = null;
 
   for (const vessel of world.vessels) {
-    const event = nextEventOf(vessel, world.timeS, sim);
-    if (!event) continue;
     const active = vessel.id === world.activeVesselId;
+    const event = nextEventOf(vessel, world.timeS, sim, active);
+    if (!event) continue;
     const lead = active && event.kind === 'impact' ? tuning.warpStopBeforeImpactS : 0;
     const atS = Math.max(world.timeS, event.atS - lead);
     if (atS <= endS) {
@@ -198,8 +200,25 @@ function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResul
     };
   }
 
+  // A vessel standing on a day side (Ember) must not be left to melt under warp: stop a little before the first part would go (Milestone 11d).
+  const standing = activeVessel(world);
+  let heatStop = false;
+  if (standing && standing.motion.kind === 'landed') {
+    const failsInS = landedHeatFailureInS(standing, standing.motion.longitudeRad, world.timeS, sim, world.rules.heatMultiplier);
+    const stopAtS = world.timeS + failsInS - tuning.warpStopBeforeEventS;
+    if (Number.isFinite(failsInS) && stopAtS <= endS) {
+      endS = Math.max(world.timeS, stopAtS);
+      heatStop = true;
+      first = null;
+    }
+  }
+
   let next: WorldState = { ...world, timeS: endS };
   const events: SimEvent[] = [];
+  if (heatStop && standing) {
+    const dropped = setWarp(next, 0, sim);
+    return { world: dropped.world, events: [...dropped.events, { type: 'warpStopped', timeS: endS, vesselId: standing.id, reason: 'heat' }] };
+  }
   if (!first || first.kind === 'searchHorizon') return { world: next, events };
 
   const { vessel } = first;
@@ -239,7 +258,7 @@ function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResul
   if (first.active) {
     const dropped = setWarp(next, 0, sim);
     next = dropped.world;
-    events.push(...dropped.events, { type: 'warpStopped', timeS: endS, vesselId: vessel.id, reason: cause });
+    events.push(...dropped.events, { type: 'warpStopped', timeS: endS, vesselId: vessel.id, reason: cause === 'atmosphere' && !getBody(sim.bodies, vessel.bodyId).atmosphere ? 'heat' : cause });
   } else {
     next = { ...next, vessels: next.vessels.filter((other) => other.id !== vessel.id) };
     events.push(lost(vessel, endS, cause));

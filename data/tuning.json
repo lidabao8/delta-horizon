@@ -11,7 +11,7 @@
   "railsWarpLevels": [100, 1000, 10000, 100000, 1000000],
   "warpToFactor": 100000,
   "fastWarp": { "enginesUpToFactor": 4, "dropToFactor": 4, "dropWithinImpactS": 10, "dropBelowM": 500 },
-  "maxPredictedPatches": 3,
+  "maxPredictedPatches": 5,
   "transferHelperMaxEccentricity": 0.1,
   "encounterSearchOrbits": 3,
   "warpStopBeforeBurnS": 10,

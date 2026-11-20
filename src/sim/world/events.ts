@@ -222,4 +222,4 @@ export type WarpRefusedReason =
  * physics warp above 4× slowed to 4×: an engine lit, the ground close, the
  * parachute open.
  */
-export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged' | 'engines' | 'ground' | 'parachute';
+export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged' | 'engines' | 'ground' | 'parachute' | 'heat';

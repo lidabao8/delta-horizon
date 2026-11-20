@@ -37,12 +37,15 @@ export function toPhysics(vessel: VesselState, timeS: number, sim: SimContext): 
 }
 
 /** Why a vessel cannot go on rails right now, or null if it can. Landed vessels always can. */
-export function railsBlocker(vessel: VesselState, sim: SimContext): 'thrusting' | 'atmosphere' | null {
+export function railsBlocker(vessel: VesselState, sim: SimContext, heatZone = true): 'thrusting' | 'atmosphere' | null {
   if (vessel.motion.kind !== 'physics') return null;
   if (thrusting(vessel, sim)) return 'thrusting';
   const body = getBody(sim.bodies, vessel.bodyId);
   const { r } = vessel.motion;
-  return inAtmosphere(body, Math.hypot(r.x, r.y) - body.radiusM) ? 'atmosphere' : null;
+  const altitudeM = Math.hypot(r.x, r.y) - body.radiusM;
+  // The hot zone over a day side (Ember) blocks the flown vessel's rails warp like an atmosphere does: its heat is worked out in physics.
+  if (heatZone && body.surfaceHeat && altitudeM < body.surfaceHeat.reachM) return 'atmosphere';
+  return inAtmosphere(body, altitudeM) ? 'atmosphere' : null;
 }
 
 /**

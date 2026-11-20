@@ -178,3 +178,21 @@ export function stepHeat(
   const hot = Object.keys(tempsK).length > 0 || Object.keys(ablatorKg).length > 0;
   return { heat: hot ? { timeS, tempsK, ablatorKg } : undefined, failedPartId, peakFraction };
 }
+
+/**
+ * How long until a constant `ambientWm2` on every part from `nowS` first takes a part over its limit, in seconds (Infinity when none ever
+ * does): the closed form of `ambientCatchUp`, `τ·ln((Tss − T0)/(Tss − limit))` for each part whose steady temperature `Tss` is above its limit.
+ */
+export function ambientTimeToFailureS(heat: HeatState | undefined, nowS: number, ambientWm2: number, assembly: Assembly, tuning: HeatTuning): number {
+  const tempsK = heat ? cooledTo(heat, nowS, tuning) : {};
+  let soonest = Infinity;
+  for (const part of massParts(assembly)) {
+    const start = tempsK[part.instanceId] ?? tuning.equilibriumK;
+    const steady = tuning.equilibriumK + (ambientWm2 * faceAreaM2(part.diameterM) * tuning.coolingTimeS) / (Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK);
+    const limit = maxTempK(part, tuning);
+    if (steady <= limit) continue;
+    if (start >= limit) return 0;
+    soonest = Math.min(soonest, tuning.coolingTimeS * Math.log((steady - start) / (steady - limit)));
+  }
+  return soonest;
+}

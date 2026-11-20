@@ -232,6 +232,8 @@ export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKi
   switch (reason) {
     case 'atmosphere':
       return 'Timewarp stopped: entering the atmosphere';
+    case 'heat':
+      return "Timewarp stopped: the day side's heat is close";
     case 'impact':
       return 'Timewarp stopped: the ground is close';
     case 'maneuver':

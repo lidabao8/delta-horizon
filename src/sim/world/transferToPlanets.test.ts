@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bodyRootStateAt } from '../bodies/system';
 import { predictPatches } from '../orbit/patches';
-import { aimedDeparture } from '../testing/interplanetary';
+import { aimedTransferFromOrbit } from './aimedTransfer';
 import { capsuleOnly, testSim } from '../testing/sim';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
@@ -31,13 +31,18 @@ describe.each([
   ['rust', 82, 1.5e7],
   ['vesper', 46, 8e6],
   ['ember', 34, 3e6],
-] as const)('a transfer to %s', (targetId, days, missM) => {
+] as const)('a transfer to %s from a 100 km Cradle orbit, aimed by an impulsive prograde burn', (targetId, days, missM) => {
   const startS = 0;
-  const departure = aimedDeparture(sim.bodies, targetId, startS, days * DAY, missM);
+  const { state: departure, burnMS } = aimedTransferFromOrbit(sim.bodies, targetId, 100_000, startS, days * DAY, missM);
   const world = (): WorldState => {
     const spawned = spawnInFlight(emptyWorld(), capsuleOnly(), 'cradle', departure, 0, sim).world;
     return { ...spawned, vessels: [toRails(activeVessel(spawned)!, startS)] };
   };
+
+  it('leaves low Cradle orbit with a burn of about the budget’s size', () => {
+    expect(burnMS).toBeGreaterThan(500);
+    expect(burnMS).toBeLessThan(5000);
+  });
 
   it('is predicted as Cradle, Halcyon, then the planet’s sphere', () => {
     const w = world();
