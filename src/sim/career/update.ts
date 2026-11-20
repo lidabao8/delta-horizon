@@ -17,7 +17,7 @@ export const canRecord = (vessel: VesselState, sim: SimContext): boolean =>
   !vessel.isDebris && vesselAssembly(vessel, sim.catalog).allParts.some((part) => part.def.command);
 
 /** Pays the milestones in `ids` not reached before, with an event for each. */
-function payMilestones(
+export function payMilestones(
   career: CareerState,
   ids: readonly MilestoneId[],
   vesselId: string,
@@ -30,9 +30,14 @@ function payMilestones(
   for (const id of ids) {
     if (next.milestones.includes(id)) continue;
     const reward = sim.catalog.career.milestones[id];
-    const funds = reward.funds * rules.fundsRewardMult;
+    const funds = rules.scienceMode ? 0 : reward.funds * rules.fundsRewardMult;
     const science = reward.science * rules.scienceRewardMult;
     next = { ...credit(next, funds, science), milestones: [...next.milestones, id] };
+    // Science mode: the launchpad has no price, so a level opens with its milestone.
+    if (rules.scienceMode) {
+      const level = Math.max(next.launchpadLevel, ...sim.catalog.career.scienceModePad.filter((gate) => gate.milestone === id).map((gate) => gate.level));
+      if (level !== next.launchpadLevel) next = { ...next, launchpadLevel: level };
+    }
     events.push({ type: 'milestoneReached', timeS, vesselId, milestone: id, funds, science });
   }
   return { career: next, events };
@@ -112,9 +117,10 @@ export function payRecovery(world: WorldState, vessel: VesselState, sim: SimCont
   // Only the share the career paid for itself comes back; sponsorship is earned by flying.
   let partsFunds = 0;
   for (const owner of owners) partsFunds += recoveryFunds(owner.blueprint, owner.propellant, sim.catalog, world.rules.partCostMult) * owner.fundedShare;
-  const funds = vessel.docked.length === 0
+  const earned = vessel.docked.length === 0
     ? recoveryFunds(vessel.blueprint, vessel.propellant, sim.catalog, world.rules.partCostMult) * vessel.fundedShare + sponsorshipFunds(vessel.records, sim.catalog) * world.rules.fundsRewardMult
     : partsFunds + sponsorshipFunds(records, sim.catalog) * world.rules.fundsRewardMult;
+  const funds = world.rules.scienceMode ? 0 : earned;
   let science = 0;
   const returned = [...career.returned];
   for (const situation of records) {

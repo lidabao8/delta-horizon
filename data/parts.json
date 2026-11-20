@@ -273,7 +273,7 @@
           "highSpace",
           "flyby"
         ],
-        "value": 1.0,
+        "value": 0.1,
         "regional": true
       }
     },
@@ -295,7 +295,7 @@
           "lowAir",
           "highAir"
         ],
-        "value": 1.4,
+        "value": 0.14,
         "regional": true
       }
     },
@@ -319,7 +319,7 @@
           "highSpace",
           "flyby"
         ],
-        "value": 1.6,
+        "value": 0.16,
         "regional": true
       }
     },
@@ -340,7 +340,7 @@
         "bands": [
           "landed"
         ],
-        "value": 2.2,
+        "value": 0.22,
         "regional": true
       }
     }

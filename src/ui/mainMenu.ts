@@ -7,7 +7,7 @@ export interface MainMenuActions {
   /** Continues the most recently played game from its latest save. */
   continueGame(): void;
   /** Starts a game: a Career (funds, science, research) or a Sandbox (everything unlocked). */
-  newGame(name: string, career: boolean, preset: 'relaxed' | 'standard' | 'hardcore'): void;
+  newGame(name: string, kind: 'career' | 'sandbox' | 'science', preset: 'relaxed' | 'standard' | 'hardcore'): void;
   openSettings(): void;
   listGames(): Promise<GameRecord[]>;
   listSaves(gameId: string): Promise<SaveSummary[]>;
@@ -128,23 +128,24 @@ export class MainMenu {
     rulesSelect.value = 'standard';
     const rulesLabel = el('label', 'overlay-field');
     rulesLabel.append(el('span', 'readout-label', 'Rules (career; fixed once the game starts)'), rulesSelect);
-    const start = (career: boolean): void => {
+    const start = (kind: 'career' | 'sandbox' | 'science'): void => {
       this.overlay.hide();
-      this.actions.newGame(input.value, career, rulesSelect.value as 'relaxed' | 'standard' | 'hardcore');
+      this.actions.newGame(input.value, kind, rulesSelect.value as 'relaxed' | 'standard' | 'hardcore');
     };
     input.addEventListener('keydown', (event) => {
       event.stopPropagation();
-      if (event.key === 'Enter') start(true);
+      if (event.key === 'Enter') start('career');
     });
     const label = el('label', 'overlay-field');
     label.append(el('span', 'readout-label', 'Name of the game'), input);
     this.overlay.show('New game', [
       label,
       rulesLabel,
-      'Career: earn funds and science by flying, and research new parts on the way to Lumen. Sandbox: every part unlocked and nothing costs anything.',
+      'Career: earn funds and science by flying, and research new parts on the way to Lumen. Science: the same tree with no money; the launchpad grows with milestones. Sandbox: every part unlocked and nothing costs anything.',
     ], [
-      { label: 'Start a career', onClick: () => start(true), primary: true },
-      { label: 'Start a sandbox game', onClick: () => start(false) },
+      { label: 'Start a career', onClick: () => start('career'), primary: true },
+      { label: 'Start a science game', onClick: () => start('science') },
+      { label: 'Start a sandbox game', onClick: () => start('sandbox') },
       { label: 'Cancel', onClick: this.close },
     ]);
     input.focus();

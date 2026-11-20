@@ -36,7 +36,7 @@ export function launchRefusal(world: WorldState, blueprint: Blueprint, sim: SimC
   const limitKg = launchMassLimitKg(career, sim);
   if (cost.massKg > limitKg) return { kind: 'tooHeavy', massKg: cost.massKg, limitKg };
   const funds = launchFunds(career, sim);
-  if (cost.totalFunds > funds) return { kind: 'tooExpensive', costFunds: cost.totalFunds, funds };
+  if (!world.rules.scienceMode && cost.totalFunds > funds) return { kind: 'tooExpensive', costFunds: cost.totalFunds, funds };
   return null;
 }
 
@@ -47,7 +47,7 @@ export function launchRefusal(world: WorldState, blueprint: Blueprint, sim: SimC
  * when `launchRefusal` gave null.
  */
 export function payForLaunch(world: WorldState, blueprint: Blueprint, sim: SimContext): WorldState {
-  if (!world.career) return world;
+  if (!world.career || world.rules.scienceMode) return world;
   const cost = designCost(blueprint, sim.catalog, world.rules.partCostMult).totalFunds;
   return { ...world, career: { ...world.career, funds: Math.max(0, world.career.funds - cost) } };
 }
@@ -63,7 +63,7 @@ export function launchDesign(world: WorldState, blueprint: Blueprint, bodyId: st
   const career = world.career;
   if (!career) return spawned.world;
   const cost = designCost(blueprint, sim.catalog, world.rules.partCostMult).totalFunds;
-  const fundedShare = cost > 0 ? Math.min(1, Math.max(0, career.funds / cost)) : 1;
+  const fundedShare = world.rules.scienceMode ? 1 : cost > 0 ? Math.min(1, Math.max(0, career.funds / cost)) : 1;
   return {
     ...spawned.world,
     vessels: spawned.world.vessels.map((vessel) => (vessel.id === spawned.vesselId ? { ...vessel, fundedShare } : vessel)),
@@ -91,7 +91,7 @@ export function nextLaunchpad(career: CareerState, sim: SimContext): { level: nu
 /** Upgrades the launchpad if there is a next level and it can be afforded; the world is unchanged otherwise. */
 export function upgradeLaunchpad(world: WorldState, sim: SimContext): WorldState {
   const career = world.career;
-  if (!career) return world;
+  if (!career || world.rules.scienceMode) return world;
   const next = nextLaunchpad(career, sim);
   if (!next || next.costFunds > career.funds) return world;
   return { ...world, career: { ...career, funds: career.funds - next.costFunds, launchpadLevel: next.level } };

@@ -512,7 +512,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const funds = after.career.funds - before.career.funds;
     const science = after.career.science - before.career.science;
     if (funds <= 0 && science <= 0) return;
-    messages.show(`Recovery paid ${formatFunds(funds)}${science > 0 ? ` and ${formatScience(science)}` : ''}`, 'good');
+    messages.show(`Recovery paid ${funds > 0 ? formatFunds(funds) : ''}${funds > 0 && science > 0 ? ' and ' : ''}${science > 0 ? formatScience(science) : ''}`, 'good');
   };
   const recoverAndLeave = (vesselId: string): void => {
     const before = scene.state;
@@ -662,12 +662,13 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (builder.blank) return [];
     const cost = designCost(builder.design, sim.catalog, scene.state.rules.partCostMult);
     const issues: string[] = [];
-    if (cost.massKg > limitKg) issues.push(`Too heavy for the launchpad: ${formatMass(cost.massKg)}, and it takes ${formatMass(limitKg)}. Upgrade it in Mission control.`);
-    if (cost.totalFunds > funds) issues.push(`Costs ${formatFunds(Math.ceil(cost.totalFunds))}, and you can spend ${formatFunds(Math.floor(funds))}.`);
+    if (cost.massKg > limitKg) issues.push(`Too heavy for the launchpad: ${formatMass(cost.massKg)}, and it takes ${formatMass(limitKg)}. Upgrade it in Mission control.`.replace('Upgrade it in Mission control.', scene.state.rules.scienceMode ? 'Reach more milestones to enlarge it.' : 'Upgrade it in Mission control.'));
+    if (!scene.state.rules.scienceMode && cost.totalFunds > funds) issues.push(`Costs ${formatFunds(Math.ceil(cost.totalFunds))}, and you can spend ${formatFunds(Math.floor(funds))}.`);
     return issues;
   };
   /** The design's cost and mass against the funds and the launchpad, for the builder in a career. */
   const builderCareerText = (funds: number, limitKg: number): string => {
+    if (scene.state.rules.scienceMode) return builder.blank ? `Launchpad takes ${formatMass(limitKg)}` : `Mass ${formatMass(designCost(builder.design, sim.catalog).massKg)} of ${formatMass(limitKg)}`;
     if (builder.blank) return `Funds ${formatFunds(funds)} · Launchpad takes ${formatMass(limitKg)}`;
     const cost = designCost(builder.design, sim.catalog, scene.state.rules.partCostMult);
     return `Cost ${formatFunds(cost.totalFunds)} of ${formatFunds(funds)} · Mass ${formatMass(cost.massKg)} of ${formatMass(limitKg)}`;
@@ -685,6 +686,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
         career: () => scene.state.career!,
         catalog: sim.catalog,
         research: (techId) => scene.applyNow({ type: 'research', techId }),
+        scienceMode: scene.state.rules.scienceMode,
         close: () => {
           closeOverlay();
           autosave();
@@ -699,6 +701,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
         upgradeLaunchpad: () => scene.applyNow({ type: 'upgradeLaunchpad' }),
         fundsFloor: () => fundsFloor(scene.state.career!, sim),
         homeBodyId: homeId,
+        scienceMode: scene.state.rules.scienceMode,
         close: () => {
           closeOverlay();
           autosave();
@@ -712,27 +715,33 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   // ---- The main menu ----------------------------------------------------------------------
 
-  const startNewGame = (name: string, career: boolean, preset: RulePreset): void => {
+  const startNewGame = (name: string, kind: 'career' | 'sandbox' | 'science', preset: RulePreset): void => {
+    const career = kind !== 'sandbox';
     store.createGame(name).then(
       (game) => {
         currentGame = game;
-        const rules = rulesFor(preset, sim.catalog);
+        const rules = rulesFor(preset, sim.catalog, kind === 'science');
         scene.load(career ? { ...emptyWorld(), career: newCareer(sim.catalog, rules.startFundsMult), rules } : emptyWorld());
         beforeLaunch = null;
         // A new game starts with a bare table: just the grid.
         builder.startNew();
         setMode('spaceCentre');
         // The tutorial flies the starter rocket, which a new career has not researched.
-        if (career) showCareerIntro();
+        if (career) showCareerIntro(kind === 'science');
         else if (settings.tutorial) offerTutorial();
       },
       (error: unknown) => messages.show(`Could not start a game: ${errorText(error)}`, 'bad'),
     );
   };
-  const showCareerIntro = (): void => {
+  const showCareerIntro = (science = false): void => {
     overlay.show(
-      'A new career',
-      [
+      science ? 'A new science game' : 'A new career',
+      science
+        ? [
+            'There is no money here: every part is free, and science pays for research. You start with a capsule, a parachute, small tanks and one engine.',
+            'The launchpad grows as you reach milestones (see Mission control). Fly, run instruments, and bring capsules home: recovery pays the rest of what instruments found.',
+          ]
+        : [
         `You have ${formatFunds(sim.catalog.career.startFunds)} and a small rocket's worth of research: a capsule, a parachute, small tanks and one engine.`,
         'Fly to earn science and reach milestones for funds. Bring capsules home under the parachute: recovery pays back most of a rocket, and the science it carries.',
         'Spend science in Research, and see the milestones in Mission control. New to the game? The tutorial is offered in a Sandbox game.',
@@ -1322,7 +1331,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
         spaceCentre.update(
           formatGameDate(scene.state.timeS, dayLengthS),
           scene.state.vessels.filter((vessel) => !vessel.isDebris).length,
-          scene.state.career ? careerSummary(scene.state.career) : null,
+          scene.state.career ? careerSummary(scene.state.career, scene.state.rules.scienceMode) : null,
         );
       } else {
         if (mapOpen) {

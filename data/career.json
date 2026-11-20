@@ -188,5 +188,23 @@
       "revertAllowed": false,
       "quickloadAllowed": false
     }
-  }
+  },
+  "scienceModePad": [
+    {
+      "milestone": "reachSpace",
+      "level": 1
+    },
+    {
+      "milestone": "orbit",
+      "level": 2
+    },
+    {
+      "milestone": "lumenFlyby",
+      "level": 3
+    },
+    {
+      "milestone": "lumenLanding",
+      "level": 4
+    }
+  ]
 }

@@ -9,8 +9,8 @@ import { formatFunds, formatMass, formatScience } from './format';
 import type { Overlay } from './overlay';
 
 /** Funds and science in one line, for the space centre and the career screens. */
-export const careerSummary = (career: CareerState): string =>
-  `${formatFunds(career.funds)} · ${formatScience(career.science)}`;
+export const careerSummary = (career: CareerState, scienceMode = false): string =>
+  scienceMode ? formatScience(career.science) : `${formatFunds(career.funds)} · ${formatScience(career.science)}`;
 
 /** What a node unlocks, in a few words. */
 function unlockSummary(node: TechNode, catalog: Catalog): string {
@@ -30,6 +30,7 @@ export interface ResearchHost {
   career(): CareerState;
   readonly catalog: Catalog;
   research(nodeId: string): void;
+  readonly scienceMode: boolean;
   close(): void;
 }
 
@@ -60,7 +61,7 @@ export function showResearch(overlay: Overlay, host: ResearchHost): void {
     }
     list.append(row);
   }
-  overlay.show('Research', [careerSummary(career), list], [{ label: 'Done', onClick: host.close, primary: true }]);
+  overlay.show('Research', [careerSummary(career, host.scienceMode), list], [{ label: 'Done', onClick: host.close, primary: true }]);
 }
 
 export interface MissionControlHost {
@@ -70,6 +71,7 @@ export interface MissionControlHost {
   /** The least a launch can be paid from (see `fundsFloor`). */
   fundsFloor(): number;
   readonly homeBodyId: string;
+  readonly scienceMode: boolean;
   close(): void;
 }
 
@@ -85,12 +87,32 @@ export function showMissionControl(overlay: Overlay, host: MissionControlHost): 
     const head = el('div', 'career-item-head');
     head.append(
       el('span', 'career-item-name', `${reached ? '✓ ' : ''}${MILESTONE_NAMES[id] ?? id}`),
-      el('span', 'career-item-cost', reached ? 'Reached' : `${formatFunds(reward.funds)} · ${formatScience(reward.science)}`),
+      el('span', 'career-item-cost', reached ? 'Reached' : host.scienceMode ? formatScience(reward.science) : `${formatFunds(reward.funds)} · ${formatScience(reward.science)}`),
     );
     row.append(head);
     milestones.append(row);
   }
 
+  if (host.scienceMode) {
+    const pads = catalog.career.launchpad;
+    const gates = catalog.career.scienceModePad;
+    const pad = el('div', 'career-item');
+    pad.append(
+      el('div', 'career-item-name', `Launchpad, level ${career.launchpadLevel + 1} of ${pads.length}: launches up to ${formatMass(pads[career.launchpadLevel]!.massLimitKg)}`),
+      el('div', 'career-item-text', 'There is no money in a Science game. The launchpad grows as you reach milestones:'),
+      ...gates.map((gate) => el('div', `career-item-text${career.milestones.includes(gate.milestone) ? ' career-done' : ''}`, `${career.milestones.includes(gate.milestone) ? '✓ ' : ''}${MILESTONE_NAMES[gate.milestone] ?? gate.milestone}: up to ${formatMass(pads[gate.level]!.massLimitKg)}`)),
+    );
+    const heading = (text: string): HTMLElement => el('div', 'panel-title', text);
+    const rows = scienceList(career, catalog, host.homeBodyId);
+    const list = el('div', 'science-list');
+    for (const row of [...rows].sort((a, b) => a.instrument.localeCompare(b.instrument) || b.worth - a.worth)) {
+      const line = el('div', `science-row${row.state === 'collected' ? ' science-collected' : ''}`);
+      line.append(el('span', '', `${row.state === 'collected' ? '✓ ' : row.state === 'run' ? '… ' : ''}${row.instrument}: ${row.where}`), el('span', '', formatScience(row.worth)));
+      list.append(line);
+    }
+    overlay.show('Mission control', [careerSummary(career, true), heading('Milestones'), milestones, heading('Experiments'), list, heading('Facilities'), pad], [{ label: 'Done', onClick: host.close, primary: true }]);
+    return;
+  }
   const pads = catalog.career.launchpad;
   const pad = pads[career.launchpadLevel]!;
   const next = pads[career.launchpadLevel + 1];
@@ -139,7 +161,7 @@ export function showMissionControl(overlay: Overlay, host: MissionControlHost): 
   science.append(list);
   overlay.show(
     'Mission control',
-    [careerSummary(career), heading('Milestones'), milestones, heading('Science'), science, heading('Facilities'), launchpad, budget],
+    [careerSummary(career, host.scienceMode), heading('Milestones'), milestones, heading('Science'), science, heading('Facilities'), launchpad, budget],
     [{ label: 'Done', onClick: host.close, primary: true }],
   );
 }

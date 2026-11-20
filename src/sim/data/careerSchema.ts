@@ -112,6 +112,8 @@ export const CareerFileSchema = z.strictObject({
       Object.fromEntries(MILESTONE_IDS.map((id) => [id, nonNegative.optional()])) as Record<MilestoneId, z.ZodOptional<z.ZodNumber>>,
     ),
   }),
+  /** Science mode (Milestone 8f): the launchpad has no price, so each level opens with a milestone. */
+  scienceModePad: z.array(z.strictObject({ milestone: z.enum(MILESTONE_IDS), level: z.number().int().positive() })),
   /** What each preset fills in (Milestone 8a). */
   rulePresets: z.strictObject(Object.fromEntries(RULE_PRESET_IDS.map((id) => [id, RulesValuesSchema])) as Record<(typeof RULE_PRESET_IDS)[number], typeof RulesValuesSchema>),
   /** Launchpad levels in order; the first is the one a career starts with (its cost is ignored). */
