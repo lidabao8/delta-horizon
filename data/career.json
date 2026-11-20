@@ -89,6 +89,126 @@
             "multiplier": 2.0
           }
         ]
+      },
+      "halcyon": {
+        "multiplier": 2,
+        "lowSpaceBelowM": 70000000
+      },
+      "ember": {
+        "multiplier": 3,
+        "lowSpaceBelowM": 100000,
+        "regions": [
+          {
+            "id": "noon",
+            "name": "Noon plains",
+            "fromDeg": -45,
+            "toDeg": 45,
+            "multiplier": 1.5
+          },
+          {
+            "id": "dusk",
+            "name": "Dusk edge",
+            "fromDeg": 45,
+            "toDeg": 135,
+            "multiplier": 1.0
+          },
+          {
+            "id": "night",
+            "name": "Night side",
+            "fromDeg": 135,
+            "toDeg": 225,
+            "multiplier": 1.2
+          },
+          {
+            "id": "dawn",
+            "name": "Dawn edge",
+            "fromDeg": 225,
+            "toDeg": 315,
+            "multiplier": 1.0
+          }
+        ]
+      },
+      "vesper": {
+        "multiplier": 4,
+        "lowAirBelowM": 50000,
+        "lowSpaceBelowM": 300000,
+        "regions": [
+          {
+            "id": "lowlands",
+            "name": "Lowlands",
+            "fromDeg": -45,
+            "toDeg": 45,
+            "multiplier": 1.0
+          },
+          {
+            "id": "plateau",
+            "name": "Plateaus",
+            "fromDeg": 45,
+            "toDeg": 135,
+            "multiplier": 1.3
+          },
+          {
+            "id": "rift",
+            "name": "Rift valleys",
+            "fromDeg": 135,
+            "toDeg": 225,
+            "multiplier": 1.6
+          },
+          {
+            "id": "peaks",
+            "name": "High peaks",
+            "fromDeg": 225,
+            "toDeg": 315,
+            "multiplier": 1.8
+          }
+        ]
+      },
+      "rust": {
+        "multiplier": 4.5,
+        "lowAirBelowM": 20000,
+        "lowSpaceBelowM": 150000,
+        "regions": [
+          {
+            "id": "dust",
+            "name": "Dust plains",
+            "fromDeg": -45,
+            "toDeg": 45,
+            "multiplier": 1.0
+          },
+          {
+            "id": "canyon",
+            "name": "Canyons",
+            "fromDeg": 45,
+            "toDeg": 135,
+            "multiplier": 1.4
+          },
+          {
+            "id": "poles",
+            "name": "Polar caps",
+            "fromDeg": 135,
+            "toDeg": 225,
+            "multiplier": 1.7
+          },
+          {
+            "id": "mounts",
+            "name": "Old volcanoes",
+            "fromDeg": 225,
+            "toDeg": 315,
+            "multiplier": 2.0
+          }
+        ]
+      },
+      "pip": {
+        "multiplier": 3,
+        "lowSpaceBelowM": 30000
+      },
+      "flint": {
+        "multiplier": 3,
+        "lowSpaceBelowM": 20000
+      },
+      "ash": {
+        "multiplier": 3.5,
+        "lowSpaceBelowM": 20000
       }
     },
     "flyby": 15
@@ -131,6 +251,30 @@
     "firstDocking": {
       "funds": 20000,
       "science": 15
+    },
+    "halcyonOrbit": {
+      "funds": 40000,
+      "science": 40
+    },
+    "pipVisit": {
+      "funds": 30000,
+      "science": 30
+    },
+    "emberLanding": {
+      "funds": 100000,
+      "science": 80
+    },
+    "vesperLanding": {
+      "funds": 100000,
+      "science": 80
+    },
+    "rustLanding": {
+      "funds": 120000,
+      "science": 100
+    },
+    "rustMoonLanding": {
+      "funds": 150000,
+      "science": 120
     }
   },
   "fundsFloor": {

@@ -14,8 +14,14 @@ export const LUMEN_ORBIT_ALTITUDE_M = 20_000;
 /** Gravity, drag and steering losses on the way up from the pad, over the circular speed (m/s): about 1,000, from the tutorial's "about 3,400 m/s to orbit". */
 export const ASCENT_LOSSES_MS = 1_050;
 
+/** The planets of the inner system a mission can go to from Cradle (Milestone 11d). */
+export const PLANET_IDS = ['ember', 'vesper', 'rust'] as const;
+export type PlanetId = (typeof PLANET_IDS)[number];
+/** Assumed parking orbit altitude at each planet (m): above its air. */
+export const PLANET_ORBIT_ALTITUDE_M: Readonly<Record<PlanetId, number>> = { ember: 50_000, vesper: 200_000, rust: 80_000 };
+
 export interface BudgetLeg {
-  readonly id: 'cradleOrbit' | 'lumenFlyby' | 'lumenOrbit' | 'lumenLanding' | 'return';
+  readonly id: 'cradleOrbit' | 'lumenFlyby' | 'lumenOrbit' | 'lumenLanding' | 'return' | `${PlanetId}Transfer` | `${PlanetId}Orbit` | `${PlanetId}Landing`;
   readonly name: string;
   /** This leg alone, from the end of the one before (the return counts from the Lumen surface). */
   readonly legMS: number;
@@ -62,5 +68,52 @@ export function deltaVBudget(system: BodySystem): BudgetLeg[] {
   const eject = hyperbolicBurn(lumen.mu, rL, vInf);
   const homeLeg = ascent + eject;
   out.push({ id: 'return', name: 'Return from Lumen (from its surface)', legMS: homeLeg, cumulativeMS: homeLeg, assumes: "up to the same orbit and out on the reverse transfer; Cradle's air and the parachute stop the capsule, costing no Δv" });
+  out.push(...planetLegs(system, cradleOrbit, r1));
+  return out;
+}
+
+/**
+ * The legs of a mission from Cradle to each planet (Milestone 11d), counted from the pad like the Lumen legs: the Cradle orbit, then
+ * a Hohmann transfer round Halcyon (leaving Cradle on its escape hyperbola from the parking orbit), capture into a parking orbit,
+ * and the landing. Sunlight, phasing and plane changes are not counted, and the departure window is as good as a Hohmann one.
+ */
+function planetLegs(system: BodySystem, cradleOrbitMS: number, r1: number): BudgetLeg[] {
+  const star = system.bodies[system.rootId]!;
+  const cradle = system.bodies['cradle']!;
+  const orbitRadius = (id: string): number => {
+    const state = system.bodies[id]!.orbit!.epochState;
+    return Math.hypot(state.r.x, state.r.y);
+  };
+  const out: BudgetLeg[] = [];
+  const rc = orbitRadius('cradle');
+  for (const id of PLANET_IDS) {
+    const planet = system.bodies[id]!;
+    const rp = orbitRadius(id);
+    const a = (rc + rp) / 2;
+    const departVInf = Math.abs(Math.sqrt(star.mu * (2 / rc - 1 / a)) - circular(star.mu, rc));
+    const arriveVInf = Math.abs(circular(star.mu, rp) - Math.sqrt(star.mu * (2 / rp - 1 / a)));
+    const parking = planet.radiusM + PLANET_ORBIT_ALTITUDE_M[id];
+    const name = planet.name;
+    const legs: { id: BudgetLeg['id']; name: string; legMS: number; assumes: string }[] = [
+      { id: `${id}Transfer`, name: `${name} transfer`, legMS: hyperbolicBurn(cradle.mu, r1, departVInf), assumes: `a Hohmann transfer round ${star.name} from the Cradle parking orbit (leaving Cradle's sphere at ${departVInf.toFixed(0)} m/s to spare), burning prograde at the right window` },
+      { id: `${id}Orbit`, name: `${name} orbit`, legMS: hyperbolicBurn(planet.mu, parking, arriveVInf), assumes: `capture into a circular orbit ${PLANET_ORBIT_ALTITUDE_M[id] / 1000} km up at the arrival speed (${arriveVInf.toFixed(0)} m/s) of that transfer, all by engine` },
+      {
+        id: `${id}Landing`,
+        name: `${name} landing`,
+        legMS: id === 'vesper' ? 0 : circular(planet.mu, planet.radiusM),
+        assumes:
+          id === 'vesper'
+            ? "none: Vesper's thick air and a parachute do the braking (its pressure crushes tanks and engines, so everything but the capsule must be dropped first)"
+            : id === 'rust'
+              ? "braking from orbital speed to a stop on the ground, without hovering; Rust's thin air barely helps, and a parachute alone cannot land you"
+              : 'braking from orbital speed to a stop on the ground (no air on Ember), without hovering; the day side heats parts',
+      },
+    ];
+    let total = cradleOrbitMS;
+    for (const leg of legs) {
+      total += leg.legMS;
+      out.push({ ...leg, cumulativeMS: total });
+    }
+  }
   return out;
 }

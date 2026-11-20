@@ -16,8 +16,18 @@ const treeCost = catalog.tech.reduce((total, node) => total + node.costScience, 
 const milestoneScience = (ids: readonly string[]): number => ids.reduce((total, id) => total + (catalog.career.milestones as Record<string, { science: number }>)[id]!.science, 0);
 
 describe('the science budget', () => {
-  it('every instrument together cannot pay for the whole tree', () => {
-    expect(sum(() => true)).toBeLessThan(treeCost * 0.75);
+  it('every instrument at Cradle and Lumen together cannot pay for the whole tree', () => {
+    expect(sum((row) => row.where.includes('Cradle') || row.where.includes('Lumen'))).toBeLessThan(treeCost * 0.75);
+  });
+
+  // Milestone 11d: six more worlds. No single world's instruments can buy the tree, and all of them together stay within
+  // three times it: the tree itself grows in Milestone 18, so this bound is to be set again then.
+  it.each(['Halcyon', 'Ember', 'Vesper', 'Rust', 'Pip', 'Flint', 'Ash'])('the instruments of %s alone cannot pay for the tree', (world) => {
+    expect(sum((row) => new RegExp(`${world}(,|$)`).test(row.where))).toBeLessThan(treeCost * 0.75);
+  });
+
+  it('every instrument on every world together stays within three times the tree for now', () => {
+    expect(sum(() => true)).toBeLessThan(treeCost * 3);
   });
 
   it('at home, instruments are a small extra beside the capsule (under a fifth of the tree)', () => {

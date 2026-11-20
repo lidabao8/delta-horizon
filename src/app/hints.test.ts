@@ -163,3 +163,17 @@ describe('the Milestone 7 hints', () => {
     expect(hintText('pump', key as never, name, context()).body).toContain('[togglePumpPanel]');
   });
 });
+
+describe('the inner system’s hints (Milestone 11d)', () => {
+  it.each([
+    ['halcyon', 'leftCradle'],
+    ['ember', 'emberHeat'],
+    ['vesper', 'vesperAir'],
+    ['rust', 'rustAir'],
+  ] as const)('at %s the %s hint is due, once', (bodyId, hint) => {
+    const here = context({ readouts: readouts({ bodyId }) });
+    expect(dueHints(here, [], true)).toContain(hint);
+    expect(dueHints(here, [hint], true)).not.toContain(hint);
+    expect(dueHints(context(), [], true)).not.toContain(hint);
+  });
+});

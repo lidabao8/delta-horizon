@@ -22,9 +22,33 @@ describe('the Δv budget', () => {
   });
 
   it('adds up, in order, and the return stands alone', () => {
-    expect(legs.map((candidate) => candidate.id)).toEqual(['cradleOrbit', 'lumenFlyby', 'lumenOrbit', 'lumenLanding', 'return']);
+    expect(legs.map((candidate) => candidate.id)).toEqual([
+      'cradleOrbit', 'lumenFlyby', 'lumenOrbit', 'lumenLanding', 'return',
+      'emberTransfer', 'emberOrbit', 'emberLanding', 'vesperTransfer', 'vesperOrbit', 'vesperLanding', 'rustTransfer', 'rustOrbit', 'rustLanding',
+    ]);
     expect(leg('lumenLanding').cumulativeMS).toBeCloseTo(leg('cradleOrbit').legMS + leg('lumenFlyby').legMS + leg('lumenOrbit').legMS + leg('lumenLanding').legMS, 9);
     expect(leg('return').cumulativeMS).toBe(leg('return').legMS);
+  });
+
+  it('the planets: figures worked by hand (Rust transfer about 1.1 km/s from the parking orbit, capture about 640 m/s)', () => {
+    // Departure from 740 km: v_inf about 925 m/s, so sqrt(925² + 2μ/r) − v_circ.
+    expect(leg('rustTransfer').legMS).toBeGreaterThan(1050);
+    expect(leg('rustTransfer').legMS).toBeLessThan(1150);
+    expect(leg('rustOrbit').legMS).toBeGreaterThan(550);
+    expect(leg('rustOrbit').legMS).toBeLessThan(750);
+    // Rust landing from orbit: the circular speed at its surface, sqrt(4.3e11 / 3.4e5) = 1,125 m/s.
+    expect(leg('rustLanding').legMS).toBeCloseTo(1124.6, 0);
+    // Vesper lands on air and a parachute; Ember on its engine alone.
+    expect(leg('vesperLanding').legMS).toBe(0);
+    expect(leg('emberLanding').legMS).toBeCloseTo(Math.sqrt(2.1e11 / 2.4e5), 0);
+    expect(leg('rustLanding').cumulativeMS).toBeCloseTo(leg('cradleOrbit').legMS + leg('rustTransfer').legMS + leg('rustOrbit').legMS + leg('rustLanding').legMS, 9);
+  });
+
+  it('the starter rocket reaches Rust and Vesper, but not Ember (its budget is by the engineer’s figures, a hand check)', () => {
+    const stats = vesselStats(staged(starterRocket(), testCatalog()), testCatalog(), { gravityMS2: 9.81, seaLevelPressurePa: 0 });
+    expect(stats.totalVacuumDeltaVMS).toBeGreaterThan(leg('rustLanding').cumulativeMS);
+    expect(stats.totalVacuumDeltaVMS).toBeGreaterThan(leg('vesperLanding').cumulativeMS);
+    expect(stats.totalVacuumDeltaVMS).toBeLessThan(leg('emberLanding').cumulativeMS);
   });
 
   it('the starter rocket, which lands on Lumen in mission.test.ts, has the Δv the budget asks for with room to spare', () => {

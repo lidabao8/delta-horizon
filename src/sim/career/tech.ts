@@ -16,6 +16,12 @@ export const MILESTONE_LABELS: Readonly<Record<MilestoneId, string>> = {
   lumenLanding: 'Land on Lumen',
   returnFromLumen: 'Return from Lumen',
   firstDocking: 'First docking',
+  halcyonOrbit: 'Orbit Halcyon',
+  pipVisit: 'Reach Pip',
+  emberLanding: 'Land on Ember',
+  vesperLanding: 'Land on Vesper',
+  rustLanding: 'Land on Rust',
+  rustMoonLanding: 'Land on a moon of Rust',
 };
 
 /** What a game may use. In Sandbox (no career) everything is allowed. */

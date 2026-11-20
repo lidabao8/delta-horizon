@@ -8,7 +8,7 @@ import type { Action } from './bindings';
  * without a browser. The player's settings remember which have been shown.
  */
 
-export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust', 'target', 'rcs', 'pump', 'docked', 'looseParts'] as const;
+export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust', 'target', 'rcs', 'pump', 'docked', 'looseParts', 'leftCradle', 'emberHeat', 'vesperAir', 'rustAir'] as const;
 export type HintId = (typeof HINT_IDS)[number];
 
 /** Below this height over another body's surface, the landing hint is due. */
@@ -86,6 +86,15 @@ function isDue(id: HintId, context: HintContext): boolean {
       return flying && context.canPump === true;
     case 'docked':
       return context.docked === true;
+    // The inner system (Milestone 11d).
+    case 'leftCradle':
+      return flight.bodyId === 'halcyon';
+    case 'emberHeat':
+      return flight.bodyId === 'ember';
+    case 'vesperAir':
+      return flight.bodyId === 'vesper';
+    case 'rustAir':
+      return flight.bodyId === 'rust';
   }
 }
 
@@ -194,6 +203,34 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
           'The two vessels are now one: every engine, RCS block and parachute of both works, and Space fires your own stages first, then the other\'s. ' +
           'Right click a part for what it is doing: a tank\'s propellant and the pump (propellant crosses the dock only by pumping), an engine\'s thrust limit and a switch to turn it off ' +
           '(an engine docked nose to nose pushes the other way), a capsule\'s "Control from here", and a docking port\'s Undock.',
+      };
+    case 'leftCradle':
+      return {
+        title: 'Round Halcyon',
+        body:
+          `You have left Cradle's sphere and now circle the star Halcyon, at about 9 km/s. Open the map with ${key('toggleMap')} and press ${key('toggleMapScope')} to see the whole system. ` +
+          'A transfer to another planet is months long: warp up to 1,000,000× (the warp keys) and the clock stops for you before any encounter. ' +
+          'Burn prograde (away from Halcyon) to reach Rust, retrograde to fall in toward Vesper and Ember, and time it so the planet is where you arrive.',
+      };
+    case 'emberHeat':
+      return {
+        title: 'Ember: the day side',
+        body:
+          'Ember turns one face to Halcyon, and that face is hot: low over it, or standing on it, every part heats up (the Heat row), and the thin metal goes first. ' +
+          'Land on the night side or near the edge where the heat is weak, do your science, and leave. A heat shield does not help here. The night side cools you down.',
+      };
+    case 'vesperAir':
+      return {
+        title: 'Vesper: crushing air',
+        body:
+          "Vesper's air is twenty times thicker than Cradle's and gets heavier as you sink. It brakes a capsule very well (a parachute or even just drag), " +
+          'but it crushes hollow parts: tanks first, from about 19 km up, then engines. Drop them before you go deep, and land the capsule on its parachute.',
+      };
+    case 'rustAir':
+      return {
+        title: 'Rust: thin air',
+        body:
+          "Rust's air is a hundredth of Cradle's: a parachute slows you a little, but it will not land you. Plan to brake with the engine (retro-propulsion) for the last stretch, as on Lumen, and check the Δv in the engineer's panel.",
       };
     case 'looseParts':
       return {

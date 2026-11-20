@@ -161,7 +161,7 @@ export function scienceList(career: { readonly experiments: readonly string[]; r
       const body = catalog.bodies[bodyId];
       if (!body) continue;
       for (const band of instrument.bands) {
-        if (band === 'landed' && bodyId === homeBodyId) continue;
+        if (band === 'landed' && (bodyId === homeBodyId || body.star)) continue;
         if ((band === 'lowAir' || band === 'highAir') && !body.atmosphere) continue;
         const regions = instrument.regional && REGIONAL_BANDS.includes(band) ? (science.regions ?? []) : [];
         for (const region of regions.length > 0 ? regions : [null]) {

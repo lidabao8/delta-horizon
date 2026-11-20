@@ -19,6 +19,13 @@ export const MILESTONE_IDS = [
   'lumenLanding',
   'returnFromLumen',
   'firstDocking',
+  // Milestone 11d: the inner system.
+  'halcyonOrbit',
+  'pipVisit',
+  'emberLanding',
+  'vesperLanding',
+  'rustLanding',
+  'rustMoonLanding',
 ] as const;
 export type MilestoneId = (typeof MILESTONE_IDS)[number];
 

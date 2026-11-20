@@ -5,7 +5,7 @@ import { el } from './dom';
 import { EngineerPanel } from './engineerPanel';
 import { guideTarget } from './guide';
 import { formatMass } from './format';
-import type { BudgetLeg } from '../sim/vessel/budget';
+import { PLANET_IDS, type BudgetLeg } from '../sim/vessel/budget';
 import { paletteModel } from './paletteGroups';
 import { BuilderMenu, type BuilderMenuAction, type BuilderMenuModel } from './builderMenu';
 
@@ -268,7 +268,10 @@ export class BuilderPanel {
     if (key === this.budgetKey) return;
     this.budgetKey = key;
     const margin = budget.haveMS - leg.cumulativeMS;
-    const rows = budget.legs.filter((candidate) => candidate.id !== 'return' && budget.legs.indexOf(candidate) <= budget.legs.indexOf(leg)).map((candidate) => `${candidate.name} ${Math.round(candidate.legMS).toLocaleString('en-US')}`);
+    // The legs of this mission: the Cradle orbit and the destination's own legs (a planet's, or the Lumen ones), up to the one chosen.
+    const planet = PLANET_IDS.find((id) => leg.id.startsWith(id));
+    const mission = budget.legs.filter((candidate) => (planet ? candidate.id === 'cradleOrbit' || candidate.id.startsWith(planet) : candidate.id !== 'return' && !PLANET_IDS.some((id) => candidate.id.startsWith(id))));
+    const rows = mission.filter((candidate) => mission.indexOf(candidate) <= mission.indexOf(leg)).map((candidate) => `${candidate.name} ${Math.round(candidate.legMS).toLocaleString('en-US')}`);
     this.budgetText.replaceChildren(
       el('div', margin >= 0 ? 'budget-ok' : 'budget-short', `Needs ${Math.round(leg.cumulativeMS).toLocaleString('en-US')} m/s · you have ${Math.round(budget.haveMS).toLocaleString('en-US')} m/s · margin ${margin >= 0 ? '+' : '−'}${Math.abs(Math.round(margin)).toLocaleString('en-US')} m/s`),
       ...(leg.id === 'return' ? [] : [el('div', 'builder-hint', `${rows.join(' + ')} (m/s)`)]),

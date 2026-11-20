@@ -28,6 +28,15 @@ export function flightMilestones(readouts: FlightReadouts, body: Body, homeBodyI
     reached.push('lumenFlyby');
     if (closedOrbitAbove(orbitAboveM)) reached.push('lumenOrbit');
     if (readouts.landed) reached.push('lumenLanding');
+  } else if (body.id === 'halcyon') {
+    if (closedOrbitAbove(orbitAboveM)) reached.push('halcyonOrbit');
+  } else if (body.id === 'pip') {
+    reached.push('pipVisit');
+  } else if (readouts.landed) {
+    // The first landing on each world of the inner system (Milestone 11d).
+    const landings: Readonly<Record<string, MilestoneId>> = { ember: 'emberLanding', vesper: 'vesperLanding', rust: 'rustLanding', flint: 'rustMoonLanding', ash: 'rustMoonLanding' };
+    const landing = landings[body.id];
+    if (landing) reached.push(landing);
   }
   return reached;
 }
