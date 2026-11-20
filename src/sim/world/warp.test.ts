@@ -16,13 +16,13 @@ import { findScenario } from './scenarios';
 import { spawnInFlight, spawnOnPad } from './spawn';
 import { activeVessel, emptyWorld, findVessel, type WorldState } from './state';
 import { stepWorld } from './step';
-import { isRailsWarp, tickWorld, warpFactor, warpLevels } from './warp';
+import { isRailsWarp, tickWorld, warpFactor, warpLevels, warpToIndex } from './warp';
 
 const sim = testSim();
 const tuning = sim.catalog.tuning;
 const cradle = sim.bodies.bodies['cradle']!;
 const lumen = sim.bodies.bodies['lumen']!;
-const TOP = warpLevels(tuning).length - 1;
+const TOP = warpToIndex(tuning);
 const FIRST_RAILS = tuning.physicsWarpLevels.length;
 /** A rails level by its factor, so the tests do not depend on where it sits in the list. */
 const railsAt = (factor: number): number => FIRST_RAILS + tuning.railsWarpLevels.indexOf(factor);
@@ -47,7 +47,7 @@ const coasting = (bodyId: string, r: { x: number; y: number }, v: { x: number; y
 
 describe('warp levels', () => {
   it('are the physics levels followed by the rails levels', () => {
-    expect(warpLevels(tuning)).toEqual([1, 2, 3, 4, 8, 16, 100, 1000, 10000, 100000]);
+    expect(warpLevels(tuning)).toEqual([1, 2, 3, 4, 8, 16, 100, 1000, 10000, 100000, 1000000]);
     expect(warpFactor(lowOrbit(), tuning)).toBe(1);
     expect(isRailsWarp(lowOrbit(), tuning)).toBe(false);
   });
@@ -63,7 +63,7 @@ describe('warp levels', () => {
   });
 
   it('are clamped to the list', () => {
-    expect(ticks(lowOrbit(), 1, warpTo(99)).world.warpIndex).toBe(TOP);
+    expect(ticks(lowOrbit(), 1, warpTo(99)).world.warpIndex).toBe(warpLevels(tuning).length - 1);
     expect(ticks(lowOrbit(), 1, warpTo(-5)).world.warpIndex).toBe(0);
   });
 });

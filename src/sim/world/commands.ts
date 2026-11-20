@@ -16,7 +16,7 @@ import type { SimContext } from './context';
 import type { SimEvent, WarpRefusedReason } from './events';
 import { leaveFlight, removeVessel, switchVessel } from './fleet';
 import { separateStage } from './separation';
-import { isRailsWarp, setWarp } from './warp';
+import { isRailsWarp, setWarp, warpToIndex } from './warp';
 import { DOCK_SEPARATOR, activeVessel, findVessel, withVessel, type VesselState, type WarpTargetKind, type WorldState } from './state';
 import { warpTargetTime } from './warpTarget';
 import { placeNode, withoutNode } from './nodes';
@@ -473,7 +473,7 @@ function setEventWarpTarget(world: WorldState, vesselId: string, eventS: number,
   const stopS = eventS - lead;
   if (!(stopS > world.timeS)) return refuse('notAhead');
   const aimed: WorldState = { ...world, warpTarget: { vesselId, kind: 'event', timeS: stopS } };
-  return setWarp(aimed, tuning.physicsWarpLevels.length + tuning.railsWarpLevels.length - 1, sim);
+  return setWarp(aimed, warpToIndex(tuning), sim);
 }
 
 function setWarpTarget(world: WorldState, kind: Exclude<WarpTargetKind, 'event'> | null, pointTimeS: number | null, sim: SimContext): CommandResult {
@@ -483,6 +483,5 @@ function setWarpTarget(world: WorldState, kind: Exclude<WarpTargetKind, 'event'>
   const found = warpTargetTime(vessel, kind, world.timeS, pointTimeS, sim);
   if ('refused' in found) return { world, events: [{ type: 'warpRefused', timeS: world.timeS, vesselId: vessel.id, reason: found.refused }] };
   const aimed: WorldState = { ...world, warpTarget: { vesselId: vessel.id, kind, timeS: found.timeS } };
-  const levels = sim.catalog.tuning.physicsWarpLevels.length + sim.catalog.tuning.railsWarpLevels.length;
-  return setWarp(aimed, levels - 1, sim);
+  return setWarp(aimed, warpToIndex(sim.catalog.tuning), sim);
 }

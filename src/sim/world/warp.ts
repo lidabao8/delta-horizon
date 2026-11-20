@@ -19,6 +19,9 @@ import { withLiveWorldTarget } from './target';
 /** Every warp level in order: the physics levels, then the rails levels. */
 export const warpLevels = (tuning: Tuning): number[] => [...tuning.physicsWarpLevels, ...tuning.railsWarpLevels];
 
+/** The index of the rails level "warp to" aims for (`warpToFactor`): the top level before the interplanetary one. */
+export const warpToIndex = (tuning: Tuning): number => tuning.physicsWarpLevels.length + tuning.railsWarpLevels.indexOf(tuning.warpToFactor);
+
 /** How many times faster than real time the world is running. */
 export const warpFactor = (world: WorldState, tuning: Tuning): number => warpLevels(tuning)[world.warpIndex] ?? 1;
 

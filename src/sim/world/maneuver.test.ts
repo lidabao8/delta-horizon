@@ -15,13 +15,13 @@ import { findScenario } from './scenarios';
 import { spawnInFlight } from './spawn';
 import { firstNode, activeVessel, emptyWorld, type WorldState } from './state';
 import { stepWorld } from './step';
-import { tickWorld, warpLevels } from './warp';
+import { tickWorld, warpToIndex } from './warp';
 
 const sim = testSim();
 const tuning = sim.catalog.tuning;
 const cradle = sim.bodies.bodies['cradle']!;
 const lumen = sim.bodies.bodies['lumen']!;
-const TOP = warpLevels(tuning).length - 1;
+const TOP = warpToIndex(tuning);
 const lowOrbit = (): WorldState => findScenario('low-orbit').build(sim, starterRocket());
 
 describe('maneuver node geometry', () => {

@@ -22,6 +22,8 @@ export const TuningSchema = z
     /** Whole numbers of fixed steps per frame. The first must be 1 (normal speed). */
     physicsWarpLevels: z.array(z.number().int().positive()).min(1),
     railsWarpLevels: z.array(positive).min(1),
+    /** The rails level "warp to" and the scripted pilot use (Milestone 11c: the faster interplanetary level above it is chosen by hand). */
+    warpToFactor: positive,
     /**
      * Physics warp above `enginesUpToFactor` (Milestone 4): engines may not
      * burn there, and above it warp drops to `dropToFactor` when the ground is
@@ -119,6 +121,9 @@ export const TuningSchema = z
     const topPhysics = Math.max(...tuning.physicsWarpLevels);
     if (tuning.railsWarpLevels.some((level) => level <= topPhysics)) {
       ctx.addIssue({ code: 'custom', path: ['railsWarpLevels'], message: `must all be faster than the top physics level (${topPhysics})` });
+    }
+    if (!tuning.railsWarpLevels.includes(tuning.warpToFactor)) {
+      ctx.addIssue({ code: 'custom', path: ['warpToFactor'], message: 'must be one of the rails warp levels' });
     }
     if (tuning.turnAcceleration.maxRadS2 < tuning.turnAcceleration.minRadS2) {
       ctx.addIssue({ code: 'custom', path: ['turnAcceleration', 'maxRadS2'], message: 'must not be below minRadS2' });

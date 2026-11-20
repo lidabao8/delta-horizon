@@ -9,11 +9,11 @@ import { vesselKinematics } from './kinematics';
 import { spawnInFlight, spawnOnPad } from './spawn';
 import { activeVessel, emptyWorld, findVessel, type WorldState } from './state';
 import { stepWorld } from './step';
-import { tickWorld, warpLevels } from './warp';
+import { tickWorld, warpToIndex } from './warp';
 
 const sim = testSim();
 const cradle = sim.bodies.bodies['cradle']!;
-const TOP = warpLevels(sim.catalog.tuning).length - 1;
+const TOP = warpToIndex(sim.catalog.tuning);
 
 const circular = (altitudeM: number, angleRad: number) => {
   const radius = cradle.radiusM + altitudeM;

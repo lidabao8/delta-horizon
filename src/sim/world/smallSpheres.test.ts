@@ -8,7 +8,7 @@ import { vesselKinematics } from './kinematics';
 import { toRails, groundClearanceM } from './rails';
 import { spawnInFlight } from './spawn';
 import { activeVessel, emptyWorld, type WorldState } from './state';
-import { tickWorld, warpLevels } from './warp';
+import { tickWorld, warpToIndex } from './warp';
 
 /**
  * Milestone 11b, the advisor's check: the small spheres of influence (Pip
@@ -16,7 +16,7 @@ import { tickWorld, warpLevels } from './warp';
  * the map's prediction alike.
  */
 const sim = testSim();
-const TOP = warpLevels(sim.catalog.tuning).length - 1;
+const TOP = warpToIndex(sim.catalog.tuning);
 
 /** A coasting state in `parentId`'s frame at time 0 that passes `missM` from `moonId`'s centre at `arriveS`, moving relative to it at `relMS`. */
 function aimedAt(moonId: string, parentId: string, arriveS: number, missM: number, relMS: number) {

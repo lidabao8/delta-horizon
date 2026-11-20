@@ -15,7 +15,7 @@ import { vesselKinematics } from './kinematics';
 import { flightReadouts } from './readouts';
 import { activeVessel, type LegsState, type WorldState } from './state';
 import { stepWorld } from './step';
-import { tickWorld, warpLevels } from './warp';
+import { tickWorld, warpToIndex } from './warp';
 
 /** Milestone 3, step 5: ground contact with landing legs, which deploy and stow. */
 
@@ -128,7 +128,7 @@ describe('deploying and stowing', () => {
     // Within a few micrometres: Lumen's curve lifts the engine's corner, 0.6 m off the axis, by about 1 µm.
     expect(Math.abs(lowest())).toBeLessThan(5e-6);
     for (let step = 0; step < 300; step += 1) world = tickWorld(world, [], sim).world;
-    world = tickWorld(world, [{ type: 'setWarp', index: warpLevels(tuning).length - 1 }], sim).world;
+    world = tickWorld(world, [{ type: 'setWarp', index: warpToIndex(tuning) }], sim).world;
     for (let step = 0; step < 30; step += 1) world = tickWorld(world, [], sim).world;
     expect(Math.abs(lowest())).toBeLessThan(5e-6);
     expect(activeVessel(world)!.motion).toEqual({ kind: 'landed', longitudeRad: longitude });

@@ -9,7 +9,7 @@ import { changeBody } from './soi';
 import { spawnInFlight } from './spawn';
 import { activeVessel, emptyWorld, type VesselState, type WorldState } from './state';
 import { stepWorld } from './step';
-import { tickWorld, warpLevels } from './warp';
+import { tickWorld, warpToIndex } from './warp';
 
 /**
  * Milestone 11a: Halcyon is the root, and Cradle orbits it. A vessel near
@@ -18,7 +18,7 @@ import { tickWorld, warpLevels } from './warp';
  */
 const sim = testSim();
 const cradle = sim.bodies.bodies['cradle']!;
-const TOP = warpLevels(sim.catalog.tuning).length - 1;
+const TOP = warpToIndex(sim.catalog.tuning);
 
 const spawn = (bodyId: string, r: { x: number; y: number }, v: { x: number; y: number }): WorldState =>
   spawnInFlight(emptyWorld(), capsuleOnly(), bodyId, { r, v }, 0, sim).world;

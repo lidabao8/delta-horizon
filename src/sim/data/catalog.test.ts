@@ -74,7 +74,7 @@ describe('loadCatalog with the real data files', () => {
     expect(catalog.tuning.sideDragCoefficient).toBe(1);
     expect(catalog.tuning.physicsWarpLevels).toEqual([1, 2, 3, 4, 8, 16]);
     expect(catalog.tuning.fastWarp).toEqual({ enginesUpToFactor: 4, dropToFactor: 4, dropWithinImpactS: 10, dropBelowM: 500 });
-    expect(catalog.tuning.railsWarpLevels).toEqual([100, 1000, 10000, 100000]);
+    expect(catalog.tuning.railsWarpLevels).toEqual([100, 1000, 10000, 100000, 1000000]);
   });
 
   it('orders bodies parent first whatever the file order', () => {
@@ -179,12 +179,14 @@ describe('loadCatalog rejects bad data with a readable message', () => {
   it('a rails warp level no faster than the top physics level', () => {
     const raw = readRawCatalog();
     raw.tuning.railsWarpLevels = [10, 100, 1000];
+    raw.tuning.warpToFactor = 100;
     expect(dataErrorFrom(() => loadCatalog(raw)).issues).toEqual(['railsWarpLevels: must all be faster than the top physics level (16)']);
   });
 
   it('warp levels out of order', () => {
     const raw = readRawCatalog();
     raw.tuning.railsWarpLevels = [100, 10000, 1000];
+    raw.tuning.warpToFactor = 1000;
     expect(dataErrorFrom(() => loadCatalog(raw)).issues).toEqual([
       'railsWarpLevels: must be in ascending order',
     ]);

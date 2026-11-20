@@ -35,8 +35,13 @@ export const formatPercent = (fraction: number): string => `${Math.round(fractio
 const two = (value: number): string => String(value).padStart(2, '0');
 
 /** A duration as h:mm:ss, with hours growing as large as needed: "00:01:23", "125:00:07". */
+/** A game day, as the date shows it: one turn of Cradle (6 hours). */
+export const GAME_DAY_S = 21_600;
+
+/** Past a thousand hours (a transfer between planets is months) a duration counts game days: "324d 04:00:00". */
 export function formatClock(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
+  if (whole >= 1000 * 3600) return `${grouped(Math.floor(whole / GAME_DAY_S), 0)}d ${formatClock(whole % GAME_DAY_S)}`;
   return `${two(Math.floor(whole / 3600))}:${two(Math.floor(whole / 60) % 60)}:${two(whole % 60)}`;
 }
 

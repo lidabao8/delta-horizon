@@ -39,6 +39,8 @@ describe('readout formatting', () => {
     expect(formatClock(0)).toBe('00:00:00');
     expect(formatClock(83.9)).toBe('00:01:23');
     expect(formatClock(450_007)).toBe('125:00:07');
+    expect(formatClock(7_084_800)).toBe('328d 00:00:00');
+    expect(formatClock(7_084_800 + 3_661)).toBe('328d 01:01:01');
     expect(formatMissionTime(null)).toBe('T− --:--:--');
     expect(formatMissionTime(61)).toBe('T+ 00:01:01');
   });

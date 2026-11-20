@@ -4,7 +4,7 @@ import type { SimEvent } from './events';
 import { toRails } from './rails';
 import { spawnInFlight } from './spawn';
 import { activeVessel, emptyWorld, type WorldState } from './state';
-import { tickWorld, warpLevels } from './warp';
+import { tickWorld, warpToIndex } from './warp';
 
 /**
  * Milestone 11a: before Halcyon, Cradle's sphere of influence was infinite, so
@@ -13,7 +13,7 @@ import { tickWorld, warpLevels } from './warp';
  * physics or on rails.
  */
 const sim = testSim();
-const TOP = warpLevels(sim.catalog.tuning).length - 1;
+const TOP = warpToIndex(sim.catalog.tuning);
 const FAR = 2.0e8;
 
 describe('a vessel beyond Cradle’s sphere in an old save', () => {

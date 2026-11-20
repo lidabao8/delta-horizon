@@ -15,7 +15,7 @@ import { vesselKinematics } from '../world/kinematics';
 import { groundClearanceM } from '../world/rails';
 import { flightReadouts, type FlightReadouts } from '../world/readouts';
 import { firstNode, activeVessel, type VesselState, type WorldState } from '../world/state';
-import { tickWorld, warpLevels } from '../world/warp';
+import { tickWorld, warpLevels, warpToIndex } from '../world/warp';
 
 /**
  * Test support: a scripted pilot that flies with only the controls a player
@@ -219,8 +219,7 @@ export class Pilot {
    * makes on the map.
    */
   arriveAtLumen(lowPointM: number): void {
-    const levels = warpLevels(this.sim.catalog.tuning);
-    this.tick([{ type: 'setThrottle', value: 0 }, { type: 'setWarp', index: levels.length - 1 }]);
+    this.tick([{ type: 'setThrottle', value: 0 }, { type: 'setWarp', index: warpToIndex(this.sim.catalog.tuning) }]);
     for (let i = 0; i < 20_000 && this.flying && this.read().bodyName !== 'Lumen'; i += 1) this.tick();
     this.note('arrived');
     if ((this.read().periapsisAltitudeM ?? 0) > lowPointM + 60_000) {
@@ -268,8 +267,7 @@ export class Pilot {
     this.log.push(best ? `home burn planned: ${best.progradeMS} m/s` : 'no way home found');
     if (!best) return;
     this.tick([{ type: 'setNode', ...best }, { type: 'setSasMode', mode: 'maneuver' }]);
-    const levels = warpLevels(sim.catalog.tuning);
-    this.tick([{ type: 'setWarp', index: levels.length - 1 }]);
+    this.tick([{ type: 'setWarp', index: warpToIndex(this.sim.catalog.tuning) }]);
     for (let i = 0; i < 40_000 && this.flying && this.world.warpIndex > 0; i += 1) this.tick();
     // Start the burn when half of it falls before the node.
     for (let i = 0; i < 60 * 600 && this.flying; i += 1) {
@@ -286,7 +284,7 @@ export class Pilot {
     for (let i = 0; i < 40_000 && this.flying; i += 1) {
       const now = this.read();
       if (now.bodyId === cradle.id && now.altitudeM < airTopM + 2_000) break;
-      this.tick(this.world.warpIndex === 0 ? [{ type: 'setWarp', index: levels.length - 1 }] : []);
+      this.tick(this.world.warpIndex === 0 ? [{ type: 'setWarp', index: warpToIndex(this.sim.catalog.tuning) }] : []);
     }
     this.tick([{ type: 'setWarp', index: 0 }]);
     this.note('home');
