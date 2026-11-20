@@ -352,14 +352,7 @@ export class FlightScene {
   mapFrame(screenWidth: number, screenHeight: number): MapFrame {
     const timeS = this.world.timeS;
     const target = liveTarget(this.world);
-    // Until the system map exists (Milestone 11c) the map shows the family of the body the vessel is at: that body,
-    // its parent (never a star), and its children. Orbits and sphere rings are drawn for its children, and for the
-    // body itself when it is a moon, which is what the map showed when Cradle was the root.
-    const here = getBody(this.sim.bodies, activeVessel(this.world)?.bodyId ?? this.sim.bodies.homeId);
-    const parent = here.parentId === null ? null : getBody(this.sim.bodies, here.parentId);
-    const shown = (body: Body): boolean => body.id === here.id || body.parentId === here.id || (parent !== null && !parent.isStar && body.id === parent.id);
-    const withOrbit = (body: Body): boolean => body.parentId === here.id || (body.id === here.id && parent !== null && parent.parentId !== null);
-    const bodies: MapBody[] = this.sim.bodies.list.filter(shown).map((body) => {
+    const bodies: MapBody[] = this.sim.bodies.list.map((body) => {
       const appearance = this.sim.catalog.bodies[body.id]!.appearance;
       const parentPosition = body.parentId ? bodyRootStateAt(this.sim.bodies, body.parentId, timeS).r : { x: 0, y: 0 };
       return {
@@ -370,8 +363,8 @@ export class FlightScene {
         color: hexToNumber(appearance.groundColor),
         atmosphereM: body.atmosphere?.topAltitudeM ?? 0,
         skyColor: hexToNumber(appearance.skyLowColor ?? appearance.groundColor),
-        soiRadiusM: withOrbit(body) ? body.soiRadiusM : Infinity,
-        orbit: body.orbit && withOrbit(body) ? elementsFromState(body.orbit.epochState, body.orbit.parentMu) : null,
+        soiRadiusM: body.soiRadiusM,
+        orbit: body.orbit ? elementsFromState(body.orbit.epochState, body.orbit.parentMu) : null,
         orbitCentre: parentPosition,
         target: target?.kind === 'body' && target.id === body.id,
         home: body.id === this.sim.bodies.homeId,

@@ -1283,6 +1283,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
           else if (!overlay.open) openPauseMenu();
         } else if (action === 'toggleMap') {
           if (!overlay.open) setMapOpen(!mapOpen);
+        } else if (action === 'toggleMapScope') {
+          if (!overlay.open && mapOpen && mapControls.frame) mapView.toggleScope(mapControls.frame);
         } else if (action === 'togglePumpPanel') {
           if (!overlay.open && activeVessel(scene.state)) {
             if (pumpPanel.open) pumpPanel.hide();

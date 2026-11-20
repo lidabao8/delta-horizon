@@ -27,6 +27,7 @@ describe('default bindings', () => {
       toggleLegs: 'G',
       toggleVelocityReference: 'V',
       toggleMap: 'M',
+      toggleMapScope: 'N',
       warpDown: ',',
       warpUp: '.',
       warpStop: '/',

@@ -3,8 +3,12 @@ import type { Vec2 } from '../../sim/math/vec2';
 import { asymptoteTrueAnomaly } from '../../sim/orbit/anomaly';
 import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements';
 
-const MIN_ZOOM = 8e-6;
+const MIN_ZOOM = 2e-9;
 const MAX_ZOOM = 4e-3;
+/** The zoom the local scope starts at: a low orbit round a body fills the screen. */
+const LOCAL_ZOOM = 6e-5;
+/** Drawn things bigger than this many screens across are skipped: a line that long looks straight and only costs precision. */
+const HUGE_SCREENS = 20;
 const BODY_ORBIT_COLOR = 0x3a4a66;
 const LABEL_STYLE = { fontFamily: 'system-ui, -apple-system, sans-serif', fontSize: 12, fill: 0xd7dde8 } as const;
 
@@ -124,7 +128,9 @@ export class MapView {
   private usedLabels = 0;
   /** Screen boxes of the labels placed so far this frame, so later ones can step out of their way. */
   private placedLabels: { x0: number; y0: number; x1: number; y1: number }[] = [];
-  private zoom = 6e-5;
+  private zoom = LOCAL_ZOOM;
+  /** Whether the map shows the whole system (Halcyon in the middle) rather than the vessel's neighborhood. */
+  private systemScope = false;
   private focus: MapFocus | null = null;
   private hovered: NodePart | null = null;
   private nodeSelected = false;
@@ -148,6 +154,38 @@ export class MapView {
   setFocus(focus: MapFocus): void {
     this.focus = focus;
     this.pan = { x: 0, y: 0 };
+  }
+
+  /** Whether the map is showing the whole system. */
+  get inSystemScope(): boolean {
+    return this.systemScope;
+  }
+
+  /**
+   * Switches between the local scope (the flown vessel, at a zoom where a low orbit fills the screen) and the
+   * system scope (the root star in the middle, every planet's orbit in view).
+   */
+  toggleScope(frame: MapFrame): void {
+    this.systemScope = !this.systemScope;
+    if (this.systemScope) {
+      const star = frame.bodies.find((body) => !body.orbit) ?? frame.bodies[0];
+      if (!star) return;
+      this.setFocus({ kind: 'body', id: star.id });
+      const reachM = Math.max(...frame.bodies.map((body) => (body.orbit ? body.orbit.semiLatusRectumM / Math.max(1e-6, 1 - body.orbit.eccentricity) : 0)), 1);
+      this.frameRadius(reachM * 1.05, frame.screenWidth, frame.screenHeight);
+    } else {
+      const flown = frame.vessels.find((vessel) => vessel.active);
+      const home = frame.bodies.find((body) => body.home) ?? frame.bodies[0];
+      if (flown) this.setFocus({ kind: 'vessel', id: flown.id });
+      else if (home) this.setFocus({ kind: 'body', id: home.id });
+      this.zoom = LOCAL_ZOOM;
+    }
+  }
+
+  /** Whether something centered at a screen point with this radius is so far from the screen that it is not worth drawing. */
+  private farOff(at: Vec2, radiusPx: number): boolean {
+    const reach = HUGE_SCREENS * Math.max(this.size.width, this.size.height);
+    return Math.hypot(at.x - this.size.width / 2, at.y - this.size.height / 2) - radiusPx > reach;
   }
 
   zoomBy(wheelDeltaY: number): void {
@@ -194,11 +232,20 @@ export class MapView {
     this.usedLabels = 0;
     this.placedLabels = [];
 
+    const screenPx = Math.max(this.size.width, this.size.height);
     for (const body of frame.bodies) {
-      if (body.orbit) this.drawConic(body.orbit, body.orbitCentre, Infinity, BODY_ORBIT_COLOR, 1);
+      if (body.orbit) {
+        // An orbit many screens wide is a straight line to the eye (Cradle's round Halcyon, seen from low Cradle orbit): skip it.
+        const orbitPx = (body.orbit.semiLatusRectumM / Math.max(1e-6, 1 - body.orbit.eccentricity)) * this.zoom;
+        if (orbitPx < HUGE_SCREENS * screenPx) this.drawConic(body.orbit, body.orbitCentre, Infinity, BODY_ORBIT_COLOR, 1);
+      }
       if (Number.isFinite(body.soiRadiusM)) {
-        const at = this.toScreen(body.position);
-        this.lines.circle(at.x, at.y, body.soiRadiusM * this.zoom).stroke({ width: 1, color: BODY_ORBIT_COLOR, alpha: 0.6 });
+        // The sphere of influence ring only while it is a few pixels to a few screens across.
+        const ringPx = body.soiRadiusM * this.zoom;
+        if (ringPx > 5 && ringPx < 4 * screenPx) {
+          const at = this.toScreen(body.position);
+          this.lines.circle(at.x, at.y, ringPx).stroke({ width: 1, color: BODY_ORBIT_COLOR, alpha: 0.6 });
+        }
       }
     }
     if (frame.targetOrbit) this.drawConic(frame.targetOrbit.shape, frame.targetOrbit.centre, frame.targetOrbit.maxRadiusM, TARGET_COLOR, 1);
@@ -210,6 +257,7 @@ export class MapView {
     for (const body of frame.bodies) {
       const at = this.toScreen(body.position);
       const radiusPx = Math.max(3, body.radiusM * this.zoom);
+      if (this.farOff(at, radiusPx)) continue;
       if (body.atmosphereM > 0) {
         this.icons.circle(at.x, at.y, radiusPx + body.atmosphereM * this.zoom).fill({ color: body.skyColor, alpha: 0.35 });
       }
