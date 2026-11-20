@@ -214,3 +214,21 @@ describe('splitting', () => {
     expect('chargeJ' in pieces[0]!).toBe(false);
   });
 });
+
+describe('recovery', () => {
+  it('a dark probe with cells in sunlight and SAS on turns SAS off and charges back up, then steers again', () => {
+    const toSun = bodyRootStateAt(sim.bodies, 'cradle', 0).r;
+    const sunPhase = Math.atan2(-toSun.y, -toSun.x);
+    const { world } = probeInOrbit(sim, probeDesign(sim, ['solar-cells']), 'cradle', 2e5, sunPhase);
+    let current: WorldState = { ...world, vessels: [{ ...flown(world), chargeJ: 0, sasMode: 'hold' as const }] };
+    for (let i = 0; i < 600; i += 1) current = stepPhysics(current, sim).world;
+    const vessel = flown(current);
+    expect(vessel.sasMode).toBe('off');
+    expect(vessel.chargeJ ?? 100000).toBeGreaterThan(0);
+    expect(controlLost(vessel, assemblyOf(vessel))).toBe(false);
+    // It steers again.
+    current = applyCommand(current, { type: 'setSteer', value: 1 }, sim).world;
+    for (let i = 0; i < 30; i += 1) current = stepPhysics(current, sim).world;
+    expect(flown(current).angularRateRadS).not.toBe(0);
+  });
+});

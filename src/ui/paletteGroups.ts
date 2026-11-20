@@ -35,7 +35,7 @@ const figures = (part: PartDef): string => {
   if (part.fuelCell) facts.unshift(`${part.fuelCell.watts} W from propellant when the sun and batteries fall short`);
   if (part.antenna && !part.command) facts.unshift(`radio, reaches ${(part.antenna.rangeM / 1e9).toFixed(part.antenna.rangeM >= 1e9 ? 0 : 2)} million km${part.antenna.relay ? '; relays other radios' : ''}`);
   if (part.fairing) facts.unshift('a shell around the parts it covers: drop it on a part and resize it; it takes their drag and heat and is jettisoned by staging');
-  else if (part.overlay) facts.unshift('sits inside a part: drop it on a tank or the capsule');
+  else if (part.overlay) facts.unshift('sits inside a part: drop it on a tank, the capsule or the probe core');
   if (part.sideMount) facts.unshift('goes on the side of a tank or capsule');
   return facts.join(' · ');
 };

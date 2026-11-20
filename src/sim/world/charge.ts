@@ -104,7 +104,8 @@ export function advanceCharge(vessel: VesselState, assembly: Assembly, fromS: nu
   const startJ = chargeOf(vessel, capacityJ);
   // The wheels draw only where something steers: a vessel in flight with SAS on, steering, or translating (never on rails).
   const steering = vessel.motion.kind === 'physics' && (vessel.sasMode !== 'off' || vessel.steer !== 0 || vessel.translate.along !== 0 || vessel.translate.across !== 0);
-  const drawW = summary.baseDrawW + (steering ? summary.sasDrawW : 0);
+  // A probe with no charge has no wheels running, so they cost nothing: the sun can bring it back (its SAS is turned off when it goes dark).
+  const drawW = summary.baseDrawW + (steering && !(summary.probeOnly && startJ <= 0) ? summary.sasDrawW : 0);
   if (drawW === 0 && startJ >= capacityJ) return vessel;
 
   const dtS = toS - fromS;
@@ -220,8 +221,8 @@ export function powerReadout(vessel: VesselState, timeS: number, sim: SimContext
   const light = sun.lit ? sun.flux : 0;
   const solarW = (summary.solarFixedW + (vacuum ? summary.solarArrayW : 0)) * light;
   const steering = vessel.motion.kind === 'physics' && (vessel.sasMode !== 'off' || vessel.steer !== 0 || vessel.translate.along !== 0 || vessel.translate.across !== 0);
-  const drawW = summary.baseDrawW + (steering ? summary.sasDrawW : 0);
   const chargeJ = chargeOf(vessel, summary.capacityJ);
+  const drawW = summary.baseDrawW + (steering && !(summary.probeOnly && chargeJ <= 0) ? summary.sasDrawW : 0);
   const fuelW = summary.fuelW > 0 && Object.values(vessel.propellant).some((kg) => kg > 0) ? Math.min(summary.fuelW, Math.max(0, drawW - solarW)) : 0;
   const generationW = solarW + fuelW;
   const netW = generationW - drawW;

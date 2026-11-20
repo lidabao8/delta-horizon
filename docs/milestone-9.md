@@ -17,7 +17,7 @@
 
 **Draw.** A probe core (`command.uncrewed`) draws `drawW` always and `sasDrawW` more while SAS is on or the player is steering or translating. A capsule draws nothing. Sending one experiment costs `tuning.power.transmitJ`.
 
-**No charge.** A vessel whose command parts are all uncrewed, with charge 0: the wheels, SAS and RCS stop (the held keys and SAS mode are kept and work again once charge returns), it cannot send science, and it is not a relay. Staging, engines, parachutes and the map all still work. A vessel with a capsule is never controlled by charge.
+**No charge.** A vessel whose command parts are all uncrewed, with charge 0: the wheels, SAS and RCS stop and cost nothing, so the sun can bring it back; its SAS is switched off when it goes dark (the held keys work again once charge returns), it cannot send science, and it is not a relay. Staging, engines, parachutes and the map all still work. A vessel with a capsule is never controlled by charge.
 
 **Rails catch-up (required by CLAUDE.md).** Over one physics step the sun is sampled once. Over a rails-warp tick the vessel's own orbit is sampled 24 times over the tick (or over the last orbit, when the tick is longer than one orbit) for the lit fraction and the flux; the mean generation, the draw and the fuel cell's deficit follow in one closed-form step per tick. A battery too small to bridge a shadow is therefore treated as sustained by the orbit average under warp, and shown honestly in physics (the probe goes dark in the shadow); a dark probe is never destroyed.
 

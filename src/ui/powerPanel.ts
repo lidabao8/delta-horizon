@@ -45,7 +45,7 @@ export class PowerPanel {
       const rate = power.emptyInS !== null ? `${formatWatts(power.netW)}, empty in ${formatDuration(power.emptyInS)}` : formatWatts(power.netW);
       rows.push(['Power', rate, power.netW < 0 ? 'warn' : '']);
       if (power.sun !== null) rows.push(['Sun', power.sun === 'sunlit' ? `Sunlight, ${Math.round(power.flux * 100)}% of Cradle's` : 'Shadow', power.sun === 'shadow' ? 'warn' : '']);
-      if (power.dark) rows.push(['Control', 'Lost: no charge, wheels and SAS off', 'bad']);
+      if (power.dark) rows.push(['Control', 'Lost: no charge, SAS switched off', 'bad']);
     }
     if (link) {
       const via = link.state === 'linked' && link.hops > 1 ? ` via ${link.path.slice(1, -1).map(relayNames).join(', ')}` : '';

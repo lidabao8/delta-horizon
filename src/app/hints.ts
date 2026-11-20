@@ -247,7 +247,7 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
         body:
           'A probe has no crew, only a battery. The Power panel shows the charge, what the panels make and what the probe spends (SAS and steering cost extra). ' +
           'Panels make power only in sunlight, less the farther you are from Halcyon, and none at all in the shadow of a world, so a low orbit has a dark part of every lap. ' +
-          'With no charge a probe cannot turn or hold SAS, and cannot send science, but its engine and its stages still work and it never breaks: the sun brings it back.',
+          'With no charge a probe cannot turn, cannot send science and switches its SAS off, but its engine and its stages still work and it never breaks: with panels in sunlight it recovers by itself, and you turn SAS on again.',
       };
     case 'noLink':
       return {

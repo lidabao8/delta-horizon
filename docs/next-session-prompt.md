@@ -7,7 +7,7 @@ You are taking over Delta Horizon, a 2D rocketry game in TypeScript (Vite, PixiJ
 ## Read first
 1. `CLAUDE.md` (the rules), then `docs/handoff.md` (state, known limits, hand checks; hand checks 8 and 55 to 83 have never been done by the user) and `docs/design-status.md` (what of `DESIGN.md` exists). Search `docs/decisions.md` for anything you touch (the last lines are the newest).
 2. The roadmap entry of whatever is chosen in `docs/roadmap.md` (part 3), and its plan file style (`docs/milestone-9.md`, `docs/milestone-10.md`, `docs/milestone-11.md`).
-3. Run `npm install` if needed, `npm test` (1,339 tests in 141 files), `npm run build`, `git log --oneline | head`. Tell the user if anything fails before you change anything.
+3. Run `npm install` if needed, `npm test` (1,340 tests in 141 files), `npm run build`, `git log --oneline | head`. Tell the user if anything fails before you change anything.
 
 ## Where things stand
 Built: Milestones 1, 2, 3, 3b, 4, 5, 7, SFS, 8, 9, 10 and 11. Save format 15 (a vessel's optional `chargeJ`), blueprint and design format 4. Milestone 9 added a second stored quantity (charge), batteries, solar cells and arrays (light falls with the square of the distance from Halcyon, zero in shadow), a fuel cell, probe cores, antennas and relays, a line-of-sight comm network, instruments sent only over a link, the map's comm overlay and two milestones. A probe with no charge cannot steer, run SAS or send science; capsules never lose control; a lost link never stops control. Dust storms, signal delay, panel pointing, RTGs and reactors are not built.
