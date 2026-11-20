@@ -1,5 +1,5 @@
 import { withStoredPlaces } from '../sim/vessel/placement';
-import { deletePart, flipped, lift, mergePiece, newPiece, pairTwins, reorient, resizePlaced, turned, twinOf, rectsOf, type Retreed } from '../sim/vessel/freeBuilder';
+import { type Lifted, growthOf, deletePart, flipped, lift, mergePiece, newPiece, pairTwins, reorient, resizePlaced, turned, twinOf, rectsOf, type Retreed } from '../sim/vessel/freeBuilder';
 import type { BuilderHandle, BuilderMarkers, BuilderView } from '../render/builderView/builderView';
 const GRID_M = 0.05;
 const FINE_GRID_M = 0.01;
@@ -59,6 +59,8 @@ interface Carry {
   readonly looseIndex: number | null;
   /** The table height the rocket's anchor had before the carry, so the rest does not drop. */
   readonly anchorY: number;
+  /** Mirror pairs the lift cut apart (see `Lifted.links`). */
+  restore?: Pick<Lifted, 'links' | 'order'>;
   /** What lifting cut loose from the rocket besides the piece: it stays on the table. */
   orphans?: readonly LoosePiece[];
   moved: boolean;
@@ -290,8 +292,14 @@ export class BuilderScene {
 
   deleteSelected(): void {
     if (!this.selectedId || this.carry) return;
-    const result = deletePart(this.design, this.sim.catalog, this.selectedId);
+    let result = deletePart(this.design, this.sim.catalog, this.selectedId);
     if (!result) return;
+    // A twin goes with it (the menu says so).
+    const twinId = this.design.parts.find((part) => part.id === this.selectedId)?.mirror;
+    if (twinId !== undefined && result.rocket.parts.some((part) => part.id === twinId)) {
+      const second = deletePart(result.rocket, this.sim.catalog, twinId);
+      if (second) result = { rocket: second.rocket, loose: [...result.loose, ...second.loose] };
+    }
     this.selectedId = null;
     this.commitRocket(result);
   }
@@ -433,6 +441,10 @@ export class BuilderScene {
   /** Turns or flips the carried piece about its root (a new piece, the piece in hand). */
   private reorientCarry(how: 'turn' | 'flip'): void {
     const carry = this.carry!;
+    if (carry.piece.parts.some((part) => this.sim.catalog.parts[part.partId]?.sideMount)) {
+      this.say('Side parts (legs, RCS blocks, side ports, radial decouplers) stay upright.');
+      return;
+    }
     carry.piece = how === 'turn' ? turned(carry.piece) : flipped(carry.piece);
     const { assembly, rootCentre } = this.pieceOf(carry.piece);
     carry.assembly = assembly;
@@ -529,7 +541,7 @@ export class BuilderScene {
       return;
     }
     if (spot?.joins) {
-      let merged = mergePiece(carry.rest, carry.piece, this.sim.catalog, spot.local.x, spot.local.y);
+      let merged = mergePiece(carry.rest, carry.piece, this.sim.catalog, spot.local.x, spot.local.y, carry.restore);
       if (merged.ok && this.symmetric && carry.origin !== 'loose' && Math.abs(spot.local.x) > 0.05) {
         const twin = mergePiece(merged.rocket, twinOf(carry.piece), this.sim.catalog, -spot.local.x, spot.local.y);
         if (twin.ok) merged = { ...twin, rocket: pairTwins(twin.rocket, merged.ids, twin.ids), loose: [...merged.loose, ...twin.loose] };
@@ -610,7 +622,7 @@ export class BuilderScene {
       name: this.design.name,
       selected,
       selectedInfo: selected ? this.selectionInfo(selected.instanceId) : null,
-      canDeleteSelected: selected !== null && full.allParts.length > 1,
+      canDeleteSelected: selected !== null && selected.parentId !== null,
       canUndo: canUndo(this.history),
       canRedo: canRedo(this.history),
       issues: this.issues,
@@ -817,9 +829,8 @@ export class BuilderScene {
   }
 
   /** Whether a standing part grows toward the tail when it is lengthened (the part it hangs from is above it). */
-  private growsDown(assembly: Assembly, part: { readonly parentId: string | null; readonly centreM: number }): boolean {
-    const parent = part.parentId === null ? undefined : assembly.allParts.find((candidate) => candidate.instanceId === part.parentId);
-    return parent !== undefined && parent.centreM - part.centreM > 0.05;
+  private growsDown(_assembly: Assembly, part: { readonly instanceId: string }): boolean {
+    return growthOf(this.design, part.instanceId).y < 0;
   }
 
   /** Resizes a tank on the rocket; what hangs past it moves, and a size that would overlap is refused with a note. */
@@ -866,7 +877,7 @@ export class BuilderScene {
         isTank: Boolean(part.def.tank || part.def.resize),
         stageNumber: instance?.stage !== undefined ? instance.stage + 1 : null,
         stageCount: this.stagingRows().length,
-        canDelete: assembly.allParts.length > 1,
+        canDelete: part.parentId !== null,
         canTurn: part.parentId !== null && !part.def.sideMount,
         mirrored: instance?.mirror !== undefined,
         minThrustLimit: this.rules.minThrustLimit,
@@ -934,6 +945,7 @@ export class BuilderScene {
       const orphans = lifted.loose.map((entry) => ({ blueprint: entry.blueprint, xM: origin.x + entry.at.x, yM: origin.y + entry.at.y }));
       this.startCarry('placed', lifted.piece, lifted.rest, grab, null);
       this.carry!.orphans = orphans;
+      this.carry!.restore = { links: lifted.links, order: lifted.order };
     }
     this.carry!.moved = true;
     this.selectedId = null;

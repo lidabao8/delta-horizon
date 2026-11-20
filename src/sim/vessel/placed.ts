@@ -125,7 +125,7 @@ export function assemblePlaced(blueprint: Blueprint, catalog: Catalog, places: R
       column,
       ...(place.rot === 2 ? { reversed: true as const } : {}),
       ...(place.rot !== 0 ? { turns: place.rot } : {}),
-      ...(place.flip ? { flipped: true as const } : {}),
+      ...(place.flip && (sizedPart.def.sideMount || sizedPart.def.radialDecoupler || sizedPart.def.dockingPort) ? { flipped: true as const } : {}),
     };
   };
 

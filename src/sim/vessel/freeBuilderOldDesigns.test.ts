@@ -47,10 +47,14 @@ describe('every existing design in the free builder', () => {
     for (const part of design.parts) {
       if (part.attachedTo === null) continue;
       const lifted = lift(design, catalog, part.id)!;
-      const back = mergePiece(lifted.rest, lifted.piece, catalog, lifted.at.x, lifted.at.y);
+      const back = mergePiece(lifted.rest, lifted.piece, catalog, lifted.at.x, lifted.at.y, lifted);
       expect(back.ok, `${name}: putting ${part.id} back`).toBe(true);
       if (!back.ok) continue;
-      expect(back.rocket.parts.length + back.loose.reduce((n, piece) => n + piece.blueprint.parts.length, 0)).toBe(design.parts.length);
+      expect(back.loose).toEqual([]);
+      // The same parts, in the same order, with the same links, twins and stages.
+      expect(back.rocket.parts.map((p) => [p.id, p.attachedTo?.instanceId ?? null, p.mirror ?? null, p.stage ?? null, p.params ?? null])).toEqual(
+        design.parts.map((p) => [p.id, p.attachedTo?.instanceId ?? null, p.mirror ?? null, p.stage ?? null, p.params ?? null]),
+      );
       expect(assemble(back.rocket, catalog).allParts.length).toBe(design.parts.length);
     }
   });

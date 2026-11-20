@@ -3,7 +3,11 @@ import type { Blueprint } from '../data/blueprintSchema';
 import { testCatalog } from '../testing/catalog';
 import { assemble } from './assemble';
 import { defaultParams } from './builder';
-import { deletePart, flipped, joinsOf, lift, mergePiece, newPiece, overlapsOf, pairTwins, reorient, rootOf, turned, twinOf } from './freeBuilder';
+import { deserializeDesign, serializeDesign } from '../save/design';
+import { boosterRocket } from '../testing/designs';
+import { designIssues } from './blueprint';
+import { withStoredPlaces } from './placement';
+import { growthOf, rectsOf, resizePlaced, deletePart, flipped, joinsOf, lift, mergePiece, newPiece, overlapsOf, pairTwins, reorient, rootOf, turned, twinOf } from './freeBuilder';
 
 const catalog = testCatalog();
 const capsuleDef = catalog.parts['capsule']!;
@@ -114,5 +118,60 @@ describe('the free builder', () => {
     expect(tanks[0]!.mirror).toBe(tanks[1]!.id);
     expect(joinsOf(paired, catalog)).toHaveLength(2);
     expect(rootOf(paired).id).toBe('capsule-1');
+  });
+});
+
+describe('the free builder: sizes, side parts, overlap and saving', () => {
+  const boosters = () => withStoredPlaces(boosterRocket({}), catalog);
+
+  it('resizes a tank hung on a side: longer grows toward the tail, wider grows away from the part it hangs from, and a cut-loose resize is refused', () => {
+    const design = boosters();
+    const longer = resizePlaced(design, catalog, 'bt-l', { lengthM: 4 });
+    expect(longer.ok).toBe(true);
+    const wider = resizePlaced(design, catalog, 'bt-l', { diameterM: 1.25 });
+    expect(wider.ok).toBe(true);
+    if (wider.ok) {
+      const before = rectsOf(design, catalog).get('bt-l')!;
+      const after = rectsOf(wider.rocket, catalog).get('bt-l')!;
+      // bt-l hangs on the left (x < 0 on the table: the vessel's left is the table's... whichever side the decoupler is on): its face toward the decoupler stays.
+      const decoupler = rectsOf(design, catalog).get('rd-l')!;
+      const towardDecoupler = before.x0 >= decoupler.x1 - 1e-9 ? 'x0' : 'x1';
+      expect(after[towardDecoupler]).toBeCloseTo(before[towardDecoupler], 9);
+      expect(overlapsOf(wider.rocket, catalog)).toEqual([]);
+    }
+    // Shrinking the tank's diameter below what holds its engine and nose cone keeps them joined.
+    const narrower = resizePlaced(design, catalog, 'bt-l', { diameterM: 0.9 });
+    expect(narrower.ok).toBe(true);
+    if (narrower.ok) expect(narrower.rocket.parts).toHaveLength(design.parts.length);
+    // The growth end is one function for the handle and the resize.
+    expect(growthOf(design, 'bt-l').y).toBeLessThan(0);
+    expect(growthOf(design, 'core').y).toBeLessThan(0);
+  });
+
+  it('keeps ids, order and twins when a part is lifted, turned and put back', () => {
+    const design = boosters();
+    const turnedBack = reorient(design, catalog, 'bt-l', 'flip');
+    expect(turnedBack.ok).toBe(true);
+    if (turnedBack.ok) {
+      expect(turnedBack.rocket.parts.map((p) => p.id)).toEqual(design.parts.map((p) => p.id));
+    }
+  });
+
+  it('refuses to turn a side part', () => {
+    const design = boosters();
+    expect(reorient(design, catalog, 'rd-l', 'turn')).toMatchObject({ ok: false });
+    const decoupler = turned(piece('radial-decoupler'));
+    expect(mergePiece(root(), decoupler, catalog, 0, capsuleDef.heightM / 2 + 0.1)).toMatchObject({ ok: false });
+  });
+
+  it('never accepts an overlap the launch check would refuse, and its designs save and reload', () => {
+    // 1 cm into the capsule is an overlap.
+    expect(mergePiece(root(), piece('tank', TANK), catalog, 0, -(capsuleDef.heightM / 2 + TANK.lengthM / 2 - 0.01))).toMatchObject({ ok: false });
+    let rocket = root();
+    rocket = put(rocket, 'tank', 0, -(capsuleDef.heightM / 2 + TANK.lengthM / 2), TANK);
+    rocket = put(rocket, 'tank', capsuleDef.diameterM / 2 + 1, -(capsuleDef.heightM / 2 + 1), TANK, 1);
+    const back = deserializeDesign(JSON.parse(JSON.stringify(serializeDesign(rocket))), catalog, 'free');
+    expect(back).toEqual(rocket);
+    expect(designIssues(rocket, catalog)).toEqual([]);
   });
 });

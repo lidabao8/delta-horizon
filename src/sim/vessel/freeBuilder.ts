@@ -16,6 +16,8 @@ import { partUp } from './assemble';
 /** Two faces join when their gap is at most this (m) and they share at least `MIN_SHARED_M` of edge. */
 export const JOIN_GAP_M = 0.02;
 export const MIN_SHARED_M = 0.1;
+/** Parts overlap past this (m), the same figure the launch check uses. */
+const OVERLAP_M = 1e-6;
 
 export interface Rect {
   readonly x0: number;
@@ -50,9 +52,10 @@ const overlapOf = (a: readonly [number, number], b: readonly [number, number]): 
 export function contact(a: Rect, b: Rect): 'stacked' | 'side' | 'overlap' | null {
   const dx = overlapOf([a.x0, a.x1], [b.x0, b.x1]);
   const dy = overlapOf([a.y0, a.y1], [b.y0, b.y1]);
-  if (dx > JOIN_GAP_M && dy > JOIN_GAP_M) return 'overlap';
-  if (Math.abs(dy) <= JOIN_GAP_M && dx >= MIN_SHARED_M) return 'stacked';
-  if (Math.abs(dx) <= JOIN_GAP_M && dy >= MIN_SHARED_M) return 'side';
+  // Overlap counts from a rounding error up (what the launch check allows); only gaps count toward the join tolerance.
+  if (dx > OVERLAP_M && dy > OVERLAP_M) return 'overlap';
+  if (dy <= JOIN_GAP_M && dy >= -OVERLAP_M && dx >= MIN_SHARED_M) return 'stacked';
+  if (dx <= JOIN_GAP_M && dx >= -OVERLAP_M && dy >= MIN_SHARED_M) return 'side';
   return null;
 }
 
@@ -279,8 +282,11 @@ const freshIds = (taken: ReadonlySet<string>, partIds: readonly string[]): strin
 /** A copy of a piece with new ids (so it can join a rocket), its mirror links following. */
 export function renamed(piece: Blueprint, taken: ReadonlySet<string>): Blueprint {
   const parts = piece.parts;
-  const ids = freshIds(taken, parts.map((part) => part.partId));
-  const map = new Map(parts.map((part, index) => [part.id, ids[index]!]));
+  // A part keeps its id unless the rocket has one of that name (a copy, or a new part).
+  const clashing = parts.filter((part) => taken.has(part.id));
+  const fresh = freshIds(new Set([...taken, ...parts.map((part) => part.id)]), clashing.map((part) => part.partId));
+  const map = new Map(parts.map((part) => [part.id, part.id]));
+  clashing.forEach((part, index) => map.set(part.id, fresh[index]!));
   return {
     ...piece,
     parts: parts.map((part) => ({
@@ -335,17 +341,40 @@ export type Merged =
  * joined by geometry. Parts of the rocket that no longer reach the root
  * come back as `loose`.
  */
-export function mergePiece(rocket: Blueprint, piece: Blueprint, catalog: Catalog, x: number, y: number): Merged {
+export function mergePiece(rocket: Blueprint, piece: Blueprint, catalog: Catalog, x: number, y: number, restore: Pick<Lifted, 'links' | 'order'> = { links: [], order: [] }): Merged {
+  const { links, order } = restore;
+  // Side parts stay upright for now.
+  const turnedSide = piece.parts.find((part) => part.place && part.place.rot !== 0 && catalog.parts[part.partId]?.sideMount);
+  if (turnedSide) return { ok: false, reason: `"${catalog.parts[turnedSide.partId]!.name}" is a side part and stays upright` };
   const taken = new Set(rocket.parts.map((part) => part.id));
   const added = moved(renamed(piece, taken), x, y);
   const rootId = rootOf(rocket).id;
-  const combined: Blueprint = { ...rocket, parts: [...rocket.parts, ...added.parts] };
+  // A mirror pair cut apart by the lift is a pair again when the piece comes back as the mirror image of its twin.
+  const rejoined = new Map<string, string>();
+  for (const link of links) {
+    const mine = added.parts.find((part) => part.id === link.piece);
+    const twin = rocket.parts.find((part) => part.id === link.rest);
+    if (mine?.place && twin?.place && Math.abs(mine.place.x + twin.place.x) < 1e-9 && Math.abs(mine.place.y - twin.place.y) < 1e-9) rejoined.set(link.piece, link.rest);
+  }
+  const combined: Blueprint = {
+    ...rocket,
+    parts: [
+      ...rocket.parts.map((part) => {
+        const partner = [...rejoined].find(([, rest]) => rest === part.id);
+        return partner ? { ...part, mirror: partner[0] } : part;
+      }),
+      ...added.parts.map((part) => (rejoined.has(part.id) ? { ...part, mirror: rejoined.get(part.id)! } : part)),
+    ],
+  };
   const clash = overlapsOf(combined, catalog);
   if (clash.length > 0) return { ok: false, reason: `${clash[0]} (parts cannot overlap)` };
   const result = retree(combined, catalog, rootId);
   const newIds = new Set(added.parts.map((part) => part.id));
   if (!result.rocket.parts.some((part) => newIds.has(part.id))) return { ok: false, reason: 'it would join nothing' };
-  return { ok: true, rocket: result.rocket, loose: result.loose, ids: added.parts.map((part) => part.id) };
+  // Parts go back in the order they had (feed and staging read that order); new ones come last.
+  const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : Infinity);
+  const ordered = order.length === 0 ? result.rocket : { ...result.rocket, parts: [...result.rocket.parts].sort((a, b) => rank(a.id) - rank(b.id)) };
+  return { ok: true, rocket: ordered, loose: result.loose, ids: added.parts.map((part) => part.id) };
 }
 
 export interface Lifted {
@@ -356,6 +385,10 @@ export interface Lifted {
   readonly piece: Blueprint;
   /** Where the piece's root was in the rocket's frame. */
   readonly at: { readonly x: number; readonly y: number };
+  /** Mirror pairs the lift cut apart: a part of the piece and its twin that stayed (their ids), to be joined again if the piece comes back mirrored. */
+  readonly links: readonly { readonly piece: string; readonly rest: string }[];
+  /** The ids of the whole rocket in their order before the lift. */
+  readonly order: readonly string[];
 }
 
 /** Takes a part off the rocket (with what hangs beyond it unless `single`). Null for the rocket's own root. */
@@ -374,7 +407,8 @@ export function lift(rocket: Blueprint, catalog: Catalog, id: string, single = f
     name: 'Piece',
     parts: pieceParts.map((candidate) => (candidate.mirror !== undefined && !ids.has(candidate.mirror) ? (({ mirror: _m, ...rest }) => rest)(candidate) : candidate)),
   };
-  return { rest: out.rocket, loose: out.loose, piece: normalised(pieceBlueprint), at };
+  const links = pieceParts.flatMap((candidate) => (candidate.mirror !== undefined && !ids.has(candidate.mirror) ? [{ piece: candidate.id, rest: candidate.mirror }] : []));
+  return { rest: out.rocket, loose: out.loose, piece: normalised(pieceBlueprint), at, links, order: rocket.parts.map((candidate) => candidate.id) };
 }
 
 /** Deletes a part, leaving what it held as loose pieces (nothing else moves). Null for the root. */
@@ -405,8 +439,9 @@ export function pairTwins(rocket: Blueprint, first: readonly string[], second: r
 export function reorient(rocket: Blueprint, catalog: Catalog, id: string, how: 'turn' | 'flip'): Merged {
   const taken = lift(rocket, catalog, id);
   if (!taken) return { ok: false, reason: 'the root part stays as it is' };
+  if (taken.loose.length > 0) return { ok: false, reason: 'taking it off would cut other parts loose' };
   const piece = how === 'turn' ? turned(taken.piece) : flipped(taken.piece);
-  const first = mergePiece(taken.rest, piece, catalog, taken.at.x, taken.at.y);
+  const first = mergePiece(taken.rest, piece, catalog, taken.at.x, taken.at.y, taken);
   if (first.ok) return first;
   const parentId = rocket.parts.find((part) => part.id === id)!.attachedTo!.instanceId;
   const parent = rectsOf(taken.rest, catalog).get(parentId);
@@ -419,7 +454,7 @@ export function reorient(rocket: Blueprint, catalog: Catalog, id: string, how: '
   const slideX = rightOf ? parent.x1 - (taken.at.x + box.x0) : parent.x0 - (taken.at.x + box.x1);
   const slideY = above ? parent.y1 - (taken.at.y + box.y0) : parent.y0 - (taken.at.y + box.y1);
   for (const [dx, dy] of [[slideX, 0], [0, slideY]] as const) {
-    const next = mergePiece(taken.rest, piece, catalog, taken.at.x + dx, taken.at.y + dy);
+    const next = mergePiece(taken.rest, piece, catalog, taken.at.x + dx, taken.at.y + dy, taken);
     if (next.ok) return next;
   }
   return first;
@@ -446,28 +481,27 @@ export function resizePlaced(rocket: Blueprint, catalog: Catalog, id: string, si
   if (dLength === 0 && dDiameter === 0) return { ok: true, rocket, loose: [], ids: [id] };
 
   const placed = placedParts(rocket);
+  const grow = growthOf(rocket, id);
   const up = partUp({ turns: (part.place.rot === 0 ? undefined : part.place.rot) as 1 | 2 | 3 | undefined });
   const axis = { x: -up.across, y: up.along };
+  const across = { x: -axis.y, y: axis.x };
   const parent = part.attachedTo ? placed.find((candidate) => candidate.id === part.attachedTo!.instanceId) : undefined;
-  // The end that stays: toward the parent along the axis, else the top.
-  const towardParent = parent ? (parent.place.x - part.place.x) * axis.x + (parent.place.y - part.place.y) * axis.y : 1;
-  const grow = { x: towardParent > 0.05 ? -axis.x : towardParent < -0.05 ? axis.x : -axis.x, y: towardParent > 0.05 ? -axis.y : towardParent < -0.05 ? axis.y : -axis.y };
-  const shifts = new Map<string, { x: number; y: number }>([[id, { x: (grow.x * dLength) / 2, y: (grow.y * dLength) / 2 }]]);
+  // A tank hung from a part beside it keeps its face toward that part: a wider tank grows away from it.
+  const beside = parent !== undefined && Math.abs((parent.place.x - part.place.x) * axis.x + (parent.place.y - part.place.y) * axis.y) < 0.05;
+  const away = beside ? -Math.sign((parent!.place.x - part.place.x) * across.x + (parent!.place.y - part.place.y) * across.y) || 1 : 0;
+  const shifts = new Map<string, { x: number; y: number }>([[id, { x: (grow.x * dLength) / 2 + across.x * away * (dDiameter / 2), y: (grow.y * dLength) / 2 + across.y * away * (dDiameter / 2) }]]);
   for (const child of placed.filter((candidate) => candidate.attachedTo?.instanceId === id)) {
     const rel = { x: child.place.x - part.place.x, y: child.place.y - part.place.y };
     const alongGrow = rel.x * grow.x + rel.y * grow.y;
-    const across = { x: -axis.y, y: axis.x };
     const side = rel.x * across.x + rel.y * across.y;
-    let dx = 0;
-    let dy = 0;
+    // Centered on the axis: it moves with the tank. On a side face: the tank's move plus the change in radius, so the face toward a parent beside it stays put.
+    const onSide = Math.abs(side) > before.diameterM / 2 - 0.02;
+    const radial = onSide ? (dDiameter / 2) * (away + Math.sign(side)) : (dDiameter / 2) * away;
+    let dx = across.x * radial;
+    let dy = across.y * radial;
     if (alongGrow > before.heightM / 2 - 0.02) {
       dx += grow.x * dLength;
       dy += grow.y * dLength;
-    }
-    if (Math.abs(side) > before.diameterM / 2 - 0.02) {
-      const outward = Math.sign(side);
-      dx += across.x * outward * (dDiameter / 2);
-      dy += across.y * outward * (dDiameter / 2);
     }
     if (dx === 0 && dy === 0) continue;
     for (const moving of beyond(rocket, child.id)) shifts.set(moving, { x: dx, y: dy });
@@ -484,5 +518,21 @@ export function resizePlaced(rocket: Blueprint, catalog: Catalog, id: string, si
   const clash = overlapsOf(resized, catalog);
   if (clash.length > 0) return { ok: false, reason: `${clash[0]} (parts cannot overlap)` };
   const result = retree(resized, catalog, rootOf(rocket).id);
+  if (result.loose.length > 0) return { ok: false, reason: 'it would cut parts loose' };
   return { ok: true, rocket: result.rocket, loose: result.loose, ids: [id] };
+}
+
+/**
+ * The way a tank grows when it is made longer, as a table direction: away
+ * from the part it hangs from along its axis; for a tank hung from the side
+ * (or the root), toward its tail. The builder's handle sits at that end.
+ */
+export function growthOf(rocket: Blueprint, id: string): { readonly x: number; readonly y: number } {
+  const placed = placedParts(rocket);
+  const part = placed.find((candidate) => candidate.id === id)!;
+  const up = partUp({ turns: (part.place.rot === 0 ? undefined : part.place.rot) as 1 | 2 | 3 | undefined });
+  const axis = { x: -up.across, y: up.along };
+  const parent = part.attachedTo ? placed.find((candidate) => candidate.id === part.attachedTo!.instanceId) : undefined;
+  const towardParent = parent ? (parent.place.x - part.place.x) * axis.x + (parent.place.y - part.place.y) * axis.y : 0;
+  return towardParent < -0.05 ? axis : { x: -axis.x, y: -axis.y };
 }
