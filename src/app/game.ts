@@ -42,6 +42,10 @@ import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
 import { TransferPanel } from '../ui/transferPanel';
 import { PumpPanel } from '../ui/pumpPanel';
 import { ExperimentPanel } from '../ui/experimentPanel';
+import { PowerPanel } from '../ui/powerPanel';
+import { powerSummary } from '../sim/power/summary';
+import { powerReadout } from '../sim/world/charge';
+import { commNetwork, type CommNetwork } from '../sim/world/comms';
 import { instrumentRows } from '../sim/career/experiments';
 import { PartMenu, partMenuModel } from '../ui/partMenu';
 import { UpcomingPanel, type UpcomingRow } from '../ui/upcomingPanel';
@@ -910,13 +914,16 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   /** Shows the next hint that is due, if any, and remembers it so it is never shown again. */
   /** What the Milestone 7 hints look for on the flown vessel: a target, RCS blocks, tanks to pump between. */
-  const flownForHints = (inFlight: boolean): Pick<HintContext, 'hasTarget' | 'hasRcs' | 'canPump' | 'docked'> => {
+  const flownForHints = (inFlight: boolean): Pick<HintContext, 'hasTarget' | 'hasRcs' | 'canPump' | 'docked' | 'probe' | 'unsentScience'> => {
     const vessel = inFlight ? activeVessel(scene.state) : undefined;
-    // Once all three have been shown (or hints are off) there is nothing to look for.
-    if (!vessel || !settings.hints || (['target', 'rcs', 'pump', 'docked'] as const).every((id) => settings.hintsSeen.includes(id))) return {};
+    // Once all of them have been shown (or hints are off) there is nothing to look for.
+    if (!vessel || !settings.hints || (['target', 'rcs', 'pump', 'docked', 'probePower', 'noLink'] as const).every((id) => settings.hintsSeen.includes(id))) return {};
     const assembly = vesselAssembly(vessel, sim.catalog);
     const tanks = assembly.allParts.filter((part) => part.propellantCapacityKg > 0);
+    const rows = scene.state.career ? instrumentRows(vessel, scene.state, sim, false) : [];
     return {
+      probe: powerSummary(assembly).probeOnly,
+      unsentScience: rows.some((row) => row.status === 'ready' && row.sending !== 'ok' && row.key !== null),
       hasTarget: liveTarget(scene.state) !== null,
       hasRcs: assembly.sideParts.some((part) => part.def.rcs !== undefined),
       canPump: tanks.some((tank) => pumpableTanks(assembly, tank.instanceId).length > 1),
@@ -1093,6 +1100,24 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const updateExperimentPanel = (): void => {
     const vessel = mode === 'flight' && !overlay.open && !mapOpen ? activeVessel(scene.state) : undefined;
     experimentPanel.update(vessel ? instrumentRows(vessel, scene.state, sim, isRailsWarp(scene.state, sim.catalog.tuning)) : null);
+  };
+  // The power and link panel (Milestone 9): charge, sun and shadow, and whether the radio reaches home. The network is worked out a few times a second.
+  const powerPanel = new PowerPanel();
+  ui.append(powerPanel.element);
+  let network: CommNetwork | null = null;
+  let framesSinceNetwork = 0;
+  const updatePowerPanel = (): void => {
+    const vessel = mode === 'flight' && !overlay.open && !mapOpen ? activeVessel(scene.state) : undefined;
+    if (!vessel) {
+      powerPanel.update(null, null, (id) => id);
+      return;
+    }
+    framesSinceNetwork += 1;
+    if (network === null || framesSinceNetwork >= 10) {
+      network = commNetwork(scene.state, sim);
+      framesSinceNetwork = 0;
+    }
+    powerPanel.update(powerReadout(vessel, scene.state.timeS, sim), network.byVessel[vessel.id] ?? null, (id) => scene.state.vessels.find((other) => other.id === id)?.name ?? id);
   };
   // The part menu (Milestone 7b): a right click on a part of the flown vessel in the flight view.
   const partMenu = new PartMenu((action) => {
@@ -1316,6 +1341,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       updateNodePanel();
       updatePumpPanel();
       updateExperimentPanel();
+      updatePowerPanel();
       updatePartMenu();
       // Autosave at the interval set in the tuning file, counted in real time while playing.
       sinceAutosaveS += frameS;

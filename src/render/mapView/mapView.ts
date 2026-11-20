@@ -93,13 +93,35 @@ export interface MapFrame {
   /** The target vessel's own orbit, drawn thin in the target's color. */
   readonly targetOrbit?: { readonly shape: ConicShape; readonly centre: Vec2; readonly maxRadiusM: number } | null;
   readonly approach?: { readonly vessel: Vec2; readonly target: Vec2; readonly label: string } | null;
+  /** The comm links in use (Milestone 9), as pairs of positions relative to the root body. */
+  readonly commLinks?: readonly { readonly a: Vec2; readonly b: Vec2 }[];
 }
 
 const HANDLE_DISTANCE_PX = 40;
 /** How close the pointer must be to a handle's centre to grab it (the handles are drawn 7 px across). */
 const HANDLE_HIT_PX = 16;
 const HANDLE_NAMES = { node: 'Node', prograde: 'Prograde', retrograde: 'Retrograde', radialOut: 'Radial out', radialIn: 'Radial in' } as const;
+/** The part of the segment a–b inside a box (Liang–Barsky), or null when none of it is: a link across the system is far longer than the screen. */
+function clipToBox(a: Vec2, b: Vec2, x0: number, y0: number, x1: number, y1: number): [Vec2, Vec2] | null {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  for (const [p, q] of [[-dx, a.x - x0], [dx, x1 - a.x], [-dy, a.y - y0], [dy, y1 - a.y]] as const) {
+    if (p === 0) {
+      if (q < 0) return null;
+    } else {
+      const t = q / p;
+      if (p < 0) t0 = Math.max(t0, t);
+      else t1 = Math.min(t1, t);
+    }
+  }
+  return t0 > t1 ? null : [{ x: a.x + t0 * dx, y: a.y + t0 * dy }, { x: a.x + t1 * dx, y: a.y + t1 * dy }];
+}
+
 const NODE_COLOR = 0xf2c14e;
+/** The comm overlay's links. */
+const COMM_COLOR = 0x5fe0c0;
 /** The target's ring, here and on the HUD's dial. */
 const TARGET_COLOR = 0xe58cff;
 const STYLE_COLORS = { current: 0x6fb3ff, later: 0x4f86c4, planned: 0xf2c14e } as const;
@@ -271,6 +293,14 @@ export class MapView {
       if (orbit.periapsis) this.apsis(orbit, 0, orbit.periapsis.label, false);
       if (orbit.apoapsis) this.apsis(orbit, Math.PI, orbit.apoapsis.label, true);
       for (const marker of orbit.markers) this.marker(orbit.centre, marker);
+    }
+
+    // The comm overlay: a thin teal line along each link in use, under the vessels.
+    for (const link of frame.commLinks ?? []) {
+      const a = this.toScreen(link.a);
+      const b = this.toScreen(link.b);
+      const clipped = clipToBox(a, b, -100, -100, this.size.width + 100, this.size.height + 100);
+      if (clipped) this.lines.moveTo(clipped[0].x, clipped[0].y).lineTo(clipped[1].x, clipped[1].y).stroke({ width: 1.5, color: COMM_COLOR, alpha: 0.85 });
     }
 
     for (const vessel of frame.vessels) {

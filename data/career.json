@@ -256,6 +256,14 @@
       "funds": 40000,
       "science": 40
     },
+    "firstSatellite": {
+      "funds": 20000,
+      "science": 20
+    },
+    "firstRelay": {
+      "funds": 35000,
+      "science": 30
+    },
     "pipVisit": {
       "funds": 30000,
       "science": 30

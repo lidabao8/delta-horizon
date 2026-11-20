@@ -57,3 +57,29 @@ export function returnMilestones(records: readonly string[], homeBodyId: string)
   if (records.includes('lumen:landed')) reached.push('returnFromLumen');
   return reached;
 }
+
+/**
+ * The milestones of uncrewed craft (Milestone 9), judged from the flown vessel: a probe (every command part uncrewed) with charge, on a
+ * closed orbit above the air, is a first satellite; any vessel with a relay radio that is linked home on such an orbit is a first relay.
+ */
+export function satelliteMilestones(
+  facts: { readonly probe: boolean; readonly powered: boolean; readonly relay: boolean; readonly linked: boolean },
+  readouts: FlightReadouts,
+  body: Body,
+  catalog: Catalog,
+): MilestoneId[] {
+  const airTopM = body.atmosphere?.topAltitudeM ?? 0;
+  const above = Math.max(airTopM, catalog.career.orbitMinPeriapsisM);
+  const inOrbit =
+    !readouts.landed &&
+    !body.isStar &&
+    readouts.apoapsisAltitudeM !== null &&
+    readouts.periapsisAltitudeM !== null &&
+    readouts.periapsisAltitudeM > above &&
+    readouts.apoapsisAltitudeM + body.radiusM < body.soiRadiusM;
+  if (!inOrbit) return [];
+  const reached: MilestoneId[] = [];
+  if (facts.probe && facts.powered) reached.push('firstSatellite');
+  if (facts.relay && facts.linked && facts.powered) reached.push('firstRelay');
+  return reached;
+}

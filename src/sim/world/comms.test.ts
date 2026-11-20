@@ -88,7 +88,7 @@ describe('sending science', () => {
     expect(done.science).toBeGreaterThan(0);
     expect(run.world.career!.experiments).toContain(done.key);
     const vessel = activeVessel(run.world)!;
-    expect(chargeOf(vessel, 60000)).toBeCloseTo(60000 - sim.catalog.tuning.power!.transmitJ, 6);
+    expect(chargeOf(vessel, 100000)).toBeCloseTo(100000 - sim.catalog.tuning.power!.transmitJ, 6);
   });
 
   it('with no link it is stored and nothing is paid; recovery then pays it in full', () => {

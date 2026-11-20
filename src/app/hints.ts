@@ -8,7 +8,7 @@ import type { Action } from './bindings';
  * without a browser. The player's settings remember which have been shown.
  */
 
-export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust', 'target', 'rcs', 'pump', 'docked', 'looseParts', 'leftCradle', 'emberHeat', 'vesperAir', 'rustAir'] as const;
+export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust', 'target', 'rcs', 'pump', 'docked', 'looseParts', 'leftCradle', 'emberHeat', 'vesperAir', 'rustAir', 'probePower', 'noLink'] as const;
 export type HintId = (typeof HINT_IDS)[number];
 
 /** Below this height over another body's surface, the landing hint is due. */
@@ -44,6 +44,10 @@ export interface HintContext {
   readonly canPump?: boolean;
   /** The flown vessel is docked to another (Milestone 7b). */
   readonly docked?: boolean;
+  /** The flown vessel is a probe: it flies on charge (Milestone 9). */
+  readonly probe?: boolean;
+  /** The flown vessel carries an instrument that could not be sent: it has no link or no charge (Milestone 9). */
+  readonly unsentScience?: boolean;
 }
 
 function isDue(id: HintId, context: HintContext): boolean {
@@ -95,6 +99,11 @@ function isDue(id: HintId, context: HintContext): boolean {
       return flight.bodyId === 'vesper';
     case 'rustAir':
       return flight.bodyId === 'rust';
+    // Uncrewed craft (Milestone 9).
+    case 'probePower':
+      return context.probe === true;
+    case 'noLink':
+      return context.unsentScience === true;
   }
 }
 
@@ -231,6 +240,22 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
         title: 'Rust: thin air',
         body:
           "Rust's air is a hundredth of Cradle's: a parachute slows you a little, but it will not land you. Plan to brake with the engine (retro-propulsion) for the last stretch, as on Lumen, and check the Δv in the engineer's panel.",
+      };
+    case 'probePower':
+      return {
+        title: 'A probe runs on charge',
+        body:
+          'A probe has no crew, only a battery. The Power panel shows the charge, what the panels make and what the probe spends (SAS and steering cost extra). ' +
+          'Panels make power only in sunlight, less the farther you are from Halcyon, and none at all in the shadow of a world, so a low orbit has a dark part of every lap. ' +
+          'With no charge a probe cannot turn or hold SAS, and cannot send science, but its engine and its stages still work and it never breaks: the sun brings it back.',
+      };
+    case 'noLink':
+      return {
+        title: 'No link to send science',
+        body:
+          'An instrument\'s result is sent home only over a radio link: the Link row says whether you have one. A radio reaches as far as its range allows, with a world not in the way; ' +
+          'a relay dish passes a link on, so a satellite beside a far world can carry its probes. Until then the result is stored on the vessel and pays in full when it is brought home, ' +
+          'or press Send on the experiments list once there is a link. You can always fly the vessel: a lost link never stops that.',
       };
     case 'looseParts':
       return {

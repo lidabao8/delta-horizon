@@ -39,7 +39,8 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0): void {
     const cx = drawnX(part);
     const w = part.diameterM;
     const h = part.heightM;
-    g.roundRect(cx - w / 2, part.centreM - h / 2, w, h, Math.min(w, h) * 0.2).fill(0xe0a030).stroke({ width: 0.02, color: 0x303030 });
+    const colour = part.def.battery ? PALETTE.batteryBody : part.def.solar ? PALETTE.solarPanel : part.def.antenna ? PALETTE.dish : part.def.fuelCell ? 0xb0704a : 0xe0a030;
+    g.roundRect(cx - w / 2, part.centreM - h / 2, w, h, Math.min(w, h) * 0.2).fill(colour).stroke({ width: 0.02, color: 0x303030 });
     g.circle(cx, part.centreM, Math.min(w, h) * 0.22).fill(0x20252c);
   }
 }
@@ -115,7 +116,12 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly): void {
   const poly = (points: number[]) => g.poly(points.map((value, index) => (index % 2 === 0 ? value + cx : value)));
   const rect = (x: number, ry: number, w: number, rh: number) => g.rect(cx + x, ry, w, rh);
 
-  if (part.def.command) {
+  if (part.def.command?.uncrewed) {
+    // A probe core: a grey box with a small dish on top.
+    rect(-half, y, d, h).fill(PALETTE.probeBody);
+    rect(-half, y + h * 0.7, d, h * 0.3).fill(PALETTE.capsuleShade);
+    g.circle(cx, y + h * 0.35, d * 0.14).fill(PALETTE.window);
+  } else if (part.def.command) {
     poly([-half, y, half, y, 0.3 * d, y + h, -0.3 * d, y + h]).fill(PALETTE.capsule);
     rect(-half, y, d, h * 0.12).fill(PALETTE.capsuleShade);
     g.circle(cx, y + h * 0.55, d * 0.12).fill(PALETTE.window);
@@ -159,6 +165,17 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly): void {
     rect(-nozzle / 2, y - nozzle * 0.4, nozzle, nozzle * 0.8).fill(PALETTE.decouplerStripe);
     const outward = part.acrossM > 0 ? -1 : 1;
     rect(outward > 0 ? half - nozzle * 0.4 : -half - nozzle * 0.4, y + h / 2 - nozzle / 2, nozzle * 0.8, nozzle).fill(PALETTE.decouplerStripe);
+  } else if (part.def.solar) {
+    // A solar array: a long blue panel with a grid.
+    rect(-half, y, d, h).fill(PALETTE.solarPanel);
+    for (let i = 1; i < 4; i += 1) rect(-half, y + (h * i) / 4 - 0.01, d, 0.02).fill(PALETTE.solarGrid);
+  } else if (part.def.antenna) {
+    // A dish: a bowl on a short mast.
+    rect(-d * 0.06, y, d * 0.12, h * 0.55).fill(PALETTE.decouplerStripe);
+    poly([-half, y + h, half, y + h, half * 0.5, y + h * 0.55, -half * 0.5, y + h * 0.55]).fill(PALETTE.dish);
+  } else if (part.def.battery) {
+    rect(-half, y, d, h).fill(PALETTE.batteryBody);
+    rect(-half, y + h * 0.4, d, h * 0.2).fill(PALETTE.tankBand);
   } else if (part.def.parachute) {
     g.roundRect(cx - half, y, d, h, Math.min(half, h) * 0.6).fill(PALETTE.parachutePack);
     rect(-half, y, d, h * 0.25).fill(PALETTE.capsuleShade);

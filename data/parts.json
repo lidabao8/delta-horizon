@@ -487,7 +487,7 @@
         "sasDrawW": 30
       },
       "battery": {
-        "capacityJ": 60000
+        "capacityJ": 100000
       },
       "antenna": {
         "rangeM": 30000000
@@ -540,7 +540,7 @@
       },
       "overlay": true,
       "solar": {
-        "wattsAtHome": 30
+        "wattsAtHome": 45
       }
     },
     {

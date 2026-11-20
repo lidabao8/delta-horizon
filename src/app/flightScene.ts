@@ -1,6 +1,7 @@
 import { VerticalAlignment, DEFAULT_ZOOM, zoomByWheel, type Camera } from '../render/camera';
 import type { FlightFrame, FlightView, FrameVessel } from '../render/flightView/flightView';
 import { legsOutFraction } from '../render/flightView/legs';
+import { commNetwork, STATION_ID } from '../sim/world/comms';
 import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapVessel } from '../render/mapView/mapView';
 import { hexToNumber } from '../render/palette';
 import { elementsFromState } from '../sim/orbit/elements';
@@ -417,7 +418,16 @@ export class FlightScene {
         };
       }
     }
-    return { screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes, approach, targetOrbit };
+    // The comm network (Milestone 9): each link in use, as a line between the two radios.
+    const network = commNetwork(this.world, this.sim);
+    const placeOf = new Map<string, Vec2>(network.nodes.map((entry) => [entry.id, entry.rootR]));
+    placeOf.set(STATION_ID, bodyRootStateAt(this.sim.bodies, this.sim.bodies.homeId, timeS).r);
+    const commLinks = network.links.flatMap((link) => {
+      const a = placeOf.get(link.a);
+      const b = placeOf.get(link.b);
+      return a && b ? [{ a, b }] : [];
+    });
+    return { screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes, approach, targetOrbit, commLinks };
   }
 
   /**

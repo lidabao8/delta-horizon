@@ -1,5 +1,5 @@
 import { longitudeAt, surfaceStateAt } from '../bodies/rotation';
-import { bodyStateAt, getBody } from '../bodies/system';
+import { bodyRootStateAt, bodyStateAt, getBody } from '../bodies/system';
 import { aimedTransferFromOrbit } from './aimedTransfer';
 import type { Blueprint } from '../data/blueprintSchema';
 import { assemble } from '../vessel/assemble';
@@ -11,6 +11,7 @@ import { joinRecords } from './dock';
 import { newCareer } from '../career/state';
 import { blueprintFromStack } from '../vessel/blueprint';
 import { withStoredPlaces } from '../vessel/placement';
+import { probeDesign } from '../vessel/probeDesign';
 
 /**
  * A ready-made world for tests and for the dev-only scenario menu. Each one
@@ -71,6 +72,17 @@ function otherWorldScenarios(): Scenario[] {
       },
     },
   ]);
+}
+
+/** A probe on a circular orbit (Milestone 9): over the sunlit side of its world, or the dark side; `phaseRad` turns it further round. */
+function probeScenario(sim: SimContext, extras: readonly string[], bodyId: string, altitudeM: number, side: 'sun' | 'shadow', phaseRad = 0, world: WorldState = emptyWorld()): WorldState {
+  const body = getBody(sim.bodies, bodyId);
+  const toSun = bodyRootStateAt(sim.bodies, bodyId, world.timeS).r;
+  const towardSun = Math.atan2(-toSun.y, -toSun.x);
+  const phase = towardSun + (side === 'shadow' ? Math.PI : 0) + phaseRad;
+  const radiusM = body.radiusM + altitudeM;
+  const speedMS = Math.sqrt(body.mu / radiusM);
+  return spawnInFlight(world, probeDesign(sim, extras), bodyId, { r: { x: radiusM * Math.cos(phase), y: radiusM * Math.sin(phase) }, v: { x: -speedMS * Math.sin(phase), y: speedMS * Math.cos(phase) } }, phase + Math.PI / 2, sim).world;
 }
 
 export const SCENARIOS: readonly Scenario[] = [
@@ -413,6 +425,37 @@ export const SCENARIOS: readonly Scenario[] = [
       const { state } = aimedTransferFromOrbit(sim.bodies, 'rust', 100_000, 0, 82 * 86_400, 1.5e7);
       const heading = Math.atan2(state.v.y, state.v.x);
       return spawnInFlight(emptyWorld(), withoutFirstStage(rocket, sim), 'cradle', state, heading, sim, true).world;
+    },
+  },
+  {
+    id: 'probe-sun',
+    name: 'Probe in sunlight (Cradle orbit)',
+    description: 'A probe core with solar cells and a battery cell on a 120 km Cradle orbit, over the sunlit side. Watch the Power panel: the charge holds with SAS off.',
+    build: (sim) => probeScenario(sim, ['solar-cells', 'battery-cell', 'thermometer'], 'cradle', 120_000, 'sun'),
+  },
+  {
+    id: 'probe-shadow',
+    name: 'Probe about to enter shadow (Cradle orbit)',
+    description: 'The same probe over the night side of Cradle: no sunlight, so the charge falls until it comes round again (about 30% of each lap is dark).',
+    build: (sim) => probeScenario(sim, ['solar-cells', 'battery-cell', 'thermometer'], 'cradle', 120_000, 'shadow'),
+  },
+  {
+    id: 'probe-dark',
+    name: 'Probe with a nearly flat battery',
+    description: 'A probe core alone, in sunlight with SAS on and 2% charge: it runs dry in about a minute and then cannot turn or hold SAS, while its engine and stages still work.',
+    build: (sim) => {
+      const world = probeScenario(sim, [], 'cradle', 120_000, 'sun');
+      return { ...world, vessels: world.vessels.map((vessel) => ({ ...vessel, chargeJ: 1200 })) };
+    },
+  },
+  {
+    id: 'relay-pair',
+    name: 'Relay pair at Rust (career)',
+    description: 'A relay satellite and a whip-antenna probe with a thermometer, both in Rust orbit, in a career. The probe (flown) is 2 hops from Cradle through the relay; its whip alone cannot reach. Run the thermometer: it is sent.',
+    build: (sim) => {
+      const world = { ...emptyWorld(), career: newCareer(sim.catalog) };
+      const relay = probeScenario(sim, ['relay-dish', 'solar-cells', 'battery-cell'], 'rust', 150_000, 'sun', 0.4, world);
+      return probeScenario(sim, ['whip-antenna', 'solar-cells', 'thermometer'], 'rust', 100_000, 'sun', 0, relay);
     },
   },
 ];

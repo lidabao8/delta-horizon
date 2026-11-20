@@ -5,7 +5,10 @@ import type { SimEvent } from '../world/events';
 import { flightReadouts } from '../world/readouts';
 import { DOCK_SEPARATOR, activeVessel, type VesselState, type WorldState } from '../world/state';
 import { recoveryFunds, sponsorshipFunds } from './costs';
-import { dockingMilestones, flightMilestones, returnMilestones } from './milestones';
+import { dockingMilestones, flightMilestones, returnMilestones, satelliteMilestones } from './milestones';
+import { powerSummary } from '../power/summary';
+import { chargeOf } from '../world/charge';
+import { commNetwork } from '../world/comms';
 import { scienceShares, situationOf } from './science';
 import { allResults, experimentShares } from './experiments';
 import { credit, type CareerState } from './state';
@@ -72,7 +75,18 @@ export function updateCareer(world: WorldState, sim: SimContext): { world: World
     }
   }
 
-  const paid = payMilestones(next, [...flightMilestones(readouts, body, homeId, sim.catalog), ...dockingMilestones(vessel, readouts.landed)], vessel.id, world.timeS, sim, world.rules);
+  // Uncrewed craft (Milestone 9). The network is only worked out for a vessel that could earn one of these.
+  const summary = powerSummary(vesselAssembly(vessel, sim.catalog));
+  const couldBe = (summary.probeOnly || summary.relay) && !readouts.landed && (!next.milestones.includes('firstSatellite') || !next.milestones.includes('firstRelay'));
+  const satellite = couldBe
+    ? satelliteMilestones(
+        { probe: summary.probeOnly, powered: chargeOf(vessel, summary.capacityJ) > 0, relay: summary.relay, linked: summary.relay ? commNetwork(world, sim).byVessel[vessel.id]?.state === 'linked' : false },
+        readouts,
+        body,
+        sim.catalog,
+      )
+    : [];
+  const paid = payMilestones(next, [...flightMilestones(readouts, body, homeId, sim.catalog), ...dockingMilestones(vessel, readouts.landed), ...satellite], vessel.id, world.timeS, sim, world.rules);
   next = paid.career;
   events.push(...paid.events);
 

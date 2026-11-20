@@ -72,14 +72,14 @@ describe('charge', () => {
     const { world } = probeInOrbit(sim, probeDesign(sim), 'cradle', 2e5);
     const vessel = flown(world);
     const summary = powerSummary(assemblyOf(vessel));
-    expect(summary.capacityJ).toBe(60000);
+    expect(summary.capacityJ).toBe(100000);
     expect(summary.probeOnly).toBe(true);
     // SAS is on as spawned (hold).
     const after = advanceCharge(vessel, assemblyOf(vessel), 0, 100, sim);
-    expect(chargeOf(after, summary.capacityJ)).toBeCloseTo(60000 - 55 * 100, 6);
+    expect(chargeOf(after, summary.capacityJ)).toBeCloseTo(100000 - 55 * 100, 6);
     const off = applyCommand(world, { type: 'setSasMode', mode: 'off' }, sim).world;
     const quiet = flown(off);
-    expect(chargeOf(advanceCharge(quiet, assemblyOf(quiet), 0, 100, sim), summary.capacityJ)).toBeCloseTo(60000 - 25 * 100, 6);
+    expect(chargeOf(advanceCharge(quiet, assemblyOf(quiet), 0, 100, sim), summary.capacityJ)).toBeCloseTo(100000 - 25 * 100, 6);
   });
 
   it('solar cells make power in the sun and none in shadow', () => {
@@ -88,14 +88,14 @@ describe('charge', () => {
     const sunPhase = Math.atan2(-toSun.y, -toSun.x);
     const lit = flown(probeInOrbit(sim, design, 'cradle', 2e5, sunPhase).world);
     const dark = flown(probeInOrbit(sim, design, 'cradle', 2e5, sunPhase + Math.PI).world);
-    const low = { ...lit, chargeJ: 30000 };
+    const low = { ...lit, chargeJ: 50000 };
     const gained = advanceCharge(low, assemblyOf(low), 0, 0.05, sim);
-    expect(gained.chargeJ).toBeGreaterThan(30000 - 55 * 0.05);
+    expect(gained.chargeJ).toBeGreaterThan(50000 - 55 * 0.05);
     // At full output the cells (about 30 W) beat a 25 W core with SAS off.
     const quiet = { ...low, sasMode: 'off' as const };
-    expect(advanceCharge(quiet, assemblyOf(quiet), 0, 0.05, sim).chargeJ ?? 1e9).toBeGreaterThan(30000);
-    const shadow = { ...dark, sasMode: 'off' as const, chargeJ: 30000 };
-    expect(advanceCharge(shadow, assemblyOf(shadow), 0, 0.05, sim).chargeJ!).toBeLessThan(30000);
+    expect(advanceCharge(quiet, assemblyOf(quiet), 0, 0.05, sim).chargeJ ?? 1e9).toBeGreaterThan(50000);
+    const shadow = { ...dark, sasMode: 'off' as const, chargeJ: 50000 };
+    expect(advanceCharge(shadow, assemblyOf(shadow), 0, 0.05, sim).chargeJ!).toBeLessThan(50000);
   });
 
   it('a long rails tick equals the same time in small steps, within a few percent', () => {
@@ -118,10 +118,10 @@ describe('charge', () => {
     const off = applyCommand(world, { type: 'setSasMode', mode: 'off' }, sim).world;
     let current = setWarp(off, sim.catalog.tuning.physicsWarpLevels.length + 1, sim).world;
     expect(current.warpIndex).toBeGreaterThan(0);
-    for (let i = 0; i < 200 && activeVessel(current); i += 1) current = tickWorld(current, [], sim).world;
+    for (let i = 0; i < 400 && activeVessel(current); i += 1) current = tickWorld(current, [], sim).world;
     const vessel = activeVessel(current);
     // Either still flying dark, or lost to the world: a dark probe is never destroyed by running out of charge.
-    if (vessel) expect(chargeOf(vessel, 60000)).toBe(0);
+    if (vessel) expect(chargeOf(vessel, 100000)).toBe(0);
   });
 });
 
@@ -179,7 +179,7 @@ describe('fuel cells', () => {
     const later = advanceCharge(start, assemblyOf(start), 0, 1e5, sim);
     const after = Object.values(later.propellant).reduce((a, b) => a + b, 0);
     expect(before - after).toBeCloseTo((25 / 200) * 4e-5 * 1e5, 6);
-    expect(chargeOf(later, 60000 + 0)).toBeGreaterThan(900);
+    expect(chargeOf(later, 100000 + 0)).toBeGreaterThan(900);
   });
 });
 
@@ -198,13 +198,13 @@ describe('splitting', () => {
     const { world } = probeInOrbit(sim, design, 'cradle', 2e5);
     const vessel = flown(world);
     const capacity = powerSummary(assemblyOf(vessel)).capacityJ;
-    expect(capacity).toBe(60000 + 1500000);
+    expect(capacity).toBe(100000 + 1500000);
     const half = { ...vessel, chargeJ: capacity / 2 };
     const split = splitVessel({ ...world, vessels: [half] }, half, { decouplerIds: ['sep'] }, [], sim);
     const total = split.pieces.reduce((sum, piece) => sum + chargeOf(piece, capacityOf(piece, sim)), 0);
     expect(total).toBeCloseTo(capacity / 2, 6);
     const upper = split.pieces.find((piece) => piece.blueprint.parts.some((part) => part.id === 'core'))!;
-    expect(chargeOf(upper, 60000)).toBeCloseTo(30000, 6);
+    expect(chargeOf(upper, 100000)).toBeCloseTo(50000, 6);
   });
 
   it('a full vessel splits into full pieces with no field', () => {

@@ -185,3 +185,56 @@ export function poolCharge(merged: VesselState, host: VesselState, partner: Vess
   const capacityJ = capacityOf(merged, sim);
   return total >= capacityJ ? withoutCharge(merged) : { ...merged, chargeJ: total };
 }
+
+/** What the HUD shows of a vessel's electricity (Milestone 9); null for a vessel that neither makes nor spends any (a capsule with its battery only). */
+export interface PowerReadout {
+  readonly chargeJ: number;
+  readonly capacityJ: number;
+  /** 0 to 1. */
+  readonly fraction: number;
+  /** Power in now (panels and fuel cells) and out now, in watts; net is their difference (the battery's rate). */
+  readonly generationW: number;
+  readonly drawW: number;
+  readonly netW: number;
+  /** In sunlight or in a shadow, or null with no panels to ask. */
+  readonly sun: 'sunlit' | 'shadow' | null;
+  /** How strong the light is here against the home world's (1 at Cradle). */
+  readonly flux: number;
+  /** A probe with no charge: it cannot steer or send. */
+  readonly dark: boolean;
+  /** Seconds the battery lasts at the present net rate, or null when it is not falling. */
+  readonly emptyInS: number | null;
+}
+
+export function powerReadout(vessel: VesselState, timeS: number, sim: SimContext): PowerReadout | null {
+  const power = sim.catalog.tuning.power;
+  if (!power || vessel.isDebris) return null;
+  const assembly = vesselAssembly(vessel, sim.catalog);
+  const summary = powerSummary(assembly);
+  const solarParts = summary.solarFixedW > 0 || summary.solarArrayW > 0;
+  if (!solarParts && summary.fuelW === 0 && !summary.probeOnly) return null;
+  const body = getBody(sim.bodies, vessel.bodyId);
+  const { r } = vesselKinematics(vessel, timeS, sim);
+  const sun = sunlightAt(sim.bodies, vessel.bodyId, r, timeS, power.solarReferenceDistanceM);
+  const vacuum = airAt(body, vlen(r) - body.radiusM).densityKgM3 === 0;
+  const light = sun.lit ? sun.flux : 0;
+  const solarW = (summary.solarFixedW + (vacuum ? summary.solarArrayW : 0)) * light;
+  const steering = vessel.motion.kind === 'physics' && (vessel.sasMode !== 'off' || vessel.steer !== 0 || vessel.translate.along !== 0 || vessel.translate.across !== 0);
+  const drawW = summary.baseDrawW + (steering ? summary.sasDrawW : 0);
+  const chargeJ = chargeOf(vessel, summary.capacityJ);
+  const fuelW = summary.fuelW > 0 && Object.values(vessel.propellant).some((kg) => kg > 0) ? Math.min(summary.fuelW, Math.max(0, drawW - solarW)) : 0;
+  const generationW = solarW + fuelW;
+  const netW = generationW - drawW;
+  return {
+    chargeJ,
+    capacityJ: summary.capacityJ,
+    fraction: summary.capacityJ > 0 ? chargeJ / summary.capacityJ : 0,
+    generationW,
+    drawW,
+    netW,
+    sun: solarParts ? (sun.lit ? 'sunlit' : 'shadow') : null,
+    flux: sun.flux,
+    dark: summary.probeOnly && chargeJ <= 0,
+    emptyInS: netW < 0 && chargeJ > 0 ? chargeJ / -netW : null,
+  };
+}

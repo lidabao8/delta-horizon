@@ -26,6 +26,9 @@ export const MILESTONE_IDS = [
   'vesperLanding',
   'rustLanding',
   'rustMoonLanding',
+  // Milestone 9: uncrewed spacecraft.
+  'firstSatellite',
+  'firstRelay',
 ] as const;
 export type MilestoneId = (typeof MILESTONE_IDS)[number];
 

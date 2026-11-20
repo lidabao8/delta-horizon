@@ -17,6 +17,11 @@ export const PALETTE = {
   legHousing: 0x4a505a,
   legPad: 0x2d3139,
   portFace: 0x7fd4c1,
+  probeBody: 0x7b8594,
+  batteryBody: 0x2f6f4a,
+  solarPanel: 0x2a4f9b,
+  solarGrid: 0x7aa2e8,
+  dish: 0xdfe3ea,
 
   plumeOuter: 0xff9a3c,
   plumeCore: 0xfff2c4,
