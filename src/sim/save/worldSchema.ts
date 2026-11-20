@@ -92,6 +92,8 @@ export const VesselSchema = z.strictObject({
   docked: z.array(DockedSchema),
   controlPartId: z.string().min(1).nullable(),
   disabledEngines: z.array(z.string().min(1)),
+  /** Stored charge (J) (Milestone 9), as of the world's time; absent while the batteries are full. */
+  chargeJ: finite.nonnegative().optional(),
   /** How hot its parts are and how much ablator is left (Milestone 10); absent while everything is cold. */
   heat: z
     .strictObject({ timeS: finite, tempsK: z.record(z.string(), finite.positive()), ablatorKg: z.record(z.string(), finite.nonnegative()) })

@@ -15,6 +15,7 @@ import { updateCareer } from '../career/update';
 import { stopsAtItsTime } from './warpTarget';
 import { fastWarpBlocker, isFastPhysicsWarp, physicsIndexAtMost } from './fastWarp';
 import { withLiveWorldTarget } from './target';
+import { catchUpCharge } from './charge';
 import { catchUpLanded, landedHeatFailureInS } from './surfaceHeat';
 
 /** Every warp level in order: the physics levels, then the rails levels. */
@@ -319,7 +320,9 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     const result = railsTick(current, warpFactor(current, tuning) * FIXED_DT_S, sim);
     // Heat and crush of a standing vessel's ground are caught up across the whole tick (Milestone 11d).
     const ground = catchUpLanded(result.world, current.timeS, sim);
-    const career = updateCareer(ground.world, sim);
+    // Charge is caught up across the whole tick too (Milestone 9), along each vessel's path at the start of the tick.
+    const charged = catchUpCharge(current, ground.world, sim);
+    const career = updateCareer(charged, sim);
     return { world: career.world, events: [...events, ...result.events, ...ground.events, ...career.events] };
   }
 

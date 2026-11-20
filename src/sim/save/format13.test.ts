@@ -14,7 +14,7 @@ const path = (name: string): string => fileURLToPath(new URL(`./fixtures/${name}
 const fixture = (name: string): any => JSON.parse(readFileSync(path(name), 'utf8'));
 
 describe('save format 13', () => {
-  it.each(['save-v11-docked.json', 'save-v12-career.json'])('%s loads with Standard rules and empty science, and saves as format 14', (name) => {
+  it.each(['save-v11-docked.json', 'save-v12-career.json'])('%s loads with Standard rules and empty science, and saves as format 15', (name) => {
     const raw = fixture(name);
     expect(raw.formatVersion).toBeLessThanOrEqual(12);
     const loaded = deserializeSave(raw, catalog, name);
@@ -24,7 +24,7 @@ describe('save format 13', () => {
       for (const dock of vessel.docked) expect(dock.partner.science).toEqual([]);
     }
     const saved = serializeSave(loaded, catalog);
-    expect(saved.formatVersion).toBe(14);
+    expect(saved.formatVersion).toBe(15);
     // Saved again from the loaded copy, it is the same, bit for bit.
     expect(JSON.stringify(serializeSave(deserializeSave(JSON.parse(JSON.stringify(saved)), catalog, 'again'), catalog))).toBe(JSON.stringify(saved));
   });

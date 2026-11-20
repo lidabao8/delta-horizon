@@ -28,6 +28,7 @@ import { burnNode } from './nodes';
 import { firingThrusters, rcsStep } from './rcs';
 import { DOCK_SEPARATOR, type VesselState } from './state';
 import { controlOffsetRad, vesselAssembly } from '../vessel/merged';
+import { controlLost } from './charge';
 
 /** Thrust within this long of the suggested start time begins the node's burn. */
 const NODE_BURN_WINDOW_S = 60;
@@ -208,7 +209,7 @@ function burnouts(vessel: VesselState, before: EngineStatus['burningEngines'], a
  * and vessels on rails never fire them.
  */
 export function rcsFiring(vessel: VesselState, assembly: Assembly, tuning: Tuning): boolean {
-  if (vessel.isDebris || vessel.motion.kind !== 'physics' || (vessel.steer === 0 && vessel.translate.along === 0 && vessel.translate.across === 0)) {
+  if (vessel.isDebris || vessel.motion.kind !== 'physics' || (vessel.steer === 0 && vessel.translate.along === 0 && vessel.translate.across === 0) || controlLost(vessel, assembly)) {
     return false;
   }
   let inertia: number | null = null;
@@ -419,12 +420,15 @@ function advanceFlying(
 
   // Gimbal engines add turning torque while they burn; with none, exactly the wheels' torque as ever.
   const gimbalNm = gimbalTorqueNm(status.burningEngines, props.comM, airAt(body, startAltitudeM).pressurePa);
-  const torqueNm =
-    gimbalNm === 0
+  // A probe with no charge has no wheels, no SAS and no RCS (Milestone 9): the keys and mode it holds work again once charge returns.
+  const dark = controlLost(vessel, assembly);
+  const torqueNm = dark
+    ? 0
+    : gimbalNm === 0
       ? controlTorqueNm(assembly, props.inertiaKgM2, tuning)
       : limitedTorqueNm(availableTorqueNm(assembly) + gimbalNm, props.inertiaKgM2, tuning.turnAcceleration.minRadS2, tuning.turnAcceleration.maxRadS2);
   // RCS, when the player is translating or steering by hand (never on the lift-off step of a landed vessel).
-  const rcs = checkContact ? rcsStep(vessel, assembly, () => torqueNm, () => props.inertiaKgM2, tuning) : null;
+  const rcs = checkContact && !dark ? rcsStep(vessel, assembly, () => torqueNm, () => props.inertiaKgM2, tuning) : null;
   // Held for the whole step, whatever the engines do within it: mass is tracked separately below.
   // SAS points the nose of the capsule the vessel is controlled from (Milestone 7b): turned by π when that capsule is.
   const turnRad = sasMode === 'maneuver' ? burnTurnRad(vessel, assembly) : 0;

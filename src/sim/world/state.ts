@@ -94,6 +94,11 @@ export interface VesselState {
   readonly disabledEngines: readonly string[];
   /** How hot its parts are and how much ablator is left (Milestone 10); absent while everything is cold. */
   readonly heat?: HeatState;
+  /**
+   * Stored charge in joules (Milestone 9), as of the world's time (every step and every rails tick brings it up to date).
+   * Absent means the batteries are full, so a vessel that never loses charge carries no field. Clamped to the capacity it has now whenever it is read.
+   */
+  readonly chargeJ?: number;
 }
 
 /** One experiment's result: which part ran it, and the key `experiment@body:band[#region]`. */

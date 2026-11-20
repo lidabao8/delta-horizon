@@ -322,6 +322,74 @@
           "seismometer"
         ]
       }
+    },
+    {
+      "id": "probes",
+      "name": "Probes",
+      "description": "An uncrewed core that flies on a battery, with cells for sun and a whip antenna: the first satellites.",
+      "costScience": 30,
+      "requires": [
+        "sas"
+      ],
+      "requiresMilestones": [
+        "reachSpace"
+      ],
+      "unlocks": {
+        "parts": [
+          "probe-core",
+          "battery-cell",
+          "solar-cells",
+          "whip-antenna"
+        ]
+      }
+    },
+    {
+      "id": "solarPower",
+      "name": "Solar power",
+      "description": "A battery pack and the folding solar array, which opens by itself in space: power that lasts as long as the sun does.",
+      "costScience": 35,
+      "requires": [
+        "probes"
+      ],
+      "unlocks": {
+        "parts": [
+          "battery-pack",
+          "solar-array"
+        ]
+      }
+    },
+    {
+      "id": "dishes",
+      "name": "Dish antennas",
+      "description": "A dish that reaches the other worlds of the inner system from Cradle when they are not on the far side of the sun.",
+      "costScience": 45,
+      "requires": [
+        "probes"
+      ],
+      "requiresMilestones": [
+        "orbit"
+      ],
+      "unlocks": {
+        "parts": [
+          "dish-antenna"
+        ]
+      }
+    },
+    {
+      "id": "relays",
+      "name": "Relays and fuel cells",
+      "description": "A relay dish that passes a link on, so a probe behind a world can still be heard; and a fuel cell that burns propellant for power when the sun fails.",
+      "costScience": 60,
+      "requires": [
+        "dishes",
+        "solarPower"
+      ],
+      "unlocks": {
+        "parts": [
+          "relay-dish",
+          "fuel-cell"
+        ]
+      }
     }
   ]
 }

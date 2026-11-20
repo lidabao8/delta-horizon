@@ -27,6 +27,7 @@
   "transonicDrag": { "mach": [0.8, 1.1, 2.5, 4], "multiplier": [1, 1.4, 1.12, 1.1] },
   "heat": { "fluxCoefficient": 0.00305, "referenceSpeedMS": 2500, "extraSpeedExponent": 16, "specificHeatJKgK": 900, "equilibriumK": 250, "coolingTimeS": 1200, "defaultMaxTempK": 1400, "blackoutFluxWm2": 5000000, "engineHeatFraction": 0.0005 },
   "structure": { "jointNPerM2": 12000000, "defaultMaxQPa": 1500000, "defaultMaxAmbientPressurePa": 1000000, "radialJointN": 1000000, "previewSpeedMS": 300, "previewAltitudeM": 5000 },
+  "power": { "solarReferenceDistanceM": 1.5e10, "transmitJ": 20000, "sunSamples": 24, "stationRangeM": 1e12 },
   "parachuteOpeningTimeS": 2,
   "parachuteOpenBelowM": 1000,
   "turnAcceleration": { "minRadS2": 0.1, "maxRadS2": 1.0 },

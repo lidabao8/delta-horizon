@@ -46,6 +46,16 @@ describe('loadCatalog with the real data files', () => {
       'barometer',
       'magnetometer',
       'seismometer',
+      // Milestone 9: probes, power and radio.
+      'probe-core',
+      'battery-pack',
+      'battery-cell',
+      'solar-cells',
+      'fuel-cell',
+      'whip-antenna',
+      'solar-array',
+      'dish-antenna',
+      'relay-dish',
     ]);
     expect(catalog.parts['engine-a']?.engine).toEqual({ thrustVacN: 400000, ispVacS: 320, ispSlS: 280 });
     expect(catalog.parts['capsule']?.command?.torqueNm).toBe(5000);

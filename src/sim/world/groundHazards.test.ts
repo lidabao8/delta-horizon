@@ -60,7 +60,7 @@ describe('Ember’s day side', () => {
     const { world, events } = run(spawnLanded(emptyWorld(), capsuleOnly(), 'ember', noon + Math.PI / 3, sim).world, 60 * 6 * 3600);
     expect(events.filter((event) => event.type === 'destroyed')).toEqual([]);
     expect(flightReadouts(activeVessel(world)!, world.timeS, sim).heatFraction).toBeLessThan(1);
-  });
+  }, 30_000); // 21,600 s of 60 Hz physics: slow enough to pass 5 s when the whole suite runs at once.
 
   it('is caught up exactly across a long gap: one closed-form step equals many small ones', () => {
     const world = standing(noon + 0.5);

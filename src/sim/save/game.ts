@@ -18,7 +18,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 14;
+export const SAVE_FORMAT_VERSION = 15;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -266,6 +266,8 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
       ...world,
       rules: isRecord(world['rules']) ? { heatMultiplier: 1, structureFailure: true, engineHeat: true, ...world['rules'] } : world['rules'],
     })),
+  // Version 15 (Milestone 9): a vessel may carry charge (absent when its batteries are full, as every vessel's were). Nothing to add.
+  14: (file) => file,
 };
 
 /** A vessel (or a docked partner's state) that carries no experiment results yet. Safe to apply twice. */

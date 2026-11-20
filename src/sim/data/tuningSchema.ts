@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+const nonNegative = z.number().nonnegative();
 const positive = z.number().positive();
 
 const ascending = (levels: readonly number[]): boolean =>
@@ -85,6 +86,19 @@ export const TuningSchema = z
       .optional(),
     /** Structure (Milestone 10): what a joint carries per square meter of its smaller face (N/m²), and the most dynamic pressure a part takes unless it says otherwise (Pa). */
     structure: z.strictObject({ jointNPerM2: positive, defaultMaxQPa: positive, defaultMaxAmbientPressurePa: positive.optional(), radialJointN: positive.optional(), previewSpeedMS: z.number().nonnegative().optional(), previewAltitudeM: z.number().nonnegative().optional() }).optional(),
+    /** Power and radio (Milestone 9). Absent: no vessel has charge limits and every vessel is linked. */
+    power: z
+      .strictObject({
+        /** The distance from the star at which `solar.wattsAtHome` applies (m): the home world's orbit. */
+        solarReferenceDistanceM: positive,
+        /** Charge it costs to send one experiment's result home (J). */
+        transmitJ: nonNegative,
+        /** How many points of its orbit a rails warp tick samples for sun and shadow. */
+        sunSamples: z.number().int().min(1),
+        /** The ground station's range (m): large, so the vessel's own antenna decides. */
+        stationRangeM: positive,
+      })
+      .optional(),
     parachuteOpeningTimeS: positive,
     /** An armed parachute opens by itself once the vessel is descending below this height above the ground (and slow enough). */
     parachuteOpenBelowM: positive,

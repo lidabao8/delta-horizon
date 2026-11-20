@@ -13,13 +13,13 @@ const catalog = testCatalog();
 const fixture = (name: string): any => JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), 'utf8'));
 
 describe('save format 14', () => {
-  it.each(['save-v12-career.json', 'save-v11-docked.json'])('%s loads with Standard heat rules and saves as format 14', (name) => {
+  it.each(['save-v12-career.json', 'save-v11-docked.json'])('%s loads with Standard heat rules and saves as format 15', (name) => {
     const loaded = deserializeSave(fixture(name), catalog, name);
     expect(loaded.world.rules).toEqual(STANDARD_RULES);
     expect(loaded.world.rules.heatMultiplier).toBe(1);
     expect(loaded.world.rules.structureFailure).toBe(true);
     for (const vessel of loaded.world.vessels) expect(vessel.heat).toBeUndefined();
-    expect(serializeSave(loaded, catalog).formatVersion).toBe(14);
+    expect(serializeSave(loaded, catalog).formatVersion).toBe(15);
   });
 
   it('a format 13 save with a docked pair and both revert worlds loads in every world, with Standard heat rules', () => {

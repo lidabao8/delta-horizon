@@ -3,6 +3,7 @@ import { getBody } from '../bodies/system';
 import { FIXED_DT_S } from '../constants';
 import { isTargetMode } from '../flight/sas';
 import { advanceVessel } from './advanceVessel';
+import { advanceCharge } from './charge';
 import { vesselAssembly } from '../vessel/merged';
 import { massProps } from '../vessel/massProps';
 import { longitudeAt } from '../bodies/rotation';
@@ -50,7 +51,10 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
   for (const vessel of current.vessels) {
     // Only the flown vessel has a target, and only its target modes look for it.
     const aim = vessel.id === activeVesselId && isTargetMode(vessel.sasMode) ? (targetReadouts(current, sim)?.bearingRad ?? null) : null;
-    const advanced = advanceVessel(vessel, current.timeS, FIXED_DT_S, sim, aim, current.rules);
+    const stepped = advanceVessel(vessel, current.timeS, FIXED_DT_S, sim, aim, current.rules);
+    // Charge (Milestone 9): every vessel with power parts brings its pool up to the end of the step; others come back untouched.
+    const charged = stepped.vessel ? advanceCharge(stepped.vessel, vesselAssembly(stepped.vessel, sim.catalog), current.timeS, current.timeS + FIXED_DT_S, sim) : null;
+    const advanced = charged === stepped.vessel ? stepped : { ...stepped, vessel: charged };
     events.push(...advanced.events);
     if (advanced.vessel && advanced.cutAt !== undefined) {
       // A joint or part gave way (Milestone 10): the vessel splits there; what hung beyond it flies off as debris.

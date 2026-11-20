@@ -37,7 +37,9 @@ function fly() {
     ['booster-tank', 'tank', tank(2.5, 3.4)],
     ['booster-engine', 'engine-a'],
   ]);
-  const career = { ...newCareer(catalog), researched: catalog.tech.map((node) => node.id), launchpadLevel: 3, funds: 1e6 };
+  // The tree as it was when this was recorded: the Milestone 9 nodes (probes, power, radio) do not change a flight, only the list.
+  const researched = catalog.tech.map((node) => node.id).filter((id) => !['probes', 'solarPower', 'dishes', 'relays'].includes(id));
+  const career = { ...newCareer(catalog), researched, launchpadLevel: 3, funds: 1e6 };
   const pilot = new Pilot(launchDesign({ ...emptyWorld(), career }, returner, 'cradle', sim), sim);
   const stages: unknown[] = [];
   const mark = (label: string) => stages.push({ label, world: normalise(pilot.world) });

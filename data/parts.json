@@ -15,7 +15,13 @@
       "command": {
         "torqueNm": 5000
       },
-      "maxAmbientPressurePa": 3000000
+      "maxAmbientPressurePa": 3000000,
+      "battery": {
+        "capacityJ": 2000000
+      },
+      "antenna": {
+        "rangeM": 50000000
+      }
     },
     {
       "id": "tank",
@@ -460,6 +466,169 @@
         ],
         "value": 0.22,
         "regional": true
+      }
+    },
+    {
+      "id": "probe-core",
+      "name": "Probe Core",
+      "dryMassKg": 60,
+      "diameterM": 0.8,
+      "heightM": 0.4,
+      "crashToleranceMS": 10,
+      "costFunds": 1500,
+      "drag": {
+        "topCd": 0.4,
+        "bottomCd": 0.8
+      },
+      "command": {
+        "torqueNm": 400,
+        "uncrewed": true,
+        "drawW": 25,
+        "sasDrawW": 30
+      },
+      "battery": {
+        "capacityJ": 60000
+      },
+      "antenna": {
+        "rangeM": 30000000
+      }
+    },
+    {
+      "id": "battery-pack",
+      "name": "Battery Pack",
+      "dryMassKg": 90,
+      "diameterM": 1.25,
+      "heightM": 0.5,
+      "crashToleranceMS": 10,
+      "costFunds": 1200,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 0.8
+      },
+      "battery": {
+        "capacityJ": 1500000
+      }
+    },
+    {
+      "id": "battery-cell",
+      "name": "Battery Cell",
+      "dryMassKg": 12,
+      "diameterM": 0.3,
+      "heightM": 0.2,
+      "crashToleranceMS": 10,
+      "costFunds": 300,
+      "drag": {
+        "topCd": 0.01,
+        "bottomCd": 0.01
+      },
+      "overlay": true,
+      "battery": {
+        "capacityJ": 100000
+      }
+    },
+    {
+      "id": "solar-cells",
+      "name": "Solar Cells",
+      "dryMassKg": 8,
+      "diameterM": 0.4,
+      "heightM": 0.1,
+      "crashToleranceMS": 10,
+      "costFunds": 500,
+      "drag": {
+        "topCd": 0.01,
+        "bottomCd": 0.01
+      },
+      "overlay": true,
+      "solar": {
+        "wattsAtHome": 30
+      }
+    },
+    {
+      "id": "fuel-cell",
+      "name": "Fuel Cell",
+      "dryMassKg": 25,
+      "diameterM": 0.3,
+      "heightM": 0.3,
+      "crashToleranceMS": 10,
+      "costFunds": 1500,
+      "drag": {
+        "topCd": 0.01,
+        "bottomCd": 0.01
+      },
+      "overlay": true,
+      "fuelCell": {
+        "watts": 200,
+        "propellantKgPerS": 4e-05
+      }
+    },
+    {
+      "id": "whip-antenna",
+      "name": "Whip Antenna",
+      "dryMassKg": 5,
+      "diameterM": 0.2,
+      "heightM": 0.4,
+      "crashToleranceMS": 10,
+      "costFunds": 250,
+      "drag": {
+        "topCd": 0.01,
+        "bottomCd": 0.01
+      },
+      "overlay": true,
+      "antenna": {
+        "rangeM": 3000000000
+      }
+    },
+    {
+      "id": "solar-array",
+      "name": "Solar Array",
+      "dryMassKg": 30,
+      "diameterM": 0.15,
+      "heightM": 1.6,
+      "crashToleranceMS": 10,
+      "costFunds": 1800,
+      "drag": {
+        "topCd": 0.3,
+        "bottomCd": 0.3
+      },
+      "sideMount": true,
+      "solar": {
+        "wattsAtHome": 120,
+        "deploys": true
+      }
+    },
+    {
+      "id": "dish-antenna",
+      "name": "Dish Antenna",
+      "dryMassKg": 20,
+      "diameterM": 0.4,
+      "heightM": 0.5,
+      "crashToleranceMS": 10,
+      "costFunds": 1500,
+      "drag": {
+        "topCd": 0.4,
+        "bottomCd": 0.4
+      },
+      "sideMount": true,
+      "antenna": {
+        "rangeM": 20000000000
+      }
+    },
+    {
+      "id": "relay-dish",
+      "name": "Relay Dish",
+      "dryMassKg": 45,
+      "diameterM": 0.6,
+      "heightM": 0.8,
+      "crashToleranceMS": 10,
+      "costFunds": 4000,
+      "drag": {
+        "topCd": 0.4,
+        "bottomCd": 0.4
+      },
+      "sideMount": true,
+      "antenna": {
+        "rangeM": 80000000000,
+        "relay": true
       }
     }
   ]

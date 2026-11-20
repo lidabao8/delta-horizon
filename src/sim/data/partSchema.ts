@@ -6,7 +6,28 @@ const nonNegative = z.number().nonnegative();
 const CommandSchema = z.strictObject({
   /** Built-in reaction-wheel torque (N·m). */
   torqueNm: positive,
+  /** A probe core (Milestone 9): command without a crew. It draws power and, with none left, cannot steer or run SAS. Absent: a capsule, which needs no power. */
+  uncrewed: z.boolean().optional(),
+  /** Power a probe core draws all the time (W). */
+  drawW: nonNegative.optional(),
+  /** Power it draws on top of that while SAS is on or the player is steering (W). */
+  sasDrawW: nonNegative.optional(),
 });
+
+/** Stored charge (Milestone 9): a part that adds to the vessel's battery. */
+const BatterySchema = z.strictObject({ capacityJ: positive });
+
+/**
+ * Solar power (Milestone 9): `wattsAtHome` in full sun at the home world's distance from the star; it falls with the square of the
+ * distance and is zero in a body's shadow. A deployable array (`deploys`) opens by itself in vacuum and is folded in air.
+ */
+const SolarSchema = z.strictObject({ wattsAtHome: positive, deploys: z.boolean().optional() });
+
+/** A fuel cell (Milestone 9): burns propellant from the vessel's tanks to cover what the sun and the battery cannot, up to `watts`. */
+const FuelCellSchema = z.strictObject({ watts: positive, propellantKgPerS: positive });
+
+/** A radio (Milestone 9): reaches another radio or the ground station within `rangeM` with a clear line of sight; only a relay passes a link on. */
+const AntennaSchema = z.strictObject({ rangeM: positive, relay: z.boolean().optional() });
 
 const TankSchema = z
   .strictObject({
@@ -180,6 +201,10 @@ export const PartSchema = z
     /** A strut (Milestone 10): touching the core and a side column, it adds `strengthN` to the radial joint that holds that column. */
     strut: z.strictObject({ strengthN: positive }).optional(),
     instrument: InstrumentSchema.optional(),
+    battery: BatterySchema.optional(),
+    solar: SolarSchema.optional(),
+    fuelCell: FuelCellSchema.optional(),
+    antenna: AntennaSchema.optional(),
     /** The hottest the part can get before it is lost (K) (Milestone 10). Absent: the tuning file's default. */
     maxTempK: positive.optional(),
     /** The most dynamic pressure the part can take (Pa) (Milestone 10). Absent: the tuning file's default. */
