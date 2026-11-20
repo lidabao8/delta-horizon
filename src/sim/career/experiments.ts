@@ -127,7 +127,8 @@ export function instrumentRows(vessel: VesselState, world: WorldState, sim: SimC
         partId: part.instanceId,
         name: part.def.name,
         status: done ? ('done' as const) : rails ? ('railsWarp' as const) : ('ready' as const),
-        worth: counted ? 0 : experimentValue(found.key, sim.catalog),
+        // What a run is still worth to the career: all of it, or just the part waiting to come home, at the game's reward rate.
+        worth: (counted ? (world.career!.experimentsReturned.includes(found.key) ? 0 : experimentShares(found.key, sim.catalog).returned) : experimentValue(found.key, sim.catalog)) * (world.career?.experiments ? world.rules.scienceRewardMult : 1),
         key: found.key,
       };
     });

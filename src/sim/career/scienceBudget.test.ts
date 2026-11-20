@@ -31,7 +31,7 @@ describe('the science budget', () => {
     expect(atCradle).toBeLessThan(treeCost * 0.5);
   });
 
-  it('no single instrument run is worth more than a third of the most expensive node', () => {
+  it('no single instrument run is worth more than two thirds of the most expensive node', () => {
     const dearest = Math.max(...catalog.tech.map((node) => node.costScience));
     expect(Math.max(...rows.map((row) => row.worth))).toBeLessThan(dearest / 1.5);
   });

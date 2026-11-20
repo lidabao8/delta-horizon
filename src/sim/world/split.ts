@@ -1,5 +1,5 @@
 import type { Vec2 } from '../math/vec2';
-import { isSideways } from '../vessel/assemble';
+import { isSideways, massParts } from '../vessel/assemble';
 import { splitAtDecouplers } from '../vessel/staging';
 import { massProps } from '../vessel/massProps';
 import { vesselAssembly } from '../vessel/merged';
@@ -80,7 +80,7 @@ export function splitVessel(
   const catalog = sim.catalog;
   const whole = vesselAssembly(vessel, catalog);
   const wholeProps = massProps(whole, vessel.propellant);
-  const wholePart = new Map(whole.allParts.map((part) => [part.instanceId, part]));
+  const wholePart = new Map(massParts(whole).map((part) => [part.instanceId, part]));
   const { r, v, angleRad, angularRateRadS } = vesselKinematics(vessel, world.timeS, sim);
   const units = unitsOf(vessel);
 

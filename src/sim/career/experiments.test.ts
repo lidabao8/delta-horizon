@@ -128,3 +128,18 @@ describe('recovery', () => {
     expect(twice.world.career!.experimentsReturned).toEqual([key]);
   });
 });
+
+describe('staging a vessel that carries an instrument', () => {
+  it('a turned tank sends the stage press through the splitter, and the pieces keep the instrument and the mass', () => {
+    const base = fitted('thermometer');
+    const tank = base.parts.find((part) => catalog.parts[part.partId]?.tank)!;
+    const turnedDesign: Blueprint = { ...base, parts: base.parts.map((part) => (part.id === tank.id ? { ...part, place: { ...part.place!, rot: 2 as const } } : part)) };
+    const radius = body('cradle').radiusM + 5000;
+    const world = spawnInFlight({ ...emptyWorld(), career: newCareer(catalog) }, turnedDesign, 'cradle', { r: { x: 0, y: radius }, v: { x: -50, y: 0 } }, 0, sim).world;
+    let staged = world;
+    for (let press = 0; press < 4; press += 1) staged = applyCommand(staged, { type: 'stage' }, sim).world;
+    expect(staged.vessels.length).toBeGreaterThan(1);
+    const carried = staged.vessels.flatMap((vessel) => vessel.blueprint.parts.filter((part) => part.partId === 'thermometer'));
+    expect(carried).toHaveLength(1);
+  });
+});
