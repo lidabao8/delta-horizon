@@ -1,0 +1,49 @@
+import type { InstrumentRow } from '../sim/career/experiments';
+import { el } from './dom';
+import { formatScience } from './format';
+
+/**
+ * The experiments panel (Milestone 8e): the flown vessel's instruments, each
+ * with a Run button that is on only where the instrument works, and what a
+ * run is worth. Shown only while the vessel carries instruments.
+ */
+const STATUS_TEXT: Readonly<Record<InstrumentRow['status'], string>> = {
+  ready: 'Ready',
+  done: 'Done here',
+  wrongPlace: 'Does not work here',
+  railsWarp: 'Slow the warp to run it',
+};
+
+export class ExperimentPanel {
+  readonly element = el('div', 'experiment-panel');
+  private last = '';
+
+  constructor(private readonly run: (partId: string) => void) {
+    this.element.hidden = true;
+  }
+
+  update(rows: readonly InstrumentRow[] | null): void {
+    const shown = rows !== null && rows.length > 0;
+    this.element.hidden = !shown;
+    if (!shown) {
+      this.last = '';
+      return;
+    }
+    const signature = JSON.stringify(rows);
+    if (signature === this.last) return;
+    this.last = signature;
+    this.element.replaceChildren(el('div', 'panel-title', 'Experiments'));
+    for (const row of rows) {
+      const line = el('div', `experiment-row experiment-${row.status}`);
+      const button = el('button', 'node-button', 'Run');
+      button.type = 'button';
+      button.tabIndex = -1;
+      button.disabled = row.status !== 'ready';
+      button.addEventListener('mousedown', (event) => event.preventDefault());
+      button.addEventListener('click', () => this.run(row.partId));
+      const note = row.status === 'ready' && row.worth > 0 ? `${formatScience(row.worth)} here` : row.status === 'ready' ? 'Counted before' : STATUS_TEXT[row.status];
+      line.append(el('span', 'experiment-name', row.name), el('span', 'experiment-note', note), button);
+      this.element.append(line);
+    }
+  }
+}

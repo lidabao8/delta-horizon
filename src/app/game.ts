@@ -41,6 +41,8 @@ import { NodePanel, approachText } from '../ui/nodePanel';
 import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
 import { TransferPanel } from '../ui/transferPanel';
 import { PumpPanel } from '../ui/pumpPanel';
+import { ExperimentPanel } from '../ui/experimentPanel';
+import { instrumentRows } from '../sim/career/experiments';
 import { PartMenu, partMenuModel } from '../ui/partMenu';
 import { UpcomingPanel, type UpcomingRow } from '../ui/upcomingPanel';
 import { UpcomingList } from './upcomingList';
@@ -696,6 +698,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
         catalog: sim.catalog,
         upgradeLaunchpad: () => scene.applyNow({ type: 'upgradeLaunchpad' }),
         fundsFloor: () => fundsFloor(scene.state.career!, sim),
+        homeBodyId: homeId,
         close: () => {
           closeOverlay();
           autosave();
@@ -1072,6 +1075,13 @@ export async function startGame(root: HTMLElement): Promise<void> {
     () => pumpPanel.hide(),
   );
   ui.append(pumpPanel.element);
+  // The experiments panel (Milestone 8e): the flown vessel's instruments and their Run buttons.
+  const experimentPanel = new ExperimentPanel((partId) => scene.queue({ type: 'runExperiment', partId }));
+  ui.append(experimentPanel.element);
+  const updateExperimentPanel = (): void => {
+    const vessel = mode === 'flight' && !overlay.open && !mapOpen ? activeVessel(scene.state) : undefined;
+    experimentPanel.update(vessel ? instrumentRows(vessel, scene.state, sim, isRailsWarp(scene.state, sim.catalog.tuning)) : null);
+  };
   // The part menu (Milestone 7b): a right click on a part of the flown vessel in the flight view.
   const partMenu = new PartMenu((action) => {
     if (action.pump) pumpPanel.show(action.pump);
@@ -1291,6 +1301,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       let flying: FlightReadouts | null = null;
       updateNodePanel();
       updatePumpPanel();
+      updateExperimentPanel();
       updatePartMenu();
       // Autosave at the interval set in the tuning file, counted in real time while playing.
       sinceAutosaveS += frameS;

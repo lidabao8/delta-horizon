@@ -2,6 +2,7 @@ import type { Catalog } from '../sim/data/catalog';
 import { MILESTONE_IDS, type TechNode } from '../sim/data/careerSchema';
 import type { CareerState } from '../sim/career/state';
 import { researchBlocker } from '../sim/career/tech';
+import { scienceList, type ScienceListRow } from '../sim/career/experiments';
 import { el } from './dom';
 import { MILESTONE_NAMES } from './eventMessages';
 import { formatFunds, formatMass, formatScience } from './format';
@@ -68,6 +69,7 @@ export interface MissionControlHost {
   upgradeLaunchpad(): void;
   /** The least a launch can be paid from (see `fundsFloor`). */
   fundsFloor(): number;
+  readonly homeBodyId: string;
   close(): void;
 }
 
@@ -120,9 +122,24 @@ export function showMissionControl(overlay: Overlay, host: MissionControlHost): 
     ),
   );
   const heading = (text: string): HTMLElement => el('div', 'panel-title', text);
+  // The science list: every experiment the game offers, what it is worth, and whether it is collected.
+  const rows = scienceList(career, catalog, host.homeBodyId);
+  const worthOf = (state: ScienceListRow['state']) => rows.filter((row) => row.state === state).reduce((sum, row) => sum + row.worth, 0);
+  const science = el('div', 'career-item');
+  science.append(
+    el('div', 'career-item-name', `Experiments: ${rows.filter((row) => row.state === 'collected').length} of ${rows.length} collected`),
+    el('div', 'career-item-text', `Still open: ${formatScience(worthOf('open'))}. Run and waiting to come home: ${formatScience(worthOf('run'))}. Each instrument pays once for each place and region; most pay after a landing or a trip home.`),
+  );
+  const list = el('div', 'science-list');
+  for (const row of [...rows].sort((a, b) => a.instrument.localeCompare(b.instrument) || b.worth - a.worth)) {
+    const line = el('div', `science-row${row.state === 'collected' ? ' science-collected' : ''}`);
+    line.append(el('span', '', `${row.state === 'collected' ? '✓ ' : row.state === 'run' ? '… ' : ''}${row.instrument}: ${row.where}`), el('span', '', formatScience(row.worth)));
+    list.append(line);
+  }
+  science.append(list);
   overlay.show(
     'Mission control',
-    [careerSummary(career), heading('Milestones'), milestones, heading('Facilities'), launchpad, budget],
+    [careerSummary(career), heading('Milestones'), milestones, heading('Science'), science, heading('Facilities'), launchpad, budget],
     [{ label: 'Done', onClick: host.close, primary: true }],
   );
 }

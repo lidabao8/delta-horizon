@@ -8,6 +8,7 @@ import { vesselKinematics } from '../world/kinematics';
 import { flightReadouts } from '../world/readouts';
 import type { ExperimentResult, VesselState, WorldState } from '../world/state';
 import { situationOf, situationValue } from './science';
+import { vesselAssembly } from '../vessel/merged';
 
 /**
  * Experiments (Milestone 8d). An instrument works in the bands its part data
@@ -97,3 +98,83 @@ export const allResults = (vessel: Pick<VesselState, 'science' | 'docked'>): Exp
   ...vessel.science,
   ...vessel.docked.flatMap((dock) => allResults(dock.partner).map((result) => ({ ...result, partId: `${dock.dockId}/${result.partId}` }))),
 ];
+
+/** One instrument on the flown vessel, as the experiments panel lists it. */
+export interface InstrumentRow {
+  readonly partId: string;
+  readonly name: string;
+  /** `ready`: run it now; `done`: this vessel already holds that result; the others say why not. */
+  readonly status: 'ready' | 'done' | 'wrongPlace' | 'railsWarp';
+  /** The science a run here is worth in full (0 when it has been counted before), for the list. */
+  readonly worth: number;
+  /** Where it would run, in words (region included), or null when nowhere. */
+  readonly key: string | null;
+}
+
+export function instrumentRows(vessel: VesselState, world: WorldState, sim: SimContext, rails: boolean): InstrumentRow[] {
+  const merged = vesselAssembly(vessel, sim.catalog);
+  if (!merged.overlays) return [];
+  const place = placeOf(vessel, world, sim);
+  const held = allResults(vessel);
+  return merged.overlays
+    .filter((part) => part.def.instrument)
+    .map((part) => {
+      const found = experimentAt(part.def, place);
+      if ('refusal' in found) return { partId: part.instanceId, name: part.def.name, status: 'wrongPlace' as const, worth: 0, key: null };
+      const done = held.some((result) => result.partId === part.instanceId && result.key === found.key);
+      const counted = world.career?.experiments.includes(found.key) ?? false;
+      return {
+        partId: part.instanceId,
+        name: part.def.name,
+        status: done ? ('done' as const) : rails ? ('railsWarp' as const) : ('ready' as const),
+        worth: counted ? 0 : experimentValue(found.key, sim.catalog),
+        key: found.key,
+      };
+    });
+}
+
+/** Every experiment the game offers, with whether it is collected and what it is worth: the science list (Milestone 8e). */
+export interface ScienceListRow {
+  readonly key: string;
+  readonly instrument: string;
+  readonly where: string;
+  readonly worth: number;
+  readonly state: 'open' | 'run' | 'collected';
+}
+
+const BAND_WORDS: Readonly<Record<string, string>> = {
+  landed: 'Landed',
+  lowAir: 'Low in the air',
+  highAir: 'High in the air',
+  lowSpace: 'Low space',
+  highSpace: 'High space',
+  flyby: 'Flyby',
+};
+
+export function scienceList(career: { readonly experiments: readonly string[]; readonly experimentsReturned: readonly string[] }, catalog: Catalog, homeBodyId: string): ScienceListRow[] {
+  const rows: ScienceListRow[] = [];
+  for (const part of catalog.partList) {
+    const instrument = part.instrument;
+    if (!instrument) continue;
+    for (const [bodyId, science] of Object.entries(catalog.career.science.bodies)) {
+      const body = catalog.bodies[bodyId];
+      if (!body) continue;
+      for (const band of instrument.bands) {
+        if (band === 'landed' && bodyId === homeBodyId) continue;
+        if ((band === 'lowAir' || band === 'highAir') && !body.atmosphere) continue;
+        const regions = instrument.regional && REGIONAL_BANDS.includes(band) ? (science.regions ?? []) : [];
+        for (const region of regions.length > 0 ? regions : [null]) {
+          const key = experimentKey(part.id, `${bodyId}:${band}`, region?.id ?? null);
+          rows.push({
+            key,
+            instrument: part.name,
+            where: `${BAND_WORDS[band] ?? band} ${body.name}${region ? `, ${region.name}` : ''}`,
+            worth: experimentValue(key, catalog),
+            state: career.experimentsReturned.includes(key) ? 'collected' : career.experiments.includes(key) ? 'run' : 'open',
+          });
+        }
+      }
+    }
+  }
+  return rows;
+}

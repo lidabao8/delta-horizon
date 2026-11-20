@@ -9,6 +9,7 @@ import { emptyWorld, type WorldState } from './state';
 import { joinRecords } from './dock';
 import { newCareer } from '../career/state';
 import { blueprintFromStack } from '../vessel/blueprint';
+import { withStoredPlaces } from '../vessel/placement';
 
 /**
  * A ready-made world for tests and for the dev-only scenario menu. Each one
@@ -56,6 +57,30 @@ export const SCENARIOS: readonly Scenario[] = [
         sim,
         true,
       ).world;
+    },
+  },
+  {
+    id: 'instruments',
+    name: 'Instruments, career, 12 km up',
+    description: 'A career rocket carrying a thermometer, a barometer, a magnetometer and a seismometer, 12 km up and slow. Try each Run button here and higher up.',
+    build: (sim, rocket) => {
+      const body = rootBody(sim);
+      const placed = withStoredPlaces(rocket, sim.catalog);
+      const capsule = placed.parts.find((part) => sim.catalog.parts[part.partId]?.command)!;
+      const fitted: Blueprint = {
+        ...placed,
+        parts: [
+          ...placed.parts,
+          ...['thermometer', 'barometer', 'magnetometer', 'seismometer'].map((partId) => ({
+            id: `${partId}-1`,
+            partId,
+            attachedTo: { instanceId: capsule.id, node: 'overlay' as const },
+            place: { ...capsule.place!, x: capsule.place!.x, y: capsule.place!.y },
+          })),
+        ],
+      };
+      const world = { ...emptyWorld(), career: newCareer(sim.catalog) };
+      return spawnInFlight(world, fitted, body.id, { r: { x: 0, y: body.radiusM + 12_000 }, v: { x: -40, y: 0 } }, Math.PI / 2, sim).world;
     },
   },
   {
