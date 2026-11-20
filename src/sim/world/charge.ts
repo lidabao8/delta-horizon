@@ -151,3 +151,37 @@ export function catchUpCharge(before: WorldState, after: WorldState, sim: SimCon
   });
   return vessels ? { ...after, vessels } : after;
 }
+
+/** The most charge a vessel's batteries hold (J), docked partners included. */
+export const capacityOf = (vessel: VesselState, sim: Pick<SimContext, 'catalog'>): number => powerSummary(vesselAssembly(vessel, sim.catalog)).capacityJ;
+
+/**
+ * The pieces a vessel splits into (Milestone 9): the charge is shared out by battery capacity, each piece getting the same fraction
+ * of its batteries that the whole vessel had (a piece with no battery gets none), so splitting creates no energy. A vessel whose
+ * batteries were full gives full pieces (no field), as ever.
+ */
+export function shareCharge(parent: VesselState, pieces: readonly VesselState[], sim: Pick<SimContext, 'catalog'>): VesselState[] {
+  if (parent.chargeJ === undefined) return pieces.map((piece) => (piece.chargeJ === undefined ? piece : withoutCharge(piece)));
+  const fraction = Math.min(1, parent.chargeJ / Math.max(capacityOf(parent, sim), 1e-9));
+  return pieces.map((piece) => {
+    const capacityJ = capacityOf(piece, sim);
+    const chargeJ = fraction * capacityJ;
+    return fraction >= 1 || capacityJ === 0 ? withoutCharge(piece) : { ...piece, chargeJ };
+  });
+}
+
+const withoutCharge = (vessel: VesselState): VesselState => {
+  const { chargeJ: _charge, ...rest } = vessel;
+  return rest;
+};
+
+/**
+ * A vessel that has just docked (Milestone 9): its batteries and its partner's are one pool, holding what both held, clamped to what
+ * they hold together. Nothing is added when both were full.
+ */
+export function poolCharge(merged: VesselState, host: VesselState, partner: VesselState, sim: Pick<SimContext, 'catalog'>): VesselState {
+  if (host.chargeJ === undefined && partner.chargeJ === undefined) return merged.chargeJ === undefined ? merged : withoutCharge(merged);
+  const total = chargeOf(host, capacityOf(host, sim)) + chargeOf(partner, capacityOf(partner, sim));
+  const capacityJ = capacityOf(merged, sim);
+  return total >= capacityJ ? withoutCharge(merged) : { ...merged, chargeJ: total };
+}

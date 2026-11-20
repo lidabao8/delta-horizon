@@ -165,10 +165,14 @@ export function eventMessage(
       const [situation = '', region] = where.split('#');
       const name = capitalise(instrument.replace(/-/g, ' '));
       const place = `${situationName(situation, bodyName)}${region ? `, ${region}` : ''}`;
-      return concernsActive ? { text: event.science > 0 ? `${name}: ${place} (+${formatScience(event.science)})` : `${name}: ${place} stored (already counted)`, tone: 'good' } : null;
+      if (event.sent === false) {
+        const why = event.unsentBecause === 'noPower' ? 'not enough charge to send it' : 'no link to send it';
+        return concernsActive ? { text: `${name}: ${place} stored, ${why}. It pays in full when brought home, or run it again once you can send it`, tone: 'info' } : null;
+      }
+      return concernsActive ? { text: event.science > 0 ? `${name}: ${place} sent (+${formatScience(event.science)})` : `${name}: ${place} stored (already counted)`, tone: 'good' } : null;
     }
     case 'experimentRefused': {
-      const why = { notInstrument: 'That is not an instrument', wrongPlace: 'That instrument does not work here', alreadyDone: 'Already done here', railsWarp: 'Not while time-warping fast' }[event.reason];
+      const why = { notInstrument: 'That is not an instrument', wrongPlace: 'That instrument does not work here', alreadyDone: 'Already done here', railsWarp: 'Not while time-warping fast', noLink: 'No link: the result stays stored until you can send it', noPower: 'Not enough charge to send it' }[event.reason];
       return concernsActive ? { text: why, tone: 'bad' } : null;
     }
     case 'milestoneReached':

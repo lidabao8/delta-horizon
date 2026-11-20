@@ -24,6 +24,9 @@ import { research, upgradeLaunchpad } from '../career/launch';
 import { allowed } from '../career/tech';
 import { experimentAt, experimentShares, placeOf } from '../career/experiments';
 import { credit } from '../career/state';
+import { chargeOf } from './charge';
+import { transmitStatus } from './comms';
+import { powerSummary } from '../power/summary';
 import { vesselAssembly } from '../vessel/merged';
 import { advanceOwner, nextStageOwner, ownedBy, prefixOfOwner } from './mergedStaging';
 import { decouplerPushes, splitVessel } from './split';
@@ -197,7 +200,7 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
     }
 
     case 'runExperiment': {
-      const refuse = (reason: 'notInstrument' | 'wrongPlace' | 'alreadyDone' | 'railsWarp'): CommandResult => ({
+      const refuse = (reason: 'notInstrument' | 'wrongPlace' | 'alreadyDone' | 'railsWarp' | 'noLink' | 'noPower'): CommandResult => ({
         world,
         events: [{ type: 'experimentRefused', timeS: world.timeS, vesselId: vessel.id, partId: command.partId, reason }],
       });
@@ -212,16 +215,35 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
         return at < 0 ? vessel : vessel.docked.find((dock) => dock.dockId === merged.slice(0, at))!.partner;
       };
       const localId = command.partId.includes(DOCK_SEPARATOR) ? command.partId.slice(command.partId.indexOf(DOCK_SEPARATOR) + 1) : command.partId;
-      if (owned(command.partId).science.some((result) => result.partId === localId && result.key === found.key)) return refuse('alreadyDone');
-      const next = withOwner<Pick<VesselState, 'blueprint' | 'disabledEngines' | 'science'>>(vessel, command.partId, (owner, id) => ({ ...owner, science: [...owner.science, { partId: id, key: found.key }] }));
-      let career = world.career;
+      const held = owned(command.partId).science.some((result) => result.partId === localId && result.key === found.key);
+      // Sending needs a link and charge (Milestone 9). Only a career pays for sending, so a Sandbox game asks for neither.
+      const career = world.career;
+      const sentBefore = career ? career.experiments.includes(found.key) : true;
+      const status = career ? transmitStatus(world, vessel, sim) : 'ok';
+      if (held && sentBefore) return refuse('alreadyDone');
+      // A result already stored, still waiting for a link, can be sent when there is one; otherwise there is nothing new to do.
+      if (held && status !== 'ok') return refuse(status);
+      let next = held
+        ? vessel
+        : withOwner<Pick<VesselState, 'blueprint' | 'disabledEngines' | 'science'>>(vessel, command.partId, (owner, id) => ({ ...owner, science: [...owner.science, { partId: id, key: found.key }] }));
       let paid = 0;
-      if (career && !career.experiments.includes(found.key)) {
+      let nextCareer = career;
+      if (status === 'ok' && career && !sentBefore) {
         paid = experimentShares(found.key, sim.catalog).transmitted * world.rules.scienceRewardMult;
-        career = { ...credit(career, 0, paid), experiments: [...career.experiments, found.key] };
+        nextCareer = { ...credit(career, 0, paid), experiments: [...career.experiments, found.key] };
+        // Sending costs charge from the vessel's batteries.
+        const costJ = sim.catalog.tuning.power?.transmitJ ?? 0;
+        if (costJ > 0) {
+          const capacityJ = powerSummary(vesselAssembly(vessel, sim.catalog)).capacityJ;
+          next = { ...next, chargeJ: Math.max(0, chargeOf(next, capacityJ) - costJ) };
+        }
       }
       const done = updated(world, next);
-      return { world: { ...done.world, career }, events: [{ type: 'experimentDone', timeS: world.timeS, vesselId: vessel.id, partId: command.partId, key: found.key, science: paid }] };
+      const sent = status === 'ok';
+      return {
+        world: { ...done.world, career: nextCareer },
+        events: [{ type: 'experimentDone', timeS: world.timeS, vesselId: vessel.id, partId: command.partId, key: found.key, science: paid, ...(sent ? {} : { sent: false, unsentBecause: status }) }],
+      };
     }
 
     case 'setControlPart': {

@@ -6,7 +6,10 @@ import { starterRocket } from '../testing/catalog';
 import { probeDesign, probeInOrbit } from '../testing/probes';
 import { testSim } from '../testing/sim';
 import { vesselAssembly } from '../vessel/merged';
-import { advanceCharge, chargeOf, controlLost } from './charge';
+import { advanceCharge, capacityOf, chargeOf, controlLost, shareCharge } from './charge';
+import { blueprintFromStack } from '../vessel/blueprint';
+import { withStoredPlaces } from '../vessel/placement';
+import { splitVessel } from './split';
 import { applyCommand } from './commands';
 import { spawnInFlight } from './spawn';
 import { stepPhysics } from './step';
@@ -177,5 +180,37 @@ describe('fuel cells', () => {
     const after = Object.values(later.propellant).reduce((a, b) => a + b, 0);
     expect(before - after).toBeCloseTo((25 / 200) * 4e-5 * 1e5, 6);
     expect(chargeOf(later, 60000 + 0)).toBeGreaterThan(900);
+  });
+});
+
+describe('splitting', () => {
+  it('shares charge out by battery capacity and creates none', () => {
+    const design = withStoredPlaces(
+      blueprintFromStack('Two stage probe', [
+        { id: 'core', partId: 'probe-core' },
+        { id: 'sep', partId: 'decoupler' },
+        { id: 'pack', partId: 'battery-pack' },
+        { id: 'tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 1 } },
+        { id: 'engine', partId: 'engine-a' },
+      ]),
+      sim.catalog,
+    );
+    const { world } = probeInOrbit(sim, design, 'cradle', 2e5);
+    const vessel = flown(world);
+    const capacity = powerSummary(assemblyOf(vessel)).capacityJ;
+    expect(capacity).toBe(60000 + 1500000);
+    const half = { ...vessel, chargeJ: capacity / 2 };
+    const split = splitVessel({ ...world, vessels: [half] }, half, { decouplerIds: ['sep'] }, [], sim);
+    const total = split.pieces.reduce((sum, piece) => sum + chargeOf(piece, capacityOf(piece, sim)), 0);
+    expect(total).toBeCloseTo(capacity / 2, 6);
+    const upper = split.pieces.find((piece) => piece.blueprint.parts.some((part) => part.id === 'core'))!;
+    expect(chargeOf(upper, 60000)).toBeCloseTo(30000, 6);
+  });
+
+  it('a full vessel splits into full pieces with no field', () => {
+    const design = probeDesign(sim);
+    const { world } = probeInOrbit(sim, design, 'cradle', 2e5);
+    const pieces = shareCharge(flown(world), [flown(world)], sim);
+    expect('chargeJ' in pieces[0]!).toBe(false);
   });
 });

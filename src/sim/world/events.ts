@@ -163,13 +163,17 @@ export type SimEvent =
       readonly partId: string;
       readonly key: string;
       readonly science: number;
+      /** Whether the result was sent home (Milestone 9). False: no link or no charge, so it is stored and pays in full when brought home. Absent: sent. */
+      readonly sent?: boolean;
+      /** Why it was not sent, when it was not. */
+      readonly unsentBecause?: 'noLink' | 'noPower';
     }
   | {
       readonly type: 'experimentRefused';
       readonly timeS: number;
       readonly vesselId: string;
       readonly partId: string;
-      readonly reason: 'notInstrument' | 'wrongPlace' | 'alreadyDone' | 'railsWarp';
+      readonly reason: 'notInstrument' | 'wrongPlace' | 'alreadyDone' | 'railsWarp' | 'noLink' | 'noPower';
     }
   | {
       readonly type: 'milestoneReached';

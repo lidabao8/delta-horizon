@@ -35,13 +35,26 @@ export class ExperimentPanel {
     this.element.replaceChildren(el('div', 'panel-title', 'Experiments'));
     for (const row of rows) {
       const line = el('div', `experiment-row experiment-${row.status}`);
-      const button = el('button', 'node-button', 'Run');
+      const sendable = row.sending === 'ok';
+      const button = el('button', 'node-button', row.stored ? 'Send' : 'Run');
       button.type = 'button';
       button.tabIndex = -1;
-      button.disabled = row.status !== 'ready';
+      // A result already stored can only be sent: with no link or charge there is nothing for the button to do.
+      button.disabled = row.status !== 'ready' || (row.stored && !sendable);
       button.addEventListener('mousedown', (event) => event.preventDefault());
       button.addEventListener('click', () => this.run(row.partId));
-      const note = row.status === 'ready' && row.worth > 0 ? `${formatScience(row.worth)} here` : row.status === 'ready' ? 'Counted before' : STATUS_TEXT[row.status];
+      const lacking = row.sending === 'noPower' ? 'not enough charge to send' : 'no link to send';
+      const worth = row.worth > 0 ? `${formatScience(row.worth)} here` : 'Counted before';
+      const note =
+        row.status !== 'ready'
+          ? STATUS_TEXT[row.status]
+          : row.stored
+            ? sendable
+              ? 'Stored: send it now'
+              : `Stored: ${lacking}`
+            : sendable
+              ? worth
+              : `${worth}; ${lacking}: it is stored and pays in full when brought home`;
       line.append(el('span', 'experiment-name', row.name), el('span', 'experiment-note', note), button);
       this.element.append(line);
     }

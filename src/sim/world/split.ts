@@ -7,6 +7,7 @@ import type { SimContext } from './context';
 import { rebuild, unitOf, unitsOf, type Edge, type Unit, type Units } from './dock';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
+import { shareCharge } from './charge';
 import { NO_TRANSLATE, scienceOf, type VesselState, type WorldState } from './state';
 import { isTargetMode } from '../flight/sas';
 
@@ -219,7 +220,7 @@ export function splitVessel(
     }
   }
 
-  const placedPieces = records.map((record, index) => {
+  const movedPieces = records.map((record, index) => {
     const piece = built[index]!;
     const offAlong = piece.comAlongM - wholeProps.comM;
     const offAcross = piece.comAcrossM - wholeProps.comAcrossM;
@@ -242,6 +243,9 @@ export function splitVessel(
       parachute: pieceParachute(record, vessel.parachute, catalog),
     };
   });
+
+  // The charge is shared out by capacity (Milestone 9).
+  const placedPieces = shareCharge(vessel, movedPieces, { catalog });
 
   // The flown piece first; it takes the vessel's place in the world, and the flight, its target and its "warp to" go with it.
   const kept = placedPieces[flownIndex]!;

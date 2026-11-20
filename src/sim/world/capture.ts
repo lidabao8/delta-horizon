@@ -5,6 +5,7 @@ import { dockPlacement, vesselAssembly } from '../vessel/merged';
 import { faceCentre, openPorts, type PortFacing } from '../vessel/ports';
 import type { SimContext } from './context';
 import { joinRecords } from './dock';
+import { poolCharge } from './charge';
 import type { SimEvent } from './events';
 import type { VesselState } from './state';
 
@@ -130,9 +131,10 @@ export function capture(vessels: VesselState[], activeVesselId: string | null, t
 
   // The partner's maneuver nodes go: they were planned for a path it no longer flies on its own.
   const joined = joinRecords(flown, { ...other, nodes: [], docked: other.docked.map((dock) => ({ ...dock, partner: { ...dock.partner, nodes: [] } })) }, hostPortId, portId);
+  const pooled = poolCharge(joined, flown, other, sim);
   const merged = massProps(vesselAssembly(joined, sim.catalog), joined.propellant);
   vessels[flownIndex] = {
-    ...joined,
+    ...pooled,
     motion: { kind: 'physics', r: rc, v: vc },
     angularRateRadS: angularMomentum / merged.inertiaKgM2,
   };

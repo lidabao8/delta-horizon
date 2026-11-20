@@ -9,6 +9,7 @@ import { flightReadouts } from '../world/readouts';
 import type { ExperimentResult, VesselState, WorldState } from '../world/state';
 import { situationOf, situationValue } from './science';
 import { vesselAssembly } from '../vessel/merged';
+import { transmitStatus, type TransmitStatus } from '../world/comms';
 
 /**
  * Experiments (Milestone 8d). An instrument works in the bands its part data
@@ -83,7 +84,7 @@ export function experimentShares(key: string, catalog: Catalog): { transmitted: 
   return { transmitted, returned: value - transmitted };
 }
 
-export type ExperimentRefusal = 'notInstrument' | 'wrongPlace' | 'alreadyDone' | 'railsWarp';
+export type ExperimentRefusal = 'notInstrument' | 'wrongPlace' | 'alreadyDone' | 'railsWarp' | 'noLink' | 'noPower';
 
 /** Whether instrument part `def` can run here, and the key of the result. Pure: used by the command and by the HUD list. */
 export function experimentAt(def: PartDef, place: Place | null): { key: string } | { refusal: ExperimentRefusal } {
@@ -109,6 +110,10 @@ export interface InstrumentRow {
   readonly worth: number;
   /** Where it would run, in words (region included), or null when nowhere. */
   readonly key: string | null;
+  /** Whether a run now would be sent home (Milestone 9): `ok`, or what is missing (a link, charge). A career only; a Sandbox game sends freely. */
+  readonly sending: TransmitStatus;
+  /** The vessel already holds the result but it has not been sent: running it again sends it. */
+  readonly stored: boolean;
 }
 
 export function instrumentRows(vessel: VesselState, world: WorldState, sim: SimContext, rails: boolean): InstrumentRow[] {
@@ -116,16 +121,21 @@ export function instrumentRows(vessel: VesselState, world: WorldState, sim: SimC
   if (!merged.overlays) return [];
   const place = placeOf(vessel, world, sim);
   const held = allResults(vessel);
+  const sending: TransmitStatus = world.career ? transmitStatus(world, vessel, sim) : 'ok';
   return merged.overlays
     .filter((part) => part.def.instrument)
     .map((part) => {
       const found = experimentAt(part.def, place);
-      if ('refusal' in found) return { partId: part.instanceId, name: part.def.name, status: 'wrongPlace' as const, worth: 0, key: null };
-      const done = held.some((result) => result.partId === part.instanceId && result.key === found.key);
+      if ('refusal' in found) return { partId: part.instanceId, name: part.def.name, status: 'wrongPlace' as const, worth: 0, key: null, sending, stored: false };
+      const holds = held.some((result) => result.partId === part.instanceId && result.key === found.key);
       const counted = world.career?.experiments.includes(found.key) ?? false;
+      // A result held but never sent can be run again to send it; one already sent is done.
+      const done = holds && (counted || !world.career);
       return {
         partId: part.instanceId,
         name: part.def.name,
+        sending,
+        stored: holds && !done,
         status: done ? ('done' as const) : rails ? ('railsWarp' as const) : ('ready' as const),
         // What a run is still worth to the career: all of it, or just the part waiting to come home, at the game's reward rate.
         worth: (counted ? (world.career!.experimentsReturned.includes(found.key) ? 0 : experimentShares(found.key, sim.catalog).returned) : experimentValue(found.key, sim.catalog)) * (world.career?.experiments ? world.rules.scienceRewardMult : 1),

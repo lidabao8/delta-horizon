@@ -130,12 +130,22 @@ export function payRecovery(world: WorldState, vessel: VesselState, sim: SimCont
   }
   // Instrument results: the returned share, once per (instrument, situation, region) in the whole game.
   const experimentsReturned = [...career.experimentsReturned];
+  const experimentsRun = [...career.experiments];
   for (const result of allResults(vessel)) {
     if (experimentsReturned.includes(result.key)) continue;
-    science += experimentShares(result.key, sim.catalog).returned * world.rules.scienceRewardMult;
+    const shares = experimentShares(result.key, sim.catalog);
+    // A result that was never sent (no link, Milestone 9) pays in full now; one that was sent pays the share still owed.
+    const unsent = !experimentsRun.includes(result.key);
+    science += (unsent ? shares.transmitted + shares.returned : shares.returned) * world.rules.scienceRewardMult;
+    if (unsent) experimentsRun.push(result.key);
     experimentsReturned.push(result.key);
   }
-  let next: CareerState = { ...credit(career, funds, science), returned, ...(experimentsReturned.length === career.experimentsReturned.length ? {} : { experimentsReturned }) };
+  let next: CareerState = {
+    ...credit(career, funds, science),
+    returned,
+    ...(experimentsReturned.length === career.experimentsReturned.length ? {} : { experimentsReturned }),
+    ...(experimentsRun.length === career.experiments.length ? {} : { experiments: experimentsRun }),
+  };
   const events: SimEvent[] = [
     { type: 'recoveryPaid', timeS: world.timeS, vesselId: vessel.id, vesselName: vessel.name, funds, science },
   ];
