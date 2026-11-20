@@ -46,6 +46,9 @@ export function rectsOf(blueprint: Blueprint, catalog: Catalog): Map<string, Rec
   return rects;
 }
 
+/** Whether a part is an overlay (Milestone 8b): a small instrument inside a host, which joins nothing and overlaps nothing. */
+const isOverlay = (catalog: Catalog, part: PartInstance): boolean => catalog.parts[part.partId]?.overlay === true;
+
 const overlapOf = (a: readonly [number, number], b: readonly [number, number]): number => Math.min(a[1], b[1]) - Math.max(a[0], b[0]);
 
 /** How two rectangles meet: stacked (one above the other), side by side, or neither; `overlapping` when they interpenetrate. */
@@ -73,7 +76,7 @@ function mayJoin(catalog: Catalog, part: Placed, how: 'stacked' | 'side'): boole
 
 /** Every pair of parts that join, by the rules above, in blueprint order. */
 export function joinsOf(blueprint: Blueprint, catalog: Catalog): [string, string][] {
-  const parts = placedParts(blueprint);
+  const parts = placedParts(blueprint).filter((part) => !isOverlay(catalog, part));
   const rects = rectsOf(blueprint, catalog);
   const joins: [string, string][] = [];
   for (let i = 0; i < parts.length; i += 1) {
@@ -88,7 +91,7 @@ export function joinsOf(blueprint: Blueprint, catalog: Catalog): [string, string
 
 /** Pairs of parts that interpenetrate, as words. */
 export function overlapsOf(blueprint: Blueprint, catalog: Catalog): string[] {
-  const parts = placedParts(blueprint);
+  const parts = placedParts(blueprint).filter((part) => !isOverlay(catalog, part));
   const rects = rectsOf(blueprint, catalog);
   const out: string[] = [];
   for (let i = 0; i < parts.length; i += 1) {
@@ -147,6 +150,35 @@ export interface Retreed {
  * the rocket is rooted at.
  */
 export function retree(blueprint: Blueprint, catalog: Catalog, rootId: string): Retreed {
+  const overlays = blueprint.parts.filter((part) => isOverlay(catalog, part));
+  if (overlays.length === 0) return retreeCore(blueprint, catalog, rootId);
+  // Overlays take no part in the joins: the rest is worked out alone, then each overlay goes where its host went (loose if the host is gone).
+  const core = retreeCore({ ...blueprint, parts: blueprint.parts.filter((part) => !isOverlay(catalog, part)) }, catalog, rootId);
+  const placeOf = (id: string): Place => (blueprint.parts.find((part) => part.id === id) as Placed).place;
+  const shifted = (part: PartInstance, by: { x: number; y: number }): PartInstance => ({ ...part, place: { ...placedParts({ ...blueprint, parts: [part] })[0]!.place, x: (part as Placed).place.x - by.x, y: (part as Placed).place.y - by.y } });
+  const rootShift = placeOf(rootId);
+  let rocket = core.rocket;
+  const loose = core.loose.map((entry) => ({ ...entry }));
+  const orphans: { blueprint: Blueprint; at: { x: number; y: number } }[] = [];
+  for (const overlay of overlays) {
+    const hostId = overlay.attachedTo?.instanceId;
+    if (hostId !== undefined && rocket.parts.some((part) => part.id === hostId)) {
+      rocket = { ...rocket, parts: [...rocket.parts, shifted(overlay, rootShift)] };
+      continue;
+    }
+    const index = loose.findIndex((entry) => entry.blueprint.parts.some((part) => part.id === hostId));
+    if (index >= 0) {
+      loose[index] = { ...loose[index]!, blueprint: { ...loose[index]!.blueprint, parts: [...loose[index]!.blueprint.parts, shifted(overlay, loose[index]!.at)] } };
+      continue;
+    }
+    // Its host is gone: it lies on the table by itself.
+    const at = { x: (overlay as Placed).place.x - rootShift.x, y: (overlay as Placed).place.y - rootShift.y };
+    orphans.push({ blueprint: { ...blueprint, name: 'Piece', parts: [{ ...overlay, attachedTo: null, place: { ...(overlay as Placed).place, x: 0, y: 0 } }] }, at });
+  }
+  return { rocket, loose: [...loose, ...orphans] };
+}
+
+function retreeCore(blueprint: Blueprint, catalog: Catalog, rootId: string): Retreed {
   const parts = placedParts(blueprint);
   const byId = new Map(parts.map((part) => [part.id, part]));
   const rects = rectsOf(blueprint, catalog);
@@ -343,6 +375,20 @@ export type Merged =
  */
 export function mergePiece(rocket: Blueprint, piece: Blueprint, catalog: Catalog, x: number, y: number, restore: Pick<Lifted, 'links' | 'order'> = { links: [], order: [] }): Merged {
   const { links, order } = restore;
+  // An instrument goes inside a part of the rocket, wherever it is let go; anywhere else it is not placed.
+  const instrument = piece.parts.length === 1 && isOverlay(catalog, piece.parts[0]!) ? piece.parts[0]! : null;
+  if (instrument) {
+    const rects = rectsOf(rocket, catalog);
+    const host = rocket.parts.find((part) => {
+      const r = rects.get(part.id);
+      return r !== undefined && !isOverlay(catalog, part) && x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
+    });
+    if (!host) return { ok: false, reason: 'it would join nothing' };
+    const taken = new Set(rocket.parts.map((part) => part.id));
+    const id = renamed(piece, taken).parts[0]!.id;
+    const added: PartInstance = { ...instrument, id, attachedTo: { instanceId: host.id, node: 'overlay' }, place: { x, y, rot: 0, flip: false } };
+    return { ok: true, rocket: { ...rocket, parts: [...rocket.parts, added] }, loose: [], ids: [id] };
+  }
   // Side parts stay upright for now.
   const turnedSide = piece.parts.find((part) => part.place && part.place.rot !== 0 && catalog.parts[part.partId]?.sideMount);
   if (turnedSide) return { ok: false, reason: `"${catalog.parts[turnedSide.partId]!.name}" is a side part and stays upright` };
@@ -415,7 +461,8 @@ export function lift(rocket: Blueprint, catalog: Catalog, id: string, single = f
 export function deletePart(rocket: Blueprint, catalog: Catalog, id: string): Retreed | null {
   const part = rocket.parts.find((candidate) => candidate.id === id);
   if (!part || part.attachedTo === null) return null;
-  return retree({ ...rocket, parts: rocket.parts.filter((candidate) => candidate.id !== id) }, catalog, rootOf(rocket).id);
+  // Instruments inside a deleted part go with it.
+  return retree({ ...rocket, parts: rocket.parts.filter((candidate) => candidate.id !== id && !(isOverlay(catalog, candidate) && candidate.attachedTo?.instanceId === id)) }, catalog, rootOf(rocket).id);
 }
 
 /** The mirror image of a piece about the rocket's axis (root at x = 0), to place on the other side. */

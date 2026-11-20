@@ -74,7 +74,15 @@ export interface Assembly {
   readonly lowestM: number;
   /** The docks joining a merged vessel's parts (Milestone 7b): each pair of port ids. Absent unless something is docked. */
   readonly docks?: readonly { readonly hostPortId: string; readonly portId: string }[];
+  /**
+   * Overlay parts (Milestone 8b), placed like the others but in no column: they count for mass, cost and research, and for nothing
+   * of the shape. Absent unless the vessel has some, so every vessel without them runs the same arithmetic as before.
+   */
+  readonly overlays?: readonly StackPart[];
 }
+
+/** Every part that has mass: the assembly's parts, and its overlays when it has any (the same array when it has none). */
+export const massParts = (assembly: Assembly): readonly StackPart[] => (assembly.overlays ? [...assembly.allParts, ...assembly.overlays] : assembly.allParts);
 
 /** Whether a part lies on its side (a quarter turn either way): its length runs across the axis. */
 export const isSideways = (part: Pick<StackPart, 'turns'>): boolean => part.turns === 1 || part.turns === 3;

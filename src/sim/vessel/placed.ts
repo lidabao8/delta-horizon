@@ -23,6 +23,16 @@ const AXIS_TOLERANCE_M = 1e-9;
 const sideSign = (node: string): number => (node === 'left' ? 1 : -1);
 
 export function assemblePlaced(blueprint: Blueprint, catalog: Catalog, places: ReadonlyMap<string, Place>): Assembly {
+  // Overlay parts (Milestone 8b) are taken out first, assembled with the rest, and added as parts with mass only. With none, nothing changes.
+  // (One that has no host, a piece being carried, is an ordinary single part.)
+  const overlayIds = blueprint.parts
+    .filter((instance) => catalog.parts[instance.partId]?.overlay && instance.attachedTo?.node === 'overlay')
+    .map((instance) => instance.id);
+  if (overlayIds.length > 0) {
+    const inside = new Set(overlayIds);
+    const base = assemblePlaced({ ...blueprint, parts: blueprint.parts.filter((instance) => !inside.has(instance.id)) }, catalog, places);
+    return { ...base, overlays: overlayIds.map((id) => overlayPart(blueprint, catalog, places, base, id)) };
+  }
   const placeOf = (id: string): Place => {
     const place = places.get(id);
     if (!place) throw new Error(`Blueprint "${blueprint.name}" has no place for part "${id}".`);
@@ -144,4 +154,20 @@ export function assemblePlaced(blueprint: Blueprint, catalog: Catalog, places: R
     maxDiameterM: core.reduce((widest, part) => Math.max(widest, acrossSpanM(part)), 0),
     lowestM: [...sideColumnParts, ...sideParts].reduce((lowest, part) => Math.min(lowest, part.bottomM), 0),
   };
+}
+
+/** An overlay part as a part with a position (its own place, from the same base as the host's) and a parent: no column. */
+function overlayPart(blueprint: Blueprint, catalog: Catalog, places: ReadonlyMap<string, Place>, base: Assembly, id: string): StackPart {
+  const instance = blueprint.parts.find((candidate) => candidate.id === id)!;
+  const place = places.get(id);
+  if (!place) throw new Error(`Blueprint "${blueprint.name}" has no place for part "${id}".`);
+  const hostId = instance.attachedTo?.instanceId ?? null;
+  const host = base.allParts.find((part) => part.instanceId === hostId);
+  if (!host) throw new Error(`Overlay part "${id}" of "${blueprint.name}" has no host.`);
+  const sized = sizePart(instance, blueprint, catalog);
+  const hostPlace = places.get(host.instanceId)!;
+  // Measured from the host, so it stays on the host whichever way the host is turned.
+  const centreM = host.centreM + (place.y - hostPlace.y);
+  const acrossM = host.acrossM + (hostPlace.x - place.x);
+  return { ...sized, bottomM: centreM - sized.heightM / 2, centreM, acrossM, column: -2 };
 }

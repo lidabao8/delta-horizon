@@ -8,7 +8,7 @@ describe('the parts grid model', () => {
   it('puts every part in exactly one group, in a fixed order', () => {
     const model = paletteModel(catalog.partList, new Set());
     expect(model.flatMap((group) => group.entries.map((entry) => entry.id)).sort()).toEqual(catalog.partList.map((part) => part.id).sort());
-    expect(model.map((group) => group.group)).toEqual(['Command', 'Propellant', 'Engines', 'Coupling', 'Utility']);
+    expect(model.map((group) => group.group)).toEqual(['Command', 'Propellant', 'Engines', 'Coupling', 'Utility', 'Science']);
   });
 
   it('sorts by what a part is', () => {

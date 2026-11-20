@@ -1,7 +1,7 @@
 import type { Blueprint } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import { SAS_MODES, type SasMode } from '../flight/sas';
-import { assemble } from '../vessel/assemble';
+import { assemble, massParts } from '../vessel/assemble';
 import type { MilestoneId } from '../data/careerSchema';
 import type { CareerState } from './state';
 
@@ -105,7 +105,7 @@ const TOLERANCE = 1e-6;
 /** What in a design is not allowed yet, in words. Empty when it may be launched. */
 export function lockedIssues(blueprint: Blueprint, rules: Allowed, catalog: Catalog): string[] {
   const issues: string[] = [];
-  for (const part of assemble(blueprint, catalog).allParts) {
+  for (const part of massParts(assemble(blueprint, catalog))) {
     const name = part.def.name;
     if (rules.parts && !rules.parts.has(part.def.id)) {
       const node = nodeUnlockingPart(part.def.id, catalog);

@@ -34,6 +34,14 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0): void {
       else drawPart(pen(part), part, assembly);
     }
   }
+  // Instruments (Milestone 8b) sit in front of their host: a small box with a lens.
+  for (const part of assembly.overlays ?? []) {
+    const cx = drawnX(part);
+    const w = part.diameterM;
+    const h = part.heightM;
+    g.roundRect(cx - w / 2, part.centreM - h / 2, w, h, Math.min(w, h) * 0.2).fill(0xe0a030).stroke({ width: 0.02, color: 0x303030 });
+    g.circle(cx, part.centreM, Math.min(w, h) * 0.22).fill(0x20252c);
+  }
 }
 
 /** The drawing calls `drawPart` and `drawLeg` make, with every y mirrored about `centreY`. */

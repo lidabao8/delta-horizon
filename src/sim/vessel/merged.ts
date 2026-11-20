@@ -58,7 +58,7 @@ function attach(host: Assembly, partner: Assembly, dockId: string, portId: strin
   const prefix = `${dockId}${DOCK_SEPARATOR}`;
   const columnOffset = host.columns.length;
   const moved = new Map<StackPart, StackPart>();
-  for (const part of partner.allParts) {
+  for (const part of [...partner.allParts, ...(partner.overlays ?? [])]) {
     const { reversed: _wasReversed, turns: wasTurns, dockTurned: wasDockTurned, ...rest } = part;
     const dockTurned = place.reversed !== (wasDockTurned === true);
     // Turned end for end (a half turn more) when the partner docked the other way up; a quarter-turned part stays a quarter off.
@@ -79,6 +79,7 @@ function attach(host: Assembly, partner: Assembly, dockId: string, portId: strin
   }
   const map = (part: StackPart) => moved.get(part)!;
   const partnerParts = partner.allParts.map(map);
+  const overlays = host.overlays || partner.overlays ? [...(host.overlays ?? []), ...(partner.overlays ?? []).map(map)] : undefined;
   return {
     core: host.core,
     allParts: [...host.allParts, ...partnerParts],
@@ -92,6 +93,7 @@ function attach(host: Assembly, partner: Assembly, dockId: string, portId: strin
       { hostPortId, portId: prefix + portId },
       ...(partner.docks ?? []).map((dock) => ({ hostPortId: prefix + dock.hostPortId, portId: prefix + dock.portId })),
     ],
+    ...(overlays ? { overlays } : {}),
   };
 }
 

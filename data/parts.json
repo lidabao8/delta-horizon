@@ -250,6 +250,188 @@
       "dockingPort": {
         "kind": "side"
       }
+    },
+    {
+      "id": "thermometer",
+      "name": "Thermometer",
+      "dryMassKg": 10,
+      "diameterM": 0.3,
+      "heightM": 0.2,
+      "crashToleranceMS": 20,
+      "costFunds": 300,
+      "drag": {
+        "topCd": 0.01,
+        "bottomCd": 0.01
+      },
+      "overlay": true,
+      "instrument": {
+        "bands": [
+          "landed",
+          "lowAir",
+          "highAir",
+          "lowSpace",
+          "highSpace"
+        ],
+        "value": 1.0,
+        "regional": false
+      }
+    },
+    {
+      "id": "barometer",
+      "name": "Barometer",
+      "dryMassKg": 10,
+      "diameterM": 0.3,
+      "heightM": 0.2,
+      "crashToleranceMS": 20,
+      "costFunds": 400,
+      "drag": {
+        "topCd": 0.01,
+        "bottomCd": 0.01
+      },
+      "overlay": true,
+      "instrument": {
+        "bands": [
+          "lowAir",
+          "highAir"
+        ],
+        "value": 1.2,
+        "regional": false
+      }
+    },
+    {
+      "id": "camera",
+      "name": "Camera",
+      "dryMassKg": 20,
+      "diameterM": 0.3,
+      "heightM": 0.2,
+      "crashToleranceMS": 20,
+      "costFunds": 600,
+      "drag": {
+        "topCd": 0.01,
+        "bottomCd": 0.01
+      },
+      "overlay": true,
+      "instrument": {
+        "bands": [
+          "landed",
+          "lowAir",
+          "highAir",
+          "lowSpace"
+        ],
+        "value": 1.0,
+        "regional": true,
+        "returnedOnly": true
+      }
+    },
+    {
+      "id": "geiger-counter",
+      "name": "Geiger Counter",
+      "dryMassKg": 15,
+      "diameterM": 0.3,
+      "heightM": 0.2,
+      "crashToleranceMS": 20,
+      "costFunds": 700,
+      "drag": {
+        "topCd": 0.01,
+        "bottomCd": 0.01
+      },
+      "overlay": true,
+      "instrument": {
+        "bands": [
+          "highAir",
+          "lowSpace",
+          "highSpace"
+        ],
+        "value": 1.5,
+        "regional": false
+      }
+    },
+    {
+      "id": "magnetometer",
+      "name": "Magnetometer",
+      "dryMassKg": 15,
+      "diameterM": 0.3,
+      "heightM": 0.2,
+      "crashToleranceMS": 20,
+      "costFunds": 900,
+      "drag": {
+        "topCd": 0.01,
+        "bottomCd": 0.01
+      },
+      "overlay": true,
+      "instrument": {
+        "bands": [
+          "lowSpace",
+          "highSpace"
+        ],
+        "value": 1.5,
+        "regional": false
+      }
+    },
+    {
+      "id": "seismometer",
+      "name": "Seismometer",
+      "dryMassKg": 30,
+      "diameterM": 0.3,
+      "heightM": 0.2,
+      "crashToleranceMS": 20,
+      "costFunds": 1200,
+      "drag": {
+        "topCd": 0.01,
+        "bottomCd": 0.01
+      },
+      "overlay": true,
+      "instrument": {
+        "bands": [
+          "landed"
+        ],
+        "value": 2.0,
+        "regional": true
+      }
+    },
+    {
+      "id": "mapping-camera",
+      "name": "Orbital Mapping Camera",
+      "dryMassKg": 40,
+      "diameterM": 0.3,
+      "heightM": 0.2,
+      "crashToleranceMS": 20,
+      "costFunds": 1800,
+      "drag": {
+        "topCd": 0.01,
+        "bottomCd": 0.01
+      },
+      "overlay": true,
+      "instrument": {
+        "bands": [
+          "lowSpace"
+        ],
+        "value": 2.5,
+        "regional": true
+      }
+    },
+    {
+      "id": "surface-sample",
+      "name": "Surface Sample",
+      "dryMassKg": 25,
+      "diameterM": 0.3,
+      "heightM": 0.2,
+      "crashToleranceMS": 20,
+      "costFunds": 800,
+      "drag": {
+        "topCd": 0.01,
+        "bottomCd": 0.01
+      },
+      "overlay": true,
+      "instrument": {
+        "bands": [
+          "landed"
+        ],
+        "value": 2.0,
+        "regional": true,
+        "returnedOnly": true,
+        "sample": true
+      }
     }
   ]
 }

@@ -1,6 +1,6 @@
 import type { Blueprint } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
-import { assemble, type PropellantState, type StackPart } from '../vessel/assemble';
+import { assemble, massParts, type PropellantState, type StackPart } from '../vessel/assemble';
 import { massProps } from '../vessel/massProps';
 import { fullPropellant } from '../vessel/assemble';
 
@@ -23,7 +23,7 @@ export interface DesignCost {
 
 export function designCost(blueprint: Blueprint, catalog: Catalog, partCostMult = 1): DesignCost {
   const assembly = assemble(blueprint, catalog);
-  const partsFunds = assembly.allParts.reduce((sum, part) => sum + partCostFunds(part, catalog, partCostMult), 0);
+  const partsFunds = massParts(assembly).reduce((sum, part) => sum + partCostFunds(part, catalog, partCostMult), 0);
   const full = fullPropellant(assembly);
   const propellantKg = Object.values(full).reduce((sum, kg) => sum + kg, 0);
   const propellantFunds = propellantKg * catalog.career.propellantCostPerKg;
@@ -38,7 +38,7 @@ export function designCost(blueprint: Blueprint, catalog: Catalog, partCostMult 
 /** What recovering a vessel pays back: a share of its parts and of the propellant left in it. */
 export function recoveryFunds(blueprint: Blueprint, propellant: PropellantState, catalog: Catalog, partCostMult = 1): number {
   const assembly = assemble(blueprint, catalog);
-  const partsFunds = assembly.allParts.reduce((sum, part) => sum + partCostFunds(part, catalog, partCostMult), 0);
+  const partsFunds = massParts(assembly).reduce((sum, part) => sum + partCostFunds(part, catalog, partCostMult), 0);
   const leftKg = Object.values(propellant).reduce((sum, kg) => sum + kg, 0);
   return (
     partsFunds * catalog.career.recoveryPartFraction +

@@ -115,6 +115,19 @@ const DockingPortSchema = z.strictObject({
   kind: z.enum(['stack', 'side']),
 });
 
+/**
+ * An instrument (Milestone 8d): an experiment the player runs while the vessel is in one of `bands`. It pays `value` times the
+ * band's science value times the body's multiplier, once per situation (and region, where `regional`), 40% when it is run and
+ * 60% when it is brought home; `returnedOnly` pays all of it on recovery. `sample` marks the surface sample (bonus on return).
+ */
+export const InstrumentSchema = z.strictObject({
+  bands: z.array(z.enum(['landed', 'lowAir', 'highAir', 'lowSpace', 'highSpace'])).min(1),
+  value: positive,
+  regional: z.boolean(),
+  returnedOnly: z.boolean().optional(),
+  sample: z.boolean().optional(),
+});
+
 const ParachuteSchema = z.strictObject({
   /** Drag coefficient times area when fully open (m²). */
   deployedDragAreaM2: positive,
@@ -152,6 +165,12 @@ export const PartSchema = z
     leg: LegSchema.optional(),
     rcs: RcsSchema.optional(),
     dockingPort: DockingPortSchema.optional(),
+    /**
+     * A small part that sits inside a host part (Milestone 8b): it is drawn in front of the host, moves, turns and separates with it, adds
+     * mass and cost, and adds no drag, contact or collision.
+     */
+    overlay: z.boolean().optional(),
+    instrument: InstrumentSchema.optional(),
     /** How a part with no capability block is drawn: `cone` tapers to a point. Looks only; drag comes from `drag`. */
     shape: z.enum(['cone']).optional(),
   })
@@ -161,6 +180,10 @@ export const PartSchema = z
     }
     if (part.dockingPort && (part.dockingPort.kind === 'side') !== Boolean(part.sideMount)) {
       ctx.addIssue({ code: 'custom', path: ['dockingPort', 'kind'], message: 'a side docking port must be a side part, and a stack port must not be' });
+    }
+    if (part.instrument && !part.overlay) ctx.addIssue({ code: 'custom', path: ['instrument'], message: 'an instrument is an overlay part' });
+    if (part.overlay && (part.sideMount || part.command || part.tank || part.engine || part.decoupler || part.parachute || part.radialDecoupler || part.leg || part.rcs || part.dockingPort)) {
+      ctx.addIssue({ code: 'custom', path: ['overlay'], message: 'an overlay part is a small instrument: not a side part, capsule, tank, engine, decoupler, parachute, leg, RCS block or port' });
     }
     if (part.sideMount && (part.command || part.tank || part.engine || part.decoupler || part.parachute)) {
       ctx.addIssue({

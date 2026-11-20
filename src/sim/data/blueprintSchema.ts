@@ -9,6 +9,9 @@ import { parseData } from './errors';
  * rules made of it, where the catalog is at hand (`withStoredPlaces`, on
  * loading a design, a save or the workbench).
  *
+ * Milestone 8b widened the attachment nodes with `overlay` (a small instrument sitting inside a host part, drawn in front of it, which
+ * adds mass and function but no shape). Every older blueprint is valid unchanged, so the version stays 4.
+ *
  * Version 3 (Milestone 5b) lets any main part hang from the left or right of a
  * tank or capsule (with an `alongM` height), not only from a radial decoupler,
  * and lets the nose cone carry size params. A version 1 or 2 blueprint is a
@@ -27,7 +30,7 @@ export const BLUEPRINT_FORMAT_VERSION = 4;
  * away from what it is mounted on) holds a side column. Left is a quarter
  * turn counter-clockwise from the vessel's axis.
  */
-export const AttachNodeSchema = z.enum(['top', 'bottom', 'left', 'right']);
+export const AttachNodeSchema = z.enum(['top', 'bottom', 'left', 'right', 'overlay']);
 export type AttachNode = z.infer<typeof AttachNodeSchema>;
 
 const PartParamsSchema = z.strictObject({

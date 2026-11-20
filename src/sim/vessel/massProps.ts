@@ -1,4 +1,4 @@
-import { acrossSpanM, alongSpanM, type Assembly, type PropellantState, type StackPart } from './assemble';
+import { acrossSpanM, alongSpanM, massParts, type Assembly, type PropellantState, type StackPart } from './assemble';
 
 export interface MassProps {
   readonly massKg: number;
@@ -38,7 +38,8 @@ export function massProps(assembly: Assembly, propellant: PropellantState): Mass
   let propellantKg = 0;
   let moment = 0;
   const partMasses = new Map<string, number>();
-  for (const part of assembly.allParts) {
+  const parts = massParts(assembly);
+  for (const part of parts) {
     const held = part.propellantCapacityKg > 0 ? (propellant[part.instanceId] ?? 0) : 0;
     const partMass = part.dryMassKg + held;
     partMasses.set(part.instanceId, partMass);
@@ -47,10 +48,10 @@ export function massProps(assembly: Assembly, propellant: PropellantState): Mass
     moment += partMass * part.centreM;
   }
   const comM = massKg > 0 ? moment / massKg : assembly.heightM / 2;
-  const comAcrossM = massKg > 0 && assembly.allParts.length > assembly.core.length ? acrossMoment(assembly.allParts, partMasses) / massKg : 0;
+  const comAcrossM = massKg > 0 && parts.length > assembly.core.length ? acrossMoment(parts, partMasses) / massKg : 0;
 
   let inertiaKgM2 = 0;
-  for (const part of assembly.allParts) {
+  for (const part of parts) {
     const partMass = partMasses.get(part.instanceId)!;
     const radiusM = part.diameterM / 2;
     const offsetM = part.centreM - comM;

@@ -2,7 +2,7 @@ import { G0_MS2, STANDARD_PRESSURE_PA } from '../constants';
 import type { Blueprint } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import { limitedTorqueNm } from '../flight/attitude';
-import { assemble, partAcrossDirection, partDirection, type Assembly, type PropellantState, type StackPart } from './assemble';
+import { assemble, massParts, partAcrossDirection, partDirection, type Assembly, type PropellantState, type StackPart } from './assemble';
 import { fullMassFlowKgS, ispAt, thrustAt } from './engine';
 import { drainPools, feedPlan, fireableEngines } from './feed';
 import { massProps } from './massProps';
@@ -121,7 +121,7 @@ export function staged(blueprint: Blueprint, catalog: Catalog): Blueprint {
 
 /** Total mass with the given propellant, summed over the parts in assembly order. */
 const massOf = (assembly: Assembly, propellant: PropellantState): number =>
-  assembly.allParts.reduce((sum, part) => sum + part.dryMassKg + (propellant[part.instanceId] ?? 0), 0);
+  massParts(assembly).reduce((sum, part) => sum + part.dryMassKg + (propellant[part.instanceId] ?? 0), 0);
 
 /** The ids of a part and everything attached beyond it. */
 function beyond(blueprint: Blueprint, rootId: string): Set<string> {
