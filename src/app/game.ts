@@ -71,7 +71,9 @@ import { dueHints, hintText, type HintContext } from './hints';
 import { TUTORIAL_START, TUTORIAL_STEPS, advanceTutorial, currentStep, nextStep, type TutorialState } from './tutorial';
 import { BuilderScene } from './builderScene';
 import { partThumbnails } from '../render/builderView/thumbnails';
-import type { Workbench } from '../sim/save/workbench';
+import { blankWorkbench, type Workbench } from '../sim/save/workbench';
+import { newDesign } from '../sim/vessel/builder';
+import { withStoredPlaces } from '../sim/vessel/placement';
 import { onBooster } from '../sim/vessel/tree';
 import { FlightScene, type EventListener } from './flightScene';
 import { KeyboardInput } from './input';
@@ -133,7 +135,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const store = new GameStore(catalog);
   void requestPersistentStorage();
   // The design that was open last time, or the starter rocket on a first visit.
-  const openingDesign = (await library.loadWorkbench()) ?? rocket;
+  const openingDesign = (await library.loadWorkbench()) ?? blankWorkbench(withStoredPlaces(newDesign('Untitled rocket', catalog), catalog));
 
   const ui = el('div', 'ui');
   // The HUD's SAS menu sends its commands to the flight, as the keys do.
@@ -545,6 +547,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
       return;
     }
     const go = (start: WorldState): void => {
+      // The builder reopens with the rocket that was last launched.
+      if (from !== 'builder' && !tutorial) builder.open(design);
       // Reverting to the builder returns to the world as it was, money and all.
       beforeLaunch = from === 'builder' ? world : null;
       scene.load(launchDesign(start, design, homeId, sim));
@@ -603,6 +607,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (builder.looseCount === 0 || window.confirm('Discard the loose sections on the table?')) builder.startNew();
     },
     saveDesign: () => {
+      if (builder.blank) {
+        messages.show('The table is empty: place a part first.');
+        return;
+      }
       library
         .save(builder.design)
         .then(() =>
@@ -640,6 +648,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   /** Why the open design cannot be launched in this career, beyond research: its mass and its cost. */
   const launchIssues = (funds: number, limitKg: number): string[] => {
+    if (builder.blank) return [];
     const cost = designCost(builder.design, sim.catalog);
     const issues: string[] = [];
     if (cost.massKg > limitKg) issues.push(`Too heavy for the launchpad: ${formatMass(cost.massKg)}, and it takes ${formatMass(limitKg)}. Upgrade it in Mission control.`);
@@ -648,6 +657,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   };
   /** The design's cost and mass against the funds and the launchpad, for the builder in a career. */
   const builderCareerText = (funds: number, limitKg: number): string => {
+    if (builder.blank) return `Funds ${formatFunds(funds)} · Launchpad takes ${formatMass(limitKg)}`;
     const cost = designCost(builder.design, sim.catalog);
     return `Cost ${formatFunds(cost.totalFunds)} of ${formatFunds(funds)} · Mass ${formatMass(cost.massKg)} of ${formatMass(limitKg)}`;
   };
@@ -696,6 +706,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
         currentGame = game;
         scene.load(career ? { ...emptyWorld(), career: newCareer(sim.catalog) } : emptyWorld());
         beforeLaunch = null;
+        // A new game starts with a bare table: just the grid.
+        builder.startNew();
         setMode('spaceCentre');
         // The tutorial flies the starter rocket, which a new career has not researched.
         if (career) showCareerIntro();

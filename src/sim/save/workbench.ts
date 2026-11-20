@@ -37,6 +37,8 @@ export interface Workbench {
   readonly loose: readonly LoosePiece[];
   /** Where the whole rocket sits on the table, relative to where it is drawn by default (builder drawing metres). */
   readonly rocket: { readonly xM: number; readonly yM: number };
+  /** A table with no rocket on it yet: `design` is only a stand-in that is never drawn, counted or launched. The first part dropped on the grid becomes the rocket. */
+  readonly blank?: true;
 }
 
 export interface WorkbenchFile {
@@ -45,12 +47,16 @@ export interface WorkbenchFile {
   readonly design: DesignFile;
   readonly loose: readonly LoosePiece[];
   readonly rocket: { readonly xM: number; readonly yM: number };
+  readonly blank?: true;
 }
 
 export const emptyWorkbench = (design: Blueprint): Workbench => ({ design, loose: [], rocket: { xM: 0, yM: 0 } });
 
+/** A bare table: nothing but the grid. `standIn` is any valid design (it is hidden until a part is placed). */
+export const blankWorkbench = (standIn: Blueprint): Workbench => ({ design: standIn, loose: [], rocket: { xM: 0, yM: 0 }, blank: true });
+
 export function serializeWorkbench(workbench: Workbench): WorkbenchFile {
-  return { kind: WORKBENCH_KIND, formatVersion: WORKBENCH_FORMAT_VERSION, design: serializeDesign(workbench.design), loose: workbench.loose, rocket: workbench.rocket };
+  return { kind: WORKBENCH_KIND, formatVersion: WORKBENCH_FORMAT_VERSION, design: serializeDesign(workbench.design), loose: workbench.loose, rocket: workbench.rocket, ...(workbench.blank ? { blank: true as const } : {}) };
 }
 
 const FileSchema = z.looseObject({
@@ -59,6 +65,7 @@ const FileSchema = z.looseObject({
   design: z.unknown(),
   loose: z.array(z.unknown()),
   rocket: z.object({ xM: z.number().finite(), yM: z.number().finite() }).optional(),
+  blank: z.boolean().optional(),
 });
 
 /**
@@ -98,5 +105,5 @@ export function deserializeWorkbench(raw: unknown, catalog: Catalog, source: str
       // A piece that cannot be read is left out; the rest of the table stays.
     }
   }
-  return { design, loose, rocket: file.rocket ?? { xM: 0, yM: 0 } };
+  return { design, loose, rocket: file.rocket ?? { xM: 0, yM: 0 }, ...(file.blank ? { blank: true as const } : {}) };
 }

@@ -7,7 +7,7 @@ import { drawnX } from '../render/flightView/vesselGraphic';
 import type { Blueprint } from '../sim/data/blueprintSchema';
 import type { PartDef } from '../sim/data/partSchema';
 import type { Vec2 } from '../sim/math/vec2';
-import { emptyWorkbench, type LoosePiece, type Workbench } from '../sim/save/workbench';
+import { blankWorkbench, emptyWorkbench, type LoosePiece, type Workbench } from '../sim/save/workbench';
 import { getBody } from '../sim/bodies/system';
 import { assemble, type Assembly } from '../sim/vessel/assemble';
 import { designIssues } from '../sim/vessel/blueprint';
@@ -93,6 +93,10 @@ function placedWorkbench(sim: SimContext, workbench: Workbench): Workbench {
   const loose = workbench.loose.map((piece) => ({ ...piece, blueprint: withStoredPlaces(piece.blueprint, sim.catalog) }));
   return { ...workbench, design, loose };
 }
+
+/** What a bare table shows for its rocket. */
+const NO_ASSEMBLY: Assembly = { core: [], allParts: [], columns: [], sideParts: [], heightM: 0, maxDiameterM: 0, lowestM: 0 };
+const NO_STATS: VesselStats = { stages: [], totalMassKg: 0, totalVacuumDeltaVMS: 0, totalSeaLevelDeltaVMS: 0 };
 
 export class BuilderScene {
   private history: History<Workbench>;
@@ -184,6 +188,11 @@ export class BuilderScene {
     return this.history.present;
   }
 
+  /** Whether the table is bare (no rocket yet). */
+  get blank(): boolean {
+    return this.history.present.blank === true;
+  }
+
   /** How many loose sections are on the table. */
   get looseCount(): number {
     return this.history.present.loose.length;
@@ -191,6 +200,7 @@ export class BuilderScene {
 
   /** Why the design cannot be launched: problems with the stack, and anything not researched yet. */
   get issues(): string[] {
+    if (this.blank) return ['the table is empty: place a part to start a rocket'];
     return [
       ...designIssues(this.design, this.sim.catalog),
       ...lockedIssues(this.design, this.rules, this.sim.catalog),
@@ -238,8 +248,14 @@ export class BuilderScene {
     this.onChange(this.history.present);
   }
 
+  /** A bare table: just the grid, ready for the first part. */
   startNew(): void {
-    this.open(newDesign('Untitled rocket', this.sim.catalog));
+    this.history = startHistory(blankWorkbench(withStoredPlaces(newDesign('Untitled rocket', this.sim.catalog), this.sim.catalog)));
+    this.selectedId = null;
+    this.continuousTag = null;
+    this.carry = null;
+    this.fitted = false;
+    this.onChange(this.history.present);
   }
 
   rename(name: string): void {
@@ -292,6 +308,12 @@ export class BuilderScene {
 
   deleteSelected(): void {
     if (!this.selectedId || this.carry) return;
+    // A rocket of one part: deleting it clears the rocket off the table.
+    if (this.design.parts.length === 1 && this.design.parts[0]!.id === this.selectedId) {
+      this.selectedId = null;
+      this.commit({ ...blankWorkbench(this.design), loose: this.history.present.loose });
+      return;
+    }
     let result = deletePart(this.design, this.sim.catalog, this.selectedId);
     if (!result) return;
     // A twin goes with it (the menu says so).
@@ -359,6 +381,7 @@ export class BuilderScene {
   }
 
   private assemblyOf(blueprint: Blueprint): Assembly {
+    if (this.blank && blueprint === this.history.present.design) return NO_ASSEMBLY;
     let assembly = this.assemblies.get(blueprint);
     if (!assembly) {
       assembly = assemble(blueprint, this.sim.catalog);
@@ -534,6 +557,15 @@ export class BuilderScene {
     const present = this.history.present;
     const withoutCarried = [...(carry.origin === 'loose' ? present.loose.filter((_, index) => index !== carry.looseIndex) : present.loose), ...(carry.orphans ?? [])];
     if (!carry.moved) return;
+    if (present.blank && where === 'rocketArea' && carry.origin !== 'placed') {
+      // On a bare table the first part set down is the rocket.
+      const anchor = this.anchorOf(carry.piece);
+      const step = this.gridStepM();
+      const at = step > 0 ? { x: Math.round(centre.x / step) * step, y: Math.round(centre.y / step) * step } : centre;
+      this.selectedId = null;
+      this.commit({ design: { ...carry.piece, name: present.design.name }, loose: withoutCarried, rocket: { xM: at.x - anchor.x, yM: at.y - anchor.y } });
+      return;
+    }
     if (where === 'palette') {
       // Dropped on the parts list: a new part is dropped, a lifted one deleted.
       if (carry.origin === 'placed') this.commitRocket({ rocket: carry.rest, loose: [] }, withoutCarried, origin);
@@ -622,7 +654,7 @@ export class BuilderScene {
       name: this.design.name,
       selected,
       selectedInfo: selected ? this.selectionInfo(selected.instanceId) : null,
-      canDeleteSelected: selected !== null && selected.parentId !== null,
+      canDeleteSelected: selected !== null && (selected.parentId !== null || this.design.parts.length === 1),
       canUndo: canUndo(this.history),
       canRedo: canRedo(this.history),
       issues: this.issues,
@@ -647,12 +679,13 @@ export class BuilderScene {
       notice: this.notice?.text ?? null,
       staging,
       selectedStage: this.selectedStage,
-      manualStaging: hasManualStaging(this.design, this.sim.catalog),
+      manualStaging: !this.blank && hasManualStaging(this.design, this.sim.catalog),
     });
   }
 
   /** The engineer's figures for the design, against the chosen body. */
   private stats(): VesselStats {
+    if (this.blank) return NO_STATS;
     const body = getBody(this.sim.bodies, this.engineerBodyId);
     const tuning = this.sim.catalog.tuning;
     return vesselStats(staged(this.design, this.sim.catalog), this.sim.catalog, {
@@ -664,6 +697,7 @@ export class BuilderScene {
 
   /** Centre of mass full and empty, and the chosen stage's centre of thrust (the first stage's if none is chosen). */
   private markers(stats: VesselStats): BuilderMarkers {
+    if (this.blank) return builderMarkers(NO_ASSEMBLY, stats, null);
     return builderMarkers(assemble(this.design, this.sim.catalog), stats, this.selectedStage);
   }
 
@@ -683,6 +717,7 @@ export class BuilderScene {
 
   /** The staging list: each stage's parts, a twin pair shown once. */
   private stagingRows(): StagingRow[] {
+    if (this.blank) return [];
     const design = staged(this.design, this.sim.catalog);
     const stages = [...new Set(design.parts.flatMap((part) => (part.stage === undefined ? [] : [part.stage])))].sort((a, b) => a - b);
     return stages.map((stage) => {

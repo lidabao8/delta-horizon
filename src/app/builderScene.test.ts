@@ -73,3 +73,24 @@ describe('the builder scene, with its parts picked by id', () => {
     expect(built.design.parts).toHaveLength(count);
   });
 });
+
+describe('a bare table', () => {
+  it('has no rocket, cannot launch, and deleting the only part clears the table', () => {
+    const { built, select } = scene();
+    built.startNew();
+    expect(built.blank).toBe(true);
+    expect(built.issues.length).toBeGreaterThan(0);
+    // The rocket is the stand-in's one part; once on the table, deleting it makes the table bare again.
+    (built as unknown as { history: { present: Workbench } }).history.present = { ...built.workbench, blank: undefined } as Workbench;
+    select(built.design.parts[0]!.id);
+    built.deleteSelected();
+    expect(built.blank).toBe(true);
+  });
+
+  it('survives a save and load as a bare table', async () => {
+    const { serializeWorkbench, deserializeWorkbench, blankWorkbench } = await import('../sim/save/workbench');
+    const catalog = testCatalog();
+    const bare = blankWorkbench(withStoredPlaces(boosterRocket({}), catalog));
+    expect(deserializeWorkbench(serializeWorkbench(bare), catalog, 'test').blank).toBe(true);
+  });
+});
