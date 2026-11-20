@@ -124,9 +124,9 @@ Run `npm test` before declaring any physics change done.
 
 ## Current milestone
 
-**Milestones 1, 2, 3, 3b, 4, 5, 7 and SFS are built** (list in `docs/decisions.md`; each `docs/milestone-N.md` holds its plan, values and status).
+**Milestones 1, 2, 3, 3b, 4, 5, 7, SFS and 8 are built** (list in `docs/decisions.md`; each `docs/milestone-N.md` holds its plan, values and status).
 
-**Milestone SFS (a Spaceflight Simulator style builder) is built** (`docs/milestone-sfs.md`: free placement, quarter turns and flip on a grid, joins by touching faces, every part's `place` stored, one placed assembler). **Next: Milestone 8 (science depth)** waits until the user chooses it; `docs/next-session-prompt.md` is its prompt.
+**Milestone SFS (a Spaceflight Simulator style builder) is built** (`docs/milestone-sfs.md`: free placement, quarter turns and flip on a grid, joins by touching faces, every part's `place` stored, one placed assembler). **Milestone 8 (science depth, game rules, Science mode) is built** (`docs/milestone-8.md`: rules in the world, four instruments as overlay parts, regions, flyby, experiments paid by location, a science list, Science mode). **Next, queued by the user:** gimbal visuals, every engine gimbals (remove the Gimbal Engine), RCS exhaust effects and an RCS off switch; `docs/next-session-prompt.md` is the prompt.
 
 For any session, read `docs/handoff.md` (state, known limits, hand checks) and `docs/design-status.md` (what of DESIGN.md exists). Follow an approved milestone plan step by step without asking again; ask only to depart from it.
 
@@ -137,7 +137,7 @@ The full list, with dates and reasons, is in `docs/decisions.md`. The ones that 
 - **Scope:** Eras 0–4 only; inner system only (Ember, Vesper, Cradle with Lumen and Pip, Rust, maybe the Shards). Desktop, keyboard and mouse.
 - **Removed:** N-body (patched conics always), wings, fins and lift (so no spaceplanes, jets or runway), ullage, joints and flex, signal delay, boil-off, oceans. One generic propellant; engines differ only by Isp and thrust.
 - **Changed:** fun before realism; ~1/10 scale with real gravity; bodies rotate; Isp vs pressure is core. Reliability failures are off unless a game's rules switch them on; rules are chosen at game creation (Hardcore is a preset). Sandbox is everything unlocked with no money.
-- **Saves:** save format 12, designs and blueprints format 4 (every part has a `place`); every bump adds a migration and an old-version fixture. The design library is shared by all saves.
+- **Saves:** save format 13 (game rules, experiment lists, vessel science), designs and blueprints format 4 (every part has a `place`; Milestone 8's `overlay` node only widened it); every bump adds a migration and an old-version fixture. The design library is shared by all saves.
 - **Text:** user-facing text uses American spelling; identifiers and saved names do not change.
 - **Tests:** golden records (`golden*.test.ts`) hold flights bit-for-bit; `mission.test.ts` and `progression.test.ts` are the balance checks, flown by the `Pilot` in `src/sim/testing/flights.ts` with only a player's controls.
 - **Dev tools:** the dev build exposes `window.__dh` (world, readouts, audio, dispatch, scenarios, advance); test scenarios are in `scenarios.ts`.

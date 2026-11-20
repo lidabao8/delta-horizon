@@ -91,6 +91,7 @@ What of `DESIGN.md` exists, section by section, as of 2026-11-14 (Milestones 1, 
 - RK4 for the active vessel, Kepler rails for the rest: **built.**
 - One rigid body per vessel: **built.** Computed joint loads: **not built.**
 - Physics warp to 16× (more fixed steps per tick, never a larger step; engines only up to 4×; a drop to 4× near the ground and under a parachute), rails warp to 100,000×: **built** (16× since Milestone 4b). A warp indicator shows the levels, the speed delivered and why a level is refused. Burn under rails warp: **not built** (by decision).
+- Science depth (Milestone 8): **built**: game rules and presets, four instruments (overlay parts), regions, flyby, experiments paid by location, the science list, Science mode. Camera, Geiger counter, mapping camera and surface sample were dropped by the user. Not built: the sample-return bonus.
 - Warp catch-up rule: **built** as a rule; career science is sampled once per tick (documented; checked at 16× in Milestone 4b).
 - Parts, planets and tech in JSON: **built** (`data/`, validated on load).
 
