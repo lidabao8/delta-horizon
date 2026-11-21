@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { Vec2 } from '../../sim/math/vec2';
+import { atmosphereRings } from '../skyColour';
 import { asymptoteTrueAnomaly } from '../../sim/orbit/anomaly';
 import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements';
 
@@ -22,6 +23,9 @@ export interface MapBody {
   /** Top of the atmosphere above the surface, or 0. */
   readonly atmosphereM: number;
   readonly skyColor: number;
+  /** The sky's colour in thin air, and the air's scale height: with `skyColor` they give the same fade as the flight view. */
+  readonly skyHighColor: number;
+  readonly scaleHeightM: number;
   /** Sphere of influence, or Infinity for the root body. */
   readonly soiRadiusM: number;
   /** The body's own orbit, drawn around `orbitCentre`. */
@@ -282,9 +286,12 @@ export class MapView {
       const radiusPx = Math.max(3, body.radiusM * this.zoom);
       if (this.farOff(at, radiusPx)) continue;
       if (body.atmosphereM > 0) {
-        this.icons.circle(at.x, at.y, radiusPx + body.atmosphereM * this.zoom).fill({ color: body.skyColor, alpha: 0.35 });
+        for (const ring of atmosphereRings(body.atmosphereM, body.scaleHeightM, body.skyColor, body.skyHighColor)) {
+          this.icons.circle(at.x, at.y, radiusPx + ring.altitudeM * this.zoom).fill({ color: ring.color, alpha: ring.alpha });
+        }
       }
       this.icons.circle(at.x, at.y, radiusPx).fill(body.color);
+      this.shadeSphere(at, radiusPx, body.position);
       if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
       this.label(body.name, at.x, at.y + radiusPx + 6, 0.5);
     }
@@ -465,6 +472,28 @@ export class MapView {
   }
 
   /** The target's mark: a ring broken into four arcs with ticks pointing inward, unlike any other marker. */
+  /**
+   * Turns a flat disc into a lit ball: a few paler discs that sit nearer the light, and a dark rim. The light is Halcyon,
+   * so the lit side faces the star; the star itself (at the origin) is left flat.
+   */
+  private shadeSphere(at: Vec2, radiusPx: number, position: Vec2): void {
+    if (radiusPx < 6) return;
+    const sun = this.toScreen({ x: 0, y: 0 });
+    const dx = sun.x - at.x;
+    const dy = sun.y - at.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 1e-6 || (position.x === 0 && position.y === 0)) return;
+    const lx = dx / length;
+    const ly = dy / length;
+    for (let k = 1; k <= 4; k += 1) {
+      const r = radiusPx * (1 - 0.2 * k);
+      const shift = radiusPx - r;
+      this.icons.circle(at.x + lx * shift * 0.7, at.y + ly * shift * 0.7, r).fill({ color: 0xffffff, alpha: 0.05 });
+    }
+    // The far side falls into shadow: a dark rim drawn as a thick ring on the side away from the light.
+    this.icons.circle(at.x, at.y, radiusPx * 0.96).stroke({ width: Math.max(2, radiusPx * 0.08), color: 0x000000, alpha: 0.22 });
+  }
+
   private targetRing(x: number, y: number, radiusPx: number): void {
     const g = this.icons;
     for (let quarter = 0; quarter < 4; quarter += 1) {

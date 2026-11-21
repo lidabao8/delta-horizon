@@ -364,6 +364,8 @@ export class FlightScene {
         color: hexToNumber(appearance.groundColor),
         atmosphereM: body.atmosphere?.topAltitudeM ?? 0,
         skyColor: hexToNumber(appearance.skyLowColor ?? appearance.groundColor),
+        skyHighColor: hexToNumber(appearance.skyHighColor ?? appearance.skyLowColor ?? appearance.groundColor),
+        scaleHeightM: body.atmosphere?.scaleHeightM ?? 1,
         soiRadiusM: body.soiRadiusM,
         orbit: body.orbit ? elementsFromState(body.orbit.epochState, body.orbit.parentMu) : null,
         orbitCentre: parentPosition,
