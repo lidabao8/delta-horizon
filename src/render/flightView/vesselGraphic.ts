@@ -2,6 +2,8 @@ import type { Graphics } from 'pixi.js';
 import { isSideways, partUp, type Assembly, type StackPart } from '../../sim/vessel/assemble';
 import { PALETTE } from '../palette';
 import { portFacing } from '../../sim/vessel/ports';
+import { drawEngine, drawShroud, BELLS, engineKind } from './engineGraphic';
+import { shadeProfile, shadeSolid } from './shading';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
 
 /**
@@ -32,6 +34,12 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0): void {
       const part = column[index]!;
       if (isSideways(part)) drawTurned(part);
       else drawPart(pen(part), part, assembly);
+      // An engine straight above a stack decoupler is shrouded by it: a drawing of the decoupler, so it goes when the decoupler does.
+      const below = column[index + 1];
+      if (part.def.engine && below?.def.decoupler && !isSideways(part) && !isSideways(below) && !part.reversed && !below.reversed) {
+        const bellM = part.heightM * BELLS[engineKind(part.def)].joint;
+        drawShroud(g, drawnX(below), below.bottomM + below.heightM, Math.min(bellM, part.heightM * 0.9), below.diameterM);
+      }
     }
   }
   // Instruments (Milestone 8b) sit in front of their host: a small box with a lens.
@@ -120,26 +128,27 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly): void {
     // A probe core: a grey box with a small dish on top.
     rect(-half, y, d, h).fill(PALETTE.probeBody);
     rect(-half, y + h * 0.7, d, h * 0.3).fill(PALETTE.capsuleShade);
+    shadeSolid(g, cx, y, h, half);
     g.circle(cx, y + h * 0.35, d * 0.14).fill(PALETTE.window);
   } else if (part.def.command) {
     poly([-half, y, half, y, 0.3 * d, y + h, -0.3 * d, y + h]).fill(PALETTE.capsule);
     rect(-half, y, d, h * 0.12).fill(PALETTE.capsuleShade);
+    shadeSolid(g, cx, y, h, half, 0.3 * d);
     g.circle(cx, y + h * 0.55, d * 0.12).fill(PALETTE.window);
   } else if (part.def.tank) {
     const band = Math.min(0.14, h * 0.12);
     rect(-half, y, d, h).fill(PALETTE.tank);
     rect(-half, y, d, band).fill(PALETTE.tankBand);
     rect(-half, y + h - band, d, band).fill(PALETTE.tankBand);
-    // A shaded side gives the cylinder some roundness.
-    rect(half * 0.45, y, half * 0.55, h).fill({ color: 0x000000, alpha: 0.08 });
+    // Lit from the left: the cylinder is rounded by shading.
+    shadeSolid(g, cx, y, h, half);
   } else if (part.def.engine) {
-    const blockBottom = y + h * 0.6;
-    poly([-0.2 * d, blockBottom, 0.2 * d, blockBottom, 0.4 * d, y, -0.4 * d, y]).fill(PALETTE.engineBell);
-    rect(-0.3 * d, blockBottom, 0.6 * d, h * 0.4).fill(PALETTE.engineBlock);
+    drawEngine(g, part.def, cx, y, h, d);
   } else if (part.def.decoupler || part.def.radialDecoupler) {
     rect(-half, y, d, h).fill(PALETTE.decoupler);
     if (part.def.decoupler) rect(-half, y + h * 0.3, d, h * 0.4).fill(PALETTE.decouplerStripe);
     else rect(-half * 0.4, y, d * 0.4, h).fill(PALETTE.decouplerStripe);
+    shadeSolid(g, cx, y, h, half);
   } else if (part.def.dockingPort) {
     // A docking port: a dark collar with a bright plate on its open face, so the player sees which way it points.
     // Drawn in the part's own frame: a turned stack port's open face is its own top or bottom.
@@ -176,9 +185,11 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly): void {
   } else if (part.def.battery) {
     rect(-half, y, d, h).fill(PALETTE.batteryBody);
     rect(-half, y + h * 0.4, d, h * 0.2).fill(PALETTE.tankBand);
+    shadeSolid(g, cx, y, h, half);
   } else if (part.def.parachute) {
     g.roundRect(cx - half, y, d, h, Math.min(half, h) * 0.6).fill(PALETTE.parachutePack);
     rect(-half, y, d, h * 0.25).fill(PALETTE.capsuleShade);
+    shadeSolid(g, cx, y, h, half);
   } else if (part.def.shape === 'cone') {
     // An ogive: curved sides closing to a small rounded tip.
     const points: number[] = [];
@@ -190,6 +201,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly): void {
     for (let i = steps; i >= 0; i -= 1) points.push(-points[i * 2]!, points[i * 2 + 1]!);
     poly(points).fill(PALETTE.capsule);
     rect(-half, y, d, Math.min(0.1, h * 0.1)).fill(PALETTE.tankBand);
+    shadeProfile(g, cx, y, h, (t) => half * (0.06 + 0.94 * (1 - t) ** 0.62), 10);
   } else {
     rect(-half, y, d, h).fill(PALETTE.tankBand);
   }

@@ -10,6 +10,8 @@ export const PALETTE = {
   tankBand: 0x8d96a3,
   engineBlock: 0x5b626e,
   engineBell: 0x3a3f48,
+  engineSolid: 0x9a5444,
+  shroud: 0x4a505b,
   decoupler: 0x2d3139,
   decouplerStripe: 0xe0b23a,
   parachutePack: 0xd9662f,
