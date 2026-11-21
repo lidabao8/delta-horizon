@@ -35,6 +35,10 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
       if (isSideways(part)) drawTurned(part);
       else drawPart(pen(part), part, assembly, animatedBells && engineKind(part.def) === 'gimbal' && !isShrouded(column, index));
       // An engine straight above a stack decoupler is shrouded by it: a drawing of the decoupler, so it goes when the decoupler does.
+      // A stack decoupler with nothing above it (a stage that has dropped away) keeps its shroud, empty: it left with the decoupler.
+      if (index === 0 && part.def.decoupler && !isSideways(part) && !part.reversed) {
+        drawShroud(g, drawnX(part), part.bottomM + part.heightM, part.diameterM * 0.45, part.diameterM);
+      }
       const below = column[index + 1];
       if (below && isShrouded(column, index)) {
         const bellM = part.heightM * BELLS[engineKind(part.def)].joint;
@@ -47,8 +51,19 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
     const cx = drawnX(part);
     const w = part.diameterM;
     const h = part.heightM;
+    if (part.def.fairing) {
+      // A fairing: a pale translucent shell, ogive-topped, over what it covers, with a seam down the middle.
+      const half = w / 2;
+      const top = part.centreM + h / 2;
+      const shoulder = top - h * 0.28;
+      g.poly([cx - half, part.centreM - h / 2, cx + half, part.centreM - h / 2, cx + half, shoulder, cx + half * 0.55, top - h * 0.08, cx, top, cx - half * 0.55, top - h * 0.08, cx - half, shoulder]).fill({ color: PALETTE.fairingShell, alpha: 0.82 });
+      shadeSolid(g, cx, part.centreM - h / 2, shoulder - (part.centreM - h / 2), half);
+      g.rect(cx - 0.012, part.centreM - h / 2, 0.024, h * 0.9).fill({ color: 0x000000, alpha: 0.3 });
+      continue;
+    }
     const colour = part.def.battery ? PALETTE.batteryBody : part.def.solar ? PALETTE.solarPanel : part.def.antenna ? PALETTE.dish : part.def.fuelCell ? 0xb0704a : 0xe0a030;
     g.roundRect(cx - w / 2, part.centreM - h / 2, w, h, Math.min(w, h) * 0.2).fill(colour).stroke({ width: 0.02, color: 0x303030 });
+    shadeSolid(g, cx, part.centreM - h / 2, h, w / 2);
     g.circle(cx, part.centreM, Math.min(w, h) * 0.22).fill(0x20252c);
   }
 }
@@ -157,6 +172,8 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     rect(-half, y, d, h * 0.12).fill(PALETTE.capsuleShade);
     shadeSolid(g, cx, y, h, half, 0.3 * d);
     g.circle(cx, y + h * 0.55, d * 0.12).fill(PALETTE.window);
+  } else if (part.def.engine) {
+    drawEngine(g, part.def, cx, y, h, d, 0, !bellApart);
   } else if (part.def.tank) {
     const band = Math.min(0.14, h * 0.12);
     rect(-half, y, d, h).fill(PALETTE.tank);
@@ -164,8 +181,12 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     rect(-half, y + h - band, d, band).fill(PALETTE.tankBand);
     // Lit from the left: the cylinder is rounded by shading.
     shadeSolid(g, cx, y, h, half);
-  } else if (part.def.engine) {
-    drawEngine(g, part.def, cx, y, h, d, 0, !bellApart);
+  } else if (part.def.heatShield) {
+    // A heat shield: a shallow dished disc of dark ablator, wide at the face that meets the air (its bottom) and capped by a thin plate.
+    poly([-half, y, half, y, half * 0.82, y + h * 0.7, -half * 0.82, y + h * 0.7]).fill(PALETTE.ablator);
+    rect(-half * 0.82, y + h * 0.7, d * 0.82, h * 0.3).fill(PALETTE.engineBlock);
+    shadeSolid(g, cx, y, h * 0.7, half, half * 0.82);
+    rect(-half * 0.5, y + h * 0.1, d * 0.5, h * 0.12).fill({ color: 0x000000, alpha: 0.25 });
   } else if (part.def.decoupler || part.def.radialDecoupler) {
     rect(-half, y, d, h).fill(PALETTE.decoupler);
     if (part.def.decoupler) rect(-half, y + h * 0.3, d, h * 0.4).fill(PALETTE.decouplerStripe);
@@ -178,11 +199,13 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     const facing = part.reversed && (merged === 'up' || merged === 'down') ? (merged === 'up' ? 'down' : 'up') : merged;
     if (part.def.dockingPort.kind === 'stack') {
       poly([-half, y, half, y, half * 0.8, y + h, -half * 0.8, y + h]).fill(PALETTE.decoupler);
+      shadeSolid(g, cx, y, h, half, half * 0.8);
       const plate = Math.min(0.08, h * 0.3);
       if (facing === 'up') rect(-half * 0.8, y + h - plate, d * 0.8, plate).fill(PALETTE.portFace);
       if (facing === 'down') rect(-half, y, d, plate).fill(PALETTE.portFace);
     } else {
       rect(-half, y, d, h).fill(PALETTE.decoupler);
+      shadeSolid(g, cx, y, h, half);
       const plate = Math.min(0.08, d * 0.3);
       // The sim's left is the drawing's −x.
       if (facing === 'left') rect(-half, y + h * 0.1, plate, h * 0.8).fill(PALETTE.portFace);
@@ -191,6 +214,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   } else if (part.def.rcs) {
     // An RCS block: a dark housing with a nozzle at each end and one facing outward.
     rect(-half, y, d, h).fill(PALETTE.decoupler);
+    shadeSolid(g, cx, y, h, half);
     const nozzle = Math.min(d, h) * 0.35;
     rect(-nozzle / 2, y + h - nozzle * 0.4, nozzle, nozzle * 0.8).fill(PALETTE.decouplerStripe);
     rect(-nozzle / 2, y - nozzle * 0.4, nozzle, nozzle * 0.8).fill(PALETTE.decouplerStripe);
@@ -200,6 +224,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     // A solar array: a long blue panel with a grid.
     rect(-half, y, d, h).fill(PALETTE.solarPanel);
     for (let i = 1; i < 4; i += 1) rect(-half, y + (h * i) / 4 - 0.01, d, 0.02).fill(PALETTE.solarGrid);
+    shadeSolid(g, cx, y, h, half);
   } else if (part.def.antenna) {
     // A dish: a bowl on a short mast.
     rect(-d * 0.06, y, d * 0.12, h * 0.55).fill(PALETTE.decouplerStripe);
@@ -226,6 +251,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     shadeProfile(g, cx, y, h, (t) => half * (0.06 + 0.94 * (1 - t) ** 0.62), 10);
   } else {
     rect(-half, y, d, h).fill(PALETTE.tankBand);
+    shadeSolid(g, cx, y, h, half);
   }
 }
 

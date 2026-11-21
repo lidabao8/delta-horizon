@@ -100,7 +100,7 @@ export class Emitters {
   }
 
   /** A small short jet from each RCS nozzle that fires for the keys held, in the direction its exhaust goes. */
-  rcs(layer: ParticleLayer, vessel: EmitterVessel, assembly: Assembly, intent: RcsIntent, rotationRad: number, dtS: number): void {
+  rcs(layer: ParticleLayer, vessel: EmitterVessel, assembly: Assembly, intent: RcsIntent, dtS: number): void {
     for (const part of assembly.allParts) {
       if (!part.def.rcs || part.reversed || isSideways(part)) continue;
       const half = part.diameterM / 2;
@@ -114,16 +114,16 @@ export class Emitters {
         const drawY = n.end === 'top' ? part.bottomM + part.heightM : n.end === 'bottom' ? part.bottomM : part.bottomM + part.heightM / 2;
         const count = this.due(`${vessel.id}/${part.instanceId}/${n.end}`, 22, dtS);
         if (count === 0) continue;
-        const at = toBodyFixed(drawingToBody(vessel, drawX, drawY), rotationRad);
-        const dir = toBodyFixed(drawingDirection(vessel, n.dx, n.dy), rotationRad);
         for (let i = 0; i < count; i += 1) {
           const speed = 7 + 3 * this.random();
           layer.emit({
-            x: at.x,
-            y: at.y,
-            vx: dir.x * speed,
-            vy: dir.y * speed,
-            lifeS: 0.3,
+            // In the vessel's own drawing frame: the jet rides with it, however fast it moves.
+            x: drawX,
+            y: drawY,
+            vx: n.dx * speed,
+            vy: n.dy * speed,
+            vesselId: vessel.id,
+            lifeS: 0.35,
             startSizeM: Math.max(0.12, nozzle * 0.6),
             endSizeM: Math.max(0.35, nozzle * 1.6),
             startColor: 0xf2f8ff,

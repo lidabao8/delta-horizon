@@ -10,7 +10,7 @@ import { hexToNumber } from '../palette';
 import type { ArcView } from './arc';
 import { GroundLayer } from './ground';
 import { ExplosionLayer } from './explosions';
-import { Emitters, type RcsIntent } from '../effects/emitters';
+import { Emitters, drawingToBody, type EmitterVessel, type RcsIntent } from '../effects/emitters';
 import { particleCap, type Quality } from '../effects/exhaust';
 import { ParticleLayer } from '../effects/particles';
 import { drawParachute } from './parachute';
@@ -151,6 +151,8 @@ export class FlightView {
   private readonly emitters = new Emitters();
   private lastTimeS = Number.NaN;
   private particleDtS = 0;
+  /** Where each drawn vessel is this frame, for the jets that ride with a vessel. */
+  private readonly poses = new Map<string, EmitterVessel>();
   private readonly labels = new Map<string, Text>();
 
   constructor(private readonly catalog: Catalog) {
@@ -202,13 +204,20 @@ export class FlightView {
       this.emitters.reset();
     }
 
+    this.poses.clear();
+    for (const vessel of frame.vessels) this.poses.set(vessel.id, vessel);
     this.updateVessels(frame);
 
     const rotation = frame.bodyRotationRad;
     const cos = Math.cos(rotation);
     const sin = Math.sin(rotation);
     if (this.particleDtS > 0) {
-      this.particles.update(this.particleDtS, (x, y) => ({ x: x * cos - y * sin - camera.focus.x, y: x * sin + y * cos - camera.focus.y }), viewRadiusM(camera) * 1.2);
+      this.particles.update(this.particleDtS, (x, y) => ({ x: x * cos - y * sin - camera.focus.x, y: x * sin + y * cos - camera.focus.y }), viewRadiusM(camera) * 1.2, (id, x, y) => {
+        const pose = this.poses.get(id);
+        if (!pose) return null;
+        const at = drawingToBody(pose, x, y);
+        return { x: at.x - camera.focus.x, y: at.y - camera.focus.y };
+      });
     }
 
     this.explosions.update(frame.timeS, (longitudeRad) => {
@@ -319,7 +328,7 @@ export class FlightView {
       this.emitters.smoke(this.particles, vessel, sources, vessel.pressureFraction, this.quality, (source) => nozzleClearanceM(vessel, body.radiusM, source.x, source.y), frame.bodyRotationRad, dtS);
     }
     if (vessel.rcs && (vessel.rcs.along !== 0 || vessel.rcs.across !== 0 || vessel.rcs.steer !== 0)) {
-      this.emitters.rcs(this.particles, vessel, sprite.assembly, vessel.rcs, frame.bodyRotationRad, dtS);
+      this.emitters.rcs(this.particles, vessel, sprite.assembly, vessel.rcs, dtS);
     }
   }
 

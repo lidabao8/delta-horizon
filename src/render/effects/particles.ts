@@ -30,6 +30,11 @@ export interface ParticleSpec {
   readonly startColor: number;
   readonly endColor: number;
   readonly alpha: number;
+  /**
+   * Set for a jet that rides with a vessel (an RCS puff): then x, y, vx and vy are in that vessel's drawing frame, not the
+   * body-fixed one, so the jet stays at its nozzle however fast the vessel moves.
+   */
+  readonly vesselId?: string;
 }
 
 interface Particle extends ParticleSpec {
@@ -86,13 +91,15 @@ export class ParticleLayer {
 
   /**
    * Ages every particle by `dtS` of game time and places the sprites. `toWorld` turns a body-fixed position into the
-   * drawing's world position (relative to the camera focus); sprites farther than `zoomLimitM` from the focus are hidden.
+   * drawing's world position (relative to the camera focus), and `fromVessel` does the same for a jet riding with a vessel (null when that vessel is not drawn); sprites farther than `zoomLimitM` from the focus are hidden.
    */
-  update(dtS: number, toWorld: (x: number, y: number) => Vec2, zoomLimitM: number): void {
+  update(dtS: number, toWorld: (x: number, y: number) => Vec2, zoomLimitM: number, fromVessel: (vesselId: string, x: number, y: number) => Vec2 | null = () => null): void {
     const survivors: Particle[] = [];
     for (const p of this.live) {
       p.ageS += dtS;
       if (p.ageS >= p.lifeS) continue;
+      // A vessel-borne jet whose vessel is gone is dropped.
+      if (p.vesselId !== undefined && fromVessel(p.vesselId, p.px, p.py) === null) continue;
       const slow = Math.exp(-2.5 * dtS);
       const vx = p.vx * slow;
       const vy = p.vy * slow;
@@ -118,7 +125,7 @@ export class ParticleLayer {
         continue;
       }
       const t = p.ageS / p.lifeS;
-      const at = toWorld(p.px, p.py);
+      const at = (p.vesselId !== undefined ? fromVessel(p.vesselId, p.px, p.py) : null) ?? toWorld(p.px, p.py);
       const sizeM = p.startSizeM + (p.endSizeM - p.startSizeM) * t;
       sprite.visible = Math.abs(at.x) < zoomLimitM && Math.abs(at.y) < zoomLimitM;
       sprite.position.set(at.x, at.y);
