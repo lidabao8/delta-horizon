@@ -1122,6 +1122,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   // The part menu (Milestone 7b): a right click on a part of the flown vessel in the flight view.
   const partMenu = new PartMenu((action) => {
     if (action.pump) pumpPanel.show(action.pump);
+    if (action.view) scene.viewOnPart(action.view.partId);
     if (action.command) scene.queue(action.command);
   });
   ui.append(partMenu.element);

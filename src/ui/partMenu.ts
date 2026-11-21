@@ -26,6 +26,8 @@ export interface PartMenuAction {
   readonly title: string;
   /** The command it sends, if any. */
   readonly command?: Command;
+  /** Centers the flight view on this part (`partId`), or back on the vessel (null): a camera choice, no command. */
+  readonly view?: { readonly partId: string | null };
   /** Opens the pump with this tank chosen as the source or the destination. */
   readonly pump?: { readonly from?: string; readonly to?: string };
   /** Why it cannot be used now, or absent when it can. */
@@ -65,7 +67,7 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
     lines.push({ label: 'Status', value: status });
     lines.push({ label: 'Isp here', value: `${Math.round(ispAt(def.engine, pressurePa))} s` });
     lines.push({ label: 'Thrust limit', value: percent(part.thrustLimit) });
-    lines.push({ label: 'Gimbal', value: 'None yet' });
+    lines.push({ label: 'Gimbal', value: def.engine.gimbalDeg ? `${def.engine.gimbalDeg}° either way` : 'Fixed' });
     const floor = Math.max(0.01, allowed(world.career, sim.catalog).minThrustLimit);
     actions.push({
       label: off ? 'Switch on' : 'Switch off',
@@ -107,6 +109,10 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
     lines.push({ label: 'Control', value: controlling ? 'The vessel is controlled from here' : 'Not controlling' });
     if (!controlling) actions.push({ label: 'Control from here', title: 'Point SAS and the attitude dial with this capsule', command: { type: 'setControlPart', partId } });
   }
+
+  // The camera (a drawing choice, no sim command): look at this part, or come back to the vessel.
+  actions.push({ label: 'Center view here', title: 'Move the flight camera to this part', view: { partId } });
+  actions.push({ label: 'Center on vessel', title: 'Put the camera back on the vessel', view: { partId: null } });
 
   return { title: def.name, lines, actions };
 }

@@ -1,12 +1,12 @@
 /**
- * The short wait between touchdown and the landed summary, so the vessel is
+ * The wait between touchdown and the landed summary, so the vessel is
  * seen to settle (an app setting, not the sim's tuning: the sim's `landed`
  * event and its timing do not change). A key press or a lift-off in that
  * time cancels the summary; a crash is never delayed.
  */
 
-/** Seconds of real time between touchdown and the landed summary. */
-export const TOUCHDOWN_PAUSE_S = 1.5;
+/** Seconds of real time between touchdown and the landed summary (1.5 until 2026-11-20; lengthened at the user's request). */
+export const TOUCHDOWN_PAUSE_S = 2.8;
 
 export interface TouchdownPause<T> {
   /** The landing waiting to be shown, or null. */

@@ -1,6 +1,8 @@
 import type { Assembly } from '../sim/vessel/assemble';
 import { VerticalAlignment, DEFAULT_ZOOM, zoomByWheel, type Camera } from '../render/camera';
 import type { FlightFrame, FlightView, FrameVessel } from '../render/flightView/flightView';
+import { drawingToBody } from '../render/effects/emitters';
+import { drawnX } from '../render/flightView/vesselGraphic';
 import { legsOutFraction } from '../render/flightView/legs';
 import { commNetwork, STATION_ID } from '../sim/world/comms';
 import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapVessel } from '../render/mapView/mapView';
@@ -100,6 +102,8 @@ export class FlightScene {
   private wreck: Wreck | null = null;
   private queued: Command[] = [];
   private zoom = DEFAULT_ZOOM;
+  private viewPartId: string | null = null;
+  private viewVesselId: string | null = null;
   private readonly alignment = new VerticalAlignment();
   private bodyId: string;
   private highestAltitudeM = 0;
@@ -219,6 +223,12 @@ export class FlightScene {
   /** Adds a command to be applied on the next step. */
   queue(command: Command): void {
     this.queued.push(command);
+  }
+
+  /** Centers the flight view on a part of the flown vessel, or back on the vessel when `partId` is null. Cleared when another vessel is flown. */
+  viewOnPart(partId: string | null): void {
+    this.viewPartId = partId;
+    this.viewVesselId = partId === null ? null : this.world.activeVesselId;
   }
 
   zoomBy(wheelDeltaY: number): void {
@@ -351,7 +361,16 @@ export class FlightScene {
               }
             : null,
       });
-      if (vessel.id === this.world.activeVesselId) focus = r;
+      if (vessel.id === this.world.activeVesselId) {
+        focus = r;
+        // "Center view on this part": the camera follows one part instead of the center of mass (a drawing choice only).
+        if (this.viewVesselId !== vessel.id) this.viewPartId = null;
+        if (this.viewPartId !== null) {
+          const part = assembly.allParts.find((candidate) => candidate.instanceId === this.viewPartId);
+          if (part) focus = drawingToBody(vessels[vessels.length - 1]!, drawnX(part), part.centreM);
+          else this.viewPartId = null;
+        }
+      }
     }
 
     if (!focus) {
