@@ -347,6 +347,7 @@ export class FlightScene {
         label: vessel.id !== this.world.activeVesselId && !vessel.isDebris ? vessel.name : null,
         engines: engineStatus(vessel, assembly).burningEngines.map(({ engine, output }) => ({ id: engine.part.instanceId, output })),
         gimbalCommand: earlier && earlier.motion.kind === 'physics' && vessel.motion.kind === 'physics' ? turnEffort(earlier, vessel, this.world.timeS - this.previous.timeS, this.sim.catalog.tuning.turnAcceleration.minRadS2 * 3) : 0,
+        debris: vessel.isDebris,
         rcs: rcsIntent(vessel, assembly),
         legsOut: legsOutFraction(vessel.legs, timeS, this.sim.catalog.tuning.legs.deployTimeS),
         pressureFraction: body.atmosphere

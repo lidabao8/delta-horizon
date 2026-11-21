@@ -56,6 +56,8 @@ export interface FrameVessel {
   readonly heatGlow?: number;
   /** How far a heat shield's ablator has worn, 0–1: the scorched look. Absent: none. */
   readonly scorch?: number;
+  /** True for a dropped stage or other debris: when it disappears from the frame, a burst marks where it was. */
+  readonly debris?: boolean;
   /** How hard the vessel is being turned by its controls, −1 (clockwise) to 1 (counter-clockwise): the gimbal nozzles swing against it. */
   readonly gimbalCommand?: number;
   /** The RCS keys held, when the vessel has RCS blocks with propellant to fire: for the jets. Absent: none. */
@@ -121,6 +123,9 @@ interface VesselSprite {
   readonly bells: Map<string, { readonly g: Graphics; readonly part: StackPart; swingRad: number }>;
   /** The smoothed steering the nozzles follow, −1 to 1. */
   gimbal: number;
+  /** Where it was last drawn (body-relative), and whether it is debris: for the burst when it is removed. */
+  lastR: Vec2 | null;
+  debris: boolean;
   /** Stands in for the hull when the vessel is too small to see. Always the same size on screen. */
   readonly marker: Graphics;
   blueprint: Blueprint | null;
@@ -287,6 +292,24 @@ export class FlightView {
     }
   }
 
+  /**
+   * Debris the sim has removed (out of range in air) leaves a burst of smoke and sparks where it last was, sized by the stage,
+   * so it does not just vanish. Goes through the one particle layer, so the cap and reduced flashing apply (cap 0: nothing).
+   */
+  private removalBurst(at: Vec2, heightM: number, frame: FlightFrame): void {
+    if (this.particles.capacity === 0) return;
+    const cos = Math.cos(-frame.bodyRotationRad);
+    const sin = Math.sin(-frame.bodyRotationRad);
+    const x = at.x * cos - at.y * sin;
+    const y = at.x * sin + at.y * cos;
+    const size = Math.max(heightM * 1.5, 12);
+    for (let i = 0; i < 8; i += 1) {
+      const angle = (i / 8) * Math.PI * 2;
+      const speed = size * (0.6 + 0.4 * ((i * 37) % 5) / 5);
+      this.particles.emit({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, lifeS: 1.6, startSizeM: size * 0.5, endSizeM: size * 1.8, startColor: 0xffc070, endColor: 0x8a8a90, alpha: 0.7 });
+    }
+  }
+
   /** Makes one graphic for each gimbal nozzle the hull leaves out, drawn at rest. */
   private rebuildBells(sprite: VesselSprite, assembly: Assembly): void {
     for (const { g } of sprite.bells.values()) g.destroy();
@@ -347,7 +370,7 @@ export class FlightView {
         const bellLayer = new Container();
         container.addChild(parachute, plumeLayer, hull, bellLayer, marker);
         this.vesselLayer.addChild(container);
-        sprite = { container, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, marker, blueprint: null, assembly: null, legsOut: -1, heightM: 0 };
+        sprite = { container, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, heightM: 0 };
         this.sprites.set(vessel.id, sprite);
       }
       // Redrawn when the parts change (a stage drops, a partner docks or undocks) or the legs move.
@@ -360,6 +383,8 @@ export class FlightView {
         sprite.legsOut = vessel.legsOut;
       }
 
+      sprite.lastR = vessel.r;
+      sprite.debris = vessel.debris === true;
       const tiny = sprite.heightM * frame.camera.zoom < MARKER_BELOW_PX;
       sprite.hull.tint = heatTint(vessel.heatGlow ?? 0, vessel.scorch ?? 0);
       sprite.bellLayer.tint = sprite.hull.tint;
@@ -391,6 +416,7 @@ export class FlightView {
 
     for (const [id, sprite] of this.sprites) {
       if (seen.has(id)) continue;
+      if (sprite.debris && sprite.lastR) this.removalBurst(sprite.lastR, sprite.heightM, frame);
       sprite.container.destroy({ children: true });
       this.sprites.delete(id);
     }
