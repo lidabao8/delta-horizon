@@ -1,3 +1,4 @@
+import type { Assembly } from '../sim/vessel/assemble';
 import { VerticalAlignment, DEFAULT_ZOOM, zoomByWheel, type Camera } from '../render/camera';
 import type { FlightFrame, FlightView, FrameVessel } from '../render/flightView/flightView';
 import { legsOutFraction } from '../render/flightView/legs';
@@ -20,6 +21,7 @@ import { TWO_PI, angleDelta, wrapPi } from '../sim/math/angles';
 import { vlerp, type Vec2 } from '../sim/math/vec2';
 import { massProps } from '../sim/vessel/massProps';
 import { drogueAreaM2, fullParachuteAreaM2, parachuteOpenFraction } from '../sim/flight/parachute';
+import { feedPlan, rcsThrusters } from '../sim/vessel/feed';
 import { engineStatus, referenceVelocity } from '../sim/world/advanceVessel';
 import { applyCommand, type Command } from '../sim/world/commands';
 import { vesselsInRange } from '../sim/world/fleet';
@@ -55,6 +57,15 @@ interface Wreck {
   readonly longitudeRad: number;
   /** A collision in flight (Milestone 7b): where it happened, relative to the body's center. */
   readonly at?: Vec2;
+}
+
+/** The RCS keys held, for the jets: only for a vessel in physics with RCS blocks that have propellant to draw on (a drawing of sim state). */
+function rcsIntent(vessel: VesselState, assembly: Assembly): { along: number; across: number; steer: number } | undefined {
+  if (vessel.isDebris || vessel.motion.kind !== 'physics') return undefined;
+  if (vessel.translate.along === 0 && vessel.translate.across === 0 && vessel.steer === 0) return undefined;
+  if (rcsThrusters(assembly).length === 0) return undefined;
+  if (!feedPlan(assembly, vessel.propellant, true).thrusters.some((thruster) => thruster.pool !== null)) return undefined;
+  return { along: vessel.translate.along, across: vessel.translate.across, steer: vessel.steer };
 }
 
 /**
@@ -313,6 +324,7 @@ export class FlightScene {
         comAcrossM: props.comAcrossM,
         label: vessel.id !== this.world.activeVesselId && !vessel.isDebris ? vessel.name : null,
         engines: engineStatus(vessel, assembly).burningEngines.map(({ engine, output }) => ({ id: engine.part.instanceId, output })),
+        rcs: rcsIntent(vessel, assembly),
         legsOut: legsOutFraction(vessel.legs, timeS, this.sim.catalog.tuning.legs.deployTimeS),
         pressureFraction: body.atmosphere
           ? airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa / body.atmosphere.seaLevelPressurePa

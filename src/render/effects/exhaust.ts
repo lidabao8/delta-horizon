@@ -1,0 +1,74 @@
+/**
+ * The pure rules of the exhaust and RCS effects: how many particles there may be, how fast they are made, which RCS
+ * nozzles fire for which command. No renderer here, so each rule can be tested with plain numbers.
+ */
+
+export type Quality = 'low' | 'medium' | 'high';
+
+/** The hard cap on live particles (exhaust and RCS together) at each graphics quality. Reduced flashing turns them all off. */
+export const PARTICLE_CAP: Readonly<Record<Quality, number>> = { low: 0, medium: 60, high: 120 };
+
+export const particleCap = (quality: Quality, reducedFlashing: boolean): number => (reducedFlashing ? 0 : PARTICLE_CAP[quality]);
+
+/** Smoke puffs per second from one engine at full output, at each quality. Few, large and soft. */
+const SMOKE_RATE: Readonly<Record<Quality, number>> = { low: 0, medium: 6, high: 10 };
+
+/**
+ * Puffs per second for one engine: more with output, none in a vacuum (smoke needs air to hang in), and none for an
+ * engine that is off. `pressureFraction` is 1 at the surface.
+ */
+export function smokeRatePerS(output: number, pressureFraction: number, quality: Quality): number {
+  if (output <= 0 || pressureFraction < 0.02) return 0;
+  return SMOKE_RATE[quality] * Math.min(1, output) * Math.min(1, Math.sqrt(pressureFraction) * 1.3);
+}
+
+/** How the plume's shape depends on thrust and pressure: tight and long in thick air, wide, short and faint in vacuum. */
+export interface PlumeShape {
+  readonly lengthM: number;
+  readonly bulgeM: number;
+  /** Opacity of the outer flame, 0–1. */
+  readonly outerAlpha: number;
+}
+
+export function plumeShape(output: number, vacuum: number, nozzleWidthM: number): PlumeShape {
+  const w = nozzleWidthM;
+  return {
+    lengthM: w * (1.4 + 6.5 * Math.sqrt(Math.max(0, output))) * (1 + 0.5 * vacuum),
+    bulgeM: w * (1 + 1.4 * vacuum),
+    outerAlpha: 0.5 - 0.2 * vacuum,
+  };
+}
+
+/** Positions (metres below the nozzle) and sizes of the bright shock diamonds in a tight, strong plume; none in thin air. */
+export function shockDiamonds(output: number, vacuum: number, nozzleWidthM: number, lengthM: number): { readonly y: number; readonly widthM: number }[] {
+  if (output < 0.35 || vacuum > 0.5) return [];
+  const count = Math.min(4, 2 + Math.floor(output * 2.5));
+  const spacing = Math.max(nozzleWidthM * 1.05, lengthM / (count + 1.5));
+  return Array.from({ length: count }, (_, i) => ({ y: spacing * (i + 0.7), widthM: nozzleWidthM * 0.5 * (1 - i / (count + 1)) }));
+}
+
+/** One nozzle of an RCS block, in the drawing's frame: which way its exhaust goes (−1, 0, 1 across; −1, 0, 1 along). */
+export interface RcsNozzle {
+  readonly end: 'top' | 'bottom' | 'outward';
+  /** Exhaust direction in the drawing (x right, y toward the nose). */
+  readonly dx: number;
+  readonly dy: number;
+}
+
+/**
+ * The nozzles of a block that fire for the keys held. `along` is +1 pushing toward the nose, `across` +1 pushing to the
+ * vessel's left (the drawing's −x), `steer` +1 turning counter-clockwise. `outwardRight` is true when the block's
+ * outward nozzle points to the drawing's +x. `aboveCentreOfMass` says which end of the vessel the block is on.
+ */
+export function firingNozzles(along: number, across: number, steer: number, outwardRight: boolean, aboveCentreOfMass: boolean): RcsNozzle[] {
+  const fire: RcsNozzle[] = [];
+  const outward = outwardRight ? 1 : -1;
+  if (along > 0) fire.push({ end: 'bottom', dx: 0, dy: -1 });
+  if (along < 0) fire.push({ end: 'top', dx: 0, dy: 1 });
+  // Pushing left means exhaust to the right (+x), from a block whose outward nozzle points right.
+  if (across > 0 && outwardRight) fire.push({ end: 'outward', dx: 1, dy: 0 });
+  if (across < 0 && !outwardRight) fire.push({ end: 'outward', dx: -1, dy: 0 });
+  // Turning counter-clockwise: exhaust to the right near the nose, to the left near the tail.
+  if (steer !== 0 && Math.sign(steer) * (aboveCentreOfMass ? 1 : -1) * outward > 0 && !fire.some((n) => n.end === 'outward')) fire.push({ end: 'outward', dx: outward, dy: 0 });
+  return fire;
+}

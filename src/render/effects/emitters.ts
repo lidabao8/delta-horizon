@@ -1,0 +1,137 @@
+import type { Vec2 } from '../../sim/math/vec2';
+import type { Assembly } from '../../sim/vessel/assemble';
+import { firingNozzles, smokeRatePerS, type Quality } from './exhaust';
+import type { ParticleLayer } from './particles';
+import { isSideways } from '../../sim/vessel/assemble';
+import { drawnX, type PlumeSource } from '../flightView/vesselGraphic';
+
+/** What a vessel is doing with its RCS: the keys held (drawn from sim state, never stored). */
+export interface RcsIntent {
+  readonly along: number;
+  readonly across: number;
+  readonly steer: number;
+}
+
+/** The parts of a vessel the emitters need. */
+export interface EmitterVessel {
+  readonly id: string;
+  /** Centre of mass relative to the body's centre (body-fixed axes are applied by `rotationRad`). */
+  readonly r: Vec2;
+  readonly angleRad: number;
+  readonly comM: number;
+  readonly comAcrossM: number;
+}
+
+/** A point of the vessel's drawing (x across with the sim's left as −x, y along the axis) as a body-relative position. */
+export function drawingToBody(v: EmitterVessel, drawX: number, drawY: number): Vec2 {
+  const alongM = drawY - v.comM;
+  const acrossM = -drawX - v.comAcrossM;
+  const cos = Math.cos(v.angleRad);
+  const sin = Math.sin(v.angleRad);
+  return { x: v.r.x + cos * alongM - sin * acrossM, y: v.r.y + sin * alongM + cos * acrossM };
+}
+
+/** A direction in the drawing (x right, y toward the nose) as a body-relative direction. */
+export function drawingDirection(v: EmitterVessel, dx: number, dy: number): Vec2 {
+  const along = dy;
+  const across = -dx;
+  const cos = Math.cos(v.angleRad);
+  const sin = Math.sin(v.angleRad);
+  return { x: cos * along - sin * across, y: sin * along + cos * across };
+}
+
+const toBodyFixed = (p: Vec2, rotationRad: number): Vec2 => {
+  const cos = Math.cos(-rotationRad);
+  const sin = Math.sin(-rotationRad);
+  return { x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos };
+};
+
+/** Makes exhaust smoke and RCS jets in the one particle layer. Holds only the fractional puffs owed to each source. */
+export class Emitters {
+  private readonly owed = new Map<string, number>();
+  private seed = 0x1badf00d;
+
+  private random(): number {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+
+  private due(key: string, perS: number, dtS: number): number {
+    const total = (this.owed.get(key) ?? 0) + perS * dtS;
+    const count = Math.floor(total);
+    this.owed.set(key, total - count);
+    return count;
+  }
+
+  reset(): void {
+    this.owed.clear();
+  }
+
+  /** Smoke from each lit engine: puffs that hang in the air, sprayed along the ground when the nozzle is close to it. */
+  smoke(layer: ParticleLayer, vessel: EmitterVessel, sources: readonly PlumeSource[], pressureFraction: number, quality: Quality, clearanceM: (source: PlumeSource) => number, rotationRad: number, dtS: number): void {
+    for (const source of sources) {
+      if (source.turnRad !== undefined) continue;
+      const count = this.due(`${vessel.id}/${source.id}`, smokeRatePerS(source.output, pressureFraction, quality), dtS);
+      if (count === 0) continue;
+      const dir = drawingDirection(vessel, 0, source.up ? 1 : -1);
+      const at = toBodyFixed(drawingToBody(vessel, source.x, source.y), rotationRad);
+      const down = toBodyFixed(dir, rotationRad);
+      const near = !source.up && clearanceM(source) < source.nozzleWidthM * 4;
+      for (let i = 0; i < count; i += 1) {
+        // Along the ground, outward from the nozzle, when the flame is pressed against it; otherwise a slow drift behind.
+        const side = this.random() < 0.5 ? -1 : 1;
+        const speed = near ? 10 + 6 * this.random() : 3 + 4 * this.random();
+        const vx = near ? -down.y * side * speed : down.x * speed;
+        const vy = near ? down.x * side * speed : down.y * speed;
+        layer.emit({
+          x: at.x + (this.random() - 0.5) * source.nozzleWidthM * 0.4,
+          y: at.y,
+          vx,
+          vy,
+          lifeS: near ? 2.2 : 1.8,
+          startSizeM: source.nozzleWidthM * 1.6,
+          endSizeM: source.nozzleWidthM * (near ? 6 : 4.5),
+          startColor: 0xffe6b8,
+          endColor: 0xd2d2d6,
+          alpha: 0.7 * Math.min(1, source.output + 0.2) * Math.min(1, Math.sqrt(pressureFraction) * 1.3),
+        });
+      }
+    }
+  }
+
+  /** A small short jet from each RCS nozzle that fires for the keys held, in the direction its exhaust goes. */
+  rcs(layer: ParticleLayer, vessel: EmitterVessel, assembly: Assembly, intent: RcsIntent, rotationRad: number, dtS: number): void {
+    for (const part of assembly.allParts) {
+      if (!part.def.rcs || part.reversed || isSideways(part)) continue;
+      const half = part.diameterM / 2;
+      const nozzle = Math.min(part.diameterM, part.heightM) * 0.35;
+      const cx = drawnX(part);
+      // The drawing puts a block's outward nozzle on +x unless the block is on the sim's left (drawing −x).
+      const outwardRight = !(part.acrossM > 0);
+      const nozzles = firingNozzles(intent.along, intent.across, intent.steer, outwardRight, part.centreM > vessel.comM);
+      for (const n of nozzles) {
+        const drawX = n.end === 'outward' ? cx + n.dx * half : cx;
+        const drawY = n.end === 'top' ? part.bottomM + part.heightM : n.end === 'bottom' ? part.bottomM : part.bottomM + part.heightM / 2;
+        const count = this.due(`${vessel.id}/${part.instanceId}/${n.end}`, 22, dtS);
+        if (count === 0) continue;
+        const at = toBodyFixed(drawingToBody(vessel, drawX, drawY), rotationRad);
+        const dir = toBodyFixed(drawingDirection(vessel, n.dx, n.dy), rotationRad);
+        for (let i = 0; i < count; i += 1) {
+          const speed = 7 + 3 * this.random();
+          layer.emit({
+            x: at.x,
+            y: at.y,
+            vx: dir.x * speed,
+            vy: dir.y * speed,
+            lifeS: 0.3,
+            startSizeM: Math.max(0.12, nozzle * 0.6),
+            endSizeM: Math.max(0.35, nozzle * 1.6),
+            startColor: 0xf2f8ff,
+            endColor: 0x8fb0d8,
+            alpha: 0.6,
+          });
+        }
+      }
+    }
+  }
+}

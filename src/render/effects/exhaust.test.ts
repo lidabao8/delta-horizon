@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { PARTICLE_CAP, firingNozzles, particleCap, plumeShape, shockDiamonds, smokeRatePerS } from './exhaust';
+
+describe('particle cap', () => {
+  it('is 120 at high, 60 at medium, none at low, and none under reduced flashing', () => {
+    expect(PARTICLE_CAP).toEqual({ low: 0, medium: 60, high: 120 });
+    expect(particleCap('high', false)).toBe(120);
+    expect(particleCap('high', true)).toBe(0);
+  });
+});
+
+describe('smoke', () => {
+  it('needs air and a lit engine, and grows with output and quality', () => {
+    expect(smokeRatePerS(1, 0, 'high')).toBe(0);
+    expect(smokeRatePerS(0, 1, 'high')).toBe(0);
+    expect(smokeRatePerS(1, 1, 'low')).toBe(0);
+    expect(smokeRatePerS(1, 1, 'high')).toBeGreaterThan(smokeRatePerS(1, 1, 'medium'));
+    expect(smokeRatePerS(1, 1, 'high')).toBeGreaterThan(smokeRatePerS(0.4, 1, 'high'));
+    expect(smokeRatePerS(1, 0.2, 'high')).toBeLessThan(smokeRatePerS(1, 1, 'high'));
+  });
+  it('could never fill the cap with a handful of engines: ten engines at full output stay near it', () => {
+    expect(10 * smokeRatePerS(1, 1, 'high') * 1.8 / 1.5).toBeLessThanOrEqual(PARTICLE_CAP.high + 1);
+  });
+});
+
+describe('plume shape', () => {
+  it('is tight in thick air and wide and faint in a vacuum', () => {
+    const air = plumeShape(1, 0, 1);
+    const vacuum = plumeShape(1, 1, 1);
+    expect(vacuum.bulgeM).toBeGreaterThan(air.bulgeM * 2);
+    expect(vacuum.outerAlpha).toBeLessThan(air.outerAlpha);
+    expect(plumeShape(1, 0, 1).lengthM).toBeGreaterThan(plumeShape(0.2, 0, 1).lengthM);
+  });
+  it('shows shock diamonds only in a strong plume in thick air', () => {
+    expect(shockDiamonds(1, 0, 1, 8).length).toBeGreaterThanOrEqual(3);
+    expect(shockDiamonds(1, 0.9, 1, 8)).toEqual([]);
+    expect(shockDiamonds(0.2, 0, 1, 3)).toEqual([]);
+  });
+});
+
+describe('RCS nozzles', () => {
+  it('fires the tail nozzle to push toward the nose and the nose nozzle to push back', () => {
+    expect(firingNozzles(1, 0, 0, true, true)).toEqual([{ end: 'bottom', dx: 0, dy: -1 }]);
+    expect(firingNozzles(-1, 0, 0, true, true)).toEqual([{ end: 'top', dx: 0, dy: 1 }]);
+  });
+  it('pushes left from the block whose nozzle points right, and right from the other', () => {
+    expect(firingNozzles(0, 1, 0, true, true)).toEqual([{ end: 'outward', dx: 1, dy: 0 }]);
+    expect(firingNozzles(0, 1, 0, false, true)).toEqual([]);
+    expect(firingNozzles(0, -1, 0, false, true)).toEqual([{ end: 'outward', dx: -1, dy: 0 }]);
+  });
+  it('turns counter-clockwise by firing right near the nose and left near the tail, never both ends of one nozzle', () => {
+    expect(firingNozzles(0, 0, 1, true, true)).toHaveLength(1);
+    expect(firingNozzles(0, 0, 1, true, false)).toEqual([]);
+    expect(firingNozzles(0, 0, 1, false, false)).toEqual([{ end: 'outward', dx: -1, dy: 0 }]);
+    expect(firingNozzles(0, 0, 0, true, true)).toEqual([]);
+  });
+});

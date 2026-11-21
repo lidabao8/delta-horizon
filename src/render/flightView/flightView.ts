@@ -10,11 +10,14 @@ import { hexToNumber } from '../palette';
 import type { ArcView } from './arc';
 import { GroundLayer } from './ground';
 import { ExplosionLayer } from './explosions';
+import { Emitters, type RcsIntent } from '../effects/emitters';
+import { particleCap, type Quality } from '../effects/exhaust';
+import { ParticleLayer } from '../effects/particles';
 import { drawParachute } from './parachute';
 import { drawPlume } from './plume';
 import { SkyLayer } from './sky';
 import { StarLayer } from './stars';
-import { drawVessel, plumeSources, type BurningEngine } from './vesselGraphic';
+import { drawVessel, plumeSources, type BurningEngine, type PlumeSource } from './vesselGraphic';
 
 /**
  * The tint of a vessel's hull (Milestone 10): white when cold, darkened by up to a third as its heat shield wears away, and
@@ -52,6 +55,8 @@ export interface FrameVessel {
   readonly heatGlow?: number;
   /** How far a heat shield's ablator has worn, 0–1: the scorched look. Absent: none. */
   readonly scorch?: number;
+  /** The RCS keys held, when the vessel has RCS blocks with propellant to fire: for the jets. Absent: none. */
+  readonly rcs?: RcsIntent;
   /** Air pressure around the vessel as a fraction of the body's sea-level pressure. */
   readonly pressureFraction: number;
   /** The open parachute, or null when there is none to draw. */
@@ -133,11 +138,18 @@ export class FlightView {
   private readonly sprites = new Map<string, VesselSprite>();
   private readonly labelLayer = new Container();
   private flicker = true;
+  private quality: Quality = 'high';
+  private readonly particles = new ParticleLayer();
+  private readonly emitters = new Emitters();
+  private lastTimeS = Number.NaN;
+  private particleDtS = 0;
   private readonly labels = new Map<string, Text>();
 
   constructor(private readonly catalog: Catalog) {
-    this.world.addChild(this.sky.mesh, this.ground.container, this.vesselLayer, this.explosions.container);
+    this.world.addChild(this.sky.mesh, this.ground.container, this.particles.container, this.vesselLayer, this.explosions.container);
     this.container.addChild(this.stars.container, this.world, this.labelLayer);
+    // The dev build lets a check read how many particles are alive against the cap.
+    if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __dhParticles?: ParticleLayer }).__dhParticles = this.particles;
   }
 
   update(frame: FlightFrame): void {
@@ -173,7 +185,23 @@ export class FlightView {
       body.launchSite ? { longitudeRad: body.launchSite.longitudeRad } : null,
     );
 
+    // Game time since the last frame: particles live in game time (one frame's step is capped at a quarter second), so they hold still when paused and are cleared when warping fast.
+    const dtS = Number.isNaN(this.lastTimeS) ? 0 : frame.timeS - this.lastTimeS;
+    this.lastTimeS = frame.timeS;
+    this.particleDtS = dtS > 0 && dtS <= 0.5 ? Math.min(dtS, 0.25) : 0;
+    if (dtS > 0.5 || dtS < 0) {
+      this.particles.clear();
+      this.emitters.reset();
+    }
+
     this.updateVessels(frame);
+
+    const rotation = frame.bodyRotationRad;
+    const cos = Math.cos(rotation);
+    const sin = Math.sin(rotation);
+    if (this.particleDtS > 0) {
+      this.particles.update(this.particleDtS, (x, y) => ({ x: x * cos - y * sin - camera.focus.x, y: x * sin + y * cos - camera.focus.y }), viewRadiusM(camera) * 1.2);
+    }
 
     this.explosions.update(frame.timeS, (longitudeRad) => {
       const upRad = frame.bodyRotationRad + longitudeRad;
@@ -192,6 +220,8 @@ export class FlightView {
     this.stars.setDensity(quality);
     this.flicker = !reducedFlashing && quality !== 'low';
     this.explosions.reducedFlashing = reducedFlashing;
+    this.quality = quality;
+    this.particles.setCap(particleCap(quality, reducedFlashing));
   }
 
   /** Starts an explosion on the ground at a body-fixed longitude. */
@@ -202,6 +232,8 @@ export class FlightView {
   /** Removes effects left over from a world that has been replaced. */
   clearEffects(): void {
     this.explosions.clear();
+    this.particles.clear();
+    this.emitters.reset();
   }
 
   /** One plume per burning engine, each at its own nozzle; plumes of engines that stopped are removed. */
@@ -227,12 +259,30 @@ export class FlightView {
         timeS: frame.timeS + index * 0.37,
         clearanceM: source.up ? Infinity : nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y),
         flicker: this.flicker,
+        diamonds: this.quality === 'high',
       });
     });
+    this.emit(sprite, vessel, sources, frame);
     for (const [id, plume] of sprite.plumes) {
       if (lit.has(id)) continue;
       plume.destroy();
       sprite.plumes.delete(id);
+    }
+  }
+
+  /** Smoke and RCS jets for a vessel, skipped when it is far off screen or time is not running. */
+  private emit(sprite: VesselSprite, vessel: FrameVessel, sources: readonly PlumeSource[], frame: FlightFrame): void {
+    const dtS = this.particleDtS;
+    if (dtS <= 0 || this.particles.capacity === 0 || !sprite.assembly) return;
+    const offX = vessel.r.x - frame.camera.focus.x;
+    const offY = vessel.r.y - frame.camera.focus.y;
+    if (Math.hypot(offX, offY) > viewRadiusM(frame.camera) * 1.2 + sprite.heightM) return;
+    const body = frame.body;
+    if (sources.length > 0) {
+      this.emitters.smoke(this.particles, vessel, sources, vessel.pressureFraction, this.quality, (source) => nozzleClearanceM(vessel, body.radiusM, source.x, source.y), frame.bodyRotationRad, dtS);
+    }
+    if (vessel.rcs && (vessel.rcs.along !== 0 || vessel.rcs.across !== 0 || vessel.rcs.steer !== 0)) {
+      this.emitters.rcs(this.particles, vessel, sprite.assembly, vessel.rcs, frame.bodyRotationRad, dtS);
     }
   }
 

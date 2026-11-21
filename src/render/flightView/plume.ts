@@ -1,5 +1,6 @@
 import type { Graphics } from 'pixi.js';
 import { PALETTE } from '../palette';
+import { plumeShape, shockDiamonds } from '../effects/exhaust';
 
 export interface PlumeState {
   /** Throttle times thrust limit, 0–1. */
@@ -14,6 +15,8 @@ export interface PlumeState {
   readonly clearanceM: number;
   /** False holds the flame steady, for players who asked for less flashing. */
   readonly flicker: boolean;
+  /** Bright shock diamonds in a strong plume in thick air (high quality only). */
+  readonly diamonds?: boolean;
 }
 
 /**
@@ -28,11 +31,12 @@ export function drawPlume(g: Graphics, plume: PlumeState): void {
     ? 1
     : 1 + 0.05 * Math.sin(plume.timeS * 71) + 0.04 * Math.sin(plume.timeS * 113 + 1.3) + 0.03 * Math.sin(plume.timeS * 37 + 4);
   const w = plume.nozzleWidthM;
-  const fullLengthM = w * (1.4 + 6.5 * Math.sqrt(plume.output)) * (1 + 0.5 * plume.vacuum) * flicker;
+  const shape = plumeShape(plume.output, plume.vacuum, w);
+  const fullLengthM = shape.lengthM * flicker;
   // The flame stops at the ground and spreads out along it instead.
   const lengthM = Math.min(fullLengthM, Math.max(0.15, plume.clearanceM));
   const blocked = 1 - lengthM / fullLengthM;
-  const bulgeM = w * (1 + 1.4 * plume.vacuum) * (1 + 1.2 * blocked);
+  const bulgeM = shape.bulgeM * (1 + 1.2 * blocked);
 
   const flame = (length: number, exit: number, bulge: number): number[] => [
     -exit / 2,
@@ -51,9 +55,15 @@ export function drawPlume(g: Graphics, plume: PlumeState): void {
     0,
   ];
 
-  g.poly(flame(lengthM, w, bulgeM)).fill({ color: PALETTE.plumeOuter, alpha: 0.5 - 0.2 * plume.vacuum });
+  g.poly(flame(lengthM, w, bulgeM)).fill({ color: PALETTE.plumeOuter, alpha: shape.outerAlpha });
   g.poly(flame(lengthM * 0.62, w * 0.7, bulgeM * 0.55)).fill({ color: PALETTE.plumeOuter, alpha: 0.75 });
   g.poly(flame(lengthM * 0.34, w * 0.45, bulgeM * 0.3)).fill({ color: PALETTE.plumeCore, alpha: 0.95 });
+
+  if (plume.diamonds && blocked === 0) {
+    for (const diamond of shockDiamonds(plume.output, plume.vacuum, w, lengthM)) {
+      g.poly([0, -diamond.y + w * 0.3, diamond.widthM, -diamond.y, 0, -diamond.y - w * 0.3, -diamond.widthM, -diamond.y]).fill({ color: PALETTE.plumeCore, alpha: 0.55 });
+    }
+  }
 
   if (blocked > 0) {
     const spreadM = w * (1.2 + 5 * blocked) * flicker;
