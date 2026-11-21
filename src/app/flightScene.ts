@@ -59,6 +59,16 @@ interface Wreck {
   readonly at?: Vec2;
 }
 
+/**
+ * How hard the controls are turning a vessel, −1 to 1, read from how its spin changed over the last step (nothing but the
+ * control torque turns a vessel: there are no aerodynamic torques); three times the weakest turn rate counts as full effort. A drawing aid for the gimbal nozzles; never stored.
+ */
+function turnEffort(before: VesselState, now: VesselState, dtS: number, fullEffortRadS2: number): number {
+  if (dtS <= 1e-6 || fullEffortRadS2 <= 0) return 0;
+  const acceleration = (now.angularRateRadS - before.angularRateRadS) / dtS;
+  return Math.max(-1, Math.min(1, acceleration / fullEffortRadS2));
+}
+
 /** The RCS keys held, for the jets: only for a vessel in physics with RCS blocks that have propellant to draw on (a drawing of sim state). */
 function rcsIntent(vessel: VesselState, assembly: Assembly): { along: number; across: number; steer: number } | undefined {
   if (vessel.isDebris || vessel.motion.kind !== 'physics') return undefined;
@@ -324,6 +334,7 @@ export class FlightScene {
         comAcrossM: props.comAcrossM,
         label: vessel.id !== this.world.activeVesselId && !vessel.isDebris ? vessel.name : null,
         engines: engineStatus(vessel, assembly).burningEngines.map(({ engine, output }) => ({ id: engine.part.instanceId, output })),
+        gimbalCommand: earlier && earlier.motion.kind === 'physics' && vessel.motion.kind === 'physics' ? turnEffort(earlier, vessel, this.world.timeS - this.previous.timeS, this.sim.catalog.tuning.turnAcceleration.minRadS2 * 3) : 0,
         rcs: rcsIntent(vessel, assembly),
         legsOut: legsOutFraction(vessel.legs, timeS, this.sim.catalog.tuning.legs.deployTimeS),
         pressureFraction: body.atmosphere

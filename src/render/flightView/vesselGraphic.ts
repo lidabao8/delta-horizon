@@ -14,7 +14,7 @@ import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
  * with the nose up, it is on the left of the screen. Landing legs are drawn
  * `legsOut` of the way out (0 folded, as the builder shows them; 1 fully out).
  */
-export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0): void {
+export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animatedBells = false): void {
   g.clear();
   // A part turned end for end (a docked partner's, Milestone 7b) is drawn upside down about its own centre:
   // its sides are already right where it sits, only its top and bottom swap.
@@ -27,16 +27,16 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0): void {
   // Side parts behind, then each column bottom first, so each part overlaps the one below it cleanly.
   for (const part of assembly.sideParts) {
     if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true));
-    else drawPart(pen(part), part, assembly);
+    else drawPart(pen(part), part, assembly, animatedBells && engineKind(part.def) === 'gimbal' && !part.reversed);
   }
   for (const column of [...assembly.columns].reverse()) {
     for (let index = column.length - 1; index >= 0; index -= 1) {
       const part = column[index]!;
       if (isSideways(part)) drawTurned(part);
-      else drawPart(pen(part), part, assembly);
+      else drawPart(pen(part), part, assembly, animatedBells && engineKind(part.def) === 'gimbal' && !isShrouded(column, index));
       // An engine straight above a stack decoupler is shrouded by it: a drawing of the decoupler, so it goes when the decoupler does.
       const below = column[index + 1];
-      if (part.def.engine && below?.def.decoupler && !isSideways(part) && !isSideways(below) && !part.reversed && !below.reversed) {
+      if (below && isShrouded(column, index)) {
         const bellM = part.heightM * BELLS[engineKind(part.def)].joint;
         drawShroud(g, drawnX(below), below.bottomM + below.heightM, Math.min(bellM, part.heightM * 0.9), below.diameterM);
       }
@@ -51,6 +51,28 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0): void {
     g.roundRect(cx - w / 2, part.centreM - h / 2, w, h, Math.min(w, h) * 0.2).fill(colour).stroke({ width: 0.02, color: 0x303030 });
     g.circle(cx, part.centreM, Math.min(w, h) * 0.22).fill(0x20252c);
   }
+}
+
+/** Whether an engine sits straight above a stack decoupler, which shrouds it. */
+export function isShrouded(column: readonly StackPart[], index: number): boolean {
+  const part = column[index]!;
+  const below = column[index + 1];
+  return !!(part.def.engine && below?.def.decoupler && !isSideways(part) && !isSideways(below) && !part.reversed && !below.reversed);
+}
+
+/**
+ * The gimbal engines whose nozzles are drawn apart from the hull so they can swing: upright, not shrouded (a shroud
+ * hides the swing). In the flight view `drawVessel(..., true)` leaves their bells out and the view draws them each frame.
+ */
+export function swingingEngines(assembly: Assembly): StackPart[] {
+  const found: StackPart[] = [];
+  for (const column of assembly.columns) {
+    column.forEach((part, index) => {
+      if (engineKind(part.def) === 'gimbal' && !isSideways(part) && !part.reversed && !isShrouded(column, index)) found.push(part);
+    });
+  }
+  for (const part of assembly.sideParts) if (engineKind(part.def) === 'gimbal' && !isSideways(part) && !part.reversed) found.push(part);
+  return found;
 }
 
 /** The drawing calls `drawPart` and `drawLeg` make, with every y mirrored about `centreY`. */
@@ -114,7 +136,7 @@ function drawLeg(g: Graphics, pose: LegPose): void {
 /** Where a part is drawn across: the sim's positive across is the drawing's −x. */
 export const drawnX = (part: { readonly acrossM: number }): number => -part.acrossM;
 
-function drawPart(g: Graphics, part: StackPart, assembly: Assembly): void {
+function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = false): void {
   const y = part.bottomM;
   const h = part.heightM;
   const d = part.diameterM;
@@ -143,7 +165,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly): void {
     // Lit from the left: the cylinder is rounded by shading.
     shadeSolid(g, cx, y, h, half);
   } else if (part.def.engine) {
-    drawEngine(g, part.def, cx, y, h, d);
+    drawEngine(g, part.def, cx, y, h, d, 0, !bellApart);
   } else if (part.def.decoupler || part.def.radialDecoupler) {
     rect(-half, y, d, h).fill(PALETTE.decoupler);
     if (part.def.decoupler) rect(-half, y + h * 0.3, d, h * 0.4).fill(PALETTE.decouplerStripe);

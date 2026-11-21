@@ -4,7 +4,7 @@ import type { BodyAppearance } from '../../sim/data/bodySchema';
 import type { Blueprint } from '../../sim/data/blueprintSchema';
 import type { Catalog } from '../../sim/data/catalog';
 import type { Vec2 } from '../../sim/math/vec2';
-import type { Assembly } from '../../sim/vessel/assemble';
+import type { Assembly, StackPart } from '../../sim/vessel/assemble';
 import { viewRadiusM, worldToScreen, type Camera } from '../camera';
 import { hexToNumber } from '../palette';
 import type { ArcView } from './arc';
@@ -17,7 +17,8 @@ import { drawParachute } from './parachute';
 import { drawPlume } from './plume';
 import { SkyLayer } from './sky';
 import { StarLayer } from './stars';
-import { drawVessel, plumeSources, type BurningEngine, type PlumeSource } from './vesselGraphic';
+import { drawBell, engineKind } from './engineGraphic';
+import { drawVessel, drawnX, plumeSources, swingingEngines, type BurningEngine, type PlumeSource } from './vesselGraphic';
 
 /**
  * The tint of a vessel's hull (Milestone 10): white when cold, darkened by up to a third as its heat shield wears away, and
@@ -55,6 +56,8 @@ export interface FrameVessel {
   readonly heatGlow?: number;
   /** How far a heat shield's ablator has worn, 0–1: the scorched look. Absent: none. */
   readonly scorch?: number;
+  /** How hard the vessel is being turned by its controls, −1 (clockwise) to 1 (counter-clockwise): the gimbal nozzles swing against it. */
+  readonly gimbalCommand?: number;
   /** The RCS keys held, when the vessel has RCS blocks with propellant to fire: for the jets. Absent: none. */
   readonly rcs?: RcsIntent;
   /** Air pressure around the vessel as a fraction of the body's sea-level pressure. */
@@ -113,6 +116,11 @@ interface VesselSprite {
   readonly plumeLayer: Container;
   readonly plumes: Map<string, Graphics>;
   readonly parachute: Graphics;
+  /** The nozzles of gimbal engines, drawn apart from the hull so they can swing, by engine id. */
+  readonly bellLayer: Container;
+  readonly bells: Map<string, { readonly g: Graphics; readonly part: StackPart; swingRad: number }>;
+  /** The smoothed steering the nozzles follow, −1 to 1. */
+  gimbal: number;
   /** Stands in for the hull when the vessel is too small to see. Always the same size on screen. */
   readonly marker: Graphics;
   blueprint: Blueprint | null;
@@ -250,7 +258,7 @@ export class FlightView {
       }
       plume.position.set(source.x, source.y);
       // A turned engine's flame points toward the nose (the drawing's flames point toward its tail).
-      plume.rotation = source.turnRad ?? (source.up ? Math.PI : 0);
+      plume.rotation = (source.turnRad ?? (source.up ? Math.PI : 0)) + (sprite.bells.get(source.id)?.swingRad ?? 0);
       drawPlume(plume, {
         output: source.output,
         vacuum: 1 - Math.min(1, vessel.pressureFraction),
@@ -267,6 +275,35 @@ export class FlightView {
       if (lit.has(id)) continue;
       plume.destroy();
       sprite.plumes.delete(id);
+    }
+  }
+
+  /** Makes one graphic for each gimbal nozzle the hull leaves out, drawn at rest. */
+  private rebuildBells(sprite: VesselSprite, assembly: Assembly): void {
+    for (const { g } of sprite.bells.values()) g.destroy();
+    sprite.bells.clear();
+    for (const part of swingingEngines(assembly)) {
+      const g = new Graphics();
+      sprite.bellLayer.addChild(g);
+      sprite.bells.set(part.instanceId, { g, part, swingRad: Number.NaN });
+    }
+  }
+
+  /** Turns each gimbal nozzle against the steering, smoothly: the nozzle swings the way the exhaust must go to turn the vessel. */
+  private swingBells(sprite: VesselSprite, vessel: FrameVessel): void {
+    const target = Math.max(-1, Math.min(1, vessel.gimbalCommand ?? 0));
+    const dtS = this.particleDtS > 0 ? this.particleDtS : 0;
+    sprite.gimbal += (target - sprite.gimbal) * (1 - Math.exp(-14 * dtS));
+    for (const bell of sprite.bells.values()) {
+      const part = bell.part;
+      const limitRad = ((part.def.engine?.gimbalDeg ?? 0) * Math.PI) / 180;
+      // The burning engine swings against the turn: exhaust to the left turns the vessel counter-clockwise.
+      const burning = vessel.engines.some((engine) => engine.id === part.instanceId && engine.output > 0);
+      const swingRad = burning ? -sprite.gimbal * limitRad : 0;
+      if (Math.abs(swingRad - bell.swingRad) < 0.002) continue;
+      bell.swingRad = swingRad;
+      bell.g.clear();
+      drawBell(bell.g, engineKind(part.def), drawnX(part), part.bottomM, part.heightM, part.diameterM, swingRad);
     }
   }
 
@@ -298,15 +335,17 @@ export class FlightView {
         const marker = new Graphics();
         const parachute = new Graphics();
         drawMarker(marker);
-        container.addChild(parachute, plumeLayer, hull, marker);
+        const bellLayer = new Container();
+        container.addChild(parachute, plumeLayer, hull, bellLayer, marker);
         this.vesselLayer.addChild(container);
-        sprite = { container, hull, plumeLayer, plumes: new Map(), parachute, marker, blueprint: null, assembly: null, legsOut: -1, heightM: 0 };
+        sprite = { container, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, marker, blueprint: null, assembly: null, legsOut: -1, heightM: 0 };
         this.sprites.set(vessel.id, sprite);
       }
       // Redrawn when the parts change (a stage drops, a partner docks or undocks) or the legs move.
       if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut) {
         sprite.assembly = vessel.assembly;
-        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut);
+        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true);
+        this.rebuildBells(sprite, vessel.assembly);
         sprite.heightM = vessel.assembly.heightM;
         sprite.blueprint = vessel.blueprint;
         sprite.legsOut = vessel.legsOut;
@@ -314,7 +353,10 @@ export class FlightView {
 
       const tiny = sprite.heightM * frame.camera.zoom < MARKER_BELOW_PX;
       sprite.hull.tint = heatTint(vessel.heatGlow ?? 0, vessel.scorch ?? 0);
+      sprite.bellLayer.tint = sprite.hull.tint;
+      this.swingBells(sprite, vessel);
       sprite.hull.visible = !tiny;
+      sprite.bellLayer.visible = !tiny;
       sprite.plumeLayer.visible = !tiny;
       sprite.marker.visible = tiny;
       sprite.marker.scale.set(1 / frame.camera.zoom);
@@ -326,6 +368,7 @@ export class FlightView {
       // drawn at (−comAcrossM, comM) since the sim's left is the drawing's −x.
       sprite.hull.position.set(vessel.comAcrossM, -vessel.comM);
       sprite.plumeLayer.position.set(vessel.comAcrossM, -vessel.comM);
+      sprite.bellLayer.position.set(vessel.comAcrossM, -vessel.comM);
       // The parachute hangs from the nose and trails away from the oncoming air.
       sprite.parachute.visible = !tiny && vessel.parachute !== null;
       if (vessel.parachute) {

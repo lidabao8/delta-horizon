@@ -183,6 +183,22 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    id: 'gimbal-pad',
+    name: 'Gimbal rocket on the pad',
+    description: 'A small rocket on a Gimbal Engine, with a Vacuum Engine and a Lander Engine stage on top, to see the engine shapes and the nozzle swing.',
+    build: (sim) => {
+      const rocket = blueprintFromStack('Gimbal test', [
+        { id: 'capsule', partId: 'capsule' },
+        { id: 'tank-c', partId: 'tank', params: { diameterM: 1.25, lengthM: 1 } },
+        { id: 'engine-l', partId: 'engine-l' },
+        { id: 'dec-1', partId: 'decoupler' },
+        { id: 'tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 2 } },
+        { id: 'engine', partId: 'engine-g' },
+      ]);
+      return spawnOnPad(emptyWorld(), rocket, sim.bodies.homeId, sim).world;
+    },
+  },
+  {
     id: 'career-pad',
     name: 'Career: first hop',
     description: 'A new career with the biggest rocket the first launchpad takes, on the pad.',
