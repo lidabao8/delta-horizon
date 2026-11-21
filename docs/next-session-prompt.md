@@ -2,7 +2,7 @@
 
 > Written 2026-11-20 after Milestones 6, 6b (partly) and S (first set). **Do not pick the next work for the user.** Ask which, from the options below. Run on **Opus**. Use the `advisor` subagent (or the built-in advisor tool, not both for one question).
 
-You are taking over Delta Horizon, a 2D rocketry game in TypeScript (Vite, PixiJS, Vitest, Zod). The user, Terence, is not a command-line expert and wants a complete, playable game; run setup commands yourself and explain plainly. He **cannot play-test for now**, so look at the game in the browser pane after every visible change and say exactly what was not looked at. Read `CLAUDE.md`, `docs/handoff.md` (state, limits, hand checks; checks 2, 8 and 55 to 97 have never been done by the user), `docs/design-status.md`. Run `npm install` if needed, `npm test` (1,367 tests in 147 files), `npm run build`.
+You are taking over Delta Horizon, a 2D rocketry game in TypeScript (Vite, PixiJS, Vitest, Zod). The user, Terence, is not a command-line expert and wants a complete, playable game; run setup commands yourself and explain plainly. He **cannot play-test for now**, so look at the game in the browser pane after every visible change and say exactly what was not looked at. Read `CLAUDE.md`, `docs/handoff.md` (state, limits, hand checks; checks 2, 8 and 55 to 97 have never been done by the user), `docs/design-status.md`. Run `npm install` if needed, `npm test` (1,368 tests in 147 files), `npm run build`.
 
 ## What was just built
 Milestone 6 (`docs/milestone-6.md`), Milestone S's first set (`docs/milestone-S.md`), and 6b (`docs/milestone-6b.md`) apart from debris. The real-machine frame rate check (hand checks 2 and 84) is still owed.
