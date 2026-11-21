@@ -115,3 +115,9 @@ What of `DESIGN.md` exists, section by section, first written 2026-11-14 and upd
 ## Appendix: Eras 5–12
 
 - **Not planned.**
+
+## Visual effects and sprites (Milestones 6, 6b and S, 2026-11-20)
+
+- Lit, shaded parts and planets; five engine forms; decoupler shrouds; one continuous sky on one colour curve shared with the map; one capped particle layer (exhaust smoke, RCS jets); gimbal swing in flight; star parallax: **built** (Milestone 6; the builder does not animate the gimbal, and the light is fixed, not the sun's direction).
+- Part sprites: **partly built** (Milestone S): the first set (capsule, tank, Engine A, Vacuum, Lander, Solid motor, decoupler) as generated PNGs; the other parts and the Gimbal engine are still drawn by code.
+- Dropped stages that persist and collide: **not built** (waiting for a decision; it would change goldens).

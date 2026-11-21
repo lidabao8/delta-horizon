@@ -4,6 +4,13 @@
 
 Updated 2026-11-20, after Milestone 9. Read `CLAUDE.md` (rules; the full decisions are in `docs/decisions.md`), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). Each milestone's plan is `docs/milestone-N.md`. The sections below run newest first; older history is in `docs/archive/handoff-history.md`. Still queued, not scheduled: gimbal visuals, every engine gimbals (remove the Gimbal Engine), RCS exhaust effects and an RCS off switch. `docs/roadmap.md` holds the approved order for everything after. `git log --oneline` has one commit per step.
 
+## Milestone 6b and S (built 2026-11-20)
+
+- **6b** (`docs/milestone-6b.md`): landed screen waits 2.8 s; the map's predicted path refreshes every 33 ms while thrusting (stretched to 3x the measured redo cost, so cheap); flight part menu has "Center view here" / "Center on vessel" (a camera focus override in `flightScene.ts`, cleared when another vessel is flown). **Not built: debris persistence.** Findings and three options are in the plan file; it needs the user's decision because the 5 km in-air removal is recorded by three goldens.
+- **S** (`docs/milestone-S.md`): first set of part sprites, generated into `public/sprites/` by `npm run sprites` (re-run it if a sprite part's size in `data/parts.json` changes; `src/render/spriteData.test.ts` fails until you do). Fallback to the vector drawing for every other part, for parts turned or flipped, and for a tank too short for its caps. Gimbal engine keeps the vector drawing (its nozzle swings apart).
+- **Not looked at:** builder palette thumbnails (the tank did show as a sprite in the builder), tanks at extreme sizes, Engine A, Vacuum and solid-motor sprites in flight, sprites under the heat tint, docked partners, the landed-screen delay (needs a real landing), the path refresh cost.
+- **Hand checks (from 92):** 92 tanks at the smallest and largest sizes (caps, repeated middle, no seam); 93 sprite parts beside generated parts (probe core, solar array) look like one set; 94 every part in the palette and in flight; 95 a landing: the summary appears about 3 seconds after touchdown and a key press cancels it; 96 burn with the map open: the path follows the burn smoothly with no stutter; 97 right-click a part, "Center view here", then "Center on vessel".
+
 ## Milestone 6: visual effects (built 2026-11-20, drawing only)
 
 Plan and what differed: `docs/milestone-6.md`. No golden or sim file changed (except one dev scenario, `gimbal-pad`).
