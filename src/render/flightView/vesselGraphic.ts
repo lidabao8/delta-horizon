@@ -73,7 +73,8 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
 export function isShrouded(column: readonly StackPart[], index: number): boolean {
   const part = column[index]!;
   const below = column[index + 1];
-  return !!(part.def.engine && below?.def.decoupler && !isSideways(part) && !isSideways(below) && !part.reversed && !below.reversed);
+  // A spent decoupler (nothing left below it) never shrouds, whichever piece of the split keeps it.
+  return !!(part.def.engine && below?.def.decoupler && column[index + 2] !== undefined && !isSideways(part) && !isSideways(below) && !part.reversed && !below.reversed);
 }
 
 /**

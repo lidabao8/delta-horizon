@@ -53,6 +53,6 @@ All of 6a to 6f built 2026-11-20 (commits on `main`). What differs from the plan
 - **6e:** the gimbal swing is derived from the change in the vessel's spin between two frames (no aerodynamic torque exists), smoothed. **Not done: the builder shows the nozzle at rest** (no demo swing). Gimbal engines under a decoupler's shroud do not swing (hidden). New dev scenario `gimbal-pad`.
 - **6f:** re-entry glow already ran from the heat model (Milestone 10: `heatLook`), left as is. Star parallax: the far batch is fixed, the two nearer batches slide 3e-5 and 7e-5 px per metre, tiled 2x2 so the wrap never shows.
 
-**Frame cost (browser pane, High quality):** draw time about 0.3 ms on the pad with an engine, smoke and shock diamonds, against a 2 ms budget; the pane itself runs at 2 to 17 fps while scripted, so the real-machine check (hand check 2 and 84) is still owed.
+**Frame cost (browser pane, High quality):** the Dev panel's draw time is about 0.4 ms on `side-parts` with three engines lit (17 live particles) and about 0.5 ms on `crowd` ("Many flights"), with the particle cap at 120 or forced to 0 alike (the effects are not measurable CPU-side), against a 2 ms budget; the pane itself runs at 2 to 17 fps while scripted, so the real-machine check (hand check 2 and 84) is still owed.
 
 **Not looked at:** every world's sky (only Cradle), the RCS jets at a readable zoom, the re-entry glow, 4x warp, the gimbal swing at its 6 degree size, a crowded scene's frame cost.

@@ -44,7 +44,8 @@ describe('part sprites match their parts', () => {
     expect(middle!.w).toBe(bottom!.w);
     expect(Math.abs(middle!.w - tank.diameterM * sprite.pixelsPerM)).toBeLessThanOrEqual(1);
     // The shortest a tank can be (its minimum length) must hold both caps.
-    expect((top!.h + bottom!.h) / sprite.pixelsPerM).toBeLessThan(0.5);
+    const minLengthM = tank.tank!.minLengthM;
+    expect((top!.h + bottom!.h) / sprite.pixelsPerM, `caps against the ${minLengthM} m minimum length`).toBeLessThan(minLengthM);
   });
 
   it('all the images together stay under 2 MB of pixels', () => {
