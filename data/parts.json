@@ -21,6 +21,10 @@
       },
       "antenna": {
         "rangeM": 50000000
+      },
+      "sprite": {
+        "image": "sprites/capsule.png",
+        "pixelsPerM": 80
       }
     },
     {
@@ -43,7 +47,13 @@
         "propellantDensityKgM3": 1000,
         "dryMassFraction": 0.1
       },
-      "maxAmbientPressurePa": 400000
+      "maxAmbientPressurePa": 400000,
+      "sprite": {
+        "image": "sprites/tank-mid.png",
+        "pixelsPerM": 80,
+        "top": "sprites/tank-top.png",
+        "bottom": "sprites/tank-bottom.png"
+      }
     },
     {
       "id": "engine-a",
@@ -61,6 +71,10 @@
         "thrustVacN": 400000,
         "ispVacS": 320,
         "ispSlS": 280
+      },
+      "sprite": {
+        "image": "sprites/engine-a.png",
+        "pixelsPerM": 80
       }
     },
     {
@@ -96,6 +110,10 @@
       },
       "decoupler": {
         "ejectImpulseNs": 2500
+      },
+      "sprite": {
+        "image": "sprites/decoupler.png",
+        "pixelsPerM": 80
       }
     },
     {
@@ -132,6 +150,10 @@
         "thrustVacN": 120000,
         "ispVacS": 350,
         "ispSlS": 150
+      },
+      "sprite": {
+        "image": "sprites/engine-v.png",
+        "pixelsPerM": 80
       }
     },
     {
@@ -150,6 +172,10 @@
         "thrustVacN": 45000,
         "ispVacS": 315,
         "ispSlS": 270
+      },
+      "sprite": {
+        "image": "sprites/engine-l.png",
+        "pixelsPerM": 80
       }
     },
     {
@@ -233,7 +259,11 @@
         "ispSlS": 225,
         "solid": true
       },
-      "maxAmbientPressurePa": 3000000
+      "maxAmbientPressurePa": 3000000,
+      "sprite": {
+        "image": "sprites/solid-motor.png",
+        "pixelsPerM": 80
+      }
     },
     {
       "id": "fairing",

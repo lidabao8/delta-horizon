@@ -2,6 +2,7 @@ import type { Graphics } from 'pixi.js';
 import { isSideways, partUp, type Assembly, type StackPart } from '../../sim/vessel/assemble';
 import { PALETTE } from '../palette';
 import { portFacing } from '../../sim/vessel/ports';
+import { drawSprite } from '../sprites';
 import { drawEngine, drawShroud, BELLS, engineKind } from './engineGraphic';
 import { shadeProfile, shadeSolid } from './shading';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
@@ -27,13 +28,13 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
   // Side parts behind, then each column bottom first, so each part overlaps the one below it cleanly.
   for (const part of assembly.sideParts) {
     if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true));
-    else drawPart(pen(part), part, assembly, animatedBells && engineKind(part.def) === 'gimbal' && !part.reversed);
+    else drawPart(pen(part), part, assembly, animatedBells && engineKind(part.def) === 'gimbal' && !part.reversed, !part.reversed);
   }
   for (const column of [...assembly.columns].reverse()) {
     for (let index = column.length - 1; index >= 0; index -= 1) {
       const part = column[index]!;
       if (isSideways(part)) drawTurned(part);
-      else drawPart(pen(part), part, assembly, animatedBells && engineKind(part.def) === 'gimbal' && !isShrouded(column, index));
+      else drawPart(pen(part), part, assembly, animatedBells && engineKind(part.def) === 'gimbal' && !isShrouded(column, index), !part.reversed);
       // An engine straight above a stack decoupler is shrouded by it: a drawing of the decoupler, so it goes when the decoupler does.
       // A stack decoupler with nothing above it (a stage that has dropped away) keeps its shroud, empty: it left with the decoupler.
       if (index === 0 && part.def.decoupler && !isSideways(part) && !part.reversed) {
@@ -151,12 +152,14 @@ function drawLeg(g: Graphics, pose: LegPose): void {
 /** Where a part is drawn across: the sim's positive across is the drawing's −x. */
 export const drawnX = (part: { readonly acrossM: number }): number => -part.acrossM;
 
-function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = false): void {
+function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = false, upright = false): void {
   const y = part.bottomM;
   const h = part.heightM;
   const d = part.diameterM;
   const half = d / 2;
   const cx = drawnX(part);
+  // A sprite, for a part drawn upright with a real pen (not turned or flipped) and with its nozzle not drawn apart for the gimbal swing.
+  if (upright && !bellApart && drawSprite(g, part.def, cx, y, h, d)) return;
   /** A polygon given relative to the part's centre line. */
   const poly = (points: number[]) => g.poly(points.map((value, index) => (index % 2 === 0 ? value + cx : value)));
   const rect = (x: number, ry: number, w: number, rh: number) => g.rect(cx + x, ry, w, rh);

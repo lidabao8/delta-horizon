@@ -22,6 +22,7 @@ import { createPixiApp } from '../render/pixiApp';
 import { getBody } from '../sim/bodies/system';
 import type { Blueprint } from '../sim/data/blueprintSchema';
 import { loadCatalog } from '../sim/data/catalog';
+import { loadSprites } from '../render/sprites';
 import { DataError } from '../sim/data/errors';
 import type { SaveContents } from '../sim/save/game';
 import { TWO_PI } from '../sim/math/angles';
@@ -134,6 +135,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const bodyName = (bodyId: string): string => getBody(sim.bodies, bodyId).name;
 
   const pixi = await createPixiApp(root);
+  // The part pictures load once, up front (a few small files); a part whose picture fails keeps its generated drawing.
+  await loadSprites(catalog);
   const view = new FlightView(catalog);
   const builderView = new BuilderView();
   const mapView = new MapView();

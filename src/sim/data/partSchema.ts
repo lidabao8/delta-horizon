@@ -216,6 +216,19 @@ export const PartSchema = z
      * stays put. `ablatorFraction` of its mass is ablator (so a resized shield scales); `ablationJPerKg` is the heat a kilogram absorbs.
      */
     heatShield: z.strictObject({ ablatorFraction: z.number().gt(0).lt(1), ablationJPerKg: positive }).optional(),
+    /**
+     * A picture for the part (Milestone S), drawn instead of the generated shapes. Looks only: nothing in the sim reads it.
+     * `image` is a PNG under `public/` (the whole part, or for a tank the repeating middle), `pixelsPerM` is the scale it was
+     * drawn at, and a resizable tank adds `top` and `bottom` caps. A part without one is drawn by code, as before.
+     */
+    sprite: z
+      .strictObject({
+        image: z.string().regex(/^sprites\/[a-z0-9-]+\.png$/),
+        pixelsPerM: positive,
+        top: z.string().regex(/^sprites\/[a-z0-9-]+\.png$/).optional(),
+        bottom: z.string().regex(/^sprites\/[a-z0-9-]+\.png$/).optional(),
+      })
+      .optional(),
     /** How a part with no capability block is drawn: `cone` tapers to a point. Looks only; drag comes from `drag`. */
     shape: z.enum(['cone']).optional(),
   })

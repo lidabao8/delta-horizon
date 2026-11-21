@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "golden:update": "UPDATE_GOLDEN=1 vitest run src/sim/world/golden.test.ts src/sim/world/goldenSideParts.test.ts",
-    "bench:warp": "vitest run --config bench/vitest.config.ts --reporter=verbose"
+    "bench:warp": "vitest run --config bench/vitest.config.ts --reporter=verbose",
+    "sprites": "node scripts/generate-sprites.mjs"
   },
   "dependencies": {
     "pixi.js": "^8.23.0",
