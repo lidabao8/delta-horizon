@@ -44,4 +44,15 @@ Advisor consulted; docs, handoff, design-status, CLAUDE.md updated; frame cost r
 
 ## Built (what differs from the plan above)
 
-(Filled in as steps are finished.)
+All of 6a to 6f built 2026-11-20 (commits on `main`). What differs from the plan:
+
+- **6a:** shading is a fixed set of five translucent bands per solid of revolution (`flightView/shading.ts`), not gradient textures: cheaper, and it works through the upside-down and turned-part drawing wrappers. The light is fixed upper-left; bending it to the real sun direction was **not done** (parts keep one light).
+- **6b:** `engineKind` picks the form from the part's numbers (solid, gimbalDeg, Isp ratio above 1.8, thrust at or below 60 kN), so a new engine gets the nearest form. Shroud = a skirt drawn by the decoupler over the engine above it (`isShrouded`).
+- **6c:** the flight sky strip is 1024 rows by 64 columns with fixed dither noise; colour mix is `density^0.3`, opacity `1 - exp(-5 d^0.4)` (`render/skyColour.ts`, tested for step size between rows). The map's atmosphere is six stacked discs from the same curve (`atmosphereRings`), and map planets are shaded balls lit toward Halcyon. No new `bodies.json` fields were needed.
+- **6d:** cap 120 / 60 / 0 (high / medium / low), none under reduced flashing; measured peak 22 for one engine at the pad. Smoke only (no sparks); RCS jets by nozzle and key; shock diamonds at high quality. Particles live in game time and are cleared above 0.5 s per frame (fast warp).
+- **6e:** the gimbal swing is derived from the change in the vessel's spin between two frames (no aerodynamic torque exists), smoothed. **Not done: the builder shows the nozzle at rest** (no demo swing). Gimbal engines under a decoupler's shroud do not swing (hidden). New dev scenario `gimbal-pad`.
+- **6f:** re-entry glow already ran from the heat model (Milestone 10: `heatLook`), left as is. Star parallax: the far batch is fixed, the two nearer batches slide 3e-5 and 7e-5 px per metre, tiled 2x2 so the wrap never shows.
+
+**Frame cost (browser pane, High quality):** draw time about 0.3 ms on the pad with an engine, smoke and shock diamonds, against a 2 ms budget; the pane itself runs at 2 to 17 fps while scripted, so the real-machine check (hand check 2 and 84) is still owed.
+
+**Not looked at:** every world's sky (only Cradle), the RCS jets at a readable zoom, the re-entry glow, 4x warp, the gimbal swing at its 6 degree size, a crowded scene's frame cost.

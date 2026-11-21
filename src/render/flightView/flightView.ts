@@ -162,7 +162,7 @@ export class FlightView {
 
   update(frame: FlightFrame): void {
     const { camera, body } = frame;
-    this.stars.update(camera.screenWidth, camera.screenHeight, camera.rotationRad);
+    this.stars.update(camera.screenWidth, camera.screenHeight, camera.rotationRad, camera.focus.x, camera.focus.y);
 
     this.world.position.set(camera.screenWidth / 2, camera.screenHeight / 2);
     this.world.scale.set(camera.zoom, -camera.zoom);
