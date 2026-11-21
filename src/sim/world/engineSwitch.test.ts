@@ -76,14 +76,16 @@ describe('the part menu', () => {
     const vessel = activeVessel(world)!;
     const tank = partMenuModel(world, vessel, 'tank', sim)!;
     expect(tank.lines[0]!.label).toBe('Propellant');
-    expect(tank.actions.map((action) => action.pump)).toEqual([{ from: 'tank' }, { to: 'tank' }]);
+    expect(tank.actions.filter((action) => action.pump).map((action) => action.pump)).toEqual([{ from: 'tank' }, { to: 'tank' }]);
+    // Every part also offers the camera: center on it, and back on the vessel.
+    expect(tank.actions.filter((action) => action.view).map((action) => action.view)).toEqual([{ partId: 'tank' }, { partId: null }]);
     const port = partMenuModel(world, vessel, 'port', sim)!;
     expect(port.lines.find((line) => line.label === 'Docked')!.value).toBe('to Visitor');
     // Engines burn, so undocking is refused for now.
     expect(port.actions[0]).toMatchObject({ label: 'Undock', refused: expect.any(String) });
     const capsule = partMenuModel(world, vessel, 'd1/capsule', sim)!;
     expect(capsule.actions[0]).toMatchObject({ label: 'Control from here', command: { type: 'setControlPart', partId: 'd1/capsule' } });
-    expect(partMenuModel(world, vessel, 'capsule', sim)!.actions).toEqual([]);
+    expect(partMenuModel(world, vessel, 'capsule', sim)!.actions.filter((action) => !action.view)).toEqual([]);
   });
 });
 
