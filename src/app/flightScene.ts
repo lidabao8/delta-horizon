@@ -24,7 +24,7 @@ import { vlerp, type Vec2 } from '../sim/math/vec2';
 import { massProps } from '../sim/vessel/massProps';
 import { drogueAreaM2, fullParachuteAreaM2, parachuteOpenFraction } from '../sim/flight/parachute';
 import { feedPlan, rcsThrusters } from '../sim/vessel/feed';
-import { engineStatus, referenceVelocity } from '../sim/world/advanceVessel';
+import { engineStatus, referenceVelocity, thrusting } from '../sim/world/advanceVessel';
 import { applyCommand, type Command } from '../sim/world/commands';
 import { vesselsInRange } from '../sim/world/fleet';
 import type { SimContext } from '../sim/world/context';
@@ -102,6 +102,8 @@ export class FlightScene {
   private wreck: Wreck | null = null;
   private queued: Command[] = [];
   private zoom = DEFAULT_ZOOM;
+  /** How long the last redo of the predicted path took (ms), so a burn's faster refresh stays cheap. */
+  private patchesCostMs = 0;
   private viewPartId: string | null = null;
   private viewVesselId: string | null = null;
   private readonly alignment = new VerticalAlignment();
@@ -485,11 +487,16 @@ export class FlightScene {
     const key = `${vessel.id}/${vessel.bodyId}/${vessel.motion.kind}/${nodes.map((node) => `${node.timeS},${node.progradeMS},${node.radialMS},${node.remaining ? 1 : 0}`).join(';')}`;
     const age = performance.now() - this.patchesAtMs;
     const onRails = vessel.motion.kind === 'rails';
-    if (key !== this.patchesKey || (!onRails && age > 250) || (onRails && this.patchesFor !== vessel.motion)) {
+    // While an engine or RCS thrusts the path changes every step, so it is redone every couple of frames (33 ms), but never
+    // so often that the redo takes more than about a third of the time (the interval follows the measured cost).
+    const refreshMs = thrusting(vessel, this.sim) ? Math.max(33, this.patchesCostMs * 3) : 250;
+    if (key !== this.patchesKey || (!onRails && age > refreshMs) || (onRails && this.patchesFor !== vessel.motion)) {
       // A first node whose burn has started no longer describes the path ahead: the chain leaves it out.
+      const startedMs = performance.now();
       this.chain = vesselChain(vessel, nodes, timeS, this.sim);
       this.patchesKey = key;
       this.patchesAtMs = performance.now();
+      this.patchesCostMs = this.patchesAtMs - startedMs;
       this.patchesFor = vessel.motion;
     }
     const chain = this.chain;
