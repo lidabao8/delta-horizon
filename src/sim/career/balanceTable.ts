@@ -88,7 +88,7 @@ export function balanceTableMarkdown(catalog: Catalog): string {
       ...(u.maneuverNodes ? ['maneuver nodes'] : []),
     ];
     const needs = node.requires.map((id) => nodeName.get(id) ?? id).join(', ') || '—';
-    lines.push(`| ${node.name} | ${node.costScience} | ${needs} | ${(node.requiresMilestones ?? []).join(', ') || '—'} | ${what.join(', ')} |`);
+    lines.push(`| ${node.name} | ${node.costScience} | ${needs} | ${[...(node.requiresMilestones ?? []), ...(node.requiresAnyMilestone ? [`one of ${node.requiresAnyMilestone.join(' / ')}`] : [])].join(', ') || '—'} | ${what.join(', ')} |`);
   }
   lines.push('');
 

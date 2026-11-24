@@ -34,10 +34,18 @@ describe('loadCatalog with the real data files', () => {
       'landing-leg',
       'drogue-chute',
       'solid-motor',
+      // Milestone 12t: heavy, nuclear and electric engines.
+      'engine-h',
+      'engine-n',
+      'engine-ion',
+      'engine-rj',
       'fairing',
       'strut',
       'heat-shield',
+      'inflatable-shield',
       'nose-cone',
+      'adapter',
+      'reaction-wheel',
       'rcs-block',
       'docking-port',
       'side-docking-port',
@@ -54,6 +62,10 @@ describe('loadCatalog with the real data files', () => {
       'fuel-cell',
       'whip-antenna',
       'solar-array',
+      'solar-array-large',
+      'rtg',
+      'reactor',
+      'radiator',
       'long-antenna',
       'dish-antenna',
       'relay-dish',
@@ -206,7 +218,7 @@ describe('loadCatalog rejects bad data with a readable message', () => {
 
   it('a tank whose default size is outside its own range', () => {
     const raw = readRawCatalog();
-    raw.parts.parts[1].diameterM = 5;
+    raw.parts.parts[1].diameterM = 6;
     expect(dataErrorFrom(() => loadCatalog(raw)).issues.join('\n')).toMatch(
       /parts\[1\] \(tank\)\.diameterM: default diameter must be within/,
     );

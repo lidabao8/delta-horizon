@@ -361,6 +361,13 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
     current = withVessel(current, kept);
   }
 
+  // Inflatable heat shields of this stage inflate (Milestone 12t): their part's size follows `params.inflated`.
+  const shields = inStage((def) => def.heatShield?.inflatedDiameterM).map((part) => part.id);
+  if (shields.length > 0) {
+    kept = { ...kept, blueprint: { ...kept.blueprint, parts: kept.blueprint.parts.map((part) => (shields.includes(part.id) ? inflatedPart(part) : part)) } };
+    current = withVessel(current, kept);
+  }
+
   const lit = fireableEngines(assemble(kept.blueprint, sim.catalog))
     .filter(({ part }) => part.stage === firing)
     .map(({ part }) => part.instanceId);
@@ -426,6 +433,9 @@ function undock(world: WorldState, vessel: VesselState, portId: string, sim: Sim
  * same three steps and events as for any vessel. Its decouplers separate
  * through the splitter, wherever in the merged vessel they are.
  */
+/** A blueprint part with an inflatable shield inflated (Milestone 12t). */
+const inflatedPart = <T extends { readonly params?: Record<string, unknown> }>(part: T): T => ({ ...part, params: { ...(part.params ?? {}), inflated: true } });
+
 function stageMerged(world: WorldState, vessel: VesselState, sim: SimContext): CommandResult {
   const owner = nextStageOwner(vessel);
   if (!owner) return unchanged(world);
@@ -446,6 +456,11 @@ function stageMerged(world: WorldState, vessel: VesselState, sim: SimContext): C
   // Fairings of this stage are jettisoned (Milestone 10), wherever in the merged vessel they are.
   for (const fairingId of parts((def) => def.fairing)) {
     kept = withOwner(kept, fairingId, (holder, id) => ({ ...holder, blueprint: { ...holder.blueprint, parts: holder.blueprint.parts.filter((part) => part.id !== id) } }));
+    current = withVessel(current, kept);
+  }
+
+  for (const shieldId of parts((def) => def.heatShield?.inflatedDiameterM)) {
+    kept = withOwner(kept, shieldId, (holder, id) => ({ ...holder, blueprint: { ...holder.blueprint, parts: holder.blueprint.parts.map((part) => (part.id === id ? inflatedPart(part) : part)) } }));
     current = withVessel(current, kept);
   }
 

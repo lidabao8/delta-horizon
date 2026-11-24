@@ -29,6 +29,7 @@ import { firingThrusters, rcsStep } from './rcs';
 import { DOCK_SEPARATOR, type VesselState } from './state';
 import { controlOffsetRad, vesselAssembly } from '../vessel/merged';
 import { controlLost } from './charge';
+import { powerSummary } from '../power/summary';
 
 /** Thrust within this long of the suggested start time begins the node's burn. */
 const NODE_BURN_WINDOW_S = 60;
@@ -126,8 +127,20 @@ function burningIn(vessel: VesselState, plan: FeedPlan): EngineStatus['burningEn
   const solid = (engine: PlannedEngine): boolean => engine.part.def.engine?.solid === true;
   if (vessel.throttle <= 0 && !plan.engines.some(solid)) return [];
   return plan.engines
-    .filter((engine) => engine.pool !== null && engineLit(vessel, engine.part) && (solid(engine) || (vessel.throttle > 0 && !engineSwitchedOff(vessel, engine.part))))
+    .filter((engine) => engine.pool !== null && engineLit(vessel, engine.part) && (solid(engine) || (vessel.throttle > 0 && !engineSwitchedOff(vessel, engine.part))) && (!engine.part.def.engine?.drawW || hasCharge(vessel)))
     .map((engine) => ({ engine, output: solid(engine) ? engine.part.thrustLimit : vessel.throttle * engine.part.thrustLimit }));
+}
+
+/**
+ * Whether an electric engine (Milestone 12t) may burn: the vessel's batteries are not empty. Absent charge means full; every vessel that
+ * can burn has a command part, and every command part has a battery, so an empty pool is the only way to have none.
+ */
+const hasCharge = (vessel: VesselState): boolean => vessel.chargeJ === undefined || vessel.chargeJ > 0;
+
+/** What a vessel's burning electric engines draw now (W) (Milestone 12t): each one's draw times its output, in physics only. 0 for every other vessel. */
+export function electricDrawW(vessel: VesselState, assembly: Assembly): number {
+  if (vessel.motion.kind !== 'physics' || !assembly.allParts.some((part) => part.def.engine?.drawW)) return 0;
+  return engineStatus(vessel, assembly).burningEngines.reduce((sum, burning) => sum + (burning.engine.part.def.engine?.drawW ?? 0) * burning.output, 0);
 }
 
 export function engineStatus(vessel: VesselState, assembly: Assembly): EngineStatus {
@@ -226,9 +239,12 @@ export function thrusting(vessel: VesselState, sim: SimContext): boolean {
   return engineStatus(vessel, assembly).burning || rcsFiring(vessel, assembly, sim.catalog.tuning);
 }
 
-/** Reaction-wheel torque a vessel has available (N·m). Debris has none. */
-export const availableTorqueNm = (assembly: Assembly): number =>
-  assembly.allParts.reduce((sum, part) => sum + (part.def.command?.torqueNm ?? 0), 0);
+/** Reaction-wheel torque a vessel has available (N·m): command parts' own and reaction wheels' (Milestone 12t). Debris has none. */
+export const availableTorqueNm = (assembly: Assembly): number => {
+  const commanded = assembly.allParts.some((part) => part.def.command);
+  // A reaction wheel turns only a vessel something commands: a stage dropped with a wheel on it does not steer itself.
+  return assembly.allParts.reduce((sum, part) => sum + (part.def.command?.torqueNm ?? 0) + (commanded ? (part.def.reactionWheel?.torqueNm ?? 0) : 0), 0);
+};
 
 /** The torque steering and SAS can use: the raw torque, limited to the tuned range of angular acceleration. */
 export const controlTorqueNm = (assembly: Assembly, inertiaKgM2: number, tuning: Tuning): number =>
@@ -663,10 +679,18 @@ function advanceFlying(
     if (flightRules.engineHeat && tuning.heat.engineHeatFraction !== undefined && burning.length > 0) {
       engineWatts = {};
       const pressurePa = airAt(body, endAltitudeM).pressurePa;
+      // Radiators (Milestone 12t) carry away waste heat from engines with their own heat share (the nuclear engine), first come first served.
+      let rejectW = burning.some(({ engine }) => engine.part.def.engine?.heatFraction !== undefined) ? powerSummary(assembly).radiatorRejectW : 0;
       for (const { engine, output } of burning) {
         const def = engine.part.def.engine!;
         const jetWatts = (thrustAt(def, pressurePa, output) * ispAt(def, pressurePa) * G0_MS2) / 2;
-        engineWatts[engine.part.instanceId] = (engineWatts[engine.part.instanceId] ?? 0) + jetWatts * tuning.heat.engineHeatFraction;
+        let watts = jetWatts * (def.heatFraction ?? tuning.heat.engineHeatFraction);
+        if (def.heatFraction !== undefined) {
+          const taken = Math.min(watts, rejectW);
+          watts -= taken;
+          rejectW -= taken;
+        }
+        engineWatts[engine.part.instanceId] = (engineWatts[engine.part.instanceId] ?? 0) + watts;
       }
     }
     // The day side of a body with surface heat (Ember) heats every part, near the ground (Milestone 11d).

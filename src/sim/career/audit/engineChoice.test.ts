@@ -28,10 +28,12 @@ const places: Where[] = [
   { name: 'lift-off from Cradle', isp: (vac, sl) => (vac + sl) / 2, thrust: (n, vac, sl) => (n * sl) / vac, minTwr: 1.3, g: G0_MS2 },
   { name: 'upper stage in space', isp: (vac) => vac, thrust: (n) => n, minTwr: 0.5, g: G0_MS2 },
   { name: 'landing on Lumen', isp: (vac) => vac, thrust: (n) => n, minTwr: 2, g: lumenG },
+  // Milestone 12t: a slow transfer stage, where weak thrust is acceptable (ion, nuclear). Power parts for an ion engine are not counted.
+  { name: 'transfer stage (low thrust)', isp: (vac) => vac, thrust: (n) => n, minTwr: 0.05, g: G0_MS2 },
 ];
-const PAYLOADS_KG = [300, 1_000, 3_000, 10_000];
+const PAYLOADS_KG = [300, 1_000, 3_000, 10_000, 30_000];
 const DELTA_VS = [500, 1_500, 3_000];
-const ENGINES = ['engine-a', 'engine-g', 'engine-v', 'engine-l', 'solid-motor'];
+const ENGINES = ['engine-a', 'engine-g', 'engine-v', 'engine-l', 'solid-motor', 'engine-h', 'engine-n', 'engine-ion', 'engine-rj'];
 
 interface Stage { readonly engine: string; readonly count: number; readonly massKg: number; readonly funds: number }
 
@@ -93,8 +95,8 @@ describe('Milestone 18 audit: which engine wins', () => {
     expect(jobs).toBeGreaterThan(20);
   });
 
-  it('Engine A, the Vacuum Engine, the Lander Engine and the solid motor each win somewhere; none wins everything', () => {
-    for (const id of ['engine-a', 'engine-v', 'engine-l', 'solid-motor']) expect(wins[id]!.lightest + wins[id]!.cheapest, id).toBeGreaterThan(0);
+  it('every engine but the Gimbal wins somewhere (Milestone 12t’s four included); none wins everything', () => {
+    for (const id of ['engine-a', 'engine-v', 'engine-l', 'solid-motor', 'engine-h', 'engine-n', 'engine-ion', 'engine-rj']) expect(wins[id]!.lightest + wins[id]!.cheapest, id).toBeGreaterThan(0);
     for (const w of Object.values(wins)) expect(Math.max(w.lightest, w.cheapest)).toBeLessThan(jobs);
   });
 

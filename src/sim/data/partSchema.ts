@@ -74,6 +74,10 @@ const EngineSchema = z
     gimbalDeg: z.number().positive().max(20).optional(),
     /** A solid rocket motor (Milestone 10): no throttle and no shutdown, it burns its own propellant (the part is also a fixed-size tank) from the moment it is lit until it is spent. */
     solid: z.boolean().optional(),
+    /** An electric engine (Milestone 12t): it draws `drawW` × its output from the batteries while it burns, and does not burn with no charge. */
+    drawW: positive.optional(),
+    /** Its own share of jet power that heats its part (Milestone 12t: the nuclear engine), instead of the tuning file's `engineHeatFraction`. */
+    heatFraction: z.number().gt(0).lt(1).optional(),
   })
   .superRefine((engine, ctx) => {
     if (engine.ispSlS > engine.ispVacS) {
@@ -215,7 +219,22 @@ export const PartSchema = z
      * A heat shield (Milestone 10): while it has ablator left, the heat it takes burns the ablator away and its own temperature
      * stays put. `ablatorFraction` of its mass is ablator (so a resized shield scales); `ablationJPerKg` is the heat a kilogram absorbs.
      */
-    heatShield: z.strictObject({ ablatorFraction: z.number().gt(0).lt(1), ablationJPerKg: positive }).optional(),
+    heatShield: z.strictObject({
+      ablatorFraction: z.number().gt(0).lt(1),
+      ablationJPerKg: positive,
+      /** An inflatable shield (Milestone 12t): the stage key inflates it to this diameter (m); its mass stays the same. */
+      inflatedDiameterM: positive.optional(),
+    }).optional(),
+    /** A power source that needs no sun (Milestone 12t: the RTG): a constant output (W). */
+    generator: z.strictObject({ watts: positive }).optional(),
+    /** A fission reactor (Milestone 12t): `watts` of output, scaled down to the share of its `wasteW` the vessel's radiators can reject. */
+    reactor: z.strictObject({ watts: positive, wasteW: positive }).optional(),
+    /** A radiator (Milestone 12t): rejects `rejectW` of waste heat, for a reactor's output and off a nuclear engine's heating. */
+    radiator: z.strictObject({ rejectW: positive }).optional(),
+    /** A reaction wheel (Milestone 12t): turning torque (N·m) that draws `drawW` while SAS or steering is on. */
+    reactionWheel: z.strictObject({ torqueNm: positive, drawW: nonNegative }).optional(),
+    /** A part no longer offered (Milestone 12t: the Gimbal Engine): hidden from the builder's parts list, unlocked by no node, but old designs still fly it. */
+    retired: z.boolean().optional(),
     /**
      * A picture for the part (Milestone S), drawn instead of the generated shapes. Looks only: nothing in the sim reads it.
      * `image` is a PNG under `public/` (the whole part, or for a tank the repeating middle), `pixelsPerM` is the scale it was
@@ -229,8 +248,9 @@ export const PartSchema = z
         bottom: z.string().regex(/^sprites\/[a-z0-9-]+\.png$/).optional(),
       })
       .optional(),
-    /** How a part with no capability block is drawn: `cone` tapers to a point. Looks only; drag comes from `drag`. */
-    shape: z.enum(['cone']).optional(),
+    /** How a part with no capability block is drawn: `cone` tapers to a point, `taper` to `topFraction` of its width (an adapter). Looks only; drag comes from `drag`. */
+    shape: z.enum(['cone', 'taper']).optional(),
+    topFraction: z.number().gt(0).lt(1).optional(),
   })
   .superRefine((part, ctx) => {
     if ((part.radialDecoupler || part.leg || part.rcs) && !part.sideMount) {
@@ -289,9 +309,9 @@ export type TankDef = z.infer<typeof TankSchema>;
 export type EngineDef = z.infer<typeof EngineSchema>;
 export type RcsDef = z.infer<typeof RcsSchema>;
 
-/** Parts the stage key fires: engines light, decouplers separate, parachutes arm. */
+/** Parts the stage key fires: engines light, decouplers separate, parachutes arm, fairings drop, inflatable shields inflate. */
 export const isStageable = (part: PartDef): boolean =>
-  Boolean(part.engine || part.decoupler || part.radialDecoupler || part.parachute || part.fairing);
+  Boolean(part.engine || part.decoupler || part.radialDecoupler || part.parachute || part.fairing || part.heatShield?.inflatedDiameterM);
 
 /** Main parts that offer left and right side nodes for side parts. */
 /** Any main part has sides that other parts can attach to (Milestone 5: parts attach to whatever they touch). Side parts (legs, RCS blocks, side ports) do not. */

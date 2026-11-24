@@ -2,7 +2,7 @@ import { inAtmosphere } from '../bodies/atmosphere';
 import { getBody } from '../bodies/system';
 import { FIXED_DT_S } from '../constants';
 import { isTargetMode } from '../flight/sas';
-import { advanceVessel } from './advanceVessel';
+import { advanceVessel, electricDrawW } from './advanceVessel';
 import { advanceCharge, controlLost } from './charge';
 import { vesselAssembly } from '../vessel/merged';
 import { massProps } from '../vessel/massProps';
@@ -53,7 +53,8 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
     const aim = vessel.id === activeVesselId && isTargetMode(vessel.sasMode) ? (targetReadouts(current, sim)?.bearingRad ?? null) : null;
     const stepped = advanceVessel(vessel, current.timeS, FIXED_DT_S, sim, aim, current.rules);
     // Charge (Milestone 9): every vessel with power parts brings its pool up to the end of the step; others come back untouched.
-    const powered = stepped.vessel ? advanceCharge(stepped.vessel, vesselAssembly(stepped.vessel, sim.catalog), current.timeS, current.timeS + FIXED_DT_S, sim) : null;
+    const steppedAssembly = stepped.vessel ? vesselAssembly(stepped.vessel, sim.catalog) : null;
+    const powered = stepped.vessel ? advanceCharge(stepped.vessel, steppedAssembly!, current.timeS, current.timeS + FIXED_DT_S, sim, electricDrawW(stepped.vessel, steppedAssembly!)) : null;
     // A probe that has just gone dark turns its SAS off, so that its wheels stop costing what the sun cannot cover; the player turns it on again (Milestone 9).
     const charged = powered && powered.sasMode !== 'off' && controlLost(powered, vesselAssembly(powered, sim.catalog)) ? { ...powered, sasMode: 'off' as const } : powered;
     const advanced = charged === stepped.vessel ? stepped : { ...stepped, vessel: charged };

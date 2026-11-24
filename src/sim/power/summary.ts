@@ -21,6 +21,12 @@ export interface PowerSummary {
   /** The best radio it carries: its range (m) and whether it passes a link on. Zero range: no radio. */
   readonly antennaRangeM: number;
   readonly relay: boolean;
+  /** Output that needs no sun (W) (Milestone 12t): RTGs, and reactors at the share of their waste heat the radiators can reject. */
+  readonly generatorW: number;
+  /** What the radiators can reject (W), for reactors and nuclear engines (Milestone 12t). */
+  readonly radiatorRejectW: number;
+  /** The vessel carries an engine that runs on charge (Milestone 12t). */
+  readonly electric: boolean;
 }
 
 const cache = new WeakMap<Assembly, PowerSummary>();
@@ -39,6 +45,11 @@ export function powerSummary(assembly: Assembly): PowerSummary {
   let probes = 0;
   let antennaRangeM = 0;
   let relay = false;
+  let rtgW = 0;
+  let reactorW = 0;
+  let reactorWasteW = 0;
+  let radiatorRejectW = 0;
+  let electric = false;
   for (const part of massParts(assembly)) {
     const def = part.def;
     if (def.battery) capacityJ += def.battery.capacityJ;
@@ -62,8 +73,18 @@ export function powerSummary(assembly: Assembly): PowerSummary {
       if (def.antenna.rangeM > antennaRangeM) antennaRangeM = def.antenna.rangeM;
       if (def.antenna.relay) relay = true;
     }
+    if (def.generator) rtgW += def.generator.watts;
+    if (def.reactor) {
+      reactorW += def.reactor.watts;
+      reactorWasteW += def.reactor.wasteW;
+    }
+    if (def.radiator) radiatorRejectW += def.radiator.rejectW;
+    // A reaction wheel draws while SAS or steering is on, like a probe core's wheels.
+    if (def.reactionWheel) sasDrawW += def.reactionWheel.drawW;
+    if (def.engine?.drawW) electric = true;
   }
-  const summary: PowerSummary = { capacityJ, solarFixedW, solarArrayW, fuelW, fuelKgPerS, baseDrawW, sasDrawW, probeOnly: commands > 0 && probes === commands, antennaRangeM, relay };
+  const generatorW = rtgW + (reactorWasteW > 0 ? reactorW * Math.min(1, radiatorRejectW / reactorWasteW) : 0);
+  const summary: PowerSummary = { capacityJ, solarFixedW, solarArrayW, fuelW, fuelKgPerS, baseDrawW, sasDrawW, probeOnly: commands > 0 && probes === commands, antennaRangeM, relay, generatorW, radiatorRejectW, electric };
   cache.set(assembly, summary);
   return summary;
 }

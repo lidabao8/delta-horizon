@@ -3,14 +3,14 @@
 > Generated from `data/*.json` by `src/sim/career/balanceTable.ts`. Do not edit by hand: run
 > `UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts` after a data change. The test fails while this file is stale.
 
-**34 parts, 24 tech nodes (925 science in all), 17 milestones.**
+**45 parts, 32 tech nodes (2185 science in all), 17 milestones.**
 
 ## Parts
 
 | Part | Mass (kg) | Cost | Size (m) | What it does | Unlocked by |
 |---|---:|---:|---|---|---|
 | Capsule | 800 | ₣4,000 | 1.25 × 1.2 | crewed command; battery 2 MJ; radio 50 Mm | Sounding rockets |
-| Propellant Tank | — | ₣150/m³ | 1.25 × 2 | dry 10% of propellant; 0.6–2.5 m wide | Sounding rockets |
+| Propellant Tank | — | ₣150/m³ | 1.25 × 2 | dry 10% of propellant; 0.6–5 m wide | Sounding rockets |
 | Engine A | 700 | ₣3,000 | 1.25 × 1.5 | 400 kN, Isp 320/280 s | Sounding rockets |
 | Gimbal Engine | 850 | ₣4,500 | 1.25 × 1.5 | 400 kN, Isp 320/280 s; gimbal 6° | Thrust vectoring |
 | Decoupler | 50 | ₣300 | 1.25 × 0.2 | stack decoupler | Staging |
@@ -21,10 +21,17 @@
 | Landing Leg | 90 | ₣700 | 0.4 × 2 | landing leg | Landing legs |
 | Drogue Chute | 25 | ₣250 | 0.4 × 0.3 | drogue 20 m² | Drogue chutes |
 | Solid Rocket Motor | 300 | ₣900 | 1.25 × 2.4 | 600 kN, Isp 250/225 s; solid, 5007 kg propellant | Solid motors |
+| Heavy Engine | 2400 | ₣9,000 | 2.5 × 2.2 | 1.5k kN, Isp 300/285 s | Heavy lifters |
+| Nuclear Engine | 2500 | ₣12,000 | 1.25 × 2.6 | 60 kN, Isp 800/185 s | Nuclear propulsion |
+| Ion Engine | 250 | ₣9,000 | 0.8 × 0.8 | 1.5 kN, Isp 4000/150 s | Electric propulsion |
+| Resistojet | 40 | ₣1,500 | 0.5 × 0.4 | 0.4 kN, Isp 600/150 s | Electric propulsion |
 | Fairing | 60 | ₣600 | 1.5 × 2 | fairing | Struts and fairings |
 | Strut | 12 | ₣80 | 0.12 × 1.2 | strut | Struts and fairings |
 | Heat Shield | 200 | ₣1,200 | 1.25 × 0.25 | ablator 50% of mass | Heat shields |
+| Inflatable Heat Shield | 150 | ₣4,000 | 1.25 × 0.3 | ablator 50% of mass | Aerobraking |
 | Nose Cone | 40 | ₣200 | 1.25 × 1 |  | Side boosters |
+| Adapter | 120 | ₣400 | 2.5 × 1 |  | Heavy lifters |
+| Reaction Wheel | 100 | ₣1,500 | 1.25 × 0.4 |  | Attitude control |
 | RCS Block | 40 | ₣500 | 0.3 × 0.5 | RCS 1000 N, Isp 220 s | Docking |
 | Docking Port | 50 | ₣800 | 1.25 × 0.3 | docking port | Docking |
 | Side Docking Port | 50 | ₣800 | 0.4 × 1 | docking port | Docking |
@@ -39,6 +46,10 @@
 | Fuel Cell | 25 | ₣1,500 | 0.3 × 0.3 | fuel cell 200 W | Relays and fuel cells |
 | Whip Antenna | 5 | ₣250 | 0.2 × 0.4 | radio 3 Gm | Probes |
 | Solar Array | 30 | ₣1,800 | 0.15 × 1.6 | solar 120 W, deploys | Solar power |
+| Large Solar Array | 150 | ₣6,000 | 0.2 × 3 | solar 1200 W, deploys | Advanced solar |
+| RTG | 80 | ₣8,000 | 0.5 × 0.6 |  | Radioisotope power |
+| Fission Reactor | 900 | ₣20,000 | 1.25 × 1.2 |  | Fission power |
+| Radiator | 60 | ₣3,000 | 0.2 × 2 |  | Fission power |
 | Long Antenna | 9 | ₣700 | 0.2 × 0.8 | radio 8 Gm | Dish antennas |
 | Dish Antenna | 20 | ₣1,500 | 0.4 × 0.5 | radio 20 Gm | Dish antennas |
 | Relay Dish | 45 | ₣4,000 | 0.6 × 0.8 | radio 80 Gm, relay | Relays and fuel cells |
@@ -74,6 +85,14 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Solar power | 35 | Probes | — | Battery Pack, Solar Array |
 | Dish antennas | 45 | Probes | orbit | Long Antenna, Dish Antenna |
 | Relays and fuel cells | 60 | Dish antennas, Solar power | — | Small Relay, Relay Dish, Fuel Cell |
+| Attitude control | 40 | Stability system | reachSpace | Reaction Wheel |
+| Heavy lifters | 150 | Heavy tanks | returnFromLumen | Heavy Engine, Adapter, tanks ≤ 5 m wide |
+| Electric propulsion | 160 | Relays and fuel cells | halcyonOrbit | Ion Engine, Resistojet |
+| Advanced solar | 120 | Solar power | halcyonOrbit | Large Solar Array |
+| Radioisotope power | 180 | Advanced solar | one of emberLanding / vesperLanding / rustLanding | RTG |
+| Nuclear propulsion | 250 | Vacuum engine, Heavy lifters | halcyonOrbit | Nuclear Engine, Radiator |
+| Fission power | 220 | Radioisotope power | rustLanding | Fission Reactor, Radiator |
+| Aerobraking | 140 | Heat shields | halcyonOrbit | Inflatable Heat Shield |
 
 ## Milestones
 

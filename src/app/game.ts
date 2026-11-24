@@ -51,7 +51,7 @@ import { instrumentRows } from '../sim/career/experiments';
 import { PartMenu, partMenuModel } from '../ui/partMenu';
 import { UpcomingPanel, type UpcomingRow } from '../ui/upcomingPanel';
 import { UpcomingList } from './upcomingList';
-import { thrusting } from '../sim/world/advanceVessel';
+import { electricDrawW, thrusting } from '../sim/world/advanceVessel';
 import { pumpableTanks } from '../sim/vessel/pump';
 import { nodePanelFigures, nodeStepMS, nudgeNode, periodAtNode, shiftNode, type EditedNode } from './nodeEditing';
 import type { WarpRefusalReason } from '../ui/hud/warpIndicator';
@@ -1120,7 +1120,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       network = commNetwork(scene.state, sim);
       framesSinceNetwork = 0;
     }
-    powerPanel.update(powerReadout(vessel, scene.state.timeS, sim), network.byVessel[vessel.id] ?? null, (id) => scene.state.vessels.find((other) => other.id === id)?.name ?? id);
+    powerPanel.update(powerReadout(vessel, scene.state.timeS, sim, electricDrawW(vessel, vesselAssembly(vessel, sim.catalog))), network.byVessel[vessel.id] ?? null, (id) => scene.state.vessels.find((other) => other.id === id)?.name ?? id);
   };
   // The part menu (Milestone 7b): a right click on a part of the flown vessel in the flight view.
   const partMenu = new PartMenu((action) => {

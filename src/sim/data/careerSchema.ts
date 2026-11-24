@@ -158,6 +158,8 @@ export const TechNodeSchema = z.strictObject({
   requires: z.array(z.string().min(1)),
   /** Milestones that must be reached before the node can be researched. */
   requiresMilestones: z.array(z.enum(MILESTONE_IDS)).optional(),
+  /** At least one of these milestones must be reached too (Milestone 12t: a landing on any planet). */
+  requiresAnyMilestone: z.array(z.enum(MILESTONE_IDS)).min(1).optional(),
   unlocks: UnlocksSchema,
 });
 

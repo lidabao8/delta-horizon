@@ -138,7 +138,9 @@ export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
       const { stage: _old, ...rest } = part;
       const def = catalog.parts[part.partId];
       if (!def || !isStageable(def)) return rest;
-      const fallback = def.engine ? 0 : def.parachute && parachuteStage !== null ? parachuteStage : last + 1;
+      // Parachutes, and inflatable heat shields (Milestone 12t), fire with the core's parachutes: the press for coming home.
+      const withChutes = (def.parachute || def.heatShield?.inflatedDiameterM) && parachuteStage !== null;
+      const fallback = def.engine ? 0 : withChutes ? parachuteStage! : last + 1;
       return { ...rest, stage: stageById.get(part.id) ?? fallback };
     }),
   };

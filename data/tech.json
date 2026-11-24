@@ -392,6 +392,150 @@
           "fuel-cell"
         ]
       }
+    },
+    {
+      "id": "attitude",
+      "name": "Attitude control",
+      "description": "A reaction wheel: more turning torque for light craft, drawing a little charge while it works.",
+      "costScience": 40,
+      "requires": [
+        "sas"
+      ],
+      "requiresMilestones": [
+        "reachSpace"
+      ],
+      "unlocks": {
+        "parts": [
+          "reaction-wheel"
+        ]
+      }
+    },
+    {
+      "id": "heavyLift",
+      "name": "Heavy lifters",
+      "description": "The Heavy Engine, tanks up to 5 m across, and adapters between sizes: first stages for the biggest launchpad.",
+      "costScience": 150,
+      "requires": [
+        "heavyTankage"
+      ],
+      "requiresMilestones": [
+        "returnFromLumen"
+      ],
+      "unlocks": {
+        "parts": [
+          "engine-h",
+          "adapter"
+        ],
+        "tankMaxDiameterM": 5
+      }
+    },
+    {
+      "id": "electric",
+      "name": "Electric propulsion",
+      "description": "Ion engines and resistojets: tiny thrust, enormous efficiency, paid for in charge.",
+      "costScience": 160,
+      "requires": [
+        "relays"
+      ],
+      "requiresMilestones": [
+        "halcyonOrbit"
+      ],
+      "unlocks": {
+        "parts": [
+          "engine-ion",
+          "engine-rj"
+        ]
+      }
+    },
+    {
+      "id": "advancedSolar",
+      "name": "Advanced solar",
+      "description": "The Large Solar Array: a kilowatt and more near Cradle, enough for an ion engine.",
+      "costScience": 120,
+      "requires": [
+        "solarPower"
+      ],
+      "requiresMilestones": [
+        "halcyonOrbit"
+      ],
+      "unlocks": {
+        "parts": [
+          "solar-array-large"
+        ]
+      }
+    },
+    {
+      "id": "rtgPower",
+      "name": "Radioisotope power",
+      "description": "The RTG: a steady hundred watts in shadow or far from Halcyon.",
+      "costScience": 180,
+      "requires": [
+        "advancedSolar"
+      ],
+      "requiresAnyMilestone": [
+        "emberLanding",
+        "vesperLanding",
+        "rustLanding"
+      ],
+      "unlocks": {
+        "parts": [
+          "rtg"
+        ]
+      }
+    },
+    {
+      "id": "nuclear",
+      "name": "Nuclear propulsion",
+      "description": "The Nuclear Engine: twice the efficiency of any chemical engine, weak thrust, and heat to get rid of with radiators.",
+      "costScience": 250,
+      "requires": [
+        "vacuumEngine",
+        "heavyLift"
+      ],
+      "requiresMilestones": [
+        "halcyonOrbit"
+      ],
+      "unlocks": {
+        "parts": [
+          "engine-n",
+          "radiator"
+        ]
+      }
+    },
+    {
+      "id": "fission",
+      "name": "Fission power",
+      "description": "The Fission Reactor: kilowatts anywhere, as long as radiators carry its waste heat away.",
+      "costScience": 220,
+      "requires": [
+        "rtgPower"
+      ],
+      "requiresMilestones": [
+        "rustLanding"
+      ],
+      "unlocks": {
+        "parts": [
+          "reactor",
+          "radiator"
+        ]
+      }
+    },
+    {
+      "id": "aerobraking",
+      "name": "Aerobraking",
+      "description": "The Inflatable Heat Shield: stowed small, inflated wide by the stage key to brake hard in a planet's air.",
+      "costScience": 140,
+      "requires": [
+        "heatShields"
+      ],
+      "requiresMilestones": [
+        "halcyonOrbit"
+      ],
+      "unlocks": {
+        "parts": [
+          "inflatable-shield"
+        ]
+      }
     }
   ]
 }

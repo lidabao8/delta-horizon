@@ -28,6 +28,9 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
     if (diameterM !== def.diameterM || heightM !== def.heightM) dryMassKg = def.dryMassKg * ((diameterM * diameterM * heightM) / (def.diameterM * def.diameterM * def.heightM));
   }
 
+  // An inflatable heat shield the stage key has inflated (Milestone 12t): wide, with the same mass.
+  if (def.heatShield?.inflatedDiameterM && params.inflated) diameterM = def.heatShield.inflatedDiameterM;
+
   return {
     instanceId: instance.id,
     def,

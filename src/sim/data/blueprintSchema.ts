@@ -41,6 +41,8 @@ const PartParamsSchema = z.strictObject({
   thrustLimit: z.number().min(0.01).max(1).optional(),
   /** Radial decouplers only: let propellant flow inward through it, from the side column to the part it is mounted on. */
   crossfeed: z.boolean().optional(),
+  /** Inflatable heat shields only (Milestone 12t): set when the stage key has inflated it. */
+  inflated: z.literal(true).optional(),
 });
 
 /**

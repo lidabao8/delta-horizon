@@ -100,6 +100,8 @@ export function researchBlocker(career: CareerState, nodeId: string, catalog: Ca
   }
   const unreached = (node.requiresMilestones ?? []).filter((id) => !career.milestones.includes(id));
   if (unreached.length > 0) return `Needs the milestone${unreached.length > 1 ? 's' : ''} ${unreached.map((id) => MILESTONE_LABELS[id]).join(' and ')} first.`;
+  const anyOf = node.requiresAnyMilestone ?? [];
+  if (anyOf.length > 0 && !anyOf.some((id) => career.milestones.includes(id))) return `Needs one of the milestones ${anyOf.map((id) => MILESTONE_LABELS[id]).join(', ')} first.`;
   if (career.science < node.costScience) return `Needs ${node.costScience} science; you have ${Math.floor(career.science)}.`;
   return null;
 }

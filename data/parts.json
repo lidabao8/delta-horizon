@@ -41,7 +41,7 @@
       },
       "tank": {
         "minDiameterM": 0.6,
-        "maxDiameterM": 2.5,
+        "maxDiameterM": 5,
         "minLengthM": 0.5,
         "maxLengthM": 12,
         "propellantDensityKgM3": 1000,
@@ -266,6 +266,81 @@
       }
     },
     {
+      "id": "engine-h",
+      "name": "Heavy Engine",
+      "dryMassKg": 2400,
+      "diameterM": 2.5,
+      "heightM": 2.2,
+      "crashToleranceMS": 8,
+      "costFunds": 9000,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 1
+      },
+      "engine": {
+        "thrustVacN": 1500000,
+        "ispVacS": 300,
+        "ispSlS": 285
+      }
+    },
+    {
+      "id": "engine-n",
+      "name": "Nuclear Engine",
+      "dryMassKg": 2500,
+      "diameterM": 1.25,
+      "heightM": 2.6,
+      "crashToleranceMS": 8,
+      "costFunds": 12000,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 1
+      },
+      "engine": {
+        "thrustVacN": 60000,
+        "ispVacS": 800,
+        "ispSlS": 185,
+        "heatFraction": 0.03
+      }
+    },
+    {
+      "id": "engine-ion",
+      "name": "Ion Engine",
+      "dryMassKg": 250,
+      "diameterM": 0.8,
+      "heightM": 0.8,
+      "crashToleranceMS": 8,
+      "costFunds": 9000,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 1
+      },
+      "engine": {
+        "thrustVacN": 1500,
+        "ispVacS": 4000,
+        "ispSlS": 150,
+        "drawW": 1000
+      }
+    },
+    {
+      "id": "engine-rj",
+      "name": "Resistojet",
+      "dryMassKg": 40,
+      "diameterM": 0.5,
+      "heightM": 0.4,
+      "crashToleranceMS": 8,
+      "costFunds": 1500,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 1
+      },
+      "engine": {
+        "thrustVacN": 400,
+        "ispVacS": 600,
+        "ispSlS": 150,
+        "drawW": 300
+      }
+    },
+    {
       "id": "fairing",
       "name": "Fairing",
       "dryMassKg": 60,
@@ -331,6 +406,27 @@
       "maxAmbientPressurePa": 3000000
     },
     {
+      "id": "inflatable-shield",
+      "name": "Inflatable Heat Shield",
+      "dryMassKg": 150,
+      "diameterM": 1.25,
+      "heightM": 0.3,
+      "crashToleranceMS": 8,
+      "costFunds": 4000,
+      "drag": {
+        "topCd": 0.3,
+        "bottomCd": 1
+      },
+      "maxTempK": 1800,
+      "maxQPa": 3000000,
+      "heatShield": {
+        "ablatorFraction": 0.5,
+        "ablationJPerKg": 80000000,
+        "inflatedDiameterM": 4
+      },
+      "maxAmbientPressurePa": 3000000
+    },
+    {
       "id": "nose-cone",
       "name": "Nose Cone",
       "dryMassKg": 40,
@@ -350,6 +446,44 @@
         "maxDiameterM": 5,
         "minLengthM": 0.5,
         "maxLengthM": 5
+      }
+    },
+    {
+      "id": "adapter",
+      "name": "Adapter",
+      "dryMassKg": 120,
+      "diameterM": 2.5,
+      "heightM": 1,
+      "crashToleranceMS": 8,
+      "costFunds": 400,
+      "drag": {
+        "topCd": 0.5,
+        "bottomCd": 0.8
+      },
+      "shape": "taper",
+      "topFraction": 0.5,
+      "resize": {
+        "minDiameterM": 1,
+        "maxDiameterM": 5,
+        "minLengthM": 0.5,
+        "maxLengthM": 3
+      }
+    },
+    {
+      "id": "reaction-wheel",
+      "name": "Reaction Wheel",
+      "dryMassKg": 100,
+      "diameterM": 1.25,
+      "heightM": 0.4,
+      "crashToleranceMS": 8,
+      "costFunds": 1500,
+      "drag": {
+        "topCd": 0.8,
+        "bottomCd": 0.8
+      },
+      "reactionWheel": {
+        "torqueNm": 3000,
+        "drawW": 20
       }
     },
     {
@@ -624,6 +758,75 @@
       "solar": {
         "wattsAtHome": 120,
         "deploys": true
+      }
+    },
+    {
+      "id": "solar-array-large",
+      "name": "Large Solar Array",
+      "dryMassKg": 150,
+      "diameterM": 0.2,
+      "heightM": 3,
+      "crashToleranceMS": 10,
+      "costFunds": 6000,
+      "drag": {
+        "topCd": 0.3,
+        "bottomCd": 0.3
+      },
+      "sideMount": true,
+      "solar": {
+        "wattsAtHome": 1200,
+        "deploys": true
+      }
+    },
+    {
+      "id": "rtg",
+      "name": "RTG",
+      "dryMassKg": 80,
+      "diameterM": 0.5,
+      "heightM": 0.6,
+      "crashToleranceMS": 10,
+      "costFunds": 8000,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 0.6
+      },
+      "sideMount": true,
+      "generator": {
+        "watts": 100
+      }
+    },
+    {
+      "id": "reactor",
+      "name": "Fission Reactor",
+      "dryMassKg": 900,
+      "diameterM": 1.25,
+      "heightM": 1.2,
+      "crashToleranceMS": 8,
+      "costFunds": 20000,
+      "drag": {
+        "topCd": 0.8,
+        "bottomCd": 0.8
+      },
+      "reactor": {
+        "watts": 3000,
+        "wasteW": 1000000
+      }
+    },
+    {
+      "id": "radiator",
+      "name": "Radiator",
+      "dryMassKg": 60,
+      "diameterM": 0.2,
+      "heightM": 2,
+      "crashToleranceMS": 10,
+      "costFunds": 3000,
+      "drag": {
+        "topCd": 0.3,
+        "bottomCd": 0.3
+      },
+      "sideMount": true,
+      "radiator": {
+        "rejectW": 3000000
       }
     },
     {

@@ -85,9 +85,9 @@ describe('blueprints', () => {
     expect(() => parseDesign(raw, catalog, 'test')).toThrow(/parts\[2\] \(lander-tank\)\.partId: unknown part "tnak"/);
 
     const wide = readRawStarterRocket();
-    wide.parts[8].params.diameterM = 3;
+    wide.parts[8].params.diameterM = 6;
     expect(() => parseDesign(wide, catalog, 'test')).toThrow(
-      /parts\[8\] \(stage-1-tank\)\.params\.diameterM: must be between 0\.6 and 2\.5 m \(got 3\)/,
+      /parts\[8\] \(stage-1-tank\)\.params\.diameterM: must be between 0\.6 and 5 m \(got 6\)/,
     );
 
     const long = readRawStarterRocket();

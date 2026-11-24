@@ -94,23 +94,32 @@ function burnFrom(assembly: Assembly, propellant: Readonly<Record<string, number
  * Its position and motion are those it has now, used for the whole stretch (a rails vessel's path is followed; a flying one's step is
  * too short to matter).
  */
-export function advanceCharge(vessel: VesselState, assembly: Assembly, fromS: number, toS: number, sim: SimContext): VesselState {
+export function advanceCharge(
+  vessel: VesselState,
+  assembly: Assembly,
+  fromS: number,
+  toS: number,
+  sim: SimContext,
+  /** What burning electric engines draw over the stretch (W) (Milestone 12t): only a step of physics passes it; engines never burn on rails. */
+  engineDrawW = 0,
+): VesselState {
   const power = sim.catalog.tuning.power;
   if (!power || vessel.isDebris || toS <= fromS) return vessel;
   const summary: PowerSummary = powerSummary(assembly);
-  const generates = summary.solarFixedW > 0 || summary.solarArrayW > 0 || summary.fuelW > 0;
-  if (!generates && summary.baseDrawW === 0 && summary.sasDrawW === 0) return vessel;
+  const generates = summary.solarFixedW > 0 || summary.solarArrayW > 0 || summary.fuelW > 0 || summary.generatorW > 0;
+  if (!generates && summary.baseDrawW === 0 && summary.sasDrawW === 0 && engineDrawW === 0) return vessel;
   const capacityJ = summary.capacityJ;
   const startJ = chargeOf(vessel, capacityJ);
   // The wheels draw only where something steers: a vessel in flight with SAS on, steering, or translating (never on rails).
   const steering = vessel.motion.kind === 'physics' && (vessel.sasMode !== 'off' || vessel.steer !== 0 || vessel.translate.along !== 0 || vessel.translate.across !== 0);
   // A probe with no charge has no wheels running, so they cost nothing: the sun can bring it back (its SAS is turned off when it goes dark).
-  const drawW = summary.baseDrawW + (steering && !(summary.probeOnly && startJ <= 0) ? summary.sasDrawW : 0);
+  const drawW = summary.baseDrawW + (steering && !(summary.probeOnly && startJ <= 0) ? summary.sasDrawW : 0) + engineDrawW;
   if (drawW === 0 && startJ >= capacityJ) return vessel;
 
   const dtS = toS - fromS;
   const sun = summary.solarFixedW > 0 || summary.solarArrayW > 0 ? meanLight(vessel, fromS, toS, sim, power.solarReferenceDistanceM, power.sunSamples) : { light: 0, vacuum: false };
-  const solarW = (summary.solarFixedW + (sun.vacuum ? summary.solarArrayW : 0)) * sun.light;
+  // RTGs and reactors (Milestone 12t) need no sun: their output is a constant of the design.
+  const solarW = (summary.solarFixedW + (sun.vacuum ? summary.solarArrayW : 0)) * sun.light + summary.generatorW;
 
   // A fuel cell covers what the panels do not, up to its output and while it has propellant.
   let fuelJ = 0;
@@ -207,22 +216,30 @@ export interface PowerReadout {
   readonly emptyInS: number | null;
 }
 
-export function powerReadout(vessel: VesselState, timeS: number, sim: SimContext): PowerReadout | null {
+export function powerReadout(
+  vessel: VesselState,
+  timeS: number,
+  sim: SimContext,
+  /** What burning electric engines draw now (W) (Milestone 12t). */
+  engineDrawW = 0,
+): PowerReadout | null {
   const power = sim.catalog.tuning.power;
   if (!power || vessel.isDebris) return null;
   const assembly = vesselAssembly(vessel, sim.catalog);
   const summary = powerSummary(assembly);
   const solarParts = summary.solarFixedW > 0 || summary.solarArrayW > 0;
-  if (!solarParts && summary.fuelW === 0 && !summary.probeOnly) return null;
+  // A vessel that neither makes nor spends charge has nothing to show (a capsule with its battery only); electric engines, RTGs,
+  // reactors and reaction wheels (Milestone 12t) count as making or spending it.
+  if (!solarParts && summary.fuelW === 0 && !summary.probeOnly && summary.generatorW === 0 && !summary.electric && summary.sasDrawW === 0) return null;
   const body = getBody(sim.bodies, vessel.bodyId);
   const { r } = vesselKinematics(vessel, timeS, sim);
   const sun = sunlightAt(sim.bodies, vessel.bodyId, r, timeS, power.solarReferenceDistanceM);
   const vacuum = airAt(body, vlen(r) - body.radiusM).densityKgM3 === 0;
   const light = sun.lit ? sun.flux : 0;
-  const solarW = (summary.solarFixedW + (vacuum ? summary.solarArrayW : 0)) * light;
+  const solarW = (summary.solarFixedW + (vacuum ? summary.solarArrayW : 0)) * light + summary.generatorW;
   const steering = vessel.motion.kind === 'physics' && (vessel.sasMode !== 'off' || vessel.steer !== 0 || vessel.translate.along !== 0 || vessel.translate.across !== 0);
   const chargeJ = chargeOf(vessel, summary.capacityJ);
-  const drawW = summary.baseDrawW + (steering && !(summary.probeOnly && chargeJ <= 0) ? summary.sasDrawW : 0);
+  const drawW = summary.baseDrawW + (steering && !(summary.probeOnly && chargeJ <= 0) ? summary.sasDrawW : 0) + engineDrawW;
   const fuelW = summary.fuelW > 0 && Object.values(vessel.propellant).some((kg) => kg > 0) ? Math.min(summary.fuelW, Math.max(0, drawW - solarW)) : 0;
   const generationW = solarW + fuelW;
   const netW = generationW - drawW;

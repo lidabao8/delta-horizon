@@ -7,7 +7,7 @@ export type PaletteGroup = (typeof PALETTE_GROUPS)[number];
 /** Which group a part belongs to. */
 export function groupOf(part: PartDef): PaletteGroup {
   if (part.fairing) return 'Utility';
-  if (!part.command && (part.battery || part.solar || part.fuelCell || part.antenna)) return 'Power and radio';
+  if (!part.command && (part.battery || part.solar || part.fuelCell || part.antenna || part.generator || part.reactor || part.radiator)) return 'Power and radio';
   if (part.overlay) return 'Science';
   if (part.command) return 'Command';
   if (part.tank) return 'Propellant';
@@ -32,6 +32,13 @@ const figures = (part: PartDef): string => {
   if (part.command?.uncrewed) facts.unshift(`no crew: it needs charge to steer and run SAS (${part.command.drawW ?? 0} W, ${part.command.sasDrawW ?? 0} W more with SAS)`);
   if (part.battery) facts.unshift(`stores ${part.battery.capacityJ >= 1e6 ? `${part.battery.capacityJ / 1e6} MJ` : `${part.battery.capacityJ / 1e3} kJ`}`);
   if (part.solar) facts.unshift(`${part.solar.wattsAtHome} W in full sunlight at Cradle${part.solar.deploys ? '; opens by itself in space' : ''}; less farther out, none in shadow`);
+  if (part.generator) facts.unshift(`${part.generator.watts} W day and night, anywhere`);
+  if (part.reactor) facts.unshift(`${part.reactor.watts.toLocaleString('en-US')} W, but only with radiators to carry its waste heat (${part.reactor.wasteW / 1e6} MW)`);
+  if (part.radiator) facts.unshift(`carries away ${part.radiator.rejectW / 1e6} MW of waste heat from reactors and nuclear engines`);
+  if (part.reactionWheel) facts.unshift(`${part.reactionWheel.torqueNm.toLocaleString('en-US')} N·m more turning torque for light craft, ${part.reactionWheel.drawW} W while steering`);
+  if (part.engine?.drawW) facts.unshift(`electric: draws ${part.engine.drawW.toLocaleString('en-US')} W while it burns, and stops with no charge`);
+  if (part.engine?.heatFraction) facts.unshift('runs hot: a long burn needs radiators');
+  if (part.heatShield?.inflatedDiameterM) facts.unshift(`the stage key inflates it to ${part.heatShield.inflatedDiameterM} m across, to brake hard in a planet's air`);
   if (part.fuelCell) facts.unshift(`${part.fuelCell.watts} W from propellant when the sun and batteries fall short`);
   if (part.antenna && !part.command) facts.unshift(`radio, reaches ${(part.antenna.rangeM / 1e9).toFixed(part.antenna.rangeM >= 1e9 ? 0 : 2)} million km${part.antenna.relay ? '; relays other radios' : ''}`);
   if (part.fairing) facts.unshift('a shell around the parts it covers: drop it on a part and resize it; it takes their drag and heat and is jettisoned by staging');
@@ -45,7 +52,8 @@ export function paletteModel(parts: readonly PartDef[], lockedIds: ReadonlySet<s
   return PALETTE_GROUPS.map((group) => ({
     group,
     entries: parts
-      .filter((part) => groupOf(part) === group)
+      // A retired part (Milestone 12t: the Gimbal Engine) is no longer offered; old designs still fly it.
+      .filter((part) => groupOf(part) === group && !part.retired)
       .map((part) => ({
         id: part.id,
         name: part.name,

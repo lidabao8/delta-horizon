@@ -224,6 +224,26 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     rect(-nozzle / 2, y - nozzle * 0.4, nozzle, nozzle * 0.8).fill(PALETTE.decouplerStripe);
     const outward = part.acrossM > 0 ? -1 : 1;
     rect(outward > 0 ? half - nozzle * 0.4 : -half - nozzle * 0.4, y + h / 2 - nozzle / 2, nozzle * 0.8, nozzle).fill(PALETTE.decouplerStripe);
+  } else if (part.def.radiator) {
+    // A radiator (Milestone 12t): a long pale panel with ribs.
+    rect(-half, y, d, h).fill(PALETTE.fairingShell);
+    for (let i = 1; i < 6; i += 1) rect(-half, y + (h * i) / 6 - 0.01, d, 0.02).fill(PALETTE.decouplerStripe);
+    shadeSolid(g, cx, y, h, half);
+  } else if (part.def.generator) {
+    // An RTG (Milestone 12t): a dark finned cylinder.
+    rect(-half * 0.6, y, d * 0.6, h).fill(PALETTE.engineBlock);
+    for (let i = 0; i < 4; i += 1) rect(-half, y + (h * (i + 0.5)) / 4 - 0.02, d, 0.04).fill(PALETTE.engineBell);
+    shadeSolid(g, cx, y, h, half);
+  } else if (part.def.reactor) {
+    // A fission reactor (Milestone 12t): a heavy drum with a warning band.
+    rect(-half, y, d, h).fill(PALETTE.engineBlock);
+    rect(-half, y + h * 0.42, d, h * 0.16).fill(PALETTE.padLight);
+    shadeSolid(g, cx, y, h, half);
+  } else if (part.def.reactionWheel) {
+    // A reaction wheel (Milestone 12t): a squat ring.
+    rect(-half, y, d, h).fill(PALETTE.probeBody);
+    rect(-half * 0.5, y + h * 0.2, d * 0.5, h * 0.6).fill(PALETTE.tankBand);
+    shadeSolid(g, cx, y, h, half);
   } else if (part.def.solar) {
     // A solar array: a long blue panel with a grid.
     rect(-half, y, d, h).fill(PALETTE.solarPanel);
@@ -253,6 +273,12 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     poly(points).fill(PALETTE.capsule);
     rect(-half, y, d, Math.min(0.1, h * 0.1)).fill(PALETTE.tankBand);
     shadeProfile(g, cx, y, h, (t) => half * (0.06 + 0.94 * (1 - t) ** 0.62), 10);
+  } else if (part.def.shape === 'taper') {
+    // An adapter (Milestone 12t): straight sides from its full width down to `topFraction` of it at the narrow end.
+    const top = half * (part.def.topFraction ?? 0.5);
+    poly([-half, y, half, y, top, y + h, -top, y + h]).fill(PALETTE.tank);
+    rect(-half, y, d, Math.min(0.1, h * 0.1)).fill(PALETTE.tankBand);
+    shadeProfile(g, cx, y, h, (t) => half - (half - top) * t, 4);
   } else {
     rect(-half, y, d, h).fill(PALETTE.tankBand);
     shadeSolid(g, cx, y, h, half);

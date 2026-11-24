@@ -83,7 +83,7 @@ describe('builder operations', () => {
     };
     expect(size(resizeTank(design, catalog, 'lander-tank', { lengthM: 5 }))).toEqual([1.25, 5]);
     expect(size(resizeTank(design, catalog, 'lander-tank', { diameterM: 2 }))).toEqual([2, 2]);
-    expect(size(resizeTank(design, catalog, 'lander-tank', { diameterM: 9, lengthM: 99 }))).toEqual([2.5, 12]);
+    expect(size(resizeTank(design, catalog, 'lander-tank', { diameterM: 9, lengthM: 99 }))).toEqual([5, 12]);
     expect(size(resizeTank(design, catalog, 'lander-tank', { diameterM: 0.1, lengthM: 0 }))).toEqual([0.6, 0.5]);
     expect(resizeTank(design, catalog, 'capsule', { lengthM: 5 })).toEqual(withoutPlaces(design));
   });

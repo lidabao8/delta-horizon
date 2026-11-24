@@ -54,14 +54,15 @@ describe('Milestone 18 audit: the tree’s pace', () => {
     expect(lines.length).toBe(gates.length + 3);
   });
 
-  it('the tree (925) costs less than the capsule alone earns at Cradle and Lumen: the inner system has nothing left to buy', () => {
+  it('the tree outgrows Cradle and Lumen: by the Lumen return about half of it is affordable, and the inner system pays for the rest (F1, after Milestone 12t)', () => {
     const lumenReturn = gates.at(-1)!;
     const capsule = situations(lumenReturn.situations) + milestoneScience(catalog, lumenReturn.milestones);
     const withInstruments = capsule + instrumentScience(lumenReturn.bodies);
-    console.log(`tree ${tree}; by the Lumen return: capsule ${r1(capsule)}, with instruments ${r1(withInstruments)}`);
-    // Finding F1: the tree is bought out (or nearly) by the end of Lumen; Ember, Vesper, Rust pay science with nothing to spend it on.
-    expect(withInstruments).toBeGreaterThan(tree * 0.6);
-    expect(capsule).toBeLessThan(tree);
+    const wholeGame = Object.keys(catalog.career.science.bodies).reduce((sum, id) => sum + situationScience(catalog, id, home), 0) + milestoneScience(catalog, Object.keys(catalog.career.milestones) as MilestoneId[]);
+    console.log(`tree ${tree}; by the Lumen return: capsule ${r1(capsule)}, with instruments ${r1(withInstruments)}; capsule science in the whole game ${r1(wholeGame)}`);
+    // Before Milestone 12t the tree (925) was bought out by the first Lumen landing (finding F1). Now Cradle and Lumen buy under half.
+    expect(withInstruments).toBeLessThan(tree * 0.5);
+    expect(wholeGame).toBeGreaterThan(tree);
   });
 
   it('the 9 t gate: what Cradle can give before Lumen, against the vacuum engine and what it needs', () => {
