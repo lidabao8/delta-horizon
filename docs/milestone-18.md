@@ -47,10 +47,18 @@ Collected in `docs/balance-audit.md`, "Decisions for the user".
 ## Status
 
 - [x] 1. Plan
-- [ ] 2. Balance table
-- [ ] 3. Exploit and gate checks
-- [ ] 4. Reference missions and engine comparison
-- [ ] 5. Remove it, tree pacing, economy
-- [ ] 6. Tutorial and hints
-- [ ] 7. Packaging
-- [ ] 8. Findings and docs
+- [x] 2. Balance table (`docs/balance-table.md`, `src/sim/career/balanceTable.ts`)
+- [x] 3. Exploit and gate checks (`src/sim/career/audit/treePacing`, `economy`, `padSkip`)
+- [x] 4. Reference missions and engine comparison (`audit/referenceMissions`, `audit/engineChoice`)
+- [x] 5. Remove it, tree pacing, economy (`audit/partRoles`; tree pacing and economy above)
+- [x] 6. Tutorial and hints (two new hints: `heating`, `partMenu`; probe steering advice; the tutorial's last card)
+- [x] 7. Packaging (`docs/packaging.md`)
+- [x] 8. Findings and docs (`docs/balance-audit.md`)
+
+## Built (2026-11-24): what differs from the plan
+
+- The audit tests live in `src/sim/career/audit/` (six files), not under the names planned in step 3 to 5. Shared sums are in `src/sim/testing/audit.ts`.
+- **The relay satellite is flown at 4.46 t on one stage, not from the 9 t pad.** The scripted pilot lost every 7.8 t two-stage probe rocket it tried (finding F7), and one Relay Dish alone tips a probe rocket over, so it carries a mirrored pair of Small Relays.
+- Not flown, by budget instead: Rust, Ember and Vesper missions; a two-launch docking and a fairing payload (covered by existing goldens and tests). See `docs/balance-audit.md`, "Not done".
+- Test impact: no existing test changed. New: 22 tests in 7 files (1,387 in 154). The audit adds about 2 s to `npm test`.
+- Advisor: consulted before the plan (built-in advisor tool); its points shaped the step order, the stale `cradleScience()` check (F2) and the probe pad-skip check (F5).

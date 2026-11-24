@@ -321,6 +321,7 @@ Step outline (to be turned into a full plan once 3b is done):
 - **Size:** medium.
 - **Hand checks:** a whole career, by hand, from the first sounding rocket to Rust.
 - **Risks and questions:** a tuning pass this late can undo values the user has already played and liked, so each change is reported against the scripted career before and after; trimming the tree means some built parts lose their node and must be re-homed.
+- **First pass done (2026-11-24, `docs/milestone-18.md`):** an audit of what exists (Milestones 1 to 11, S, 6, 6b). Covered: the balance table (generated), every part checked against the others (engines by budget, power and radio parts), reference missions for Milestones 9 to 11 (relay satellite flown; planets by budget), tree pacing, the economy and the exploit list, the tutorial and hints, the packaging decision (written, not built). **No value changed:** findings and proposals are in `docs/balance-audit.md` for the user. **Waits for 12 to 17:** the tree at 30 to 45 nodes, breakthrough nodes, re-pricing rewards against the finished career, the reference vehicles of the later rows (ion probe, nuclear tug, crew, reusability, ISRU), and the hand-played career.
 
 ### S. Part sprites (graphics stage 2)
 
