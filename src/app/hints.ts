@@ -8,11 +8,14 @@ import type { Action } from './bindings';
  * without a browser. The player's settings remember which have been shown.
  */
 
-export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust', 'target', 'rcs', 'pump', 'docked', 'looseParts', 'leftCradle', 'emberHeat', 'vesperAir', 'rustAir', 'probePower', 'noLink'] as const;
+export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust', 'target', 'rcs', 'pump', 'docked', 'looseParts', 'leftCradle', 'emberHeat', 'vesperAir', 'rustAir', 'probePower', 'noLink', 'heating', 'partMenu'] as const;
 export type HintId = (typeof HINT_IDS)[number];
 
 /** Below this height over another body's surface, the landing hint is due. */
 export const APPROACH_ALTITUDE_M = 15_000;
+
+/** Above this share of a part's heat limit the heat hint is due: where the hull starts to glow. */
+export const HEAT_HINT_FRACTION = 0.4;
 
 /** What the game knows right now, for deciding which hints are due. */
 export interface HintContext {
@@ -104,6 +107,11 @@ function isDue(id: HintId, context: HintContext): boolean {
       return context.probe === true;
     case 'noLink':
       return context.unsentScience === true;
+    // Heat and the part menu (Milestone 18: hints brought up to date with Milestones 6b and 10).
+    case 'heating':
+      return flying && (flight.heatFraction ?? 0) > HEAT_HINT_FRACTION;
+    case 'partMenu':
+      return flying && context.events.some((event) => event.type === 'stageSeparated' && event.vesselId === context.activeVesselId);
   }
 }
 
@@ -247,7 +255,8 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
         body:
           'A probe has no crew, only a battery. The Power panel shows the charge, what the panels make and what the probe spends (SAS and steering cost extra). ' +
           'Panels make power only in sunlight, less the farther you are from Halcyon, and none at all in the shadow of a world, so a low orbit has a dark part of every lap. ' +
-          'With no charge a probe cannot turn, cannot send science and switches its SAS off, but its engine and its stages still work and it never breaks: with panels in sunlight it recovers by itself, and you turn SAS on again.',
+          'With no charge a probe cannot turn, cannot send science and switches its SAS off, but its engine and its stages still work and it never breaks: with panels in sunlight it recovers by itself, and you turn SAS on again. ' +
+          'A probe core turns a heavy rocket far more slowly than a capsule: keep its first rockets light, put side parts on in mirrored pairs, and lean over gently.',
       };
     case 'noLink':
       return {
@@ -256,6 +265,21 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
           'An instrument\'s result is sent home only over a radio link: the Link row says whether you have one. A radio reaches as far as its range allows, with a world not in the way; ' +
           'a relay dish passes a link on, so a satellite beside a far world can carry its probes. Until then the result is stored on the vessel and pays in full when it is brought home, ' +
           'or press Send on the experiments list once there is a link. You can always fly the vessel: a lost link never stops that.',
+      };
+    case 'heating':
+      return {
+        title: 'Heating up',
+        body:
+          'Fast through the air, the part that leads heats up: the Heat row names the hottest part and how close it is to its limit, and the hull glows. ' +
+          'A return from low orbit is safe in any attitude, but a return from Lumen or farther is fast enough to burn a bare capsule: put a Heat Shield in front of it and keep it leading (SAS on Retrograde). ' +
+          'While the air is hottest a plasma blackout cuts the radio. A steep, fast climb through thick air can also overload a joint, and the rocket breaks there.',
+      };
+    case 'partMenu':
+      return {
+        title: 'The part menu',
+        body:
+          'Right click any part in flight for what it does now: a tank\'s propellant and the pump, an engine\'s thrust limit and an off switch, a docking port\'s Undock. ' +
+          '"Center view here" moves the camera to that part (useful on a long rocket or a docked pair); "Center on vessel" brings it back.',
       };
     case 'looseParts':
       return {

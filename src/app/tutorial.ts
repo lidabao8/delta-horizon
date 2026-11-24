@@ -173,6 +173,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     body: (key) => [
       'That is a whole flight: build, launch, stage and land.',
       `The next goal is orbit: climb, lean east with ${key('rotateRight')} as you go up, and build up sideways speed until the periapsis is above the atmosphere. Hints will appear along the way.`,
+      'Later systems explain themselves the first time you meet them: maneuver nodes, docking and RCS, probes and their power and radio, re-entry heat, and the other worlds. Right click any part in flight for what it can do.',
       'You can turn the tutorial and the hints off in Settings.',
     ],
     target: null,

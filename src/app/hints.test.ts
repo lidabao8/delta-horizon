@@ -176,4 +176,15 @@ describe('the inner system’s hints (Milestone 11d)', () => {
     expect(dueHints(here, [hint], true)).not.toContain(hint);
     expect(dueHints(context(), [], true)).not.toContain(hint);
   });
+
+  it('warn about heat once a part passes 40% of its limit, and show the part menu after the first stage drops (Milestone 18)', () => {
+    expect(dueHints(context({ readouts: readouts({ heatFraction: 0.3 }) }), [], true)).not.toContain('heating');
+    expect(dueHints(context({ readouts: readouts({ heatFraction: 0.5 }) }), [], true)).toContain('heating');
+    const separated: SimEvent = { type: 'stageSeparated', timeS: 1, vesselId: 'v' } as SimEvent;
+    expect(dueHints(context(), [], true)).not.toContain('partMenu');
+    expect(dueHints(context({ events: [separated] }), [], true)).toContain('partMenu');
+    const key = () => '[K]';
+    expect(hintText('partMenu', key, (id) => id, context()).body).toMatch(/Center view here/);
+    expect(hintText('heating', key, (id) => id, context()).body).toMatch(/Heat Shield/);
+  });
 });
