@@ -29,10 +29,12 @@ function lit(engine: string) {
 }
 
 describe('engine gimbal', () => {
-  it('is a part with a swing angle, in the tech tree, and no existing engine has one', () => {
+  it('is a part with a swing angle, retired from the tree (Milestone 12t: Thrust vectoring kept only for careers that bought it), and no other engine has one', () => {
     expect(sim.catalog.parts['engine-g']!.engine!.gimbalDeg).toBe(6);
+    expect(sim.catalog.parts['engine-g']!.retired).toBe(true);
     for (const id of ['engine-a', 'engine-v', 'engine-l']) expect(sim.catalog.parts[id]!.engine!.gimbalDeg).toBeUndefined();
-    expect(sim.catalog.tech.find((node) => node.unlocks.parts?.includes('engine-g'))?.name).toBe('Thrust vectoring');
+    expect(sim.catalog.tech.some((node) => node.unlocks.parts?.includes('engine-g'))).toBe(false);
+    expect(sim.catalog.retiredTech.find((node) => node.unlocks.parts?.includes('engine-g'))?.id).toBe('thrustVectoring');
     expect(allowed(null, sim.catalog).parts).toBeNull();
   });
 

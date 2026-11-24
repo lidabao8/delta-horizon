@@ -96,20 +96,6 @@
       }
     },
     {
-      "id": "drogueChutes",
-      "name": "Drogue chutes",
-      "description": "A small chute that opens high and slows a fast fall before the main parachute.",
-      "costScience": 25,
-      "requires": [
-        "sas"
-      ],
-      "unlocks": {
-        "parts": [
-          "drogue-chute"
-        ]
-      }
-    },
-    {
       "id": "solidMotors",
       "name": "Solid motors",
       "description": "Cheap, strong motors with no throttle and no shutdown: once lit, they burn until they are spent.",
@@ -125,9 +111,9 @@
     },
     {
       "id": "heatShields",
-      "name": "Heat shields",
-      "description": "An ablative shield for the front of a capsule: the fast return from Lumen burns an unprotected one up.",
-      "costScience": 35,
+      "name": "Re-entry",
+      "description": "Heat shields for fast returns, and the drogue chute that opens high to slow a fast fall before the main parachute.",
+      "costScience": 60,
       "requires": [
         "navigation"
       ],
@@ -136,7 +122,8 @@
       ],
       "unlocks": {
         "parts": [
-          "heat-shield"
+          "heat-shield",
+          "drogue-chute"
         ]
       }
     },
@@ -175,23 +162,6 @@
       }
     },
     {
-      "id": "thrustVectoring",
-      "name": "Thrust vectoring",
-      "description": "An engine whose nozzle swings, so the rocket can steer while it burns.",
-      "costScience": 45,
-      "requires": [
-        "staging"
-      ],
-      "requiresMilestones": [
-        "reachSpace"
-      ],
-      "unlocks": {
-        "parts": [
-          "engine-g"
-        ]
-      }
-    },
-    {
       "id": "landerEngine",
       "name": "Lander engine",
       "description": "A small, light engine for landers.",
@@ -211,8 +181,8 @@
     {
       "id": "sideBoosters",
       "name": "Side boosters",
-      "description": "The radial decoupler and the nose cone: hang boosters on the sides of the core, and drop them when they run dry.",
-      "costScience": 50,
+      "description": "Radial decouplers and nose cones for boosters on the side, with struts to brace them and fairings to cover a payload.",
+      "costScience": 80,
       "requires": [
         "staging",
         "heavyTankage"
@@ -223,20 +193,7 @@
       "unlocks": {
         "parts": [
           "radial-decoupler",
-          "nose-cone"
-        ]
-      }
-    },
-    {
-      "id": "structure",
-      "name": "Struts and fairings",
-      "description": "Struts that strengthen the joint holding a booster, and fairings that shield what they cover from the air.",
-      "costScience": 30,
-      "requires": [
-        "sideBoosters"
-      ],
-      "unlocks": {
-        "parts": [
+          "nose-cone",
           "strut",
           "fairing"
         ]
@@ -534,6 +491,33 @@
       "unlocks": {
         "parts": [
           "inflatable-shield"
+        ]
+      }
+    }
+  ],
+  "retired": [
+    {
+      "id": "drogueChutes",
+      "unlocks": {
+        "parts": [
+          "drogue-chute"
+        ]
+      }
+    },
+    {
+      "id": "structure",
+      "unlocks": {
+        "parts": [
+          "strut",
+          "fairing"
+        ]
+      }
+    },
+    {
+      "id": "thrustVectoring",
+      "unlocks": {
+        "parts": [
+          "engine-g"
         ]
       }
     }

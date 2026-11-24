@@ -5,9 +5,10 @@ import { groupOf, paletteModel } from './paletteGroups';
 const catalog = testCatalog();
 
 describe('the parts grid model', () => {
-  it('puts every part in exactly one group, in a fixed order', () => {
+  it('puts every part in exactly one group, in a fixed order, leaving out retired parts (Milestone 12t: the Gimbal Engine)', () => {
     const model = paletteModel(catalog.partList, new Set());
-    expect(model.flatMap((group) => group.entries.map((entry) => entry.id)).sort()).toEqual(catalog.partList.map((part) => part.id).sort());
+    expect(model.flatMap((group) => group.entries.map((entry) => entry.id)).sort()).toEqual(catalog.partList.filter((part) => !part.retired).map((part) => part.id).sort());
+    expect(model.flatMap((group) => group.entries.map((entry) => entry.id))).not.toContain('engine-g');
     expect(model.map((group) => group.group)).toEqual(['Command', 'Propellant', 'Engines', 'Coupling', 'Utility', 'Power and radio', 'Science']);
   });
 

@@ -240,7 +240,9 @@ describe('the career and tech data', () => {
     const unlocked = catalog.tech.flatMap((node) => node.unlocks.parts ?? []);
     // The Milestone 3 parts join the tech tree in that milestone's step 9; until then they are Sandbox only.
     const sandboxOnly = ['radial-decoupler', 'landing-leg', 'nose-cone'];
-    for (const part of catalog.partList) if (!sandboxOnly.includes(part.id)) expect(unlocked, part.id).toContain(part.id);
+    // A retired part (Milestone 12t: the Gimbal Engine) is unlocked by no live node, only by its retired one.
+    for (const part of catalog.partList) if (!sandboxOnly.includes(part.id) && !part.retired) expect(unlocked, part.id).toContain(part.id);
+    expect(catalog.retiredTech.flatMap((node) => node.unlocks.parts ?? [])).toContain('engine-g');
   });
 
   it('refuses a tech node whose requirement comes later or does not exist', () => {

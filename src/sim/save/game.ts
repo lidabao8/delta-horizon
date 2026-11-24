@@ -417,7 +417,7 @@ function worldIssues(world: SavedWorld, label: string, catalog: Catalog): string
   const career = world.career;
   if (career) {
     for (const id of career.researched) {
-      if (!catalog.tech.some((node) => node.id === id)) issues.push(`${label}.career.researched: unknown research "${id}"`);
+      if (!catalog.tech.some((node) => node.id === id) && !catalog.retiredTech.some((node) => node.id === id)) issues.push(`${label}.career.researched: unknown research "${id}"`);
     }
     for (const id of career.milestones) {
       if (!(MILESTONE_IDS as readonly string[]).includes(id)) issues.push(`${label}.career.milestones: unknown milestone "${id}"`);

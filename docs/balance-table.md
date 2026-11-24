@@ -3,7 +3,7 @@
 > Generated from `data/*.json` by `src/sim/career/balanceTable.ts`. Do not edit by hand: run
 > `UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts` after a data change. The test fails while this file is stale.
 
-**45 parts, 32 tech nodes (2185 science in all), 17 milestones.**
+**45 parts, 29 tech nodes (2140 science in all), 17 milestones.**
 
 ## Parts
 
@@ -12,22 +12,22 @@
 | Capsule | 800 | ₣4,000 | 1.25 × 1.2 | crewed command; battery 2 MJ; radio 50 Mm | Sounding rockets |
 | Propellant Tank | — | ₣150/m³ | 1.25 × 2 | dry 10% of propellant; 0.6–5 m wide | Sounding rockets |
 | Engine A | 700 | ₣3,000 | 1.25 × 1.5 | 400 kN, Isp 320/280 s | Sounding rockets |
-| Gimbal Engine | 850 | ₣4,500 | 1.25 × 1.5 | 400 kN, Isp 320/280 s; gimbal 6° | Thrust vectoring |
+| Gimbal Engine | 850 | ₣4,500 | 1.25 × 1.5 | 400 kN, Isp 320/280 s; gimbal 6° | — |
 | Decoupler | 50 | ₣300 | 1.25 × 0.2 | stack decoupler | Staging |
 | Parachute | 100 | ₣500 | 0.6 × 0.4 | chute 1600 m² | Sounding rockets |
 | Vacuum Engine | 350 | ₣4,500 | 1.25 × 1.8 | 120 kN, Isp 350/150 s | Vacuum engine |
 | Lander Engine | 180 | ₣2,000 | 0.8 × 0.8 | 45 kN, Isp 315/270 s | Lander engine |
 | Radial Decoupler | 60 | ₣400 | 0.3 × 0.8 | radial decoupler | Side boosters |
 | Landing Leg | 90 | ₣700 | 0.4 × 2 | landing leg | Landing legs |
-| Drogue Chute | 25 | ₣250 | 0.4 × 0.3 | drogue 20 m² | Drogue chutes |
+| Drogue Chute | 25 | ₣250 | 0.4 × 0.3 | drogue 20 m² | Re-entry |
 | Solid Rocket Motor | 300 | ₣900 | 1.25 × 2.4 | 600 kN, Isp 250/225 s; solid, 5007 kg propellant | Solid motors |
 | Heavy Engine | 2400 | ₣9,000 | 2.5 × 2.2 | 1.5k kN, Isp 300/285 s | Heavy lifters |
 | Nuclear Engine | 2500 | ₣12,000 | 1.25 × 2.6 | 60 kN, Isp 800/185 s | Nuclear propulsion |
 | Ion Engine | 250 | ₣9,000 | 0.8 × 0.8 | 1.5 kN, Isp 4000/150 s | Electric propulsion |
 | Resistojet | 40 | ₣1,500 | 0.5 × 0.4 | 0.4 kN, Isp 600/150 s | Electric propulsion |
-| Fairing | 60 | ₣600 | 1.5 × 2 | fairing | Struts and fairings |
-| Strut | 12 | ₣80 | 0.12 × 1.2 | strut | Struts and fairings |
-| Heat Shield | 200 | ₣1,200 | 1.25 × 0.25 | ablator 50% of mass | Heat shields |
+| Fairing | 60 | ₣600 | 1.5 × 2 | fairing | Side boosters |
+| Strut | 12 | ₣80 | 0.12 × 1.2 | strut | Side boosters |
+| Heat Shield | 200 | ₣1,200 | 1.25 × 0.25 | ablator 50% of mass | Re-entry |
 | Inflatable Heat Shield | 150 | ₣4,000 | 1.25 × 0.3 | ablator 50% of mass | Aerobraking |
 | Nose Cone | 40 | ₣200 | 1.25 × 1 |  | Side boosters |
 | Adapter | 120 | ₣400 | 2.5 × 1 |  | Heavy lifters |
@@ -67,15 +67,12 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Stability system | 15 | Sounding rockets | — | SAS prograde, SAS retrograde, SAS radialOut, SAS radialIn |
 | Heavy tanks | 60 | Wider tanks, Staging | orbit | tanks ≤ 2.5 m wide |
 | Orbital navigation | 45 | Stability system | orbit | SAS maneuver, maneuver nodes |
-| Drogue chutes | 25 | Stability system | — | Drogue Chute |
 | Solid motors | 30 | Staging | — | Solid Rocket Motor |
-| Heat shields | 35 | Orbital navigation | orbit | Heat Shield |
+| Re-entry | 60 | Orbital navigation | orbit | Heat Shield, Drogue Chute |
 | Deep throttling | 40 | Stability system | orbit | thrust limit down to 10% |
 | Vacuum engine | 60 | Staging, Wider tanks, Stability system | reachSpace | Vacuum Engine |
-| Thrust vectoring | 45 | Staging | reachSpace | Gimbal Engine |
 | Lander engine | 80 | Deep throttling | lumenFlyby | Lander Engine |
-| Side boosters | 50 | Staging, Heavy tanks | orbit | Radial Decoupler, Nose Cone |
-| Struts and fairings | 30 | Side boosters | — | Strut, Fairing |
+| Side boosters | 80 | Staging, Heavy tanks | orbit | Radial Decoupler, Nose Cone, Strut, Fairing |
 | Landing legs | 40 | Lander engine | — | Landing Leg |
 | Docking | 60 | Orbital navigation | orbit | Docking Port, Side Docking Port, RCS Block, SAS target, SAS antiTarget |
 | Basic instruments | 20 | Sounding rockets | — | Thermometer, Barometer |
@@ -92,7 +89,7 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Radioisotope power | 180 | Advanced solar | one of emberLanding / vesperLanding / rustLanding | RTG |
 | Nuclear propulsion | 250 | Vacuum engine, Heavy lifters | halcyonOrbit | Nuclear Engine, Radiator |
 | Fission power | 220 | Radioisotope power | rustLanding | Fission Reactor, Radiator |
-| Aerobraking | 140 | Heat shields | halcyonOrbit | Inflatable Heat Shield |
+| Aerobraking | 140 | Re-entry | halcyonOrbit | Inflatable Heat Shield |
 
 ## Milestones
 

@@ -320,7 +320,8 @@ describe('the new parts in a career (Milestone 3b)', () => {
   it('need a first orbit and a Lumen flyby, and cost science', () => {
     const boosters = catalog.tech.find((node) => node.id === 'sideBoosters')!;
     const legs = catalog.tech.find((node) => node.id === 'landingLegs')!;
-    expect(boosters.unlocks.parts).toEqual(['radial-decoupler', 'nose-cone']);
+    // Milestone 12t merged Struts and fairings into Side boosters.
+    expect(boosters.unlocks.parts).toEqual(['radial-decoupler', 'nose-cone', 'strut', 'fairing']);
     expect(legs.unlocks.parts).toEqual(['landing-leg']);
     expect(boosters.costScience).toBeGreaterThan(0);
     expect(legs.costScience).toBeGreaterThan(0);

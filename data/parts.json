@@ -94,7 +94,8 @@
         "ispVacS": 320,
         "ispSlS": 280,
         "gimbalDeg": 6
-      }
+      },
+      "retired": true
     },
     {
       "id": "decoupler",

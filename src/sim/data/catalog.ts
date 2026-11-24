@@ -1,5 +1,5 @@
 import { BodiesFileSchema, type BodyDef } from './bodySchema';
-import { CareerFileSchema, TechFileSchema, type CareerData, type TechNode } from './careerSchema';
+import { CareerFileSchema, TechFileSchema, type CareerData, type RetiredNode, type TechNode } from './careerSchema';
 import { DataError } from './errors';
 import { parseData } from './errors';
 import { PartsFileSchema, type PartDef } from './partSchema';
@@ -29,6 +29,8 @@ export interface Catalog {
   readonly career: CareerData;
   /** Tech nodes in file order; every node's requirements come earlier in the list. */
   readonly tech: readonly TechNode[];
+  /** Nodes no longer offered (Milestone 12t): what they unlocked stays unlocked for a career that researched them. */
+  readonly retiredTech: readonly RetiredNode[];
 }
 
 /** Validates the three data files and builds the catalog, or throws a DataError. */
@@ -37,7 +39,9 @@ export function loadCatalog(raw: RawCatalog): Catalog {
   const bodies = parseData(BodiesFileSchema, raw.bodies, 'data/bodies.json').bodies;
   const tuning = parseData(TuningSchema, raw.tuning, 'data/tuning.json');
   const career = parseData(CareerFileSchema, raw.career, 'data/career.json');
-  const tech = parseData(TechFileSchema, raw.tech, 'data/tech.json').nodes;
+  const techFile = parseData(TechFileSchema, raw.tech, 'data/tech.json');
+  const tech = techFile.nodes;
+  const retiredTech = techFile.retired ?? [];
 
   const bodyList = parentsFirst(bodies);
   const root = bodyList[0]!;
@@ -48,6 +52,10 @@ export function loadCatalog(raw: RawCatalog): Catalog {
   // A body with no entry pays no science yet (Halcyon, the bodies of Milestone 11 until their values are set).
   if (careerIssues.length > 0) throw new DataError('data/career.json', careerIssues);
   const techIssues = techTreeIssues(tech, new Set(partList.map((part) => part.id)));
+  for (const node of retiredTech) {
+    if (tech.some((live) => live.id === node.id)) techIssues.push(`retired (${node.id}): also a live node`);
+    for (const part of node.unlocks.parts ?? []) if (!partList.some((known) => known.id === part)) techIssues.push(`retired (${node.id}).unlocks.parts: unknown part "${part}"`);
+  }
   if (techIssues.length > 0) throw new DataError('data/tech.json', techIssues);
 
   return {
@@ -60,6 +68,7 @@ export function loadCatalog(raw: RawCatalog): Catalog {
     tuning,
     career,
     tech,
+    retiredTech,
   };
 }
 

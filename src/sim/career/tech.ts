@@ -56,7 +56,8 @@ export function allowed(career: CareerState | null, catalog: Catalog): Allowed {
   let tankMaxLengthM = 0;
   let minThrustLimit = 1;
   let maneuverNodes = false;
-  for (const node of catalog.tech) {
+  // Retired nodes (Milestone 12t) a career researched before they were merged away still unlock what they did.
+  for (const node of [...catalog.tech, ...catalog.retiredTech]) {
     if (!career.researched.includes(node.id)) continue;
     const unlocks = node.unlocks;
     for (const part of unlocks.parts ?? []) parts.add(part);
@@ -119,7 +120,7 @@ export function lockedIssues(blueprint: Blueprint, rules: Allowed, catalog: Cata
     const name = part.def.name;
     if (rules.parts && !rules.parts.has(part.def.id)) {
       const node = nodeUnlockingPart(part.def.id, catalog);
-      issues.push(`${name} is not researched yet${node ? ` (${node})` : ''}.`);
+      issues.push(part.def.retired && !node ? `${name} is retired: it can no longer be built in a new career.` : `${name} is not researched yet${node ? ` (${node})` : ''}.`);
       continue;
     }
     if (part.def.tank) {

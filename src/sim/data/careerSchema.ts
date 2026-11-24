@@ -167,4 +167,11 @@ export type TechNode = z.infer<typeof TechNodeSchema>;
 export type Unlocks = z.infer<typeof UnlocksSchema>;
 
 /** The tech tree: `data/tech.json`. The node with no requirements and zero cost is what a career starts with. */
-export const TechFileSchema = z.strictObject({ nodes: z.array(TechNodeSchema).min(1) });
+/**
+ * A node no longer offered (Milestone 12t merged three away): a career that researched it keeps what it unlocked, but it cannot be
+ * researched any more and is not shown.
+ */
+export const RetiredNodeSchema = z.strictObject({ id: z.string().min(1), unlocks: UnlocksSchema });
+export type RetiredNode = z.infer<typeof RetiredNodeSchema>;
+
+export const TechFileSchema = z.strictObject({ nodes: z.array(TechNodeSchema).min(1), retired: z.array(RetiredNodeSchema).optional() });
