@@ -1,8 +1,16 @@
 # Handoff: where things stand
 
-**Milestone 18 has had its first pass (2026-11-24): a balance audit of what exists, with no value changed (below).** Next is the user's choice: `docs/next-session-prompt.md` lists the options, starting with which audit proposals to apply.
+**Milestone 12t (new tech) is built, after Milestone 18's first pass (both 2026-11-24, below).** Next is the user's choice: `docs/next-session-prompt.md` lists the options.
 
 Updated 2026-11-24. Read `CLAUDE.md` (rules; the full decisions are in `docs/decisions.md`), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). Each milestone's plan is `docs/milestone-N.md`. The sections below run newest first; older history is in `docs/archive/handoff-history.md`. Still queued, not scheduled: every engine gimbals (remove the Gimbal Engine) and an RCS off switch. Debris persistence waits for the user (`docs/milestone-6b.md`). `docs/roadmap.md` holds the approved order. `git log --oneline` has one commit per step.
+
+## Milestone 12t: new tech and the tree merges (2026-11-24)
+
+- **What exists.** Parts: Heavy Engine (1.5 MN), Nuclear Engine (60 kN, Isp 800, runs hot), Ion Engine (1.5 kN, Isp 4,000, draws 1 kW) and Resistojet (400 N, 300 W), RTG (100 W), Large Solar Array (1.2 kW), Fission Reactor (3 kW, needs radiators), Radiator (3 MW), Reaction Wheel (3,000 N·m), Inflatable Heat Shield (4 m when the stage key inflates it), Adapter (taper), tanks to 5 m. Eight nodes gated on Return from Lumen, Orbit Halcyon and planet landings. Merges: Re-entry (heat shield and drogue, 60), Side boosters (with strut and fairing, 80); Thrust vectoring and the Gimbal Engine retired (hidden; old saves keep them). Plan, values and what differs: `docs/milestone-12t.md`.
+- **No golden changed;** the career's pinned audit values moved as reported there. Save format 15; blueprint format 4 widened by `params.inflated`.
+- **Not looked at:** the new engines' plumes in flight, the inflated shield drawn, the Power panel with an ion engine, the Research screen with 29 nodes (seen: the builder's parts list and drawings).
+- **Known limits:** the Δv readout ignores charge; a capsule with no charge keeps its reaction wheel; no waste-heat state of its own (radiators set the reactor's output and cool the nuclear engine); an ion engine with 300 kg of payload can land on Lumen by the numbers.
+- **Hand checks (from 101):** 101. An ion probe with a Large Solar Array and a Battery Pack: does a burn feel long but bearable at 4× warp, and does it stop when the battery runs out? 102. A nuclear transfer stage: without radiators a long burn loses the engine (about 7 minutes); with a mirrored pair it stays cool. 103. The inflatable shield on a Vesper or Rust entry (it inflates with the parachute press). 104. The Research screen with 29 nodes: readable? 105. A design with the Gimbal Engine in a new career: the builder says it is retired.
 
 ## Milestone 18, first pass: balance audit (2026-11-24)
 

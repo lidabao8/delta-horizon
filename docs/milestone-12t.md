@@ -17,7 +17,7 @@
 | RTG (`rtg`) | 100 W always, 80 kg, ₣8,000, side part 0.5 × 0.6 m | `generator.watts`: constant output, no sun needed |
 | Large Solar Array (`solar-array-large`) | 1,200 W at Cradle, deploys in vacuum, 150 kg, ₣6,000, side part 0.2 × 3 m | none (`solar`) |
 | Fission Reactor (`reactor`) | 3,000 W, 900 kg, ₣20,000, 1.25 × 1.2 m | `reactor.watts`, `reactor.wasteW` 1,000,000: its output is scaled by min(1, radiator capacity / waste) |
-| Radiator (`radiator`) | rejects 1.5 MW, 60 kg, ₣3,000, side part 0.2 × 2 m | `radiator.rejectW`: sets the reactor's output, and is taken off a nuclear engine's heat input |
+| Radiator (`radiator`) | rejects 3 MW, 60 kg, ₣3,000, side part 0.2 × 2 m | `radiator.rejectW`: sets the reactor's output, and is taken off a nuclear engine's heat input |
 | Reaction Wheel (`reaction-wheel`) | 3,000 N·m, 20 W while steering, 100 kg, ₣1,500, 1.25 × 0.4 m | `reactionWheel.torqueNm`, `.drawW` (added to the turning torque, and to the draw while SAS or steering is on) |
 | Inflatable Heat Shield (`inflatable-shield`) | 4 m across when inflated, 1.25 × 0.3 m stowed, 150 kg, ₣4,000, ablator 50% at 80 MJ/kg | `heatShield.inflatedDiameterM`: the stage key inflates it (it is stageable, staged with the parachutes by default); stored as the blueprint part's `params.inflated` (a widening of blueprint format 4, like `overlay` was) |
 | Adapter (`adapter`) | 2.5 m below, 1.25 m above, 1 m tall, 120 kg, ₣400, resizable like the nose cone | `shape: "taper"` with `topFraction` 0.5 (drawing only; drag by its Cd as any part) |
@@ -65,9 +65,22 @@
 
 ## Status
 
-- [ ] 1. Data and schema
-- [ ] 2. Power
-- [ ] 3. Heat
-- [ ] 4. Inflatable shield and adapter
-- [ ] 5. Balance by script
-- [ ] 6. Docs
+- [x] 1. Data and schema
+- [x] 2. Power
+- [x] 3. Heat
+- [x] 4. Inflatable shield and adapter
+- [x] 5. Balance by script
+- [x] 6. Docs
+
+## Built (2026-11-24): what differs from the plan
+
+- **Advisor (built-in tool), before the physics code:** the radiator's 1.5 MW was too little (two radiators still failed a long burn), so it rejects **3 MW** (one mirrored pair keeps a 520 s burn under 60% of the limit; with none the engine is lost in about 7 minutes). Electric draw counts only for engines burning in physics, never on rails. The shield inflates in `stage()` and `stageMerged()`. Retired node ids are accepted when a save loads and cannot be researched; a retired part in a design says it is retired. The work was split in two commits (new tech; then the merges).
+- **Merged costs kept:** Re-entry 60 (35 + 25), Side boosters 80 (50 + 30); Thrust vectoring's 45 is gone with the Gimbal Engine. Tree: **29 nodes, 2,185 science**.
+- **The Gimbal Engine is retired, not deleted:** `retired: true` hides it from the parts list and no live node unlocks it; old designs and saves still load and fly it; a career that researched Thrust vectoring keeps it (`tech.json` `retired`). No engine gimbals now; "every engine gimbals" stays queued.
+- **Ion Engine sea-level Isp 150 (not 100):** the RCS test requires every engine to beat RCS (120 s) at sea level (the exploit list: RCS is never a better engine).
+- **Reaction wheel:** adds torque only to a vessel with a command part; its draw joins the SAS draw (a capsule's 2 MJ battery covers it; a capsule with no charge keeps its wheel, a known limit). The 0.1 rad/s² floor means it does nothing for a heavy rocket; it lifts a light probe toward the 1.0 cap.
+- **Test changes (consequences, not balance):** the tank range tests (2.5 → 5 m), the catalog's part list, the Side boosters unlock list in `progression.test.ts`, the Gimbal test (retired), the palette test (retired parts hidden), `goldenReturn`'s career (the researched list is now written out as recorded; the record is bit for bit the same), the audit's pinned F1 (the tree now outgrows Cradle and Lumen: 45% affordable by the Lumen return, not 107%), the engine audit (new engines and jobs). **No golden record changed** (`COMPARE_GOLDEN=1`: every record within 0).
+- **Engine audit after 12t (budget, 60 jobs):** every engine but the Gimbal wins somewhere. The Heavy Engine wins only a 30 t lift-off at 3 km/s; the Nuclear Engine wins heavy upper stages and transfers; the Ion Engine wins low-thrust transfers (power parts not counted) and, oddly, a 300 kg Lumen landing at 3 km/s (Lumen's gravity is low); the Lander Engine still wins most light jobs.
+- **Measured:** an ion probe with 20 kJ stops burning in about 20 s and its draw falls to 0; propellant flow matches thrust / (Isp g0) (0.038 kg/s); a mirrored pair of RTGs nets 175 W against the core's 25 W; a reactor gives 0 W without radiators and 3,000 W with one pair; an inflated shield lands a capsule from a 2,700 m/s Vesper entry within its limit, and reaches 10 km over Rust at 1,266 m/s against 1,690 m/s for the rigid shield.
+- **Looked at in the browser:** the builder's parts list (all new parts and their drawings, the Gimbal Engine gone), no console errors. **Not looked at:** the parts in flight (plumes of the new engines, the inflated shield), the Power panel with an ion engine, the Research screen with 29 nodes.
+- **Not built:** the transfer window planner and the rest of Milestone 12; a waste-heat state of its own (the reactor is limited by its radiators, the nuclear engine uses the engine-heat rule, which the new-game dialog can switch off); the Δv readout ignores charge (an ion stage shows its full Δv with an empty battery).

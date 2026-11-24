@@ -27,7 +27,7 @@ export interface PaletteEntry {
 
 const figures = (part: PartDef): string => {
   const facts = [`${part.dryMassKg} kg`, `₣${part.costFunds.toLocaleString('en-US')}`];
-  if (part.engine) facts.unshift(`${(part.engine.thrustVacN / 1000).toFixed(0)} kN, Isp ${part.engine.ispVacS} s (vacuum)`);
+  if (part.engine) facts.unshift(`${part.engine.thrustVacN < 10_000 ? `${part.engine.thrustVacN.toLocaleString('en-US')} N` : `${(part.engine.thrustVacN / 1000).toFixed(0)} kN`}, Isp ${part.engine.ispVacS} s (vacuum)`);
   if (part.tank) facts.unshift(`${part.tank.minDiameterM}–${part.tank.maxDiameterM} m wide, resizable`);
   if (part.command?.uncrewed) facts.unshift(`no crew: it needs charge to steer and run SAS (${part.command.drawW ?? 0} W, ${part.command.sasDrawW ?? 0} W more with SAS)`);
   if (part.battery) facts.unshift(`stores ${part.battery.capacityJ >= 1e6 ? `${part.battery.capacityJ / 1e6} MJ` : `${part.battery.capacityJ / 1e3} kJ`}`);

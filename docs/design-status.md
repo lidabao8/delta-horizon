@@ -79,7 +79,7 @@ What of `DESIGN.md` exists, section by section, first written 2026-11-14 and upd
 - Nodes cost science: **built** (eleven nodes in `data/tech.json`; Side boosters and Landing legs added in Milestone 3b).
 - Milestone gates on research: **built** (orbit, reach space, Lumen flyby).
 - Eight branches, five eras, 100–130 nodes, breakthrough nodes: **not built.** The eleven nodes roughly cover Era 0–1 (staging, tanks, SAS, maneuver nodes, deep throttling, vacuum and lander engines, side boosters, landing legs).
-- **Balance audit (Milestone 18, first pass, 2026-11-24):** 24 nodes, 925 science. The whole tree is affordable by the first Lumen landing, so the inner system's science has nothing to buy (finding F1). Proposals to fix this and the other findings wait for the user (`docs/balance-audit.md`); the data table is `docs/balance-table.md`. The finished tree (30 to 45 nodes, breakthrough nodes) waits for Milestones 12 to 17.
+- **Balance audit (Milestone 18, first pass, 2026-11-24):** then 24 nodes, 925 science, all affordable by the first Lumen landing (finding F1). **Milestone 12t (same day)** grew it to 29 nodes and 2,185 science with Era 4 tech (ion, nuclear, RTG, reactor and radiators, heavy lift, aerobraking) gated on inner-system milestones; Cradle and Lumen now buy about 45% of it. Proposals to fix this and the other findings wait for the user (`docs/balance-audit.md`); the data table is `docs/balance-table.md`. The finished tree (30 to 45 nodes, breakthrough nodes) waits for Milestones 12 to 17.
 
 ## 10. Game modes
 

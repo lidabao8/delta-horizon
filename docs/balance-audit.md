@@ -42,8 +42,8 @@ Each row would be one commit. "Career" means the scripted career in `progression
 | P4 (last; optional) | F6 | `parts.json` engine-v: `ispVacS`, `costFunds` | 350, ₣4,500 | 375, ₣3,500 | **Moves goldens:** the Lumen return and its golden (`goldenReturn`) use the Vacuum Engine. The option of weakening the Lander Engine instead (mass 180 → 260 kg) moves the docking goldens (the tug uses it) and the Lumen return's ascent stage. Either way, ask first. |
 | P5 | F8 | `parts.json` solar-array `solar.wattsAtHome` | 120 | 200 | No golden uses it. `probeBalance` ("an array carries SAS") still passes. |
 | P6 | F9 | Long Antenna: range, or remove | 8 Gm | 14 Gm, or remove the part (saves with it would need a migration) | No golden uses it. |
-| P7 | F11 | Merge nodes: Drogue chutes into Heat shields; Struts and fairings into Side boosters; drop Thrust vectoring with the Gimbal Engine (already queued) | 24 nodes | 21 | Career unchanged (it buys none). Removing the Gimbal Engine needs a save migration and changes `gimbal.test.ts`. |
-| P8 | F1 | Leave the tree's size until Milestones 12 to 17 add nodes; then reset `scienceBudget.test.ts`'s "three times the tree" bound | — | — | None now. |
+| P7 (**applied 2026-11-24**, Milestone 12t) | F11 | Merge nodes: Drogue chutes into Heat shields; Struts and fairings into Side boosters; drop Thrust vectoring with the Gimbal Engine (already queued) | 24 nodes | 21 | Career unchanged (it buys none). Removing the Gimbal Engine needs a save migration and changes `gimbal.test.ts`. |
+| P8 (**overtaken**: Milestone 12t grew the tree to 2,185) | F1 | Leave the tree's size until Milestones 12 to 17 add nodes; then reset `scienceBudget.test.ts`'s "three times the tree" bound | — | — | None now. |
 
 ## Not done, and why
 
