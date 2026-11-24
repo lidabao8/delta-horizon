@@ -256,7 +256,7 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
           'A probe has no crew, only a battery. The Power panel shows the charge, what the panels make and what the probe spends (SAS and steering cost extra). ' +
           'Panels make power only in sunlight, less the farther you are from Halcyon, and none at all in the shadow of a world, so a low orbit has a dark part of every lap. ' +
           'With no charge a probe cannot turn, cannot send science and switches its SAS off, but its engine and its stages still work and it never breaks: with panels in sunlight it recovers by itself, and you turn SAS on again. ' +
-          'A probe core turns a heavy rocket far more slowly than a capsule: keep its first rockets light, put side parts on in mirrored pairs, and lean over gently.',
+          'Put side parts on a probe rocket in mirrored pairs: one dish on one side pulls the rocket off its line, and the probe core cannot hold it upright.',
       };
     case 'noLink':
       return {

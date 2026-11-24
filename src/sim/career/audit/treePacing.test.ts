@@ -13,8 +13,11 @@ const catalog = sim.catalog;
 const home = sim.bodies.homeId;
 const tree = catalog.tech.reduce((sum, node) => sum + node.costScience, 0);
 const rows = instrumentRows(catalog, home);
-const instrumentScience = (bodies: readonly string[], parts?: readonly string[]): number =>
-  rows.filter((row) => bodies.includes(row.bodyId) && (!parts || parts.includes(row.partId))).reduce((sum, row) => sum + row.worth, 0);
+/** Instrument science at `bodies`. A flyby of home means escaping it (more Δv than the Lumen transfer), so it never counts at a gate. */
+const instrumentScience = (bodies: readonly string[], parts?: readonly string[], homeFlyby = false): number =>
+  rows
+    .filter((row) => bodies.includes(row.bodyId) && (!parts || parts.includes(row.partId)) && (homeFlyby || !(row.bodyId === home && row.band === 'flyby')))
+    .reduce((sum, row) => sum + row.worth, 0);
 const situations = (ids: readonly string[]): number => ids.reduce((sum, id) => sum + situationValue(id, catalog), 0);
 const r1 = (n: number): number => Math.round(n * 10) / 10;
 
@@ -46,7 +49,7 @@ describe('Milestone 18 audit: the tree’s pace', () => {
     }
     const everything = Object.keys(catalog.career.science.bodies).reduce((sum, id) => sum + situationScience(catalog, id, home), 0);
     const allMilestones = Object.values(catalog.career.milestones).reduce((sum, reward) => sum + reward.science, 0);
-    lines.push(`| whole game | ${r1(everything + allMilestones)} | ${r1(instrumentScience(Object.keys(catalog.career.science.bodies)))} | ${catalog.tech.length} | ${tree} | — |`);
+    lines.push(`| whole game | ${r1(everything + allMilestones)} | ${r1(instrumentScience(Object.keys(catalog.career.science.bodies), undefined, true))} | ${catalog.tech.length} | ${tree} | — |`);
     console.log(lines.join('\n'));
     expect(lines.length).toBe(gates.length + 3);
   });
@@ -72,17 +75,16 @@ describe('Milestone 18 audit: the tree’s pace', () => {
       `9 t gate: vacuum engine with prerequisites ${vacuumGate}; Cradle gives ${r1(base)} (situations and home milestones), ` +
         `basic instruments net ${r1(basicInstruments)}, magnetometer net ${r1(magnetometer)}, first satellite net ${r1(satellite)}; best ${r1(best)}`,
     );
-    // Finding F2: the gate no longer holds. progression.test.ts counts only situations and home milestones (105 < 110); with the basic
-    // instruments flown over Cradle's four regions the player clears it by about one science.
-    expect(base).toBeLessThan(vacuumGate);
-    expect(best).toBeGreaterThan(vacuumGate);
-    expect(best - vacuumGate).toBeLessThan(2);
+    // Finding F2: the gate holds under Standard rules, but by a quarter of a science. progression.test.ts counts only situations and home
+    // milestones (105); the basic instruments over Cradle's four regions add 4.75 net (a flyby of Cradle is not reachable before the gate).
+    expect(best).toBeLessThan(vacuumGate);
+    expect(vacuumGate - best).toBeLessThan(1);
     // Under Relaxed rules (science ×1.5) the same Cradle science pays for it early.
     expect(base * catalog.career.rulePresets.relaxed.scienceRewardMult).toBeGreaterThan(vacuumGate);
   });
 
   it('instruments alone cannot buy the tree, at any world (the exploit list)', () => {
-    const all = instrumentScience(Object.keys(catalog.career.science.bodies));
+    const all = instrumentScience(Object.keys(catalog.career.science.bodies), undefined, true);
     console.log(`instruments everywhere: ${r1(all)} against the tree's ${tree}`);
     expect(instrumentScience(['cradle', 'lumen'])).toBeLessThan(tree);
   });

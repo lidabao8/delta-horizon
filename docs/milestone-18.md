@@ -58,7 +58,7 @@ Collected in `docs/balance-audit.md`, "Decisions for the user".
 ## Built (2026-11-24): what differs from the plan
 
 - The audit tests live in `src/sim/career/audit/` (six files), not under the names planned in step 3 to 5. Shared sums are in `src/sim/testing/audit.ts`.
-- **The relay satellite is flown at 4.46 t on one stage, not from the 9 t pad.** The scripted pilot lost every 7.8 t two-stage probe rocket it tried (finding F7), and one Relay Dish alone tips a probe rocket over, so it carries a mirrored pair of Small Relays.
+- The relay satellite carries a mirrored pair of Small Relays: one Relay Dish on one side tips a probe rocket over (finding F7).
 - Not flown, by budget instead: Rust, Ember and Vesper missions; a two-launch docking and a fairing payload (covered by existing goldens and tests). See `docs/balance-audit.md`, "Not done".
 - Test impact: no existing test changed. New: 22 tests in 7 files (1,387 in 154). The audit adds about 2 s to `npm test`.
-- Advisor: consulted before the plan (built-in advisor tool); its points shaped the step order, the stale `cradleScience()` check (F2) and the probe pad-skip check (F5).
+- Advisor: consulted before the plan (built-in advisor tool); its points shaped the step order, the stale `cradleScience()` check (F2) and the probe pad-skip check (F5). The end review found F2 had counted a Cradle flyby (corrected: the gate holds by 0.25, not open by 1.3) and F7 was asymmetry, not torque (re-flown: the 7.8 t probe rocket orbits with mirrored parts); the probe hint was reworded to match, and F4 reframed after reading the 2026-11-13 decisions.

@@ -6,13 +6,13 @@ What exists (Milestones 1 to 11, S, 6, 6b), measured by script. The user cannot 
 
 | # | Finding | Numbers | How | Test |
 |---|---|---|---|---|
-| F1 | **The tree runs out at Lumen.** By the first Lumen landing a career can earn more science than the whole tree costs. Ember, Vesper and Rust pay science with nothing left to buy. | Tree 925. Capsule science by the Lumen return 545; with instruments at Cradle and Lumen 991 (107%). Whole game: 3,075 capsule + 1,833 instruments | Budget | `audit/treePacing` |
-| F2 | **The 9 t pad's Lumen gate is open by 1.3 science.** The Vacuum Engine with its prerequisites costs 110. Cradle gives 105 from situations and milestones, plus 6.3 net from the basic instruments flown over Cradle's four regions = 111.3. `progression.test.ts` still passes only because its `cradleScience()` leaves instruments out. Under Relaxed rules (science ×1.5) Cradle gives 157. | 111.3 vs 110 | Budget | `audit/treePacing` |
+| F1 | **The tree runs out at Lumen.** By the first Lumen landing a career can earn more science than the whole tree costs. Ember, Vesper and Rust pay science with nothing left to buy. | Tree 925. Capsule science by the Lumen return 545; with instruments at Cradle and Lumen 987 (107%). Whole game: 3,075 capsule + 1,833 instruments | Budget | `audit/treePacing` |
+| F2 | **The 9 t pad's Lumen gate holds by a quarter of a science.** The Vacuum Engine with its prerequisites costs 110. Cradle gives 105 from situations and milestones, plus 4.75 net from the basic instruments flown over Cradle's four regions = 109.75. (A flyby of Cradle would add more, but it means escaping Cradle, which costs more Δv than the Lumen transfer.) `progression.test.ts`'s `cradleScience()` leaves instruments out, so it shows a margin of 5, not 0.25. Under Relaxed rules (science ×1.5) Cradle gives 157 and the gate is open. | 109.75 vs 110 | Budget | `audit/treePacing` |
 | F3 | **After first orbit, money stops mattering** (known since Milestone 2). The funds floor pays the whole Lumen rocket. | Lumen rocket ₣24.9k; floor ₣30k after orbit, ₣45k after the flyby | Budget | `audit/economy` |
-| F4 | **The funds floor becomes spendable money through sponsorship.** A broke career's hop is paid by the floor, and the recovered capsule still earns its full sponsorship. The exploit list says this must not happen. | Flown: funds 0 → ₣4.0k per hop, 15.9 min of game time (about 4 min at 4× warp). A recovered Lumen loop pays ₣16k (budget), Rust ₣18k | Flown + budget | `audit/economy` |
+| F4 | **The funds floor becomes spendable money through sponsorship.** A broke career's hop is paid by the floor, and the recovered capsule still earns its full sponsorship. Both rules were chosen on purpose (2026-11-13: sponsorship is "the one repeatable income", the floor means "a career can never be stuck"); together they clash with the roadmap's exploit-list line "the funds floor cannot be turned into spendable money". A design question, not a bug. | Flown: funds 0 → ₣4.0k per hop, 15.9 min of game time (about 4 min at 4× warp). A recovered Lumen loop pays ₣16k (budget), Rust ₣18k | Flown + budget | `audit/economy` |
 | F5 | **The 4.5 t pad puts a probe in orbit**, earning First orbit and First satellite (₣45k, 40 science) without the 9 t pad. Probes unlock at "reach space", which the 4.5 t pad already earns. The capsule check in `progression.test.ts` cannot see this. | 4.47 t, ₣6.4k, half thrust, coast to 120 km: low point 71 km on two of three pushes | Flown | `audit/padSkip` |
-| F6 | **The Lander Engine wins almost everywhere.** It gives the lightest stage in 22 of 36 jobs and the cheapest in 23. It beats the Vacuum Engine in most space jobs and even Engine A for small lift-offs. The Vacuum Engine wins only heavy upper stages. | Lightest/cheapest of 36: Lander 22/23, Vacuum 10/1, Engine A 4/8, Solid 0/4, Gimbal 0/0 | Budget | `audit/engineChoice` |
-| F7 | **Probe-core rockets are hard to steer.** The probe core's 400 N·m (a capsule has 5,000) cannot hold a 7.8 t two-stage rocket in the turn: every push from 130 to 650 steps climbed too steeply or tipped over, with an Engine A or a Gimbal first stage. One Relay Dish on one side tips a light probe rocket back to the ground in 31 s. A mirrored pair flies. The scripted pilot may be clumsier than a person here; it needs a hand check. | Relay satellite flown at 4.46 t with two Small Relays: First satellite and First relay | Flown | `audit/referenceMissions` |
+| F6 | **Information: the roadmap's engine rule passes** (every engine except the Gimbal wins a job, none wins all). The Lander Engine is the lightest stage in 22 of 36 jobs and the cheapest in 23, mostly the 0.3 t and 1 t payloads it is meant for, but also small lift-offs from Cradle and 3 t upper stages, where the Vacuum Engine would be expected to win. The Vacuum Engine wins heavy upper stages. | Lightest/cheapest of 36: Lander 22/23, Vacuum 10/1, Engine A 4/8, Solid 0/4, Gimbal 0/0 | Budget | `audit/engineChoice` |
+| F7 | **One heavy side part tips a probe rocket over.** A single Relay Dish (45 kg) on one side pulls the thrust line off the center of mass, and the probe cannot hold it: a 4.46 t probe rocket fell back within 31 s, and every 7.8 t rocket with one dish was lost. With the side parts mirrored, the same 7.8 t rocket orbits on 16 of 24 profiles, exactly as it does with no side parts. Torque is not the cause: the turn-rate floor (0.1 rad/s²) gives a probe and a capsule the same rate on a rocket this size. To check by hand: does the builder's off-center warning show for one dish? | Relay satellite flown from the 9 t pad (7.84 t, ₣16.7k, two Small Relays): First satellite and First relay | Flown | `audit/referenceMissions` |
 | F8 | **The Solar Array is worse than Solar Cells** per kilogram and per ₣, and works only in vacuum. Its only advantage is one part instead of several. | Cells 5.6 W/kg, 90 W per ₣1,000; Array 4.0 W/kg, 67 W per ₣1,000 | Budget | `audit/partRoles` |
 | F9 | **The Whip and Long Antenna have almost no job.** The probe core's built-in 30 Mm radio already covers Lumen (11.5 Mm) and Pip (25 Mm). The Whip (3 Gm) never reaches a planet; the Long Antenna (8 Gm) reaches Vesper 17% of the time and Rust 3%. The Dish reaches Ember 80%, Vesper 56%, Rust 33%; the Relay Dish reaches all of them always. | Share of the time linked from Cradle | Budget | `audit/partRoles` |
 | F10 | The 30 t pad covers every inner-system mission with 15% spare, except a Rust return (only just: 8,258 m/s against 7,928) and an Ember landing (8,613, needs the 100 t pad). | 1.1 t payload, three-stage stacks | Budget | `audit/referenceMissions` |
@@ -25,10 +25,10 @@ What exists (Milestones 1 to 11, S, 6, 6b), measured by script. The user cannot 
 
 | Gate | Capsule science | Instruments there | Nodes open | Their cost | Affordable |
 |---|---:|---:|---:|---:|---:|
-| First orbit | 105 | 55.5 | 21 of 24 | 760 | 17% |
-| Lumen flyby | 305 | 55.5 | 24 | 925 | 39% |
-| Lumen landing | 485 | 445.7 | 24 | 925 | 101% |
-| Lumen return | 545 | 445.7 | 24 | 925 | 107% |
+| First orbit | 105 | 51.6 | 21 of 24 | 760 | 17% |
+| Lumen flyby | 305 | 51.6 | 24 | 925 | 39% |
+| Lumen landing | 485 | 441.8 | 24 | 925 | 100% |
+| Lumen return | 545 | 441.8 | 24 | 925 | 107% |
 
 ## Proposed changes (not applied; for the user's approval)
 
@@ -36,10 +36,10 @@ Each row would be one commit. "Career" means the scripted career in `progression
 
 | # | For | Value | Before | After | Effect on the scripted career and tests |
 |---|---|---|---|---|---|
-| P1 | F2 | `tech.json` vacuumEngine `costScience` | 60 | 70 | The career never buys it: rows unchanged. The 9 t gate goes back to 120 against 111.3. Also correct `cradleScience()` in `progression.test.ts` to count instruments (a test change: needs a yes). |
+| P1 | F2 | `tech.json` vacuumEngine `costScience` | 60 | 70 | The career never buys it: rows unchanged. The 9 t gate's margin grows from 0.25 to 10.25 science. Also make `cradleScience()` in `progression.test.ts` count instruments (a test change: needs a yes). |
 | P2 | F5 | `tech.json` probes `requiresMilestones` | reachSpace | orbit | The career buys no probe: unchanged. `probeMilestones` and `probeBalance` spawn probes in orbit: unchanged. A first satellite then follows a first orbit. |
-| P3 | F4 | Sponsorship paid × the career's own share of the launch (code in `update.ts`, not data) | full | × fundedShare | Needs measuring: any scripted flight the floor topped up would earn less. To be run before and after. |
-| P4 | F6 | `parts.json` engine-v: `ispVacS`, `costFunds` | 350, ₣4,500 | 375, ₣3,500 | **Moves goldens:** the Lumen return and its golden (`goldenReturn`) use the Vacuum Engine. The option of weakening the Lander Engine instead (mass 180 → 260 kg) moves the docking goldens (the tug uses it) and the Lumen return's ascent stage. Either way, ask first. |
+| P3 | F4 | Sponsorship paid × the career's own share of the launch (code in `update.ts`, not data) | full | × fundedShare | No career row changes: the only flight the floor tops up in the scripted career is the Lumen flyby, which is not recovered. A broke player then has no way back but the floor's own rockets. |
+| P4 (last; optional) | F6 | `parts.json` engine-v: `ispVacS`, `costFunds` | 350, ₣4,500 | 375, ₣3,500 | **Moves goldens:** the Lumen return and its golden (`goldenReturn`) use the Vacuum Engine. The option of weakening the Lander Engine instead (mass 180 → 260 kg) moves the docking goldens (the tug uses it) and the Lumen return's ascent stage. Either way, ask first. |
 | P5 | F8 | `parts.json` solar-array `solar.wattsAtHome` | 120 | 200 | No golden uses it. `probeBalance` ("an array carries SAS") still passes. |
 | P6 | F9 | Long Antenna: range, or remove | 8 Gm | 14 Gm, or remove the part (saves with it would need a migration) | No golden uses it. |
 | P7 | F11 | Merge nodes: Drogue chutes into Heat shields; Struts and fairings into Side boosters; drop Thrust vectoring with the Gimbal Engine (already queued) | 24 nodes | 21 | Career unchanged (it buys none). Removing the Gimbal Engine needs a save migration and changes `gimbal.test.ts`. |
@@ -47,14 +47,15 @@ Each row would be one commit. "Career" means the scripted career in `progression
 
 ## Not done, and why
 
+- **Advisor (end review)** corrected two findings before they reached you: F2 had counted a Cradle flyby the gate cannot reach (it said open by 1.3, it holds by 0.25), and F7 blamed the probe core's torque when the cause was one-sided side parts (re-flown).
 - **Not flown:** a two-launch docking from the pad (docking is covered by `goldenDocking` and `goldenRendezvous` from craft placed in orbit); a fairing payload to orbit (the fairing is covered by `fairingStrut.test.ts`); Rust, Ember and Vesper missions from the pad (the pilot does not fly planet transfers; by budget only); a "remove it" flight per part class (done by figures for power and radio parts and by reading the reference flights for the rest).
 - **Not measured:** funds per real minute of a Lumen sponsorship loop (budget only); a hand-played career.
-- **The scripted pilot is a capsule pilot.** Its ascent profile needed half thrust and a 120 km coast for light probe rockets, and it failed every heavier probe rocket (F7). That says something about the pilot as well as the game.
+- **The scripted pilot's ascent is tuned for capsule rockets.** Light rockets (4.5 t) needed half thrust and a 120 km coast to make orbit.
 
 ## Decisions for the user
 
 1. Which of P1 to P8 to apply (each is one commit, reported before and after).
-2. F4: should a floor-paid flight earn sponsorship (P3), or is a broke player's way back meant to be free?
-3. F6: buff the Vacuum Engine or weaken the Lander Engine. Both move golden records, which needs your yes.
-4. F7: is a probe core meant to be this weak on big rockets? If not, raise its torque (400 → 1,500 N·m; no golden uses a probe core in a launch).
+2. F4: should a floor-paid flight earn sponsorship (P3), or is a broke player's way back meant to be free (then strike the line from the exploit list)?
+3. F5: should a light probe reach First orbit from the 4.5 t pad (P2 says no)?
+4. F6 (optional): leave the engines, or buff the Vacuum Engine or weaken the Lander Engine. Either change moves golden records, which needs your yes.
 5. Packaging (`docs/packaging.md`): stay in the browser now, Tauri later? (Recommended.)

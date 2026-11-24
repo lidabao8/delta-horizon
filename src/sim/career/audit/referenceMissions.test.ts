@@ -20,24 +20,27 @@ const sim = testSim();
 const catalog = sim.catalog;
 
 /**
- * A relay satellite: probe core with Solar Cells, a mirrored pair of Small Relays on the tank (one dish alone puts the mass off the
- * axis, and the probe core cannot hold the rocket upright against it: it fell back within 31 s), one Engine A stage at half thrust. A light rocket, like the
- * 4.5 t probe in padSkip.test.ts: the scripted pilot lost every 7.8 t two-stage probe rocket it tried (Engine A or Gimbal first stage,
- * pushes from 130 to 650 steps): the probe core's 400 N·m turns it too slowly to hold the turn, so it climbs too steeply or tips over.
+ * A relay satellite for the 9 t pad: probe core with Solar Cells, a mirrored pair of Small Relays on a Vacuum Engine upper stage, an
+ * Engine A first stage. The pair matters: one relay on one side moves the mass off the axis and the rocket tips over (a 4.46 t probe
+ * rocket with a single Relay Dish fell back within 31 s); mirrored, the same rocket flies like one with no side parts.
  */
 function relaySatellite(): Blueprint {
   const base = blueprintFromStack('Relay satellite', [
     { id: 'core', partId: 'probe-core' },
-    { id: 'tank', partId: 'tank', params: { diameterM: 1, lengthM: 4.2 } },
-    { id: 'engine', partId: 'engine-a', params: { thrustLimit: 0.5 } },
+    { id: 'upper-tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 1.2 } },
+    { id: 'upper-engine', partId: 'engine-v' },
+    { id: 'decoupler', partId: 'decoupler' },
+    { id: 'first-tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 3.7 } },
+    { id: 'first-engine', partId: 'engine-a' },
   ]);
-  const withDish = withStoredPlaces({ ...base, parts: [...base.parts, ...(['left', 'right'] as const).map((node) => ({ id: `relay-${node}`, partId: 'small-relay', attachedTo: { instanceId: 'tank', node, alongM: 2 } }))] }, catalog);
-  const core = withDish.parts.find((part) => part.id === 'core')!;
-  return { ...withDish, parts: [...withDish.parts, { id: 'cells', partId: 'solar-cells', attachedTo: { instanceId: 'core', node: 'overlay' }, place: { ...core.place! } }] };
+  const relays = (['left', 'right'] as const).map((node) => ({ id: `relay-${node}`, partId: 'small-relay', attachedTo: { instanceId: 'upper-tank', node, alongM: 0.6 } }));
+  const placed = withStoredPlaces({ ...base, parts: [...base.parts, ...relays] }, catalog);
+  const core = placed.parts.find((part) => part.id === 'core')!;
+  return { ...placed, parts: [...placed.parts, { id: 'cells', partId: 'solar-cells', attachedTo: { instanceId: 'core', node: 'overlay' }, place: { ...core.place! } }] };
 }
 
 describe('Milestone 18 audit: reference missions', () => {
-  it('a relay satellite reaches orbit and earns First satellite and First relay (flown)', () => {
+  it('a relay satellite from the 9 t pad reaches orbit and earns First satellite and First relay (flown)', () => {
     const design = relaySatellite();
     const career = { ...newCareer(catalog), researched: catalog.tech.map((node) => node.id), milestones: ['reach10km', 'reachSpace', 'returnFromSpace', 'orbit'] as never[], launchpadLevel: 2, funds: 100_000 };
     const world: WorldState = { ...emptyWorld(), career };
