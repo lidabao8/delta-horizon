@@ -87,6 +87,9 @@ export function flightCommands(
   for (const action of pressed) {
     if (action === 'stage') commands.push({ type: 'stage' });
     if (action === 'toggleLegs') commands.push({ type: 'toggleLegs' });
+    // Action groups (Milestone UX): keys 1 to 9.
+    const group = /^actionGroup([1-9])$/.exec(action);
+    if (group) commands.push({ type: 'actionGroup', group: Number(group[1]) });
     if (action === 'cycleSas') {
       sasMode = nextSasMode(sasMode, vessel.hasNode ?? false, vessel.sasModes, vessel.hasTarget ?? false);
       commands.push({ type: 'setSasMode', mode: sasMode });

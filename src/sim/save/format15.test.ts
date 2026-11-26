@@ -12,13 +12,13 @@ const catalog = testCatalog();
 const fixture = (name: string): any => JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), 'utf8'));
 
 describe('save format 15', () => {
-  it('a format 14 save loads with every vessel at full charge and saves as format 15 unchanged otherwise', () => {
+  it('a format 14 save loads with every vessel at full charge and saves in the current format (16) unchanged otherwise', () => {
     const raw = fixture('save-v14-orbit.json');
     expect(raw.formatVersion).toBe(14);
     const loaded = deserializeSave(raw, catalog, 'v14');
     for (const vessel of loaded.world.vessels) expect(vessel.chargeJ).toBeUndefined();
     const saved = serializeSave(loaded, catalog);
-    expect(saved.formatVersion).toBe(15);
+    expect(saved.formatVersion).toBe(16);
     expect(JSON.stringify(saved.world.vessels)).toBe(JSON.stringify(raw.world.vessels));
   });
 

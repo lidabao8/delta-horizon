@@ -1,4 +1,5 @@
-import type { Assembly } from '../sim/vessel/assemble';
+import { massParts, type Assembly } from '../sim/vessel/assemble';
+import { nightFraction } from '../render/flightView/night';
 import { VerticalAlignment, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, zoomByWheel, type Camera } from '../render/camera';
 
 /** The flight camera's ways of turning (Milestone UX). */
@@ -365,9 +366,12 @@ export class FlightScene {
       const air = referenceVelocity(body, now.r, now.v, 'surface');
       const props = massProps(assembly, vessel.propellant);
       const look = heatLook(vessel, assembly, timeS, this.sim);
+      // Lights (Milestone UX): the longest reach of its lights, while they are on.
+      const lightRangeM = vessel.lightsOn ? Math.max(0, ...massParts(assembly).map((part) => part.def.light?.rangeM ?? 0)) : 0;
       vessels.push({
         id: vessel.id,
         blueprint: vessel.blueprint,
+        ...(lightRangeM > 0 ? { lightRangeM } : {}),
         heatGlow: look.glow,
         scorch: look.scorch,
         assembly,
@@ -421,12 +425,18 @@ export class FlightScene {
     }
 
     const camera = this.cameraFor(this.shaken(focus), body, screenWidth, screenHeight, flownAngleRad);
+    // Milestone UX: flags planted here, and how dark it is at the focus (the star's direction from this body).
+    const star = body.isStar ? null : bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
+    const night = nightFraction(focus, star ? { x: -star.x, y: -star.y } : null, Math.hypot(focus.x, focus.y) - body.radiusM, Math.max(50_000, (body.atmosphere?.topAltitudeM ?? 0) * 0.7));
+    const flags = (this.world.flags ?? []).filter((flag) => flag.bodyId === body.id);
     const frame: FlightFrame = {
       camera,
       body,
       bodyRotationRad: bodyRotationAt(body, timeS),
       timeS,
       vessels,
+      ...(flags.length > 0 ? { flags } : {}),
+      night,
     };
     this.view.update(frame);
     this.lastFrame = frame;
@@ -512,7 +522,13 @@ export class FlightScene {
       const b = placeOf.get(link.b);
       return a && b ? [{ a, b }] : [];
     });
-    return { screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes, approach, targetOrbit, commLinks };
+    // Planted flags (Milestone UX): where each stands on its body now, relative to the root.
+    const flags = (this.world.flags ?? []).map((flag) => {
+      const at = surfaceStateAt(getBody(this.sim.bodies, flag.bodyId), flag.longitudeRad, timeS, 0).r;
+      const centre = bodyRootStateAt(this.sim.bodies, flag.bodyId, timeS).r;
+      return { position: { x: centre.x + at.x, y: centre.y + at.y }, label: flag.name };
+    });
+    return { screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes, approach, targetOrbit, commLinks, ...(flags.length > 0 ? { flags } : {}) };
   }
 
   /**

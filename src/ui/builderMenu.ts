@@ -22,6 +22,8 @@ export interface BuilderMenuFacts {
   readonly mirrored: boolean;
   /** The lowest thrust limit research allows (0 in Sandbox). */
   readonly minThrustLimit: number;
+  /** The part's action group (Milestone UX), 1 to 9, or null; undefined where groups do not apply. */
+  readonly group?: number | null;
 }
 
 export type BuilderMenuAction =
@@ -33,7 +35,9 @@ export type BuilderMenuAction =
   | { readonly kind: 'flip' }
   | { readonly kind: 'delete' }
   /** Save the part and everything hanging from it to the library as a subassembly (Milestone UX). */
-  | { readonly kind: 'subassembly' };
+  | { readonly kind: 'subassembly' }
+  /** Put the part in an action group, 1 to 9, or none (Milestone UX). */
+  | { readonly kind: 'group'; readonly group: number | null };
 
 export interface BuilderMenuItem {
   readonly label: string;
@@ -79,6 +83,11 @@ export function builderMenuModel(facts: BuilderMenuFacts): BuilderMenuModel {
   }
   if (facts.canTurn) {
     items.push({ label: 'Turn a quarter (E)', action: { kind: 'turn' } }, { label: 'Flip (F)', action: { kind: 'flip' } });
+  }
+  if (facts.group !== undefined) {
+    // One item that steps through none, 1 to 9: keys 1 to 9 act on a group in flight.
+    const next = facts.group === null ? 1 : facts.group === 9 ? null : facts.group + 1;
+    items.push({ label: `Action group: ${facts.group ?? 'none'} (click for ${next ?? 'none'})`, action: { kind: 'group', group: next } });
   }
   items.push({ label: 'Save as subassembly', action: { kind: 'subassembly' } });
   items.push({ label: facts.mirrored ? 'Delete (and its twin)' : 'Delete', action: { kind: 'delete' }, disabled: !facts.canDelete });

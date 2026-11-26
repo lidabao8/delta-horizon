@@ -44,7 +44,7 @@ describe('save format 9', () => {
   it('a vessel with nothing docked saves its new fields empty, controlled from its own capsule', () => {
     const world = spawnInFlight(emptyWorld(), tug(), 'cradle', { r: { x: 0, y: 7.4e6 }, v: { x: -2300, y: 0 } }, 0, sim).world;
     const saved = serializeSave({ world, revertToLaunch: null, revertToBuilder: null }, sim.catalog);
-    expect(saved.formatVersion).toBe(15);
+    expect(saved.formatVersion).toBe(16);
     expect(saved.world.vessels[0]).toMatchObject({ docked: [], controlPartId: null, disabledEngines: [] });
     expect(roundTrip(world)).toEqual(world);
   });

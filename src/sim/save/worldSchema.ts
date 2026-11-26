@@ -94,6 +94,8 @@ export const VesselSchema = z.strictObject({
   disabledEngines: z.array(z.string().min(1)),
   /** Stored charge (J) (Milestone 9), as of the world's time; absent while the batteries are full. */
   chargeJ: finite.nonnegative().optional(),
+  /** Lights on (Milestone UX, format 16); absent: off. */
+  lightsOn: z.literal(true).optional(),
   /** How hot its parts are and how much ablator is left (Milestone 10); absent while everything is cold. */
   heat: z
     .strictObject({ timeS: finite, tempsK: z.record(z.string(), finite.positive()), ablatorKg: z.record(z.string(), finite.nonnegative()) })
@@ -112,6 +114,9 @@ const RulesSchema = z.strictObject({
   structureFailure: z.boolean(),
   engineHeat: z.boolean(),
   scienceMode: z.boolean(),
+  /** Sandbox cheats (Milestone UX, format 16): present only when on. */
+  infinitePropellant: z.literal(true).optional(),
+  noCrashDamage: z.literal(true).optional(),
 });
 
 const CareerSchema = z.strictObject({
@@ -147,6 +152,8 @@ export const WorldSchema = z
     landedOn: z.array(z.string()),
     career: CareerSchema.nullable(),
     rules: RulesSchema,
+    /** Flags planted on other worlds (Milestone UX, format 16); absent: none. */
+    flags: z.array(z.strictObject({ bodyId: z.string().min(1), longitudeRad: finite, name: z.string(), timeS: finite })).optional(),
   })
   .superRefine((world, ctx) => {
     const ids = new Set<string>();

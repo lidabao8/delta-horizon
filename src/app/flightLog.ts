@@ -55,6 +55,20 @@ export interface FlightRecord {
 }
 
 /** A sample each second of game time while flying in physics, every ten seconds on rails. */
+/**
+ * The distance a flight travelled (m) (Milestone UX: the first-landing lines): its orbital speed summed over the logged samples,
+ * by the trapezoid rule. An estimate, as good as the samples (one a second in flight, one per ten seconds on rails, thinned when long).
+ */
+export function distanceTravelledM(samples: readonly FlightSample[]): number {
+  let total = 0;
+  for (let i = 1; i < samples.length; i += 1) {
+    const a = samples[i - 1]!;
+    const b = samples[i]!;
+    if (a.bodyId === b.bodyId) total += ((a.orbitalSpeedMS + b.orbitalSpeedMS) / 2) * (b.timeS - a.timeS);
+  }
+  return total;
+}
+
 export const SAMPLE_EVERY_S = 1;
 export const SAMPLE_EVERY_ON_RAILS_S = 10;
 /** Past this many samples, every other one is dropped (the first and last are kept). */

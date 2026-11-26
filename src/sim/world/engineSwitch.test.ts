@@ -85,7 +85,11 @@ describe('the part menu', () => {
     expect(port.actions[0]).toMatchObject({ label: 'Undock', refused: expect.any(String) });
     const capsule = partMenuModel(world, vessel, 'd1/capsule', sim)!;
     expect(capsule.actions[0]).toMatchObject({ label: 'Control from here', command: { type: 'setControlPart', partId: 'd1/capsule' } });
-    expect(partMenuModel(world, vessel, 'capsule', sim)!.actions.filter((action) => !action.view)).toEqual([]);
+    // The capsule already in control offers no "Control from here"; since Milestone UX it offers renaming and a flag (refused in orbit).
+    expect(partMenuModel(world, vessel, 'capsule', sim)!.actions.filter((action) => !action.view).map((action) => [action.label, action.refused ?? null])).toEqual([
+      ['Rename vessel', null],
+      ['Plant flag', 'Land first'],
+    ]);
   });
 });
 

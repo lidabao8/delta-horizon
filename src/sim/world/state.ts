@@ -99,6 +99,8 @@ export interface VesselState {
    * Absent means the batteries are full, so a vessel that never loses charge carries no field. Clamped to the capacity it has now whenever it is read.
    */
   readonly chargeJ?: number;
+  /** Its lights are on (Milestone UX); absent: off. Lights draw no charge. */
+  readonly lightsOn?: true;
 }
 
 /** One experiment's result: which part ran it, and the key `experiment@body:band[#region]`. */
@@ -202,6 +204,17 @@ export interface WorldState {
   readonly career: CareerState | null;
   /** The rules chosen when the game was created (Milestone 8a); Sandbox has the standard ones. */
   readonly rules: GameRules;
+  /** Flags planted on other worlds (Milestone UX); absent: none. */
+  readonly flags?: readonly PlantedFlag[];
+}
+
+/** A flag planted where a vessel stood (Milestone UX). */
+export interface PlantedFlag {
+  readonly bodyId: string;
+  readonly longitudeRad: number;
+  /** What it says: the vessel's name when it was planted. */
+  readonly name: string;
+  readonly timeS: number;
 }
 
 export const emptyWorld = (): WorldState => ({

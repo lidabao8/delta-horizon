@@ -1,7 +1,7 @@
 import { sasRestAngle } from '../flight/attitude';
 import type { SasMode, VelocityReference } from '../flight/sas';
 import { clamp } from '../math/angles';
-import { assemble } from '../vessel/assemble';
+import { assemble, massParts } from '../vessel/assemble';
 import { hasLegs, massProps } from '../vessel/massProps';
 import type { PartDef } from '../data/partSchema';
 import { nextStageToFire } from '../vessel/staging';
@@ -111,7 +111,15 @@ export type Command =
   /** Swings the landing legs out, or in. Refused while landed; nothing happens on a vessel without legs. */
   | { readonly type: 'toggleLegs' }
   /** Runs an instrument (Milestone 8d): it must be in a situation it works in, and not in rails warp. Pays the first time anyone does it here. */
-  | { readonly type: 'runExperiment'; readonly partId: string };
+  | { readonly type: 'runExperiment'; readonly partId: string }
+  /** Milestone UX: act on the flown vessel's parts in an action group (1 to 9). */
+  | { readonly type: 'actionGroup'; readonly group: number }
+  /** Milestone UX: rename the flown vessel. */
+  | { readonly type: 'renameVessel'; readonly name: string }
+  /** Milestone UX: plant a flag where the flown vessel stands (not on the home world). */
+  | { readonly type: 'plantFlag' }
+  /** Milestone UX: switch the flown vessel's lights on or off. */
+  | { readonly type: 'toggleLights' };
 
 export interface CommandResult {
   readonly world: WorldState;
@@ -313,6 +321,28 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
     case 'stage':
       return stage(world, vessel, sim);
 
+    case 'renameVessel': {
+      const name = command.name.trim().slice(0, 40);
+      return name ? updated(world, { ...vessel, name }) : unchanged(world);
+    }
+
+    case 'toggleLights': {
+      // Lights are overlay parts: they are among the mass parts, not the stacked ones.
+      if (!massParts(vesselAssembly(vessel, sim.catalog)).some((part) => part.def.light)) return unchanged(world);
+      const { lightsOn: _on, ...rest } = vessel;
+      return updated(world, vessel.lightsOn ? rest : { ...rest, lightsOn: true });
+    }
+
+    case 'plantFlag': {
+      if (vessel.motion.kind !== 'landed' || vessel.bodyId === sim.bodies.homeId) return unchanged(world);
+      // Planted a few metres to the side, so the vessel does not hide it.
+      const flag = { bodyId: vessel.bodyId, longitudeRad: vessel.motion.longitudeRad + FLAG_OFFSET_M / getBody(sim.bodies, vessel.bodyId).radiusM, name: vessel.name, timeS: world.timeS };
+      return { world: { ...world, flags: [...(world.flags ?? []), flag] }, events: [] };
+    }
+
+    case 'actionGroup':
+      return actionGroup(world, vessel, command.group, sim);
+
     case 'toggleLegs': {
       if (!hasLegs(vesselAssembly(vessel, sim.catalog))) return unchanged(world);
       if (vessel.motion.kind === 'landed') {
@@ -352,6 +382,13 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
     current = separation.world;
     events.push(...separation.events);
     kept = findVessel(current, vessel.id)!;
+  }
+
+  // Launch clamps of this stage let go (Milestone UX): they stay on the pad, so they leave the vessel.
+  const clamps = inStage((def) => def.launchClamp).map((part) => part.id);
+  if (clamps.length > 0) {
+    kept = { ...kept, blueprint: { ...kept.blueprint, parts: kept.blueprint.parts.filter((part) => !clamps.includes(part.id)) } };
+    current = withVessel(current, kept);
   }
 
   // Fairings of this stage are jettisoned (Milestone 10): the shell is dropped and what it covered meets the air.
@@ -433,6 +470,44 @@ function undock(world: WorldState, vessel: VesselState, portId: string, sim: Sim
  * same three steps and events as for any vessel. Its decouplers separate
  * through the splitter, wherever in the merged vessel they are.
  */
+/** How far beside the vessel a flag is planted (m) (Milestone UX). */
+const FLAG_OFFSET_M = 8;
+
+/**
+ * An action group (Milestone UX): the flown vessel's own parts in group `group` act. Engines switch off if any is on, else on;
+ * legs deploy or stow; parachutes arm; inflatable shields inflate; lights switch. A docked partner's groups are not used.
+ */
+function actionGroup(world: WorldState, vessel: VesselState, group: number, sim: SimContext): CommandResult {
+  const members = vessel.blueprint.parts.filter((part) => part.group === group);
+  if (members.length === 0) return unchanged(world);
+  const defOf = (part: (typeof members)[number]) => sim.catalog.parts[part.partId]!;
+  let current = world;
+  const events: SimEvent[] = [];
+  const apply = (command: Command): void => {
+    const result = applyCommand(current, command, sim);
+    current = result.world;
+    events.push(...result.events);
+  };
+  const engines = members.filter((part) => defOf(part).engine);
+  if (engines.length > 0) {
+    const anyOn = engines.some((part) => !vessel.disabledEngines.includes(part.id));
+    for (const part of engines) apply({ type: 'setEngineEnabled', partId: part.id, enabled: !anyOn });
+  }
+  if (members.some((part) => defOf(part).leg)) apply({ type: 'toggleLegs' });
+  if (members.some((part) => defOf(part).light)) apply({ type: 'toggleLights' });
+  const shields = members.filter((part) => defOf(part).heatShield?.inflatedDiameterM).map((part) => part.id);
+  let flown = findVessel(current, vessel.id)!;
+  if (shields.length > 0) {
+    flown = { ...flown, blueprint: { ...flown.blueprint, parts: flown.blueprint.parts.map((part) => (shields.includes(part.id) ? inflatedPart(part) : part)) } };
+    current = withVessel(current, flown);
+  }
+  if (members.some((part) => defOf(part).parachute) && flown.parachute.status === 'stowed') {
+    current = withVessel(current, { ...flown, parachute: { status: 'armed' } });
+    events.push({ type: 'parachuteArmed', timeS: world.timeS, vesselId: vessel.id });
+  }
+  return { world: current, events };
+}
+
 /** A blueprint part with an inflatable shield inflated (Milestone 12t). */
 const inflatedPart = <T extends { readonly params?: Record<string, unknown> }>(part: T): T => ({ ...part, params: { ...(part.params ?? {}), inflated: true } });
 
@@ -453,8 +528,8 @@ function stageMerged(world: WorldState, vessel: VesselState, sim: SimContext): C
     kept = findVessel(current, vessel.id)!;
   }
 
-  // Fairings of this stage are jettisoned (Milestone 10), wherever in the merged vessel they are.
-  for (const fairingId of parts((def) => def.fairing)) {
+  // Fairings of this stage are jettisoned (Milestone 10), and launch clamps let go (Milestone UX), wherever in the merged vessel they are.
+  for (const fairingId of parts((def) => def.fairing || def.launchClamp)) {
     kept = withOwner(kept, fairingId, (holder, id) => ({ ...holder, blueprint: { ...holder.blueprint, parts: holder.blueprint.parts.filter((part) => part.id !== id) } }));
     current = withVessel(current, kept);
   }

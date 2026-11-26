@@ -233,6 +233,10 @@ export const PartSchema = z
     radiator: z.strictObject({ rejectW: positive }).optional(),
     /** A reaction wheel (Milestone 12t): turning torque (N·m) that draws `drawW` while SAS or steering is on. */
     reactionWheel: z.strictObject({ torqueNm: positive, drawW: nonNegative }).optional(),
+    /** A launch clamp (Milestone UX): while one is on a vessel standing on the ground, it cannot lift off; the stage key releases it. */
+    launchClamp: z.literal(true).optional(),
+    /** A light (Milestone UX): switched on and off for the whole vessel; it shines `rangeM` and draws no charge. */
+    light: z.strictObject({ rangeM: positive }).optional(),
     /** A part no longer offered (Milestone 12t: the Gimbal Engine): hidden from the builder's parts list, unlocked by no node, but old designs still fly it. */
     retired: z.boolean().optional(),
     /**
@@ -311,7 +315,7 @@ export type RcsDef = z.infer<typeof RcsSchema>;
 
 /** Parts the stage key fires: engines light, decouplers separate, parachutes arm, fairings drop, inflatable shields inflate. */
 export const isStageable = (part: PartDef): boolean =>
-  Boolean(part.engine || part.decoupler || part.radialDecoupler || part.parachute || part.fairing || part.heatShield?.inflatedDiameterM);
+  Boolean(part.engine || part.decoupler || part.radialDecoupler || part.parachute || part.fairing || part.heatShield?.inflatedDiameterM || part.launchClamp);
 
 /** Main parts that offer left and right side nodes for side parts. */
 /** Any main part has sides that other parts can attach to (Milestone 5: parts attach to whatever they touch). Side parts (legs, RCS blocks, side ports) do not. */

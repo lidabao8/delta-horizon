@@ -115,7 +115,7 @@ export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
   const outermost = rings.length > 0 ? Math.max(...rings) : 0;
 
   const stageById = new Map<string, number>();
-  let parachuteStage: number | null = null;
+  let parachuteStage = null as number | null;
   // The core's sequence, with room after the first press for the side rings.
   stageList(assemble(blueprint, catalog)).forEach((action, index) => {
     const stage = index === 0 ? 0 : index + outermost;
@@ -130,6 +130,14 @@ export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
   });
   for (const part of blueprint.parts) {
     if (isRadial(part.id)) stageById.set(part.id, 1 + outermost - ringOf(part.id));
+  }
+  // Launch clamps (Milestone UX) get the press after the first engines light, and everything after moves one press on.
+  // Only a design that carries a clamp changes.
+  const clamps = blueprint.parts.filter((part) => catalog.parts[part.partId]?.launchClamp).map((part) => part.id);
+  if (clamps.length > 0) {
+    for (const [id, stage] of stageById) if (stage >= 1) stageById.set(id, stage + 1);
+    for (const id of clamps) stageById.set(id, 1);
+    if (parachuteStage !== null && parachuteStage >= 1) parachuteStage += 1;
   }
   const last = stageById.size === 0 ? -1 : Math.max(...stageById.values());
   return {

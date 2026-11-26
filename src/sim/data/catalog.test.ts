@@ -46,6 +46,9 @@ describe('loadCatalog with the real data files', () => {
       'nose-cone',
       'adapter',
       'reaction-wheel',
+      // Milestone UX: launch clamps and lights.
+      'launch-clamp',
+      'light',
       'rcs-block',
       'docking-port',
       'side-docking-port',

@@ -1,3 +1,4 @@
+import type { GameRecords } from '../world/records';
 import { z } from 'zod';
 import type { Catalog } from '../data/catalog';
 import { DataError, parseData } from '../data/errors';
@@ -18,7 +19,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 15;
+export const SAVE_FORMAT_VERSION = 16;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -28,6 +29,8 @@ export interface SaveContents {
   readonly revertToLaunch: WorldState | null;
   /** The world "revert to builder" restores, if the flight was launched from the builder. */
   readonly revertToBuilder: WorldState | null;
+  /** The game's records (Milestone UX, format 16), kept beside the world; absent in older saves. */
+  readonly records?: GameRecords;
 }
 
 /** A world as it is saved: the warp level by kind and factor in place of its index. */
@@ -94,6 +97,7 @@ const fromSaved = (world: SavedWorld, tuning: Tuning): WorldState => ({
   landedOn: world.landedOn,
   career: world.career,
   rules: world.rules,
+  ...(world.flags ? { flags: world.flags } : {}),
 });
 
 const EnvelopeSchema = z.looseObject({
@@ -107,6 +111,15 @@ const ContentsSchema = z.strictObject({
   world: WorldSchema,
   revertToLaunch: WorldSchema.nullable(),
   revertToBuilder: WorldSchema.nullable(),
+  records: z
+    .strictObject({
+      highestM: z.record(z.string(), z.number().finite()),
+      fastestMS: z.record(z.string(), z.number().finite()),
+      farthestFromHomeM: z.number().finite(),
+      longestFlightS: z.number().finite(),
+      landings: z.record(z.string(), z.number().int().nonnegative()),
+    })
+    .optional(),
 });
 
 type Raw = Record<string, unknown>;
@@ -268,6 +281,9 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
     })),
   // Version 15 (Milestone 9): a vessel may carry charge (absent when its batteries are full, as every vessel's were). Nothing to add.
   14: (file) => file,
+  // Version 16 (Milestone UX): optional sandbox cheats in the rules, planted flags, a vessel's lights, records beside the world. All
+  // absent in older saves, which mean none, off and empty. Nothing to add.
+  15: (file) => file,
 };
 
 /** A vessel (or a docked partner's state) that carries no experiment results yet. Safe to apply twice. */
@@ -316,6 +332,7 @@ export const serializeSave = (contents: SaveContents, catalog: Catalog): SaveFil
   world: toSaved(contents.world, catalog.tuning),
   revertToLaunch: contents.revertToLaunch && toSaved(contents.revertToLaunch, catalog.tuning),
   revertToBuilder: contents.revertToBuilder && toSaved(contents.revertToBuilder, catalog.tuning),
+  ...(contents.records ? { records: contents.records } : {}),
 });
 
 /**
@@ -462,5 +479,6 @@ export function deserializeSave(raw: unknown, catalog: Catalog, source: string):
     world: fromSaved(parsed.world, catalog.tuning),
     revertToLaunch: parsed.revertToLaunch && fromSaved(parsed.revertToLaunch, catalog.tuning),
     revertToBuilder: parsed.revertToBuilder && fromSaved(parsed.revertToBuilder, catalog.tuning),
+    ...(parsed.records ? { records: parsed.records } : {}),
   };
 }

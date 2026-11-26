@@ -924,6 +924,8 @@ export class BuilderScene {
         canTurn: part.parentId !== null && !part.def.sideMount,
         mirrored: instance?.mirror !== undefined,
         minThrustLimit: this.rules.minThrustLimit,
+        // Parts an action group can do something with (Milestone UX).
+        ...(part.def.engine || part.def.leg || part.def.parachute || part.def.light || part.def.heatShield?.inflatedDiameterM ? { group: instance?.group ?? null } : {}),
       }),
       x,
       y,
@@ -962,6 +964,19 @@ export class BuilderScene {
       case 'subassembly':
         // Saving goes through the library, which the game holds: see `selectedPiece`.
         break;
+      case 'group': {
+        // The part and its mirror twin share a group (Milestone UX).
+        const twin = this.design.parts.find((candidate) => candidate.id === id)?.mirror;
+        this.edit({
+          ...this.design,
+          parts: this.design.parts.map((candidate) => {
+            if (candidate.id !== id && candidate.id !== twin) return candidate;
+            const { group: _old, ...rest } = candidate;
+            return action.group === null ? rest : { ...rest, group: action.group };
+          }),
+        });
+        break;
+      }
     }
   }
 

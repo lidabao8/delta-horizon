@@ -41,7 +41,8 @@ describe('a new career', () => {
 
   it('allows only what the starting node unlocks; Sandbox allows everything', () => {
     const start = allowed(newCareer(catalog), catalog);
-    expect([...start.parts!].sort()).toEqual(['capsule', 'engine-a', 'parachute', 'tank']);
+    // Milestone UX added the Light to the starting node.
+    expect([...start.parts!].sort()).toEqual(['capsule', 'engine-a', 'light', 'parachute', 'tank']);
     expect(start.sasModes).toEqual(['off', 'hold']);
     expect(start.maneuverNodes).toBe(false);
     expect(start.minThrustLimit).toBe(0.5);

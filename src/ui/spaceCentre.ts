@@ -8,6 +8,8 @@ export interface SpaceCentreActions {
   /** Career only. */
   openResearch(): void;
   openMissionControl(): void;
+  /** Milestone UX: the game's records. */
+  openRecords(): void;
   saveGame(): void;
   loadGame(): void;
   mainMenu(): void;
@@ -38,6 +40,7 @@ export class SpaceCentre {
       ['Tracking station', 'See every flight, and fly, recover or end one.', actions.openTrackingStation],
       ['Research', 'Spend science on new parts and abilities.', actions.openResearch],
       ['Mission control', 'Milestones to reach, and the launchpad.', actions.openMissionControl],
+      ['Records', 'Highest, fastest, farthest and the landings, for this game.', actions.openRecords],
     ];
     const grid = el('div', 'space-center-places');
     for (const [name, description, open] of places) {

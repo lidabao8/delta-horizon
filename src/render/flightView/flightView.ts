@@ -37,6 +37,8 @@ export function heatTint(glow: number, scorch: number): number {
 export interface FrameVessel {
   readonly id: string;
   readonly blueprint: Blueprint;
+  /** Its lights are on (Milestone UX): how far they shine (m), or absent. */
+  readonly lightRangeM?: number;
   /** Its parts as they are placed: the merged vessel's, when something is docked (Milestone 7b). */
   readonly assembly: Assembly;
   /** Centre of mass, relative to the body's centre. */
@@ -83,6 +85,9 @@ export interface FlightFrame {
   readonly bodyRotationRad: number;
   readonly timeS: number;
   readonly vessels: readonly FrameVessel[];
+  /** Milestone UX: flags planted on this body (by longitude), and how dark it is here (0 day, 1 night). */
+  readonly flags?: readonly { readonly longitudeRad: number; readonly name: string }[];
+  readonly night?: number;
 }
 
 /**
@@ -160,8 +165,13 @@ export class FlightView {
   private readonly poses = new Map<string, EmitterVessel>();
   private readonly labels = new Map<string, Text>();
 
+  /** Milestone UX: flags on the ground, the night's darkness over the land and sky, and the vessels' lights. */
+  private readonly flagLayer = new Graphics();
+  private readonly nightLayer = new Graphics();
+  private readonly lightLayer = new Graphics();
+
   constructor(private readonly catalog: Catalog) {
-    this.world.addChild(this.sky.mesh, this.ground.container, this.particles.container, this.vesselLayer, this.explosions.container);
+    this.world.addChild(this.sky.mesh, this.ground.container, this.flagLayer, this.nightLayer, this.particles.container, this.vesselLayer, this.lightLayer, this.explosions.container);
     this.container.addChild(this.stars.container, this.world, this.labelLayer);
     // The dev build lets a check read how many particles are alive against the cap.
     if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __dhParticles?: ParticleLayer }).__dhParticles = this.particles;
@@ -200,6 +210,8 @@ export class FlightView {
       body.launchSite ? { longitudeRad: body.launchSite.longitudeRad } : null,
     );
 
+    this.drawFlagsNightAndLights(frame, view);
+
     // Game time since the last frame: particles live in game time (one frame's step is capped at a quarter second), so they hold still when paused and are cleared when warping fast.
     const dtS = Number.isNaN(this.lastTimeS) ? 0 : frame.timeS - this.lastTimeS;
     this.lastTimeS = frame.timeS;
@@ -235,6 +247,41 @@ export class FlightView {
         upRad,
       };
     }, { x: view.centreX, y: view.centreY });
+  }
+
+  /**
+   * Flags as a pole and a banner on the ground (Milestone UX), a dark veil over land and sky at night (vessels stay lit), and a
+   * soft glow around a vessel whose lights are on, brighter in the dark. In world metres around the focus, y up.
+   */
+  private drawFlagsNightAndLights(frame: FlightFrame, view: ArcView): void {
+    const { body } = frame;
+    const flags = this.flagLayer.clear();
+    for (const flag of frame.flags ?? []) {
+      const upRad = frame.bodyRotationRad + flag.longitudeRad;
+      const ux = Math.cos(upRad);
+      const uy = Math.sin(upRad);
+      const baseX = view.centreX + body.radiusM * ux;
+      const baseY = view.centreY + body.radiusM * uy;
+      if (Math.hypot(baseX, baseY) > view.viewRadiusM * 1.5) continue;
+      // Across the ground, toward the east (counter-clockwise): the banner flies that way.
+      const ax = -uy;
+      const ay = ux;
+      const pole = 3;
+      flags.moveTo(baseX, baseY).lineTo(baseX + ux * pole, baseY + uy * pole).stroke({ width: 0.12, color: 0xd7dde8 });
+      const topX = baseX + ux * pole;
+      const topY = baseY + uy * pole;
+      flags.poly([topX, topY, topX + ax * 1.6, topY + ay * 1.6, topX + ax * 1.6 - ux * 0.9, topY + ay * 1.6 - uy * 0.9, topX - ux * 0.9, topY - uy * 0.9]).fill(0xd9743a);
+    }
+    const night = frame.night ?? 0;
+    const veil = this.nightLayer.clear();
+    if (night > 0.01) veil.rect(-view.viewRadiusM, -view.viewRadiusM, view.viewRadiusM * 2, view.viewRadiusM * 2).fill({ color: 0x02040a, alpha: 0.45 * night });
+    const lights = this.lightLayer.clear();
+    for (const vessel of frame.vessels) {
+      if (!vessel.lightRangeM) continue;
+      const x = vessel.r.x + view.centreX;
+      const y = vessel.r.y + view.centreY;
+      for (const [scale, alpha] of [[1, 0.06], [0.6, 0.08], [0.3, 0.1]] as const) lights.circle(x, y, vessel.lightRangeM * scale).fill({ color: 0xfff1c4, alpha: alpha * (0.4 + night) });
+    }
   }
 
   /** Applies the graphics settings: how many stars, and whether flames flicker and explosions flash. */

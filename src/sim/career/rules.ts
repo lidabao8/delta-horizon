@@ -11,6 +11,9 @@ export interface GameRules extends RulesValues {
   readonly preset: (typeof RULE_PRESET_IDS)[number] | 'custom';
   /** Science mode: the tree without money (Milestone 8f). */
   readonly scienceMode: boolean;
+  /** Sandbox cheats (Milestone UX), present only in a sandbox game that turns them on: tanks never drain; touchdowns never break the vessel. */
+  readonly infinitePropellant?: true;
+  readonly noCrashDamage?: true;
 }
 
 export const RULES_PRESETS = RULE_PRESET_IDS;

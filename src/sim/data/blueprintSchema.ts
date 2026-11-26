@@ -62,6 +62,8 @@ export type Place = z.infer<typeof PlaceSchema>;
 const PartInstanceSchema = z.strictObject({
   /** Unique within the blueprint. */
   id: z.string().min(1),
+  /** The action group the part answers to (Milestone UX): keys 1 to 9 in flight. Absent: none. */
+  group: z.number().int().min(1).max(9).optional(),
   /** Which part from the catalog this is. */
   partId: z.string().min(1),
   params: PartParamsSchema.optional(),

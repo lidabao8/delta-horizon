@@ -46,6 +46,9 @@ export interface FlightRules {
   readonly structureFailure: boolean;
   /** Whether a burning engine heats its own part. */
   readonly engineHeat: boolean;
+  /** Sandbox cheats (Milestone UX): tanks never drain; a touchdown never breaks the vessel. */
+  readonly infinitePropellant?: true;
+  readonly noCrashDamage?: true;
 }
 export const DEFAULT_FLIGHT_RULES: FlightRules = { heatMultiplier: 1, structureFailure: true, engineHeat: true };
 
@@ -498,7 +501,7 @@ function advanceFlying(
         : { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM, props.comM) };
     const segment = integrateSegment(next, params, dtS - elapsedS);
     next = segment.vars;
-    if (burning.length > 0 || thrusters.length > 0) propellant = drainPools(propellant, plan.pools, next.pools);
+    if ((burning.length > 0 || thrusters.length > 0) && !flightRules.infinitePropellant) propellant = drainPools(propellant, plan.pools, next.pools);
     if (burning.length > 0) {
       nodeGainMS += (totalThrustN(burning, startPressurePa) / props.massKg) * segment.elapsedS;
       if (params.pushLeftEngines || params.pushRightEngines) nodeGainAcrossMS += (totalAcrossThrustN(burning, startPressurePa) / props.massKg) * segment.elapsedS;
@@ -526,7 +529,8 @@ function advanceFlying(
     const touchdown = assessTouchdown(body, r, v, next.angleRad, limits);
     const longitudeRad = longitudeAt(body, r, endTimeS);
 
-    if (!touchdown.safe || body.isStar) {
+    // A sandbox's "no crash damage" (Milestone UX) lets any touchdown settle; a star still destroys.
+    if ((!touchdown.safe && !flightRules.noCrashDamage) || body.isStar) {
       const cause =
         body.isStar
           ? 'star'
@@ -777,7 +781,8 @@ function advanceLanded(
 
   if (status.burning) {
     const thrustN = totalThrustN(status.burningEngines, airAt(body, 0).pressurePa);
-    if (liftsOff(thrustN, props.massKg, body, pose.r)) {
+    // A launch clamp (Milestone UX) holds the vessel down until the stage key releases it.
+    if (liftsOff(thrustN, props.massKg, body, pose.r) && !assembly.allParts.some((part) => part.def.launchClamp)) {
       // Released: it starts with the ground's velocity and flies this step.
       const released: VesselState = {
         ...vessel,
@@ -801,7 +806,7 @@ function advanceLanded(
   let plan = status.plan;
   let burning = status.burningEngines;
   let elapsedS = 0;
-  while (burning.length > 0) {
+  while (burning.length > 0 && !flightRules.infinitePropellant) {
     const flows = plan.pools.map(() => 0);
     for (const { engine, output } of burning) flows[engine.pool!] = flows[engine.pool!]! + fullMassFlowKgS(engine.part.def.engine!) * output;
     const restS = dtS - elapsedS;

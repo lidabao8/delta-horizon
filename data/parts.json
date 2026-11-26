@@ -488,6 +488,38 @@
       }
     },
     {
+      "id": "launch-clamp",
+      "name": "Launch Clamp",
+      "dryMassKg": 0,
+      "diameterM": 0.4,
+      "heightM": 3,
+      "crashToleranceMS": 20,
+      "costFunds": 200,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 0.6
+      },
+      "sideMount": true,
+      "launchClamp": true
+    },
+    {
+      "id": "light",
+      "name": "Light",
+      "dryMassKg": 5,
+      "diameterM": 0.25,
+      "heightM": 0.2,
+      "crashToleranceMS": 10,
+      "costFunds": 100,
+      "drag": {
+        "topCd": 0.6,
+        "bottomCd": 0.6
+      },
+      "overlay": true,
+      "light": {
+        "rangeM": 40
+      }
+    },
+    {
       "id": "rcs-block",
       "name": "RCS Block",
       "dryMassKg": 40,

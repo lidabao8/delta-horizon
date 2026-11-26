@@ -40,6 +40,15 @@ function role(def: PartDef): string {
   if (def.radialDecoupler) bits.push('radial decoupler');
   if (def.strut) bits.push('strut');
   if (def.fairing) bits.push('fairing');
+  if (def.launchClamp) bits.push('launch clamp: holds the rocket until staged');
+  if (def.light) bits.push(`light, ${def.light.rangeM} m`);
+  if (def.generator) bits.push(`generator ${def.generator.watts} W`);
+  if (def.reactor) bits.push(`reactor ${def.reactor.watts} W, needs radiators for ${def.reactor.wasteW / 1e6} MW`);
+  if (def.radiator) bits.push(`radiator ${def.radiator.rejectW / 1e6} MW`);
+  if (def.reactionWheel) bits.push(`reaction wheel ${def.reactionWheel.torqueNm} N·m`);
+  if (def.engine?.drawW) bits.push(`draws ${def.engine.drawW} W`);
+  if (def.heatShield?.inflatedDiameterM) bits.push(`inflates to ${def.heatShield.inflatedDiameterM} m`);
+  if (def.shape === 'taper') bits.push('adapter');
   if (def.instrument) bits.push(`instrument ${def.instrument.value} sci × band (${def.instrument.bands.join(', ')})`);
   return bits.join('; ');
 }

@@ -3,6 +3,7 @@ import { getBody } from '../sim/bodies/system';
 import { allowed } from '../sim/career/tech';
 import { ispAt } from '../sim/vessel/engine';
 import { vesselAssembly } from '../sim/vessel/merged';
+import { massParts } from '../sim/vessel/assemble';
 import { portFacing } from '../sim/vessel/ports';
 import { engineLit, engineStatus, engineSwitchedOff, thrusting } from '../sim/world/advanceVessel';
 import type { Command } from '../sim/world/commands';
@@ -30,6 +31,8 @@ export interface PartMenuAction {
   readonly view?: { readonly partId: string | null };
   /** Opens the pump with this tank chosen as the source or the destination. */
   readonly pump?: { readonly from?: string; readonly to?: string };
+  /** Asks for a new name for the vessel (Milestone UX). */
+  readonly rename?: true;
   /** Why it cannot be used now, or absent when it can. */
   readonly refused?: string;
 }
@@ -108,6 +111,18 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
     const controlling = (vessel.controlPartId ?? null) === (partId.includes('/') ? partId : null);
     lines.push({ label: 'Control', value: controlling ? 'The vessel is controlled from here' : 'Not controlling' });
     if (!controlling) actions.push({ label: 'Control from here', title: 'Point SAS and the attitude dial with this capsule', command: { type: 'setControlPart', partId } });
+    // Milestone UX: the vessel's name, its lights, and a flag where it stands.
+    actions.push({ label: 'Rename vessel', title: 'Give this vessel a new name', rename: true });
+    if (massParts(assembly).some((candidate) => candidate.def.light)) {
+      actions.push({ label: vessel.lightsOn ? 'Lights off' : 'Lights on', title: 'Switch the vessel’s lights', command: { type: 'toggleLights' } });
+    }
+    const awayAndDown = vessel.motion.kind === 'landed' && vessel.bodyId !== sim.bodies.homeId;
+    actions.push({
+      label: 'Plant flag',
+      title: 'Plant a flag here, named after the vessel; it stays on the ground and shows on the map',
+      command: { type: 'plantFlag' },
+      ...(awayAndDown ? {} : { refused: vessel.motion.kind === 'landed' ? 'Flags go on other worlds, not at home' : 'Land first' }),
+    });
   }
 
   // The camera (a drawing choice, no sim command): look at this part, or come back to the vessel.

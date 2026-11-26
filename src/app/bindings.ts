@@ -42,6 +42,15 @@ export const ACTION_LABELS = {
   redo: 'Redo (builder)',
   cycleCamera: 'Camera: Auto, Chase (nose up) or Free (north up)',
   zoomToFit: 'Zoom to fit the vessel or rocket',
+  actionGroup1: 'Action group 1',
+  actionGroup2: 'Action group 2',
+  actionGroup3: 'Action group 3',
+  actionGroup4: 'Action group 4',
+  actionGroup5: 'Action group 5',
+  actionGroup6: 'Action group 6',
+  actionGroup7: 'Action group 7',
+  actionGroup8: 'Action group 8',
+  actionGroup9: 'Action group 9',
 } as const;
 
 export type Action = keyof typeof ACTION_LABELS;
@@ -98,6 +107,15 @@ export const DEFAULT_BINDINGS: Bindings = {
   redo: [{ code: 'KeyZ', meta: true, shift: true }],
   cycleCamera: [{ code: 'KeyC' }],
   zoomToFit: [{ code: 'KeyH' }],
+  actionGroup1: [{ code: 'Digit1' }],
+  actionGroup2: [{ code: 'Digit2' }],
+  actionGroup3: [{ code: 'Digit3' }],
+  actionGroup4: [{ code: 'Digit4' }],
+  actionGroup5: [{ code: 'Digit5' }],
+  actionGroup6: [{ code: 'Digit6' }],
+  actionGroup7: [{ code: 'Digit7' }],
+  actionGroup8: [{ code: 'Digit8' }],
+  actionGroup9: [{ code: 'Digit9' }],
 };
 
 /** The parts of a keyboard event that bindings look at. */

@@ -99,6 +99,8 @@ export interface MapFrame {
   readonly approach?: { readonly vessel: Vec2; readonly target: Vec2; readonly label: string } | null;
   /** The comm links in use (Milestone 9), as pairs of positions relative to the root body. */
   readonly commLinks?: readonly { readonly a: Vec2; readonly b: Vec2 }[];
+  /** Flags planted on other worlds (Milestone UX), relative to the root body. */
+  readonly flags?: readonly { readonly position: Vec2; readonly label: string }[];
 }
 
 const HANDLE_DISTANCE_PX = 40;
@@ -342,6 +344,13 @@ export class MapView {
       const at = this.toScreen(other.position);
       this.icons.rect(at.x - 4.5, at.y - 4.5, 9, 9).stroke({ width: 2, color: NODE_COLOR });
       this.label(other.label, at.x + 10, at.y + 6, 0);
+    }
+    for (const flag of frame.flags ?? []) {
+      // A planted flag (Milestone UX): a small pennant on a pole.
+      const at = this.toScreen(flag.position);
+      this.icons.moveTo(at.x, at.y).lineTo(at.x, at.y - 10).stroke({ width: 1.5, color: 0xd7dde8 });
+      this.icons.poly([at.x, at.y - 10, at.x + 7, at.y - 7.5, at.x, at.y - 5]).fill(0xd9743a);
+      this.label(flag.label, at.x + 9, at.y - 8, 0);
     }
     if (frame.approach) this.drawApproach(frame.approach);
     if (frame.node) this.drawNode(frame.node);

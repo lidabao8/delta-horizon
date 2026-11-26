@@ -3,7 +3,7 @@
 > Generated from `data/*.json` by `src/sim/career/balanceTable.ts`. Do not edit by hand: run
 > `UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts` after a data change. The test fails while this file is stale.
 
-**45 parts, 29 tech nodes (2140 science in all), 17 milestones.**
+**47 parts, 29 tech nodes (2140 science in all), 17 milestones.**
 
 ## Parts
 
@@ -23,15 +23,17 @@
 | Solid Rocket Motor | 300 | ₣900 | 1.25 × 2.4 | 600 kN, Isp 250/225 s; solid, 5007 kg propellant | Solid motors |
 | Heavy Engine | 2400 | ₣9,000 | 2.5 × 2.2 | 1.5k kN, Isp 300/285 s | Heavy lifters |
 | Nuclear Engine | 2500 | ₣12,000 | 1.25 × 2.6 | 60 kN, Isp 800/185 s | Nuclear propulsion |
-| Ion Engine | 250 | ₣9,000 | 0.8 × 0.8 | 1.5 kN, Isp 4000/150 s | Electric propulsion |
-| Resistojet | 40 | ₣1,500 | 0.5 × 0.4 | 0.4 kN, Isp 600/150 s | Electric propulsion |
+| Ion Engine | 250 | ₣9,000 | 0.8 × 0.8 | 1.5 kN, Isp 4000/150 s; draws 1000 W | Electric propulsion |
+| Resistojet | 40 | ₣1,500 | 0.5 × 0.4 | 0.4 kN, Isp 600/150 s; draws 300 W | Electric propulsion |
 | Fairing | 60 | ₣600 | 1.5 × 2 | fairing | Side boosters |
 | Strut | 12 | ₣80 | 0.12 × 1.2 | strut | Side boosters |
 | Heat Shield | 200 | ₣1,200 | 1.25 × 0.25 | ablator 50% of mass | Re-entry |
-| Inflatable Heat Shield | 150 | ₣4,000 | 1.25 × 0.3 | ablator 50% of mass | Aerobraking |
+| Inflatable Heat Shield | 150 | ₣4,000 | 1.25 × 0.3 | ablator 50% of mass; inflates to 4 m | Aerobraking |
 | Nose Cone | 40 | ₣200 | 1.25 × 1 |  | Side boosters |
-| Adapter | 120 | ₣400 | 2.5 × 1 |  | Heavy lifters |
-| Reaction Wheel | 100 | ₣1,500 | 1.25 × 0.4 |  | Attitude control |
+| Adapter | 120 | ₣400 | 2.5 × 1 | adapter | Heavy lifters |
+| Reaction Wheel | 100 | ₣1,500 | 1.25 × 0.4 | reaction wheel 3000 N·m | Attitude control |
+| Launch Clamp | 0 | ₣200 | 0.4 × 3 | launch clamp: holds the rocket until staged | Staging |
+| Light | 5 | ₣100 | 0.25 × 0.2 | light, 40 m | Sounding rockets |
 | RCS Block | 40 | ₣500 | 0.3 × 0.5 | RCS 1000 N, Isp 220 s | Docking |
 | Docking Port | 50 | ₣800 | 1.25 × 0.3 | docking port | Docking |
 | Side Docking Port | 50 | ₣800 | 0.4 × 1 | docking port | Docking |
@@ -47,9 +49,9 @@
 | Whip Antenna | 5 | ₣250 | 0.2 × 0.4 | radio 3 Gm | Probes |
 | Solar Array | 30 | ₣1,800 | 0.15 × 1.6 | solar 120 W, deploys | Solar power |
 | Large Solar Array | 150 | ₣6,000 | 0.2 × 3 | solar 1200 W, deploys | Advanced solar |
-| RTG | 80 | ₣8,000 | 0.5 × 0.6 |  | Radioisotope power |
-| Fission Reactor | 900 | ₣20,000 | 1.25 × 1.2 |  | Fission power |
-| Radiator | 60 | ₣3,000 | 0.2 × 2 |  | Fission power |
+| RTG | 80 | ₣8,000 | 0.5 × 0.6 | generator 100 W | Radioisotope power |
+| Fission Reactor | 900 | ₣20,000 | 1.25 × 1.2 | reactor 3000 W, needs radiators for 1 MW | Fission power |
+| Radiator | 60 | ₣3,000 | 0.2 × 2 | radiator 3 MW | Fission power |
 | Long Antenna | 9 | ₣700 | 0.2 × 0.8 | radio 8 Gm | Dish antennas |
 | Dish Antenna | 20 | ₣1,500 | 0.4 × 0.5 | radio 20 Gm | Dish antennas |
 | Relay Dish | 45 | ₣4,000 | 0.6 × 0.8 | radio 80 Gm, relay | Relays and fuel cells |
@@ -61,8 +63,8 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 
 | Node | Science | Needs | Milestones | Unlocks |
 |---|---:|---|---|---|
-| Sounding rockets | 0 | — | — | Capsule, Parachute, Propellant Tank, Engine A, tanks ≤ 1 m wide, tanks ≤ 12 m long, thrust limit down to 50% |
-| Staging | 15 | Sounding rockets | — | Decoupler |
+| Sounding rockets | 0 | — | — | Capsule, Parachute, Propellant Tank, Engine A, Light, tanks ≤ 1 m wide, tanks ≤ 12 m long, thrust limit down to 50% |
+| Staging | 15 | Sounding rockets | — | Decoupler, Launch Clamp |
 | Wider tanks | 20 | Sounding rockets | — | tanks ≤ 1.25 m wide |
 | Stability system | 15 | Sounding rockets | — | SAS prograde, SAS retrograde, SAS radialOut, SAS radialIn |
 | Heavy tanks | 60 | Wider tanks, Staging | orbit | tanks ≤ 2.5 m wide |

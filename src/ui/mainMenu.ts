@@ -7,7 +7,15 @@ export interface MainMenuActions {
   /** Continues the most recently played game from its latest save. */
   continueGame(): void;
   /** Starts a game: a Career (funds, science, research) or a Sandbox (everything unlocked). */
-  newGame(name: string, kind: 'career' | 'sandbox' | 'science', preset: 'relaxed' | 'standard' | 'hardcore', heatMultiplier: number, engineHeat: boolean): void;
+  newGame(
+    name: string,
+    kind: 'career' | 'sandbox' | 'science',
+    preset: 'relaxed' | 'standard' | 'hardcore',
+    heatMultiplier: number,
+    engineHeat: boolean,
+    /** Sandbox cheats (Milestone UX); ignored for a career or a science game. */
+    cheats?: { readonly infinitePropellant: boolean; readonly noCrashDamage: boolean },
+  ): void;
   /** The heat multiplier a preset sets (the slider starts there). */
   presetHeatMultiplier(preset: 'relaxed' | 'standard' | 'hardcore'): number;
   openSettings(): void;
@@ -156,9 +164,19 @@ export class MainMenu {
     engineHeat.checked = true;
     const engineHeatLabel = el('label', 'overlay-field');
     engineHeatLabel.append(el('span', 'readout-label', 'Burning engines heat their own parts (off: only the air heats)'), engineHeat);
+    // Sandbox cheats (Milestone UX): only a sandbox game takes them.
+    const checkbox = (text: string): { label: HTMLLabelElement; box: HTMLInputElement } => {
+      const box = el('input');
+      box.type = 'checkbox';
+      const label = el('label', 'overlay-field');
+      label.append(el('span', 'readout-label', text), box);
+      return { label, box };
+    };
+    const infinite = checkbox('Sandbox only: infinite propellant (tanks never drain)');
+    const noCrash = checkbox('Sandbox only: no crash damage (any touchdown is survived)');
     const start = (kind: 'career' | 'sandbox' | 'science'): void => {
       this.overlay.hide();
-      this.actions.newGame(input.value, kind, preset(), Number(heatSlider.value), engineHeat.checked);
+      this.actions.newGame(input.value, kind, preset(), Number(heatSlider.value), engineHeat.checked, { infinitePropellant: infinite.box.checked, noCrashDamage: noCrash.box.checked });
     };
     input.addEventListener('keydown', (event) => {
       event.stopPropagation();
@@ -171,6 +189,8 @@ export class MainMenu {
       rulesLabel,
       heatLabel,
       engineHeatLabel,
+      infinite.label,
+      noCrash.label,
       'Career: earn funds and science by flying, and research new parts on the way to Lumen. Science: the same tree with no money; the launchpad grows with milestones. Sandbox: every part unlocked and nothing costs anything.',
     ], [
       { label: 'Start a career', onClick: () => start('career'), primary: true },

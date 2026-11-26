@@ -54,6 +54,15 @@ describe('default bindings', () => {
       redo: 'Shift+Cmd+Z',
       cycleCamera: 'C',
       zoomToFit: 'H',
+      actionGroup1: '1',
+      actionGroup2: '2',
+      actionGroup3: '3',
+      actionGroup4: '4',
+      actionGroup5: '5',
+      actionGroup6: '6',
+      actionGroup7: '7',
+      actionGroup8: '8',
+      actionGroup9: '9',
     };
     for (const action of ACTIONS) expect(describeAction(DEFAULT_BINDINGS, action), action).toBe(expected[action]);
   });

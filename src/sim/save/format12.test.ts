@@ -94,7 +94,7 @@ describe('save format 12', () => {
     }
     expect(count).toBeGreaterThan(1);
     const saved = serializeSave(loaded, sim.catalog);
-    expect(saved.formatVersion).toBe(15);
+    expect(saved.formatVersion).toBe(16);
     expect(normalise(deserializeSave(JSON.parse(JSON.stringify(saved)), sim.catalog, 'again'))).toEqual(normalise(loaded));
   });
 

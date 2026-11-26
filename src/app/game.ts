@@ -19,7 +19,8 @@ import { careerSummary, showMissionControl, showResearch } from '../ui/careerScr
 import { FlightView } from '../render/flightView/flightView';
 import { MapView } from '../render/mapView/mapView';
 import { createPixiApp } from '../render/pixiApp';
-import { getBody } from '../sim/bodies/system';
+import { bodyRootStateAt, getBody } from '../sim/bodies/system';
+import { vesselKinematics } from '../sim/world/kinematics';
 import type { Blueprint } from '../sim/data/blueprintSchema';
 import { loadCatalog } from '../sim/data/catalog';
 import { loadSprites } from '../render/sprites';
@@ -59,11 +60,14 @@ import { noTouchdown, touchedDown, waitAfterTouchdown } from './touchdownPause';
 import { emptyMeter, readMeter } from './warpMeter';
 import { isRailsWarp, warpFactor } from '../sim/world/warp';
 import { FIXED_DT_S } from '../sim/constants';
-import { formatDistance, formatFunds, formatGameDate, formatMass, formatScience, formatSpeed } from '../ui/format';
+import { formatDistance, formatFunds, formatGameDate, formatMass, formatMissionTime, formatScience, formatSpeed } from '../ui/format';
 import { FlightHud } from '../ui/hud/flightHud';
 import { showLibrary } from '../ui/libraryDialog';
 import { designOutlineSvg } from '../ui/designCard';
 import { BodyPanel } from '../ui/bodyPanel';
+import { recordsElement } from '../ui/recordsScreen';
+import { emptyRecords, withLanding, withSample, type GameRecords } from '../sim/world/records';
+import { distanceTravelledM } from './flightLog';
 import { deltaVBudget } from '../sim/vessel/budget';
 import { deltaVMapElement } from '../ui/deltaVMap';
 import { assemble } from '../sim/vessel/assemble';
@@ -189,7 +193,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
   // ---- Saving and loading ----------------------------------------------------------------
 
   const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-  const contents = (): SaveContents => ({ ...scene.snapshot(), revertToBuilder: beforeLaunch });
+  /** The game's records (Milestone UX): kept by the app, saved beside the world. */
+  let records: GameRecords = emptyRecords();
+  const contents = (): SaveContents => ({ ...scene.snapshot(), revertToBuilder: beforeLaunch, records });
 
   /** Writes the current state to one of the game's save slots. Does nothing when no game is being played. */
   const save = async (slot: SaveSlot, name = ''): Promise<boolean> => {
@@ -213,6 +219,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     scene.restore(loaded.world, loaded.revertToLaunch);
     setMode(loaded.world.activeVesselId ? 'flight' : 'spaceCentre', false);
     beforeLaunch = loaded.revertToBuilder;
+    records = loaded.records ?? emptyRecords();
   };
   const loadSave = async (game: GameRecord, saveId: string): Promise<void> => {
     restore(game, await store.read(saveId));
@@ -328,6 +335,18 @@ export async function startGame(root: HTMLElement): Promise<void> {
               { label: 'Load game', onClick: () => showLoadDialog(main) },
             ]
           : []),
+        ...(mode === 'flight' && activeVessel(scene.state)
+          ? [
+              {
+                label: 'Rename vessel',
+                onClick: () => {
+                  const flown = activeVessel(scene.state);
+                  const name = flown ? window.prompt('Vessel name', flown.name) : null;
+                  if (name !== null && name.trim()) scene.queue({ type: 'renameVessel', name });
+                },
+              },
+            ]
+          : []),
         { label: 'Flight report', onClick: () => overlay.show('Flight report', [reportElement()], [{ label: 'Back', onClick: main, primary: true }]) },
         { label: 'Settings', onClick: () => openSettings(main) },
         { label: 'Controls', onClick: controls },
@@ -379,6 +398,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
         first
           ? `You have landed on ${bodyName(event.bodyId)}. Touchdown at ${formatSpeed(event.descentSpeedMS)}.`
           : `Touchdown at ${formatSpeed(event.descentSpeedMS)}.`,
+        // Milestone UX: the first landing on a world says how long and how far the trip was.
+        ...(first
+          ? [`Mission time ${formatMissionTime(scene.flightStats().flightTimeS)}, about ${formatDistance(distanceTravelledM(scene.flightLog.samples))} traveled. Plant a flag from the capsule's part menu (right click).`]
+          : []),
         reportElement(),
       ],
       [
@@ -418,7 +441,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
         showFlightEnded(event);
       }
       // A landing after a real flight gets a summary; settling back onto the pad does not.
-      if (event.type === 'landed' && (scene.flightStats().flightTimeS ?? 0) > MIN_FLIGHT_FOR_SUMMARY_S) landing = event;
+      if (event.type === 'landed' && (scene.flightStats().flightTimeS ?? 0) > MIN_FLIGHT_FOR_SUMMARY_S) {
+        landing = event;
+        records = withLanding(records, event.bodyId);
+      }
     }
     if (landing) touchdown = touchedDown({ event: landing, first: pendingFirstLanding === landing.bodyId });
     pendingFirstLanding = null;
@@ -749,6 +775,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
         },
       });
     },
+    openRecords: () => {
+      if (!overlay.open) overlay.show('Records', [recordsElement(records, bodyName)], [{ label: 'Close', onClick: closeOverlay, primary: true }]);
+    },
     openMissionControl: () => {
       if (!scene.state.career) return;
       showMissionControl(overlay, {
@@ -771,7 +800,14 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   // ---- The main menu ----------------------------------------------------------------------
 
-  const startNewGame = (name: string, kind: 'career' | 'sandbox' | 'science', preset: RulePreset, heatMultiplier: number, engineHeat: boolean): void => {
+  const startNewGame = (
+    name: string,
+    kind: 'career' | 'sandbox' | 'science',
+    preset: RulePreset,
+    heatMultiplier: number,
+    engineHeat: boolean,
+    cheats?: { readonly infinitePropellant: boolean; readonly noCrashDamage: boolean },
+  ): void => {
     const career = kind !== 'sandbox';
     store.createGame(name).then(
       (game) => {
@@ -779,7 +815,15 @@ export async function startGame(root: HTMLElement): Promise<void> {
         const preRules = rulesFor(preset, sim.catalog, kind === 'science');
         // A heat multiplier moved off the preset's value makes the rules Custom.
         const rules = heatMultiplier === preRules.heatMultiplier && engineHeat === preRules.engineHeat ? preRules : { ...preRules, preset: 'custom' as const, heatMultiplier, engineHeat };
-        scene.load(career ? { ...emptyWorld(), career: newCareer(sim.catalog, rules.startFundsMult), rules } : { ...emptyWorld(), rules: heatMultiplier === STANDARD_RULES.heatMultiplier && engineHeat === STANDARD_RULES.engineHeat ? STANDARD_RULES : { ...STANDARD_RULES, preset: 'custom' as const, heatMultiplier, engineHeat } });
+        const sandboxRules = heatMultiplier === STANDARD_RULES.heatMultiplier && engineHeat === STANDARD_RULES.engineHeat ? STANDARD_RULES : { ...STANDARD_RULES, preset: 'custom' as const, heatMultiplier, engineHeat };
+        // Sandbox cheats (Milestone UX): present only when turned on, so a game without them has exactly the rules it always had.
+        const withCheats = {
+          ...sandboxRules,
+          ...(cheats?.infinitePropellant ? { infinitePropellant: true as const } : {}),
+          ...(cheats?.noCrashDamage ? { noCrashDamage: true as const } : {}),
+        };
+        scene.load(career ? { ...emptyWorld(), career: newCareer(sim.catalog, rules.startFundsMult), rules } : { ...emptyWorld(), rules: withCheats });
+        records = emptyRecords();
         beforeLaunch = null;
         // A new game starts with a bare table: just the grid.
         builder.startNew();
@@ -1177,6 +1221,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
   // The part menu (Milestone 7b): a right click on a part of the flown vessel in the flight view.
   const partMenu = new PartMenu((action) => {
     if (action.pump) pumpPanel.show(action.pump);
+    if (action.rename) {
+      const flown = activeVessel(scene.state);
+      const name = flown ? window.prompt('Vessel name', flown.name) : null;
+      if (name !== null && name.trim()) scene.queue({ type: 'renameVessel', name });
+    }
     if (action.view) scene.viewOnPart(action.view.partId);
     if (action.command) scene.queue(action.command);
   });
@@ -1478,6 +1527,20 @@ export async function startGame(root: HTMLElement): Promise<void> {
           hud.update(hudState);
           hudMsThisFrame += performance.now() - hudStartMs;
           flying = hudState.readouts;
+          // Records (Milestone UX), from the flown vessel as the HUD sees it.
+          const flown = activeVessel(scene.state);
+          if (flown && hudState.readouts) {
+            const homeAt = bodyRootStateAt(sim.bodies, homeId, scene.state.timeS).r;
+            const bodyAt = bodyRootStateAt(sim.bodies, flown.bodyId, scene.state.timeS).r;
+            const here = vesselKinematics(flown, scene.state.timeS, sim).r;
+            records = withSample(records, {
+              bodyId: flown.bodyId,
+              altitudeM: hudState.readouts.altitudeM,
+              orbitalSpeedMS: hudState.readouts.orbitalSpeedMS,
+              fromHomeM: Math.hypot(bodyAt.x + here.x - homeAt.x, bodyAt.y + here.y - homeAt.y),
+              missionTimeS: hudState.readouts.missionTimeS,
+            });
+          }
         } else {
           const tracked: TrackedVessel[] = scene.state.vessels
             .filter((vessel) => !vessel.isDebris)
