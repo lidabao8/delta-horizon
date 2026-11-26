@@ -564,7 +564,8 @@ export class FlightScene {
           markers.push({
             kind: patch.end === 'atmosphereEntry' ? 'atmosphere' : patch.end === 'impact' ? 'impact' : 'soi',
             local: endState.r,
-            label: names[patch.end],
+            // The time to it (Milestone UX), while it is ahead.
+            label: patch.endS > timeS ? `${names[patch.end]} in ${formatClock(patch.endS - timeS)}` : names[patch.end],
           });
         }
       }
@@ -802,6 +803,25 @@ export class FlightScene {
       if (timeS >= leg[0].endS) timeS = (node.timeS + leg[0].endS) / 2;
     }
     this.setNode(index + 1, { timeS, progradeMS: 0, radialMS: 0 });
+    this.selected = index + 1;
+    return true;
+  }
+
+  /**
+   * Copy node (Milestone UX): the same burn again, one orbit of the path the selected node leaves later. Only for the last node
+   * of the chain, and only when that path is a closed orbit around one body (a hyperbola has no "one orbit later").
+   */
+  copyNodeAfter(): boolean {
+    const chain = this.chain;
+    const nodes = this.editedNodes;
+    const index = this.selectedIndex;
+    const node = nodes[index];
+    const at = chain ? index - chain.skipped : -1;
+    const leg = chain?.prediction.legs[at + 1];
+    if (!node || !leg || !leg[0] || index !== nodes.length - 1) return false;
+    const periodS = elementsFromState(leg[0].state, getBody(this.sim.bodies, leg[0].bodyId).mu).periodS;
+    if (!Number.isFinite(periodS) || node.timeS + periodS >= leg[0].endS) return false;
+    this.setNode(index + 1, { timeS: node.timeS + periodS, progradeMS: node.progradeMS, radialMS: node.radialMS });
     this.selected = index + 1;
     return true;
   }

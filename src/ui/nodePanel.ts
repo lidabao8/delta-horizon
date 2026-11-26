@@ -26,6 +26,8 @@ export interface NodePanelActions {
   select(by: 1 | -1): void;
   /** Add a node after this one, on the path its burn leaves. */
   addAfter(): void;
+  /** The same burn one orbit later (Milestone UX). */
+  copyAfter(): void;
 }
 
 /** "in 00:12:30", or "00:00:05 ago" once passed. */
@@ -60,6 +62,7 @@ export class NodePanel {
   private readonly previous: HTMLButtonElement;
   private readonly next: HTMLButtonElement;
   private readonly add: HTMLButtonElement;
+  private readonly copy: HTMLButtonElement;
   private readonly warpButton: HTMLButtonElement;
   /** Extra controls added by later steps (warp to the node). */
   readonly extras = el('div', 'node-extras');
@@ -124,7 +127,8 @@ export class NodePanel {
     );
     this.warpButton = button('Warp to node', 'Warp until it is time to start the burn', () => actions.warpToNode(), 'node-delete node-warp');
     this.add = button('Add node after', 'Plan another burn on the path this one leaves', () => actions.addAfter(), 'node-delete node-warp');
-    this.extras.append(this.warpButton, this.add);
+    this.copy = button('Copy node', 'The same burn again, one orbit later', () => actions.copyAfter(), 'node-delete node-warp');
+    this.extras.append(this.warpButton, this.add, this.copy);
     time.title = 'Move the node earlier or later';
     this.element.append(time, this.extras);
     this.element.append(button('Delete node', 'Remove the node (Delete key)', () => actions.remove(), 'node-delete'));
@@ -151,6 +155,8 @@ export class NodePanel {
     this.next.disabled = place.index >= place.count - 1;
     // Only the last node can be followed by a new one, and only the first can be warped to.
     this.add.disabled = place.index !== place.count - 1 || !figures.reached;
+    // One orbit later exists only on a closed path (Milestone UX).
+    this.copy.disabled = this.add.disabled || !closedOrbit;
     this.warpButton.disabled = place.index !== 0;
     this.prograde.set(formatSpeed(figures.progradeMS));
     this.radial.set(formatSpeed(figures.radialMS));

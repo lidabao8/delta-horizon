@@ -852,3 +852,77 @@
 .power-bad .power-value {
   color: #ff7a7a;
 }
+
+/* The map's body panel and the Δv map (Milestone UX). */
+.body-panel-title {
+  font-weight: 600;
+}
+
+.body-panel-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.85rem;
+}
+
+.body-panel-label {
+  color: var(--text-dim);
+}
+
+.body-panel-value {
+  text-align: right;
+}
+
+.dv-map {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.dv-trunk,
+.dv-branch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.dv-branches {
+  display: flex;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.dv-branch-title {
+  font-weight: 600;
+}
+
+.dv-step {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.dv-home {
+  background: var(--panel);
+}
+
+.dv-arrow {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.dv-arrow::before {
+  content: '↓ ';
+}
+
+.dv-note {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  max-width: 36rem;
+  text-align: center;
+}

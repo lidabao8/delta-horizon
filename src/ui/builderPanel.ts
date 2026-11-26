@@ -32,6 +32,8 @@ export interface BuilderPanelActions {
   launch(): void;
   /** Back to the space centre. */
   back(): void;
+  /** The Δv map (Milestone UX). */
+  deltaVMap(): void;
   /** An item of the part menu was chosen. */
   menuAction(action: BuilderMenuAction): void;
 }
@@ -216,6 +218,7 @@ export class BuilderPanel {
       el('div', 'panel-title', 'Δv budget'),
       this.budgetSelect,
       this.budgetText,
+      button('Δv map', actions.deltaVMap, 'button button-small'),
       el('div', 'panel-title', 'Staging'),
       this.staging,
       this.resetStaging,

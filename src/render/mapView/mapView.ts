@@ -182,6 +182,11 @@ export class MapView {
     this.pan = { x: 0, y: 0 };
   }
 
+  /** The body the map is centered on, or null when it follows a vessel (Milestone UX: the body panel). */
+  get focusedBodyId(): string | null {
+    return this.focus?.kind === 'body' ? this.focus.id : null;
+  }
+
   /** Whether the map is showing the whole system. */
   get inSystemScope(): boolean {
     return this.systemScope;

@@ -63,6 +63,9 @@ import { formatDistance, formatFunds, formatGameDate, formatMass, formatScience,
 import { FlightHud } from '../ui/hud/flightHud';
 import { showLibrary } from '../ui/libraryDialog';
 import { designOutlineSvg } from '../ui/designCard';
+import { BodyPanel } from '../ui/bodyPanel';
+import { deltaVBudget } from '../sim/vessel/budget';
+import { deltaVMapElement } from '../ui/deltaVMap';
 import { assemble } from '../sim/vessel/assemble';
 import { staged, vesselStats } from '../sim/vessel/deltaV';
 import { MainMenu, savesList } from '../ui/mainMenu';
@@ -688,6 +691,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       launch(builder.design, 'builder');
     },
     back: () => setMode('spaceCentre'),
+    deltaVMap: () => openDeltaVMap(),
     menuAction: (action) => {
       if (action.kind === 'subassembly') {
         const piece = builder.selectedPiece();
@@ -1125,6 +1129,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
     },
     warpToNode: () => scene.queue({ type: 'setWarpTarget', kind: 'node' }),
     select: (by) => scene.selectNode(by),
+    copyAfter: () => {
+      if (!scene.copyNodeAfter()) messages.show('The path after this node is not a closed orbit, so there is no "one orbit later".');
+    },
     addAfter: () => {
       if (!scene.addNodeAfter()) messages.show('The path does not reach this node, so nothing can be planned after it.');
     },
@@ -1234,8 +1241,15 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const trackingUpcoming = new UpcomingPanel(warpToRow, 'tracking-upcoming', 8);
   trackingPanel.element.insertBefore(trackingUpcoming.element, trackingPanel.element.lastElementChild);
 
+  // The Δv map (Milestone UX), from the map's body panel and the builder's budget.
+  const budgetLegs = deltaVBudget(sim.bodies);
+  const openDeltaVMap = (): void => {
+    if (overlay.open) return;
+    overlay.show('Δv map', [deltaVMapElement(budgetLegs, bodyName)], [{ label: 'Close', onClick: closeOverlay, primary: true }]);
+  };
+  const bodyPanel = new BodyPanel(openDeltaVMap);
   const mapSide = el('div', 'map-side');
-  mapSide.append(transferPanel.element, nodePanel.element, mapUpcoming.element);
+  mapSide.append(bodyPanel.element, transferPanel.element, nodePanel.element, mapUpcoming.element);
   ui.append(mapSide, orbitMenu.element);
   /** Keeps the left column clear of the HUD at the bottom: down to its top where they overlap side to side, else to the window's foot. */
   const fitMapSide = (): void => {
@@ -1267,6 +1281,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const helping = mapOpen && mode === 'flight' && !overlay.open;
     transferPanel.update(helping ? scene.lumenTransfer() : null, scene.state.timeS, allowed(scene.state.career, sim.catalog).maneuverNodes ? null : 'Orbital navigation');
     mapUpcoming.update(helping ? upcomingRows() : null, scene.state.timeS, bodyName);
+    const focusedBodyId = mapOpen && !overlay.open ? mapView.focusedBodyId : null;
+    bodyPanel.update(focusedBodyId ? getBody(sim.bodies, focusedBodyId) : null, budgetLegs);
     fitMapSide();
   };
 
