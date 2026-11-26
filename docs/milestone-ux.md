@@ -52,9 +52,24 @@ None expected: every new rule and field is absent or off for existing flights; l
 
 ## Status
 
-- [ ] 1. Builder
-- [ ] 2. Camera
-- [ ] 3. Map
-- [ ] 4. Autosave slots
-- [ ] 5. Sim and save format 16
-- [ ] 6. Docs
+- [x] 1. Builder
+- [x] 2. Camera
+- [x] 3. Map
+- [x] 4. Autosave slots
+- [x] 5. Sim and save format 16
+- [x] 6. Docs
+
+## Built (2026-11-26): what differs from the plan
+
+- **Already there before this milestone:** chained nodes, burn time in the node panel, click-to-focus on the map, and the atmosphere and impact markers on the predicted path (only the time to each was added).
+- **Advisor (built-in tool), before the save work:** records and distance travelled stay out of the world (they would move every golden); the cheat rules are present only when on; one format bump for everything saved; "Launch anyway?" only for the new checklist warnings; a missing parachute only warns on a crewed capsule; lights draw no charge; Copy node only on a closed path; the first-landing lines join the landed summary. All followed.
+- **Subassemblies** are flagged on the library record, not in the design file, so the design format is unchanged; exporting the library loses the flag (they import as designs). The launchpad's chooser does not list them.
+- **Camera mode** shows as a message when C is pressed, not as a HUD line.
+- **Launch clamps** leave the vessel when released and are not drawn on the pad afterwards. They weigh nothing. Auto-staging moves every later stage one press on only for a design that carries one.
+- **Action groups** act on engines (switch), legs, parachutes (arm), inflatable shields and lights; not on decouplers (the stage key does that). A docked partner's groups are ignored. Keys 1 to 9 (rebindable).
+- **Night:** the pad is at dusk when a game starts and in full night for about two of Cradle's six hours, so half of all launches are darker than before (the deepest night dims land and sky by 45%; vessels stay lit). Fades out by 50 km up (or 70% of the air's top). Stars are not brightened.
+- **Flags** are planted 8 m beside the vessel, named after it; drawn as a pole and banner in flight and a pennant on the map.
+- **Records** (highest and fastest per body, farthest from Cradle, longest flight, landings per body) are kept by the app from the flown vessel each frame and saved beside the world; a game from before has none until it flies again.
+- **Autosaves:** the newest three are kept (an old single autosave counts as one).
+- **Tests changed (consequences, not balance):** the builder menu's items, the controls table (C, H, 1 to 9), the capsule's flight menu, the starting node's unlocks (the Light), the guard on `assemble(` call sites (the library cards), the storage test (three autosaves), and the format tests' "saves as format 15" → 16. **No golden record changed** (`COMPARE_GOLDEN=1`).
+- **Looked at in the browser:** part search, the library card, Chase camera and zoom to fit, the map's body panel and the Δv map, night at the pad, a flag on Rust. **Not looked at:** subassemblies picked up from the library, the Launch anyway? dialog, action groups pressed in flight, the builder's action-group item, a launch clamp on the pad, a light at night, the Records screen, the first-landing lines, the shake, the sandbox checkboxes.

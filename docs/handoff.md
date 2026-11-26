@@ -1,8 +1,16 @@
 # Handoff: where things stand
 
-**Milestone 12t (new tech) is built, after Milestone 18's first pass (both 2026-11-24, below).** Next is the user's choice: `docs/next-session-prompt.md` lists the options.
+**Milestone UX (small details from KSP and SFS, 2026-11-26) is built, after Milestone 12t and Milestone 18's first pass (below).** Next is the user's choice: `docs/next-session-prompt.md` lists the options.
 
 Updated 2026-11-24. Read `CLAUDE.md` (rules; the full decisions are in `docs/decisions.md`), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). Each milestone's plan is `docs/milestone-N.md`. The sections below run newest first; older history is in `docs/archive/handoff-history.md`. Still queued, not scheduled: every engine gimbals (remove the Gimbal Engine) and an RCS off switch. Debris persistence waits for the user (`docs/milestone-6b.md`). `docs/roadmap.md` holds the approved order. `git log --oneline` has one commit per step.
+
+## Milestone UX: small details from KSP and Spaceflight Simulator (2026-11-26)
+
+- **What exists.** Builder: part search, subassemblies ("Save as subassembly" in a part's menu; Designs → Add to rocket), design cards (drawing, mass, parts, Δv, cost), a pre-launch checklist that asks "Launch anyway?", the action-group item in a part's menu, the Δv map button. Flight: keys 1 to 9 for action groups, C for camera modes (Auto, Chase, Free), H to zoom to fit, a small shake at lift-off and staging, Rename vessel (pause menu, capsule menu), Plant flag and Lights (capsule menu), launch clamps (Staging node), the Light part (starting node), night on the ground. Map: the body panel when a body is focused, the Δv map, times on the impact and atmosphere markers, Copy node, flags. Space center: Records. New game: two sandbox cheats. Saves: three autosaves. Plan, defaults and what differs: `docs/milestone-ux.md`.
+- **Save format 16** (cheats, flags, lights, records beside the world); blueprint format 4 widened by `group`. **No golden changed.**
+- **Visible change to existing play:** night darkens the pad for part of every Cradle day; a new game starts at dusk.
+- **Not looked at:** see `docs/milestone-ux.md` (subassemblies from the library, the launch dialog, action groups in flight, clamps on the pad, lights at night, Records, the first-landing lines, the shake, the sandbox checkboxes).
+- **Hand checks (from 106):** 106. Search the parts list; save a lander as a subassembly and add it to a new rocket. 107. A clamped rocket: full throttle and Space, it stays; Space again, it lifts off. 108. Legs in group 1 and an engine in group 2 (right click in the builder); press 1 and 2 in flight. 109. C (each camera mode), H, the shake at lift-off: too much or too little? 110. Plant a flag on Lumen, see it on the map; Records at the space center. 111. A night launch and a Light part switched on: is the darkness pleasant or annoying? 112. A sandbox game with both cheats.
 
 ## Milestone 12t: new tech and the tree merges (2026-11-24)
 

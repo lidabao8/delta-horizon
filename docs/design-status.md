@@ -89,7 +89,7 @@ What of `DESIGN.md` exists, section by section, first written 2026-11-14 and upd
 
 ## 11. Technical notes
 
-- Desktop browser, keyboard and mouse: **built.** Desktop app packaging: **not built**; compared in `docs/packaging.md` (recommendation: stay in the browser now, Tauri later).
+- Desktop browser, keyboard and mouse: **built.** Small comforts from KSP and SFS (Milestone UX, 2026-11-26): part search, subassemblies, action groups, camera modes, flags, records, night, sandbox cheats and more: **built** (`docs/milestone-ux.md`). Desktop app packaging: **not built**; compared in `docs/packaging.md` (recommendation: stay in the browser now, Tauri later).
 - Double precision with a floating origin: **built.**
 - RK4 for the active vessel, Kepler rails for the rest: **built.**
 - One rigid body per vessel: **built.** Computed joint loads: **not built.**
