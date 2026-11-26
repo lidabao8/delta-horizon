@@ -31,7 +31,7 @@ describe('GameStore', () => {
     expect(games.map((game) => game.id).slice(0, 2)).toEqual([first.id, second.id]);
   });
 
-  it('has one autosave, one quicksave and any number of named saves per game', async () => {
+  it('keeps up to three autosaves (Milestone UX), one quicksave and any number of named saves per game', async () => {
     const store = new GameStore(catalog);
     const game = await store.createGame('Slots');
     await store.write(game.id, 'auto', 'ignored', orbit());
@@ -42,8 +42,11 @@ describe('GameStore', () => {
     await store.write(game.id, 'manual', 'In orbit', pad());
 
     const saves = await store.listSaves(game.id);
-    expect(saves.map((save) => save.name).sort()).toEqual(['Autosave', 'Before the burn', 'In orbit', 'Quicksave']);
+    expect(saves.map((save) => save.name).sort()).toEqual(['Autosave', 'Autosave', 'Before the burn', 'In orbit', 'Quicksave']);
+    // Newest first: the pad autosave was written last.
     expect(saves.find((save) => save.slot === 'auto')!.flightCount).toBe(1);
+    for (let i = 0; i < 4; i += 1) await store.write(game.id, 'auto', '', orbit());
+    expect((await store.listSaves(game.id)).filter((save) => save.slot === 'auto')).toHaveLength(3);
     // Saves of another game are not listed.
     const other = await store.createGame('Other');
     expect(await store.listSaves(other.id)).toEqual([]);

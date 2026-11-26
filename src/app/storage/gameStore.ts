@@ -11,7 +11,7 @@ export interface GameRecord {
   readonly lastPlayedAt: number;
 }
 
-/** A game has one autosave, one quicksave and any number of named manual saves. */
+/** A game keeps its newest three autosaves (Milestone UX), one quicksave and any number of named manual saves. */
 export type SaveSlot = 'auto' | 'quick' | 'manual';
 
 /** A save as the load screen lists it, without its contents. */
@@ -46,6 +46,9 @@ const newId = (prefix: string): string =>
 
 const SLOT_NAMES: Readonly<Record<Exclude<SaveSlot, 'manual'>, string>> = { auto: 'Autosave', quick: 'Quicksave' };
 
+/** How many autosaves a game keeps (Milestone UX): each autosave is a new record, and the oldest beyond these is deleted. */
+export const AUTOSAVES_KEPT = 3;
+
 /** Save games in browser storage. A corrupt save fails to load on its own; it never affects the others. */
 export class GameStore {
   constructor(private readonly catalog: Catalog) {}
@@ -79,13 +82,18 @@ export class GameStore {
   }
 
   /**
-   * Writes a save. The autosave and the quicksave each have one slot, which
-   * is replaced; a manual save replaces an earlier one of the same name.
+   * Writes a save. The quicksave has one slot, which is replaced; autosaves rotate, the newest three kept (an autosave from
+   * before, under the old single id, counts as one of them); a manual save replaces an earlier one of the same name.
    */
   async write(gameId: string, slot: SaveSlot, name: string, contents: SaveContents): Promise<SaveSummary> {
     const label = slot === 'manual' ? name.trim() || 'Save' : SLOT_NAMES[slot];
+    if (slot === 'auto') {
+      const autos = (await this.listSaves(gameId)).filter((save) => save.slot === 'auto');
+      // Newest first: keep room for the one being written.
+      for (const old of autos.slice(AUTOSAVES_KEPT - 1)) await deleteRecord(SAVE_STORE, old.id);
+    }
     const record: SaveRecord = {
-      id: slot === 'manual' ? `${gameId}/manual/${label}` : `${gameId}/${slot}`,
+      id: slot === 'manual' ? `${gameId}/manual/${label}` : slot === 'auto' ? `${gameId}/auto/${newId('a')}` : `${gameId}/${slot}`,
       gameId,
       slot,
       name: label,
