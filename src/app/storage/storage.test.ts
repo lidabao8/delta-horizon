@@ -178,3 +178,21 @@ describe('DesignLibrary', () => {
     expect((await library.list()).length).toBe(count);
   });
 });
+
+describe('subassemblies in the library (Milestone UX)', () => {
+  const library = new DesignLibrary(catalog, starterRocket());
+
+  it('save a section with no capsule, list it as a subassembly, load it, and survive a design saved under the same name', async () => {
+    const starter = withStoredPlaces(starterRocket(), catalog);
+    // The lower stages: everything from the first decoupler down, with no command part.
+    const fromDecoupler = starter.parts.findIndex((part) => catalog.parts[part.partId]!.decoupler);
+    const section = { ...starter, name: 'Lower stages', parts: starter.parts.slice(fromDecoupler).map((part, index) => (index === 0 ? { ...part, attachedTo: null } : part)) };
+    const id = await library.saveSubassembly(section);
+    expect((await library.list()).find((entry) => entry.id === id)).toMatchObject({ subassembly: true, name: 'Lower stages' });
+    expect((await library.load(id)).parts).toHaveLength(section.parts.length);
+    // A rocket saved under the same name is a new design; the subassembly stays as it was.
+    const designId = await library.save({ ...starter, name: 'Lower stages' });
+    expect(designId).not.toBe(id);
+    expect((await library.list()).find((entry) => entry.id === id)!.subassembly).toBe(true);
+  });
+});

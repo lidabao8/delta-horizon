@@ -183,14 +183,15 @@ export function stagingIssues(blueprint: Blueprint, catalog: Catalog): string[] 
 }
 
 /** The extra rules for something the player can launch: no parts overlapping, and exactly one capsule. */
-export function designIssues(blueprint: Blueprint, catalog: Catalog): string[] {
+export function designIssues(blueprint: Blueprint, catalog: Catalog, piece = false): string[] {
   const issues = stackIssues(blueprint, catalog);
   const root = blueprint.parts.find((part) => part.attachedTo === null);
   if (root && catalog.parts[root.partId]?.sideMount) issues.push(`parts (${root.id}).attachedTo: a side part cannot be the root of a design`);
   // Overlaps need the parts placed, which needs a sound blueprint.
   if (issues.length === 0) issues.push(...overlapIssues(assemble(blueprint, catalog)));
   const capsules = blueprint.parts.filter((part) => catalog.parts[part.partId]?.command).length;
-  if (capsules !== 1) {
+  // A subassembly (Milestone UX, `piece`) is a section to add to a rocket, not a rocket: it may have no capsule, but never two.
+  if (piece ? capsules > 1 : capsules !== 1) {
     issues.push(`a rocket needs exactly one capsule, and this one has ${capsules === 0 ? 'none' : capsules}`);
   }
   return issues;
@@ -201,9 +202,9 @@ export function designIssues(blueprint: Blueprint, catalog: Catalog): string[] {
  * the catalog and stacking rules, then the capsule rule. Throws a DataError
  * naming `source` if anything is wrong.
  */
-export function parseDesign(raw: unknown, catalog: Catalog, source: string): Blueprint {
+export function parseDesign(raw: unknown, catalog: Catalog, source: string, piece = false): Blueprint {
   const blueprint = parseBlueprint(raw, source);
-  const issues = designIssues(blueprint, catalog);
+  const issues = designIssues(blueprint, catalog, piece);
   if (issues.length > 0) throw new DataError(source, issues);
   // Every part of a stored design carries its place (format 4): old designs get the one the stacking rules gave them.
   return withStoredPlaces(blueprint, catalog);

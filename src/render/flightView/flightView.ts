@@ -280,7 +280,8 @@ export class FlightView {
       if (!vessel.lightRangeM) continue;
       const x = vessel.r.x + view.centreX;
       const y = vessel.r.y + view.centreY;
-      for (const [scale, alpha] of [[1, 0.06], [0.6, 0.08], [0.3, 0.1]] as const) lights.circle(x, y, vessel.lightRangeM * scale).fill({ color: 0xfff1c4, alpha: alpha * (0.4 + night) });
+      // A soft halo a fixed size on screen (about 60, 35 and 18 pixels), not the light's reach in metres, so it never fills the view.
+      for (const [px, alpha] of [[60, 0.05], [35, 0.07], [18, 0.09]] as const) lights.circle(x, y, px / view.zoom).fill({ color: 0xfff1c4, alpha: alpha * (0.4 + night) });
     }
   }
 

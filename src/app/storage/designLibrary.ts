@@ -56,12 +56,14 @@ export class DesignLibrary {
     if (id === STARTER_ID) return this.starter;
     const record = await getRecord<DesignRecord>(DESIGN_STORE, id);
     if (!record) throw new Error('That design is no longer in the library.');
-    return deserializeDesign(record.file, this.catalog, `design "${record.name}"`);
+    // A subassembly (Milestone UX) may have no capsule: it is a section to add to a rocket.
+    return deserializeDesign(record.file, this.catalog, `design "${record.name}"`, record.subassembly === true);
   }
 
   /** Saves a design under its name, replacing any saved design with the same name. Returns its id. */
   async save(blueprint: Blueprint): Promise<string> {
-    const existing = (await this.list()).find((entry) => !entry.builtIn && entry.name === blueprint.name);
+    // A subassembly of the same name is a different thing: it is never replaced by a design (Milestone UX).
+    const existing = (await this.list()).find((entry) => !entry.builtIn && !entry.subassembly && entry.name === blueprint.name);
     const id = existing?.id ?? `design-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
     await this.put(id, blueprint);
     return id;

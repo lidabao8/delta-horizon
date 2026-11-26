@@ -160,6 +160,9 @@ export interface StageContents {
   readonly decouplers: number;
   readonly radialDecouplers: number;
   readonly parachutes: number;
+  /** Milestone UX: launch clamps released and inflatable shields inflated; present only when there are some. */
+  readonly clamps?: number;
+  readonly shields?: number;
 }
 
 /** What the parts of stage `stage` are. */
@@ -171,6 +174,8 @@ export function stageContents(blueprint: Blueprint, catalog: Catalog, stage: num
     decouplers: count((def) => def.decoupler),
     radialDecouplers: count((def) => def.radialDecoupler),
     parachutes: count((def) => def.parachute),
+    ...(count((def) => def.launchClamp) > 0 ? { clamps: count((def) => def.launchClamp) } : {}),
+    ...(count((def) => def.heatShield?.inflatedDiameterM) > 0 ? { shields: count((def) => def.heatShield?.inflatedDiameterM) } : {}),
   };
 }
 

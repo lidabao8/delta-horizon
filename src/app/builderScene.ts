@@ -989,7 +989,7 @@ export class BuilderScene {
     const root = this.design.parts.find((part) => part.attachedTo === null);
     const def = this.sim.catalog.parts[this.design.parts.find((part) => part.id === this.selectedId)?.partId ?? ''];
     const piece = this.selectedId === root?.id ? this.design : lift(this.design, this.sim.catalog, this.selectedId)?.piece;
-    return piece ? { ...piece, name: this.selectedId === root?.id ? this.design.name : `${def?.name ?? 'Part'} section` } : null;
+    return piece ? { ...piece, name: this.selectedId === root?.id ? `${this.design.name} assembly` : `${def?.name ?? 'Part'} section` } : null;
   }
 
   /** Picks up a saved subassembly (Milestone UX): it follows the pointer until the next click, like a part from the list. */
@@ -1001,8 +1001,12 @@ export class BuilderScene {
 
   /** The pre-launch checklist for the design (Milestone UX): empty when there is nothing to warn about. */
   get checklist(): string[] {
-    return this.blank ? [] : launchChecklist(this.design, this.sim.catalog, getBody(this.sim.bodies, this.sim.bodies.homeId));
+    if (this.blank) return [];
+    // Worked out once per design (it assembles the rocket and its stages), not every frame.
+    if (this.checklistFor?.design !== this.design) this.checklistFor = { design: this.design, warnings: launchChecklist(this.design, this.sim.catalog, getBody(this.sim.bodies, this.sim.bodies.homeId)) };
+    return this.checklistFor.warnings;
   }
+  private checklistFor: { readonly design: Blueprint; readonly warnings: string[] } | null = null;
 
   /** A press on a placed part turned into a drag: lift it with everything beyond it (Ctrl or Cmd: just the part; Alt: a copy). */
   private liftPart(partId: string, startX: number, startY: number, copy: boolean, single = false): void {

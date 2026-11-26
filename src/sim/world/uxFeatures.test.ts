@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Blueprint } from '../data/blueprintSchema';
 import { capsuleParts, stack } from '../testing/designs';
 import { testSim } from '../testing/sim';
-import { autoStage } from '../vessel/staging';
+import { autoStage, stageContents } from '../vessel/staging';
 import { withStoredPlaces } from '../vessel/placement';
 import { flightReadouts } from './readouts';
 import { spawnInFlight, spawnLanded } from './spawn';
 import { stepWorld } from './step';
 import { activeVessel, emptyWorld, type WorldState } from './state';
+import { launchDesign } from '../career/launch';
 
 /** Milestone UX: launch clamps, action groups, rename, sandbox cheats, flags and lights, in the sim. */
 const sim = testSim();
@@ -34,6 +35,7 @@ describe('launch clamps', () => {
     const engine = design.parts.find((part) => part.id === 'engine')!;
     expect(engine.stage).toBe(0);
     expect(clamp.stage).toBe(1);
+    expect(stageContents(design, catalog, 1)).toMatchObject({ clamps: 2, engines: 0, decouplers: 0 });
     // Full throttle and the engine lit: two seconds later it still stands.
     let world = run(onPad(design), 2, [{ type: 'setThrottle', value: 1 }, { type: 'stage' }]);
     expect(activeVessel(world)!.motion.kind).toBe('landed');
@@ -79,6 +81,17 @@ describe('rename, lights and flags', () => {
     const lit = rocket([], (b) => ({ ...b, parts: [...b.parts, { id: 'lamp', partId: 'light', attachedTo: { instanceId: 'capsule', node: 'overlay' as const }, place: { ...b.parts.find((part) => part.id === 'capsule')!.place! } }] }));
     expect(activeVessel(stepWorld(onPad(lit), [{ type: 'toggleLights' }], sim).world)!.lightsOn).toBe(true);
     expect(activeVessel(stepWorld(onPad(rocket()), [{ type: 'toggleLights' }], sim).world)!.lightsOn).toBeUndefined();
+  });
+
+  it('keeps planted flags through a launch and leaving flight', () => {
+    const lumen = spawnLanded(emptyWorld(), rocket(), 'lumen', 1, sim).world;
+    const planted = stepWorld(lumen, [{ type: 'plantFlag' }], sim).world;
+    const launched = launchDesign({ ...planted, career: null }, rocket(), 'cradle', sim);
+    expect(launched.flags).toEqual(planted.flags);
+    const left = stepWorld(launched, [{ type: 'leaveFlight' }], sim).world;
+    expect(left.flags).toEqual(planted.flags);
+    const removed = stepWorld(left, [{ type: 'removeVessel', vesselId: left.vessels[0]!.id }], sim).world;
+    expect(removed.flags).toEqual(planted.flags);
   });
 
   it('plants a flag on Lumen, never at home', () => {

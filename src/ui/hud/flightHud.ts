@@ -68,6 +68,8 @@ export function nextStageText(contents: StageContents | null): string {
   if (contents.decouplers > 0) actions.push(`drop ${plural(contents.decouplers, 'stage', 'stages')}`);
   if (contents.engines > 0) actions.push(`light ${plural(contents.engines, 'engine', 'engines')}`);
   if (contents.parachutes > 0) actions.push('arm parachute');
+  if (contents.clamps) actions.push('release clamps');
+  if (contents.shields) actions.push('inflate shield');
   const text = actions.join(', ') || 'nothing';
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

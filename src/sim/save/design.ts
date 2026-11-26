@@ -55,8 +55,8 @@ export const serializeDesign = (blueprint: Blueprint): DesignFile => ({
  * versions, then validates the blueprint against the catalog. Throws a
  * DataError naming `source` if anything is wrong.
  */
-export function deserializeDesign(raw: unknown, catalog: Catalog, source: string): Blueprint {
-  return parseDesign(migratedBlueprint(raw, source), catalog, source);
+export function deserializeDesign(raw: unknown, catalog: Catalog, source: string, piece = false): Blueprint {
+  return parseDesign(migratedBlueprint(raw, source), catalog, source, piece);
 }
 
 /** The envelope checked and the file upgraded to the current version; the blueprint inside is returned unvalidated. */
