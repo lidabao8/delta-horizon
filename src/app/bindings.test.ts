@@ -52,6 +52,8 @@ describe('default bindings', () => {
       flipPart: 'F',
       undo: 'Cmd+Z',
       redo: 'Shift+Cmd+Z',
+      cycleCamera: 'C',
+      zoomToFit: 'H',
     };
     for (const action of ACTIONS) expect(describeAction(DEFAULT_BINDINGS, action), action).toBe(expected[action]);
   });

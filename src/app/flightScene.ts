@@ -1,5 +1,9 @@
 import type { Assembly } from '../sim/vessel/assemble';
-import { VerticalAlignment, DEFAULT_ZOOM, zoomByWheel, type Camera } from '../render/camera';
+import { VerticalAlignment, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, zoomByWheel, type Camera } from '../render/camera';
+
+/** The flight camera's ways of turning (Milestone UX). */
+export type CameraMode = 'auto' | 'chase' | 'free';
+export const CAMERA_MODE_NAMES: Readonly<Record<CameraMode, string>> = { auto: 'Auto (local vertical)', chase: 'Chase (nose up)', free: 'Free (north up)' };
 import type { FlightFrame, FlightView, FrameVessel } from '../render/flightView/flightView';
 import { drawingToBody } from '../render/effects/emitters';
 import { drawnX } from '../render/flightView/vesselGraphic';
@@ -102,6 +106,32 @@ export class FlightScene {
   private wreck: Wreck | null = null;
   private queued: Command[] = [];
   private zoom = DEFAULT_ZOOM;
+  /** How the flight camera turns (Milestone UX): Auto (local vertical up near the ground), Chase (the nose up) or Free (north up). */
+  private cameraMode: CameraMode = 'auto';
+  /** Zoom to fit the flown vessel on the next frame (Milestone UX). */
+  private fitPending = false;
+  /** A short shake at lift-off and staging (Milestone UX): when it started (ms) and how big (pixels). Drawing only. */
+  private shakeFrom: { readonly atMs: number; readonly px: number } | null = null;
+
+  /** Steps the camera mode on and returns its name for a message. */
+  cycleCamera(): string {
+    this.cameraMode = this.cameraMode === 'auto' ? 'chase' : this.cameraMode === 'chase' ? 'free' : 'auto';
+    return CAMERA_MODE_NAMES[this.cameraMode];
+  }
+
+  get cameraModeName(): string {
+    return CAMERA_MODE_NAMES[this.cameraMode];
+  }
+
+  /** Zooms so the flown vessel fills about half the screen's height. */
+  zoomToFit(): void {
+    this.fitPending = true;
+  }
+
+  /** Starts a shake of `px` pixels that dies away in about half a second. */
+  shake(px: number): void {
+    this.shakeFrom = { atMs: performance.now(), px };
+  }
   /** How long the last redo of the predicted path took (ms), so a burn's faster refresh stays cheap. */
   private patchesCostMs = 0;
   private viewPartId: string | null = null;
@@ -314,6 +344,7 @@ export class FlightScene {
 
     const vessels: FrameVessel[] = [];
     let focus: Vec2 | null = null;
+    let flownAngleRad: number | null = null;
     for (const vessel of this.world.vessels) {
       if (vessel.bodyId !== body.id) continue;
       const now = vesselKinematics(vessel, this.world.timeS, this.sim);
@@ -366,6 +397,13 @@ export class FlightScene {
       });
       if (vessel.id === this.world.activeVesselId) {
         focus = r;
+        flownAngleRad = vessels[vessels.length - 1]!.angleRad;
+        if (this.fitPending) {
+          this.fitPending = false;
+          const parts = assembly.allParts;
+          const spanM = Math.max(4, Math.max(...parts.map((part) => part.bottomM + part.heightM)) - Math.min(...parts.map((part) => part.bottomM)), Math.max(...parts.map((part) => Math.abs(part.acrossM) * 2 + part.diameterM)));
+          this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (screenHeight * 0.5) / spanM));
+        }
         // "Center view on this part": the camera follows one part instead of the center of mass (a drawing choice only).
         if (this.viewVesselId !== vessel.id) this.viewPartId = null;
         if (this.viewPartId !== null) {
@@ -382,7 +420,7 @@ export class FlightScene {
         : surfaceStateAt(body, body.launchSite?.longitudeRad ?? Math.PI / 2, timeS, 4).r;
     }
 
-    const camera = this.cameraFor(focus, body, screenWidth, screenHeight);
+    const camera = this.cameraFor(this.shaken(focus), body, screenWidth, screenHeight, flownAngleRad);
     const frame: FlightFrame = {
       camera,
       body,
@@ -851,14 +889,29 @@ export class FlightScene {
     };
   }
 
-  private cameraFor(focus: Vec2, body: Body, screenWidth: number, screenHeight: number): Camera {
+  private cameraFor(focus: Vec2, body: Body, screenWidth: number, screenHeight: number, flownAngleRad: number | null): Camera {
     const tuning = this.sim.catalog.tuning.camera;
-    const rotationRad = this.alignment.update(
+    // Auto keeps its alignment up to date in every mode, so switching back does not jump.
+    const autoRad = this.alignment.update(
       Math.atan2(focus.y, focus.x),
       Math.hypot(focus.x, focus.y) - body.radiusM,
       tuning.alignToVerticalBelowM,
       tuning.alignBlendOutByM,
     );
+    // The world direction π/2 + rotationRad is up the screen: Chase puts the nose there, Free keeps world +y there.
+    const rotationRad = this.cameraMode === 'chase' && flownAngleRad !== null ? flownAngleRad - Math.PI / 2 : this.cameraMode === 'free' ? 0 : autoRad;
     return { focus, zoom: this.zoom, rotationRad, screenWidth, screenHeight };
+  }
+
+  /** The focus moved by the camera shake, if one is running: a few pixels, dying away over half a second. */
+  private shaken(focus: Vec2): Vec2 {
+    if (!this.shakeFrom) return focus;
+    const ageS = (performance.now() - this.shakeFrom.atMs) / 1000;
+    if (ageS > 0.6) {
+      this.shakeFrom = null;
+      return focus;
+    }
+    const metres = (this.shakeFrom.px * (1 - ageS / 0.6) ** 2) / this.zoom;
+    return { x: focus.x + metres * Math.sin(ageS * 71), y: focus.y + metres * Math.cos(ageS * 53) };
   }
 }

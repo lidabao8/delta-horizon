@@ -366,6 +366,10 @@ export class BuilderScene {
       case 'toggleEngineerPanel':
         this.engineerPanelOpen = !this.engineerPanelOpen;
         return true;
+      case 'zoomToFit':
+        // Milestone UX: the view fits the rocket again on the next frame.
+        this.fitted = false;
+        return true;
       case 'pause':
         if (this.carry) this.cancelCarry();
         else this.selectedId = null;

@@ -40,6 +40,8 @@ export const ACTION_LABELS = {
   flipPart: 'Flip the carried or selected part left for right (builder)',
   undo: 'Undo (builder)',
   redo: 'Redo (builder)',
+  cycleCamera: 'Camera: Auto, Chase (nose up) or Free (north up)',
+  zoomToFit: 'Zoom to fit the vessel or rocket',
 } as const;
 
 export type Action = keyof typeof ACTION_LABELS;
@@ -94,6 +96,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   flipPart: [{ code: 'KeyF' }],
   undo: [{ code: 'KeyZ', meta: true }],
   redo: [{ code: 'KeyZ', meta: true, shift: true }],
+  cycleCamera: [{ code: 'KeyC' }],
+  zoomToFit: [{ code: 'KeyH' }],
 };
 
 /** The parts of a keyboard event that bindings look at. */

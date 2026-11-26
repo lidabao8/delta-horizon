@@ -408,6 +408,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (event.type === 'firstLanding') pendingFirstLanding = event.bodyId;
       if (event.type === 'warpRefused' && concernsActive) warpRefusal = { reason: event.reason, atMs: performance.now() };
       if (!concernsActive || mode !== 'flight') continue;
+      // A small camera shake at lift-off and staging (Milestone UX), never under reduced flashing or the lowest graphics.
+      if ((event.type === 'liftoff' || event.type === 'stageSeparated') && !settings.reducedFlashing && settings.graphics !== 'low') scene.shake(event.type === 'liftoff' ? 6 : 4);
       if (event.type === 'destroyed') {
         touchdown = noTouchdown();
         showFlightEnded(event);
@@ -1357,6 +1359,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
           if (!overlay.open) setMapOpen(!mapOpen);
         } else if (action === 'toggleMapScope') {
           if (!overlay.open && mapOpen && mapControls.frame) mapView.toggleScope(mapControls.frame);
+        } else if (action === 'cycleCamera') {
+          if (!overlay.open && !mapOpen) messages.show(`Camera: ${scene.cycleCamera()}`);
+        } else if (action === 'zoomToFit') {
+          if (!overlay.open && !mapOpen) scene.zoomToFit();
         } else if (action === 'togglePumpPanel') {
           if (!overlay.open && activeVessel(scene.state)) {
             if (pumpPanel.open) pumpPanel.hide();
