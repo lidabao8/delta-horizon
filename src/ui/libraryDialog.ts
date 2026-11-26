@@ -2,9 +2,23 @@ import type { DesignEntry } from '../app/storage/designLibrary';
 import { el } from './dom';
 import type { Overlay } from './overlay';
 
+/** What a design card shows (Milestone UX): an outline drawing and the key figures. */
+export interface DesignCard {
+  /** SVG markup of the parts' outlines. */
+  readonly svg: string;
+  readonly massKg: number;
+  readonly parts: number;
+  readonly deltaVMS: number;
+  readonly costFunds: number;
+}
+
 export interface LibraryActions {
   list(): Promise<DesignEntry[]>;
   load(id: string): Promise<void>;
+  /** The card for a design, or null if it cannot be read. */
+  card(id: string): Promise<DesignCard | null>;
+  /** Subassemblies (Milestone UX): pick one up to add to the rocket on the table. Absent where a whole rocket is wanted (the launchpad). */
+  add?(id: string): Promise<void>;
   rename(id: string, name: string): Promise<void>;
   remove(id: string): Promise<void>;
   close(): void;
@@ -26,11 +40,23 @@ export async function showLibrary(overlay: Overlay, actions: LibraryActions, tit
   };
 
   for (const entry of entries) {
+    // A subassembly cannot be launched on its own: only listed where it can be added to a rocket.
+    if (entry.subassembly && !actions.add) continue;
     const row = el('div', 'library-item');
     const name = el('span', 'library-name', entry.name);
-    row.append(name);
+    const picture = el('div', 'library-picture');
+    const figures = el('div', 'library-figures');
+    const text = el('div', 'library-text');
+    text.append(name, figures);
+    row.append(picture, text);
+    void actions.card(entry.id).then((card) => {
+      if (!card) return;
+      picture.innerHTML = card.svg;
+      figures.textContent = `${(card.massKg / 1000).toFixed(2)} t · ${card.parts} part${card.parts === 1 ? '' : 's'} · Δv ${Math.round(card.deltaVMS).toLocaleString('en-US')} m/s · ₣${Math.round(card.costFunds).toLocaleString('en-US')}`;
+    });
     if (entry.builtIn) row.append(el('span', 'library-tag', 'Starter'));
-    row.append(small('Load', guard(() => actions.load(entry.id))));
+    if (entry.subassembly) row.append(el('span', 'library-tag', 'Subassembly'));
+    row.append(entry.subassembly ? small('Add to rocket', guard(() => actions.add!(entry.id))) : small('Load', guard(() => actions.load(entry.id))));
     if (!entry.builtIn) {
       row.append(
         small('Rename', () => {

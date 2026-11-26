@@ -31,7 +31,9 @@ export type BuilderMenuAction =
   | { readonly kind: 'stage'; readonly stage: number }
   | { readonly kind: 'turn' }
   | { readonly kind: 'flip' }
-  | { readonly kind: 'delete' };
+  | { readonly kind: 'delete' }
+  /** Save the part and everything hanging from it to the library as a subassembly (Milestone UX). */
+  | { readonly kind: 'subassembly' };
 
 export interface BuilderMenuItem {
   readonly label: string;
@@ -78,6 +80,7 @@ export function builderMenuModel(facts: BuilderMenuFacts): BuilderMenuModel {
   if (facts.canTurn) {
     items.push({ label: 'Turn a quarter (E)', action: { kind: 'turn' } }, { label: 'Flip (F)', action: { kind: 'flip' } });
   }
+  items.push({ label: 'Save as subassembly', action: { kind: 'subassembly' } });
   items.push({ label: facts.mirrored ? 'Delete (and its twin)' : 'Delete', action: { kind: 'delete' }, disabled: !facts.canDelete });
   return { title: facts.name, items };
 }

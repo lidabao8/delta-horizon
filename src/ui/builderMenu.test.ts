@@ -5,9 +5,9 @@ const base: BuilderMenuFacts = { name: 'Part', isEngine: false, thrustLimit: 1, 
 const labels = (facts: Partial<BuilderMenuFacts>) => builderMenuModel({ ...base, ...facts }).items.map((item) => item.label);
 
 describe('the builder part menu', () => {
-  it('offers only delete for a plain part', () => {
-    expect(labels({})).toEqual(['Delete']);
-    expect(builderMenuModel({ ...base, canDelete: false }).items[0]!.disabled).toBe(true);
+  it('offers only saving as a subassembly (Milestone UX) and delete for a plain part', () => {
+    expect(labels({})).toEqual(['Save as subassembly', 'Delete']);
+    expect(builderMenuModel({ ...base, canDelete: false }).items.at(-1)!.disabled).toBe(true);
   });
   it('offers thrust limits for engines, marking the current one and the ones research forbids', () => {
     const model = builderMenuModel({ ...base, isEngine: true, thrustLimit: 0.5, minThrustLimit: 0.6 });
@@ -23,6 +23,6 @@ describe('the builder part menu', () => {
     expect(staged[1]!.action).toEqual({ kind: 'stage', stage: 1 });
   });
   it('says when a twin goes too', () => {
-    expect(labels({ mirrored: true })).toEqual(['Delete (and its twin)']);
+    expect(labels({ mirrored: true })).toEqual(['Save as subassembly', 'Delete (and its twin)']);
   });
 });

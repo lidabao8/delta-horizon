@@ -62,6 +62,9 @@ import { FIXED_DT_S } from '../sim/constants';
 import { formatDistance, formatFunds, formatGameDate, formatMass, formatScience, formatSpeed } from '../ui/format';
 import { FlightHud } from '../ui/hud/flightHud';
 import { showLibrary } from '../ui/libraryDialog';
+import { designOutlineSvg } from '../ui/designCard';
+import { assemble } from '../sim/vessel/assemble';
+import { staged, vesselStats } from '../sim/vessel/deltaV';
 import { MainMenu, savesList } from '../ui/mainMenu';
 import { Messages } from '../ui/messages';
 import { Overlay, type OverlayButton } from '../ui/overlay';
@@ -598,7 +601,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     }, 400);
   };
   /** The design library: `onLoad` says what loading a design does (open it in the builder, or launch it). */
-  const openLibrary = (onLoad: (design: Blueprint) => void, title?: string): void => {
+  const openLibrary = (onLoad: (design: Blueprint) => void, title?: string, onAdd?: (piece: Blueprint) => void): void => {
     void showLibrary(
       overlay,
       {
@@ -610,6 +613,27 @@ export async function startGame(root: HTMLElement): Promise<void> {
         },
         rename: (id, name) => library.rename(id, name),
         remove: (id) => library.delete(id),
+        card: async (id) => {
+          try {
+            const design = await library.load(id);
+            const assembly = assemble(design, catalog);
+            const cost = designCost(design, catalog);
+            const stats = vesselStats(staged(design, catalog), catalog, { gravityMS2: 9.81 });
+            return { svg: designOutlineSvg(assembly), massKg: cost.massKg, parts: design.parts.length, deltaVMS: stats.totalVacuumDeltaVMS, costFunds: cost.totalFunds };
+          } catch {
+            return null;
+          }
+        },
+        // Subassemblies are added to the rocket on the builder's table; elsewhere (the launchpad) they are not listed.
+        ...(onAdd
+          ? {
+              add: async (id: string) => {
+                const piece = await library.load(id);
+                closeOverlay();
+                onAdd(piece);
+              },
+            }
+          : {}),
         close: closeOverlay,
       },
       title,
@@ -640,9 +664,13 @@ export async function startGame(root: HTMLElement): Promise<void> {
         .catch((error: unknown) => messages.show(`Could not save: ${error instanceof Error ? error.message : String(error)}`, 'bad'));
     },
     openLibrary: () =>
-      openLibrary((design) => {
-        if (builder.looseCount === 0 || window.confirm('Discard the loose sections on the table?')) builder.open(design);
-      }),
+      openLibrary(
+        (design) => {
+          if (builder.looseCount === 0 || window.confirm('Discard the loose sections on the table?')) builder.open(design);
+        },
+        undefined,
+        (piece) => builder.carryPiece(piece),
+      ),
     deleteSelected: () => builder.deleteSelected(),
     toggleSymmetry: () => builder.toggleSymmetry(),
     setCrossfeed: (on) => builder.setCrossfeed(on),
@@ -651,10 +679,25 @@ export async function startGame(root: HTMLElement): Promise<void> {
     selectStage: (stage) => builder.selectStage(stage),
     setEngineerBody: (bodyId) => builder.setEngineerBody(bodyId),
     launch: () => {
-      if (builder.issues.length === 0) launch(builder.design, 'builder');
+      if (builder.issues.length > 0) return;
+      // The pre-launch checklist (Milestone UX): its warnings ask first; the other notes (loose sections, an engine off center) do not.
+      const checklist = builder.checklist;
+      if (checklist.length > 0 && !window.confirm(`${checklist.join('\n')}\n\nLaunch anyway?`)) return;
+      launch(builder.design, 'builder');
     },
     back: () => setMode('spaceCentre'),
-    menuAction: (action) => builder.applyMenuAction(action),
+    menuAction: (action) => {
+      if (action.kind === 'subassembly') {
+        const piece = builder.selectedPiece();
+        if (!piece) return;
+        library
+          .saveSubassembly(piece)
+          .then(() => messages.show(`Saved "${piece.name}" as a subassembly: Designs → Add to rocket puts it on any rocket`, 'good'))
+          .catch((error: unknown) => messages.show(`Could not save: ${error instanceof Error ? error.message : String(error)}`, 'bad'));
+        return;
+      }
+      builder.applyMenuAction(action);
+    },
   });
   void partThumbnails(pixi, catalog)
     .then((urls) => builderPanel.setThumbnails(urls))

@@ -34,6 +34,7 @@ import { allowed, lockedIssues, type Allowed } from '../sim/career/tech';
 import { builderMarkers, portMarks } from './builderMarkers';
 import { deltaVBudget } from '../sim/vessel/budget';
 import { blockedEngineWarnings } from '../sim/vessel/builderWarnings';
+import { launchChecklist } from '../sim/vessel/launchChecklist';
 
 /** A press must move this far before it counts as a drag rather than a click. */
 const DRAG_THRESHOLD_PX = 5;
@@ -666,6 +667,7 @@ export class BuilderScene {
             : [],
         ),
         ...blockedEngineWarnings(full),
+        ...this.checklist,
         ...(this.history.present.loose.length > 0
           ? [`${this.history.present.loose.length === 1 ? '1 loose section is' : `${this.history.present.loose.length} loose sections are`} on the table: not part of the rocket, not saved with the design, not launched.`]
           : []),
@@ -953,7 +955,34 @@ export class BuilderScene {
       case 'delete':
         this.deleteSelected();
         break;
+      case 'subassembly':
+        // Saving goes through the library, which the game holds: see `selectedPiece`.
+        break;
     }
+  }
+
+  /**
+   * The selected part and everything hanging from it, as a piece of its own named after the part (Milestone UX: subassemblies),
+   * or the whole rocket when its root is selected. Null with nothing selected.
+   */
+  selectedPiece(): Blueprint | null {
+    if (!this.selectedId || this.blank || this.carry) return null;
+    const root = this.design.parts.find((part) => part.attachedTo === null);
+    const def = this.sim.catalog.parts[this.design.parts.find((part) => part.id === this.selectedId)?.partId ?? ''];
+    const piece = this.selectedId === root?.id ? this.design : lift(this.design, this.sim.catalog, this.selectedId)?.piece;
+    return piece ? { ...piece, name: this.selectedId === root?.id ? this.design.name : `${def?.name ?? 'Part'} section` } : null;
+  }
+
+  /** Picks up a saved subassembly (Milestone UX): it follows the pointer until the next click, like a part from the list. */
+  carryPiece(piece: Blueprint): void {
+    if (!this.active || this.carry) return;
+    this.startCarry('new', piece, this.design, { x: 0, y: 0 }, null);
+    this.carry!.sticky = true;
+  }
+
+  /** The pre-launch checklist for the design (Milestone UX): empty when there is nothing to warn about. */
+  get checklist(): string[] {
+    return this.blank ? [] : launchChecklist(this.design, this.sim.catalog, getBody(this.sim.bodies, this.sim.bodies.homeId));
   }
 
   /** A press on a placed part turned into a drag: lift it with everything beyond it (Ctrl or Cmd: just the part; Alt: a copy). */

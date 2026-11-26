@@ -24,7 +24,9 @@ const ALLOWED: Readonly<Record<string, number>> = {
   'sim/career/costs.ts': 2, // a design's price
   'sim/career/tech.ts': 1, // a design's parts, for research
   'render/builderView/thumbnails.ts': 1, // a single part's picture, a design
-  'app/builderScene.ts': 3, // the builder's design (one cached helper)
+  'app/builderScene.ts': 3,
+      // The design library's cards (Milestone UX): a saved design, not a flying vessel.
+      'app/game.ts': 1, // the builder's design (one cached helper)
 };
 
 function sources(dir: string): string[] {

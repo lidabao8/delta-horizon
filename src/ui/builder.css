@@ -223,7 +223,6 @@
 }
 
 .library-name {
-  flex: 1;
   min-width: 10rem;
 }
 
@@ -365,4 +364,46 @@
 
 .budget-short {
   color: #e2584d;
+}
+
+/* Part search (Milestone UX). */
+.builder-search {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0.4rem 0 0.25rem;
+  font: inherit;
+  color: var(--text);
+  background: #101827;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  padding: 0.35rem 0.6rem;
+  user-select: text;
+}
+
+/* Design cards (Milestone UX): an outline drawing and the key figures beside each name. */
+.library-picture {
+  width: 2.6rem;
+  height: 3.6rem;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.library-picture svg {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.library-text {
+  flex: 1;
+  min-width: 10rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.library-figures {
+  font-size: 0.75rem;
+  color: var(--text-dim);
 }

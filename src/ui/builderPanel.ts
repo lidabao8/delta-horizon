@@ -100,6 +100,7 @@ export class BuilderPanel {
   readonly engineer = new EngineerPanel();
   private readonly menu: BuilderMenu;
   private readonly name = el('input', 'builder-name');
+  private readonly search = el('input', 'builder-search');
   private readonly selection = el('div', 'builder-selection');
   private readonly budgetSelect = el('select', 'builder-budget-select');
   private readonly budgetText = el('div', 'builder-budget');
@@ -139,9 +140,13 @@ export class BuilderPanel {
     this.resetStaging = button('Automatic', actions.resetStaging);
     this.resetStaging.title = 'Put the staging back to the automatic sequence';
     const palette = el('div', 'builder-palette');
+    const groups: { title: HTMLElement; grid: HTMLElement; items: { name: string; item: HTMLButtonElement }[] }[] = [];
     for (const { group, entries } of paletteModel(parts, new Set())) {
-      palette.append(el('div', 'palette-group', group));
+      const title = el('div', 'palette-group', group);
+      palette.append(title);
       const grid = el('div', 'palette-grid');
+      const items: { name: string; item: HTMLButtonElement }[] = [];
+      groups.push({ title, grid, items });
       for (const entry of entries) {
         const item = el('button', 'button palette-part');
         item.type = 'button';
@@ -158,10 +163,36 @@ export class BuilderPanel {
           actions.beginPaletteDrag(entry.id, event);
         });
         this.paletteItems.set(entry.id, item);
+        items.push({ name: `${entry.name} ${group}`.toLowerCase(), item });
         grid.append(item);
       }
       palette.append(grid);
     }
+
+    // Part search (Milestone UX): filters the grid by name (or group) as you type; a group with no match hides.
+    this.search.type = 'search';
+    this.search.placeholder = 'Search parts';
+    this.search.setAttribute('aria-label', 'Search parts');
+    this.search.addEventListener('input', () => {
+      const words = this.search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      for (const { title, grid, items } of groups) {
+        let shown = 0;
+        for (const { name, item } of items) {
+          const match = words.every((word) => name.includes(word));
+          item.hidden = !match;
+          if (match) shown += 1;
+        }
+        title.hidden = shown === 0;
+        grid.hidden = shown === 0;
+      }
+    });
+    this.search.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        this.search.value = '';
+        this.search.dispatchEvent(new Event('input'));
+        this.search.blur();
+      }
+    });
 
     this.undo = button('Undo', actions.undo);
     this.redo = button('Redo', actions.redo);
@@ -177,6 +208,7 @@ export class BuilderPanel {
       edit,
       el('div', 'panel-title', 'Parts'),
       this.symmetry,
+      this.search,
       palette,
       this.notice,
       el('div', 'panel-title', 'Selected part'),

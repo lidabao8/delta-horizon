@@ -13,6 +13,8 @@ export interface DesignEntry {
   readonly updatedAt: number;
   /** The starter rocket is always present and cannot be renamed or deleted. */
   readonly builtIn: boolean;
+  /** A subassembly (Milestone UX): a section saved to add to other rockets, not a rocket to fly. */
+  readonly subassembly: boolean;
 }
 
 interface DesignRecord {
@@ -21,6 +23,8 @@ interface DesignRecord {
   readonly updatedAt: number;
   /** A design file; the workbench record (version 2) holds a workbench file instead. */
   readonly file: DesignFile | WorkbenchFile;
+  /** Saved as a subassembly (Milestone UX): kept on the record, not in the design file, so the file format is unchanged. */
+  readonly subassembly?: true;
 }
 
 /** The design open in the builder is kept under this id, apart from the named designs. */
@@ -42,9 +46,9 @@ export class DesignLibrary {
     const records = await getAllRecords<DesignRecord>(DESIGN_STORE);
     const saved = records
       .filter((record) => record.id !== WORKBENCH_ID)
-      .map((record) => ({ id: record.id, name: record.name, updatedAt: record.updatedAt, builtIn: false }))
+      .map((record) => ({ id: record.id, name: record.name, updatedAt: record.updatedAt, builtIn: false, subassembly: record.subassembly === true }))
       .sort((a, b) => b.updatedAt - a.updatedAt);
-    return [{ id: STARTER_ID, name: this.starter.name, updatedAt: 0, builtIn: true }, ...saved];
+    return [{ id: STARTER_ID, name: this.starter.name, updatedAt: 0, builtIn: true, subassembly: false }, ...saved];
   }
 
   /** Loads a design, validating it against the current parts. Throws a DataError if it is corrupt. */
@@ -63,11 +67,20 @@ export class DesignLibrary {
     return id;
   }
 
+  /** Saves a section of a rocket as a subassembly (Milestone UX) under its name, replacing a subassembly of the same name. Returns its id. */
+  async saveSubassembly(piece: Blueprint): Promise<string> {
+    const existing = (await this.list()).find((entry) => entry.subassembly && entry.name === piece.name);
+    const id = existing?.id ?? `assembly-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+    await this.put(id, piece, true);
+    return id;
+  }
+
   async rename(id: string, name: string): Promise<void> {
     const trimmed = name.trim();
     if (id === STARTER_ID || !trimmed) return;
     const blueprint = await this.load(id);
-    await this.put(id, { ...blueprint, name: trimmed });
+    const record = await getRecord<DesignRecord>(DESIGN_STORE, id);
+    await this.put(id, { ...blueprint, name: trimmed }, record?.subassembly === true);
   }
 
   async delete(id: string): Promise<void> {
@@ -117,8 +130,8 @@ export class DesignLibrary {
     return designs.length;
   }
 
-  private async put(id: string, blueprint: Blueprint): Promise<void> {
-    const record: DesignRecord = { id, name: blueprint.name, updatedAt: Date.now(), file: serializeDesign(blueprint) };
+  private async put(id: string, blueprint: Blueprint, subassembly = false): Promise<void> {
+    const record: DesignRecord = { id, name: blueprint.name, updatedAt: Date.now(), file: serializeDesign(blueprint), ...(subassembly ? { subassembly: true as const } : {}) };
     await putRecord(DESIGN_STORE, record);
   }
 }

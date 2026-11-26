@@ -94,3 +94,20 @@ describe('a bare table', () => {
     expect(deserializeWorkbench(serializeWorkbench(bare), catalog, 'test').blank).toBe(true);
   });
 });
+
+describe('subassemblies and the checklist (Milestone UX)', () => {
+  it('the selected part with everything hanging from it is a piece of its own, root first; the root gives the whole rocket', () => {
+    const { built, select } = scene();
+    const lowest = built.design.parts.filter((part) => part.mirror === undefined && part.attachedTo !== null).at(-1)!;
+    select(lowest.id);
+    const piece = built.selectedPiece()!;
+    expect(piece.parts.find((part) => part.attachedTo === null)!.id).toBe(lowest.id);
+    expect(piece.name).toMatch(/section$/);
+    select('capsule');
+    expect(built.selectedPiece()!.parts).toHaveLength(built.design.parts.length);
+  });
+
+  it('the pre-launch checklist notices the test booster rocket has no parachute, and nothing else', () => {
+    expect(scene().built.checklist).toEqual(['No parachute: the capsule has no way to land gently on Cradle.']);
+  });
+});
