@@ -1441,7 +1441,7 @@
   {
    "label": "home",
    "world": {
-    "timeS": 66172.49546516877,
+    "timeS": 66163.49546517087,
     "vessels": [
      {
       "id": "vessel-1",
@@ -1501,9 +1501,9 @@
       "bodyId": "cradle",
       "motion": {
        "kind": "landed",
-       "longitudeRad": 1.266110451390265
+       "longitudeRad": 1.2661262940802598
       },
-      "angleRad": 0.8668677041254931,
+      "angleRad": 0.8695015406928708,
       "angularRateRadS": -0.0002908882086657216,
       "throttle": 0,
       "steer": 0,
@@ -1519,11 +1519,11 @@
       "launchedAtS": 0,
       "isDebris": false,
       "sasMode": "hold",
-      "sasHoldAngleRad": 0.8668677041254931,
+      "sasHoldAngleRad": 0.8695015406928708,
       "velocityReference": "surface",
       "parachute": {
        "status": "deployed",
-       "deployedAtS": 65946.47879855473
+       "deployedAtS": 65943.96213188865
       },
       "nodes": [],
       "records": [
@@ -1541,7 +1541,7 @@
       "controlPartId": null,
       "disabledEngines": [],
       "heat": {
-       "timeS": 66172.47879850211,
+       "timeS": 66163.4787985042,
        "tempsK": {
         "ascent-engine": 250
        },
@@ -1979,16 +1979,16 @@
   },
   {
    "type": "parachuteDeployed",
-   "timeS": 65946.47879855473,
+   "timeS": 65943.96213188865,
    "vesselId": "vessel-1"
   },
   {
    "type": "landed",
-   "timeS": 66172.49546516877,
+   "timeS": 66163.49546517087,
    "vesselId": "vessel-1",
    "bodyId": "cradle",
-   "descentSpeedMS": 4.0572008480545865,
-   "horizontalSpeedMS": 0.000981775984846056
+   "descentSpeedMS": 4.174509553908784,
+   "horizontalSpeedMS": 0.001040444443122901
   }
  ]
 }

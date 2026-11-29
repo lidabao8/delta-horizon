@@ -28,6 +28,7 @@
         "meanAnomalyAtEpochRad": 1,
         "direction": "cw"
       },
+      "terrain": { "amplitudeM": 50, "wavelengthM": 3000, "seed": 13 },
       "appearance": {
         "groundColor": "#7d6a5a",
         "soilColor": "#4d4038",
@@ -64,6 +65,7 @@
         "meanAnomalyAtEpochRad": 2.5,
         "direction": "cw"
       },
+      "terrain": { "amplitudeM": 300, "wavelengthM": 12000, "seed": 5 },
       "appearance": {
         "groundColor": "#c9a64b",
         "soilColor": "#7a5c2b",
@@ -96,6 +98,7 @@
         "name": "Cradle Launch Site",
         "longitudeRad": 1.5707963267948966
       },
+      "terrain": { "amplitudeM": 500, "wavelengthM": 15000, "seed": 7 },
       "appearance": {
         "groundColor": "#5c9e3c",
         "soilColor": "#6b4b2e",
@@ -149,6 +152,7 @@
         "meanAnomalyAtEpochRad": 3.0,
         "direction": "cw"
       },
+      "terrain": { "amplitudeM": 40, "wavelengthM": 2500, "seed": 17 },
       "appearance": {
         "groundColor": "#7a746c",
         "soilColor": "#4a4640",
@@ -181,6 +185,7 @@
         "meanAnomalyAtEpochRad": 0.768,
         "direction": "cw"
       },
+      "terrain": { "amplitudeM": 400, "wavelengthM": 14000, "seed": 9 },
       "appearance": {
         "groundColor": "#b5532f",
         "soilColor": "#6e301b",
@@ -204,6 +209,7 @@
         "meanAnomalyAtEpochRad": 0,
         "direction": "cw"
       },
+      "terrain": { "amplitudeM": 40, "wavelengthM": 2500, "seed": 19 },
       "appearance": {
         "groundColor": "#8c8c8c",
         "soilColor": "#555555",
@@ -224,6 +230,7 @@
         "meanAnomalyAtEpochRad": 2,
         "direction": "ccw"
       },
+      "terrain": { "amplitudeM": 40, "wavelengthM": 2500, "seed": 23 },
       "appearance": {
         "groundColor": "#6d5f58",
         "soilColor": "#3f3733",
