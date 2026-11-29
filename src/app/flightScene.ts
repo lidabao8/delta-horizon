@@ -472,6 +472,11 @@ export class FlightScene {
         orbitCentre: parentPosition,
         target: target?.kind === 'body' && target.id === body.id,
         home: body.id === this.sim.bodies.homeId,
+        // Milestone LF: the world's look from space.
+        ...(appearance.surface ? { surface: appearance.surface } : {}),
+        ...(appearance.seaColor ? { seaColor: hexToNumber(appearance.seaColor) } : {}),
+        ...(appearance.clouds ? { cloudColor: hexToNumber(appearance.clouds) } : {}),
+        rotationRad: bodyRotationAt(body, timeS),
       };
     });
 

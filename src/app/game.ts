@@ -109,6 +109,7 @@ import { GameStore, type GameRecord, type SaveSlot } from './storage/gameStore';
 import { loadSettings, saveSettings } from './storage/settingsStore';
 import { DesignLibrary } from './storage/designLibrary';
 import { installTooltips } from '../ui/tooltip';
+import { MapFilterBar } from '../ui/mapFilters';
 import { HudExtrasSource } from './hudExtras';
 import { vesselAssembly } from '../sim/vessel/merged';
 
@@ -1327,7 +1328,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const bodyPanel = new BodyPanel(openDeltaVMap);
   const mapSide = el('div', 'map-side');
   mapSide.append(bodyPanel.element, transferPanel.element, nodePanel.element, mapUpcoming.element);
-  ui.append(mapSide, orbitMenu.element);
+  // Milestone LF: the map's filter buttons, shown with the map.
+  const mapFilters = new MapFilterBar(mapView.filters);
+  ui.append(mapSide, orbitMenu.element, mapFilters.element);
   /** Keeps the left column clear of the HUD at the bottom: down to its top where they overlap side to side, else to the window's foot. */
   const fitMapSide = (): void => {
     if (transferPanel.element.hidden && nodePanel.element.hidden) return;
@@ -1511,6 +1514,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
           scene.state.career ? careerSummary(scene.state.career, scene.state.rules.scienceMode) : null,
         );
       } else {
+        mapFilters.element.hidden = !mapOpen;
         if (mapOpen) {
           mapControls.pullHandle(frameS);
           mapControls.frame = scene.mapFrame(width, height);

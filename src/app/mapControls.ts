@@ -71,6 +71,7 @@ export class MapControls {
 
   private onMove(event: PointerEvent): void {
     const gesture = this.gesture;
+    this.mapView.setPointer(event.clientX, event.clientY);
     if (!gesture) {
       // Hovering: the handle under the pointer is highlighted and named.
       const { open, canEditNode } = this.state();
@@ -97,6 +98,8 @@ export class MapControls {
     const gesture = this.gesture;
     this.gesture = null;
     if (gesture?.kind !== 'pan' || gesture.moved || !this.frame) return;
+    // Milestone LF: a click on an event icon (Ap, Pe, SOI, impact...) pins or unpins its label.
+    if (this.mapView.togglePinAt(event.clientX, event.clientY)) return;
     const picked = this.mapView.pick(this.frame, event.clientX, event.clientY);
     if (picked) {
       this.onPick(picked, event.clientX, event.clientY);

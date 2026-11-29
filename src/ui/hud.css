@@ -1662,3 +1662,40 @@
   color: #f2f2f2;
   text-shadow: 0 1px 2px #000, 0 0 4px #000;
 }
+
+/* Milestone LF: the map's filter buttons, bottom left above the staging stack's foot. */
+.map-filters {
+  position: absolute;
+  left: 15rem;
+  bottom: 0.4rem;
+  display: flex;
+  gap: 2px;
+  padding: 0.2rem;
+  background: var(--panel);
+  pointer-events: auto;
+}
+.map-filter {
+  all: unset;
+  width: 1.9rem;
+  height: 1.9rem;
+  display: grid;
+  place-items: center;
+  color: #6b7079;
+  cursor: pointer;
+  --icon-accent: #1b1d21;
+}
+.map-filter .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.map-filter-on {
+  color: var(--cyan);
+}
+.map-filter:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+/* Milestone LF: the map's left column sits right of the staging stack. */
+.map-side {
+  top: 7rem;
+  left: 15rem;
+}

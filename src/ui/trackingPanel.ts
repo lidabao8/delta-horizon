@@ -57,7 +57,9 @@ export class TrackingPanel {
       item.append(name, el('div', 'tracking-status', vessel.status));
       const buttons = el('div', 'builder-row');
       const add = (label: string, onClick: () => void): void => {
-        const button = el('button', 'button button-small', label);
+        // Milestone LF: KSP's coloured action buttons: Fly green, Recover orange, End flight red.
+        const tone = label === 'Fly' ? 'track-fly' : label === 'Recover' ? 'track-recover' : 'track-end';
+        const button = el('button', `button button-small ${tone}`, label);
         button.type = 'button';
         button.addEventListener('click', onClick);
         buttons.append(button);

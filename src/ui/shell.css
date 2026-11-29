@@ -155,3 +155,52 @@
 .space-center-career:empty {
   display: none;
 }
+
+/* ---- Milestone LF: the tracking station as KSP lays it out: the flight list down the left, the map filling the rest. ---- */
+.builder-panel.tracking-panel {
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: auto;
+  width: 22rem;
+  border: none;
+  background: var(--panel-solid);
+  padding: 0 0.6rem 0.6rem;
+}
+.tracking-panel > .panel-title:first-of-type {
+  margin: 0 -0.6rem 0.4rem;
+  padding: 0.35rem 0.6rem;
+  background: var(--title-bar);
+  color: #fff;
+  font-size: 0.95rem;
+}
+.tracking-item {
+  background: var(--panel-raised);
+  padding: 0.4rem 0.5rem;
+  border-left: 3px solid var(--cyan);
+}
+.tracking-name {
+  color: var(--heading) !important;
+  font-weight: 700;
+}
+.track-fly {
+  background: #3d9a2a;
+  border-color: #5cc544;
+}
+.track-recover {
+  background: #c46a14;
+  border-color: #ff9a2e;
+}
+.track-end {
+  background: #a82a22;
+  border-color: #e0352b;
+}
+/* Map side panels: crimson title strips like every other window. */
+.transfer-panel > .node-title:first-child,
+.transfer-panel > .body-panel-title:first-child,
+.upcoming-panel > .node-title:first-child {
+  margin: -0.6rem -0.9rem 0.3rem;
+  padding: 0.25rem 0.6rem;
+  background: var(--title-bar);
+  color: #fff;
+}

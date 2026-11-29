@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { Vec2 } from '../../sim/math/vec2';
 import { atmosphereRings } from '../skyColour';
+import { StarLayer } from '../flightView/stars';
 import { asymptoteTrueAnomaly } from '../../sim/orbit/anomaly';
 import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements';
 
@@ -35,6 +36,11 @@ export interface MapBody {
   readonly target?: boolean;
   /** The player's home world: where the map looks when nothing else is in focus. */
   readonly home?: boolean;
+  /** Milestone LF: how the world looks from space (drawing only). */
+  readonly surface?: 'grass' | 'rock' | 'sand' | 'regolith' | 'scorched';
+  readonly seaColor?: number;
+  readonly cloudColor?: number;
+  readonly rotationRad?: number;
 }
 
 export interface MapVessel {
@@ -130,7 +136,17 @@ const NODE_COLOR = 0xf2c14e;
 const COMM_COLOR = 0x5fe0c0;
 /** The target's ring, here and on the HUD's dial. */
 const TARGET_COLOR = 0xe58cff;
-const STYLE_COLORS = { current: 0x6fb3ff, later: 0x4f86c4, planned: 0xf2c14e } as const;
+/** Milestone LF: KSP's map colours: the orbit flown in cyan, later patches in orange, the planned orbit in dashed yellow. */
+const STYLE_COLORS = { current: 0x4fd2f6, later: 0xff9a2e, planned: 0xffd24a } as const;
+
+/** Which kinds of things the map shows (Milestone LF, A3.5: the filter buttons). */
+export interface MapFilters {
+  debris: boolean;
+  flags: boolean;
+  soi: boolean;
+  comms: boolean;
+  vessels: boolean;
+}
 
 /** Marker colours: the usual set, and one that stays distinct with the common forms of colour blindness. */
 const MARKER_COLORS = {
@@ -170,8 +186,36 @@ export class MapView {
   /** Screen points along the orbit being flown, with their true anomalies, for clicking on it. */
   private pickable: { x: number; y: number; nu: number }[] = [];
 
+  /** Milestone LF: the stars behind the map, and its filters, hover point and pinned labels. */
+  private readonly stars = new StarLayer();
+  readonly filters: MapFilters = { debris: true, flags: true, soi: true, comms: true, vessels: true };
+  private pointer: Vec2 | null = null;
+  private readonly pinned = new Set<string>();
+  /** Event icons drawn this frame, for hover and pinning: key, screen point. */
+  private eventIcons: { key: string; at: Vec2 }[] = [];
+
   constructor() {
-    this.container.addChild(this.lines, this.icons, this.labelLayer);
+    this.container.addChild(this.stars.container, this.lines, this.icons, this.labelLayer);
+  }
+
+  /** Where the pointer is (for showing an event's label on hover, KSP-style). */
+  setPointer(x: number, y: number): void {
+    this.pointer = { x, y };
+  }
+
+  /** A click on an event icon pins (or unpins) its label. Returns whether a click hit one. */
+  togglePinAt(x: number, y: number): boolean {
+    const hit = this.eventIcons.find((icon) => Math.hypot(icon.at.x - x, icon.at.y - y) <= 9);
+    if (!hit) return false;
+    if (this.pinned.has(hit.key)) this.pinned.delete(hit.key);
+    else this.pinned.add(hit.key);
+    return true;
+  }
+
+  /** Whether an event's label shows: pinned, or the pointer is on its icon. */
+  private labelShown(key: string, at: Vec2): boolean {
+    this.eventIcons.push({ key, at });
+    return this.pinned.has(key) || (this.pointer !== null && Math.hypot(this.pointer.x - at.x, this.pointer.y - at.y) <= 12);
   }
 
   /** Switches between the usual marker colours and the colour-vision-safe ones. */
@@ -264,6 +308,8 @@ export class MapView {
     this.icons.clear();
     this.usedLabels = 0;
     this.placedLabels = [];
+    this.eventIcons = [];
+    this.stars.update(frame.screenWidth, frame.screenHeight, 0);
 
     const screenPx = Math.max(this.size.width, this.size.height);
     for (const body of frame.bodies) {
@@ -277,7 +323,7 @@ export class MapView {
         // The sphere of influence ring only while it is a few pixels to a few screens across.
         const ringPx = body.soiRadiusM * this.zoom;
         const at = this.toScreen(body.position);
-        if (ringPx > 5 && ringPx < 4 * screenPx && !this.farOff(at, ringPx)) {
+        if (this.filters.soi && ringPx > 5 && ringPx < 4 * screenPx && !this.farOff(at, ringPx)) {
           this.lines.circle(at.x, at.y, ringPx).stroke({ width: 1, color: BODY_ORBIT_COLOR, alpha: 0.6 });
         }
       }
@@ -285,7 +331,7 @@ export class MapView {
     if (frame.targetOrbit) this.drawConic(frame.targetOrbit.shape, frame.targetOrbit.centre, frame.targetOrbit.maxRadiusM, TARGET_COLOR, 1);
     this.pickable = [];
     for (const orbit of frame.orbits) {
-      this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, STYLE_COLORS[orbit.style], 2, orbit.range, orbit.style === 'current');
+      this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, STYLE_COLORS[orbit.style], 2, orbit.range, orbit.style === 'current', orbit.style === 'planned');
     }
 
     for (const body of frame.bodies) {
@@ -298,19 +344,20 @@ export class MapView {
         }
       }
       this.icons.circle(at.x, at.y, radiusPx).fill(body.color);
+      this.drawSurface(body, at, radiusPx);
       this.shadeSphere(at, radiusPx, body.position);
       if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
       this.label(body.name, at.x, at.y + radiusPx + 6, 0.5);
     }
 
-    for (const orbit of frame.orbits) {
-      if (orbit.periapsis) this.apsis(orbit, 0, orbit.periapsis.label, false);
-      if (orbit.apoapsis) this.apsis(orbit, Math.PI, orbit.apoapsis.label, true);
-      for (const marker of orbit.markers) this.marker(orbit.centre, marker);
-    }
+    frame.orbits.forEach((orbit, index) => {
+      if (orbit.periapsis) this.apsis(orbit, 0, orbit.periapsis.label, false, `pe:${index}`);
+      if (orbit.apoapsis) this.apsis(orbit, Math.PI, orbit.apoapsis.label, true, `ap:${index}`);
+      orbit.markers.forEach((marker, m) => this.marker(orbit.centre, marker, `${marker.kind}:${index}:${m}`));
+    });
 
     // The comm overlay: a thin teal line along each link in use, under the vessels.
-    for (const link of frame.commLinks ?? []) {
+    for (const link of this.filters.comms ? (frame.commLinks ?? []) : []) {
       const a = this.toScreen(link.a);
       const b = this.toScreen(link.b);
       const clipped = clipToBox(a, b, -100, -100, this.size.width + 100, this.size.height + 100);
@@ -318,6 +365,7 @@ export class MapView {
     }
 
     for (const vessel of frame.vessels) {
+      if (vessel.debris ? !this.filters.debris : !vessel.active && !this.filters.vessels) continue;
       const at = this.toScreen(vessel.position);
       if (vessel.target) this.targetRing(at.x, at.y, 15);
       if (vessel.debris) {
@@ -345,7 +393,7 @@ export class MapView {
       this.icons.rect(at.x - 4.5, at.y - 4.5, 9, 9).stroke({ width: 2, color: NODE_COLOR });
       this.label(other.label, at.x + 10, at.y + 6, 0);
     }
-    for (const flag of frame.flags ?? []) {
+    for (const flag of this.filters.flags ? (frame.flags ?? []) : []) {
       // A planted flag (Milestone UX): a small pennant on a pole.
       const at = this.toScreen(flag.position);
       this.icons.moveTo(at.x, at.y).lineTo(at.x, at.y - 10).stroke({ width: 1.5, color: 0xd7dde8 });
@@ -449,15 +497,21 @@ export class MapView {
     width: number,
     range: { readonly fromNu: number; readonly toNu: number } | null = null,
     pickable = false,
+    dashed = false,
   ): void {
+    // A dashed line: every other run of steps is skipped (Milestone LF: the planned orbit).
+    const pen = (i: number, x: number, y: number) => {
+      if (i === 0 || (dashed && i % 6 === 0)) this.lines.moveTo(x, y);
+      else if (dashed && Math.floor(i / 3) % 2 === 1) this.lines.moveTo(x, y);
+      else this.lines.lineTo(x, y);
+    };
     if (range) {
       const steps = Math.max(8, Math.ceil(((range.toNu - range.fromNu) / (2 * Math.PI)) * 360));
       for (let i = 0; i <= steps; i += 1) {
         const nu = range.fromNu + ((range.toNu - range.fromNu) * i) / steps;
         const local = positionAtTrueAnomaly(shape, nu);
         const at = this.toScreen({ x: centre.x + local.x, y: centre.y + local.y });
-        if (i === 0) this.lines.moveTo(at.x, at.y);
-        else this.lines.lineTo(at.x, at.y);
+        pen(i, at.x, at.y);
         if (pickable) this.pickable.push({ x: at.x, y: at.y, nu });
       }
       this.lines.stroke({ width, color });
@@ -478,11 +532,48 @@ export class MapView {
       const local = positionAtTrueAnomaly(shape, nu);
       const at = this.toScreen({ x: centre.x + local.x, y: centre.y + local.y });
       if (pickable) this.pickable.push({ x: at.x, y: at.y, nu });
-      if (started) this.lines.lineTo(at.x, at.y);
+      if (started) pen(i, at.x, at.y);
       else this.lines.moveTo(at.x, at.y);
       started = true;
     }
     this.lines.stroke({ width, color });
+  }
+
+  /**
+   * The world's surface from space (Milestone LF, B4.1), SFS-style: seas, craters, dunes or scorched patches, and clouds,
+   * turning with the world. Only when it is big enough on screen to show them.
+   */
+  private drawSurface(body: MapBody, at: Vec2, radiusPx: number): void {
+    if (radiusPx < 10 || !body.surface) return;
+    const g = this.icons;
+    let seed = 0;
+    for (const ch of body.id) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
+    const rand = (k: number) => {
+      let x = Math.imul(seed ^ (k * 0x9e3779b1), 0x85ebca6b);
+      x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
+      return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+    };
+    // Screen y runs down: a body-frame angle turns the other way on screen.
+    const spin = body.rotationRad ?? 0;
+    for (let i = 0; i < 22; i += 1) {
+      const a = -(spin + rand(i * 3) * Math.PI * 2);
+      const d = radiusPx * Math.sqrt(rand(i * 3 + 1)) * 0.8;
+      const size = radiusPx * (0.08 + 0.2 * rand(i * 3 + 2));
+      const x = at.x + d * Math.cos(a);
+      const y = at.y + d * Math.sin(a);
+      if (body.surface === 'grass' && body.seaColor !== undefined) g.ellipse(x, y, size * 1.4, size).fill({ color: body.seaColor, alpha: 0.9 });
+      else if (body.surface === 'regolith' || body.surface === 'rock') g.circle(x, y, size * 0.5).fill({ color: 0x000000, alpha: 0.16 });
+      else if (body.surface === 'sand') g.ellipse(x, y, size * 1.8, size * 0.35).fill({ color: 0xffffff, alpha: 0.12 });
+      else g.circle(x, y, size * 0.4).fill({ color: 0x000000, alpha: 0.25 });
+    }
+    if (body.cloudColor !== undefined) {
+      for (let i = 0; i < 14; i += 1) {
+        const a = -(spin * 0.97 + rand(i * 5 + 90) * Math.PI * 2);
+        const d = radiusPx * Math.sqrt(rand(i * 5 + 91)) * 0.82;
+        const size = radiusPx * (0.06 + 0.12 * rand(i * 5 + 92));
+        g.ellipse(at.x + d * Math.cos(a), at.y + d * Math.sin(a), size * 2, size * 0.5).fill({ color: body.cloudColor, alpha: 0.4 });
+      }
+    }
   }
 
   /** The target's mark: a ring broken into four arcs with ticks pointing inward, unlike any other marker. */
@@ -520,16 +611,21 @@ export class MapView {
     g.stroke({ width: 2, color: TARGET_COLOR });
   }
 
-  /** Apoapsis is a triangle pointing up, periapsis one pointing down: different shapes, not just colours. */
-  private apsis(orbit: MapOrbit, nu: number, text: string, up: boolean): void {
+  /**
+   * Apoapsis and periapsis, KSP-style (Milestone LF): a blue marker with "Ap" or "Pe" in it; the full label only on hover
+   * or once clicked (pinned). Apoapsis still points up and periapsis down, so they differ in shape as well as text.
+   */
+  private apsis(orbit: MapOrbit, nu: number, text: string, up: boolean, key: string): void {
     const local = positionAtTrueAnomaly(orbit.shape, nu);
     const at = this.toScreen({ x: orbit.centre.x + local.x, y: orbit.centre.y + local.y });
     const d = up ? -1 : 1;
+    const color = up ? this.colors.apoapsis : this.colors.periapsis;
     this.icons
-      .poly([at.x, at.y + 7 * d, at.x - 6, at.y - 5 * d, at.x + 6, at.y - 5 * d])
-      .fill(up ? this.colors.apoapsis : this.colors.periapsis)
+      .poly([at.x, at.y + 4 * d, at.x - 7, at.y - 6 * d, at.x - 7, at.y - 16 * d, at.x + 7, at.y - 16 * d, at.x + 7, at.y - 6 * d])
+      .fill(color)
       .stroke({ width: 1, color: 0x0b0f17 });
-    this.label(text, at.x + 10, at.y - 7, 0);
+    this.label(up ? 'Ap' : 'Pe', at.x, at.y - (up ? 16 : -6) - 1, 0.5, true);
+    if (this.labelShown(key, { x: at.x, y: at.y - 6 * d })) this.label(text, at.x + 11, at.y - 7, 0);
   }
 
   /** Sphere-of-influence change: a ring. Atmosphere entry: a square. Impact: a cross. Closest approach: a diamond. */
@@ -549,7 +645,7 @@ export class MapView {
     this.label(approach.label, own.x + 10, own.y + 4, 0);
   }
 
-  private marker(centre: Vec2, marker: MapMarker): void {
+  private marker(centre: Vec2, marker: MapMarker, key = ''): void {
     const at = this.toScreen({ x: centre.x + marker.local.x, y: centre.y + marker.local.y });
     const g = this.icons;
     if (marker.kind === 'soi') {
@@ -565,10 +661,10 @@ export class MapView {
     } else {
       g.poly([at.x, at.y - 6, at.x + 6, at.y, at.x, at.y + 6, at.x - 6, at.y]).stroke({ width: 2, color: 0xf2c14e });
     }
-    this.label(marker.label, at.x + 10, at.y + 4, 0);
+    if (this.labelShown(key, at)) this.label(marker.label, at.x + 10, at.y + 4, 0);
   }
 
-  private label(text: string, x: number, y: number, anchorX: number): void {
+  private label(text: string, x: number, y: number, anchorX: number, onMarker = false): void {
     let label = this.labels[this.usedLabels];
     if (!label) {
       label = new Text({ text: '', style: LABEL_STYLE });
@@ -576,6 +672,17 @@ export class MapView {
       this.labelLayer.addChild(label);
     }
     if (label.text !== text) label.text = text;
+    // Letters printed on a marker: small, dark, centred, and never pushed aside by other labels.
+    label.style.fontSize = onMarker ? 9 : 12;
+    label.style.fill = onMarker ? 0x0b0f17 : 0xd7dde8;
+    label.style.fontWeight = onMarker ? '700' : '400';
+    if (onMarker) {
+      label.anchor.set(anchorX, 0);
+      label.position.set(Math.round(x), Math.round(y));
+      label.visible = true;
+      this.usedLabels += 1;
+      return;
+    }
     label.anchor.set(anchorX, 0);
     // A label that would cover one already placed (the apsides of a near-circular
     // orbit and of the planned one, say) steps down a line, a few times at most.
