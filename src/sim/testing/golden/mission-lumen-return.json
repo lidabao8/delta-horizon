@@ -179,6 +179,93 @@
         "shield": 99.99505262158017
        }
       }
+     },
+     {
+      "id": "vessel-2",
+      "name": "Lumen return debris",
+      "blueprint": {
+       "formatVersion": 4,
+       "name": "Lumen return debris",
+       "parts": [
+        {
+         "id": "d1",
+         "partId": "decoupler",
+         "attachedTo": null,
+         "stage": 1
+        },
+        {
+         "id": "booster-tank",
+         "partId": "tank",
+         "params": {
+          "diameterM": 2.5,
+          "lengthM": 3.4
+         },
+         "attachedTo": {
+          "instanceId": "d1",
+          "node": "bottom"
+         }
+        },
+        {
+         "id": "booster-engine",
+         "partId": "engine-a",
+         "attachedTo": {
+          "instanceId": "booster-tank",
+          "node": "bottom"
+         },
+         "stage": 0
+        }
+       ]
+      },
+      "propellant": {
+       "booster-tank": 0
+      },
+      "bodyId": "cradle",
+      "motion": {
+       "kind": "physics",
+       "r": {
+        "x": 396285.96509676223,
+        "y": 519219.1039192802
+       },
+       "v": {
+        "x": 364.4140755545735,
+        "y": -669.1747568260354
+       }
+      },
+      "angleRad": -1.2298149886920526,
+      "angularRateRadS": -0.00589524493607658,
+      "throttle": 0,
+      "steer": 0,
+      "translate": {
+       "along": 0,
+       "across": 0
+      },
+      "nextStage": 0,
+      "legs": {
+       "deployed": true,
+       "changedAtS": null
+      },
+      "launchedAtS": 0,
+      "isDebris": true,
+      "sasMode": "off",
+      "sasHoldAngleRad": 0.12235769147954856,
+      "velocityReference": "surface",
+      "parachute": {
+       "status": "stowed"
+      },
+      "nodes": [],
+      "records": [],
+      "science": [],
+      "fundedShare": 1,
+      "docked": [],
+      "controlPartId": null,
+      "disabledEngines": [],
+      "heat": {
+       "timeS": 360.31666666666763,
+       "tempsK": {
+        "d1": 250.40595232522702
+       },
+       "ablatorKg": {}
+      }
      }
     ],
     "activeVesselId": "vessel-1",
@@ -1688,11 +1775,6 @@
    ]
   },
   {
-   "type": "debrisRemoved",
-   "timeS": 153.76666666668118,
-   "vesselId": "vessel-2"
-  },
-  {
    "type": "scienceRecorded",
    "timeS": 235.06666666674587,
    "vesselId": "vessel-1",
@@ -1714,6 +1796,11 @@
    "milestone": "orbit",
    "funds": 25000,
    "science": 20
+  },
+  {
+   "type": "debrisRemoved",
+   "timeS": 384.2166666666459,
+   "vesselId": "vessel-2"
   },
   {
    "type": "engineBurnout",

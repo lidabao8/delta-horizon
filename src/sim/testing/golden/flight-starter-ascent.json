@@ -1854,6 +1854,45 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 62555.05597264315,
+       "y": 686155.065646086
+      },
+      "v": {
+       "x": 1003.7616613028182,
+       "y": 580.3129310826132
+      }
+     },
+     "angleRad": 0.49851406330584697,
+     "angularRateRadS": -0.007165014617864855,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -1901,6 +1940,45 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 70557.61023572566,
+       "y": 690527.7654107207
+      },
+      "v": {
+       "x": 996.842607406813,
+       "y": 513.0951656561704
+      }
+     },
+     "angleRad": 0.4411939463629198,
+     "angularRateRadS": -0.007165014617864855,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -1962,6 +2040,45 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 78503.57798089605,
+       "y": 694367.8130764337
+      },
+      "v": {
+       "x": 989.5731233562683,
+       "y": 447.09542548115826
+      }
+     },
+     "angleRad": 0.38387382941999265,
+     "angularRateRadS": -0.007165014617864855,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -2005,6 +2122,45 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 86389.43194402083,
+       "y": 697683.9049763412
+      },
+      "v": {
+       "x": 981.8010542550679,
+       "y": 382.07826454582755
+      }
+     },
+     "angleRad": 0.3265537124770655,
+     "angularRateRadS": -0.007165014617864855,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -2103,6 +2259,45 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 94210.927367226,
+       "y": 700483.316041175
+      },
+      "v": {
+       "x": 973.4796627493228,
+       "y": 317.9061481148757
+      }
+     },
+     "angleRad": 0.26923359553413834,
+     "angularRateRadS": -0.007165014617864855,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -2183,6 +2378,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -2281,6 +2516,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -2361,6 +2636,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -2460,6 +2775,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -2541,6 +2896,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -2640,6 +3035,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -2721,6 +3156,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -2820,6 +3295,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -2901,6 +3416,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -3000,6 +3555,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -3081,6 +3676,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -3180,6 +3815,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -3261,6 +3936,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -3360,6 +4075,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -3441,6 +4196,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -3540,6 +4335,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -3621,6 +4456,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -3720,6 +4595,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -3801,6 +4716,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -3900,6 +4855,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -3981,6 +4976,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -4080,6 +5115,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -4161,6 +5236,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -4260,6 +5375,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -4341,6 +5496,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -4440,6 +5635,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -4521,6 +5756,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -4620,6 +5895,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -4701,6 +6016,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -4800,6 +6155,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -4881,6 +6276,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -4980,6 +6415,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -5061,6 +6536,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -5160,6 +6675,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -5241,6 +6796,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -5340,6 +6935,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -5421,6 +7056,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -5520,6 +7195,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -5601,6 +7316,46 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947394933171,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -5700,6 +7455,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -5790,6 +7585,46 @@
      "fundedShare": 1
     },
     {
+     "id": "vessel-2",
+     "name": "Lumen Starter debris",
+     "parts": [
+      "decoupler-1",
+      "stage-1-tank",
+      "stage-1-engine"
+     ],
+     "propellant": {
+      "stage-1-tank": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 101642.01149256289,
+       "y": 702687.1177322416
+      },
+      "v0": {
+       "x": 964.9777191537147,
+       "y": 257.1054952263182
+      },
+      "t0": 159.66666666668587
+     },
+     "angleRad": 0.21430181679717478,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 0.6518453761281066,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
      "id": "vessel-3",
      "name": "Lumen Starter debris",
      "parts": [
@@ -5857,11 +7692,6 @@
    "type": "engineIgnited",
    "timeS": 98.59999999999569,
    "vesselId": "vessel-1"
-  },
-  {
-   "type": "debrisRemoved",
-   "timeS": 113.96666666666148,
-   "vesselId": "vessel-2"
   },
   {
    "type": "engineBurnout",

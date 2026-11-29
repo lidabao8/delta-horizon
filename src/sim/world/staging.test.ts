@@ -225,25 +225,25 @@ describe('stage separation', () => {
 });
 
 describe('debris far from the active vessel', () => {
-  it('is removed once it is out of range inside the atmosphere', () => {
-    // Stage at 20 km while climbing fast: the spent stage is soon left far behind.
+  it('keeps falling through the air beyond the physics range (Milestone LF), and is removed past the debris range', () => {
+    // Stage at 20 km while climbing fast: the spent stage is soon left more than 5 km behind.
     const state = surfaceStateAt(cradle, Math.PI / 2, 0, 20_000);
-    let world = spawnInFlight(
-      emptyWorld(),
-      starterRocket(),
-      'cradle',
-      { r: state.r, v: { x: state.v.x, y: state.v.y + 600 } },
-      Math.PI / 2,
-      sim,
-      true,
-    ).world;
-    const result = run(world, sim, 60 * 40, (step) =>
-      step === 0 ? [{ type: 'stage' }, { type: 'setThrottle', value: 1 }] : [],
-    );
-    world = result.world;
-    expect(world.vessels.map((vessel) => vessel.id)).toEqual(['vessel-1']);
-    const removed = result.events.find((event) => event.type === 'debrisRemoved');
-    expect(removed).toMatchObject({ vesselId: 'vessel-2' });
+    const start = (context: typeof sim) =>
+      spawnInFlight(emptyWorld(), starterRocket(), 'cradle', { r: state.r, v: { x: state.v.x, y: state.v.y + 600 } }, Math.PI / 2, context, true).world;
+    const commands = (step: number) => (step === 0 ? [{ type: 'stage' as const }, { type: 'setThrottle' as const, value: 1 }] : []);
+    // With the real tuning, after 40 s it is more than 5 km away and still simulated.
+    const kept = run(start(sim), sim, 60 * 40, commands);
+    expect(kept.world.vessels.map((vessel) => vessel.id)).toEqual(['vessel-1', 'vessel-2']);
+    const flown = kept.world.vessels[0]!;
+    const debris = kept.world.vessels[1]!;
+    const a = vesselKinematics(flown, kept.world.timeS, sim).r;
+    const b = vesselKinematics(debris, kept.world.timeS, sim).r;
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(sim.catalog.tuning.physicsRangeM);
+    // With a short debris range, it is removed once beyond it, as before Milestone LF.
+    const short = { ...sim, catalog: { ...sim.catalog, tuning: { ...sim.catalog.tuning, debrisRangeM: sim.catalog.tuning.physicsRangeM } } };
+    const removed = run(start(short), short, 60 * 40, commands);
+    expect(removed.world.vessels.map((vessel) => vessel.id)).toEqual(['vessel-1']);
+    expect(removed.events.find((event) => event.type === 'debrisRemoved')).toMatchObject({ vesselId: 'vessel-2' });
   });
 
   it('is kept while it is in range', () => {

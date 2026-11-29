@@ -17,6 +17,8 @@ export const TuningSchema = z
     }),
     /** Vessels within this distance of the active vessel run in physics mode. */
     physicsRangeM: positive,
+    /** Milestone LF: how far from the flown vessel a dropped stage falling through air stays simulated (absent: physicsRangeM). */
+    debrisRangeM: positive.optional(),
     sasNaturalFrequencyRadS: positive,
     /** Climbing through this altitude switches prograde and retrograde to orbital velocity; descending through it, to surface velocity. */
     velocityReferenceSwitchAltitudeM: positive,

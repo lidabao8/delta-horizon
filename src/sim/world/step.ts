@@ -223,7 +223,10 @@ function manageRange(
     const inAir = inAtmosphere(body, altitudeM);
 
     if (vessel.motion.kind === 'physics') {
-      if (inRange) kept.push(vessel);
+      // Milestone LF (B2.5): dropped stages falling through the air stay in physics, out to a much larger range, so they are
+      // seen to fall and crash instead of vanishing 5 km away.
+      const debrisFalling = vessel.isDebris && inAir && vessel.bodyId === active.bodyId && Math.hypot(r.x - activeR.x, r.y - activeR.y) <= (sim.catalog.tuning.debrisRangeM ?? rangeM);
+      if (inRange || debrisFalling) kept.push(vessel);
       else if (!inAir) kept.push(toRails(vessel, timeS));
       else events.push(lostEvent(vessel, timeS, 'atmosphere'));
     } else if (inRange) {

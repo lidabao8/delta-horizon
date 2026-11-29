@@ -1351,6 +1351,49 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": 21795.052901320523,
+       "y": 696492.4349895263
+      },
+      "v": {
+       "x": 571.4063266858672,
+       "y": 1697.6905069243846
+      }
+     },
+     "angleRad": 1.039613173855477,
+     "angularRateRadS": -0.021855392712182908,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -1394,6 +1437,50 @@
      "isDebris": false,
      "sasMode": "prograde",
      "sasHoldAngleRad": 1.2334947403630332,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -1451,6 +1538,50 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -1497,6 +1628,50 @@
      "velocityReference": "orbit",
      "parachute": {
       "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
      },
      "node": null,
      "records": [],
@@ -1551,6 +1726,50 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -1597,6 +1816,50 @@
      "velocityReference": "orbit",
      "parachute": {
       "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
      },
      "node": null,
      "records": [],
@@ -1651,6 +1914,50 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -1697,6 +2004,50 @@
      "velocityReference": "orbit",
      "parachute": {
       "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
      },
      "node": null,
      "records": [],
@@ -1751,6 +2102,50 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -1797,6 +2192,50 @@
      "velocityReference": "orbit",
      "parachute": {
       "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
      },
      "node": null,
      "records": [],
@@ -1851,6 +2290,50 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -1897,6 +2380,50 @@
      "velocityReference": "orbit",
      "parachute": {
       "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
      },
      "node": null,
      "records": [],
@@ -1951,6 +2478,50 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -1997,6 +2568,50 @@
      "velocityReference": "orbit",
      "parachute": {
       "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
      },
      "node": null,
      "records": [],
@@ -2051,6 +2666,50 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -2097,6 +2756,50 @@
      "velocityReference": "orbit",
      "parachute": {
       "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
      },
      "node": null,
      "records": [],
@@ -2151,6 +2854,50 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -2197,6 +2944,50 @@
      "velocityReference": "orbit",
      "parachute": {
       "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
      },
      "node": null,
      "records": [],
@@ -2251,6 +3042,50 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -2297,6 +3132,50 @@
      "velocityReference": "orbit",
      "parachute": {
       "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
      },
      "node": null,
      "records": [],
@@ -2351,6 +3230,50 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -2397,6 +3320,50 @@
      "velocityReference": "orbit",
      "parachute": {
       "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
      },
      "node": null,
      "records": [],
@@ -2451,6 +3418,50 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -2497,6 +3508,50 @@
      "velocityReference": "orbit",
      "parachute": {
       "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
      },
      "node": null,
      "records": [],
@@ -2551,6 +3606,50 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -2597,6 +3696,50 @@
      "velocityReference": "orbit",
      "parachute": {
       "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
      },
      "node": null,
      "records": [],
@@ -2651,6 +3794,50 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   },
@@ -2697,6 +3884,50 @@
      "velocityReference": "orbit",
      "parachute": {
       "status": "armed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
      },
      "node": null,
      "records": [],
@@ -2751,6 +3982,50 @@
      "node": null,
      "records": [],
      "fundedShare": 1
+    },
+    {
+     "id": "vessel-2",
+     "name": "Three tanks debris",
+     "parts": [
+      "decoupler",
+      "tank-a",
+      "tank-b",
+      "tank-c",
+      "engine"
+     ],
+     "propellant": {
+      "tank-a": 0,
+      "tank-b": 0,
+      "tank-c": 0
+     },
+     "bodyId": "cradle",
+     "motion": {
+      "kind": "rails",
+      "r0": {
+       "x": 26262.41162166366,
+       "y": 709538.8996133934
+      },
+      "v0": {
+       "x": 569.1691059193114,
+       "y": 1633.814628318351
+      },
+      "t0": 63.83333333333099
+     },
+     "angleRad": 0.8684125976100545,
+     "angularRateRadS": 0,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": true,
+     "sasMode": "off",
+     "sasHoldAngleRad": 1.364530012176653,
+     "velocityReference": "orbit",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1
     }
    ]
   }
@@ -2780,11 +4055,6 @@
    "type": "engineIgnited",
    "timeS": 41.13333333333228,
    "vesselId": "vessel-1"
-  },
-  {
-   "type": "debrisRemoved",
-   "timeS": 55.949999999998106,
-   "vesselId": "vessel-2"
   },
   {
    "type": "engineBurnout",

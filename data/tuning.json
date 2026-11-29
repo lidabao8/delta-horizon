@@ -5,6 +5,7 @@
     "maxTiltRad": 0.35
   },
   "physicsRangeM": 5000,
+  "debrisRangeM": 150000,
   "sasNaturalFrequencyRadS": 2,
   "velocityReferenceSwitchAltitudeM": 30000,
   "physicsWarpLevels": [1, 2, 3, 4, 8, 16],
