@@ -1,5 +1,5 @@
 import { airAt } from '../bodies/atmosphere';
-import { surfaceRadiusM } from '../bodies/terrain';
+import { maxTerrainM, surfaceRadiusM } from '../bodies/terrain';
 import { getBody } from '../bodies/system';
 import type { Blueprint } from '../data/blueprintSchema';
 import { timeToRadius } from '../orbit/events';
@@ -137,8 +137,9 @@ export function timeToImpact(vessel: VesselState, timeS: number, sim: SimContext
   if (vessel.motion.kind === 'landed') return null;
   const body = getBody(sim.bodies, vessel.bodyId);
   const { r, v } = vesselKinematics(vessel, timeS, sim);
-  // Milestone LF: the ground below now (the terrain there); hills further along the path are not looked ahead to.
-  const groundM = surfaceRadiusM(body, r, timeS) + groundClearanceM(vessel, sim);
+  // Milestone LF: around an airless body, the top of the highest hills, exactly what the event finder (rails warp's
+  // impact stop) uses; in air, the ground below now (hills further along the path are not looked ahead to).
+  const groundM = (body.atmosphere ? surfaceRadiusM(body, r, timeS) : body.radiusM + maxTerrainM(body)) + groundClearanceM(vessel, sim);
   const inS = nearlyRadial(r, v, body.mu) ? radialTimeToRadius(r, v, body.mu, groundM) : timeToRadius({ r, v }, body.mu, groundM, 'inward');
   if (inS === null) return null;
   return { inS, exact: body.atmosphere === null };

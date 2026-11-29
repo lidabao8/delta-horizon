@@ -1,4 +1,5 @@
 import { surfaceStateAt } from '../bodies/rotation';
+import { terrainHeightM } from '../bodies/terrain';
 import { getBody } from '../bodies/system';
 import { parseBlueprint, type Blueprint } from '../data/blueprintSchema';
 import { assemble, fullPropellant } from '../vessel/assemble';
@@ -56,7 +57,8 @@ export function overLumen(blueprint: Blueprint, legs: LegsState, { gapM = 0.05, 
   const longitudeRad = 0.3;
   // Tilted, a corner sits lower than the base: start a little higher so the gap is to that corner.
   const standM = standingHeightM(assembly, props, legs.deployed) + gapM + 2 * Math.sin(Math.abs(tiltRad));
-  const state = surfaceStateAt(lumen, longitudeRad, 0, standM);
+  // Milestone LF: above the ground there, which on Lumen has low hills.
+  const state = surfaceStateAt(lumen, longitudeRad, 0, standM + terrainHeightM(lumen, longitudeRad));
   const radiusM = Math.hypot(state.r.x, state.r.y);
   const up = { x: state.r.x / radiusM, y: state.r.y / radiusM };
   const world = spawnInFlight(

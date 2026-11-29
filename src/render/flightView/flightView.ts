@@ -17,6 +17,7 @@ import { ParticleLayer } from '../effects/particles';
 import { drawParachute } from './parachute';
 import { drawPlume } from './plume';
 import { SkyLayer } from './sky';
+import { terrainHeightM } from '../../sim/bodies/terrain';
 import { PartLightingFilter, lightInDrawing, litShapes } from '../partLighting';
 import { StarLayer } from './stars';
 import { drawBell, engineKind } from './engineGraphic';
@@ -234,6 +235,7 @@ export class FlightView {
         ...(body.atmosphere && appearance.skyLowColor ? { hazeColor: hexToNumber(appearance.skyLowColor) } : {}),
         ...(appearance.clouds ? { cloudColor: hexToNumber(appearance.clouds) } : {}),
         ...(frame.sunFromBodyRad !== undefined ? { sunRad: frame.sunFromBodyRad } : {}),
+        ...(body.terrain ? { heightAt: (lon: number) => terrainHeightM(body, lon) } : {}),
       },
       body.launchSite ? { longitudeRad: body.launchSite.longitudeRad } : null,
     );
@@ -273,10 +275,11 @@ export class FlightView {
 
     this.explosions.update(frame.timeS, (longitudeRad) => {
       const upRad = frame.bodyRotationRad + longitudeRad;
+      const groundR = body.radiusM + terrainHeightM(body, longitudeRad);
       return {
         position: {
-          x: view.centreX + body.radiusM * Math.cos(upRad),
-          y: view.centreY + body.radiusM * Math.sin(upRad),
+          x: view.centreX + groundR * Math.cos(upRad),
+          y: view.centreY + groundR * Math.sin(upRad),
         },
         upRad,
       };
@@ -294,8 +297,9 @@ export class FlightView {
       const upRad = frame.bodyRotationRad + flag.longitudeRad;
       const ux = Math.cos(upRad);
       const uy = Math.sin(upRad);
-      const baseX = view.centreX + body.radiusM * ux;
-      const baseY = view.centreY + body.radiusM * uy;
+      const groundR = body.radiusM + terrainHeightM(body, flag.longitudeRad);
+      const baseX = view.centreX + groundR * ux;
+      const baseY = view.centreY + groundR * uy;
       if (Math.hypot(baseX, baseY) > view.viewRadiusM * 1.5) continue;
       // Across the ground, toward the east (counter-clockwise): the banner flies that way.
       const ax = -uy;

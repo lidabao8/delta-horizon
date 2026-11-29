@@ -128,6 +128,7 @@
         "meanAnomalyAtEpochRad": 0,
         "direction": "cw"
       },
+      "terrain": { "amplitudeM": 60, "wavelengthM": 3000, "seed": 11 },
       "appearance": {
         "groundColor": "#a9a7a0",
         "soilColor": "#6f6d68",

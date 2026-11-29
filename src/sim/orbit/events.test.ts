@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { maxTerrainM } from '../bodies/terrain';
 import { testSim } from '../testing/sim';
 import { findNextEvent, timeToRadius } from './events';
 import { elementsFromState } from './elements';
@@ -90,7 +91,8 @@ describe('findNextEvent', () => {
     const { event } = find(start, lumen, 4);
     expect(event!.kind).toBe('impact');
     const at = propagateKepler(start, lumen.mu, event!.inS);
-    expect(Math.hypot(at.r.x, at.r.y) - lumen.radiusM).toBeCloseTo(4, 2);
+    // Milestone LF: measured from the top of the highest hills, where the vessel could first touch.
+    expect(Math.hypot(at.r.x, at.r.y) - lumen.radiusM - maxTerrainM(lumen)).toBeCloseTo(4, 2);
   });
 
   it('is immediate when already inside the atmosphere', () => {

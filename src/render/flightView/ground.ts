@@ -1,6 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import { PALETTE, shade } from '../palette';
 import { arcSegments, pushArc, visibleHalfAngle, type ArcView } from './arc';
+import { PAD_BLEND_M, PAD_FLAT_M } from '../../sim/bodies/terrain';
 
 /** Candidate spacings for the surface markings, in metres along the ground. */
 const MARK_SPACINGS_M = [10, 100, 1000, 10_000, 100_000, 1_000_000];
@@ -22,12 +23,34 @@ export interface GroundStyle {
   readonly cloudColor?: number;
   /** Direction from the body's centre to its star (rad, body frame), for the night side seen from space. */
   readonly sunRad?: number;
+  /** Milestone LF: the sim's terrain height at a body-fixed longitude (m); the ground is drawn along it. Absent: flat. */
+  readonly heightAt?: (longitudeRad: number) => number;
 }
 
 export interface PadPlacement {
   /** Body-fixed longitude of the pad's centre. */
   readonly longitudeRad: number;
 }
+
+/**
+ * Points along the ground (the sim's terrain), like `pushArc` at the body's radius but following the hills: each point at
+ * its own body-fixed longitude's height, less `depthM` below it. With no terrain it is exactly `pushArc`.
+ */
+function pushGround(out: number[], view: ArcView, radiusM: number, rotationRad: number, heightAt: ((lon: number) => number) | undefined, fromRad: number, toRad: number, segments: number, depthM = 0): void {
+  if (!heightAt) {
+    pushArc(out, view, radiusM - depthM, fromRad, toRad, segments);
+    return;
+  }
+  for (let i = 0; i <= segments; i += 1) {
+    const angle = fromRad + ((toRad - fromRad) * i) / segments;
+    const r = radiusM + heightAt(angle - rotationRad) - depthM;
+    out.push(view.centreX + r * Math.cos(angle), view.centreY + r * Math.sin(angle));
+  }
+}
+
+/** Enough points to follow the hills: about one every `spacingM` of ground, and never fewer than the round arc needs. */
+const groundSegments = (spanRad: number, radiusM: number, zoom: number, terrain: boolean, max = 256): number =>
+  terrain ? Math.min(1024, Math.max(arcSegments(spanRad, radiusM, zoom, max), Math.ceil((Math.abs(spanRad) * radiusM) / 150))) : arcSegments(spanRad, radiusM, zoom, max);
 
 // ---- Deterministic noise along the body-fixed longitude (drawing only) ----
 
@@ -54,8 +77,8 @@ export function mixColor(a: number, b: number, t: number): number {
 }
 
 const HILL_AMPLITUDE_M: Readonly<Record<SurfaceKind, number>> = { grass: 900, rock: 1500, sand: 380, regolith: 700, scorched: 650 };
-/** No hills or seas this close to the pad (metres along the ground), so the launch site stays flat and dry. */
-const PAD_CLEAR_M = 4000;
+/** No decorative hills or seas this close to the pad: the sim's own flat zone (`bodies/terrain.ts`), so the two agree. */
+const PAD_CLEAR_M = PAD_FLAT_M + PAD_BLEND_M;
 
 /**
  * The ground: only the arc of the body that is on screen, a surface layer
@@ -112,7 +135,7 @@ export class GroundLayer {
       const from = view.focusAngleRad - halfAngle;
       const to = view.focusAngleRad + halfAngle;
       const points: number[] = [];
-      pushArc(points, view, bodyRadiusM, from, to, arcSegments(2 * halfAngle, bodyRadiusM, view.zoom));
+      pushGround(points, view, bodyRadiusM, bodyRotationRad, style.heightAt, from, to, groundSegments(2 * halfAngle, bodyRadiusM, view.zoom, Boolean(style.heightAt)));
       // Close the shape well below the bottom of the screen.
       const deepRadiusM = Math.max(0, bodyRadiusM - 2.5 * view.viewRadiusM);
       pushArc(points, view, deepRadiusM, to, from, 1);
@@ -249,19 +272,19 @@ export class GroundLayer {
     for (let k = first; k <= last; k += 1) {
       const from = bodyRotationRad + k * stepRad;
       const to = from + stepRad;
-      const segments = arcSegments(stepRad, bodyRadiusM, view.zoom, 64);
+      const segments = groundSegments(stepRad, bodyRadiusM, view.zoom, Boolean(style.heightAt), 64);
       const sea = this.isSea(k * stepRad + stepRad / 2, style);
       const points: number[] = [];
-      pushArc(points, view, bodyRadiusM, from, to, segments);
-      pushArc(points, view, bodyRadiusM - depthM, to, from, segments);
+      pushGround(points, view, bodyRadiusM, bodyRotationRad, style.heightAt, from, to, segments);
+      pushGround(points, view, bodyRadiusM, bodyRotationRad, style.heightAt, to, from, segments, depthM);
       // Every tenth band is darker still, as a longer-range reference.
       const color = sea ? style.seaColor! : k % 10 === 0 ? shade(style.groundColor, subtle ? 0.82 : 0.7) : colors[Math.abs(k) % 2]!;
       this.surface.poly(points).fill(color);
       if (!subtle) continue;
       // The lit top strip: brighter grass, or the sea's foam line.
       const top: number[] = [];
-      pushArc(top, view, bodyRadiusM, from, to, segments);
-      pushArc(top, view, bodyRadiusM - topM, to, from, segments);
+      pushGround(top, view, bodyRadiusM, bodyRotationRad, style.heightAt, from, to, segments);
+      pushGround(top, view, bodyRadiusM, bodyRotationRad, style.heightAt, to, from, segments, topM);
       this.surface.poly(top).fill(sea ? mixColor(style.seaColor!, 0xffffff, 0.45) : shade(style.groundColor, 1.18));
     }
   }
@@ -289,8 +312,9 @@ export class GroundLayer {
       const uy = Math.sin(a);
       const sx = -uy;
       const sy = ux;
-      const bx = view.centreX + radiusM * ux;
-      const by = view.centreY + radiusM * uy;
+      const groundR = radiusM + (style.heightAt ? style.heightAt(a - rotationRad) : 0);
+      const bx = view.centreX + groundR * ux;
+      const by = view.centreY + groundR * uy;
       const at = (across: number, up: number): [number, number] => [bx + sx * across + ux * up, by + sy * across + uy * up];
       if (kind === 'grass' && r < 0.45) {
         // A tuft: three blades.

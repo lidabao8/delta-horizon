@@ -99,7 +99,7 @@
  "events": [
   {
    "type": "destroyed",
-   "timeS": 0.44999999999999996,
+   "timeS": 0.016666666666666666,
    "vesselId": "vessel-1"
   }
  ]

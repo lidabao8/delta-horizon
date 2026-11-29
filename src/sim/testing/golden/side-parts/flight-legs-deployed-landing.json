@@ -23,12 +23,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": -171992.33326423386,
-       "y": -53203.4633335665
+       "x": -172031.97149942286,
+       "y": -53215.72487658101
       },
       "v": {
-       "x": 0.1313143313999272,
-       "y": 9.727086550676038
+       "x": 0.1306840795339701,
+       "y": 9.729123983620777
       }
      },
      "angleRad": -2.4415926535897934,
@@ -84,12 +84,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": -171989.01456953594,
-       "y": -53183.06392320563
+       "x": -172028.65547340343,
+       "y": -53195.321826900814
       },
       "v": {
-       "x": 3.187448609584504,
-       "y": 10.672287542594596
+       "x": 3.185410131315396,
+       "y": 10.67388943938038
       }
      },
      "angleRad": -2.4415926535897934,
@@ -145,12 +145,12 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": -171979.58312440643,
-       "y": -53160.77430611449
+       "x": -172019.22951379913,
+       "y": -53173.02944152586
       },
       "v": {
-       "x": 6.2441009778505245,
-       "y": 11.617304455732667
+       "x": 6.240653837421989,
+       "y": 11.618470840282768
       }
      },
      "angleRad": -2.4415926535897934,
@@ -207,16 +207,16 @@
      "bodyId": "lumen",
      "motion": {
       "kind": "landed",
-      "longitudeRad": 0.2999999693455919
+      "longitudeRad": 0.2999999693589075
      },
-     "angleRad": 3.44128421874912,
+     "angleRad": 3.4412842187624357,
      "angularRateRadS": -0.000051400697710811424,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "off",
-     "sasHoldAngleRad": 3.44128421874912,
+     "sasHoldAngleRad": 3.4412842187624357,
      "velocityReference": "surface",
      "parachute": {
       "status": "stowed"
@@ -263,16 +263,16 @@
      "bodyId": "lumen",
      "motion": {
       "kind": "landed",
-      "longitudeRad": 0.2999999693455919
+      "longitudeRad": 0.2999999693589075
      },
-     "angleRad": 3.4411814173536985,
+     "angleRad": 3.441181417367014,
      "angularRateRadS": -0.000051400697710811424,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "off",
-     "sasHoldAngleRad": 3.4411814173536985,
+     "sasHoldAngleRad": 3.441181417367014,
      "velocityReference": "surface",
      "parachute": {
       "status": "stowed"
@@ -319,16 +319,16 @@
      "bodyId": "lumen",
      "motion": {
       "kind": "landed",
-      "longitudeRad": 0.2999999693455919
+      "longitudeRad": 0.2999999693589075
      },
-     "angleRad": 3.441078615958277,
+     "angleRad": 3.4410786159715925,
      "angularRateRadS": -0.000051400697710811424,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "off",
-     "sasHoldAngleRad": 3.441078615958277,
+     "sasHoldAngleRad": 3.4410786159715925,
      "velocityReference": "surface",
      "parachute": {
       "status": "stowed"
@@ -364,8 +364,8 @@
    "timeS": 4.466666666666656,
    "vesselId": "vessel-1",
    "bodyId": "lumen",
-   "descentSpeedMS": 10.142855924233258,
-   "horizontalSpeedMS": 0.0030176223334636987
+   "descentSpeedMS": 10.139562820755318,
+   "horizontalSpeedMS": 0.003016866174551769
   },
   {
    "type": "firstLanding",

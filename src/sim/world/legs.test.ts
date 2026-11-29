@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { bodyRotationAt } from '../bodies/rotation';
 import { getBody } from '../bodies/system';
 import type { Blueprint } from '../data/blueprintSchema';
 import { lowestCorner } from '../flight/contact';
@@ -122,15 +123,19 @@ describe('deploying and stowing', () => {
       const vessel = activeVessel(world)!;
       const assembly = assemble(vessel.blueprint, catalog);
       const { r, angleRad } = vesselKinematics(vessel, world.timeS, sim);
-      return lowestCorner(lumen, r, angleRad, contactShape(assembly, massProps(assembly, vessel.propellant), false)).altitudeM;
+      // Milestone LF: against the ground there (Lumen has low hills).
+      return lowestCorner(lumen, r, angleRad, contactShape(assembly, massProps(assembly, vessel.propellant), false), bodyRotationAt(lumen, world.timeS)).altitudeM;
     };
     const longitude = (activeVessel(world)!.motion as { longitudeRad: number }).longitudeRad;
-    // Within a few micrometres: Lumen's curve lifts the engine's corner, 0.6 m off the axis, by about 1 µm.
-    expect(Math.abs(lowest())).toBeLessThan(5e-6);
+    // Within a centimetre: a landed vessel stands upright (Milestone LF keeps it so), so on one of Lumen's gentle slopes
+    // a corner 0.6 m off the axis floats by about slope × 0.6 m (before terrain: within a few micrometres).
+    expect(Math.abs(lowest())).toBeLessThan(0.01);
+    const settled = lowest();
     for (let step = 0; step < 300; step += 1) world = tickWorld(world, [], sim).world;
     world = tickWorld(world, [{ type: 'setWarp', index: warpToIndex(tuning) }], sim).world;
     for (let step = 0; step < 30; step += 1) world = tickWorld(world, [], sim).world;
-    expect(Math.abs(lowest())).toBeLessThan(5e-6);
+    // It does not move under the vessel: the same height after standing and warping.
+    expect(Math.abs(lowest() - settled)).toBeLessThan(5e-6);
     expect(activeVessel(world)!.motion).toEqual({ kind: 'landed', longitudeRad: longitude });
   });
 
