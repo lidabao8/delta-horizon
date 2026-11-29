@@ -97,7 +97,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     place: 'flight',
     title: 'Throttle up',
     body: (key) => [
-      'The panels at the bottom show your flight: height and speeds on the left, which way you point in the middle, engine and controls on the right.',
+      'Your height is at the top of the screen, which way you point is the ball at the bottom, the throttle is the arc beside it, the stages are down the left edge, and every figure is in the Flight data window on the right.',
       `Set full throttle: press ${key('throttleFull')}.`,
     ],
     target: 'throttle',

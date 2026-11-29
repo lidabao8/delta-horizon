@@ -122,3 +122,10 @@ What of `DESIGN.md` exists, section by section, first written 2026-11-14 and upd
 - Lit, shaded parts and planets; five engine forms; decoupler shrouds; one continuous sky on one colour curve shared with the map; one capped particle layer (exhaust smoke, RCS jets); gimbal swing in flight; star parallax: **built** (Milestone 6; the builder does not animate the gimbal, and the light is fixed, not the sun's direction).
 - Part sprites: **partly built** (Milestone S): the first set (capsule, tank, Engine A, Vacuum, Lander, Solid motor, decoupler) as generated PNGs; the other parts and the Gimbal engine are still drawn by code.
 - Dropped stages that persist and collide: **not built** (waiting for a decision; it would change goldens).
+
+## Look and feel (Milestone LF, 2026-11-29)
+
+- KSP + ZTheme-style interface (flight HUD, builder, map, tracking station, menus, space-center campus, research graph): **built**.
+- SFS-style world (outlined parts, flames, smoke, explosions, ground, launch site, clouds, planets from space): **built**; part images for every part: **not built** (drawn by code in the same style).
+- Dynamic part lighting from the real sun direction, with planet shadow: **built**; cast shadows between parts: **not built**.
+- Dropped stages that persist: **built** (to 150 km). Real terrain: **built** (no tipping on slopes). Tank colors: **built**. Crew portraits: **built, derived** (a real crew is Milestone 13).

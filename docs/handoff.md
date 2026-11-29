@@ -4,6 +4,20 @@
 
 Updated 2026-11-24. Read `CLAUDE.md` (rules; the full decisions are in `docs/decisions.md`), then this file, then `docs/design-status.md` (what of `DESIGN.md` exists). Each milestone's plan is `docs/milestone-N.md`. The sections below run newest first; older history is in `docs/archive/handoff-history.md`. Still queued, not scheduled: every engine gimbals (remove the Gimbal Engine) and an RCS off switch. Debris persistence waits for the user (`docs/milestone-6b.md`). `docs/roadmap.md` holds the approved order. `git log --oneline` has one commit per step.
 
+## Milestone LF: look and feel (built 2026-11-29)
+
+An SFS-style world and a KSP + ZTheme-style interface; plan, item list and what differs: `docs/milestone-lf.md`, `docs/look-and-feel-proposal.md`. Drawing and interface almost everywhere; the sim changed only for persistent debris (`tuning.debrisRangeM`), real terrain (`bodies/terrain.ts`, `terrain` in `bodies.json`) and the split altitude readout (`seaLevelAltitudeM`). Tank skins are `params.skin` (drawing only). Part lighting: `render/partLighting.ts` (WebGL; `__dhLights[i].debug = 1` and `__dhSunOffset` in the dev build).
+
+**Known limits:** landed vessels stay upright on slopes; no cast shadows between parts; crew are derived, not saved; rails warp removes falling debris; a rails vessel whose periapsis lies within an airless world's hills counts as an impact.
+
+**Hand checks (from 113):**
+113. Frame rate on the MacBook Air at High, Medium and Low (supersampling 1.5× / 1.25× / 1×), on the pad with a booster launch and in "Many flights". If High is too slow, lower its supersampling.
+114. Turn the rocket in orbit: the lit side follows the sun (the glow at the screen's edge), and in a planet's shadow the rocket goes dark.
+115. Launch a booster rocket: the boosters fall away, keep falling and crash; scorch marks stay on the ground.
+116. Land on Lumen and on Cradle away from the pad: the lander stands on the drawn hills at altitude 0.
+117. Builder: right click a tank, cycle its color; save, reload and launch: the color stays.
+118. The guided first launch from start to finish: every ring points at something visible (the Flight data window must be open for the apoapsis step).
+
 ## Milestone UX: small details from KSP and Spaceflight Simulator (2026-11-26)
 
 - **What exists.** Builder: part search, subassemblies ("Save as subassembly" in a part's menu; Designs → Add to rocket), design cards (drawing, mass, parts, Δv, cost), a pre-launch checklist that asks "Launch anyway?", the action-group item in a part's menu, the Δv map button. Flight: keys 1 to 9 for action groups, C for camera modes (Auto, Chase, Free), H to zoom to fit, a small shake at lift-off and staging, Rename vessel (pause menu, capsule menu), Plant flag and Lights (capsule menu), launch clamps (Staging node), the Light part (starting node), night on the ground. Map: the body panel when a body is focused, the Δv map, times on the impact and atmosphere markers, Copy node, flags. Space center: Records. New game: two sandbox cheats. Saves: three autosaves. Plan, defaults and what differs: `docs/milestone-ux.md`.
