@@ -126,9 +126,9 @@ export class BuilderView {
   }
 
   update(frame: BuilderFrame): void {
-    // The rocket stands left of centre, leaving room for the side panel.
+    // Milestone LF: the rocket stands between the parts list (left) and the staging stack (right), a little right of centre.
     this.origin = {
-      x: frame.screenWidth * 0.38 + this.pan.x,
+      x: frame.screenWidth * 0.52 + this.pan.x,
       y: frame.screenHeight * 0.86 + this.pan.y,
     };
     this.world.position.set(this.origin.x, this.origin.y);

@@ -165,7 +165,7 @@ export class BuilderScene {
       const target = event.target as Element | null;
       if (target === canvas) return;
       // A click anywhere in the side panel puts the carried part there: it is deleted (a new part is just dropped).
-      if (target?.closest('.builder-panel')) {
+      if (target?.closest('.bp-parts')) {
         this.cursor = { x: event.clientX, y: event.clientY };
         this.drop(event);
         return;
@@ -364,7 +364,7 @@ export class BuilderScene {
         this.reorientSelection(action === 'rotatePart' ? 'turn' : 'flip');
         return true;
       case 'toggleEngineerPanel':
-        this.engineerPanelOpen = !this.engineerPanelOpen;
+        this.toggleEngineerPanel();
         return true;
       case 'zoomToFit':
         // Milestone UX: the view fits the rocket again on the next frame.
@@ -554,7 +554,7 @@ export class BuilderScene {
     const carry = this.carry!;
     const centre = this.carriedCentre();
     const element = document.elementFromPoint(event.clientX, event.clientY);
-    const where = element === this.canvas ? 'rocketArea' : element?.closest('.builder-panel') ? 'palette' : 'elsewhere';
+    const where = element === this.canvas ? 'rocketArea' : element?.closest('.bp-parts') ? 'palette' : 'elsewhere';
     // Worked out while the carry still shows (the rocket is drawn lifted during it).
     const spot = where === 'rocketArea' && carry.moved ? this.snapFor(carry, centre) : null;
     const origin = this.rootTable(carry.rest);
@@ -724,6 +724,11 @@ export class BuilderScene {
   }
 
   /** The staging list: each stage's parts, a twin pair shown once. */
+  /** Shows or hides the engineer's panel (the Tab key, or the builder's toolbar). */
+  toggleEngineerPanel(): void {
+    this.engineerPanelOpen = !this.engineerPanelOpen;
+  }
+
   private stagingRows(): StagingRow[] {
     if (this.blank) return [];
     const design = staged(this.design, this.sim.catalog);
@@ -735,6 +740,7 @@ export class BuilderScene {
         stage,
         parts: shown.map((part) => ({
           id: part.id,
+          partId: part.partId,
           label: `${this.sim.catalog.parts[part.partId]!.name}${part.mirror && parts.some((other) => other.id === part.mirror) ? ' ×2' : ''}`,
         })),
       };

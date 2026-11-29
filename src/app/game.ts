@@ -746,6 +746,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     },
     back: () => setMode('spaceCentre'),
     deltaVMap: () => openDeltaVMap(),
+    toggleEngineer: () => builder.toggleEngineerPanel(),
     menuAction: (action) => {
       if (action.kind === 'subassembly') {
         const piece = builder.selectedPiece();

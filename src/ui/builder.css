@@ -404,3 +404,456 @@
   font-size: 0.75rem;
   color: var(--text-dim);
 }
+
+/* ======================================================================
+   Milestone LF: the builder's interface in KSP's assembly-building layout.
+   ====================================================================== */
+.builder-panel.bp {
+  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  padding: 0;
+  background: none;
+  border: none;
+  overflow: visible;
+  pointer-events: none;
+  display: block;
+}
+.bp > * {
+  pointer-events: auto;
+}
+.bp .builder-hint.bp-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 0.5rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+  color: #cfe0f5;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* Top bar */
+.bp-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.6rem;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 0.4rem;
+  background: var(--panel-solid);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.5);
+}
+.bp-top-left,
+.bp-top-right {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+}
+.bp-top-right {
+  justify-content: flex-end;
+}
+.bp-top .builder-name {
+  width: 22rem;
+  text-align: center;
+  font-weight: 700;
+  color: var(--subheading);
+  background: var(--panel-sunken);
+  border: 1px solid #2c2f35;
+  padding: 0.25rem 0.5rem;
+}
+.bp-icon-button {
+  all: unset;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  background: var(--panel-raised);
+  color: #e8e8e8;
+  cursor: pointer;
+  --icon-accent: #1b1d21;
+}
+.bp-icon-button .icon {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.bp-icon-button:hover {
+  filter: brightness(1.2);
+}
+.bp-icon-button[disabled] {
+  opacity: 0.35;
+  cursor: default;
+}
+.bp-cyan {
+  background: #1b8fa0;
+}
+.bp-yellow {
+  background: #c49a14;
+}
+.bp-blue {
+  background: #2167b8;
+}
+.bp-green {
+  background: #3d9a2a;
+}
+.bp-red {
+  background: #b82a22;
+}
+.bp-round {
+  border-radius: 50%;
+}
+.bp-round-on {
+  background: var(--good);
+  box-shadow: 0 0 6px rgb(120 240 90 / 0.6);
+}
+
+/* Parts list */
+.bp-parts-column {
+  position: absolute;
+  top: 2.6rem;
+  left: 0;
+  bottom: 0;
+  width: 23rem;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel-solid);
+}
+.bp-parts {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.bp-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.3rem 0.2rem;
+  background: #141518;
+}
+.bp-tab {
+  background: #2f6fb4;
+}
+.bp-tab.bp-tab-on {
+  background: var(--cyan);
+  box-shadow: inset 3px 0 0 #fff;
+}
+.bp-parts-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.35rem;
+}
+.bp-parts-main .builder-search {
+  background: var(--panel-sunken);
+  border: 1px solid #2c2f35;
+  color: var(--text);
+  padding: 0.25rem 0.45rem;
+  font: inherit;
+}
+.bp-heads {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+}
+.bp-head {
+  all: unset;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  padding: 0.1rem 0;
+  background: var(--panel-raised);
+  cursor: pointer;
+}
+.bp-head.bp-head-on {
+  color: #fff;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.bp-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  grid-template-columns: repeat(3, 1fr) !important;
+  align-content: start;
+}
+.bp .palette-part {
+  background: #2e3137;
+  border: 1px solid #3b3f46;
+  border-radius: 0;
+  position: relative;
+}
+.bp .palette-part::after {
+  content: '+';
+  position: absolute;
+  top: 0;
+  right: 0.25rem;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
+.bp .palette-part:hover {
+  background: #3a3e45;
+  border-color: var(--cyan);
+}
+.bp-funds {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem;
+}
+.bp-funds .hazard {
+  flex: 1;
+}
+.bp-funds-inner {
+  padding: 0.2rem 0.45rem;
+  font-family: var(--digits);
+  font-size: 0.82rem;
+  min-height: 1.1rem;
+}
+.bp-funds-inner .builder-career:empty::before {
+  content: 'Sandbox';
+  color: var(--text-dim);
+}
+.bp-warning-badge {
+  all: unset;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-weight: 700;
+}
+.bp-warning-badge.bp-warning-on {
+  color: var(--warn);
+}
+
+/* Staging (right) */
+.bp-staging {
+  position: absolute;
+  top: 3rem;
+  right: 0.4rem;
+  bottom: 3.2rem;
+  width: 15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  pointer-events: none;
+}
+.bp-staging > * {
+  pointer-events: auto;
+}
+.bp-stack {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  scrollbar-width: none;
+}
+.bp .staging-row.bp-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.25rem 0.35rem;
+  background: var(--panel);
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.bp .staging-row.staging-selected {
+  border-color: var(--cyan);
+}
+.bp .staging-row.staging-new {
+  background: rgb(27 29 33 / 0.6);
+  border: 1px dashed #4a4f58;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  padding: 0.2rem;
+}
+.bp-stage-head {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 700;
+  color: #fff;
+}
+.bp-stage-head .ctl-chip {
+  margin-left: auto;
+}
+.bp-stage-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+}
+.bp .staging-chip.stack-icon {
+  width: 1.8rem;
+  height: 1.8rem;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  font-size: 0;
+}
+.bp .staging-chip-text {
+  width: auto !important;
+  font-size: 0.7rem !important;
+  padding: 0 0.3rem !important;
+}
+.bp-stage-figures {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+}
+.bp-staging-foot {
+  display: flex;
+  gap: 0.3rem;
+  align-items: stretch;
+}
+.bp-total {
+  flex: 1;
+}
+.bp-total-inner {
+  color: #ff9a2e;
+  font-family: var(--digits);
+  font-weight: 700;
+  font-size: 1rem;
+  padding: 0.1rem 0.5rem;
+  text-align: right;
+}
+.bp-reset {
+  all: unset;
+  padding: 0 0.6rem;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 0.78rem;
+  color: #fff;
+  background: repeating-linear-gradient(-45deg, #b82a22 0 6px, #8a1d18 6px 12px);
+  cursor: pointer;
+}
+.bp-reset[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Windows */
+.bp-window {
+  width: 16rem;
+}
+.bp-window[data-window='builder-selected']:not([style*='left']) {
+  left: 24rem;
+  top: 3.4rem;
+}
+.bp-report:not([style*='left']) {
+  right: 16rem;
+  bottom: 3.4rem;
+  left: auto;
+}
+.bp-budget:not([style*='left']) {
+  right: 16rem;
+  top: 3.4rem;
+  left: auto;
+}
+.bp-report ul {
+  margin: 0;
+  padding-left: 1rem;
+  font-size: 0.8rem;
+}
+.bp-report .builder-issues li {
+  color: #ff8a7a;
+}
+.bp-report .builder-warnings li {
+  color: var(--warn);
+}
+
+/* Toolbar (bottom right) */
+.bp-toolbar {
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  display: flex;
+  gap: 2px;
+  padding: 0.2rem;
+  background: var(--panel);
+}
+.bp-toolbar .bp-icon-button {
+  background: transparent;
+}
+.bp-toolbar .bp-icon-button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+/* Engineer's panel (Δv tools) as a window by the staging stack */
+.engineer {
+  left: auto;
+  right: 16rem;
+  bottom: 3.4rem;
+  border: none;
+  padding-top: 0;
+}
+.engineer > .panel-title:first-child {
+  margin: 0 -0.9rem 0.5rem;
+  padding: 0.25rem 0.6rem;
+  background: var(--title-bar);
+  color: #fff;
+}
+
+/* The part hover card */
+.part-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 24rem;
+}
+.part-card-title {
+  color: #c8f05a;
+  font-weight: 700;
+}
+.part-card-body {
+  display: flex;
+  gap: 0.6rem;
+}
+.part-card-picture {
+  width: 5rem;
+  height: 5rem;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--panel-sunken);
+}
+.part-card-picture img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.part-card-picture .icon {
+  width: 3rem;
+  height: 3rem;
+}
+.part-card-stats {
+  font-size: 0.78rem;
+  color: #8cc8ff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+}
+.part-card-stats b {
+  color: #b8dcff;
+}
+.part-card-text {
+  font-size: 0.78rem;
+  color: var(--text);
+}
+.part-card-foot {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.part-card-cost,
+.part-card-more {
+  color: var(--heading);
+}
