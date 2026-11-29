@@ -442,6 +442,7 @@ export class FlightScene {
       vessels,
       ...(flags.length > 0 ? { flags } : {}),
       night,
+      ...(star ? { sunFromBodyRad: Math.atan2(-star.y, -star.x) } : {}),
     };
     this.view.update(frame);
     this.lastFrame = frame;

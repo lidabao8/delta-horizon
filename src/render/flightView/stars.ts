@@ -1,4 +1,4 @@
-import { Container, Graphics, GraphicsContext } from 'pixi.js';
+import { Container, Graphics, GraphicsContext, Sprite, Texture } from 'pixi.js';
 import { PALETTE } from '../palette';
 
 /** Side of the square the stars are scattered over (px). Larger than any screen's diagonal. */
@@ -55,8 +55,50 @@ export class StarLayer {
       this.tiers.push(holder);
       this.container.addChild(holder);
     }
+    // Milestone LF (B4.3): a faint galaxy band across the far stars, a soft glow and a dense run of faint dots.
+    const band = new GraphicsContext();
+    const bandRandom = mulberry32(777);
+    const tilt = 0.45;
+    for (let i = 0; i < 90; i += 1) {
+      const along = (bandRandom() - 0.5) * FIELD_PX * 0.95;
+      const across = (bandRandom() - 0.5) * 120;
+      const cx = Math.cos(tilt) * along - Math.sin(tilt) * across;
+      const cy = Math.sin(tilt) * along + Math.cos(tilt) * across;
+      band.ellipse(cx, cy, 200 + bandRandom() * 260, 50 + bandRandom() * 70).fill({ color: bandRandom() < 0.7 ? 0x9fb4ff : 0xffe2c8, alpha: 0.006 });
+    }
+    for (let i = 0; i < 900; i += 1) {
+      const along = (bandRandom() - 0.5) * FIELD_PX * 0.9;
+      const across = (bandRandom() + bandRandom() + bandRandom() - 1.5) * 110;
+      const x = Math.cos(tilt) * along - Math.sin(tilt) * across;
+      const y = Math.sin(tilt) * along + Math.cos(tilt) * across;
+      band.rect(x, y, 0.9, 0.9).fill({ color: 0xdfe6f5, alpha: 0.18 + bandRandom() * 0.25 });
+    }
+    this.container.addChildAt(new Graphics(band), 0);
+    // The star (B4.4): a glow from its direction, kept toward the edge of the view, with a faint flare.
+    this.sun = new Sprite(sunGlowTexture());
+    this.sun.anchor.set(0.5);
+    this.sun.blendMode = 'add';
+    this.sun.visible = false;
+    this.container.addChild(this.sun);
     // Sky coordinates are y-up like the world.
     this.container.scale.set(1, -1);
+  }
+
+  private readonly sun: Sprite;
+
+  /**
+   * Where the star is (direction in the body's frame, rad) and how strongly it shows (0 hidden, e.g. behind a planet or
+   * washed out by the day sky, 1 in open space). Its glow sits toward the edge of the screen in that direction.
+   */
+  setSun(directionRad: number | null, strength: number, screenWidth: number, screenHeight: number): void {
+    this.sun.visible = directionRad !== null && strength > 0.01;
+    if (!this.sun.visible || directionRad === null) return;
+    const reach = Math.hypot(screenWidth, screenHeight) * 0.42;
+    this.sun.position.set(Math.cos(directionRad) * reach, Math.sin(directionRad) * reach);
+    this.sun.alpha = strength;
+    const size = Math.max(screenWidth, screenHeight) * 0.55;
+    this.sun.width = size;
+    this.sun.height = size;
   }
 
   /** Shows a third, two thirds or all of the stars. */
@@ -83,4 +125,33 @@ export class StarLayer {
       copies[3]!.position.set(ox, oy);
     });
   }
+}
+
+let glow: Texture | null = null;
+
+/** A soft white-gold glow with a bright core, made once on a canvas. */
+function sunGlowTexture(): Texture {
+  if (glow) return glow;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const g = canvas.getContext('2d')!;
+  const gradient = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  gradient.addColorStop(0, 'rgba(255,255,250,1)');
+  gradient.addColorStop(0.035, 'rgba(255,250,230,1)');
+  gradient.addColorStop(0.07, 'rgba(255,230,170,0.55)');
+  gradient.addColorStop(0.25, 'rgba(255,200,120,0.12)');
+  gradient.addColorStop(1, 'rgba(255,180,100,0)');
+  g.fillStyle = gradient;
+  g.fillRect(0, 0, size, size);
+  // A thin horizontal flare streak.
+  const streak = g.createLinearGradient(0, 0, size, 0);
+  streak.addColorStop(0, 'rgba(255,240,210,0)');
+  streak.addColorStop(0.5, 'rgba(255,240,210,0.35)');
+  streak.addColorStop(1, 'rgba(255,240,210,0)');
+  g.fillStyle = streak;
+  g.fillRect(0, size / 2 - 1.5, size, 3);
+  glow = Texture.from(canvas);
+  return glow;
 }

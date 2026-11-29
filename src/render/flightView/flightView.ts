@@ -9,6 +9,7 @@ import { viewRadiusM, worldToScreen, type Camera } from '../camera';
 import { hexToNumber } from '../palette';
 import type { ArcView } from './arc';
 import { GroundLayer } from './ground';
+import { CloudLayer } from './clouds';
 import { ExplosionLayer } from './explosions';
 import { Emitters, drawingToBody, type EmitterVessel, type RcsIntent } from '../effects/emitters';
 import { particleCap, type Quality } from '../effects/exhaust';
@@ -92,6 +93,8 @@ export interface FlightFrame {
   /** Milestone UX: flags planted on this body (by longitude), and how dark it is here (0 day, 1 night). */
   readonly flags?: readonly { readonly longitudeRad: number; readonly name: string }[];
   readonly night?: number;
+  /** Milestone LF: direction from the body's centre to its star (rad, body frame), for the night side seen from space. */
+  readonly sunFromBodyRad?: number;
 }
 
 /**
@@ -160,6 +163,7 @@ export class FlightView {
   private readonly world = new Container();
   private readonly sky = new SkyLayer();
   private readonly ground = new GroundLayer();
+  private readonly clouds = new CloudLayer();
   private readonly vesselLayer = new Container();
   private readonly explosions = new ExplosionLayer();
   private readonly sprites = new Map<string, VesselSprite>();
@@ -180,7 +184,7 @@ export class FlightView {
   private readonly lightLayer = new Graphics();
 
   constructor(private readonly catalog: Catalog) {
-    this.world.addChild(this.sky.mesh, this.ground.container, this.flagLayer, this.nightLayer, this.particles.container, this.vesselLayer, this.lightLayer, this.explosions.container);
+    this.world.addChild(this.sky.mesh, this.ground.container, this.clouds.container, this.flagLayer, this.nightLayer, this.particles.container, this.vesselLayer, this.lightLayer, this.explosions.container);
     this.container.addChild(this.stars.container, this.world, this.labelLayer);
     // The dev build lets a check read how many particles are alive against the cap.
     if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __dhParticles?: ParticleLayer }).__dhParticles = this.particles;
@@ -221,11 +225,18 @@ export class FlightView {
         ...(appearance.surface ? { surface: appearance.surface } : {}),
         ...(appearance.seaColor ? { seaColor: hexToNumber(appearance.seaColor) } : {}),
         ...(body.atmosphere && appearance.skyLowColor ? { hazeColor: hexToNumber(appearance.skyLowColor) } : {}),
+        ...(appearance.clouds ? { cloudColor: hexToNumber(appearance.clouds) } : {}),
+        ...(frame.sunFromBodyRad !== undefined ? { sunRad: frame.sunFromBodyRad } : {}),
       },
       body.launchSite ? { longitudeRad: body.launchSite.longitudeRad } : null,
     );
 
     this.drawFlagsNightAndLights(frame, view);
+    this.clouds.update(view, body.radiusM, frame.bodyRotationRad, frame.timeS, appearance.clouds ? hexToNumber(appearance.clouds) : null, body.atmosphere ? body.atmosphere.topAltitudeM : 0);
+    // The star's glow (Milestone LF): from the flown vessel's sun direction, hidden in shadow and washed out by thick air.
+    const flown = frame.vessels.find((v) => v.label === null && !v.debris) ?? frame.vessels[0];
+    const airHere = flown ? flown.pressureFraction : 0;
+    this.stars.setSun(flown?.sunRad ?? null, flown?.sunlit === false ? 0 : Math.max(0, 1 - airHere * 4), camera.screenWidth, camera.screenHeight);
 
     // Game time since the last frame: particles live in game time (one frame's step is capped at a quarter second), so they hold still when paused and are cleared when warping fast.
     const dtS = Number.isNaN(this.lastTimeS) ? 0 : frame.timeS - this.lastTimeS;
@@ -494,6 +505,7 @@ export class FlightView {
     for (const [id, sprite] of this.sprites) {
       if (seen.has(id)) continue;
       if (sprite.debris && sprite.lastR) this.removalBurst(sprite.lastR, sprite.heightM, frame);
+      sprite.lighting.destroy();
       sprite.container.destroy({ children: true });
       this.sprites.delete(id);
     }

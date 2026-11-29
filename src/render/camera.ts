@@ -46,7 +46,8 @@ export function screenToWorld(camera: Camera, screen: Vec2): Vec2 {
 export const viewRadiusM = (camera: Camera): number =>
   Math.hypot(camera.screenWidth, camera.screenHeight) / 2 / camera.zoom;
 
-export const MIN_ZOOM = 0.004;
+/** Milestone LF (B4.2): far enough out to see the whole of a world from low orbit, SFS-style, without the map. */
+export const MIN_ZOOM = 0.00035;
 export const MAX_ZOOM = 60;
 export const DEFAULT_ZOOM = 14;
 

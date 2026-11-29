@@ -18,6 +18,10 @@ export interface GroundStyle {
   readonly seaColor?: number;
   /** The air's colour near the ground, for the haze on distant hills; none without air. */
   readonly hazeColor?: number;
+  /** Clouds' colour, for the world seen whole from space. */
+  readonly cloudColor?: number;
+  /** Direction from the body's centre to its star (rad, body frame), for the night side seen from space. */
+  readonly sunRad?: number;
 }
 
 export interface PadPlacement {
@@ -102,7 +106,8 @@ export class GroundLayer {
     }
 
     if (halfAngle >= Math.PI * 0.98) {
-      this.soil.circle(view.centreX, view.centreY, bodyRadiusM).fill(style.soilColor);
+      this.drawWholeWorld(view, bodyRadiusM, bodyRotationRad, style);
+      return;
     } else {
       const from = view.focusAngleRad - halfAngle;
       const to = view.focusAngleRad + halfAngle;
@@ -117,6 +122,51 @@ export class GroundLayer {
     this.drawSurfaceBands(view, bodyRadiusM, bodyRotationRad, halfAngle, style);
     if (style.surface) this.drawDetail(view, bodyRadiusM, bodyRotationRad, halfAngle, style);
     if (pad) this.drawPad(view, bodyRadiusM, bodyRotationRad + pad.longitudeRad, halfAngle);
+  }
+
+  /**
+   * The world seen whole from space (Milestone LF, B4.1): its surface colour, seas or craters or dunes as patches, clouds,
+   * and the night side away from its star. Drawing only.
+   */
+  private drawWholeWorld(view: ArcView, radiusM: number, rotationRad: number, style: GroundStyle): void {
+    const cx = view.centreX;
+    const cy = view.centreY;
+    const g = this.soil;
+    g.circle(cx, cy, radiusM).fill(style.groundColor);
+    const kind = style.surface;
+    // Patches: body-fixed, so they turn with the world.
+    const patches = 26;
+    for (let i = 0; i < patches; i += 1) {
+      const a = rotationRad + hash01(i * 7 + 1) * Math.PI * 2;
+      const d = radiusM * Math.sqrt(hash01(i * 7 + 2)) * 0.82;
+      const size = radiusM * (0.08 + 0.22 * hash01(i * 7 + 3));
+      const px = cx + d * Math.cos(a);
+      const py = cy + d * Math.sin(a);
+      if (kind === 'grass' && style.seaColor !== undefined) g.ellipse(px, py, size * 1.4, size).fill({ color: style.seaColor, alpha: 0.9 });
+      else if (kind === 'regolith' || kind === 'rock') {
+        g.circle(px, py, size * 0.5).fill({ color: shade(style.groundColor, 0.82), alpha: 0.9 });
+        g.circle(px - size * 0.08, py + size * 0.08, size * 0.42).fill({ color: shade(style.groundColor, 0.92), alpha: 0.9 });
+      } else if (kind === 'sand') g.ellipse(px, py, size * 1.8, size * 0.35).fill({ color: shade(style.groundColor, 1.12), alpha: 0.6 });
+      else if (kind === 'scorched') g.circle(px, py, size * 0.4).fill({ color: 0x3a2018, alpha: 0.7 });
+    }
+    if (style.cloudColor !== undefined) {
+      for (let i = 0; i < 18; i += 1) {
+        const a = rotationRad * 0.97 + hash01(i * 5 + 40) * Math.PI * 2;
+        const d = radiusM * Math.sqrt(hash01(i * 5 + 41)) * 0.85;
+        const size = radiusM * (0.06 + 0.12 * hash01(i * 5 + 42));
+        g.ellipse(cx + d * Math.cos(a), cy + d * Math.sin(a), size * 2, size * 0.5).fill({ color: style.cloudColor, alpha: 0.45 });
+      }
+    }
+    g.circle(cx, cy, radiusM).stroke({ width: radiusM * 0.004, color: 0x000000, alpha: 0.35 });
+    // The night side: the half away from the star, with a soft edge (two overlapping half-discs).
+    if (style.sunRad !== undefined) {
+      const away = style.sunRad + Math.PI;
+      for (const [spread, alpha] of [[Math.PI / 2 + 0.12, 0.3], [Math.PI / 2 - 0.08, 0.45]] as const) {
+        const points: number[] = [];
+        pushArc(points, view, radiusM * 1.001, away - spread, away + spread, 64);
+        g.poly(points).fill({ color: 0x02040a, alpha });
+      }
+    }
   }
 
   /** Metres along the ground from the pad to a body-fixed longitude (Infinity with no pad). */
