@@ -546,6 +546,10 @@ export class FlightView {
 
       sprite.lastR = vessel.r;
       sprite.debris = vessel.debris === true;
+      // Milestone LF: a vessel wholly off screen is not drawn at all, so it pays for no lighting or glow pass.
+      const offScreen = Math.hypot(vessel.r.x - frame.camera.focus.x, vessel.r.y - frame.camera.focus.y) - sprite.heightM * 3 > viewRadiusM(frame.camera) * 1.1;
+      sprite.container.visible = !offScreen;
+      if (offScreen) continue;
       const tiny = sprite.heightM * frame.camera.zoom < MARKER_BELOW_PX;
       sprite.hull.tint = heatTint(vessel.heatGlow ?? 0, vessel.scorch ?? 0);
       sprite.bellLayer.tint = sprite.hull.tint;
