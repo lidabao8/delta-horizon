@@ -389,6 +389,8 @@ export class FlightScene {
         rcs: rcsIntent(vessel, assembly),
         legsOut: legsOutFraction(vessel.legs, timeS, this.sim.catalog.tuning.legs.deployTimeS),
         sunRad: Math.atan2(-hostRoot.y - r.y, -hostRoot.x - r.x),
+        airflowRad: Math.atan2(air.y, air.x),
+        airSpeedMS: Math.hypot(air.x, air.y),
         sunlit: sunlightAt(this.sim.bodies, vessel.bodyId, r, timeS, 1).lit,
         pressureFraction: body.atmosphere
           ? airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa / body.atmosphere.seaLevelPressurePa

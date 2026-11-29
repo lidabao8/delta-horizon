@@ -58,6 +58,8 @@ export function drawPlume(g: Graphics, plume: PlumeState): void {
   g.poly(flame(lengthM, w, bulgeM)).fill({ color: PALETTE.plumeOuter, alpha: shape.outerAlpha });
   g.poly(flame(lengthM * 0.62, w * 0.7, bulgeM * 0.55)).fill({ color: PALETTE.plumeOuter, alpha: 0.75 });
   g.poly(flame(lengthM * 0.34, w * 0.45, bulgeM * 0.3)).fill({ color: PALETTE.plumeCore, alpha: 0.95 });
+  // Milestone LF: a white-hot throat just below the nozzle.
+  g.poly(flame(lengthM * 0.14, w * 0.6, bulgeM * 0.22)).fill({ color: 0xffffff, alpha: 0.9 });
 
   if (plume.diamonds && blocked === 0) {
     for (const diamond of shockDiamonds(plume.output, plume.vacuum, w, lengthM)) {

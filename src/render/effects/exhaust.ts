@@ -5,13 +5,16 @@
 
 export type Quality = 'low' | 'medium' | 'high';
 
-/** The hard cap on live particles (exhaust and RCS together) at each graphics quality. Reduced flashing turns them all off. */
-export const PARTICLE_CAP: Readonly<Record<Quality, number>> = { low: 0, medium: 60, high: 120 };
+/**
+ * The hard cap on live particles (exhaust and RCS together) at each graphics quality. Reduced flashing turns them all off.
+ * Milestone LF raised it (the user set Milestone 6's 120 aside) for SFS-style smoke columns and launch clouds.
+ */
+export const PARTICLE_CAP: Readonly<Record<Quality, number>> = { low: 0, medium: 240, high: 600 };
 
 export const particleCap = (quality: Quality, reducedFlashing: boolean): number => (reducedFlashing ? 0 : PARTICLE_CAP[quality]);
 
 /** Smoke puffs per second from one engine at full output, at each quality. Few, large and soft. */
-const SMOKE_RATE: Readonly<Record<Quality, number>> = { low: 0, medium: 6, high: 10 };
+const SMOKE_RATE: Readonly<Record<Quality, number>> = { low: 0, medium: 14, high: 26 };
 
 /**
  * Puffs per second for one engine: more with output, none in a vacuum (smoke needs air to hang in), and none for an
@@ -33,7 +36,8 @@ export interface PlumeShape {
 export function plumeShape(output: number, vacuum: number, nozzleWidthM: number): PlumeShape {
   const w = nozzleWidthM;
   return {
-    lengthM: w * (1.4 + 6.5 * Math.sqrt(Math.max(0, output))) * (1 + 0.5 * vacuum),
+    // Milestone LF: SFS's long tapered flame.
+    lengthM: w * (1.8 + 9.5 * Math.sqrt(Math.max(0, output))) * (1 + 0.5 * vacuum),
     bulgeM: w * (1 + 1.4 * vacuum),
     outerAlpha: 0.5 - 0.2 * vacuum,
   };

@@ -1,4 +1,4 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { BlurFilter, Container, Graphics, Text } from 'pixi.js';
 import type { Body } from '../../sim/bodies/system';
 import type { BodyAppearance } from '../../sim/data/bodySchema';
 import type { Blueprint } from '../../sim/data/blueprintSchema';
@@ -68,6 +68,9 @@ export interface FrameVessel {
   readonly rcs?: RcsIntent;
   /** Air pressure around the vessel as a fraction of the body's sea-level pressure. */
   readonly pressureFraction: number;
+  /** Milestone LF re-entry: the direction the vessel moves through the air (rad) and how fast (m/s). */
+  readonly airflowRad?: number;
+  readonly airSpeedMS?: number;
   /** Milestone LF lighting: the direction from the vessel to the star (body frame, rad), and whether it is in sunlight. */
   readonly sunRad?: number;
   readonly sunlit?: boolean;
@@ -182,9 +185,13 @@ export class FlightView {
   private readonly flagLayer = new Graphics();
   private readonly nightLayer = new Graphics();
   private readonly lightLayer = new Graphics();
+  /** Milestone LF (B2.3): the re-entry bow shock and streaks, blurred and added. */
+  private readonly plasmaLayer = new Graphics();
 
   constructor(private readonly catalog: Catalog) {
-    this.world.addChild(this.sky.mesh, this.ground.container, this.clouds.container, this.flagLayer, this.nightLayer, this.particles.container, this.vesselLayer, this.lightLayer, this.explosions.container);
+    this.world.addChild(this.sky.mesh, this.ground.container, this.clouds.container, this.flagLayer, this.nightLayer, this.particles.container, this.vesselLayer, this.plasmaLayer, this.lightLayer, this.explosions.container);
+    this.plasmaLayer.blendMode = 'add';
+    this.plasmaLayer.filters = [new BlurFilter({ strength: 5, quality: 2 })];
     this.container.addChild(this.stars.container, this.world, this.labelLayer);
     // The dev build lets a check read how many particles are alive against the cap.
     if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __dhParticles?: ParticleLayer }).__dhParticles = this.particles;
@@ -250,6 +257,7 @@ export class FlightView {
     this.poses.clear();
     for (const vessel of frame.vessels) this.poses.set(vessel.id, vessel);
     this.updateVessels(frame);
+    this.drawPlasma(frame);
 
     const rotation = frame.bodyRotationRad;
     const cos = Math.cos(rotation);
@@ -311,6 +319,50 @@ export class FlightView {
     }
   }
 
+  /**
+   * Re-entry (Milestone LF, B2.3): a glowing bow shock on the leading side of a vessel that is heating up as it rams the air,
+   * and streaks trailing behind it. Driven by the heat model's glow and the motion through the air; drawing only.
+   */
+  private drawPlasma(frame: FlightFrame): void {
+    const g = this.plasmaLayer.clear();
+    for (const vessel of frame.vessels) {
+      const glow = vessel.heatGlow ?? 0;
+      if (glow < 0.12 || vessel.airflowRad === undefined || (vessel.airSpeedMS ?? 0) < 600) continue;
+      const sprite = this.sprites.get(vessel.id);
+      if (!sprite || !sprite.lit.visible) continue;
+      const strength = Math.min(1, (glow - 0.12) / 0.6);
+      const flicker = this.flicker ? 0.85 + 0.15 * Math.sin(frame.timeS * 53 + vessel.r.x) : 1;
+      const size = Math.max(2, sprite.heightM * 0.55);
+      const cx = vessel.r.x - frame.camera.focus.x;
+      const cy = vessel.r.y - frame.camera.focus.y;
+      const fx = Math.cos(vessel.airflowRad);
+      const fy = Math.sin(vessel.airflowRad);
+      const sx = -fy;
+      const sy = fx;
+      // The shock: a bright arc just ahead, wrapping back round the sides.
+      const shell: number[] = [];
+      for (let i = 0; i <= 16; i += 1) {
+        const a = -1.35 + (2.7 * i) / 16;
+        const r = size * (1.05 + 0.15 * Math.cos(a));
+        shell.push(cx + (fx * Math.cos(a) + sx * Math.sin(a)) * r, cy + (fy * Math.cos(a) + sy * Math.sin(a)) * r);
+      }
+      for (let i = 16; i >= 0; i -= 1) {
+        const a = -1.35 + (2.7 * i) / 16;
+        const r = size * 0.72;
+        shell.push(cx + (fx * Math.cos(a) + sx * Math.sin(a)) * r, cy + (fy * Math.cos(a) + sy * Math.sin(a)) * r);
+      }
+      g.poly(shell).fill({ color: 0xff7a2a, alpha: 0.75 * strength * flicker });
+      g.circle(cx + fx * size * 0.95, cy + fy * size * 0.95, size * 0.35).fill({ color: 0xfff0c8, alpha: 0.85 * strength * flicker });
+      // Streaks trailing behind from the edges of the shock.
+      for (const side of [-1, -0.5, 0.5, 1]) {
+        const ox = cx + sx * side * size * 0.95 + fx * size * 0.2;
+        const oy = cy + sy * side * size * 0.95 + fy * size * 0.2;
+        const len = size * (3 + 1.5 * Math.abs(side)) * strength * flicker;
+        g.poly([ox, oy, ox - fx * len + sx * side * size * 0.35, oy - fy * len + sy * side * size * 0.35, ox - fx * len * 0.9 + sx * side * size * 0.15, oy - fy * len * 0.9 + sy * side * size * 0.15]).fill({ color: 0xff5a1e, alpha: 0.45 * strength });
+      }
+    }
+  }
+
   /** Applies the graphics settings: how many stars, and whether flames flicker and explosions flash. */
   setOptions(quality: 'low' | 'medium' | 'high', reducedFlashing: boolean): void {
     this.stars.setDensity(quality);
@@ -343,6 +395,15 @@ export class FlightView {
         plume = new Graphics();
         sprite.plumes.set(source.id, plume);
         sprite.plumeLayer.addChild(plume);
+        // Milestone LF: a blurred, additive copy behind each flame makes it glow.
+        if (this.quality !== 'low') {
+          const glow = new Graphics();
+          glow.blendMode = 'add';
+          glow.filters = [new BlurFilter({ strength: 6, quality: 2 })];
+          glow.alpha = 0.65;
+          glow.label = 'glow';
+          plume.addChild(glow);
+        }
       }
       plume.position.set(source.x, source.y);
       // A turned engine's flame points toward the nose (the drawing's flames point toward its tail).
@@ -357,11 +418,26 @@ export class FlightView {
         flicker: this.flicker,
         diamonds: this.quality === 'high',
       });
+      // An engine fired against the ground leaves a scorch mark there (Milestone LF).
+      if (!source.up && source.output > 0.3 && nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y) < source.nozzleWidthM * 3) {
+        this.explosions.scorch(Math.atan2(vessel.r.y, vessel.r.x) - frame.bodyRotationRad, source.nozzleWidthM * 4, frame.body.radiusM);
+      }
+      const glow = plume.children[0] as Graphics | undefined;
+      if (glow) {
+        drawPlume(glow, {
+          output: source.output,
+          vacuum: 1 - Math.min(1, vessel.pressureFraction),
+          nozzleWidthM: source.nozzleWidthM * 1.6,
+          timeS: frame.timeS + index * 0.37,
+          clearanceM: source.up ? Infinity : nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y),
+          flicker: this.flicker,
+        });
+      }
     });
     this.emit(sprite, vessel, sources, frame);
     for (const [id, plume] of sprite.plumes) {
       if (lit.has(id)) continue;
-      plume.destroy();
+      plume.destroy({ children: true });
       sprite.plumes.delete(id);
     }
   }
@@ -495,7 +571,9 @@ export class FlightView {
       sprite.parachute.visible = !tiny && vessel.parachute !== null;
       if (vessel.parachute) {
         sprite.parachute.position.set(vessel.comAcrossM, sprite.heightM - vessel.comM);
-        sprite.parachute.rotation = vessel.parachute.trailRad - vessel.angleRad;
+        // Milestone LF: a slow sway under the canopy.
+        const sway = this.flicker ? Math.sin(frame.timeS * 1.1 + sprite.heightM) * 0.06 * vessel.parachute.open : 0;
+        sprite.parachute.rotation = vessel.parachute.trailRad - vessel.angleRad + sway;
         drawParachute(sprite.parachute, vessel.parachute.dragAreaM2, vessel.parachute.open);
       }
 

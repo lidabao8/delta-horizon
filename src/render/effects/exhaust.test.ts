@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { PARTICLE_CAP, firingNozzles, particleCap, plumeShape, shockDiamonds, smokeRatePerS } from './exhaust';
 
 describe('particle cap', () => {
-  it('is 120 at high, 60 at medium, none at low, and none under reduced flashing', () => {
-    expect(PARTICLE_CAP).toEqual({ low: 0, medium: 60, high: 120 });
-    expect(particleCap('high', false)).toBe(120);
+  it('is 600 at high, 240 at medium, none at low, and none under reduced flashing', () => {
+    expect(PARTICLE_CAP).toEqual({ low: 0, medium: 240, high: 600 });
+    expect(particleCap('high', false)).toBe(600);
     expect(particleCap('high', true)).toBe(0);
   });
 });
@@ -18,8 +18,8 @@ describe('smoke', () => {
     expect(smokeRatePerS(1, 1, 'high')).toBeGreaterThan(smokeRatePerS(0.4, 1, 'high'));
     expect(smokeRatePerS(1, 0.2, 'high')).toBeLessThan(smokeRatePerS(1, 1, 'high'));
   });
-  it('could never fill the cap with a handful of engines: ten engines at full output stay near it', () => {
-    expect(10 * smokeRatePerS(1, 1, 'high') * 1.8 / 1.5).toBeLessThanOrEqual(PARTICLE_CAP.high + 1);
+  it('leaves room under the cap for a busy launch: five engines at full output, puffs living 3.5 s', () => {
+    expect(5 * smokeRatePerS(1, 1, 'high') * 3.5).toBeLessThanOrEqual(PARTICLE_CAP.high);
   });
 });
 

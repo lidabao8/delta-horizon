@@ -71,16 +71,17 @@ export class Emitters {
   smoke(layer: ParticleLayer, vessel: EmitterVessel, sources: readonly PlumeSource[], pressureFraction: number, quality: Quality, clearanceM: (source: PlumeSource) => number, rotationRad: number, dtS: number): void {
     for (const source of sources) {
       if (source.turnRad !== undefined) continue;
-      const count = this.due(`${vessel.id}/${source.id}`, smokeRatePerS(source.output, pressureFraction, quality), dtS);
+      // Milestone LF: a launch cloud. With the flame pressed against the ground, smoke pours out along it much faster.
+      const near = !source.up && clearanceM(source) < source.nozzleWidthM * 6;
+      const count = this.due(`${vessel.id}/${source.id}`, smokeRatePerS(source.output, pressureFraction, quality) * (near ? 1.8 : 1), dtS);
       if (count === 0) continue;
       const dir = drawingDirection(vessel, 0, source.up ? 1 : -1);
       const at = toBodyFixed(drawingToBody(vessel, source.x, source.y), rotationRad);
       const down = toBodyFixed(dir, rotationRad);
-      const near = !source.up && clearanceM(source) < source.nozzleWidthM * 4;
       for (let i = 0; i < count; i += 1) {
         // Along the ground, outward from the nozzle, when the flame is pressed against it; otherwise a slow drift behind.
         const side = this.random() < 0.5 ? -1 : 1;
-        const speed = near ? 10 + 6 * this.random() : 3 + 4 * this.random();
+        const speed = near ? 12 + 14 * this.random() : 2 + 4 * this.random();
         const vx = near ? -down.y * side * speed : down.x * speed;
         const vy = near ? down.x * side * speed : down.y * speed;
         layer.emit({
@@ -88,12 +89,12 @@ export class Emitters {
           y: at.y,
           vx,
           vy,
-          lifeS: near ? 2.2 : 1.8,
-          startSizeM: source.nozzleWidthM * 1.6,
-          endSizeM: source.nozzleWidthM * (near ? 6 : 4.5),
-          startColor: 0xffe6b8,
-          endColor: 0xd2d2d6,
-          alpha: 0.7 * Math.min(1, source.output + 0.2) * Math.min(1, Math.sqrt(pressureFraction) * 1.3),
+          lifeS: near ? 4.5 : 3.5,
+          startSizeM: source.nozzleWidthM * 1.8,
+          endSizeM: source.nozzleWidthM * (near ? 11 : 7.5),
+          startColor: 0xffd9a0,
+          endColor: 0xeeeef2,
+          alpha: 0.78 * Math.min(1, source.output + 0.2) * Math.min(1, Math.sqrt(pressureFraction) * 1.3),
         });
       }
     }
@@ -123,12 +124,12 @@ export class Emitters {
             vx: n.dx * speed,
             vy: n.dy * speed,
             vesselId: vessel.id,
-            lifeS: 0.35,
-            startSizeM: Math.max(0.12, nozzle * 0.6),
-            endSizeM: Math.max(0.35, nozzle * 1.6),
-            startColor: 0xf2f8ff,
-            endColor: 0x8fb0d8,
-            alpha: 0.6,
+            lifeS: 0.45,
+            startSizeM: Math.max(0.16, nozzle * 0.8),
+            endSizeM: Math.max(0.5, nozzle * 2.4),
+            startColor: 0xffffff,
+            endColor: 0xd8e4f2,
+            alpha: 0.75,
           });
         }
       }

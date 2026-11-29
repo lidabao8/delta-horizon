@@ -2,7 +2,10 @@ import { Container, Graphics } from 'pixi.js';
 import type { Vec2 } from '../../sim/math/vec2';
 import { PALETTE } from '../palette';
 
-const DURATION_S = 2.2;
+/** Milestone LF: longer, with a smoke column that rises and lingers. */
+const DURATION_S = 5;
+/** How many scorch marks stay on the ground (the oldest go first). */
+const MAX_SCORCH = 40;
 
 interface Explosion {
   /** Body-fixed longitude of the crash. */
@@ -19,16 +22,33 @@ interface Explosion {
 export class ExplosionLayer {
   readonly container = new Container();
   private explosions: Explosion[] = [];
+  /** Scorch marks on the ground (Milestone LF, B2.7): body-fixed, kept for the session, drawing only. */
+  private readonly scorchMarks: { readonly longitudeRad: number; readonly sizeM: number }[] = [];
+  private readonly scorchLayer = new Graphics();
+
+  constructor() {
+    this.container.addChild(this.scorchLayer);
+  }
+
+  /** Leaves a scorch mark on the ground at a body-fixed longitude (a crash, or an engine fired close to the ground). */
+  scorch(longitudeRad: number, sizeM: number, bodyRadiusM = 6.4e5): void {
+    const near = this.scorchMarks.find((mark) => Math.abs(mark.longitudeRad - longitudeRad) * bodyRadiusM < Math.max(sizeM, mark.sizeM) * 0.6);
+    if (near) return;
+    this.scorchMarks.push({ longitudeRad, sizeM });
+    if (this.scorchMarks.length > MAX_SCORCH) this.scorchMarks.shift();
+  }
 
   add(longitudeRad: number, startTimeS: number, sizeM: number, at?: Vec2): void {
     const graphic = new Graphics();
     this.container.addChild(graphic);
     this.explosions.push({ longitudeRad, startTimeS, sizeM, graphic, ...(at ? { at } : {}) });
+    if (!at) this.scorch(longitudeRad, sizeM * 3);
   }
 
   clear(): void {
     for (const explosion of this.explosions) explosion.graphic.destroy();
     this.explosions = [];
+    this.scorchMarks.length = 0;
   }
 
   /** With reduced flashing the fireball is dimmer and has no bright core. */
@@ -36,6 +56,18 @@ export class ExplosionLayer {
 
   /** `surfacePoint` gives the position, relative to the camera focus, of the ground at a body-fixed longitude. */
   update(timeS: number, surfacePoint: (longitudeRad: number) => { position: Vec2; upRad: number }, centre?: Vec2): void {
+    const marks = this.scorchLayer.clear();
+    for (const mark of this.scorchMarks) {
+      const { position, upRad } = surfacePoint(mark.longitudeRad);
+      const ax = -Math.sin(upRad);
+      const ay = Math.cos(upRad);
+      const ux = Math.cos(upRad);
+      const uy = Math.sin(upRad);
+      const w = mark.sizeM;
+      // A dark smear on the ground's top layer, darkest in the middle.
+      marks.poly([position.x - ax * w, position.y - ay * w, position.x + ax * w, position.y + ay * w, position.x + ax * w * 0.7 - ux * 0.6, position.y + ay * w * 0.7 - uy * 0.6, position.x - ax * w * 0.7 - ux * 0.6, position.y - ay * w * 0.7 - uy * 0.6]).fill({ color: 0x1a1512, alpha: 0.45 });
+      marks.poly([position.x - ax * w * 0.5, position.y - ay * w * 0.5, position.x + ax * w * 0.5, position.y + ay * w * 0.5, position.x + ax * w * 0.4 - ux * 0.4, position.y + ay * w * 0.4 - uy * 0.4, position.x - ax * w * 0.4 - ux * 0.4, position.y - ay * w * 0.4 - uy * 0.4]).fill({ color: 0x0d0b0a, alpha: 0.55 });
+    }
     this.explosions = this.explosions.filter((explosion) => {
       const age = timeS - explosion.startTimeS;
       if (age < 0 || age > DURATION_S) {
@@ -54,24 +86,42 @@ export class ExplosionLayer {
 
       const progress = age / DURATION_S;
       const fade = 1 - progress;
-      const radiusM = explosion.sizeM * (0.5 + 1.5 * (1 - Math.exp(-4 * progress)));
-      // A fireball that swells and fades, with a brighter core, then smoke.
-      g.circle(0, radiusM * 0.5, radiusM).fill({ color: PALETTE.plumeOuter, alpha: (this.reducedFlashing ? 0.35 : 0.75) * fade });
-      if (!this.reducedFlashing) {
-        g.circle(0, radiusM * 0.45, radiusM * 0.6).fill({ color: PALETTE.plumeCore, alpha: 0.9 * fade * fade });
-      }
-      g.circle(0, radiusM * (0.8 + progress), radiusM * (0.5 + 0.6 * progress)).fill({
-        color: 0x30333a,
-        alpha: 0.45 * fade,
-      });
-      // Fragments thrown outwards on simple arcs.
+      // The fireball burns for the first quarter, then the smoke column carries on rising and spreading.
+      const fire = Math.max(0, 1 - progress * 4);
+      const size = explosion.sizeM;
+      const radiusM = size * (0.6 + 1.6 * (1 - Math.exp(-10 * progress)));
+      // Smoke: a column of dark puffs rising and widening, fading at the end.
       for (let i = 0; i < 7; i += 1) {
-        const angle = Math.PI * (0.12 + (0.76 * i) / 6);
-        const speedM = explosion.sizeM * (3.2 + 1.3 * ((i * 37) % 5));
-        const x = Math.cos(angle) * speedM * progress;
-        const y = Math.sin(angle) * speedM * progress - 4.5 * explosion.sizeM * progress * progress;
+        const rise = size * (0.6 + i * 0.9) * Math.min(1, progress * 2.2) + size * 2.5 * progress;
+        const r = size * (0.7 + 0.25 * i) * (0.6 + progress);
+        const sway = Math.sin(i * 1.7 + progress * 2) * size * 0.4;
+        g.circle(sway, rise, r).fill({ color: i % 2 ? 0x2a2a2e : 0x3b3b40, alpha: 0.55 * fade * Math.min(1, progress * 6) });
+      }
+      if (fire > 0) {
+        // The fireball: lumpy orange puffs round a hot core.
+        for (let i = 0; i < 6; i += 1) {
+          const a = (i / 6) * Math.PI * 2 + 0.4;
+          g.circle(Math.cos(a) * radiusM * 0.45, radiusM * 0.6 + Math.sin(a) * radiusM * 0.4, radiusM * 0.55).fill({ color: i % 2 ? PALETTE.plumeOuter : 0xff5a1e, alpha: (this.reducedFlashing ? 0.35 : 0.8) * fire });
+        }
+        if (!this.reducedFlashing) {
+          g.circle(0, radiusM * 0.55, radiusM * 0.55).fill({ color: PALETTE.plumeCore, alpha: 0.95 * fire });
+          g.circle(0, radiusM * 0.55, radiusM * 0.25).fill({ color: 0xffffff, alpha: 0.9 * fire * fire });
+        }
+      }
+      // Fragments and sparks thrown outwards on arcs; the fragments tumble as small dark plates.
+      for (let i = 0; i < 12; i += 1) {
+        const angle = Math.PI * (0.08 + (0.84 * i) / 11);
+        const speedM = size * (3 + 1.6 * ((i * 37) % 5));
+        const t = Math.min(progress * 2.5, 1);
+        const x = Math.cos(angle) * speedM * t;
+        const y = Math.sin(angle) * speedM * t - 5 * size * t * t;
         if (y < 0) continue;
-        g.circle(x, y, explosion.sizeM * 0.09).fill({ color: PALETTE.engineBell, alpha: fade });
+        if (i % 3 === 0) g.circle(x, y, size * 0.05).fill({ color: 0xffd27a, alpha: fade * fade });
+        else {
+          const spin = progress * 12 + i;
+          const s2 = size * 0.12;
+          g.poly([x + Math.cos(spin) * s2, y + Math.sin(spin) * s2, x - Math.sin(spin) * s2 * 0.5, y + Math.cos(spin) * s2 * 0.5, x - Math.cos(spin) * s2, y - Math.sin(spin) * s2]).fill({ color: PALETTE.engineBell, alpha: fade });
+        }
       }
       return true;
     });
