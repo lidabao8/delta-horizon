@@ -25,7 +25,7 @@ const ALLOWED: Readonly<Record<string, number>> = {
   'sim/career/tech.ts': 1, // a design's parts, for research
   'render/builderView/thumbnails.ts': 1, // a single part's picture, a design
   'app/builderScene.ts': 3, // the builder's design (one cached helper)
-  'app/game.ts': 1, // the design library's cards (Milestone UX): a saved design, not a flying vessel
+  'app/game.ts': 2, // the design library's cards (Milestone UX), and the menu backdrops' starter rocket (Milestone LF): designs, not flying vessels
 };
 
 function sources(dir: string): string[] {
