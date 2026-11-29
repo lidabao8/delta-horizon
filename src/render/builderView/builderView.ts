@@ -8,9 +8,11 @@ export type DropTarget = never;
 
 const MIN_ZOOM = 8;
 const MAX_ZOOM = 160;
-const GRID_COLOR = 0x1c2a3f;
-const GRID_MAJOR_COLOR = 0x2a3d5c;
-const SELECT_COLOR = 0x6fb3ff;
+/** Milestone LF: an SFS-style blueprint-blue build area. */
+const BACKDROP_COLOR = 0x1f4470;
+const GRID_COLOR = 0x2b5585;
+const GRID_MAJOR_COLOR = 0x4677ad;
+const SELECT_COLOR = 0x7ff0ff;
 const HANDLE_PX = 7;
 /** Loose and not-yet-snapped sections are drawn this faint. */
 const LOOSE_ALPHA = 0.75;
@@ -235,6 +237,7 @@ export class BuilderView {
   private drawGrid(width: number, height: number): void {
     const g = this.grid;
     g.clear();
+    g.rect(0, 0, width, height).fill(BACKDROP_COLOR);
     // One line per metre, or per five when zoomed far out.
     const stepM = this.zoom >= 18 ? 1 : 5;
     const stepPx = stepM * this.zoom;
@@ -246,7 +249,9 @@ export class BuilderView {
     for (let y = firstY, i = Math.round((firstY - this.origin.y) / stepPx); y <= height; y += stepPx, i += 1) {
       g.rect(0, Math.round(y), width, 1).fill(i % 5 === 0 ? GRID_MAJOR_COLOR : GRID_COLOR);
     }
-    // The floor the rocket stands on.
-    g.rect(0, Math.round(this.origin.y), width, 2).fill(0x4a5f80);
+    // The floor the rocket stands on: a concrete pad with a bright edge.
+    const floorY = Math.round(this.origin.y);
+    g.rect(0, floorY, width, height - floorY).fill({ color: 0x163252, alpha: 0.85 });
+    g.rect(0, floorY, width, 3).fill(0x9fc3ea);
   }
 }

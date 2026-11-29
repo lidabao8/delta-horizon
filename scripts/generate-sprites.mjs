@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const PPM = 80;
+const PPM = 240;
 const parts = Object.fromEntries(JSON.parse(readFileSync(join(root, 'data/parts.json'), 'utf8')).parts.map((p) => [p.id, p]));
 
 const hex = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -94,7 +94,7 @@ function solidMotor() {
       if (Math.abs(u) > half) return null;
       return shaded(COLOR.bell, u / half);
     }
-    const seam = Math.abs(((v - joint) * h) % 56 - 0) < 1 ? 0.8 : 1;
+    const seam = ((v - joint) * h) % 168 < 3 ? 0.8 : 1;
     const plate = v > 0.95 ? 0.7 : v < joint + 0.04 ? 0.8 : 1;
     return mul(shaded(COLOR.solid, u), seam * plate);
   });
@@ -124,7 +124,7 @@ function tankMiddle() {
   const h = PPM; // one metre tall, tiling
   return render(w, h, (u, v) => {
     const row = Math.round((1 - v) * h) % (h / 2);
-    return shaded(row < 1 ? mul(COLOR.tank, 0.82) : COLOR.tank, u, 0.015);
+    return shaded(row < 3 ? mul(COLOR.tank, 0.82) : COLOR.tank, u, 0.015);
   });
 }
 function tankCap(top) {
@@ -137,10 +137,56 @@ function tankCap(top) {
   });
 }
 
+// Milestone LF: SFS's outlined look. Every opaque pixel within `px` of transparency (or of an image edge that is not
+// tiled) is darkened to the outline colour, so a sprite part has the same dark rim as the drawn parts.
+const OUTLINE = [23, 25, 29];
+function outlined(image, { px = 7, tileY = false, openTop = false, openBottom = false } = {}) {
+  const { w, h, data } = image;
+  const alphaAt = (x, y) => {
+    if (x < 0 || x >= w) return 0;
+    if (y < 0) return tileY || openTop ? 255 : 0;
+    if (y >= h) return tileY || openBottom ? 255 : 0;
+    return data[(y * w + x) * 4 + 3];
+  };
+  const out = new Uint8Array(data);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const i = (y * w + x) * 4;
+      if (data[i + 3] < 128) continue;
+      let near = false;
+      for (let d = 1; d <= px && !near; d += 1) {
+        if (alphaAt(x - d, y) < 128 || alphaAt(x + d, y) < 128 || alphaAt(x, y - d) < 128 || alphaAt(x, y + d) < 128) near = true;
+      }
+      if (near) { out[i] = OUTLINE[0]; out[i + 1] = OUTLINE[1]; out[i + 2] = OUTLINE[2]; }
+    }
+  }
+  return { w, h, data: out };
+}
+
+/** A row of rivets: darkens small dots spaced across at height v0 (0 bottom, 1 top). */
+function riveted(image, v0, spacingPx = 64) {
+  const { w, h, data } = image;
+  const cy = Math.round((1 - v0) * h);
+  for (let cx = Math.round(spacingPx / 2); cx < w; cx += spacingPx) {
+    for (let y = cy - 3; y <= cy + 3; y += 1) for (let x = cx - 3; x <= cx + 3; x += 1) {
+      if ((x - cx) ** 2 + (y - cy) ** 2 > 9) continue;
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const i = (y * w + x) * 4;
+      if (data[i + 3] < 128) continue;
+      data[i] = Math.round(data[i] * 0.62); data[i + 1] = Math.round(data[i + 1] * 0.62); data[i + 2] = Math.round(data[i + 2] * 0.62);
+    }
+  }
+  return image;
+}
+
 const sprites = {
   capsule: capsule(), decoupler: decoupler(), 'engine-a': engine('engine-a'), 'engine-v': engine('engine-v'), 'engine-l': engine('engine-l'),
   'solid-motor': solidMotor(), 'tank-mid': tankMiddle(), 'tank-top': tankCap(true), 'tank-bottom': tankCap(false),
 };
+for (const name of ['capsule', 'decoupler', 'engine-a', 'engine-v', 'engine-l', 'solid-motor']) sprites[name] = outlined(sprites[name]);
+sprites['tank-mid'] = outlined(sprites['tank-mid'], { tileY: true });
+sprites['tank-top'] = outlined(riveted(sprites['tank-top'], 0.45), { openBottom: true });
+sprites['tank-bottom'] = outlined(riveted(sprites['tank-bottom'], 0.55), { openTop: true });
 mkdirSync(join(root, 'public/sprites'), { recursive: true });
 for (const [name, image] of Object.entries(sprites)) {
   writeFileSync(join(root, 'public/sprites', `${name}.png`), png(image));

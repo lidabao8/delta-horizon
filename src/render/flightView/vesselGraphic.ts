@@ -4,7 +4,7 @@ import { PALETTE } from '../palette';
 import { portFacing } from '../../sim/vessel/ports';
 import { drawSprite } from '../sprites';
 import { drawEngine, drawShroud, BELLS, engineKind } from './engineGraphic';
-import { shadeProfile, shadeSolid } from './shading';
+import { OUTLINE_COLOR, OUTLINE_M, shadeProfile, shadeSolid } from './shading';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
 
 /**
@@ -174,8 +174,12 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   } else if (part.def.command) {
     poly([-half, y, half, y, 0.3 * d, y + h, -0.3 * d, y + h]).fill(PALETTE.capsule);
     rect(-half, y, d, h * 0.12).fill(PALETTE.capsuleShade);
+    // A hatch line and a round window with a rim.
+    rect(-0.18 * d, y + h * 0.18, 0.02, h * 0.62).fill({ color: 0x000000, alpha: 0.18 });
     shadeSolid(g, cx, y, h, half, 0.3 * d);
-    g.circle(cx, y + h * 0.55, d * 0.12).fill(PALETTE.window);
+    g.circle(cx, y + h * 0.55, d * 0.135).fill(0x50565f);
+    g.circle(cx, y + h * 0.55, d * 0.11).fill(PALETTE.window);
+    g.circle(cx - d * 0.035, y + h * 0.58, d * 0.03).fill({ color: 0xffffff, alpha: 0.35 });
   } else if (part.def.engine) {
     drawEngine(g, part.def, cx, y, h, d, 0, !bellApart);
   } else if (part.def.tank) {
@@ -183,6 +187,15 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     rect(-half, y, d, h).fill(PALETTE.tank);
     rect(-half, y, d, band).fill(PALETTE.tankBand);
     rect(-half, y + h - band, d, band).fill(PALETTE.tankBand);
+    // Panel seams every metre or so, and a row of rivets along each band (Milestone LF: SFS-style surface detail).
+    const panels = Math.max(1, Math.round((h - 2 * band) / 1.1));
+    for (let i = 1; i < panels; i += 1) rect(-half, y + band + ((h - 2 * band) * i) / panels - 0.012, d, 0.024).fill({ color: 0x000000, alpha: 0.16 });
+    const rivets = Math.max(3, Math.round(d / 0.28));
+    for (let i = 0; i < rivets; i += 1) {
+      const x = -half + (d * (i + 0.5)) / rivets;
+      g.circle(cx + x, y + band * 0.5, Math.min(0.025, band * 0.18)).fill({ color: 0x000000, alpha: 0.3 });
+      g.circle(cx + x, y + h - band * 0.5, Math.min(0.025, band * 0.18)).fill({ color: 0x000000, alpha: 0.3 });
+    }
     // Lit from the left: the cylinder is rounded by shading.
     shadeSolid(g, cx, y, h, half);
   } else if (part.def.heatShield) {
@@ -252,7 +265,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   } else if (part.def.antenna) {
     // A dish: a bowl on a short mast.
     rect(-d * 0.06, y, d * 0.12, h * 0.55).fill(PALETTE.decouplerStripe);
-    poly([-half, y + h, half, y + h, half * 0.5, y + h * 0.55, -half * 0.5, y + h * 0.55]).fill(PALETTE.dish);
+    poly([-half, y + h, half, y + h, half * 0.5, y + h * 0.55, -half * 0.5, y + h * 0.55]).fill(PALETTE.dish).stroke({ width: OUTLINE_M, color: OUTLINE_COLOR });
   } else if (part.def.battery) {
     rect(-half, y, d, h).fill(PALETTE.batteryBody);
     rect(-half, y + h * 0.4, d, h * 0.2).fill(PALETTE.tankBand);

@@ -19,7 +19,7 @@ describe('shading bands', () => {
   it('follow a tapering solid: the far edge of a cone narrows with the cone', () => {
     const far = BANDS[BANDS.length - 1]!;
     const quad = bandQuad(far, 0, 0, 2, 1, 0.5);
-    expect(quad).toEqual([0.6, 0, 1, 0, 0.5, 2, 0.3, 2]);
+    expect(quad).toEqual([far.from, 0, 1, 0, 0.5, 2, far.from * 0.5, 2]);
   });
 });
 

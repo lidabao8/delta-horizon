@@ -48,12 +48,12 @@ describe('part sprites match their parts', () => {
     expect((top!.h + bottom!.h) / sprite.pixelsPerM, `caps against the ${minLengthM} m minimum length`).toBeLessThan(minLengthM);
   });
 
-  it('all the images together stay under 2 MB of pixels', () => {
+  it('all the images together stay under 8 MB of pixels (Milestone LF: three times the resolution)', () => {
     let pixels = 0;
     for (const path of spritePaths(catalog)) {
       const size = pngSize(join(publicDir, path))!;
       pixels += size.w * size.h * 4;
     }
-    expect(pixels).toBeLessThan(2 * 1024 * 1024);
+    expect(pixels).toBeLessThan(8 * 1024 * 1024);
   });
 });

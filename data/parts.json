@@ -24,7 +24,7 @@
       },
       "sprite": {
         "image": "sprites/capsule.png",
-        "pixelsPerM": 80
+        "pixelsPerM": 240
       }
     },
     {
@@ -50,7 +50,7 @@
       "maxAmbientPressurePa": 400000,
       "sprite": {
         "image": "sprites/tank-mid.png",
-        "pixelsPerM": 80,
+        "pixelsPerM": 240,
         "top": "sprites/tank-top.png",
         "bottom": "sprites/tank-bottom.png"
       }
@@ -74,7 +74,7 @@
       },
       "sprite": {
         "image": "sprites/engine-a.png",
-        "pixelsPerM": 80
+        "pixelsPerM": 240
       }
     },
     {
@@ -114,7 +114,7 @@
       },
       "sprite": {
         "image": "sprites/decoupler.png",
-        "pixelsPerM": 80
+        "pixelsPerM": 240
       }
     },
     {
@@ -154,7 +154,7 @@
       },
       "sprite": {
         "image": "sprites/engine-v.png",
-        "pixelsPerM": 80
+        "pixelsPerM": 240
       }
     },
     {
@@ -176,7 +176,7 @@
       },
       "sprite": {
         "image": "sprites/engine-l.png",
-        "pixelsPerM": 80
+        "pixelsPerM": 240
       }
     },
     {
@@ -263,7 +263,7 @@
       "maxAmbientPressurePa": 3000000,
       "sprite": {
         "image": "sprites/solid-motor.png",
-        "pixelsPerM": 80
+        "pixelsPerM": 240
       }
     },
     {
