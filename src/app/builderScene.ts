@@ -20,9 +20,11 @@ import {
   resetStaging,
   restage,
   setCrossfeed,
+  setSkin,
   setStage,
   setThrustLimit,
 } from '../sim/vessel/builder';
+import { nextSkin, tankSkin } from '../render/tankSkins';
 import { staged, vesselStats, type VesselStats } from '../sim/vessel/deltaV';
 import { drainOrder } from '../sim/vessel/feed';
 import { amend, canRedo, canUndo, record, redo, startHistory, undo, type History } from '../sim/vessel/history';
@@ -924,6 +926,7 @@ export class BuilderScene {
         isRadialDecoupler: Boolean(part.def.radialDecoupler),
         crossfeed: part.crossfeed,
         isTank: Boolean(part.def.tank || part.def.resize),
+        ...(part.def.tank ? { skin: { name: tankSkin(part.skin).name, next: nextSkin(part.skin), nextName: tankSkin(nextSkin(part.skin) ?? undefined).name } } : {}),
         stageNumber: instance?.stage !== undefined ? instance.stage + 1 : null,
         stageCount: this.stagingRows().length,
         canDelete: part.parentId !== null,
@@ -966,6 +969,9 @@ export class BuilderScene {
         break;
       case 'delete':
         this.deleteSelected();
+        break;
+      case 'skin':
+        this.edit(setSkin(this.design, this.sim.catalog, id, action.skin));
         break;
       case 'subassembly':
         // Saving goes through the library, which the game holds: see `selectedPiece`.

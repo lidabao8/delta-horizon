@@ -43,6 +43,11 @@ const PartParamsSchema = z.strictObject({
   crossfeed: z.boolean().optional(),
   /** Inflatable heat shields only (Milestone 12t): set when the stage key has inflated it. */
   inflated: z.literal(true).optional(),
+  /**
+   * Tanks only (Milestone LF): the colour scheme it is painted in, by name (see `render/tankSkins.ts`). Drawing only:
+   * nothing in the sim reads it. A widening of blueprint format 4 with no version bump; absent means the plain white.
+   */
+  skin: z.string().regex(/^[a-z][a-z-]{0,23}$/).optional(),
 });
 
 /**

@@ -3,6 +3,7 @@ import { isSideways, partUp, type Assembly, type StackPart } from '../../sim/ves
 import { PALETTE } from '../palette';
 import { portFacing } from '../../sim/vessel/ports';
 import { drawSprite } from '../sprites';
+import { tankSkin } from '../tankSkins';
 import { drawEngine, drawShroud, BELLS, engineKind } from './engineGraphic';
 import { OUTLINE_COLOR, OUTLINE_M, shadeProfile, shadeSolid } from './shading';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
@@ -160,7 +161,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   const half = d / 2;
   const cx = drawnX(part);
   // A sprite, for a part drawn upright with a real pen (not turned or flipped) and with its nozzle not drawn apart for the gimbal swing.
-  if (upright && !bellApart && drawSprite(g, part.def, cx, y, h, d)) return;
+  if (upright && !bellApart && !part.skin && drawSprite(g, part.def, cx, y, h, d)) return;
   /** A polygon given relative to the part's centre line. */
   const poly = (points: number[]) => g.poly(points.map((value, index) => (index % 2 === 0 ? value + cx : value)));
   const rect = (x: number, ry: number, w: number, rh: number) => g.rect(cx + x, ry, w, rh);
@@ -184,9 +185,20 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     drawEngine(g, part.def, cx, y, h, d, 0, !bellApart);
   } else if (part.def.tank) {
     const band = Math.min(0.14, h * 0.12);
-    rect(-half, y, d, h).fill(PALETTE.tank);
-    rect(-half, y, d, band).fill(PALETTE.tankBand);
-    rect(-half, y + h - band, d, band).fill(PALETTE.tankBand);
+    // Milestone LF: the tank's colour scheme (white by default).
+    const skin = tankSkin(part.skin);
+    rect(-half, y, d, h).fill(skin.body);
+    if (skin.pattern === 'stripes' && skin.accent !== undefined) {
+      for (let at = y + band + 0.5; at + 0.3 < y + h - band; at += 1.4) rect(-half, at, d, 0.3).fill(skin.accent);
+    } else if (skin.pattern === 'halves' && skin.accent !== undefined) {
+      const sections = Math.max(1, Math.round((h - 2 * band) / 1.6));
+      for (let i = 0; i < sections; i += 1) {
+        const from = y + band + ((h - 2 * band) * i) / sections;
+        rect(i % 2 === 0 ? -half : 0, from, half, (h - 2 * band) / sections).fill(skin.accent);
+      }
+    }
+    rect(-half, y, d, band).fill(skin.band);
+    rect(-half, y + h - band, d, band).fill(skin.band);
     // Panel seams every metre or so, and a row of rivets along each band (Milestone LF: SFS-style surface detail).
     const panels = Math.max(1, Math.round((h - 2 * band) / 1.1));
     for (let i = 1; i < panels; i += 1) rect(-half, y + band + ((h - 2 * band) * i) / panels - 0.012, d, 0.024).fill({ color: 0x000000, alpha: 0.16 });

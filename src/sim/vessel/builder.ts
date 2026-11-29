@@ -426,6 +426,13 @@ export function setCrossfeed(blueprint: Blueprint, catalog: Catalog, id: string,
   return withParams(blueprint, id, (params) => ({ ...params, crossfeed }));
 }
 
+/** Paints a tank (and its twin) in a colour scheme (Milestone LF); null goes back to the plain white. Drawing only. */
+export function setSkin(blueprint: Blueprint, catalog: Catalog, id: string, skin: string | null): Blueprint {
+  const part = byId(blueprint, id);
+  if (!part || !catalog.parts[part.partId]?.tank || (part.params?.skin ?? null) === skin) return blueprint;
+  return withParams(blueprint, id, ({ skin: _old, ...params }) => (skin === null ? params : { ...params, skin }));
+}
+
 /**
  * Moves a part the stage key fires (and its twin) into stage `stage`; one past
  * the last stage makes a new last stage. The design keeps its stage numbers

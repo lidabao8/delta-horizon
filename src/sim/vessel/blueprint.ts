@@ -84,6 +84,9 @@ export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
     if (params.thrustLimit !== undefined && !def.engine) {
       issues.push(`${where}.params.thrustLimit: only engines have a thrust limit, and "${def.name}" is not an engine`);
     }
+    if (params.skin !== undefined && !def.tank) {
+      issues.push(`${where}.params.skin: only tanks have a color scheme, and "${def.name}" is not a tank`);
+    }
     if (params.crossfeed !== undefined && !def.radialDecoupler) {
       issues.push(`${where}.params.crossfeed: only radial decouplers have crossfeed, and "${def.name}" is not one`);
     }

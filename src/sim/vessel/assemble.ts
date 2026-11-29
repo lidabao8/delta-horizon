@@ -27,6 +27,8 @@ export interface StackPart {
   readonly stage: number | null;
   /** Radial decouplers: whether propellant flows inward through it. False for every other part. */
   readonly crossfeed: boolean;
+  /** Milestone LF: a tank's colour scheme, for drawing only (the sim never reads it). */
+  readonly skin?: string;
   /** Height of the part's lower face above the base of the core column (negative below it). */
   readonly bottomM: number;
   /** Height of the part's centre above the base of the core column. */

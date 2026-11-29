@@ -42,5 +42,6 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
     parentId: instance.attachedTo?.instanceId ?? null,
     stage: instance.stage ?? null,
     crossfeed: Boolean(def.radialDecoupler && params.crossfeed),
+    ...(def.tank && params.skin ? { skin: params.skin } : {}),
   };
 }
