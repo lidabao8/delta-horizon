@@ -45,6 +45,14 @@ const AppearanceSchema = z.strictObject({
   /** Air colour near the surface and near the top of the atmosphere. Only used with an atmosphere. */
   skyLowColor: hexColor.optional(),
   skyHighColor: hexColor.optional(),
+  /**
+   * Milestone LF, drawing only: what the surface looks like (grass and seas, bare rock, sand dunes, grey regolith with
+   * craters, a hot scorched crust), whether clouds drift in its air, and their colour.
+   */
+  surface: z.enum(['grass', 'rock', 'sand', 'regolith', 'scorched']).optional(),
+  clouds: hexColor.optional(),
+  /** The colour of seas on a grass world. */
+  seaColor: hexColor.optional(),
 });
 
 const LaunchSiteSchema = z.strictObject({

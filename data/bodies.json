@@ -30,7 +30,8 @@
       },
       "appearance": {
         "groundColor": "#7d6a5a",
-        "soilColor": "#4d4038"
+        "soilColor": "#4d4038",
+        "surface": "scorched"
       },
       "surfaceHeat": {
         "fluxWm2": 600000,
@@ -67,7 +68,9 @@
         "groundColor": "#c9a64b",
         "soilColor": "#7a5c2b",
         "skyLowColor": "#e8c98a",
-        "skyHighColor": "#9a6b2f"
+        "skyHighColor": "#9a6b2f",
+        "surface": "sand",
+        "clouds": "#f2deb0"
       }
     },
     {
@@ -94,10 +97,13 @@
         "longitudeRad": 1.5707963267948966
       },
       "appearance": {
-        "groundColor": "#4f7d43",
-        "soilColor": "#4a3d2e",
-        "skyLowColor": "#8fc3ec",
-        "skyHighColor": "#23467c"
+        "groundColor": "#5c9e3c",
+        "soilColor": "#6b4b2e",
+        "skyLowColor": "#62b2f2",
+        "skyHighColor": "#1f4f9c",
+        "surface": "grass",
+        "clouds": "#ffffff",
+        "seaColor": "#2f7fc8"
       },
       "home": true,
       "orbit": {
@@ -124,7 +130,8 @@
       },
       "appearance": {
         "groundColor": "#a9a7a0",
-        "soilColor": "#6f6d68"
+        "soilColor": "#6f6d68",
+        "surface": "regolith"
       }
     },
     {
@@ -143,7 +150,8 @@
       },
       "appearance": {
         "groundColor": "#7a746c",
-        "soilColor": "#4a4640"
+        "soilColor": "#4a4640",
+        "surface": "regolith"
       }
     },
     {
@@ -176,7 +184,9 @@
         "groundColor": "#b5532f",
         "soilColor": "#6e301b",
         "skyLowColor": "#d9a07a",
-        "skyHighColor": "#6b4a3c"
+        "skyHighColor": "#6b4a3c",
+        "surface": "sand",
+        "clouds": "#e8c2a4"
       }
     },
     {
@@ -195,7 +205,8 @@
       },
       "appearance": {
         "groundColor": "#8c8c8c",
-        "soilColor": "#555555"
+        "soilColor": "#555555",
+        "surface": "regolith"
       }
     },
     {
@@ -214,7 +225,8 @@
       },
       "appearance": {
         "groundColor": "#6d5f58",
-        "soilColor": "#3f3733"
+        "soilColor": "#3f3733",
+        "surface": "rock"
       }
     }
   ]

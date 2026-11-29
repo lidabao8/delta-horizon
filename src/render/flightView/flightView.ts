@@ -206,7 +206,13 @@ export class FlightView {
       view,
       body.radiusM,
       frame.bodyRotationRad,
-      { groundColor, soilColor: hexToNumber(appearance.soilColor) },
+      {
+        groundColor,
+        soilColor: hexToNumber(appearance.soilColor),
+        ...(appearance.surface ? { surface: appearance.surface } : {}),
+        ...(appearance.seaColor ? { seaColor: hexToNumber(appearance.seaColor) } : {}),
+        ...(body.atmosphere && appearance.skyLowColor ? { hazeColor: hexToNumber(appearance.skyLowColor) } : {}),
+      },
       body.launchSite ? { longitudeRad: body.launchSite.longitudeRad } : null,
     );
 
