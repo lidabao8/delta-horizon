@@ -456,6 +456,15 @@ export class FlightHud {
     this.applyWindowVisibility();
   }
 
+  /** Opens one of the HUD's own windows (the tutorial points at rows inside Flight data, so it opens it). */
+  showWindow(which: 'flightData' | 'resources'): void {
+    const hidden = readHidden();
+    if (!hidden[which]) return;
+    hidden[which] = false;
+    writeHidden(hidden);
+    this.applyWindowVisibility();
+  }
+
   /** Marks a toolbar button as showing its window. */
   setToolActive(name: string, active: boolean): void {
     this.toolbarButtons.get(name)?.classList.toggle('hud-tool-on', active);

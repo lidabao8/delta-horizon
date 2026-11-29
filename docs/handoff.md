@@ -16,7 +16,7 @@ An SFS-style world and a KSP + ZTheme-style interface; plan, item list and what 
 115. Launch a booster rocket: the boosters fall away, keep falling and crash; scorch marks stay on the ground.
 116. Land on Lumen and on Cradle away from the pad: the lander stands on the drawn hills at altitude 0.
 117. Builder: right click a tank, cycle its color; save, reload and launch: the color stays.
-118. The guided first launch from start to finish: every ring points at something visible (the Flight data window must be open for the apoapsis step).
+118. The guided first launch from start to finish: every ring points at something visible (the tutorial opens the Flight data window itself). Walked in the browser to the climbing step; the stage, parachute and descent steps were not walked.
 
 ## Milestone UX: small details from KSP and Spaceflight Simulator (2026-11-26)
 

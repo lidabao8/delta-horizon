@@ -1,5 +1,6 @@
 import type { InstrumentRow } from '../sim/career/experiments';
 import { el } from './dom';
+import { icon } from './icons';
 import { formatScience } from './format';
 
 /**
@@ -36,7 +37,10 @@ export class ExperimentPanel {
     for (const row of rows) {
       const line = el('div', `experiment-row experiment-${row.status}`);
       const sendable = row.sending === 'ok';
-      const button = el('button', 'node-button', row.stored ? 'Send' : 'Run');
+      // Milestone LF: KSP's big square report buttons: green to run and keep the result, blue to transmit it.
+      const button = el('button', `node-button science-action ${row.stored ? 'science-send' : 'science-run'}`);
+      button.append(icon(row.stored ? 'comms' : 'science'), el('span', 'science-action-label', row.stored ? 'Send' : 'Run'));
+      button.dataset.tip = row.stored ? 'Transmit the stored result home' : 'Run the experiment and keep the result';
       button.type = 'button';
       button.tabIndex = -1;
       // A result already stored can only be sent: with no link or charge there is nothing for the button to do.

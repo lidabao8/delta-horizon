@@ -151,7 +151,14 @@ export class WarpIndicator {
       this.warpToButtons.set(kind, button);
       this.warpTo.append(button);
     }
-    this.warpTo.prepend(el('span', 'warp-to-label', 'Warp to'));
+    // Milestone LF: a KSP-style dropdown: "Warp to ▾" opens the choices, and choosing one closes it.
+    const toggle = el('button', 'warp-to-label warp-to-toggle', 'Warp to ▾');
+    toggle.type = 'button';
+    toggle.tabIndex = -1;
+    toggle.addEventListener('mousedown', (event) => event.preventDefault());
+    toggle.addEventListener('click', () => this.warpTo.classList.toggle('warp-to-open'));
+    for (const button of this.warpToButtons.values()) button.addEventListener('click', () => this.warpTo.classList.remove('warp-to-open'));
+    this.warpTo.prepend(toggle);
     this.element.append(head, this.warpTo, this.targetLine, this.refusal);
     this.refusal.hidden = true;
     this.targetLine.hidden = true;

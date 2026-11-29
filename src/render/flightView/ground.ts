@@ -116,7 +116,9 @@ export class GroundLayer {
     this.padLongitudeRad = pad?.longitudeRad ?? null;
     this.radiusM = bodyRadiusM;
 
-    if (style.surface) this.drawHills(view, bodyRadiusM, bodyRotationRad, style);
+    // The decorative haze hills only on a world without real terrain: where the ground has hills of its own, they would read
+    // as solid ground the rocket passes in front of or sinks into.
+    if (style.surface && !style.heightAt) this.drawHills(view, bodyRadiusM, bodyRotationRad, style);
 
     const halfAngle = visibleHalfAngle(view, bodyRadiusM);
     if (halfAngle === null) {

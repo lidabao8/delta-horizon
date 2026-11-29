@@ -330,8 +330,10 @@ export class MapView {
     }
     if (frame.targetOrbit) this.drawConic(frame.targetOrbit.shape, frame.targetOrbit.centre, frame.targetOrbit.maxRadiusM, TARGET_COLOR, 1);
     this.pickable = [];
+    const flown = frame.vessels.find((vessel) => vessel.active);
     for (const orbit of frame.orbits) {
-      this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, STYLE_COLORS[orbit.style], 2, orbit.range, orbit.style === 'current', orbit.style === 'planned');
+      const fadeFrom = orbit.style === 'current' && flown ? this.toScreen(flown.position) : null;
+      this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, STYLE_COLORS[orbit.style], 2, orbit.range, orbit.style === 'current', orbit.style === 'planned', fadeFrom);
     }
 
     for (const body of frame.bodies) {
@@ -498,7 +500,36 @@ export class MapView {
     range: { readonly fromNu: number; readonly toNu: number } | null = null,
     pickable = false,
     dashed = false,
+    /** Milestone LF: the flown vessel's screen point: a closed orbit fades out behind it, KSP-style. */
+    fadeFrom: Vec2 | null = null,
   ): void {
+    if (fadeFrom && !range && shape.eccentricity < 1) {
+      const steps = 360;
+      const points: Vec2[] = [];
+      for (let i = 0; i <= steps; i += 1) {
+        const nu = -Math.PI + (2 * Math.PI * i) / steps;
+        const local = positionAtTrueAnomaly(shape, nu);
+        const at = this.toScreen({ x: centre.x + local.x, y: centre.y + local.y });
+        points.push(at);
+        if (pickable) this.pickable.push({ x: at.x, y: at.y, nu });
+      }
+      let here = 0;
+      let best = Infinity;
+      points.forEach((p, i) => {
+        const d = Math.hypot(p.x - fadeFrom.x, p.y - fadeFrom.y);
+        if (d < best) {
+          best = d;
+          here = i;
+        }
+      });
+      // Bright ahead of the vessel, fading to a quarter over the half-orbit behind it. Orbits run counter-clockwise (increasing nu).
+      for (let i = 0; i < steps; i += 1) {
+        const behind = (((here - i) % steps) + steps) % steps;
+        const alpha = behind > steps / 2 ? 1 : 0.25 + 0.75 * (1 - behind / (steps / 2));
+        this.lines.moveTo(points[i]!.x, points[i]!.y).lineTo(points[i + 1]!.x, points[i + 1]!.y).stroke({ width, color, alpha });
+      }
+      return;
+    }
     // A dashed line: every other run of steps is skipped (Milestone LF: the planned orbit).
     const pen = (i: number, x: number, y: number) => {
       if (i === 0 || (dashed && i % 6 === 0)) this.lines.moveTo(x, y);

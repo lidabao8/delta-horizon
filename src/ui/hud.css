@@ -1729,3 +1729,54 @@
   text-overflow: ellipsis;
   background: #2a2d33;
 }
+
+/* Milestone LF: "Warp to" as a dropdown. */
+.warp-to-toggle {
+  all: unset;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.warp-to-toggle:hover {
+  color: var(--text);
+}
+.warp-to .warp-to-button {
+  display: none;
+}
+.warp-to.warp-to-open .warp-to-button {
+  display: inline-block;
+}
+.warp-to.warp-to-open {
+  background: var(--panel-raised);
+}
+
+/* Milestone LF: the science report's big square buttons. */
+.experiment-row {
+  align-items: center;
+}
+.node-button.science-action {
+  width: 2.8rem;
+  height: 2.8rem;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0;
+  padding: 0;
+  font-size: 0.62rem;
+  --icon-accent: #1b1d21;
+}
+.node-button.science-action .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.science-run {
+  background: #3d9a2a;
+}
+.science-run:hover:not(:disabled) {
+  background: #4cb236;
+}
+.science-send {
+  background: #2167b8;
+}
+.science-send:hover:not(:disabled) {
+  background: #2c7fd8;
+}

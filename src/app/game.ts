@@ -1001,6 +1001,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
             // The tutorial is written for the starter rocket.
             builder.open(rocket);
             tutorial = TUTORIAL_START;
+            // Milestone LF: the tutorial points at rows in the Flight data window, so it must be open.
+            hud.showWindow('flightData');
             eventsForTutorial = [];
           },
         },

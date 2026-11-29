@@ -506,3 +506,11 @@
 .settings-section > .panel-title {
   display: none;
 }
+/* The window frame's close × in an overlay's title bar (Milestone LF). */
+.overlay-title {
+  display: flex;
+  align-items: center;
+}
+.overlay-close {
+  margin-left: auto;
+}

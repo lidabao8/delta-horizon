@@ -1,4 +1,5 @@
 import { el } from './dom';
+import { icon } from './icons';
 
 export interface OverlayButton {
   readonly label: string;
@@ -22,7 +23,18 @@ export class Overlay {
   }
 
   show(title: string, content: readonly (HTMLElement | string)[], buttons: readonly OverlayButton[]): void {
-    this.panel.replaceChildren(el('h2', 'overlay-title', title));
+    const heading = el('h2', 'overlay-title', title);
+    // Milestone LF: the window frame's close ×, doing what the window's own way out does (Close, Done, Resume, Cancel…).
+    const way = buttons.find((button) => /^(close|done|resume|cancel|back|no thanks)$/i.test(button.label));
+    if (way) {
+      const close = el('button', 'gw-tool overlay-close');
+      close.type = 'button';
+      close.dataset.tip = way.label;
+      close.append(icon('close'));
+      close.addEventListener('click', way.onClick);
+      heading.append(close);
+    }
+    this.panel.replaceChildren(heading);
     for (const item of content) {
       this.panel.append(typeof item === 'string' ? el('p', 'overlay-text', item) : item);
     }
