@@ -283,7 +283,7 @@ export class Pilot {
     const airTopM = cradle.atmosphere?.topAltitudeM ?? 0;
     for (let i = 0; i < 40_000 && this.flying; i += 1) {
       const now = this.read();
-      if (now.bodyId === cradle.id && now.altitudeM < airTopM + 2_000) break;
+      if (now.bodyId === cradle.id && now.seaLevelAltitudeM < airTopM + 2_000) break;
       this.tick(this.world.warpIndex === 0 ? [{ type: 'setWarp', index: warpToIndex(this.sim.catalog.tuning) }] : []);
     }
     this.tick([{ type: 'setWarp', index: 0 }]);

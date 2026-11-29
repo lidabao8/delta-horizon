@@ -23,7 +23,8 @@ export function situationOf(readouts: FlightReadouts, body: Body, homeBodyId: st
   const bands = catalog.career.science.bodies[body.id];
   if (!bands) return null;
   const airTopM = body.atmosphere?.topAltitudeM ?? 0;
-  const heightM = readouts.altitudeM;
+  // Milestone LF: bands are measured from the body's radius, so hills do not move them.
+  const heightM = readouts.seaLevelAltitudeM;
   if (heightM < airTopM) return situationId(body.id, heightM < (bands.lowAirBelowM ?? airTopM) ? 'lowAir' : 'highAir');
   return situationId(body.id, heightM < bands.lowSpaceBelowM ? 'lowSpace' : 'highSpace');
 }

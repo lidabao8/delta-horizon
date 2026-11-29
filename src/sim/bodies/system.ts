@@ -38,6 +38,8 @@ export interface Body {
   /** A star has no surface to land on: touching it burns a vessel up. */
   readonly isStar: boolean;
   readonly surfaceHeat: { readonly fluxWm2: number; readonly reachM: number } | null;
+  /** Milestone LF: the body's terrain (`bodies/terrain.ts`), or null for a smooth sphere. */
+  readonly terrain: { readonly amplitudeM: number; readonly wavelengthM: number; readonly seed: number } | null;
 }
 
 export interface BodySystem {
@@ -112,6 +114,7 @@ export function buildBodySystem(defs: readonly BodyDef[]): BodySystem {
       launchSite: def.launchSite ?? null,
       isStar: def.star === true,
       surfaceHeat: def.surfaceHeat ?? null,
+      terrain: def.terrain ?? null,
     };
     bodies[body.id] = body;
     list.push(body);

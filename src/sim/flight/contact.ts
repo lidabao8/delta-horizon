@@ -1,5 +1,6 @@
 import { bodyRotationAt, rotatingFrameVelocity } from '../bodies/rotation';
 import type { Body } from '../bodies/system';
+import { terrainHeightM } from '../bodies/terrain';
 import { angleDelta } from '../math/angles';
 import { vlenSq, type Vec2 } from '../math/vec2';
 import type { ContactShape } from '../vessel/massProps';
@@ -22,7 +23,8 @@ export interface LandedPose {
  */
 export function landedPose(body: Body, longitudeRad: number, comHeightM: number, timeS: number): LandedPose {
   const angleRad = bodyRotationAt(body, timeS) + longitudeRad;
-  const radiusM = body.radiusM + comHeightM;
+  // Milestone LF: it stands on the terrain there (exactly the radius on a body with none).
+  const radiusM = body.radiusM + terrainHeightM(body, longitudeRad) + comHeightM;
   const r: Vec2 = { x: radiusM * Math.cos(angleRad), y: radiusM * Math.sin(angleRad) };
   return { r, v: rotatingFrameVelocity(body, r), angleRad, angularRateRadS: body.rotationRateRadS };
 }
@@ -62,7 +64,10 @@ export function lowestCorner(
   r: Vec2,
   angleRad: number,
   shape: ContactShape,
+  /** Milestone LF: the body's rotation angle at that moment, to measure against its terrain; left out, against its radius. */
+  rotationRad?: number,
 ): { readonly altitudeM: number; readonly partId: string } {
+  const hills = body.terrain !== null && rotationRad !== undefined;
   const axisX = Math.cos(angleRad);
   const axisY = Math.sin(angleRad);
   let lowest = Infinity;
@@ -73,7 +78,7 @@ export function lowestCorner(
         // `across` runs a quarter turn counter-clockwise from the axis.
         const x = r.x + axisX * along - axisY * across;
         const y = r.y + axisY * along + axisX * across;
-        const altitudeM = Math.hypot(x, y) - body.radiusM;
+        const altitudeM = Math.hypot(x, y) - (hills ? body.radiusM + terrainHeightM(body, Math.atan2(y, x) - rotationRad!) : body.radiusM);
         if (altitudeM < lowest) {
           lowest = altitudeM;
           partId = rect.bottomPartId;
@@ -85,8 +90,8 @@ export function lowestCorner(
 }
 
 /** Altitude of the lowest corner of the vessel's contact shape. */
-export const lowestCornerAltitude = (body: Body, r: Vec2, angleRad: number, shape: ContactShape): number =>
-  lowestCorner(body, r, angleRad, shape).altitudeM;
+export const lowestCornerAltitude = (body: Body, r: Vec2, angleRad: number, shape: ContactShape, rotationRad?: number): number =>
+  lowestCorner(body, r, angleRad, shape, rotationRad).altitudeM;
 
 /**
  * The touchdown check. Speeds are measured relative to the rotating surface;

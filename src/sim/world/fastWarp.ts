@@ -1,4 +1,5 @@
 import { getBody } from '../bodies/system';
+import { surfaceRadiusM } from '../bodies/terrain';
 import type { Tuning } from '../data/tuningSchema';
 import { thrusting } from './advanceVessel';
 import type { SimContext } from './context';
@@ -50,7 +51,7 @@ export function fastWarpBlocker(vessel: VesselState, timeS: number, sim: SimCont
   const { r, v } = vesselKinematics(vessel, timeS, sim);
   const radiusM = Math.hypot(r.x, r.y);
   const descending = r.x * v.x + r.y * v.y < 0;
-  const lowestM = radiusM - body.radiusM - groundClearanceM(vessel, sim);
+  const lowestM = radiusM - surfaceRadiusM(body, r, timeS) - groundClearanceM(vessel, sim);
   return descending && lowestM < tuning.dropBelowM ? 'ground' : null;
 }
 

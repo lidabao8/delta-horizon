@@ -1,5 +1,6 @@
 import { airAt, machMultiplier, speedOfSoundAt } from '../bodies/atmosphere';
-import { longitudeAt, rotatingFrameVelocity } from '../bodies/rotation';
+import { bodyRotationAt, longitudeAt, rotatingFrameVelocity } from '../bodies/rotation';
+import { longitudeOf, terrainHeightM } from '../bodies/terrain';
 import { getBody, type Body } from '../bodies/system';
 import { limitedTorqueNm, sasRestAngle } from '../flight/attitude';
 import { assessTouchdown, landedPose, liftsOff, lowestCorner, lowestCornerAltitude } from '../flight/contact';
@@ -405,7 +406,8 @@ function advanceFlying(
   if (parachute.status === 'armed' && parachute.drogueAtS === undefined && drogueAreaM2(assembly) > 0) {
     const wait = parachuteWait({
       densityKgM3: airAt(body, startAltitudeM).densityKgM3,
-      heightM: startAltitudeM,
+      // Milestone LF: the drogue's height is above the ground below, not above the radius.
+      heightM: startAltitudeM - terrainHeightM(body, longitudeOf(body, r0, timeS)),
       airspeedMS: Math.hypot(referenceVelocity(body, r0, v0, 'surface').x, referenceVelocity(body, r0, v0, 'surface').y),
       verticalSpeedMS: (r0.x * v0.x + r0.y * v0.y) / Math.hypot(r0.x, r0.y),
       safeSpeedMS: drogueSafeSpeedMS(assembly),
@@ -419,7 +421,7 @@ function advanceFlying(
 
   // An armed parachute opens by itself once low, descending and slow enough.
   // SAS then hangs the vessel tail-down under it, so it lands upright.
-  if (parachute.status === 'armed' && fullParachuteAreaM2(assembly) > 0 && armedParachuteWait(vessel, r0, v0, assembly, props, legsAreOut, sim) === null) {
+  if (parachute.status === 'armed' && fullParachuteAreaM2(assembly) > 0 && armedParachuteWait(vessel, r0, v0, assembly, props, legsAreOut, sim, timeS) === null) {
     parachute = parachute.drogueAtS === undefined ? { status: 'deployed', deployedAtS: timeS } : { status: 'deployed', deployedAtS: timeS, drogueAtS: parachute.drogueAtS };
     sasMode = 'retrograde';
     startReference = 'surface';
@@ -523,7 +525,7 @@ function advanceFlying(
   const v = { x: next.vx, y: next.vy };
   const endTimeS = timeS + dtS;
 
-  const contact = checkContact ? lowestCorner(body, r, next.angleRad, contactShape(assembly, props, legsAreOut)) : null;
+  const contact = checkContact ? lowestCorner(body, r, next.angleRad, contactShape(assembly, props, legsAreOut), bodyRotationAt(body, endTimeS)) : null;
   if (contact && contact.altitudeM <= 0) {
     const limits = touchdownLimits(assembly, props, contact.partId, legsAreOut, tuning);
     const touchdown = assessTouchdown(body, r, v, next.angleRad, limits);
@@ -748,13 +750,15 @@ export function armedParachuteWait(
   props: MassProps,
   legsAreOut: boolean,
   sim: SimContext,
+  /** Milestone LF: the moment, to measure the height above the terrain (left out: above the radius). */
+  timeS?: number,
 ): ParachuteWait | null {
   const body = getBody(sim.bodies, vessel.bodyId);
   const radiusM = Math.hypot(r.x, r.y);
   const air = referenceVelocity(body, r, v, 'surface');
   return parachuteWait({
     densityKgM3: airAt(body, radiusM - body.radiusM).densityKgM3,
-    heightM: lowestCornerAltitude(body, r, vessel.angleRad, contactShape(assembly, props, legsAreOut)),
+    heightM: lowestCornerAltitude(body, r, vessel.angleRad, contactShape(assembly, props, legsAreOut), timeS === undefined ? undefined : bodyRotationAt(body, timeS)),
     airspeedMS: Math.hypot(air.x, air.y),
     verticalSpeedMS: (air.x * r.x + air.y * r.y) / radiusM,
     safeSpeedMS: safeParachuteSpeedMS(assembly),

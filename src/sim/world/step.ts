@@ -1,4 +1,5 @@
 import { inAtmosphere } from '../bodies/atmosphere';
+import { heightAboveGroundM } from '../bodies/terrain';
 import { getBody } from '../bodies/system';
 import { FIXED_DT_S } from '../constants';
 import { isTargetMode } from '../flight/sas';
@@ -202,8 +203,10 @@ function manageRange(
       const body = getBody(sim.bodies, vessel.bodyId);
       const { r } = vesselKinematics(vessel, timeS, sim);
       const altitudeM = Math.hypot(r.x, r.y) - body.radiusM;
-      if (!inAtmosphere(body, altitudeM) && altitudeM > 0) return true;
-      events.push(lostEvent(vessel, timeS, altitudeM > 0 ? 'atmosphere' : 'impact'));
+      // Milestone LF: the ground is the terrain below, not just the radius.
+      const aboveGround = heightAboveGroundM(body, r, timeS) > 0;
+      if (!inAtmosphere(body, altitudeM) && aboveGround) return true;
+      events.push(lostEvent(vessel, timeS, aboveGround ? 'atmosphere' : 'impact'));
       return false;
     });
   }
@@ -231,7 +234,7 @@ function manageRange(
       else events.push(lostEvent(vessel, timeS, 'atmosphere'));
     } else if (inRange) {
       kept.push(toPhysics(vessel, timeS, sim));
-    } else if (inAir || altitudeM <= 0) {
+    } else if (inAir || heightAboveGroundM(body, r, timeS) <= 0) {
       events.push(lostEvent(vessel, timeS, inAir ? 'atmosphere' : 'impact'));
     } else {
       kept.push(vessel);

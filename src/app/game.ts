@@ -1585,7 +1585,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
             const here = vesselKinematics(flown, scene.state.timeS, sim).r;
             records = withSample(records, {
               bodyId: flown.bodyId,
-              altitudeM: hudState.readouts.altitudeM,
+              altitudeM: hudState.readouts.seaLevelAltitudeM,
               orbitalSpeedMS: hudState.readouts.orbitalSpeedMS,
               fromHomeM: Math.hypot(bodyAt.x + here.x - homeAt.x, bodyAt.y + here.y - homeAt.y),
               missionTimeS: hudState.readouts.missionTimeS,

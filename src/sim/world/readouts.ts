@@ -1,6 +1,7 @@
 import { airAt, airFlow } from '../bodies/atmosphere';
 import { cooledTo, fullAblatorKg, heatFluxWm2, maxTempK } from '../flight/heat';
-import { rotatingFrameVelocity } from '../bodies/rotation';
+import { bodyRotationAt, rotatingFrameVelocity } from '../bodies/rotation';
+import { terrainHeightM } from '../bodies/terrain';
 import { getBody } from '../bodies/system';
 import { lowestCornerAltitude } from '../flight/contact';
 import { fullParachuteAreaM2, parachuteOpenFraction, type ParachuteState, type ParachuteWait } from '../flight/parachute';
@@ -32,8 +33,10 @@ export interface FlightReadouts {
   readonly bodyId: string;
   readonly bodyName: string;
   readonly landed: boolean;
-  /** Height of the vessel's lowest point above the surface. Zero when it stands on the ground. */
+  /** Height of the vessel's lowest point above the ground below it (the terrain). Zero when it stands on the ground. */
   readonly altitudeM: number;
+  /** Milestone LF: the same point's height above the body's radius ("sea level"), for science, milestones and records. */
+  readonly seaLevelAltitudeM: number;
   /** Speeds relative to the rotating surface. Vertical is positive upwards. */
   readonly verticalSpeedMS: number;
   readonly horizontalSpeedMS: number;
@@ -168,7 +171,13 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
   const burn = landed ? null : nodeInfo(vessel, timeS, sim);
   const air = airAt(body, radiusM - body.radiusM);
   const tanks = stageTanks(vessel, assembly);
-  const altitudeM = landed ? 0 : Math.max(0, lowestCornerAltitude(body, r, angleRad, contactShape(assembly, props, legsAreOut)));
+  const shape = contactShape(assembly, props, legsAreOut);
+  // Milestone LF: two altitudes. Above the ground below (the terrain): for safety, the odometer, chutes and legs. Above
+  // the body's radius ("sea level"): for science bands, milestones and records, which must not shift with hills.
+  const altitudeM = landed ? 0 : Math.max(0, lowestCornerAltitude(body, r, angleRad, shape, bodyRotationAt(body, timeS)));
+  const seaLevelAltitudeM = landed
+    ? terrainHeightM(body, vessel.motion.kind === 'landed' ? vessel.motion.longitudeRad : 0)
+    : Math.max(0, lowestCornerAltitude(body, r, angleRad, shape));
   const verticalSpeedMS = relX * upX + relY * upY;
 
   return {
@@ -176,6 +185,7 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     bodyName: body.name,
     landed,
     altitudeM,
+    seaLevelAltitudeM,
     verticalSpeedMS,
     horizontalSpeedMS: Math.abs(relX * -upY + relY * upX),
     surfaceSpeedMS,
@@ -212,7 +222,7 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     drogueOut: vessel.parachute.status !== 'stowed' && vessel.parachute.status !== 'destroyed' && vessel.parachute.drogueAtS !== undefined,
     parachuteOpenBelowM: sim.catalog.tuning.parachuteOpenBelowM,
     parachuteWait:
-      vessel.parachute.status === 'armed' && !landed ? armedParachuteWait(vessel, r, v, assembly, props, legsAreOut, sim) : null,
+      vessel.parachute.status === 'armed' && !landed ? armedParachuteWait(vessel, r, v, assembly, props, legsAreOut, sim, timeS) : null,
     parachuteOpenFraction: parachuteOpenFraction(vessel.parachute, timeS, sim.catalog.tuning.parachuteOpeningTimeS),
     apoapsisAltitudeM: elements && closed ? elements.apoapsisRadiusM - body.radiusM : null,
     periapsisAltitudeM: elements ? elements.periapsisRadiusM - body.radiusM : null,

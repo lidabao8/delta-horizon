@@ -21,8 +21,8 @@ export function flightMilestones(readouts: FlightReadouts, body: Body, homeBodyI
     readouts.apoapsisAltitudeM + body.radiusM < body.soiRadiusM;
 
   if (body.id === homeBodyId) {
-    if (flying && readouts.altitudeM >= catalog.career.milestoneAltitudeM) reached.push('reach10km');
-    if (flying && readouts.altitudeM >= airTopM) reached.push('reachSpace');
+    if (flying && readouts.seaLevelAltitudeM >= catalog.career.milestoneAltitudeM) reached.push('reach10km');
+    if (flying && readouts.seaLevelAltitudeM >= airTopM) reached.push('reachSpace');
     if (closedOrbitAbove(orbitAboveM)) reached.push('orbit');
   } else if (body.id === 'lumen') {
     reached.push('lumenFlyby');

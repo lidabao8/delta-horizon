@@ -1,4 +1,5 @@
 import { airAt } from '../bodies/atmosphere';
+import { surfaceRadiusM } from '../bodies/terrain';
 import { getBody } from '../bodies/system';
 import type { Blueprint } from '../data/blueprintSchema';
 import { timeToRadius } from '../orbit/events';
@@ -136,7 +137,8 @@ export function timeToImpact(vessel: VesselState, timeS: number, sim: SimContext
   if (vessel.motion.kind === 'landed') return null;
   const body = getBody(sim.bodies, vessel.bodyId);
   const { r, v } = vesselKinematics(vessel, timeS, sim);
-  const groundM = body.radiusM + groundClearanceM(vessel, sim);
+  // Milestone LF: the ground below now (the terrain there); hills further along the path are not looked ahead to.
+  const groundM = surfaceRadiusM(body, r, timeS) + groundClearanceM(vessel, sim);
   const inS = nearlyRadial(r, v, body.mu) ? radialTimeToRadius(r, v, body.mu, groundM) : timeToRadius({ r, v }, body.mu, groundM, 'inward');
   if (inS === null) return null;
   return { inS, exact: body.atmosphere === null };

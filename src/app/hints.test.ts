@@ -16,6 +16,8 @@ const readouts = (overrides: Partial<FlightReadouts> = {}): FlightReadouts =>
     periapsisAltitudeM: -600_000,
     node: null,
     ...overrides,
+    // A world with no hills: height above the ground and above sea level are the same (Milestone LF).
+    seaLevelAltitudeM: overrides.seaLevelAltitudeM ?? overrides.altitudeM ?? 5_000,
   }) as FlightReadouts;
 
 const context = (overrides: Partial<HintContext> = {}): HintContext => ({

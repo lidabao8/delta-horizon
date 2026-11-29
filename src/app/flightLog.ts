@@ -223,7 +223,7 @@ export function logTick(log: FlightLog, before: WorldState, after: WorldState, e
     log.sample(
       {
         timeS: after.timeS,
-        altitudeM: readouts.altitudeM,
+        altitudeM: readouts.seaLevelAltitudeM,
         surfaceSpeedMS: readouts.surfaceSpeedMS,
         orbitalSpeedMS: readouts.orbitalSpeedMS,
         propellantKg: Object.values(flown.propellant).reduce((sum, kg) => sum + kg, 0),

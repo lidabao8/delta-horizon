@@ -86,6 +86,12 @@ export const BodySchema = z
      * that orbits a star can have it.
      */
     surfaceHeat: z.strictObject({ fluxWm2: positive, reachM: positive }).optional(),
+    /**
+     * Milestone LF: real terrain. Smooth hills of up to `amplitudeM` metres above the radius, with features about
+     * `wavelengthM` long (keep it at least 20 times the amplitude so slopes stay gentle), from a fixed `seed`. Flat within
+     * a few kilometres of a launch site. Absent: a smooth sphere.
+     */
+    terrain: z.strictObject({ amplitudeM: positive, wavelengthM: positive, seed: z.number().int() }).optional(),
     appearance: AppearanceSchema,
   })
   .superRefine((body, ctx) => {

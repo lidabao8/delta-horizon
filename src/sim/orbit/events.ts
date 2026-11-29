@@ -1,4 +1,5 @@
 import { bodyStateAt, getBody, type Body, type BodySystem } from '../bodies/system';
+import { maxTerrainM } from '../bodies/terrain';
 import { findRoot } from '../math/roots';
 import { timeSincePeriapsis } from './anomaly';
 import { elementsFromState, type OrbitElements } from './elements';
@@ -171,7 +172,8 @@ export function findNextEvent(
     const inS = timeToRadius(state, body.mu, body.radiusM + body.atmosphere.topAltitudeM, 'inward');
     if (inS !== null) candidates.push({ kind: 'atmosphereEntry', inS });
   } else {
-    const inS = timeToRadius(state, body.mu, body.radiusM + options.clearanceM, 'inward');
+    // Milestone LF: with terrain, "could touch" starts at the top of the highest hills; physics finds the actual touch.
+    const inS = timeToRadius(state, body.mu, body.radiusM + maxTerrainM(body) + options.clearanceM, 'inward');
     if (inS !== null) candidates.push({ kind: 'impact', inS });
     if (body.surfaceHeat && options.heatZone !== false) {
       const zoneS = timeToRadius(state, body.mu, body.radiusM + body.surfaceHeat.reachM, 'inward');

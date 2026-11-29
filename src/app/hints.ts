@@ -63,7 +63,7 @@ function isDue(id: HintId, context: HintContext): boolean {
   const awayFromHome = flight.bodyId !== context.homeBodyId;
   switch (id) {
     case 'aboveAtmosphere':
-      return flying && !awayFromHome && context.atmosphereTopM !== null && flight.altitudeM > context.atmosphereTopM;
+      return flying && !awayFromHome && context.atmosphereTopM !== null && flight.seaLevelAltitudeM > context.atmosphereTopM;
     case 'stableOrbit':
       return (
         flying &&
