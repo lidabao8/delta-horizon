@@ -345,3 +345,164 @@
   font-size: 0.75rem;
   color: var(--text-dim);
 }
+
+/* ---- Milestone LF: the research screen as a KSP-style node graph ---- */
+.overlay-panel:has(.tech-layout) {
+  max-width: 94vw;
+  width: 94vw;
+  max-height: 90vh;
+}
+.tech-layout {
+  display: flex;
+  gap: 0.6rem;
+  min-height: 0;
+  flex: 1;
+  margin-bottom: 0.8rem;
+}
+.tech-tree {
+  flex: 1;
+  min-width: 0;
+  max-height: 66vh;
+  overflow: auto;
+  background: #0f1012;
+  border: 1px solid var(--separator);
+}
+.tech-canvas {
+  position: relative;
+}
+.tech-lines {
+  position: absolute;
+  inset: 0;
+}
+.tech-line {
+  fill: none;
+  stroke: #4a4f58;
+  stroke-width: 2;
+}
+.tech-line-open {
+  stroke: var(--good);
+}
+.tech-node {
+  all: unset;
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.3rem;
+  padding: 0.3rem 0.4rem;
+  background: var(--panel-raised);
+  border: 2px solid #3a3e45;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+.tech-node:hover {
+  border-color: var(--cyan);
+}
+.tech-name {
+  grid-column: 1 / -1;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tech-icons {
+  display: flex;
+  gap: 2px;
+  align-items: end;
+  color: #d8d8d8;
+  --icon-accent: #26292f;
+}
+.tech-icons .icon {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.tech-cost {
+  align-self: end;
+  color: var(--heading);
+  font-weight: 700;
+}
+.tech-done {
+  border-color: #3d9a2a;
+  background: #1f2e1c;
+}
+.tech-ready {
+  border-color: #2f6fb4;
+}
+.tech-locked {
+  opacity: 0.55;
+}
+.tech-chosen {
+  border-color: var(--heading);
+  box-shadow: 0 0 0 2px rgb(244 210 60 / 0.35);
+}
+.tech-side {
+  width: 18rem;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem 0.6rem;
+  background: var(--panel-raised);
+}
+.tech-side-title {
+  color: var(--heading);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+.tech-side-state {
+  color: var(--good);
+  font-weight: 700;
+}
+.tech-research {
+  background: #3d9a2a;
+  border-color: #5cc544;
+  font-weight: 700;
+}
+.tech-research:hover {
+  background: #4cb236;
+}
+
+/* Mission control: KSP's contracts-style list, rewards in yellow. */
+.career-item {
+  background: var(--panel-raised);
+  border-left: 3px solid #2f6fb4;
+}
+.career-item.career-done {
+  border-left-color: var(--good);
+}
+.career-item-cost {
+  color: var(--heading);
+  font-weight: 700;
+}
+.career-item-name {
+  font-weight: 700;
+}
+
+/* Settings tabs (Milestone LF). */
+.settings-tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 0.6rem;
+}
+.settings-tab {
+  all: unset;
+  flex: 1;
+  text-align: center;
+  padding: 0.35rem 0.5rem;
+  background: var(--panel-raised);
+  color: var(--text-dim);
+  font-weight: 700;
+  cursor: pointer;
+}
+.settings-tab:hover {
+  color: var(--text);
+}
+.settings-tab-on {
+  color: #fff;
+  background: #3a3f47;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.settings-section > .panel-title {
+  display: none;
+}

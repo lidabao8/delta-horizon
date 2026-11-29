@@ -188,5 +188,23 @@ export function showSettings(overlay: Overlay, host: SettingsHost): void {
     section('Controls', controls, warning, reset),
   );
 
-  overlay.show('Settings', [body], [{ label: 'Done', onClick: host.close, primary: true }]);
+  // Milestone LF: KSP-style tabs, one section shown at a time; the last tab chosen is remembered while the game runs.
+  const sections = [...body.querySelectorAll<HTMLElement>('.settings-section')];
+  const tabs = el('div', 'settings-tabs');
+  const show = (index: number) => {
+    lastSettingsTab = index;
+    sections.forEach((section, i) => (section.hidden = i !== index));
+    [...tabs.children].forEach((tab, i) => tab.classList.toggle('settings-tab-on', i === index));
+  };
+  sections.forEach((section, i) => {
+    const title = section.querySelector('.panel-title')?.textContent ?? `Tab ${i + 1}`;
+    const tab = el('button', 'settings-tab', title);
+    tab.type = 'button';
+    tab.addEventListener('click', () => show(i));
+    tabs.append(tab);
+  });
+  show(Math.min(lastSettingsTab, sections.length - 1));
+  overlay.show('Settings', [tabs, body], [{ label: 'Done', onClick: host.close, primary: true }]);
 }
+
+let lastSettingsTab = 0;

@@ -15,13 +15,38 @@ export interface SpaceCentreActions {
   mainMenu(): void;
 }
 
-/** The space centre: the hub between flights. It shows the date and leads to the builder, the launchpad and the tracking station. */
+/** The places, in the order the panorama draws them (Milestone LF: `render/sceneBackdrop.ts`'s `CampusPlace`). */
+export type PlaceKey = 'builder' | 'research' | 'mission' | 'launchpad' | 'tracking' | 'records';
+
+/**
+ * The space centre: the hub between flights. Milestone LF: a drawn side-view campus behind it (the game's renderer), with
+ * a clickable, labelled hotspot over each building, a top bar with the date and the career's funds and science, and
+ * Save, Load and Main menu at the bottom right.
+ */
 export class SpaceCentre {
   readonly element = el('div', 'space-center');
   private readonly date: TextCell;
   private readonly flights: TextCell;
   private readonly careerLine: TextCell;
   private readonly careerPlaces: HTMLElement[] = [];
+  private readonly hotspots = new Map<PlaceKey, HTMLElement>();
+  private lastLayout = '';
+  /** Called with the building under the pointer, so the panorama can highlight it. */
+  onHover: (place: PlaceKey | null) => void = () => {};
+
+  /** Puts each hotspot over its building (screen rectangles from the panorama's layout). */
+  layout(rects: Readonly<Record<PlaceKey, { x: number; y: number; w: number; h: number }>>): void {
+    const key = JSON.stringify(rects);
+    if (key === this.lastLayout) return;
+    this.lastLayout = key;
+    for (const [place, spot] of this.hotspots) {
+      const r = rects[place];
+      spot.style.left = `${r.x}px`;
+      spot.style.top = `${r.y}px`;
+      spot.style.width = `${r.w}px`;
+      spot.style.height = `${r.h}px`;
+    }
+  }
 
   constructor(actions: SpaceCentreActions) {
     const panel = el('div', 'space-center-panel');
@@ -34,24 +59,29 @@ export class SpaceCentre {
     this.careerLine = new TextCell(careerLine);
     panel.append(date, flights, careerLine);
 
-    const places: [string, string, () => void][] = [
-      ['Builder', 'Design a rocket, then launch it.', actions.openBuilder],
-      ['Launchpad', 'Launch a design from your library.', actions.openLaunchpad],
-      ['Tracking station', 'See every flight, and fly, recover or end one.', actions.openTrackingStation],
-      ['Research', 'Spend science on new parts and abilities.', actions.openResearch],
-      ['Mission control', 'Milestones to reach, and the launchpad.', actions.openMissionControl],
-      ['Records', 'Highest, fastest, farthest and the landings, for this game.', actions.openRecords],
+    const places: [PlaceKey, string, string, () => void][] = [
+      ['builder', 'Builder', 'Design a rocket, then launch it.', actions.openBuilder],
+      ['launchpad', 'Launchpad', 'Launch a design from your library.', actions.openLaunchpad],
+      ['tracking', 'Tracking station', 'See every flight, and fly, recover or end one.', actions.openTrackingStation],
+      ['research', 'Research', 'Spend science on new parts and abilities.', actions.openResearch],
+      ['mission', 'Mission control', 'Milestones to reach, and the launchpad.', actions.openMissionControl],
+      ['records', 'Records', 'Highest, fastest, farthest and the landings, for this game.', actions.openRecords],
     ];
     const grid = el('div', 'space-center-places');
-    for (const [name, description, open] of places) {
-      const place = guideTarget(el('button', 'button space-center-place'), name.toLowerCase());
+    for (const [key, name, description, open] of places) {
+      const place = guideTarget(el('button', 'space-center-place campus-spot'), name.toLowerCase());
       place.type = 'button';
-      place.append(el('span', 'place-name', name), el('span', 'place-description', description));
+      const tag = el('span', 'campus-tag');
+      tag.append(el('span', 'place-name', name), el('span', 'place-description', description));
+      place.append(tag);
       place.addEventListener('click', open);
+      place.addEventListener('pointerenter', () => this.onHover(key));
+      place.addEventListener('pointerleave', () => this.onHover(null));
       if (open === actions.openResearch || open === actions.openMissionControl) this.careerPlaces.push(place);
+      this.hotspots.set(key, place);
       grid.append(place);
     }
-    panel.append(grid);
+    this.element.append(grid);
 
     const menu = el('div', 'space-center-menu');
     for (const [label, action] of [

@@ -160,3 +160,29 @@ body {
   margin: 0;
   color: var(--text-dim);
 }
+
+/* Milestone LF: a short fade through black between scenes. */
+.scene-fade {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 50;
+}
+.scene-fade-run {
+  animation: scene-fade 0.45s ease-out;
+}
+@keyframes scene-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-fade-run {
+    animation: none;
+  }
+}

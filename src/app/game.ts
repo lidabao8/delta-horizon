@@ -109,6 +109,7 @@ import { GameStore, type GameRecord, type SaveSlot } from './storage/gameStore';
 import { loadSettings, saveSettings } from './storage/settingsStore';
 import { DesignLibrary } from './storage/designLibrary';
 import { installTooltips } from '../ui/tooltip';
+import { SceneBackdrop, campusLayout } from '../render/sceneBackdrop';
 import { MapFilterBar } from '../ui/mapFilters';
 import { HudExtrasSource } from './hudExtras';
 import { vesselAssembly } from '../sim/vessel/merged';
@@ -158,7 +159,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const view = new FlightView(catalog);
   const builderView = new BuilderView();
   const mapView = new MapView();
-  pixi.stage.addChild(view.container, mapView.container, builderView.container);
+  // Milestone LF: the drawn backdrops behind the main menu and the space center.
+  const backdrop = new SceneBackdrop(assemble(rocket, catalog));
+  pixi.stage.addChild(backdrop.container, view.container, mapView.container, builderView.container);
 
   const library = new DesignLibrary(catalog, rocket);
   const store = new GameStore(catalog);
@@ -167,6 +170,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const openingDesign = (await library.loadWorkbench()) ?? blankWorkbench(withStoredPlaces(newDesign('Untitled rocket', catalog), catalog));
 
   const ui = el('div', 'ui');
+  const sceneFade = el('div', 'scene-fade');
   // The HUD's SAS menu sends its commands to the flight, as the keys do.
   const hud = new FlightHud(
     (command) => scene.queue(command),
@@ -200,7 +204,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   /** Where the guided first launch has got to, or null when it is not running. */
   let tutorial: TutorialState | null = null;
   let eventsForTutorial: SimEvent[] = [];
-  root.append(ui);
+  root.append(ui, sceneFade);
 
   let mode: Mode = 'menu';
   /** The game being played, which saves are written to. Null at the main menu and in dev scenarios. */
@@ -544,6 +548,12 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   /** Changes place. Every change of place is also a moment to autosave, unless told otherwise. */
   const setMode = (next: Mode, andSave = true): void => {
+    // Milestone LF: a short fade through black between scenes.
+    if (next !== mode) {
+      sceneFade.classList.remove('scene-fade-run');
+      void sceneFade.offsetWidth;
+      sceneFade.classList.add('scene-fade-run');
+    }
     mode = next;
     touchdown = noTouchdown();
     mainMenu.element.hidden = next !== 'menu';
@@ -553,6 +563,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     builderPanel.element.hidden = next !== 'builder';
     if (next !== 'builder') builderPanel.engineer.element.hidden = true;
     spaceCentre.element.hidden = next !== 'spaceCentre';
+    backdrop.show(next === 'menu' ? 'menu' : next === 'spaceCentre' ? 'campus' : null);
     trackingPanel.element.hidden = next !== 'tracking';
     builder.setActive(next === 'builder');
     audio.setMood(MOODS_BY_MODE[next]);
@@ -788,7 +799,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   // ---- The space centre and the tracking station ----------------------------------------
 
-  const spaceCentre = new SpaceCentre({
+  const spaceCentre: SpaceCentre = new SpaceCentre({
     openBuilder: () => setMode('builder'),
     openLaunchpad: () => openLibrary((design) => launch(design, 'spaceCentre'), 'Choose a design to launch'),
     openTrackingStation: () => setMode('tracking'),
@@ -826,7 +837,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
     saveGame: () => showSaveDialog(closeOverlay),
     loadGame: () => showLoadDialog(closeOverlay),
     mainMenu: quitToMenu,
-  });
+  });  spaceCentre.onHover = (place) => backdrop.setHovered(place);
+
 
   // ---- The main menu ----------------------------------------------------------------------
 
@@ -1330,6 +1342,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   mapSide.append(bodyPanel.element, transferPanel.element, nodePanel.element, mapUpcoming.element);
   // Milestone LF: the map's filter buttons, shown with the map.
   const mapFilters = new MapFilterBar(mapView.filters);
+  mapFilters.element.hidden = true;
   ui.append(mapSide, orbitMenu.element, mapFilters.element);
   /** Keeps the left column clear of the HUD at the bottom: down to its top where they overlap side to side, else to the window's foot. */
   const fitMapSide = (): void => {
@@ -1514,7 +1527,6 @@ export async function startGame(root: HTMLElement): Promise<void> {
           scene.state.career ? careerSummary(scene.state.career, scene.state.rules.scienceMode) : null,
         );
       } else {
-        mapFilters.element.hidden = !mapOpen;
         if (mapOpen) {
           mapControls.pullHandle(frameS);
           mapControls.frame = scene.mapFrame(width, height);
@@ -1595,6 +1607,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
       hintCard.frame();
       updateTutorial(flying);
       tutorialCard.frame();
+      // Milestone LF: the menu and space-center backdrops, and the space center's hotspots over its buildings.
+      backdrop.update(pixi.screen.width, pixi.screen.height, performance.now() / 1000);
+      if (mode === 'spaceCentre') spaceCentre.layout(campusLayout(pixi.screen.width, pixi.screen.height));
+      mapFilters.element.hidden = !(mapOpen && (mode === 'flight' || mode === 'tracking') && !overlay.open);
       const drawStartMs = performance.now();
       pixi.render();
       devMenu?.recordFrame(frameS, { simMs: simMsThisFrame, drawMs: performance.now() - drawStartMs, hudMs: hudMsThisFrame });
