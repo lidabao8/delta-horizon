@@ -16,6 +16,7 @@ import { ParticleLayer } from '../effects/particles';
 import { drawParachute } from './parachute';
 import { drawPlume } from './plume';
 import { SkyLayer } from './sky';
+import { PartLightingFilter, lightInDrawing, litShapes } from '../partLighting';
 import { StarLayer } from './stars';
 import { drawBell, engineKind } from './engineGraphic';
 import { drawVessel, drawnX, plumeSources, swingingEngines, type BurningEngine, type PlumeSource } from './vesselGraphic';
@@ -66,6 +67,9 @@ export interface FrameVessel {
   readonly rcs?: RcsIntent;
   /** Air pressure around the vessel as a fraction of the body's sea-level pressure. */
   readonly pressureFraction: number;
+  /** Milestone LF lighting: the direction from the vessel to the star (body frame, rad), and whether it is in sunlight. */
+  readonly sunRad?: number;
+  readonly sunlit?: boolean;
   /** The open parachute, or null when there is none to draw. */
   readonly parachute: {
     /** How far open it is, 0–1. */
@@ -118,6 +122,11 @@ function drawMarker(g: Graphics): void {
 
 interface VesselSprite {
   readonly container: Container;
+  /** The hull and the swinging nozzles, lit together by the part-lighting filter (Milestone LF). */
+  readonly lit: Container;
+  readonly lighting: PartLightingFilter;
+  /** The sunlight factor drawn, eased toward lit or shadow so entering a planet's shadow is not a jump. */
+  sun: number;
   readonly hull: Graphics;
   /** The plumes, behind the hull: one per burning engine, by engine id. */
   readonly plumeLayer: Container;
@@ -422,15 +431,21 @@ export class FlightView {
         const parachute = new Graphics();
         drawMarker(marker);
         const bellLayer = new Container();
-        container.addChild(parachute, plumeLayer, hull, bellLayer, marker);
+        const lit = new Container();
+        lit.addChild(hull, bellLayer);
+        const lighting = new PartLightingFilter();
+        if (import.meta.env.DEV) ((window as unknown as { __dhLights?: PartLightingFilter[] }).__dhLights ??= []).push(lighting);
+        lit.filters = [lighting];
+        container.addChild(parachute, plumeLayer, lit, marker);
         this.vesselLayer.addChild(container);
-        sprite = { container, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, heightM: 0 };
+        sprite = { container, lit, lighting, sun: 1, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, heightM: 0 };
         this.sprites.set(vessel.id, sprite);
       }
       // Redrawn when the parts change (a stage drops, a partner docks or undocks) or the legs move.
       if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut) {
         sprite.assembly = vessel.assembly;
         drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true);
+        sprite.lighting.setShapes(litShapes(vessel.assembly));
         this.rebuildBells(sprite, vessel.assembly);
         sprite.heightM = vessel.assembly.heightM;
         sprite.blueprint = vessel.blueprint;
@@ -454,9 +469,17 @@ export class FlightView {
       sprite.container.rotation = vessel.angleRad - Math.PI / 2;
       // The drawing's origin is the base of the core; the vessel's position is its centre of mass,
       // drawn at (−comAcrossM, comM) since the sim's left is the drawing's −x.
-      sprite.hull.position.set(vessel.comAcrossM, -vessel.comM);
+      sprite.lit.position.set(vessel.comAcrossM, -vessel.comM);
       sprite.plumeLayer.position.set(vessel.comAcrossM, -vessel.comM);
-      sprite.bellLayer.position.set(vessel.comAcrossM, -vessel.comM);
+      // Lighting (Milestone LF): the sun's direction in the drawing's own frame, and sunlight eased toward lit or shadow.
+      const sunTarget = vessel.sunlit === false ? 0 : 1;
+      sprite.sun = this.particleDtS === 0 ? sunTarget : sprite.sun + (sunTarget - sprite.sun) * Math.min(1, this.particleDtS * 2.5);
+      sprite.lit.visible = !tiny;
+      if (!tiny) {
+        // The dev build can turn the sun by `window.__dhSunOffset` radians, to check the lighting follows it.
+        const offset = import.meta.env.DEV ? ((window as unknown as { __dhSunOffset?: number }).__dhSunOffset ?? 0) : 0;
+        sprite.lighting.setLight(sprite.lit, lightInDrawing((vessel.sunRad ?? Math.PI / 2 + vessel.angleRad + 0.6) + offset, vessel.angleRad), sprite.sun);
+      }
       // The parachute hangs from the nose and trails away from the oncoming air.
       sprite.parachute.visible = !tiny && vessel.parachute !== null;
       if (vessel.parachute) {

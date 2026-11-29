@@ -1,6 +1,6 @@
 // Generates the part sprites (Milestone S) into public/sprites/ as PNG files, from the sizes in data/parts.json.
 // Run with: npm run sprites. The shapes follow the vector drawing (src/render/flightView/engineGraphic.ts) and are
-// shaded as true cylinders under one light from the upper left, with a little panel detail. No dependencies.
+// drawn flat (no baked lighting: see Milestone LF), with panel detail and outlines. No dependencies.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync, crc32 } from 'node:zlib';
 import { dirname, join } from 'node:path';
@@ -16,12 +16,11 @@ const COLOR = {
   block: hex(0x5b626e), bell: hex(0x3a3f48), solid: hex(0x9a5444), dec: hex(0x2d3139), stripe: hex(0xe0b23a),
 };
 
-/** The lit-cylinder brightness at a normalised position across (−1 left edge to 1 right edge); one light, upper left. */
-function light(nx) {
-  const x = Math.max(-1, Math.min(1, nx));
-  const nz = Math.sqrt(1 - x * x);
-  const i = Math.max(0, x * -0.55 + nz * 0.83);
-  return 0.3 + 0.8 * i;
+// Milestone LF: no light or shade is painted into a sprite. The part-lighting filter (src/render/partLighting.ts) lights
+// every part from the real sun direction, so a sprite carries only its colours and surface detail (seams, rivets, bands,
+// a fine grain). `light` is kept as a flat 1 so the shapes below read the same.
+function light() {
+  return 1;
 }
 const mul = (rgb, k) => rgb.map((v) => Math.max(0, Math.min(255, Math.round(v * k))));
 let seed = 12345;

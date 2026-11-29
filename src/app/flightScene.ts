@@ -23,6 +23,7 @@ import { formatClock, formatDistance, formatSpeed } from '../ui/format';
 import { airAt } from '../sim/bodies/atmosphere';
 import { bodyRotationAt, surfaceStateAt } from '../sim/bodies/rotation';
 import { bodyRootStateAt, getBody, type Body } from '../sim/bodies/system';
+import { sunlightAt } from '../sim/power/sunlight';
 import { FIXED_DT_S } from '../sim/constants';
 import { TWO_PI, angleDelta, wrapPi } from '../sim/math/angles';
 import { vlerp, type Vec2 } from '../sim/math/vec2';
@@ -344,6 +345,8 @@ export class FlightScene {
     const body = getBody(this.sim.bodies, this.wreck && !active ? this.wreck.bodyId : this.bodyId);
 
     const vessels: FrameVessel[] = [];
+    // Milestone LF lighting: where the star is from this body, once per frame (its centre, in the body's frame).
+    const hostRoot = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
     let focus: Vec2 | null = null;
     let flownAngleRad: number | null = null;
     for (const vessel of this.world.vessels) {
@@ -385,6 +388,8 @@ export class FlightScene {
         debris: vessel.isDebris,
         rcs: rcsIntent(vessel, assembly),
         legsOut: legsOutFraction(vessel.legs, timeS, this.sim.catalog.tuning.legs.deployTimeS),
+        sunRad: Math.atan2(-hostRoot.y - r.y, -hostRoot.x - r.x),
+        sunlit: sunlightAt(this.sim.bodies, vessel.bodyId, r, timeS, 1).lit,
         pressureFraction: body.atmosphere
           ? airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa / body.atmosphere.seaLevelPressurePa
           : 0,

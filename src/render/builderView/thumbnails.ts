@@ -4,6 +4,7 @@ import { assemble } from '../../sim/vessel/assemble';
 import { blueprintFromStack } from '../../sim/vessel/blueprint';
 import { defaultParams } from '../../sim/vessel/builder';
 import { drawVessel } from '../flightView/vesselGraphic';
+import { BUILDER_LIGHT, PartLightingFilter, litShapes } from '../partLighting';
 
 const BOX_PX = 44;
 
@@ -28,6 +29,11 @@ export async function partThumbnails(app: Application, catalog: Catalog): Promis
       holder.position.set(BOX_PX / 2 - (bounds.x + bounds.width / 2) * scale, BOX_PX / 2 + (bounds.y + bounds.height / 2) * scale);
       const frame = new Container();
       frame.addChild(holder);
+      // Milestone LF: lit by the same part lighting as the builder and flight.
+      const light = new PartLightingFilter();
+      light.setShapes(litShapes(assembly));
+      graphic.filters = [light];
+      light.setLight(graphic, BUILDER_LIGHT, 1);
       out[part.id] = await app.renderer.extract.base64({ target: frame, frame: new Rectangle(0, 0, BOX_PX, BOX_PX), resolution: 2 });
       frame.destroy({ children: true });
     } catch (error) {

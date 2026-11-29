@@ -25,6 +25,13 @@
 | LF8 | Menus and scenes | A5 |
 | LF9 | Sim and save items | B2.5 debris, B1.3 tank colors, A2.13 crew list, B3.4 terrain |
 
+## Part lighting (the user's requirement, 2026-11-29)
+
+Parts are drawn flat; `src/render/partLighting.ts` lights them with a WebGL filter: a surface normal per pixel rebuilt from each part's real solid of revolution, ambient + Lambert diffuse + Blinn specular, from the real star direction in the vessel's frame, with the planet's shadow (the sim's `sunlightAt`) as a whole-vessel factor. Builder, ghost, loose parts and part pictures use the same filter with a fixed light. **Not included: cast shadows between parts or self-shadowing**; that is a separate optional feature. The sprites were regenerated with no painted light (`npm run sprites`). Dev checks: `__dhLights[i].debug = 1` shows the local metres and the shapes found; `__dhSunOffset` turns the sun.
+
 ## Built (what differs from the plan)
 
-(Filled in as each phase is built.)
+- **LF1:** as planned. Fonts: Noto Sans and Roboto Mono (OFL, from npm `@fontsource`).
+- **LF2:** as planned, except the RCS light only shows that the vessel has thrusters (there is no RCS on/off switch yet; still queued). Crew portraits are LF9.
+- **LF3:** first built with painted 12-band shading; replaced the same day by the dynamic lighting above. Sprites now at 240 px/m with baked outlines and rivets. Sprites for every part were **not** made: the parts without one are drawn by code in the same flat, outlined style and lit by the same filter, so they match.
+- **LF4:** as planned.

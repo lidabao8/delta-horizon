@@ -1,0 +1,292 @@
+import { Filter, GlProgram, Matrix, type Container, type FilterSystem, type RenderSurface, type Texture } from 'pixi.js';
+import { isSideways, type Assembly, type StackPart } from '../sim/vessel/assemble';
+import { BELLS, bellHalfWidth, engineKind } from './flightView/engineGraphic';
+
+/**
+ * Dynamic part lighting (Milestone LF, the user's lighting requirement of 2026-11-29).
+ *
+ * Parts are drawn flat: their colours, panel lines, rivets and outlines, with no light or shade painted in. A WebGL filter
+ * then lights every pixel of a vessel from the real direction of the sun. For each pixel it finds the part under it from
+ * that part's true geometry (a solid of revolution: a cylinder, a cone or frustum, a bell in three frusta, an ogive in three),
+ * rebuilds the surface normal there in three dimensions (the part's round side bulging toward the viewer), and shades it:
+ * ambient + diffuse (Lambert) + a small specular highlight. The light direction is given in the vessel's own drawing frame,
+ * so turning the vessel, or the sun moving, changes which side is lit; in a planet's shadow only the ambient remains.
+ *
+ * What this is not: it lights each surface by its own orientation only. Parts do not cast shadows on one another (a booster
+ * does not darken the core beside it), and nothing self-shadows. The planet's shadow is one factor for the whole vessel (lit or
+ * not, from the sim's sunlight test), not a shadow cast across it. Cast shadows between parts are a separate, optional feature
+ * that is not built.
+ */
+
+/** The most shapes one vessel's lighting can know; parts beyond these are lit as flat surfaces facing the viewer. */
+export const MAX_SHAPES = 96;
+
+/**
+ * One solid of revolution in the vessel's drawing frame (metres; x across with the sim's left as −x, y along the axis):
+ * its base centre, its axis (unit), its length, and its radius at the base and at the far end.
+ */
+export interface LitShape {
+  readonly ox: number;
+  readonly oy: number;
+  readonly ax: number;
+  readonly ay: number;
+  readonly lengthM: number;
+  readonly rBaseM: number;
+  readonly rEndM: number;
+}
+
+/** The profile of a part along its own axis, as frusta from its base (t = 0) to its top (t = 1). */
+function profile(part: StackPart): { readonly t0: number; readonly t1: number; readonly r0: number; readonly r1: number }[] {
+  const d = part.diameterM;
+  const half = d / 2;
+  const def = part.def;
+  if (def.command && !def.command.uncrewed) return [{ t0: 0, t1: 1, r0: half, r1: 0.3 * d }];
+  if (def.engine) {
+    const kind = engineKind(def);
+    const joint = BELLS[kind].joint;
+    // The bell: t across it runs from the exit (0) to the joint (1); three frusta follow its flare.
+    const bell = [0, 1 / 3, 2 / 3, 1].map((t) => bellHalfWidth(kind, d, t));
+    return [
+      { t0: 0, t1: joint / 3, r0: bell[0]!, r1: bell[1]! },
+      { t0: joint / 3, t1: (2 * joint) / 3, r0: bell[1]!, r1: bell[2]! },
+      { t0: (2 * joint) / 3, t1: joint, r0: bell[2]!, r1: bell[3]! },
+      { t0: joint, t1: 1, r0: half, r1: half },
+    ];
+  }
+  if (def.shape === 'cone') {
+    const r = (t: number) => half * (0.06 + 0.94 * (1 - t) ** 0.62);
+    return [
+      { t0: 0, t1: 0.4, r0: r(0), r1: r(0.4) },
+      { t0: 0.4, t1: 0.75, r0: r(0.4), r1: r(0.75) },
+      { t0: 0.75, t1: 1, r0: r(0.75), r1: r(1) },
+    ];
+  }
+  if (def.shape === 'taper') return [{ t0: 0, t1: 1, r0: half, r1: half * (def.topFraction ?? 0.5) }];
+  if (def.heatShield) return [{ t0: 0, t1: 0.7, r0: half, r1: half * 0.82 }, { t0: 0.7, t1: 1, r0: half * 0.82, r1: half * 0.82 }];
+  if (def.dockingPort?.kind === 'stack') return [{ t0: 0, t1: 1, r0: half, r1: half * 0.8 }];
+  if (def.generator) return [{ t0: 0, t1: 1, r0: half * 0.6, r1: half * 0.6 }];
+  return [{ t0: 0, t1: 1, r0: half, r1: half }];
+}
+
+/** Parts with no round body to light (flat panels, struts, legs drawn apart): lit as flat surfaces. */
+const flat = (part: StackPart): boolean => Boolean(part.def.leg || part.def.solar || part.def.antenna || part.def.strut || part.def.radiator);
+
+/** The lit shapes of every part of an assembly, in drawing order (a later shape wins where two overlap). */
+export function litShapes(assembly: Assembly): LitShape[] {
+  const shapes: LitShape[] = [];
+  const parts = [...assembly.sideParts, ...[...assembly.columns].reverse().flatMap((column) => [...column].reverse()), ...(assembly.overlays ?? [])];
+  for (const part of parts) {
+    if (flat(part)) continue;
+    const cx = -part.acrossM;
+    // The part's own axis in the drawing: up, down (turned end for end), or a quarter turn either way (Milestone SFS).
+    let ax = 0;
+    let ay = 1;
+    if (isSideways(part)) {
+      ax = part.turns === 1 ? -1 : 1;
+      ay = 0;
+    } else if (part.reversed) ay = -1;
+    // Every part is placed about its centre (upright, turned end for end, lying down, or an overlay).
+    const centre = { x: cx, y: part.centreM };
+    const ox = centre.x - (ax * part.heightM) / 2;
+    const oy = centre.y - (ay * part.heightM) / 2;
+    for (const piece of profile(part)) {
+      const startM = piece.t0 * part.heightM;
+      const lengthM = (piece.t1 - piece.t0) * part.heightM;
+      if (lengthM <= 1e-6) continue;
+      shapes.push({ ox: ox + ax * startM, oy: oy + ay * startM, ax, ay, lengthM, rBaseM: piece.r0, rEndM: piece.r1 });
+    }
+  }
+  return shapes;
+}
+
+/** Packs shapes for the shader: two vec4 each, (ox, oy, ax, ay) and (length, rBase, rEnd, 0). */
+export function packShapes(shapes: readonly LitShape[], out = new Float32Array(MAX_SHAPES * 8)): { data: Float32Array; count: number } {
+  const count = Math.min(MAX_SHAPES, shapes.length);
+  out.fill(0);
+  for (let i = 0; i < count; i += 1) {
+    const s = shapes[i]!;
+    out.set([s.ox, s.oy, s.ax, s.ay, s.lengthM, s.rBaseM, s.rEndM, 0], i * 8);
+  }
+  return { data: out, count };
+}
+
+/**
+ * The light in a vessel's drawing frame, as a unit 3-vector: the sun's direction in the plane, tipped toward the viewer
+ * so the side facing the camera is lit when the sun is beside the vessel. `sunWorldRad` is the direction from the vessel to
+ * the star in the body's (non-rotating) frame; `vesselAngleRad` the direction its nose points.
+ */
+export function lightInDrawing(sunWorldRad: number, vesselAngleRad: number): [number, number, number] {
+  // The drawing's +y is the nose (world angle vesselAngleRad); its +x is a quarter turn clockwise from it.
+  const rel = sunWorldRad - (vesselAngleRad - Math.PI / 2);
+  const inPlane = 0.86;
+  const toward = Math.sqrt(1 - inPlane * inPlane);
+  return [Math.cos(rel) * inPlane, Math.sin(rel) * inPlane, toward];
+}
+
+/** The builder's light: the same model, from a fixed sun high to the upper left of the hangar floor. */
+export const BUILDER_LIGHT: [number, number, number] = [-0.6 * 0.86, 0.8 * 0.86, Math.sqrt(1 - 0.86 * 0.86)];
+
+/**
+ * The brightness factor the shader applies at a point of a round surface, for tests and for reasoning about the look:
+ * `u` across the part (−1 its −x edge, 1 its +x edge), `slope` dr/dalong, the light in drawing terms with the part upright.
+ */
+export function shadeAt(u: number, slope: number, light: readonly [number, number, number], sun: number, ambient = AMBIENT): number {
+  const nz = Math.sqrt(Math.max(0, 1 - u * u));
+  const len = Math.hypot(u, slope, nz);
+  const n = [u / len, -slope / len, nz / len];
+  const diffuse = Math.max(0, n[0]! * light[0] + n[1]! * light[1] + n[2]! * light[2]) * sun * DIFFUSE;
+  return ambient + diffuse;
+}
+
+/** Light strength terms: what is left in full shadow, how strongly the sun lights, and the specular highlight. */
+export const AMBIENT = 0.24;
+export const DIFFUSE = 0.92;
+export const SPECULAR = 0.22;
+
+const vertex = /* glsl */ `
+in vec2 aPosition;
+out vec2 vTextureCoord;
+out vec2 vGlobal;
+
+uniform vec4 uInputSize;
+uniform vec4 uOutputFrame;
+uniform vec4 uOutputTexture;
+uniform vec4 uBounds;
+
+vec4 filterVertexPosition(void) {
+  vec2 position = aPosition * uOutputFrame.zw + uOutputFrame.xy;
+  position.x = position.x * (2.0 / uOutputTexture.x) - 1.0;
+  position.y = position.y * (2.0 * uOutputTexture.z / uOutputTexture.y) - uOutputTexture.z;
+  return vec4(position, 0.0, 1.0);
+}
+
+vec2 filterTextureCoord(void) {
+  return aPosition * (uOutputFrame.zw * uInputSize.zw);
+}
+
+void main(void) {
+  gl_Position = filterVertexPosition();
+  vTextureCoord = filterTextureCoord();
+  // The filter's area on screen: its bounds' corner (set by the filter each pass) plus this point's share of its size.
+  vGlobal = uBounds.xy + aPosition * uOutputFrame.zw;
+}
+`;
+
+const fragment = /* glsl */ `
+precision highp float;
+in vec2 vTextureCoord;
+in vec2 vGlobal;
+out vec4 finalColor;
+
+uniform sampler2D uTexture;
+uniform mat3 uToLocal;
+uniform vec4 uLight;
+uniform vec4 uTerms;
+uniform int uCount;
+uniform vec4 uShapes[${MAX_SHAPES * 2}];
+
+void main(void) {
+  vec4 c = texture(uTexture, vTextureCoord);
+  if (c.a <= 0.0) { finalColor = c; return; }
+  vec2 p = (uToLocal * vec3(vGlobal, 1.0)).xy;
+  // Default: a flat surface facing the viewer.
+  vec3 n = vec3(0.0, 0.0, 1.0);
+  for (int i = 0; i < ${MAX_SHAPES}; i++) {
+    if (i >= uCount) break;
+    vec4 a = uShapes[i * 2];
+    vec4 b = uShapes[i * 2 + 1];
+    vec2 axis = a.zw;
+    vec2 across = vec2(axis.y, -axis.x);
+    vec2 d = p - a.xy;
+    float along = dot(d, axis);
+    float len = b.x;
+    if (along < -0.03 || along > len + 0.03) continue;
+    float t = clamp(along / len, 0.0, 1.0);
+    float r = mix(b.y, b.z, t);
+    float s = dot(d, across);
+    if (r <= 0.0 || abs(s) > r + 0.04) continue;
+    float u = clamp(s / r, -1.0, 1.0);
+    float slope = (b.z - b.y) / len;
+    vec3 nl = normalize(vec3(u, -slope, sqrt(max(0.0, 1.0 - u * u))));
+    n = vec3(across * nl.x + axis * nl.y, nl.z);
+  }
+  if (uTerms.w > 1.5) { finalColor = vec4(fract(vGlobal.x / 100.0), fract(vGlobal.y / 100.0), 0.0, 1.0) * c.a; return; }
+  if (uTerms.w > 0.5) { finalColor = vec4(fract(p.x), fract(p.y), n.z < 0.999 ? 1.0 : 0.0, 1.0) * c.a; return; }
+  vec3 L = uLight.xyz;
+  float sun = uLight.w;
+  float diffuse = max(dot(n, L), 0.0) * sun * uTerms.y;
+  vec3 h = normalize(L + vec3(0.0, 0.0, 1.0));
+  float spec = pow(max(dot(n, h), 0.0), 30.0) * uTerms.z * sun;
+  // Colours arrive premultiplied by alpha.
+  finalColor = vec4(c.rgb * (uTerms.x + diffuse) + vec3(spec) * c.a, c.a);
+}
+`;
+
+let program: GlProgram | null = null;
+
+/** The lighting filter for one vessel (or the builder's rocket). Set its shapes when the parts change, its light every frame. */
+export class PartLightingFilter extends Filter {
+  private readonly packed = new Float32Array(MAX_SHAPES * 8);
+  private readonly toLocal = new Matrix();
+
+  constructor() {
+    program ??= GlProgram.from({ vertex, fragment, name: 'part-lighting' });
+    super({
+      glProgram: program,
+      resources: {
+        lightUniforms: {
+          uToLocal: { value: new Matrix(), type: 'mat3x3<f32>' },
+          uBounds: { value: new Float32Array(4), type: 'vec4<f32>' },
+          uLight: { value: new Float32Array([0, 1, 0, 1]), type: 'vec4<f32>' },
+          uTerms: { value: new Float32Array([AMBIENT, DIFFUSE, SPECULAR, 0]), type: 'vec4<f32>' },
+          uCount: { value: 0, type: 'i32' },
+          uShapes: { value: new Float32Array(MAX_SHAPES * 8), type: 'vec4<f32>', size: MAX_SHAPES * 2 },
+        },
+      },
+    });
+  }
+
+  /** Records where on screen this pass covers (the filter system's bounds for it), then runs the shader. */
+  override apply(filterManager: FilterSystem, input: Texture, output: RenderSurface, clearMode: boolean): void {
+    const bounds = (filterManager as unknown as { _activeFilterData?: { bounds: { minX: number; minY: number } } })._activeFilterData?.bounds;
+    if (bounds) {
+      const b = this.uniforms.uBounds as Float32Array;
+      b[0] = bounds.minX;
+      b[1] = bounds.minY;
+    }
+    filterManager.applyFilter(this, input, output, clearMode);
+  }
+
+  /** Dev check: draws local metres (red, green) and where a shape was found (blue) instead of the lighting. */
+  set debug(mode: number | boolean) {
+    (this.uniforms.uTerms as Float32Array)[3] = Number(mode);
+  }
+
+  private get uniforms(): Record<string, unknown> {
+    return (this.resources as { lightUniforms: { uniforms: Record<string, unknown> } }).lightUniforms.uniforms;
+  }
+
+  /** The shapes of the parts, in the lit container's own coordinates (metres). */
+  setShapes(shapes: readonly LitShape[]): void {
+    const { data, count } = packShapes(shapes, this.packed);
+    const u = this.uniforms;
+    (u.uShapes as Float32Array).set(data);
+    u.uCount = count;
+  }
+
+  /**
+   * The light this frame: its direction in the lit container's coordinates (a unit vector) and the sun's strength
+   * (1 in full sunlight, 0 in shadow). `target` is the lit container, whose transform maps the screen back to metres.
+   */
+  setLight(target: Container, light: readonly [number, number, number], sun: number): void {
+    const u = this.uniforms;
+    const l = u.uLight as Float32Array;
+    l[0] = light[0];
+    l[1] = light[1];
+    l[2] = light[2];
+    l[3] = Math.max(0, Math.min(1.2, sun));
+    // The transform this frame (not last frame's world transform): screen pixels back to the container's metres.
+    target.getGlobalTransform(this.toLocal, false).invert();
+    (u.uToLocal as Matrix).copyFrom(this.toLocal);
+  }
+}

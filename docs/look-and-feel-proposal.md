@@ -146,12 +146,21 @@ Key: **Sim** = touches simulation, golden records or the save format. **Size** =
 
 | # | Change | Now | Sim | Size |
 |---|---|---|---|---|
-| B1.1 | **The SFS part look**: clean flat colors with a crisp **dark outline**, smooth cylinder shading, and surface detail (panel seams, rivet rows, darker rims). A **shader** does the shading and a soft rim light from the real sun direction (L3). | Five translucent bands (`flightView/shading.ts`), no outline, fixed light | no | L |
+| B1.1 | **The SFS part look**: clean flat colors with a crisp **dark outline** and surface detail (panel seams, rivet rows, darker rims), lit by **dynamic lighting** (see "Part lighting" below). | Five translucent bands (`flightView/shading.ts`), no outline, fixed light | no | L |
 | B1.2 | **Image art for every part**, made at high resolution (2× or 4× for zoom) by our generator, or hand-made by you. Builder and flight share it. | 7 sprites (`public/sprites/`) | no | L |
 | B1.3 | **Tank colors and patterns** chosen per part in the builder (SFS 1.5 lets you pick a tank's color and texture). | One tank color (`render/palette.ts`) | **yes**: a blueprint field, design and save format bumps, migrations | M |
 | B1.4 | **Engines**: chunky dark bells with lighter rim bands and visible pumps; a hot glow inside the bell while firing; each form distinct. | `flightView/engineGraphic.ts` | no | M |
 | B1.5 | **Capsule, probe, nose cone, fairing** with windows, hatch lines, heat-shield base and seams. | `vesselGraphic.ts`, `capsule.png` | no | S |
 | B1.6 | **Animated parts**: legs swing out; a parachute opens as a streamer, then a full striped dome with cords that sways; solar panels unfold; fairing halves peel away and tumble. | `legs.ts`, `parachute.ts` | no | M |
+
+### Part lighting (added 2026-11-29 at the user's request)
+
+- **Dynamic, not painted.** Parts and part sprites carry only colours and surface detail (seams, rivets, bands, grain, outlines). No light or shade is painted into them.
+- **A WebGL shader lights every pixel** of a vessel. For each pixel it finds the part under it from that part's real geometry: a cylinder, a cone or frustum, a bell (three frusta), an ogive (three frusta), a capsule frustum. It rebuilds the 3D surface normal there and shades it with ambient + diffuse + a small specular highlight, from the **actual direction of the star**.
+- **Continuous.** The light is set every frame in the vessel's own frame, so turning the vessel, orbiting, or the star moving across the sky changes which side is lit.
+- **Shadow of a planet.** When the sim's sunlight test says the vessel is in a body's shadow, only the ambient light remains (eased over about half a second).
+- **Same in builder and flight.** The builder, its ghost and loose parts, and the parts list's pictures use the same filter with a fixed light from the upper left.
+- **What it does not do: cast shadows.** Dynamic surface lighting lights each surface by its own orientation only. Parts do **not** cast shadows on each other (a booster does not darken the core beside it), and nothing self-shadows. The planet's shadow is one lit/unlit factor for the whole vessel, not a shadow edge moving across it. **Cast shadows between parts are a separate, optional feature and are not included** in this milestone.
 
 ### B2. Flames and effects
 

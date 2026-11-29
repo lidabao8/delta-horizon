@@ -17,6 +17,8 @@ export async function createPixiApp(container: HTMLElement): Promise<Application
     resolution: window.devicePixelRatio,
     autoDensity: true,
     antialias: true,
+    // Milestone LF: the part-lighting filter is a WebGL shader.
+    preference: 'webgl',
     // The game's own loop decides when to draw.
     autoStart: false,
   });

@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import { BUILDER_LIGHT, PartLightingFilter, litShapes } from '../partLighting';
 import type { Vec2 } from '../../sim/math/vec2';
 import { acrossSpanM, alongSpanM, type Assembly, type StackPart } from '../../sim/vessel/assemble';
 import { drawVessel, drawnX } from '../flightView/vesselGraphic';
@@ -77,7 +78,12 @@ export class BuilderView {
   private pan: Vec2 = { x: 0, y: 0 };
   private origin: Vec2 = { x: 0, y: 0 };
 
+  private readonly hullLight = new PartLightingFilter();
+  private readonly ghostLight = new PartLightingFilter();
+
   constructor() {
+    this.hull.filters = [this.hullLight];
+    this.ghost.filters = [this.ghostLight];
     this.world.addChild(this.looseLayer, this.hull, this.ghost, this.overlay);
     this.container.addChild(this.grid, this.world);
   }
@@ -139,8 +145,11 @@ export class BuilderView {
     this.drawGrid(frame.screenWidth, frame.screenHeight);
     if (this.drawn !== frame.assembly) {
       drawVessel(this.hull, frame.assembly);
+      this.hullLight.setShapes(litShapes(frame.assembly));
       this.drawn = frame.assembly;
     }
+    // Milestone LF: the same part lighting as in flight, from the builder's fixed light.
+    this.hullLight.setLight(this.hull, BUILDER_LIGHT, 1);
 
     const px = 1 / this.zoom;
     const g = this.overlay;
@@ -190,11 +199,13 @@ export class BuilderView {
     if (frame.ghost) {
       if (this.ghostDrawn !== frame.ghost.assembly) {
         drawVessel(this.ghost, frame.ghost.assembly);
+        this.ghostLight.setShapes(litShapes(frame.ghost.assembly));
         this.ghostDrawn = frame.ghost.assembly;
       }
       this.ghost.visible = true;
       this.ghost.alpha = frame.ghost.snapped ? 0.8 : LOOSE_ALPHA;
       this.ghost.position.set(frame.ghost.offset.x, frame.ghost.offset.y);
+      this.ghostLight.setLight(this.ghost, BUILDER_LIGHT, 1);
     } else {
       this.ghost.visible = false;
     }
@@ -209,11 +220,18 @@ export class BuilderView {
         const graphic = new Graphics();
         drawVessel(graphic, piece.assembly);
         graphic.alpha = LOOSE_ALPHA;
+        const light = new PartLightingFilter();
+        light.setShapes(litShapes(piece.assembly));
+        graphic.filters = [light];
         this.looseLayer.addChild(graphic);
       }
       this.looseDrawn = loose.map((piece) => piece.assembly);
     }
-    loose.forEach((piece, index) => this.looseLayer.children[index]!.position.set(piece.offset.x, piece.offset.y));
+    loose.forEach((piece, index) => {
+      const child = this.looseLayer.children[index]!;
+      child.position.set(piece.offset.x, piece.offset.y);
+      (child.filters as PartLightingFilter[] | null)?.[0]?.setLight(child, BUILDER_LIGHT, 1);
+    });
   }
 
   /** Centre of mass full (filled) and empty (hollow), and the centre of thrust (a downward triangle). */
