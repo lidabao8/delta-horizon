@@ -8,9 +8,9 @@
 
 .hud-panel {
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  backdrop-filter: blur(6px);
+  border: none;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.4);
+  border-radius: var(--radius);
 }
 
 .hud-clock {
@@ -96,8 +96,8 @@
 .gauge-track {
   margin-top: 0.3rem;
   height: 0.35rem;
-  border-radius: 0.2rem;
-  background: #1a2434;
+  border-radius: var(--radius);
+  background: var(--panel-raised);
   overflow: hidden;
 }
 
@@ -217,7 +217,7 @@
   background: var(--panel);
   border: 1px solid var(--border);
   border-left-width: 3px;
-  border-radius: 0.4rem;
+  border-radius: var(--radius);
   padding: 0.45rem 0.9rem;
   font-size: 0.95rem;
   animation: message-in 0.25s ease-out;
@@ -252,7 +252,7 @@
   padding: 0.6rem;
   background: var(--panel);
   border: 1px dashed #5a4a22;
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   pointer-events: auto;
 }
 
@@ -304,9 +304,9 @@
   width: 1.75rem;
   height: 1.75rem;
   padding: 0.2rem;
-  border-radius: 0.35rem;
+  border-radius: var(--radius);
   border: 1px solid var(--border);
-  background: #121a28;
+  background: var(--panel-raised);
   color: var(--text-dim);
   cursor: pointer;
 }
@@ -353,7 +353,7 @@
 }
 
 .sas-button.sas-lit {
-  background: #233a5c;
+  background: #3a3f47;
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
   color: var(--text);
@@ -367,7 +367,7 @@
 
 /* A locked mode is struck through, so it reads as locked without its color. */
 .sas-button.sas-locked {
-  background: repeating-linear-gradient(135deg, #121a28 0 4px, #1c2535 4px 6px);
+  background: repeating-linear-gradient(135deg, var(--panel-raised) 0 4px, #2a2d33 4px 6px);
 }
 
 .sas-button.sas-locked:hover,
@@ -385,7 +385,7 @@
 
 .atmo-track {
   height: 0.4rem;
-  border-radius: 0.2rem;
+  border-radius: var(--radius);
   border: 1px solid var(--border);
 }
 
@@ -511,7 +511,7 @@
   gap: 0.35rem;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   pointer-events: auto;
 }
 
@@ -534,7 +534,7 @@
   gap: 0.35rem;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   pointer-events: auto;
 }
 
@@ -566,9 +566,9 @@
 .node-delete {
   font: inherit;
   color: var(--text);
-  background: #172033;
+  background: var(--panel-raised);
   border: 1px solid var(--border);
-  border-radius: 0.3rem;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
@@ -637,9 +637,9 @@
   font-size: 0.75rem;
   padding: 0.05rem 0.4rem;
   color: var(--text);
-  background: #172033;
+  background: var(--panel-raised);
   border: 1px solid var(--border);
-  border-radius: 0.3rem;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
@@ -668,7 +668,7 @@
   padding: 0.3rem;
   background: var(--panel-solid);
   border: 1px solid var(--border);
-  border-radius: 0.4rem;
+  border-radius: var(--radius);
   pointer-events: auto;
   box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.45);
 }
@@ -681,12 +681,12 @@
   color: var(--text);
   background: none;
   border: none;
-  border-radius: 0.3rem;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
 .orbit-menu-item:hover {
-  background: #233a5c;
+  background: #3a3f47;
 }
 
 /* The node panel on the map shows the node's figures; the HUD's node strip steps aside meanwhile. */
@@ -789,7 +789,7 @@
   z-index: 5;
   min-width: 16rem;
   padding: 0.5rem 0.65rem;
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: rgba(14, 18, 26, 0.82);
 }
 .experiment-row {
@@ -830,7 +830,7 @@
   z-index: 5;
   min-width: 15rem;
   padding: 0.5rem 0.65rem;
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: rgba(14, 18, 26, 0.82);
 }
 .power-row {
@@ -902,7 +902,7 @@
 .dv-step {
   padding: 0.25rem 0.5rem;
   border: 1px solid var(--border);
-  border-radius: 0.35rem;
+  border-radius: var(--radius);
   font-size: 0.85rem;
   text-align: center;
 }

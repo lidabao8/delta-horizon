@@ -1,14 +1,26 @@
 :root {
+  /* ZTheme-like dark interface (Milestone LF): charcoal panels, square corners,
+     crimson window titles, blue action buttons, green bars, yellow and orange headings. */
   --bg: #05070d;
-  --panel: rgb(11 15 23 / 0.82);
-  --panel-solid: #0d121c;
-  --border: #223046;
-  --text: #d7dde8;
-  --text-dim: #8a94a6;
-  --accent: #6fb3ff;
-  --good: #7fd6a0;
-  --danger: #ff7a6b;
+  --panel: rgb(27 29 33 / 0.93);
+  --panel-solid: #1b1d21;
+  --panel-raised: #26292f;
+  --panel-sunken: #121316;
+  --border: #33363d;
+  --separator: #2a2d33;
+  --text: #ececec;
+  --text-dim: #9b9ea5;
+  --accent: #2c9cf0;
+  --good: #4caf3a;
+  --danger: #e0352b;
   --warn: #f2c14e;
+  --title-bar: #8c1c1c;
+  --heading: #f4d23c;
+  --subheading: #ff9a2e;
+  --chip: #e8781e;
+  --cyan: #26c0d3;
+  --report: #7ee05a;
+  --radius: 2px;
   /* Marker colours. The colour-safe palette below replaces these. */
   --prograde: #9be36a;
   --retrograde: #ff9a6b;
@@ -16,14 +28,15 @@
 
   /* Everything in the UI is sized in rem, so this one value scales it all. */
   --ui-scale: 1;
-  font-size: calc(14px * var(--ui-scale));
+  font-size: calc(13px * var(--ui-scale));
 
   font-family:
+    'Noto Sans',
     system-ui,
     -apple-system,
     'Segoe UI',
-    Roboto,
     sans-serif;
+  --digits: 'Roboto Mono', ui-monospace, Menlo, monospace;
   font-variant-numeric: tabular-nums;
   color: var(--text);
   background: var(--bg);
@@ -38,6 +51,9 @@
   --prograde: #f0e442;
   --retrograde: #d55e00;
   --maneuver: #56b4e9;
+  --title-bar: #7a3a00;
+  --chip: #d55e00;
+  --report: #56b4e9;
 }
 
 html,
@@ -65,36 +81,40 @@ body {
 .button {
   font: inherit;
   color: var(--text);
-  background: #172033;
+  background: var(--panel-raised);
   border: 1px solid var(--border);
-  border-radius: 0.4rem;
-  padding: 0.6rem 1.1rem;
+  border-radius: var(--radius);
+  padding: 0.45rem 0.9rem;
   cursor: pointer;
   text-align: center;
 }
 
 .button:hover {
-  background: #1e2a42;
-  border-color: #33486a;
+  background: #31353c;
+  border-color: #4a4f58;
+}
+
+.button:active {
+  background: #1f2226;
 }
 
 .button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .button-primary {
-  background: #1d4a7a;
-  border-color: #3a76b8;
+  background: #1f6fb0;
+  border-color: var(--accent);
 }
 
 .button-primary:hover {
-  background: #235a94;
-  border-color: #4d8fd6;
+  background: var(--accent);
+  border-color: #6cc0ff;
 }
 
 .button-small {
-  padding: 0.3rem 0.6rem;
+  padding: 0.2rem 0.5rem;
   font-size: 0.85rem;
 }
 
@@ -112,7 +132,7 @@ body {
   max-width: 46rem;
   background: var(--panel-solid);
   border: 1px solid var(--border);
-  border-radius: 0.6rem;
+  border-radius: var(--radius);
   padding: 1.6rem 2rem;
 }
 

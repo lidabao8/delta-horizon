@@ -3,7 +3,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgb(3 5 10 / 0.55);
+  background: rgb(0 0 0 / 0.45);
   pointer-events: auto;
 }
 
@@ -15,15 +15,18 @@
   flex-direction: column;
   background: var(--panel-solid);
   border: 1px solid var(--border);
-  border-radius: 0.6rem;
-  padding: 1.4rem 1.6rem;
-  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.5);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.2rem;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.6);
 }
 
 .overlay-title {
-  margin: 0 0 1rem;
-  font-size: 1.25rem;
-  font-weight: 600;
+  margin: -1.1rem -1.2rem 0.9rem;
+  padding: 0.35rem 0.6rem;
+  background: var(--title-bar);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
 }
 
 .overlay-text {
@@ -42,7 +45,7 @@
   overflow: auto;
   margin-bottom: 1rem;
   border: 1px solid var(--border);
-  border-radius: 0.4rem;
+  border-radius: var(--radius);
 }
 
 .controls {
@@ -53,7 +56,7 @@
 
 .controls td {
   padding: 0.32rem 0.8rem;
-  border-bottom: 1px solid #172033;
+  border-bottom: 1px solid var(--panel-raised);
 }
 
 .controls tr:last-child td {
@@ -137,9 +140,9 @@
 .settings-select {
   font: inherit;
   color: var(--text);
-  background: #172033;
+  background: var(--panel-raised);
   border: 1px solid var(--border);
-  border-radius: 0.4rem;
+  border-radius: var(--radius);
   padding: 0.3rem 0.5rem;
 }
 
@@ -196,7 +199,7 @@
 .career-item {
   padding: 0.55rem 0.7rem;
   border: 1px solid var(--border);
-  border-radius: 0.4rem;
+  border-radius: var(--radius);
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
@@ -264,9 +267,9 @@
   display: block;
   width: 100%;
   height: 4.6rem;
-  background: #0a1019;
+  background: var(--panel-raised);
   border: 1px solid var(--border);
-  border-radius: 0.3rem;
+  border-radius: var(--radius);
 }
 
 .report-line {

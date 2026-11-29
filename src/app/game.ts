@@ -79,6 +79,10 @@ import { controlsReference } from '../ui/pauseMenu';
 import { showSettings } from '../ui/settingsScreen';
 import { SpaceCentre } from '../ui/spaceCentre';
 import { TrackingPanel, type TrackedVessel } from '../ui/trackingPanel';
+import '@fontsource/noto-sans/400.css';
+import '@fontsource/noto-sans/700.css';
+import '@fontsource/roboto-mono/700.css';
+import '../ui/components.css';
 import '../ui/hud.css';
 import '../ui/overlay.css';
 import '../ui/builder.css';
@@ -104,6 +108,7 @@ import { downloadJson, pickJsonFile } from './storage/files';
 import { GameStore, type GameRecord, type SaveSlot } from './storage/gameStore';
 import { loadSettings, saveSettings } from './storage/settingsStore';
 import { DesignLibrary } from './storage/designLibrary';
+import { installTooltips } from '../ui/tooltip';
 import { vesselAssembly } from '../sim/vessel/merged';
 
 /** A landing only gets a summary if the flight lasted at least this long. */
@@ -137,6 +142,7 @@ const STAY_REASONS = {
  * bad data file) if it cannot start.
  */
 export async function startGame(root: HTMLElement): Promise<void> {
+  installTooltips();
   const catalog = loadCatalog({ parts: partsJson, bodies: bodiesJson, tuning: tuningJson, career: careerJson, tech: techJson });
   const sim = createSimContext(catalog);
   const rocket = parseDesign(starterRocketJson, catalog, 'data/starter-rocket.json');

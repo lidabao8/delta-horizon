@@ -9,7 +9,7 @@
   background: var(--panel-solid);
   border: 1px solid var(--border);
   border-left: 3px solid var(--accent);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   box-shadow: 0 0.4rem 1.6rem rgb(0 0 0 / 0.45);
   pointer-events: auto;
   z-index: 20;
@@ -55,8 +55,8 @@
   font: inherit;
   padding: 0 0.3rem;
   border: 1px solid var(--border);
-  border-radius: 0.25rem;
-  background: #172033;
+  border-radius: var(--radius);
+  background: var(--panel-raised);
 }
 
 .guide-buttons {
@@ -69,7 +69,7 @@
 .guide-ring {
   position: fixed;
   border: 2px solid var(--warn);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   pointer-events: none;
   z-index: 19;
   box-shadow: 0 0 0 0.25rem rgb(242 193 78 / 0.25);
