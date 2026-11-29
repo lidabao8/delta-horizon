@@ -926,3 +926,739 @@
   max-width: 36rem;
   text-align: center;
 }
+
+/* ======================================================================
+   Milestone LF: the flight HUD in KSP's arrangement, ZTheme-like skin.
+   ====================================================================== */
+
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ---- Top left: warp and mission clock ---- */
+.hud-topleft {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  pointer-events: auto;
+}
+.hud-warp-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  background: var(--panel);
+  padding: 0.25rem 0.45rem;
+}
+.hud-warp-word {
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  padding-top: 0.15rem;
+}
+.hud-met {
+  display: flex;
+  align-items: stretch;
+  background: var(--panel);
+  font-family: var(--digits);
+  font-size: 0.95rem;
+}
+.hud-mission {
+  padding: 0.2rem 0.5rem;
+  white-space: nowrap;
+}
+.hud-met-tab {
+  display: grid;
+  place-items: center;
+  padding: 0 0.45rem;
+  background: var(--panel-raised);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 0.75rem;
+}
+.hud-date,
+.hud-body {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  padding: 0 0.3rem;
+  text-shadow: 0 1px 2px #000;
+}
+.warp-arrow svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.warp-physics.warp-lit path {
+  fill: #f4d23c;
+  stroke: #f4d23c;
+}
+.warp-rails.warp-lit path {
+  fill: #ff8a1e;
+  stroke: #ff8a1e;
+}
+
+/* ---- Top center: altitude odometer, atmosphere gauge, vertical speed ---- */
+.hud-topcenter {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3rem;
+  background: var(--panel);
+  padding: 0.3rem 0.45rem 0.25rem;
+  pointer-events: auto;
+}
+.hud-altblock {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.15rem;
+}
+.hud-altrow {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.hud-altimeter {
+  font-size: 1.55rem;
+}
+.hud-altunit {
+  font-family: var(--digits);
+  font-weight: 700;
+  font-size: 1.1rem;
+  min-width: 1em;
+}
+.hud-atmo-label {
+  font-size: 0.6rem;
+  letter-spacing: 0.25em;
+  text-align: center;
+  color: var(--text-dim);
+}
+.hud-topcenter .atmo-bar {
+  width: auto;
+  margin: 0;
+}
+.hud-topcenter .atmo-track {
+  position: relative;
+  height: 0.45rem;
+  border: none;
+}
+.hud-topcenter .atmo-track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(to right, transparent 0 7px, rgb(0 0 0 / 0.6) 7px 8px);
+}
+.hud-vsi-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.hud-vsi {
+  width: 3.9rem;
+  height: 3.9rem;
+}
+.hud-vsi-face {
+  fill: #0b0c0e;
+  stroke: #4a4e56;
+  stroke-width: 1.5;
+}
+.hud-vsi-tick {
+  stroke: #cfcfcf;
+  stroke-width: 1.2;
+}
+.hud-vsi-label {
+  fill: var(--text-dim);
+  font-size: 5px;
+  text-anchor: middle;
+}
+.hud-vsi-needle {
+  stroke: #ff9a2e;
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: transform 0.15s linear;
+}
+.hud-vsi-hub {
+  fill: #ececec;
+}
+.hud-vsi-value {
+  font-family: var(--digits);
+  font-size: 0.68rem;
+  color: var(--text-dim);
+}
+
+/* ---- Left edge: staging stack; bottom left: Δv, stage counter, inputs ---- */
+.hud-left {
+  position: absolute;
+  left: 0.4rem;
+  top: 7.5rem;
+  bottom: 0.4rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  pointer-events: none;
+}
+.stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.25rem;
+  overflow-y: auto;
+  min-height: 0;
+  pointer-events: auto;
+  scrollbar-width: none;
+}
+.stack-group {
+  display: flex;
+  gap: 0.25rem;
+  align-items: stretch;
+}
+.stack-stats {
+  background: var(--panel);
+  padding: 0.15rem 0.35rem;
+  width: 6.7rem;
+  font-size: 0.68rem;
+  line-height: 1.2;
+  display: flex;
+  flex-direction: column;
+}
+.stack-stat {
+  display: flex;
+  justify-content: space-between;
+}
+.stack-stat-label {
+  font-weight: 700;
+}
+.stack-chip {
+  align-self: flex-end;
+  margin-top: 0.1rem;
+  font-size: 0.68rem;
+  line-height: 0.95rem;
+}
+.stack-chip:empty {
+  display: none;
+}
+.stack-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.stack-head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+.stack-bars {
+  font-size: 1.05rem;
+}
+.stack-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  max-width: 6.6rem;
+}
+.stack-icon {
+  all: unset;
+  position: relative;
+  width: 1.95rem;
+  height: 1.95rem;
+  display: grid;
+  place-items: center;
+  background: #5b5f66;
+  color: #e8e8e8;
+  cursor: pointer;
+  --icon-accent: #2b2e33;
+}
+.stack-icon:hover {
+  background: #747982;
+}
+.stack-icon .icon {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+.stack-icon-off {
+  opacity: 0.45;
+}
+.stack-fuel,
+.stack-heat {
+  position: absolute;
+  bottom: 2px;
+  width: 3px;
+  height: 0;
+}
+.stack-fuel {
+  left: 2px;
+  background: #5cc544;
+}
+.stack-heat {
+  right: 2px;
+  background: #f04a3a;
+}
+.stack-next .stack-icon {
+  background: #6a7a3a;
+}
+.stack-burning .stack-icon {
+  background: #3f6e32;
+}
+.stack-next .stack-head {
+  color: var(--heading);
+}
+
+.hud-bottomleft {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  pointer-events: auto;
+  width: 13.6rem;
+}
+.hud-total-dv {
+  align-self: flex-start;
+}
+.hud-total-dv-inner {
+  padding: 0.05rem 0.5rem;
+  color: #ff9a2e;
+  font-family: var(--digits);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.hud-stage-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--panel);
+  padding: 0.25rem 0.4rem;
+}
+.hud-stage-word {
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+.hud-stage-odo {
+  font-size: 1.2rem;
+}
+.hud-inputs {
+  background: var(--panel);
+  padding: 0.25rem 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.hud-input {
+  display: grid;
+  grid-template-columns: 3.2rem 1fr;
+  align-items: center;
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+.hud-input-track {
+  position: relative;
+  height: 0.55rem;
+  background: repeating-linear-gradient(to right, #aaa 0 1px, transparent 1px 10%) , #0b0c0e;
+  background-size: 100% 40%, auto;
+  background-repeat: no-repeat;
+  background-position: bottom;
+  border-bottom: 1px solid #aaa;
+}
+.hud-input-mark {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: 3px;
+  height: calc(100% + 2px);
+  background: #ff9a2e;
+  transform: translateX(-50%);
+}
+
+/* ---- Bottom center: the navball cluster ---- */
+.hud-bottom {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+.hud-navball {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+}
+.hud-speed-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: -0.2rem;
+  position: relative;
+  z-index: 1;
+}
+.hud-speed {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 7.5rem;
+  padding: 0.1rem 0.6rem 0.15rem;
+  background: rgb(20 21 24 / 0.95);
+  border: 1px solid #3a3d44;
+}
+.hud-speed-mode {
+  font-size: 0.66rem;
+  color: var(--text-dim);
+  line-height: 1;
+}
+.hud-speed-value {
+  font-family: var(--digits);
+  font-size: 1rem;
+  color: #fff;
+  line-height: 1.15;
+}
+.hud-round {
+  all: unset;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.55rem;
+  font-weight: 700;
+  color: #8b8f96;
+  background: radial-gradient(circle at 40% 35%, #4a4e55, #1f2125);
+  border: 2px solid #2c2f34;
+  cursor: pointer;
+}
+.hud-round-on {
+  color: #fff;
+  background: radial-gradient(circle at 40% 35%, #8ef06a, #2f9a1e);
+  border-color: #b7ff9a;
+  box-shadow: 0 0 8px rgb(120 240 90 / 0.7);
+}
+.hud-rcs-light {
+  cursor: default;
+}
+.hud-ball-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.1rem;
+}
+.hud-ball-row .sas-menu {
+  margin-bottom: 0.4rem;
+  background: var(--panel);
+  padding: 0.25rem;
+}
+.hud-ball-row .sas-button {
+  width: 1.45rem;
+  height: 1.45rem;
+  background: transparent;
+  border-color: transparent;
+}
+.hud-ball-row .sas-button.sas-lit {
+  background: rgb(76 175 58 / 0.35);
+  border-color: var(--good);
+  color: #c9ffb8;
+}
+.hud-throttle {
+  width: 1.9rem;
+  height: 5.8rem;
+  margin-bottom: 1rem;
+  overflow: visible;
+}
+.hud-throttle-track {
+  fill: none;
+  stroke: #0b0c0e;
+  stroke-width: 8;
+}
+.hud-throttle-fill {
+  fill: none;
+  stroke: #ff9a2e;
+  stroke-width: 6;
+  stroke-dasharray: 0 100;
+}
+.hud-throttle-label {
+  fill: var(--text-dim);
+  font-size: 7px;
+  text-anchor: middle;
+  letter-spacing: 0.1em;
+}
+.hud-ball {
+  padding: 0.35rem;
+  border-radius: 50% 50% 0 0;
+  background: radial-gradient(circle, #2a2c31 62%, #141518 63%);
+}
+.hud-ball .attitude {
+  width: 10.5rem;
+  height: 10.5rem;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.6));
+}
+.hud-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: -0.2rem;
+  padding: 0.05rem 0.5rem;
+  background: #0b0c0e;
+  border: 1px solid #3a3d44;
+  font-family: var(--digits);
+  font-size: 0.9rem;
+}
+.hud-heading-tag {
+  background: #3a3d44;
+  color: var(--text-dim);
+  font-size: 0.62rem;
+  padding: 0 0.25rem;
+  font-family: 'Noto Sans', sans-serif;
+}
+.hud-bottom .hud-node {
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 11rem;
+  padding: 0.35rem 0.5rem;
+  margin-bottom: 1.6rem;
+  background: var(--panel);
+}
+
+/* The navball face: sky and ground, KSP-like colors. */
+.hud-ball .attitude-sky {
+  fill: #2f7fd0;
+}
+.hud-ball .attitude-ground {
+  fill: #8a5a2c;
+}
+.hud-ball .attitude-horizon {
+  stroke: #ffffff;
+  stroke-width: 1.5;
+}
+.hud-ball .attitude-tick {
+  stroke: rgb(255 255 255 / 0.75);
+}
+.hud-ball .attitude-rim {
+  stroke: #0b0c0e;
+  stroke-width: 3;
+}
+.hud-ball .attitude-nose path,
+.hud-ball .attitude-nose circle {
+  fill: #ff9a2e;
+  stroke: #1b1d21;
+}
+
+/* ---- Right edge: windows and app toolbar ---- */
+.hud-right {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3rem;
+  pointer-events: none;
+}
+.hud-windows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+  width: 17rem;
+}
+.hud-windows .gw {
+  pointer-events: auto;
+}
+.hud-data .readout {
+  font-size: 0.82rem;
+  padding: 0.05rem 0;
+  border-bottom: 1px solid var(--separator);
+}
+.hud-data .readout-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--text-dim);
+}
+.hud-data .gauge-track {
+  height: 0.5rem;
+  background: var(--panel-sunken);
+}
+.hud-data .gauge-fill {
+  background: linear-gradient(#5cc544, #3e9a2c);
+}
+.hud-data .hud-target {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+}
+.hud-resource {
+  grid-template-columns: 5.5rem 1fr;
+}
+.hud-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.3rem 0.25rem;
+  background: var(--panel);
+  pointer-events: auto;
+  margin-top: 0.4rem;
+}
+.hud-tool {
+  all: unset;
+  width: 2.1rem;
+  height: 2.1rem;
+  display: grid;
+  place-items: center;
+  color: #d8d8d8;
+  cursor: pointer;
+  --icon-accent: #1b1d21;
+}
+.hud-tool .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.hud-tool:hover {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+.hud-tool-on {
+  color: var(--cyan);
+}
+.app-closed {
+  display: none !important;
+}
+
+/* Milestone LF: the older panels move out of the new layout's way and take the window look. */
+.power-panel,
+.experiment-panel {
+  left: 19.5rem;
+  background: var(--panel);
+  border: none;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.4);
+}
+.power-panel {
+  top: 0.4rem;
+}
+.experiment-panel {
+  top: 7rem;
+}
+.pump-panel {
+  top: 0.4rem;
+  right: 21.5rem;
+}
+.part-menu {
+  width: 17rem;
+  z-index: 30;
+}
+.part-menus {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ---- Milestone LF: KSP-style screen messages: yellow text in the upper third, no box ---- */
+.messages {
+  top: 22vh;
+  gap: 0.15rem;
+  pointer-events: none;
+}
+.message {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--heading);
+  text-shadow: 0 1px 3px #000, 0 0 6px rgb(0 0 0 / 0.8);
+  animation: message-in 0.25s ease-out, message-out 1.2s ease-in 4.8s forwards;
+}
+.message-good {
+  color: #8ef06a;
+}
+.message-bad {
+  color: #ff8a3a;
+}
+@keyframes message-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---- Window-like title bars on the older floating panels ---- */
+.experiment-panel > .panel-title:first-child,
+.power-panel > .panel-title:first-child {
+  margin: -0.5rem -0.65rem 0.35rem;
+  padding: 0.25rem 0.55rem;
+  background: var(--title-bar);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.node-panel > .node-head:first-child {
+  margin: -0.6rem -0.9rem 0.2rem;
+  padding: 0.2rem 0.3rem 0.2rem 0.6rem;
+  background: var(--title-bar);
+  color: #fff;
+}
+.node-panel > .node-head:first-child .node-close {
+  color: #fff;
+}
+
+/* Science results read like KSP's report dialog: green name, yellow-green notes, blue buttons. */
+.experiment-name {
+  color: var(--report);
+  font-weight: 700;
+}
+.experiment-note {
+  color: #d8e87a;
+}
+
+/* Small buttons become the blue action blocks. */
+.node-button {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 700;
+}
+.node-button:hover:not(:disabled) {
+  background: #5cb8ff;
+  border-color: transparent;
+}
+
+/* ---- Hints and tutorial cards as windows ---- */
+.guide-card {
+  border: none;
+  border-left: none;
+  padding-top: 0;
+  background: var(--panel-solid);
+}
+.guide-kicker {
+  margin: 0 -1rem 0.5rem;
+  padding: 0.25rem 0.6rem;
+  background: var(--title-bar);
+  color: #fff;
+  font-weight: 700;
+}
+.guide-hint .guide-kicker {
+  background: #7a5a00;
+}
+
+/* The dev panel takes the same frame. */
+.dev-menu {
+  background: var(--panel) !important;
+  border: none !important;
+}
+.hud-topleft .hud-date,
+.hud-topleft .hud-body {
+  color: #f2f2f2;
+  text-shadow: 0 1px 2px #000, 0 0 4px #000;
+}

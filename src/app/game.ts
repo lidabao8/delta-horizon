@@ -109,6 +109,7 @@ import { GameStore, type GameRecord, type SaveSlot } from './storage/gameStore';
 import { loadSettings, saveSettings } from './storage/settingsStore';
 import { DesignLibrary } from './storage/designLibrary';
 import { installTooltips } from '../ui/tooltip';
+import { HudExtrasSource } from './hudExtras';
 import { vesselAssembly } from '../sim/vessel/merged';
 
 /** A landing only gets a summary if the flight lasted at least this long. */
@@ -166,7 +167,28 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   const ui = el('div', 'ui');
   // The HUD's SAS menu sends its commands to the flight, as the keys do.
-  const hud = new FlightHud((command) => scene.queue(command));
+  const hud = new FlightHud(
+    (command) => scene.queue(command),
+    (button) => {
+      // The app toolbar (Milestone LF): windows that live outside the HUD.
+      if (overlay.open) return;
+      if (button === 'map') setMapOpen(!mapOpen);
+      else if (button === 'settings') openPauseMenu();
+      else if (button === 'records') overlay.show('Records', [recordsElement(records, bodyName)], [{ label: 'Close', onClick: closeOverlay, primary: true }]);
+      else if (button === 'pump') {
+        if (pumpPanel.open) pumpPanel.hide();
+        else if (activeVessel(scene.state)) pumpPanel.show();
+      } else {
+        const panel = button === 'power' ? powerPanel.element : experimentPanel.element;
+        const closed = panel.classList.toggle('app-closed');
+        hud.setToolActive(button, !closed);
+      }
+    },
+    (partId, x, y) => {
+      if (mode === 'flight' && !mapOpen && !overlay.open) partMenu.show(partId, x, y);
+    },
+  );
+  const hudExtras = new HudExtrasSource();
   const messages = new Messages();
   const overlay = new Overlay();
   const audio = new AudioEngine();
@@ -1242,7 +1264,6 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const rect = pixi.canvas.getBoundingClientRect();
     const partId = scene.partAt(event.clientX - rect.left, event.clientY - rect.top);
     if (partId) partMenu.show(partId, event.clientX, event.clientY);
-    else partMenu.hide();
   });
   const updatePartMenu = (): void => {
     const vessel = mode === 'flight' && !mapOpen && !overlay.open ? activeVessel(scene.state) : undefined;
@@ -1250,7 +1271,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       partMenu.hide();
       return;
     }
-    partMenu.update(partMenuModel(scene.state, vessel, partMenu.partId, sim));
+    partMenu.update((id) => partMenuModel(scene.state, vessel, id, sim));
   };
   const updatePumpPanel = (): void => {
     const vessel = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
@@ -1528,6 +1549,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
             legsKey: describeAction(settings.bindings, 'toggleLegs'),
             targetKey: describeAction(settings.bindings, 'cycleTarget'),
             sasKey: describeAction(settings.bindings, 'cycleSas'),
+            ...(() => {
+              const flownNow = activeVessel(scene.state);
+              return flownNow && base.readouts ? hudExtras.read(flownNow, scene.state.timeS, base.readouts, sim) : {};
+            })(),
           };
           const hudStartMs = performance.now();
           hud.update(hudState);

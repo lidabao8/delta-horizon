@@ -11,6 +11,8 @@ import type { SimContext } from '../sim/world/context';
 import { vesselKinematics } from '../sim/world/kinematics';
 import type { VesselState, WorldState } from '../sim/world/state';
 import { el } from './dom';
+import { GameWindow } from './window';
+import { ValueBar, actionRow, statRow } from './controls';
 import { formatMass } from './format';
 
 /**
@@ -39,7 +41,7 @@ export interface PartMenuAction {
 
 export interface PartMenuModel {
   readonly title: string;
-  readonly lines: readonly { readonly label: string; readonly value: string }[];
+  readonly lines: readonly { readonly label: string; readonly value: string; readonly fraction?: number }[];
   readonly actions: readonly PartMenuAction[];
 }
 
@@ -51,11 +53,15 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
   const part = assembly.allParts.find((candidate) => candidate.instanceId === partId);
   if (!part) return null;
   const def = part.def;
-  const lines: { label: string; value: string }[] = [];
+  const lines: { label: string; value: string; fraction?: number }[] = [];
   const actions: PartMenuAction[] = [];
 
   if (part.propellantCapacityKg > 0) {
-    lines.push({ label: 'Propellant', value: `${formatMass(vessel.propellant[partId] ?? 0)} / ${formatMass(part.propellantCapacityKg)}` });
+    lines.push({
+      label: 'Propellant',
+      value: `${formatMass(vessel.propellant[partId] ?? 0)} / ${formatMass(part.propellantCapacityKg)}`,
+      fraction: (vessel.propellant[partId] ?? 0) / part.propellantCapacityKg,
+    });
     actions.push({ label: 'Pump from here', title: 'Open the pump with this tank as the source', pump: { from: partId } });
     actions.push({ label: 'Pump into here', title: 'Open the pump with this tank as the destination', pump: { to: partId } });
   }
@@ -69,7 +75,7 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
     const status = off ? 'Switched off' : burning ? 'Burning' : engineLit(vessel, part) ? 'Lit, throttle closed' : 'Not lit yet';
     lines.push({ label: 'Status', value: status });
     lines.push({ label: 'Isp here', value: `${Math.round(ispAt(def.engine, pressurePa))} s` });
-    lines.push({ label: 'Thrust limit', value: percent(part.thrustLimit) });
+    lines.push({ label: 'Thrust limit', value: percent(part.thrustLimit), fraction: part.thrustLimit });
     lines.push({ label: 'Gimbal', value: def.engine.gimbalDeg ? `${def.engine.gimbalDeg}° either way` : 'Fixed' });
     const floor = Math.max(0.01, allowed(world.career, sim.catalog).minThrustLimit);
     actions.push({
@@ -139,68 +145,94 @@ function ownerName(vessel: VesselState, mergedId: string): string {
   return vessel.docked.find((dock) => dock.dockId === mergedId.slice(0, at))?.partner.name ?? 'another vessel';
 }
 
-/** A button that keeps keyboard focus where it was, so Space still stages. */
-function button(label: string, title: string, onClick: () => void): HTMLButtonElement {
-  const element = el('button', 'node-button', label);
-  element.type = 'button';
-  element.tabIndex = -1;
-  element.title = title;
-  element.addEventListener('mousedown', (event) => event.preventDefault());
-  element.addEventListener('click', onClick);
-  return element;
-}
-
-/** The menu: shown at a point on the screen, redrawn while open, closed with × or Esc. */
+/**
+ * The part windows (Milestone LF, A2.9): KSP-style windows with a crimson
+ * title, a pin and a close button, a "Part" section of figures and green bars,
+ * and blue action rows. A right click opens one; unpinned windows close when
+ * another part is clicked, pinned ones stay.
+ */
 export class PartMenu {
-  readonly element = el('div', 'node-panel part-menu');
-  private lastKey = '';
-  partId: string | null = null;
+  readonly element = el('div', 'part-menus');
+  private readonly windows = new Map<string, { readonly win: GameWindow; lastKey: string }>();
 
-  constructor(private readonly onAction: (action: PartMenuAction) => void) {
-    this.element.hidden = true;
-  }
+  constructor(private readonly onAction: (action: PartMenuAction) => void) {}
 
   get open(): boolean {
-    return !this.element.hidden;
+    return this.windows.size > 0;
+  }
+
+  /** The part of the most recently opened window, or null with none open. */
+  get partId(): string | null {
+    let last: string | null = null;
+    for (const id of this.windows.keys()) last = id;
+    return last;
+  }
+
+  get partIds(): readonly string[] {
+    return [...this.windows.keys()];
   }
 
   show(partId: string, screenX: number, screenY: number): void {
-    this.partId = partId;
-    this.lastKey = '';
-    this.element.hidden = false;
-    this.element.style.left = `${Math.round(screenX + 12)}px`;
-    this.element.style.top = `${Math.round(screenY + 12)}px`;
-  }
-
-  hide(): void {
-    this.element.hidden = true;
-    this.partId = null;
-  }
-
-  /** Redraws from the model; null (the part is gone) closes the menu. */
-  update(model: PartMenuModel | null): void {
-    if (this.element.hidden) return;
-    if (!model) {
-      this.hide();
+    for (const [id, entry] of this.windows) if (!entry.win.pinned && id !== partId) this.close(id);
+    const existing = this.windows.get(partId);
+    if (existing) {
+      existing.win.moveTo(screenX + 12, screenY + 12);
       return;
     }
-    const key = JSON.stringify(model);
-    if (key === this.lastKey) return;
-    this.lastKey = key;
-    const head = el('div', 'node-head');
-    head.append(el('span', 'node-title', model.title), button('×', 'Close', () => this.hide()));
-    const rows = model.lines.map((line) => {
-      const row = el('div', 'readout');
-      row.append(el('span', 'readout-label', line.label), el('span', 'readout-value', line.value));
-      return row;
-    });
-    const actions = el('div', 'part-menu-actions');
-    for (const action of model.actions) {
-      const b = button(action.label, action.refused ?? action.title, () => this.onAction(action));
-      b.disabled = action.refused !== undefined;
-      actions.append(b);
+    const win = new GameWindow({ id: `part-${partId}`, title: '', pinnable: true, onClose: () => this.close(partId), className: 'part-menu' });
+    win.moveTo(screenX + 12, screenY + 12);
+    this.windows.set(partId, { win, lastKey: '' });
+    this.element.append(win.element);
+  }
+
+  close(partId: string): void {
+    const entry = this.windows.get(partId);
+    if (!entry) return;
+    entry.win.element.remove();
+    this.windows.delete(partId);
+  }
+
+  /** Closes every window, pinned or not (leaving flight). */
+  hide(): void {
+    for (const id of [...this.windows.keys()]) this.close(id);
+  }
+
+  /** Redraws each open window from its model; a null model (the part is gone) closes that window. */
+  update(model: PartMenuModel | null | ((partId: string) => PartMenuModel | null)): void {
+    for (const [id, entry] of [...this.windows]) {
+      const m = typeof model === 'function' ? model(id) : model;
+      if (!m) {
+        this.close(id);
+        continue;
+      }
+      const key = JSON.stringify(m);
+      if (key === entry.lastKey) continue;
+      entry.lastKey = key;
+      entry.win.setTitle(m.title);
+      entry.win.body.replaceChildren();
+      const section = entry.win.section('Part');
+      for (const line of m.lines) {
+        if (line.fraction !== undefined) {
+          const bar = new ValueBar(line.label);
+          bar.set(line.fraction, line.value);
+          section.append(bar.element);
+        } else {
+          const row = statRow(line.label);
+          row.set(line.value);
+          section.append(row.element);
+        }
+      }
+      if (m.actions.length > 0) {
+        const actions = entry.win.section('Actions');
+        for (const action of m.actions) {
+          const row = actionRow(action.label, () => this.onAction(action));
+          row.element.tabIndex = -1;
+          row.element.addEventListener('mousedown', (event) => event.preventDefault());
+          row.element.dataset.tip = action.refused ?? action.title;
+          if (action.refused !== undefined) row.element.disabled = true;
+          actions.append(row.element);
+        }
+      }
     }
-    this.element.replaceChildren(head, ...rows, ...(model.actions.length > 0 ? [actions] : []));
   }
 }
-

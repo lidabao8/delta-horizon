@@ -85,3 +85,13 @@
 :root[data-reduced-flashing] .guide-ring {
   animation: none;
 }
+
+/* Milestone LF: hints sit left of the HUD's right-hand windows and toolbar. */
+.guide-hint,
+.guide-right {
+  right: 21.5rem;
+  top: 0.4rem;
+}
+.guide-title {
+  color: var(--heading);
+}

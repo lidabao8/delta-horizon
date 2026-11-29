@@ -1,6 +1,11 @@
 import type { FlightReadouts } from '../../sim/world/readouts';
 import type { StageContents } from '../../sim/vessel/staging';
-import { TextCell, el } from '../dom';
+import { TextCell, el, svg } from '../dom';
+import { GameWindow } from '../window';
+import { icon } from '../icons';
+import { Odometer } from '../odometer';
+import { ValueBar } from '../controls';
+import { StagingStack, type StackGroup } from './stagingStack';
 import { guideTarget } from '../guide';
 import {
   formatClock,
@@ -44,6 +49,14 @@ export interface HudState {
   readonly targetKey?: string;
   /** The air around the flown vessel's body, for the atmosphere bar; null or left out without air. */
   readonly atmosphere?: AtmosphereBarInput | null;
+  /** The staging stack's groups (Milestone LF); null or left out: none shown. */
+  readonly stack?: readonly StackGroup[] | null;
+  /** The Resources window's lines. */
+  readonly resources?: readonly ResourceLine[];
+  /** The player's inputs, for the input bars: turn −1–1, RCS along and across −1–1. */
+  readonly inputs?: { readonly steer: number; readonly along: number; readonly across: number };
+  /** Whether the flown vessel has RCS thrusters (lights the RCS indicator). */
+  readonly hasRcs?: boolean;
 }
 
 /** The legs' state in a word, or the warning when they are stowed close above the ground on the way down. */
@@ -147,7 +160,47 @@ export function closingText(closingRateMS: number): string {
   return `${closingRateMS > 0 ? 'Closing' : 'Parting'} ${formatSpeed(Math.abs(closingRateMS))}`;
 }
 
-/** The flight HUD: clock, flight readouts, attitude indicator and engine gauges. */
+/** One stored quantity for the Resources window: propellant, charge, ablator. */
+export interface ResourceLine {
+  readonly name: string;
+  readonly now: number;
+  readonly max: number;
+  /** Already formatted, e.g. "1.24 t / 4.91 t". */
+  readonly text: string;
+}
+
+/** The windows the app toolbar opens that live outside the HUD. */
+export type AppButton = 'map' | 'power' | 'science' | 'pump' | 'upcoming' | 'records' | 'settings';
+
+/** Where the HUD's own windows (flight data, resources) start, right of the left stack. */
+const RIGHT_EDGE_GAP_PX = 64;
+
+/** The vertical-speed dial's needle angle: logarithmic, ±1,000 m/s at ±135°. */
+export function verticalSpeedAngleDeg(speedMS: number): number {
+  const magnitude = Math.log10(1 + Math.min(1000, Math.abs(speedMS))) / 3;
+  return Math.sign(speedMS) * Math.min(1, magnitude) * 135;
+}
+
+/** Altitude for the odometer: six digits and a unit letter ("008685 ", "123456 K", "001234 M"). */
+export function altitudeDigits(altitudeM: number): { digits: string; unit: string } {
+  const m = Math.max(0, altitudeM);
+  if (m < 1e6) return { digits: Math.floor(m).toString().padStart(6, '0'), unit: 'm' };
+  if (m < 1e9) return { digits: Math.floor(m / 1000).toString().padStart(6, '0'), unit: 'k' };
+  return { digits: Math.min(999_999, Math.floor(m / 1e6)).toString().padStart(6, '0'), unit: 'M' };
+}
+
+/** The nose's direction as a heading: degrees clockwise from straight up, 0–359. */
+export const headingDeg = (noseFromVerticalRad: number): number =>
+  ((Math.round((-noseFromVerticalRad * 180) / Math.PI) % 360) + 360) % 360;
+
+/**
+ * The flight HUD in KSP's arrangement (Milestone LF): warp and mission time
+ * at the top left, the altitude odometer with the atmosphere gauge and the
+ * vertical-speed dial at the top center, the staging stack down the left
+ * edge, Δv, stage counter and inputs at the bottom left, the navball cluster
+ * at the bottom center, and an app toolbar down the right edge opening the
+ * Resources and Flight data windows.
+ */
 export class FlightHud {
   readonly element = el('div', 'hud');
 
@@ -162,6 +215,7 @@ export class FlightHud {
   private readonly periapsis = readout('Periapsis');
   private readonly attitude = new AttitudeIndicator();
   private readonly reference: TextCell;
+  private readonly referenceMode: TextCell;
   private readonly throttle = gauge('Throttle');
   private readonly propellant = gauge('Propellant');
   private readonly stageDeltaV = readout('Stage Δv');
@@ -183,82 +237,239 @@ export class FlightHud {
   private readonly nodeBurn = readout('Burn');
   private readonly nodeStart = readout('Start burn in');
   private readonly warp: WarpIndicator;
-  private readonly targetPanel = el('div', 'hud-panel hud-node hud-target');
+  private readonly targetPanel = el('div', 'hud-node hud-target');
   private readonly targetName = readout('Target');
   private readonly targetDistance = readout('Distance');
   private readonly targetSpeed = readout('Relative speed');
   private readonly targetClosing = readout('Along the line');
 
-  /** `onCommand` receives the commands the HUD's own controls send (the SAS menu). */
-  constructor(onCommand: (command: Command) => void = () => {}) {
+  // Milestone LF pieces.
+  private readonly altimeter = new Odometer('hud-altimeter');
+  private readonly altimeterUnit: TextCell;
+  private readonly vsiNeedle: SVGLineElement;
+  private readonly vsiValue: TextCell;
+  private readonly stack: StagingStack;
+  private readonly totalDvChip: TextCell;
+  private readonly stageCounter = new Odometer('hud-stage-odo');
+  private readonly inputBars: { turn: HTMLElement; x: HTMLElement; y: HTMLElement };
+  private readonly throttleArc: SVGPathElement;
+  private readonly heading: TextCell;
+  private readonly sasToggle = el('button', 'hud-round hud-sas-toggle', 'SAS');
+  private readonly rcsLight = el('span', 'hud-round hud-rcs-light', 'RCS');
+  private readonly dataWindow: GameWindow;
+  private readonly resourceWindow: GameWindow;
+  private readonly resourceBars = new Map<string, ValueBar>();
+  private readonly toolbarButtons = new Map<string, HTMLButtonElement>();
+  private lastSas: SasMode = 'off';
+  private lastReference: 'orbit' | 'surface' = 'surface';
+
+  /**
+   * `onCommand` receives the commands the HUD's own controls send (SAS, speed mode);
+   * `onApp` the toolbar buttons for windows outside the HUD; `onStackPart` a click on a staging-stack icon.
+   */
+  constructor(
+    private readonly onCommand: (command: Command) => void = () => {},
+    private readonly onApp: (button: AppButton) => void = () => {},
+    onStackPart: (partId: string, x: number, y: number) => void = () => {},
+  ) {
     this.sasMenu = new SasMenu(onCommand);
     this.warp = new WarpIndicator(onCommand);
-    const clock = el('div', 'hud-panel hud-clock');
+    this.stack = new StagingStack(onStackPart);
+
+    // ---- Top left: warp, then the mission clock with its MET tab, then date and body.
+    const topLeft = el('div', 'hud-topleft');
+    const warpRow = el('div', 'hud-warp-row');
+    warpRow.append(el('span', 'hud-warp-word', 'WARP'), this.warp.element);
+    const met = el('div', 'hud-met');
+    const mission = el('span', 'hud-mission');
+    met.append(mission, el('span', 'hud-met-tab', 'MET'));
     const date = el('div', 'hud-date');
-    const mission = el('div', 'hud-mission');
     const body = el('div', 'hud-body');
-    clock.append(date, mission, body, this.warp.element);
+    topLeft.append(warpRow, met, date, body);
     this.date = new TextCell(date);
     this.missionTime = new TextCell(mission);
     this.body = new TextCell(body);
 
-    const left = el('div', 'hud-panel hud-column');
-    left.append(
-      this.altitude.row,
-      this.vertical.row,
-      this.horizontal.row,
-      this.apoapsis.row,
-      this.periapsis.row,
-      this.mass.row,
-      this.impact.row,
-      this.braking.row,
+    // ---- Top center: altitude odometer, atmosphere gauge, vertical-speed dial.
+    const topCenter = el('div', 'hud-topcenter');
+    const altBlock = el('div', 'hud-altblock');
+    const altRow = el('div', 'hud-altrow');
+    const unit = el('span', 'hud-altunit', 'm');
+    altRow.append(this.altimeter.element, unit);
+    this.altimeterUnit = new TextCell(unit);
+    const atmoLabel = el('div', 'hud-atmo-label', 'ATMOSPHERE');
+    altBlock.append(altRow, this.atmosphereBar.element, atmoLabel);
+    guideTarget(altBlock, 'altitude');
+    const vsi = svg('svg', { viewBox: '-30 -30 60 60', class: 'hud-vsi' });
+    vsi.append(svg('circle', { r: 28, class: 'hud-vsi-face' }));
+    for (let deg = -135; deg <= 135; deg += 27) {
+      const a = ((deg - 90) * Math.PI) / 180;
+      vsi.append(svg('line', { x1: Math.cos(a) * 22, y1: Math.sin(a) * 22, x2: Math.cos(a) * 26, y2: Math.sin(a) * 26, class: 'hud-vsi-tick' }));
+    }
+    vsi.append(svg('text', { x: 0, y: -9, class: 'hud-vsi-label' }));
+    (vsi.lastChild as SVGTextElement).textContent = 'VERT SPD';
+    this.vsiNeedle = svg('line', { x1: 0, y1: 4, x2: 0, y2: -22, class: 'hud-vsi-needle' });
+    vsi.append(this.vsiNeedle, svg('circle', { r: 2.5, class: 'hud-vsi-hub' }));
+    const vsiWrap = el('div', 'hud-vsi-wrap');
+    const vsiValue = el('div', 'hud-vsi-value');
+    vsiWrap.append(vsi, vsiValue);
+    this.vsiValue = new TextCell(vsiValue);
+    guideTarget(vsiWrap, 'vertical');
+    topCenter.append(altBlock, vsiWrap);
+
+    // ---- Left edge: the staging stack; bottom left: Δv, stage counter, inputs.
+    const left = el('div', 'hud-left');
+    const bottomLeft = el('div', 'hud-bottomleft');
+    const dv = el('div', 'hazard hud-total-dv');
+    const dvInner = el('div', 'hazard-inner hud-total-dv-inner');
+    dv.append(dvInner);
+    this.totalDvChip = new TextCell(dvInner);
+    guideTarget(dv, 'deltaV');
+    const stageRow = el('div', 'hud-stage-row');
+    stageRow.append(el('span', 'hud-stage-word', 'STAGE'), this.stageCounter.element);
+    const inputs = el('div', 'hud-inputs');
+    const inputBar = (label: string): HTMLElement => {
+      const row = el('div', 'hud-input');
+      const track = el('div', 'hud-input-track');
+      const mark = el('div', 'hud-input-mark');
+      track.append(mark);
+      row.append(el('span', 'hud-input-label', label), track);
+      inputs.append(row);
+      return mark;
+    };
+    this.inputBars = { turn: inputBar('TURN'), x: inputBar('RCS X'), y: inputBar('RCS Y') };
+    bottomLeft.append(dv, stageRow, inputs);
+    left.append(this.stack.element, bottomLeft);
+
+    // ---- Bottom center: the navball cluster.
+    const navball = guideTarget(el('div', 'hud-navball'), 'attitude');
+    const speedRow = el('div', 'hud-speed-row');
+    const speed = el('button', 'hud-speed');
+    speed.type = 'button';
+    speed.dataset.tip = 'Speed relative to the orbit or the surface: click to switch';
+    const mode = el('span', 'hud-speed-mode');
+    const value = el('span', 'hud-speed-value');
+    speed.append(mode, value);
+    speed.addEventListener('click', () =>
+      this.onCommand({ type: 'setVelocityReference', reference: this.lastReference === 'orbit' ? 'surface' : 'orbit' }),
     );
-    this.impact.row.hidden = true;
-    this.braking.row.hidden = true;
+    this.referenceMode = new TextCell(mode);
+    this.reference = new TextCell(value);
+    this.sasToggle.type = 'button';
+    this.sasToggle.dataset.tip = 'SAS: hold the current direction, or off';
+    this.sasToggle.addEventListener('click', () => this.onCommand({ type: 'setSasMode', mode: this.lastSas === 'off' ? 'hold' : 'off' }));
+    this.rcsLight.dataset.tip = 'RCS: lit while this vessel has thrusters';
+    speedRow.append(this.rcsLight, speed, this.sasToggle);
 
-    guideTarget(this.altitude.row, 'altitude');
-    guideTarget(this.vertical.row, 'vertical');
-    guideTarget(this.horizontal.row, 'horizontal');
-    guideTarget(this.apoapsis.row, 'apoapsis');
-    guideTarget(this.periapsis.row, 'periapsis');
-    guideTarget(this.throttle.row, 'throttle');
-    guideTarget(this.propellant.row, 'propellant');
+    const ballRow = el('div', 'hud-ball-row');
+    const throttle = svg('svg', { viewBox: '0 0 40 120', class: 'hud-throttle' });
+    throttle.append(svg('path', { d: 'M34 6 A 60 60 0 0 0 34 114', class: 'hud-throttle-track' }));
+    this.throttleArc = svg('path', { d: 'M34 114 A 60 60 0 0 1 34 6', class: 'hud-throttle-fill', pathLength: 100 });
+    throttle.append(this.throttleArc);
+    const throttleLabel = svg('text', { x: 6, y: 64, class: 'hud-throttle-label', transform: 'rotate(-90 6 64)' });
+    throttleLabel.textContent = 'THROTTLE';
+    throttle.append(throttleLabel);
+    guideTarget(throttle as unknown as HTMLElement, 'throttle');
     guideTarget(this.sasMenu.element, 'sas');
-    guideTarget(this.warp.element, 'warp');
+    const ball = el('div', 'hud-ball');
+    ball.append(this.attitude.element);
+    ballRow.append(this.sasMenu.element, throttle, ball);
 
-    const centre = guideTarget(el('div', 'hud-panel hud-attitude'), 'attitude');
-    const reference = el('div', 'hud-reference');
-    const dialRow = el('div', 'hud-dial-row');
-    dialRow.append(this.sasMenu.element, this.attitude.element);
-    centre.append(dialRow, this.atmosphereBar.element, reference);
-    this.reference = new TextCell(reference);
+    const headingBox = el('div', 'hud-heading');
+    const headingValue = el('span');
+    headingBox.append(el('span', 'hud-heading-tag', 'HDG'), headingValue);
+    this.heading = new TextCell(headingValue);
+    navball.append(speedRow, ballRow, headingBox);
 
-    const right = el('div', 'hud-panel hud-column');
-    right.append(this.throttle.row, this.propellant.row, this.stageDeltaV.row, this.totalDeltaV.row, this.nextStage.row, this.airflow.row, this.heat.row, this.parachute.row, this.legs.row);
-    this.airflow.row.hidden = true;
-    this.heat.row.hidden = true;
-    guideTarget(this.parachute.row, 'parachute');
-    guideTarget(this.stageDeltaV.row, 'deltaV');
-    guideTarget(this.braking.row, 'braking');
-    this.nextStage.row.classList.add('readout-wrap');
-    this.legs.row.hidden = true;
-
-    const cluster = el('div', 'hud-cluster');
-    cluster.append(left, centre, right);
-    this.nodePanel.append(this.nodeDeltaV.row, this.nodeTime.row, this.nodeBurn.row, this.nodeStart.row);
+    this.nodePanel.append(el('div', 'subheading', 'Maneuver'), this.nodeDeltaV.row, this.nodeTime.row, this.nodeBurn.row, this.nodeStart.row);
     this.nodePanel.hidden = true;
-    // The node panel sits in one column with the cluster, so it stays just above it whatever the cluster's height.
     const bottom = el('div', 'hud-bottom');
-    this.targetPanel.append(this.targetName.row, this.targetDistance.row, this.targetSpeed.row, this.targetClosing.row);
+    bottom.append(navball, this.nodePanel);
+
+    // ---- Right edge: the app toolbar, and the windows it opens.
+    const toolbar = el('div', 'hud-toolbar');
+    const tool = (name: string, tip: string, click: () => void, key?: string) => {
+      const button = el('button', 'hud-tool');
+      button.type = 'button';
+      button.dataset.tip = tip;
+      if (key) button.dataset.tipKey = key;
+      button.append(icon(name));
+      button.addEventListener('click', click);
+      this.toolbarButtons.set(name, button);
+      toolbar.append(button);
+    };
+
+    this.resourceWindow = new GameWindow({ id: 'resources', title: 'Resources', onClose: () => this.toggleWindow('resources'), fixed: true, className: 'hud-resources' });
+    this.dataWindow = new GameWindow({ id: 'flight-data', title: 'Flight data', onClose: () => this.toggleWindow('flightData'), fixed: true, className: 'hud-data' });
+    const flight = this.dataWindow.section('Flight');
+    flight.append(this.altitude.row, this.vertical.row, this.horizontal.row, this.apoapsis.row, this.periapsis.row, this.mass.row, this.impact.row, this.braking.row);
+    const engines = this.dataWindow.section('Engines and stages');
+    engines.append(this.throttle.row, this.propellant.row, this.stageDeltaV.row, this.totalDeltaV.row, this.nextStage.row);
+    const status = this.dataWindow.section('Status');
+    status.append(this.airflow.row, this.heat.row, this.parachute.row, this.legs.row);
+    this.targetPanel.append(el('div', 'subheading', 'Target'), this.targetName.row, this.targetDistance.row, this.targetSpeed.row, this.targetClosing.row);
     this.targetPanel.hidden = true;
     guideTarget(this.targetPanel, 'target');
-    bottom.append(this.targetPanel, this.nodePanel, cluster);
-    this.element.append(clock, bottom);
+    this.dataWindow.body.append(this.targetPanel);
+    this.impact.row.hidden = true;
+    this.braking.row.hidden = true;
+    this.airflow.row.hidden = true;
+    this.heat.row.hidden = true;
+    this.legs.row.hidden = true;
+    this.nextStage.row.classList.add('readout-wrap');
+    guideTarget(this.apoapsis.row, 'apoapsis');
+    guideTarget(this.periapsis.row, 'periapsis');
+    guideTarget(this.horizontal.row, 'horizontal');
+    guideTarget(this.propellant.row, 'propellant');
+    guideTarget(this.parachute.row, 'parachute');
+    guideTarget(this.braking.row, 'braking');
+    guideTarget(this.warp.element, 'warp');
+
+    tool('flightData', 'Flight data', () => this.toggleWindow('flightData'));
+    tool('resources', 'Resources', () => this.toggleWindow('resources'));
+    tool('map', 'Map', () => this.onApp('map'), 'M');
+    tool('power', 'Power and link', () => this.onApp('power'));
+    tool('science', 'Experiments', () => this.onApp('science'));
+    tool('pump', 'Move propellant between tanks', () => this.onApp('pump'), 'P');
+    tool('records', 'Records', () => this.onApp('records'));
+    tool('settings', 'Pause menu and settings', () => this.onApp('settings'), 'Esc');
+
+    const right = el('div', 'hud-right');
+    const windows = el('div', 'hud-windows');
+    windows.append(this.resourceWindow.element, this.dataWindow.element);
+    right.append(windows, toolbar);
+    right.style.setProperty('--toolbar-gap', `${RIGHT_EDGE_GAP_PX}px`);
+
+    this.element.append(topLeft, topCenter, left, bottom, right);
+    this.applyWindowVisibility();
+  }
+
+  /** Shows or hides one of the HUD's own windows; remembered for the next game. */
+  toggleWindow(which: 'flightData' | 'resources'): void {
+    const hidden = readHidden();
+    hidden[which] = !hidden[which];
+    writeHidden(hidden);
+    this.applyWindowVisibility();
+  }
+
+  /** Marks a toolbar button as showing its window. */
+  setToolActive(name: string, active: boolean): void {
+    this.toolbarButtons.get(name)?.classList.toggle('hud-tool-on', active);
+  }
+
+  private applyWindowVisibility(): void {
+    const hidden = readHidden();
+    this.dataWindow.element.hidden = Boolean(hidden.flightData);
+    this.resourceWindow.element.hidden = Boolean(hidden.resources);
+    this.setToolActive('flightData', !hidden.flightData);
+    this.setToolActive('resources', !hidden.resources);
   }
 
   update(state: HudState): void {
-    this.date.set(formatGameDate(state.gameTimeS, state.dayLengthS));
+    this.date.set(formatGameDate(state.gameTimeS, state.dayLengthS).replace(/\n/g, '  '));
     this.warp.update(state.warp);
+    this.stack.update(state.readouts ? (state.stack ?? null) : null);
+    this.updateResources(state.readouts ? (state.resources ?? []) : []);
 
     const readouts = state.readouts;
     this.nodePanel.hidden = !readouts?.node;
@@ -278,7 +489,7 @@ export class FlightHud {
       this.targetDistance.value.set(formatDistance(target.distanceM));
       this.targetSpeed.value.set(formatSpeed(target.relativeSpeedMS));
       this.targetClosing.value.set(closingText(target.closingRateMS));
-      this.targetPanel.title = `${target.kind === 'body' ? 'Distance is to the surface. ' : ''}${state.targetKey ? `${state.targetKey} chooses the next target.` : ''}`;
+      this.targetPanel.dataset.tip = `${target.kind === 'body' ? 'Distance is to the surface. ' : ''}${state.targetKey ? `${state.targetKey} chooses the next target.` : ''}`;
     }
     if (!readouts) {
       this.missionTime.set('No vessel');
@@ -287,6 +498,7 @@ export class FlightHud {
         cell.value.set('—');
       }
       this.reference.set('');
+      this.referenceMode.set('');
       this.legs.row.hidden = true;
       this.airflow.row.hidden = true;
       this.heat.row.hidden = true;
@@ -297,6 +509,9 @@ export class FlightHud {
       this.atmosphereBar.update(0, null);
       setGauge(this.throttle, 0, '—');
       setGauge(this.propellant, 0, '—');
+      this.altimeter.set('000000');
+      this.totalDvChip.set('—');
+      this.stageCounter.set('00');
       return;
     }
 
@@ -309,7 +524,16 @@ export class FlightHud {
     this.apoapsis.value.set(apsisText(readouts.apoapsisAltitudeM, readouts.timeToApoapsisS));
     this.periapsis.value.set(apsisText(readouts.periapsisAltitudeM, readouts.timeToPeriapsisS));
 
+    const alt = altitudeDigits(readouts.altitudeM);
+    this.altimeter.set(alt.digits);
+    this.altimeterUnit.set(alt.unit);
+    this.vsiNeedle.setAttribute('transform', `rotate(${verticalSpeedAngleDeg(readouts.verticalSpeedMS).toFixed(1)})`);
+    this.vsiValue.set(formatSpeed(readouts.verticalSpeedMS));
+
     this.updatePlanning(readouts, state.planning ?? null);
+    this.lastSas = readouts.sasMode;
+    this.sasToggle.classList.toggle('hud-round-on', readouts.sasMode !== 'off');
+    this.rcsLight.classList.toggle('hud-round-on', Boolean(state.hasRcs));
     this.sasMenu.update({
       current: readouts.sasMode,
       allowed: state.sasModes ?? SAS_MODES,
@@ -319,6 +543,8 @@ export class FlightHud {
       ...(state.sasKey ? { key: state.sasKey } : {}),
     });
     this.nextStage.value.set(nextStageText(readouts.nextStage));
+    const next = state.stack?.find((group) => group.next);
+    this.stageCounter.set(String(next?.label ?? 0).padStart(2, '0'));
     // Mach and dynamic pressure (Q) in the air, with the highest Q so far this flight; the heat of the hottest part against its limit.
     const mission = readouts.missionTimeS ?? 0;
     if (mission < this.lastMissionS || readouts.missionTimeS === null) this.maxQPa = 0;
@@ -348,17 +574,41 @@ export class FlightHud {
       target?.directionFromVerticalRad ?? null,
     );
     this.atmosphereBar.update(readouts.altitudeM, state.atmosphere ?? null);
-    this.reference.set(
-      `${readouts.velocityReference === 'orbit' ? 'Orbit' : 'Surface'}  ${formatSpeed(readouts.referenceSpeedMS)}`,
-    );
+    this.lastReference = readouts.velocityReference === 'orbit' ? 'orbit' : 'surface';
+    this.referenceMode.set(this.lastReference === 'orbit' ? 'Orbit' : 'Surface');
+    this.reference.set(formatSpeed(readouts.referenceSpeedMS));
+    this.heading.set(`${headingDeg(readouts.noseFromVerticalRad)}°`);
 
     setGauge(this.throttle, readouts.throttle, formatPercent(readouts.throttle));
+    // The throttle arc: 0 at the bottom, full at the top (the path is 1 unit long once normalised).
+    this.throttleArc.style.strokeDasharray = `${(readouts.throttle * 100).toFixed(1)} 100`;
     const capacity = readouts.stagePropellantCapacityKg;
     setGauge(
       this.propellant,
       capacity > 0 ? readouts.stagePropellantKg / capacity : 0,
       capacity > 0 ? formatMass(readouts.stagePropellantKg) : 'None',
     );
+    const inputs = state.inputs ?? { steer: 0, along: 0, across: 0 };
+    this.inputBars.turn.style.left = `${(50 - inputs.steer * 50).toFixed(1)}%`;
+    this.inputBars.x.style.left = `${(50 - inputs.across * 50).toFixed(1)}%`;
+    this.inputBars.y.style.left = `${(50 + inputs.along * 50).toFixed(1)}%`;
+  }
+
+  private updateResources(lines: readonly ResourceLine[]): void {
+    const seen = new Set<string>();
+    for (const line of lines) {
+      seen.add(line.name);
+      let bar = this.resourceBars.get(line.name);
+      if (!bar) {
+        bar = new ValueBar(line.name, 'hud-resource');
+        this.resourceBars.set(line.name, bar);
+        this.resourceWindow.body.append(bar.element);
+      }
+      bar.element.hidden = false;
+      bar.set(line.max > 0 ? line.now / line.max : 0, line.text);
+      bar.setTone(line.max > 0 && line.now / line.max < 0.1 ? 'danger' : 'good');
+    }
+    for (const [name, bar] of this.resourceBars) if (!seen.has(name)) bar.element.hidden = true;
   }
 
   /** Δv left, and on the way down the time to impact and the latest braking start. */
@@ -366,6 +616,7 @@ export class FlightHud {
     if (!planning) {
       this.stageDeltaV.value.set('—');
       this.totalDeltaV.value.set('—');
+      this.totalDvChip.set('—');
       this.impact.row.hidden = true;
       this.braking.row.hidden = true;
       return;
@@ -374,18 +625,38 @@ export class FlightHud {
     // Docked vessels have no figure: the engineer's computation reads one design at a time.
     this.stageDeltaV.value.set(deltaV ? formatSpeed(deltaV.stageHereMS) : '— docked');
     this.totalDeltaV.value.set(deltaV ? formatSpeed(deltaV.totalHereMS) : '— docked');
-    this.stageDeltaV.row.title = deltaV ? `In vacuum: ${formatSpeed(deltaV.stageVacuumMS)}` : 'Not worked out while docked';
-    this.totalDeltaV.row.title = deltaV ? `In vacuum: ${formatSpeed(deltaV.totalVacuumMS)}` : 'Not worked out while docked';
+    this.totalDvChip.set(deltaV ? formatSpeed(deltaV.totalHereMS).replace(' ', '') : '—');
+    this.stageDeltaV.row.dataset.tip = deltaV ? `In vacuum: ${formatSpeed(deltaV.stageVacuumMS)}` : 'Not worked out while docked';
+    this.totalDeltaV.row.dataset.tip = deltaV ? `In vacuum: ${formatSpeed(deltaV.totalVacuumMS)}` : 'Not worked out while docked';
 
     const shown = descentLinesShown(readouts, planning.impact);
     this.impact.row.hidden = !shown;
     this.braking.row.hidden = !shown;
     if (!shown || !planning.impact) return;
     this.impact.value.set(impactText(planning.impact));
-    this.impact.row.title = planning.impact.exact ? '' : 'Drag is ignored, so this is only roughly when';
+    this.impact.row.dataset.tip = planning.impact.exact ? '' : 'Drag is ignored, so this is only roughly when';
     const braking = brakingText(planning.braking, planning.sideways);
     this.braking.value.set(braking.text);
-    this.braking.row.title = 'The last moment a full-thrust burn straight up still stops you at the ground (assumes a vertical fall)';
+    this.braking.row.dataset.tip = 'The last moment a full-thrust burn straight up still stops you at the ground (assumes a vertical fall)';
     if (this.braking.row.classList.contains('readout-warning') !== braking.warning) this.braking.row.classList.toggle('readout-warning', braking.warning);
+  }
+}
+
+const HIDDEN_KEY = 'delta-horizon-hud-hidden';
+
+function readHidden(): Record<string, boolean> {
+  try {
+    const text = globalThis.localStorage?.getItem(HIDDEN_KEY);
+    return text ? (JSON.parse(text) as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeHidden(hidden: Record<string, boolean>): void {
+  try {
+    globalThis.localStorage?.setItem(HIDDEN_KEY, JSON.stringify(hidden));
+  } catch {
+    // Kept for this session only.
   }
 }
