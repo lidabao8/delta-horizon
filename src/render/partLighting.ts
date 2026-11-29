@@ -233,6 +233,9 @@ export class PartLightingFilter extends Filter {
     program ??= GlProgram.from({ vertex, fragment, name: 'part-lighting' });
     super({
       glProgram: program,
+      // Milestone LF: render at the screen's full resolution, anti-aliased (Pixi's filter defaults are resolution 1, no AA).
+      resolution: 'inherit',
+      antialias: 'inherit',
       resources: {
         lightUniforms: {
           uToLocal: { value: new Matrix(), type: 'mat3x3<f32>' },

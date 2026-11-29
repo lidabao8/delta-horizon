@@ -191,7 +191,7 @@ export class FlightView {
   constructor(private readonly catalog: Catalog) {
     this.world.addChild(this.sky.mesh, this.ground.container, this.clouds.container, this.flagLayer, this.nightLayer, this.particles.container, this.vesselLayer, this.plasmaLayer, this.lightLayer, this.explosions.container);
     this.plasmaLayer.blendMode = 'add';
-    this.plasmaLayer.filters = [new BlurFilter({ strength: 5, quality: 2 })];
+    this.plasmaLayer.filters = [new BlurFilter({ strength: 5, quality: 2, resolution: 'inherit' })];
     this.container.addChild(this.stars.container, this.world, this.labelLayer);
     // The dev build lets a check read how many particles are alive against the cap.
     if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __dhParticles?: ParticleLayer }).__dhParticles = this.particles;
@@ -399,7 +399,7 @@ export class FlightView {
         if (this.quality !== 'low') {
           const glow = new Graphics();
           glow.blendMode = 'add';
-          glow.filters = [new BlurFilter({ strength: 6, quality: 2 })];
+          glow.filters = [new BlurFilter({ strength: 6, quality: 2, resolution: 'inherit' })];
           glow.alpha = 0.65;
           glow.label = 'glow';
           plume.addChild(glow);

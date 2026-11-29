@@ -109,6 +109,7 @@ import { GameStore, type GameRecord, type SaveSlot } from './storage/gameStore';
 import { loadSettings, saveSettings } from './storage/settingsStore';
 import { DesignLibrary } from './storage/designLibrary';
 import { installTooltips } from '../ui/tooltip';
+import { setRenderScale } from '../render/pixiApp';
 import { SceneBackdrop, campusLayout } from '../render/sceneBackdrop';
 import { MapFilterBar } from '../ui/mapFilters';
 import { HudExtrasSource } from './hudExtras';
@@ -495,6 +496,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (settings.colorSafe) document.documentElement.dataset['palette'] = 'safe';
     else delete document.documentElement.dataset['palette'];
     view.setOptions(settings.graphics, settings.reducedFlashing);
+    setRenderScale(pixi, settings.graphics === 'high' ? 1.5 : settings.graphics === 'medium' ? 1.25 : 1);
     if (settings.reducedFlashing) document.documentElement.dataset['reducedFlashing'] = '';
     else delete document.documentElement.dataset['reducedFlashing'];
     if (!settings.hints) hintCard.hide();

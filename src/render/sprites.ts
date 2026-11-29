@@ -36,6 +36,10 @@ export async function loadSprites(catalog: Pick<Catalog, 'parts'>, onSlow?: () =
         // The middle of a tank repeats down the part; the others are drawn once.
         texture.source.style.addressMode = 'repeat';
         texture.source.style.scaleMode = 'linear';
+        // Milestone LF: mipmaps, so a part picture shrunk far below its size stays smooth instead of shimmering.
+        texture.source.style.mipmapFilter = 'linear';
+        texture.source.autoGenerateMipmaps = true;
+        texture.source.updateMipmaps();
         textures.set(path, texture);
       } catch (error) {
         console.warn(`Sprite ${path} did not load; its part keeps the generated drawing.`, error);

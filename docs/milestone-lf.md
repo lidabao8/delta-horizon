@@ -35,3 +35,20 @@ Parts are drawn flat; `src/render/partLighting.ts` lights them with a WebGL filt
 - **LF2:** as planned, except the RCS light only shows that the vessel has thrusters (there is no RCS on/off switch yet; still queued). Crew portraits are LF9.
 - **LF3:** first built with painted 12-band shading; replaced the same day by the dynamic lighting above. Sprites now at 240 px/m with baked outlines and rivets. Sprites for every part were **not** made: the parts without one are drawn by code in the same flat, outlined style and lit by the same filter, so they match.
 - **LF4:** as planned.
+
+## LF9d: real terrain (B3.4) — plan for review (2026-11-29)
+
+**Rule.** Each body may have terrain: a smooth height `h(lon)` (metres above its radius) from deterministic value noise in body-fixed longitude, `data/bodies.json` `terrain: { amplitudeM, wavelengthM, seed }` (absent: a smooth sphere, as now). Flat (h = 0, blended over 2 km) within 3 km of a launch site. Slopes stay gentle (wavelength ≥ 20 × amplitude). New pure module `src/sim/bodies/terrain.ts`: `terrainHeightM(body, lonRad)`, `surfaceRadiusM(body, lonRad)`, `maxTerrainM(body)`.
+
+**Where it reaches (the sphere assumptions that touch the ground):**
+- `flight/contact.ts`: `lowestCorner` measures each corner against `surfaceRadiusM` at that corner's body-fixed longitude (needs the rotation angle at the step's time); `landedPose` stands the vessel on `R + h(lon) + comHeight`, still upright (no tipping on slopes in this pass).
+- `world/advanceVessel.ts`: touchdown and lift-off use the same.
+- `orbit/events.ts`: surface impact uses `R + maxTerrainM` (rails warp drops to physics before any possible contact; physics handles the actual touch). Map prediction shows the impact marker there.
+- `world/readouts.ts`: "Altitude" is height above the terrain under the vessel (the odometer follows); apsides stay above sea level (radius − R).
+- `world/flightPlanning.ts`: impact time and braking start use `R + h(lon now) + clearance`.
+- `world/fastWarp.ts`, `step.ts`, `fleet.ts`: ground-close and impact checks against the terrain.
+- Flags and explosions: placed on the terrain (render reads `terrainHeightM`).
+- Render `ground.ts`: the ground's top follows `h(lon)` exactly; the decorative haze hills become a far parallax silhouette only (they must not look like ground the rocket passes through).
+- Saves: landed vessels store a longitude, not a radius, so they stand on the terrain when loaded; **no format change and no migration**. Old saves with a vessel in flight below a new hilltop are possible only at the impact instant; accepted.
+
+**Records.** Any golden that lands or crashes away from the pad moves (Lumen touchdowns, the Lumen mission and return, crash records); flights that stay at the pad or in space do not. The Pilot's landing site in `mission.test.ts` / `progression.test.ts` must stay valid: amplitude is kept small on Lumen (≤ 60 m) and the checks are read for *why* they move before anything is re-recorded.

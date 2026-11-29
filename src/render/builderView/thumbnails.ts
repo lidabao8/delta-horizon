@@ -34,7 +34,7 @@ export async function partThumbnails(app: Application, catalog: Catalog): Promis
       light.setShapes(litShapes(assembly));
       graphic.filters = [light];
       light.setLight(graphic, BUILDER_LIGHT, 1);
-      out[part.id] = await app.renderer.extract.base64({ target: frame, frame: new Rectangle(0, 0, BOX_PX, BOX_PX), resolution: 2 });
+      out[part.id] = await app.renderer.extract.base64({ target: frame, frame: new Rectangle(0, 0, BOX_PX, BOX_PX), resolution: 4 });
       frame.destroy({ children: true });
     } catch (error) {
       // This part gets no picture.
