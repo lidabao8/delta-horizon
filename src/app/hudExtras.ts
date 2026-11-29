@@ -13,6 +13,7 @@ import { vesselKinematics } from '../sim/world/kinematics';
 import { stackGroups, type StackGroup } from '../ui/hud/stagingStack';
 import type { ResourceLine } from '../ui/hud/flightHud';
 import { formatMass } from '../ui/format';
+import { crewName, hashString, type CrewCard } from '../ui/hud/crewPanel';
 
 /**
  * The HUD's Milestone LF extras for the flown vessel: the staging stack, the
@@ -24,6 +25,7 @@ export interface HudExtras {
   readonly resources: readonly ResourceLine[];
   readonly inputs: { readonly steer: number; readonly along: number; readonly across: number };
   readonly hasRcs: boolean;
+  readonly crew: readonly CrewCard[];
 }
 
 const STATS_EVERY_FRAMES = 12;
@@ -101,6 +103,14 @@ export class HudExtrasSource {
       resources,
       inputs: { steer: vessel.steer, along: vessel.translate.along, across: vessel.translate.across },
       hasRcs: assembly.allParts.some((part) => Boolean(part.def.rcs)),
+      // Derived crew (Milestone LF): one portrait per crewed capsule, a card for each probe core.
+      crew: assembly.allParts
+        .filter((part) => part.def.command)
+        .map((part) =>
+          part.def.command!.uncrewed
+            ? { key: part.instanceId, kind: 'probe' as const, name: part.def.name, seed: 0 }
+            : { key: part.instanceId, kind: 'crew' as const, name: crewName(vessel.id, part.instanceId), seed: hashString(`${vessel.id}/${part.instanceId}`) },
+        ),
     };
   }
 }

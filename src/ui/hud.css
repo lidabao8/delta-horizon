@@ -1699,3 +1699,33 @@
   top: 7rem;
   left: 15rem;
 }
+
+/* Milestone LF: crew portraits, bottom right, left of the toolbar's column. */
+.crew-panel {
+  position: absolute;
+  right: 3.2rem;
+  bottom: 0.4rem;
+  display: flex;
+  gap: 0.3rem;
+  pointer-events: auto;
+}
+.crew-card {
+  width: 6.2rem;
+  background: var(--panel);
+  border: 2px solid #3a3e45;
+}
+.crew-face {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.crew-name {
+  padding: 0.1rem 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #2a2d33;
+}

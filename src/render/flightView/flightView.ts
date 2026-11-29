@@ -521,7 +521,12 @@ export class FlightView {
         const lit = new Container();
         lit.addChild(hull, bellLayer);
         const lighting = new PartLightingFilter();
-        if (import.meta.env.DEV) ((window as unknown as { __dhLights?: PartLightingFilter[] }).__dhLights ??= []).push(lighting);
+        if (import.meta.env.DEV) {
+          // The dev build keeps the latest few, for `__dhLights[i].debug = 1`.
+          const list = ((window as unknown as { __dhLights?: PartLightingFilter[] }).__dhLights ??= []);
+          list.push(lighting);
+          if (list.length > 16) list.shift();
+        }
         lit.filters = [lighting];
         container.addChild(parachute, plumeLayer, lit, marker);
         this.vesselLayer.addChild(container);

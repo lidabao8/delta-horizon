@@ -6,6 +6,7 @@ import { icon } from '../icons';
 import { Odometer } from '../odometer';
 import { ValueBar } from '../controls';
 import { StagingStack, type StackGroup } from './stagingStack';
+import { CrewPanel, type CrewCard } from './crewPanel';
 import { guideTarget } from '../guide';
 import {
   formatClock,
@@ -57,6 +58,8 @@ export interface HudState {
   readonly inputs?: { readonly steer: number; readonly along: number; readonly across: number };
   /** Whether the flown vessel has RCS thrusters (lights the RCS indicator). */
   readonly hasRcs?: boolean;
+  /** The portraits at the bottom right (Milestone LF: derived crew). */
+  readonly crew?: readonly CrewCard[];
 }
 
 /** The legs' state in a word, or the warning when they are stowed close above the ground on the way down. */
@@ -260,6 +263,7 @@ export class FlightHud {
   private readonly resourceWindow: GameWindow;
   private readonly resourceBars = new Map<string, ValueBar>();
   private readonly toolbarButtons = new Map<string, HTMLButtonElement>();
+  private readonly crewPanel = new CrewPanel();
   private lastSas: SasMode = 'off';
   private lastReference: 'orbit' | 'surface' = 'surface';
 
@@ -440,7 +444,7 @@ export class FlightHud {
     right.append(windows, toolbar);
     right.style.setProperty('--toolbar-gap', `${RIGHT_EDGE_GAP_PX}px`);
 
-    this.element.append(topLeft, topCenter, left, bottom, right);
+    this.element.append(topLeft, topCenter, left, bottom, right, this.crewPanel.element);
     this.applyWindowVisibility();
   }
 
@@ -469,6 +473,7 @@ export class FlightHud {
     this.date.set(formatGameDate(state.gameTimeS, state.dayLengthS).replace(/\n/g, '  '));
     this.warp.update(state.warp);
     this.stack.update(state.readouts ? (state.stack ?? null) : null);
+    this.crewPanel.update(state.readouts ? (state.crew ?? []) : []);
     this.updateResources(state.readouts ? (state.resources ?? []) : []);
 
     const readouts = state.readouts;
