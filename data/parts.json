@@ -103,7 +103,7 @@
       "name": "Decoupler",
       "dryMassKg": 50,
       "diameterM": 1.0,
-      "heightM": 0.25,
+      "heightM": 0.5,
       "crashToleranceMS": 8,
       "costFunds": 300,
       "drag": {
@@ -116,8 +116,8 @@
       "resize": {
         "minDiameterM": 0.375,
         "maxDiameterM": 4.0,
-        "minLengthM": 0.125,
-        "maxLengthM": 0.375
+        "minLengthM": 0.25,
+        "maxLengthM": 1.0
       },
       "sprite": {
         "image": "sprites/decoupler.png",

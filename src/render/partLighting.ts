@@ -192,6 +192,8 @@ void main(void) {
   vec2 p = (uToLocal * vec3(vGlobal, 1.0)).xy;
   // Default: a flat surface facing the viewer.
   vec3 n = vec3(0.0, 0.0, 1.0);
+  // Depth cues painted whatever the sun does (SFS's look): the round sides fall off dark, and each solid's ends hold a thin contact shadow.
+  float depth = 1.0;
   for (int i = 0; i < ${MAX_SHAPES}; i++) {
     if (i >= uCount) break;
     vec4 a = uShapes[i * 2];
@@ -210,6 +212,8 @@ void main(void) {
     float slope = (b.z - b.y) / len;
     vec3 nl = normalize(vec3(u, -slope, sqrt(max(0.0, 1.0 - u * u))));
     n = vec3(across * nl.x + axis * nl.y, nl.z);
+    float endM = min(along, len - along);
+    depth = (1.0 - 0.32 * pow(abs(u), 3.0)) * (1.0 - 0.24 * exp(-max(endM, 0.0) / 0.045));
   }
   if (uTerms.w > 1.5) { finalColor = vec4(fract(vGlobal.x / 100.0), fract(vGlobal.y / 100.0), 0.0, 1.0) * c.a; return; }
   if (uTerms.w > 0.5) { finalColor = vec4(fract(p.x), fract(p.y), n.z < 0.999 ? 1.0 : 0.0, 1.0) * c.a; return; }
@@ -219,7 +223,7 @@ void main(void) {
   vec3 h = normalize(L + vec3(0.0, 0.0, 1.0));
   float spec = pow(max(dot(n, h), 0.0), 30.0) * uTerms.z * sun;
   // Colours arrive premultiplied by alpha.
-  finalColor = vec4(c.rgb * (uTerms.x + diffuse) + vec3(spec) * c.a, c.a);
+  finalColor = vec4(c.rgb * (uTerms.x + diffuse) * depth + vec3(spec) * c.a, c.a);
 }
 `;
 

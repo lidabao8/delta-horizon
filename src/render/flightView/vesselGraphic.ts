@@ -136,6 +136,33 @@ function quarterTurned(g: Graphics, cx: number, cy: number, turns: 1 | 3) {
   return pen;
 }
 
+/**
+ * A stack decoupler as in SFS (the drawing used when the sprite is not): a dark studded ring at the foot, a glassy cage of
+ * pale vertical ribs with the funnel of the stage above showing through, and a light collar with a small funnel on top.
+ */
+function drawDecouplerCage(g: Graphics, cx: number, y: number, h: number, d: number): void {
+  const half = d / 2;
+  const foot = h * 0.13;
+  const collar = h * 0.14;
+  const cageY = y + foot;
+  const cageH = h - foot - collar;
+  // Glass behind the ribs, and the funnel seen through it, widest at the foot.
+  g.rect(cx - half, cageY, d, cageH).fill({ color: 0xa8c3de, alpha: 0.5 });
+  g.poly([cx - half * 0.46, cageY, cx + half * 0.46, cageY, cx + half * 0.16, cageY + cageH, cx - half * 0.16, cageY + cageH]).fill({ color: 0x5f6e80, alpha: 0.85 });
+  const ribs = 9;
+  for (let i = 0; i < ribs; i += 1) {
+    const x0 = cx - half + (d * (i + 0.18)) / ribs;
+    g.rect(x0, cageY, (d * 0.64) / ribs, cageH).fill(0xdde8f3);
+  }
+  // The foot ring with its studs, and the collar.
+  g.rect(cx - half, y, d, foot).fill(0x59606b);
+  g.rect(cx - half, y + foot * 0.78, d, foot * 0.22).fill(0x8a93a0);
+  for (let i = 0; i < 15; i += 1) g.circle(cx - half + (d * (i + 0.5)) / 15, y + foot * 0.42, Math.min(0.03, d / 50)).fill(0xdfe4ea);
+  g.rect(cx - half, y + h - collar, d, collar).fill(0xe3e7ec);
+  g.poly([cx - half * 0.1, y + h - collar, cx + half * 0.1, y + h - collar, cx + half * 0.2, y + h - collar * 0.15, cx - half * 0.2, y + h - collar * 0.15]).fill(0x9aa3b0);
+  g.rect(cx - half, y, d, h).stroke({ width: OUTLINE_M, color: OUTLINE_COLOR, alignment: 0.5 });
+}
+
 /** A landing leg: the hinge housing at the top of its mount, the strut, and the foot pad. */
 function drawLeg(g: Graphics, pose: LegPose): void {
   const { hinge, foot, padWidthM, strutM } = pose;
@@ -231,9 +258,12 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
       shadeProfile(g, cx, y, h, (t) => half + (topHalf - half) * t);
       return;
     }
+    if (part.def.decoupler) {
+      drawDecouplerCage(g, cx, y, h, d);
+      return;
+    }
     rect(-half, y, d, h).fill(PALETTE.decoupler);
-    if (part.def.decoupler) rect(-half, y + h * 0.3, d, h * 0.4).fill(PALETTE.decouplerStripe);
-    else rect(-half * 0.4, y, d * 0.4, h).fill(PALETTE.decouplerStripe);
+    rect(-half * 0.4, y, d * 0.4, h).fill(PALETTE.decouplerStripe);
     shadeSolid(g, cx, y, h, half);
   } else if (part.def.dockingPort) {
     // A docking port: a dark collar with a bright plate on its open face, so the player sees which way it points.

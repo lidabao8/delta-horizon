@@ -120,7 +120,15 @@ export function drawBell(g: Pen, kind: EngineKind, cx: number, y: number, h: num
 export function drawShroud(g: Pen, cx: number, bottomY: number, heightM: number, diameterM: number, topDiameterM = diameterM): void {
   const bottomHalf = diameterM / 2;
   const topHalf = topDiameterM / 2;
-  g.poly([cx - bottomHalf, bottomY, cx + bottomHalf, bottomY, cx + topHalf, bottomY + heightM, cx - topHalf, bottomY + heightM]).fill(PALETTE.shroud);
+  const at = (t: number, k: number): number => cx + (bottomHalf + (topHalf - bottomHalf) * t) * k;
+  // As in SFS the shroud is a glassy cage: a pale translucent shell with vertical ribs, so the engine shows through it.
+  g.poly([cx - bottomHalf, bottomY, cx + bottomHalf, bottomY, cx + topHalf, bottomY + heightM, cx - topHalf, bottomY + heightM]).fill({ color: 0xa8c3de, alpha: 0.38 });
+  const ribs = Math.max(5, Math.round(diameterM * 9));
+  for (let i = 0; i < ribs; i += 1) {
+    const k0 = -1 + (2 * (i + 0.18)) / ribs;
+    const k1 = -1 + (2 * (i + 0.82)) / ribs;
+    g.poly([at(0, k0), bottomY, at(0, k1), bottomY, at(1, k1), bottomY + heightM, at(1, k0), bottomY + heightM]).fill({ color: PALETTE.shroud, alpha: 0.78 });
+  }
+  g.rect(cx - topHalf, bottomY + heightM - 0.04, 2 * topHalf, 0.04).fill(PALETTE.decouplerStripe);
   shadeProfile(g, cx, bottomY, heightM, (t) => bottomHalf + (topHalf - bottomHalf) * t, 8);
-  g.rect(cx - bottomHalf, bottomY, diameterM, 0.04).fill(PALETTE.decouplerStripe);
 }
