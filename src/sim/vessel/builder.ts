@@ -433,6 +433,13 @@ export function setSkin(blueprint: Blueprint, catalog: Catalog, id: string, skin
   return withParams(blueprint, id, ({ skin: _old, ...params }) => (skin === null ? params : { ...params, skin }));
 }
 
+/** Chooses whether a landing leg (and its twin) is out when the vessel leaves the pad; off is the default, retracted. */
+export function setLegDeployedAtLaunch(blueprint: Blueprint, catalog: Catalog, id: string, deployed: boolean): Blueprint {
+  const part = byId(blueprint, id);
+  if (!part || !catalog.parts[part.partId]?.leg || Boolean(part.params?.deployedAtLaunch) === deployed) return blueprint;
+  return withParams(blueprint, id, ({ deployedAtLaunch: _old, ...params }) => (deployed ? { ...params, deployedAtLaunch: true } : params));
+}
+
 /** Tapers a stack decoupler (and its twin): `topFraction` is its top width over its bottom width, 0.4 to 1; 1 makes it a cylinder again. */
 export function setTaper(blueprint: Blueprint, catalog: Catalog, id: string, topFraction: number): Blueprint {
   const part = byId(blueprint, id);

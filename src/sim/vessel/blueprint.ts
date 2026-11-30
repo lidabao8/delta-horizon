@@ -87,6 +87,9 @@ export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
     if (params.skin !== undefined && !def.tank) {
       issues.push(`${where}.params.skin: only tanks have a color scheme, and "${def.name}" is not a tank`);
     }
+    if (params.deployedAtLaunch !== undefined && !def.leg) {
+      issues.push(`${where}.params.deployedAtLaunch: only landing legs deploy, and "${def.name}" is not one`);
+    }
     if (params.topFraction !== undefined && !(def.decoupler && def.resize)) {
       issues.push(`${where}.params.topFraction: only stack decouplers can taper, and "${def.name}" cannot`);
     }

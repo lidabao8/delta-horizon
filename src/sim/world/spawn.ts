@@ -7,7 +7,7 @@ import { assemble, fullPropellant } from '../vessel/assemble';
 import { massProps, standingHeightM } from '../vessel/massProps';
 import { activeEngine, withStages } from '../vessel/staging';
 import type { SimContext } from './context';
-import { LEGS_OUT, NO_TRANSLATE, type Motion, type VesselState, type WorldState } from './state';
+import { LEGS_OUT, NO_TRANSLATE, type LegsState, type Motion, type VesselState, type WorldState } from './state';
 
 export interface Spawned {
   readonly world: WorldState;
@@ -30,6 +30,7 @@ function addVessel(
   angularRateRadS: number,
   engineIgnited: boolean,
   sim: SimContext,
+  legs: LegsState = LEGS_OUT,
 ): Spawned {
   const blueprint = withStages(design, sim.catalog);
   const engine = activeEngine(assemble(blueprint, sim.catalog));
@@ -47,7 +48,7 @@ function addVessel(
     steer: 0,
     translate: NO_TRANSLATE,
     nextStage: engineIgnited && engineStage !== undefined ? engineStage + 1 : 0,
-    legs: LEGS_OUT,
+    legs,
     launchedAtS: motion.kind === 'landed' ? null : world.timeS,
     isDebris: false,
     sasMode: 'hold',
@@ -78,19 +79,29 @@ function addVessel(
   };
 }
 
+/**
+ * A rocket leaves the pad with its landing legs retracted unless a leg is set to "deployed at launch" in the builder.
+ * A vessel with no legs keeps the old default (the flag means nothing to it).
+ */
+export function legsAtLaunch(blueprint: Blueprint, sim: SimContext): LegsState {
+  const legs = blueprint.parts.filter((part) => sim.catalog.parts[part.partId]?.leg);
+  if (legs.length === 0 || legs.some((part) => part.params?.deployedAtLaunch)) return LEGS_OUT;
+  return { deployed: false, changedAtS: null };
+}
+
 /** Puts a fully fuelled vessel on a body's launch site and makes it the active vessel. */
 export function spawnOnPad(world: WorldState, blueprint: Blueprint, bodyId: string, sim: SimContext): Spawned {
   const body = getBody(sim.bodies, bodyId);
   if (!body.launchSite) throw new Error(`${body.name} has no launch site.`);
-  return spawnLanded(world, blueprint, bodyId, body.launchSite.longitudeRad, sim);
+  return spawnLanded(world, blueprint, bodyId, body.launchSite.longitudeRad, sim, legsAtLaunch(blueprint, sim));
 }
 
 /** Puts a fully fuelled vessel standing on a body's surface at a longitude (any body with ground) and makes it the active vessel. */
-export function spawnLanded(world: WorldState, blueprint: Blueprint, bodyId: string, longitudeRad: number, sim: SimContext): Spawned {
+export function spawnLanded(world: WorldState, blueprint: Blueprint, bodyId: string, longitudeRad: number, sim: SimContext, legs: LegsState = LEGS_OUT): Spawned {
   const body = getBody(sim.bodies, bodyId);
   if (body.isStar) throw new Error(`${body.name} has no surface to stand on.`);
   const assembly = assemble(blueprint, sim.catalog);
-  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, fullPropellant(assembly)), LEGS_OUT.deployed), world.timeS);
+  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, fullPropellant(assembly)), legs.deployed), world.timeS);
   return addVessel(
     world,
     blueprint,
@@ -100,6 +111,7 @@ export function spawnLanded(world: WorldState, blueprint: Blueprint, bodyId: str
     pose.angularRateRadS,
     false,
     sim,
+    legs,
   );
 }
 

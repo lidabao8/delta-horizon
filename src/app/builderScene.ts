@@ -22,6 +22,7 @@ import {
   setCrossfeed,
   setSkin,
   setTaper,
+  setLegDeployedAtLaunch,
   setStage,
   setThrustLimit,
 } from '../sim/vessel/builder';
@@ -938,6 +939,7 @@ export class BuilderScene {
         crossfeed: part.crossfeed,
         isTank: Boolean(part.def.tank || part.def.resize),
         ...(part.def.tank ? { skin: { name: tankSkin(part.skin).name, next: nextSkin(part.skin), nextName: tankSkin(nextSkin(part.skin) ?? undefined).name } } : {}),
+        ...(part.def.leg ? { legAtLaunch: { deployed: instance?.params?.deployedAtLaunch === true } } : {}),
         ...(part.def.decoupler && part.def.resize ? { taper: nextTaper(part.topFraction ?? 1) } : {}),
         stageNumber: instance?.stage !== undefined ? instance.stage + 1 : null,
         stageCount: this.stagingRows().length,
@@ -981,6 +983,9 @@ export class BuilderScene {
         break;
       case 'delete':
         this.deleteSelected();
+        break;
+      case 'legLaunch':
+        this.edit(setLegDeployedAtLaunch(this.design, this.sim.catalog, id, action.deployed));
         break;
       case 'taper':
         this.edit(setTaper(this.design, this.sim.catalog, id, action.topFraction));

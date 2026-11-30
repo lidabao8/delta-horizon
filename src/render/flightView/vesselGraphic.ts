@@ -163,6 +163,11 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   const cx = drawnX(part);
   // A sprite, for a part drawn upright with a real pen (not turned or flipped) and with its nozzle not drawn apart for the gimbal swing.
   if (upright && !bellApart && !part.skin && part.topFraction === undefined && drawSprite(g, part.def, cx, y, h, d)) return;
+  // A landing leg that is the root of a loose piece (not a side part of anything) is still drawn as a leg, folded.
+  if (part.def.leg) {
+    drawLeg(g, legPose(assembly, part, 0));
+    return;
+  }
   /** A polygon given relative to the part's centre line. */
   const poly = (points: number[]) => g.poly(points.map((value, index) => (index % 2 === 0 ? value + cx : value)));
   const rect = (x: number, ry: number, w: number, rh: number) => g.rect(cx + x, ry, w, rh);

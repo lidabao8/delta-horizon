@@ -54,6 +54,11 @@ const PartParamsSchema = z.strictObject({
    * with no version bump (no older file has it).
    */
   topFraction: z.number().min(0.4).max(1).optional(),
+  /**
+   * Landing legs only: set when the player chose "deployed at launch" in the part menu. Without it a vessel with legs
+   * leaves the pad with them retracted. A widening of blueprint format 4 with no version bump (no older file has it).
+   */
+  deployedAtLaunch: z.literal(true).optional(),
 });
 
 /**
