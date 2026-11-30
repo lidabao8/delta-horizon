@@ -102,7 +102,7 @@
       "name": "Decoupler",
       "dryMassKg": 50,
       "diameterM": 1.0,
-      "heightM": 0.125,
+      "heightM": 0.25,
       "crashToleranceMS": 8,
       "costFunds": 300,
       "drag": {
@@ -128,7 +128,7 @@
       "name": "Parachute",
       "dryMassKg": 100,
       "diameterM": 0.5,
-      "heightM": 0.375,
+      "heightM": 0.5,
       "crashToleranceMS": 8,
       "costFunds": 500,
       "drag": {
@@ -225,7 +225,7 @@
       "id": "drogue-chute",
       "name": "Drogue Chute",
       "dryMassKg": 25,
-      "diameterM": 0.375,
+      "diameterM": 0.5,
       "heightM": 0.25,
       "crashToleranceMS": 8,
       "costFunds": 250,
@@ -332,8 +332,8 @@
       "id": "engine-rj",
       "name": "Resistojet",
       "dryMassKg": 40,
-      "diameterM": 0.375,
-      "heightM": 0.375,
+      "diameterM": 0.5,
+      "heightM": 0.5,
       "crashToleranceMS": 8,
       "costFunds": 1500,
       "drag": {
@@ -481,7 +481,7 @@
       "name": "Reaction Wheel",
       "dryMassKg": 100,
       "diameterM": 1.0,
-      "heightM": 0.375,
+      "heightM": 0.5,
       "crashToleranceMS": 8,
       "costFunds": 1500,
       "drag": {
@@ -676,7 +676,7 @@
       "name": "Probe Core",
       "dryMassKg": 60,
       "diameterM": 0.75,
-      "heightM": 0.375,
+      "heightM": 0.5,
       "crashToleranceMS": 10,
       "costFunds": 1500,
       "drag": {
@@ -701,7 +701,7 @@
       "name": "Battery Pack",
       "dryMassKg": 90,
       "diameterM": 1.0,
-      "heightM": 0.375,
+      "heightM": 0.5,
       "crashToleranceMS": 10,
       "costFunds": 1200,
       "drag": {

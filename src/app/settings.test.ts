@@ -153,11 +153,3 @@ describe('the tank snapping setting (Milestone 5)', () => {
     expect(parseSettings({ snapTankSizes: 'no' }).snapTankSizes).toBe(true);
   });
 });
-
-describe('the grid snapping setting (Milestone 5)', () => {
-  it('is on by default and read tolerantly', () => {
-    expect(DEFAULT_SETTINGS.snapToGrid).toBe(true);
-    expect(parseSettings({ snapToGrid: false }).snapToGrid).toBe(false);
-    expect(parseSettings({ snapToGrid: 1 }).snapToGrid).toBe(true);
-  });
-});

@@ -286,9 +286,9 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
         title: 'A loose section',
         body:
           'A part let go away from the rocket stays where it is, grayed out. It is not part of the rocket: it is not saved with the design and it does not launch. ' +
-          'Drag it back onto the rocket to join it: parts join where their faces touch, and snap to each other and the grid. While you carry a part, or with one selected, press ' +
+          'Drag it back onto the rocket to join it: parts snap to a grid (hold Shift for one twice as fine) and join where their faces touch. While you carry a part, or with one selected, press ' +
           `${key('rotatePart')} to turn it a quarter turn and ${key('flipPart')} to flip it (a tank can lie on its side, an engine can point sideways). ` +
-          'Drop it on the parts list to delete it, hold Alt while dragging a part of the rocket to carry a copy, or hold Ctrl (Cmd on a Mac) to take just that part and leave what hangs from it.',
+          'Drop it on the parts list to delete it, hold Option (Alt) while dragging a part of the rocket to carry a copy, or hold Ctrl (Cmd on a Mac) to take just that part and leave what hangs from it.',
       };
     case 'offCentreThrust':
       return {

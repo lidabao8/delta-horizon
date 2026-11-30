@@ -1,8 +1,9 @@
 import { withStoredPlaces } from '../sim/vessel/placement';
 import { type Lifted, growthOf, deletePart, flipped, lift, mergePiece, newPiece, pairTwins, reorient, resizePlaced, turned, twinOf, rectsOf, type Retreed } from '../sim/vessel/freeBuilder';
 import type { BuilderHandle, BuilderMarkers, BuilderView } from '../render/builderView/builderView';
-const GRID_M = 0.05;
-const FINE_GRID_M = 0.01;
+/** The builder's grid (m): parts snap by their edges to it, and Shift doubles its resolution. */
+const GRID_M = 0.25;
+const FINE_GRID_M = 0.125;
 import { drawnX } from '../render/flightView/vesselGraphic';
 import type { Blueprint } from '../sim/data/blueprintSchema';
 import type { PartDef } from '../sim/data/partSchema';
@@ -42,8 +43,6 @@ import { launchChecklist } from '../sim/vessel/launchChecklist';
 
 /** A press must move this far before it counts as a drag rather than a click. */
 const DRAG_THRESHOLD_PX = 5;
-const LENGTH_SNAP_M = 0.1;
-const DIAMETER_SNAP_M = 0.05;
 /** With snapping off, sizes still round to this (m). */
 const FREE_SIZE_STEP_M = 0.01;
 
@@ -118,7 +117,6 @@ export class BuilderScene {
   private gesture: Gesture | null = null;
   private carry: Carry | null = null;
   private cursor = { x: 0, y: 0 };
-  private altDown = false;
   /** Edits with the same tag (one drag, one slider movement) share a single undo step. */
   private continuousTag: string | null = null;
   private engineerPanelOpen = false;
@@ -130,8 +128,6 @@ export class BuilderScene {
   private symmetric = true;
   /** Tank handles move in fixed steps (the setting "Snap tank sizes"), or freely to 0.01 m. */
   snapTankSizes: () => boolean = () => true;
-  /** The setting "Snap to grid" (default on). */
-  snapToGrid: () => boolean = () => true;
   private shiftDown = false;
   /** A short note to the player (a placement refused, say), until the time given. */
   private notice: { readonly text: string; readonly untilMs: number } | null = null;
@@ -408,9 +404,8 @@ export class BuilderScene {
     return assembly;
   }
 
-  /** The grid step for placing (m): the fine grid with Shift held, none with Alt or when snapping to the grid is off. */
+  /** The grid step for placing (m): 0.25, and 0.125 with Shift held. */
   private gridStepM(): number {
-    if (this.altDown || !this.snapToGrid()) return 0;
     return this.shiftDown ? FINE_GRID_M : GRID_M;
   }
 
@@ -508,7 +503,12 @@ export class BuilderScene {
     this.commitRocket(result);
   }
 
-  /** The nearest place a carried piece snaps to: faces that meet, edges that line up, then the grid. `joins` when letting go now would attach it. */
+  /**
+   * The nearest place a carried piece snaps to, on a grid (0.25 m; 0.125 m with Shift) and nothing else: no pull toward other
+   * parts. Each axis moves the piece the least that puts one of its edges on a grid line (across, its middle line too), so
+   * parts whose sizes are on the grid always meet face to face. The grid is measured from the rocket's centre line, and up
+   * from the root part's base. `joins` when letting go there would attach it.
+   */
   private snapFor(carry: Carry, centre: Vec2): { local: Vec2; joins: boolean; reason: string | null } {
     const rest = carry.rest;
     const offset = this.rocketOffset(rest);
@@ -516,42 +516,30 @@ export class BuilderScene {
     const raw = { x: centre.x - offset.x - rootDrawn.x, y: centre.y - offset.y - rootDrawn.y };
     const catalog = this.sim.catalog;
     const grid = this.gridStepM();
-    const gridded = grid > 0 ? { x: snap(raw.x, grid), y: snap(raw.y, grid) } : raw;
-    const attempt = (at: Vec2) => mergePiece(rest, carry.piece, catalog, at.x, at.y);
-    if (this.altDown) {
-      const free = attempt(raw);
-      return { local: raw, joins: free.ok, reason: free.ok ? null : free.reason };
-    }
-
-    // Magnets: faces that meet and edges that line up, each axis on its own, within a short reach.
-    const reach = 0.3;
-    const fixed = [...rectsOf(rest, catalog).values()];
     const mine = [...rectsOf(carry.piece, catalog).values()];
-    const shifted = (rect: { x0: number; x1: number; y0: number; y1: number }, at: Vec2) => ({ x0: rect.x0 + at.x, x1: rect.x1 + at.x, y0: rect.y0 + at.y, y1: rect.y1 + at.y });
-    const best = (axis: 'x' | 'y'): number | null => {
-      let found: number | null = null;
-      for (const r of fixed) {
-        for (const m of mine.map((rect) => shifted(rect, gridded))) {
-          const along = axis === 'x' ? [r.x1 - m.x0, r.x0 - m.x1, r.x0 - m.x0, r.x1 - m.x1, (r.x0 + r.x1) / 2 - (m.x0 + m.x1) / 2] : [r.y1 - m.y0, r.y0 - m.y1, r.y0 - m.y0, r.y1 - m.y1, (r.y0 + r.y1) / 2 - (m.y0 + m.y1) / 2];
-          // A face only meets another if they are alongside each other on the other axis.
-          const alongside = axis === 'x' ? Math.min(r.y1, m.y1) - Math.max(r.y0, m.y0) > 0.05 : Math.min(r.x1, m.x1) - Math.max(r.x0, m.x0) > 0.05;
-          along.forEach((delta, index) => {
-            if (index < 2 && !alongside) return;
-            if (Math.abs(delta) <= reach && (found === null || Math.abs(delta) < Math.abs(found))) found = delta;
-          });
+    const rootPart = rest.parts.find((part) => part.attachedTo === null);
+    const rootRect = rootPart ? rectsOf(rest, catalog).get(rootPart.id) : undefined;
+    const originY = rootRect ? rootRect.y0 : 0;
+    const x0 = Math.min(...mine.map((rect) => rect.x0)) + raw.x;
+    const x1 = Math.max(...mine.map((rect) => rect.x1)) + raw.x;
+    const y0 = Math.min(...mine.map((rect) => rect.y0)) + raw.y;
+    const y1 = Math.max(...mine.map((rect) => rect.y1)) + raw.y;
+    // The smallest move that puts one of `keys` on a grid line measured from `origin`.
+    const nearest = (keys: readonly number[], origin: number): number => {
+      let best = 0;
+      let bestSize = Infinity;
+      for (const key of keys) {
+        const delta = origin + snap(key - origin, grid) - key;
+        if (Math.abs(delta) < bestSize - 1e-9) {
+          best = delta;
+          bestSize = Math.abs(delta);
         }
       }
-      return found;
+      return best;
     };
-    const dx = best('x');
-    const dy = best('y');
-    const magnet = { x: gridded.x + (dx ?? 0), y: gridded.y + (dy ?? 0) };
-    for (const at of [magnet, gridded]) {
-      const result = attempt(at);
-      if (result.ok) return { local: at, joins: true, reason: null };
-    }
-    const last = attempt(magnet);
-    return { local: gridded, joins: false, reason: last.ok ? null : last.reason };
+    const at = { x: raw.x + nearest([x0, x1, (x0 + x1) / 2], 0), y: raw.y + nearest([y0, y1], originY) };
+    const result = mergePiece(rest, carry.piece, catalog, at.x, at.y);
+    return { local: at, joins: result.ok, reason: result.ok ? null : result.reason };
   }
 
   /** The table position of a rocket's root centre. */
@@ -710,11 +698,16 @@ export class BuilderScene {
     if (this.blank) return NO_STATS;
     const body = getBody(this.sim.bodies, this.engineerBodyId);
     const tuning = this.sim.catalog.tuning;
-    return vesselStats(staged(this.design, this.sim.catalog), this.sim.catalog, {
-      gravityMS2: body.mu / body.radiusM ** 2,
-      seaLevelPressurePa: body.atmosphere?.seaLevelPressurePa ?? 0,
-      control: { minRadS2: tuning.turnAcceleration.minRadS2, maxRadS2: tuning.turnAcceleration.maxRadS2, warnFraction: tuning.thrustOffsetWarnFraction },
-    });
+    try {
+      return vesselStats(staged(this.design, this.sim.catalog), this.sim.catalog, {
+        gravityMS2: body.mu / body.radiusM ** 2,
+        seaLevelPressurePa: body.atmosphere?.seaLevelPressurePa ?? 0,
+        control: { minRadS2: tuning.turnAcceleration.minRadS2, maxRadS2: tuning.turnAcceleration.maxRadS2, warnFraction: tuning.thrustOffsetWarnFraction },
+      });
+    } catch {
+      // A half-built rocket (a decoupler with nothing above it, say) has no stage figures yet; the builder must not stop drawing.
+      return NO_STATS;
+    }
   }
 
   /** Centre of mass full and empty, and the chosen stage's centre of thrust (the first stage's if none is chosen). */
@@ -810,14 +803,12 @@ export class BuilderScene {
     if (this.carry?.sticky) {
       // The second click sets the carried part down.
       this.cursor = { x: event.clientX, y: event.clientY };
-      this.altDown = event.altKey;
-    this.shiftDown = event.shiftKey;
+      this.shiftDown = event.shiftKey;
       this.drop(event);
       return;
     }
     if (this.carry) return;
     this.cursor = { x: event.clientX, y: event.clientY };
-    this.altDown = event.altKey;
     this.shiftDown = event.shiftKey;
     const assembly = this.assemblyOf(this.design);
     const point = this.view.toMetres(event.clientX, event.clientY);
@@ -851,7 +842,6 @@ export class BuilderScene {
 
   private onMove(event: PointerEvent): void {
     this.cursor = { x: event.clientX, y: event.clientY };
-    this.altDown = event.altKey;
     this.shiftDown = event.shiftKey;
     const gesture = this.gesture;
     if (!this.active || !gesture) return;
@@ -869,8 +859,8 @@ export class BuilderScene {
       const point = { x: raw.x - offset.x, y: raw.y - offset.y };
       const size =
         gesture.handle === 'length'
-          ? { lengthM: Math.min(snap(this.growsDown(assembly, part) ? part.bottomM + part.heightM - point.y : point.y - part.bottomM, this.snapTankSizes() ? LENGTH_SNAP_M : FREE_SIZE_STEP_M), part.def.resize ? part.def.resize.maxLengthM : this.rules.tankMaxLengthM) }
-          : { diameterM: Math.min(snap(2 * Math.abs(point.x - drawnX(part)), this.snapTankSizes() ? DIAMETER_SNAP_M : FREE_SIZE_STEP_M), part.def.resize ? Math.max(this.rules.tankMaxDiameterM, part.def.diameterM) : this.rules.tankMaxDiameterM) };
+          ? { lengthM: Math.min(snap(this.growsDown(assembly, part) ? part.bottomM + part.heightM - point.y : point.y - part.bottomM, this.snapTankSizes() ? this.gridStepM() : FREE_SIZE_STEP_M), part.def.resize ? part.def.resize.maxLengthM : this.rules.tankMaxLengthM) }
+          : { diameterM: Math.min(snap(2 * Math.abs(point.x - drawnX(part)), this.snapTankSizes() ? this.gridStepM() : FREE_SIZE_STEP_M), part.def.resize ? Math.max(this.rules.tankMaxDiameterM, part.def.diameterM) : this.rules.tankMaxDiameterM) };
       this.resize(gesture.partId, size, `resize-${gesture.partId}`);
     } else if (gesture.kind === 'moveRocket') {
       // The whole rocket (and the loose sections measured from it) slides on the table.
@@ -1049,7 +1039,7 @@ export class BuilderScene {
     const root = this.design.parts.find((candidate) => candidate.attachedTo === null);
     if (partId === root?.id) {
       // The rocket's root: the whole rocket slides on the table.
-      if (copy) this.say('Alt-drag copies a part; the root part is the whole rocket.');
+      if (copy) this.say('Option-drag copies a part; the root part is the whole rocket.');
       else this.gesture = { kind: 'moveRocket', lastX: startX, lastY: startY };
       return;
     }
@@ -1087,7 +1077,6 @@ export class BuilderScene {
     const gesture = this.gesture;
     if (!this.active || !gesture) return;
     this.cursor = { x: event.clientX, y: event.clientY };
-    this.altDown = event.altKey;
     this.shiftDown = event.shiftKey;
     this.continuousTag = null;
     if (gesture.kind === 'carry' && this.carry) {

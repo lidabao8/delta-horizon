@@ -171,7 +171,8 @@ export function vesselStats(blueprint: Blueprint, catalog: Catalog, options: Sta
 
   presses.forEach((press, index) => {
     const firing = current.parts.filter((part) => part.stage === press);
-    const decouplers = firing.filter((part) => catalog.parts[part.partId]?.decoupler || catalog.parts[part.partId]?.radialDecoupler);
+    // A decoupler that is the root has nothing above it to keep (a half-built rocket): it separates nothing.
+    const decouplers = firing.filter((part) => part.attachedTo !== null && (catalog.parts[part.partId]?.decoupler || catalog.parts[part.partId]?.radialDecoupler));
     if (decouplers.length > 0) {
       current = splitAtDecouplers(current, decouplers.map((part) => part.id)).kept;
       assembly = assemble(current, catalog);
