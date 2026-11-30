@@ -590,7 +590,7 @@ export class FlightView {
       if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut) {
         sprite.assembly = vessel.assembly;
         drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true);
-        sprite.lighting.setShapes(litShapes(vessel.assembly));
+        sprite.lighting.setShapes(litShapes(vessel.assembly, true));
         this.rebuildBells(sprite, vessel.assembly);
         sprite.heightM = vessel.assembly.heightM;
         sprite.blueprint = vessel.blueprint;

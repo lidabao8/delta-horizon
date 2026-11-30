@@ -1,6 +1,7 @@
 import { Filter, GlProgram, Matrix, type Container, type FilterSystem, type RenderSurface, type Texture } from 'pixi.js';
 import { isSideways, type Assembly, type StackPart } from '../sim/vessel/assemble';
 import { BELLS, bellHalfWidth, engineKind } from './flightView/engineGraphic';
+import { shroudsOf } from './flightView/shrouds';
 
 /**
  * Dynamic part lighting (Milestone LF, the user's lighting requirement of 2026-11-29).
@@ -73,7 +74,7 @@ function profile(part: StackPart): { readonly t0: number; readonly t1: number; r
 const flat = (part: StackPart): boolean => Boolean(part.def.leg || part.def.solar || part.def.antenna || part.def.strut || part.def.radiator);
 
 /** The lit shapes of every part of an assembly, in drawing order (a later shape wins where two overlap). */
-export function litShapes(assembly: Assembly): LitShape[] {
+export function litShapes(assembly: Assembly, inFlight = false): LitShape[] {
   const shapes: LitShape[] = [];
   const parts = [...assembly.sideParts, ...[...assembly.columns].reverse().flatMap((column) => [...column].reverse()), ...(assembly.overlays ?? [])];
   for (const part of parts) {
@@ -96,6 +97,10 @@ export function litShapes(assembly: Assembly): LitShape[] {
       if (lengthM <= 1e-6) continue;
       shapes.push({ ox: ox + ax * startM, oy: oy + ay * startM, ax, ay, lengthM, rBaseM: piece.r0, rEndM: piece.r1 });
     }
+  }
+  // A decoupler's shroud is a round shell over the engines: lit as itself, so the engines' ends do not darken it.
+  for (const shroud of shroudsOf(assembly, inFlight)) {
+    shapes.push({ ox: shroud.cx, oy: shroud.bottomY, ax: 0, ay: 1, lengthM: shroud.heightM, rBaseM: shroud.diameterM / 2, rEndM: shroud.topDiameterM / 2 });
   }
   return shapes;
 }
@@ -124,8 +129,8 @@ export function lightInDrawing(sunWorldRad: number, vesselAngleRad: number): [nu
   return [Math.cos(rel) * inPlane, Math.sin(rel) * inPlane, toward];
 }
 
-/** The builder's light: the same model, from a fixed sun high to the upper left of the hangar floor. */
-export const BUILDER_LIGHT: [number, number, number] = [-0.6 * 0.65, 0.8 * 0.65, Math.sqrt(1 - 0.65 * 0.65)];
+/** The builder's light: the same model, from straight on and a little above, so the shading is the same on both sides of a part. */
+export const BUILDER_LIGHT: [number, number, number] = [0, 0.3, Math.sqrt(1 - 0.3 * 0.3)];
 
 /**
  * The brightness factor the shader applies at a point of a round surface, for tests and for reasoning about the look:

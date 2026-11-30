@@ -17,7 +17,8 @@ export function outlineQuad(cx: number, y: number, h: number, rBottom: number, r
 
 /** Outlines a solid of revolution already filled with its flat colour. (Named for its old role; it no longer shades.) */
 export function shadeSolid(g: Pick<Graphics, 'poly' | 'stroke'>, cx: number, y: number, h: number, rBottom: number, rTop: number = rBottom, outline = true): void {
-  if (outline) g.poly(outlineQuad(cx, y, h, rBottom, rTop)).stroke({ width: OUTLINE_M, color: OUTLINE_COLOR, alignment: 0.5 });
+  // No black outline any more (2026-11-30): the lit shading's side falloff and end shadows give the parts their edges.
+  void g; void cx; void y; void h; void rBottom; void rTop; void outline;
 }
 
 /** The outline of a profile given as half-width at heights up the part (an ogive or a bell). */
@@ -29,5 +30,5 @@ export function shadeProfile(g: Pick<Graphics, 'poly' | 'stroke'>, cx: number, y
     right.push(cx + radiusAt(t), y + h * t);
     left.unshift(cx - radiusAt(t), y + h * t);
   }
-  g.poly([...right, ...left]).stroke({ width: OUTLINE_M, color: OUTLINE_COLOR, alignment: 0.5 });
+  void g; void right; void left;
 }

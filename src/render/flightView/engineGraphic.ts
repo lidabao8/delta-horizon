@@ -121,17 +121,29 @@ export function drawShroud(g: Pen, cx: number, bottomY: number, heightM: number,
   const bottomHalf = diameterM / 2;
   const topHalf = topDiameterM / 2;
   const at = (t: number, k: number): number => cx + (bottomHalf + (topHalf - bottomHalf) * t) * k;
-  // As in SFS the shroud is a cage of solid pale ribs. In the builder the gaps are glass, so the engine shows through; once
-  // launched the shell is opaque (the ribs stay as its texture).
-  const outline = [cx - bottomHalf, bottomY, cx + bottomHalf, bottomY, cx + topHalf, bottomY + heightM, cx - topHalf, bottomY + heightM];
-  g.poly(outline).fill(opaque ? { color: 0xa9b6c4 } : { color: 0xa8c3de, alpha: 0.34 });
-  // Ribs are spaced by angle round the cylinder, so they bunch up toward the edges as on a real round shroud.
-  const ribs = 6;
-  for (let i = 0; i < ribs; i += 1) {
-    const k0 = Math.sin(((i + 0.22) / ribs) * Math.PI - Math.PI / 2);
-    const k1 = Math.sin(((i + 0.78) / ribs) * Math.PI - Math.PI / 2);
-    g.poly([at(0, k0), bottomY, at(0, k1), bottomY, at(1, k1), bottomY + heightM, at(1, k0), bottomY + heightM]).fill(PALETTE.shroud);
-  }
+  // The shell: glass in the builder (the engine shows through, less faintly than before), opaque once launched.
+  g.poly([cx - bottomHalf, bottomY, cx + bottomHalf, bottomY, cx + topHalf, bottomY + heightM, cx - topHalf, bottomY + heightM]).fill(opaque ? { color: 0x93a6ba } : { color: 0xa8c3de, alpha: 0.55 });
+  drawRibs(g, at, bottomY, heightM, 6, PALETTE.shroud);
   g.rect(cx - topHalf, bottomY + heightM - 0.04, 2 * topHalf, 0.04).fill(PALETTE.decouplerStripe);
-  shadeProfile(g, cx, bottomY, heightM, (t) => bottomHalf + (topHalf - bottomHalf) * t, 8);
+}
+
+/**
+ * Solid ribs on a round cage: spaced evenly by angle round the cylinder, so they bunch up toward its edges, one on each edge and
+ * `n - 1` between; each is shaded across (bright in the middle, darker at its sides) so it reads as round. `at(t, k)` is the
+ * x at height fraction t of the point k (−1 to 1) across the cage.
+ */
+export function drawRibs(g: Pen, at: (t: number, k: number) => number, bottomY: number, heightM: number, n: number, color: number): void {
+  const halfAngle = (0.22 * Math.PI) / n;
+  const shades = [0.74, 0.88, 1, 0.88, 0.74];
+  for (let i = 0; i <= n; i += 1) {
+    const centre = (i / n) * Math.PI - Math.PI / 2;
+    shades.forEach((factor, strip) => {
+      const lo = Math.max(-Math.PI / 2, centre - halfAngle + (strip * 2 * halfAngle) / shades.length);
+      const hi = Math.min(Math.PI / 2, centre - halfAngle + ((strip + 1) * 2 * halfAngle) / shades.length);
+      if (hi <= lo) return;
+      const k0 = Math.sin(lo);
+      const k1 = Math.sin(hi);
+      g.poly([at(0, k0), bottomY, at(0, k1), bottomY, at(1, k1), bottomY + heightM, at(1, k0), bottomY + heightM]).fill(shade(color, factor));
+    });
+  }
 }

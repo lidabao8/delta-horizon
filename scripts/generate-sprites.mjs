@@ -113,29 +113,27 @@ function capsule() {
   });
 }
 
-// The decoupler, as in SFS: a dark studded ring at the foot, a cage of solid pale ribs (spaced by angle round the cylinder, so
-// they bunch up at the edges) with the funnel of the stage above showing through the glass between them, and an amber collar
-// on the engine's side (the top) with a dark arrow pointing up at the engine.
+// The decoupler, as in SFS: a dark studded ring at the foot, an opaque body of solid panels between pale ribs (spaced by angle round
+// the cylinder, so they bunch up at the edges, and shaded across so each reads as round), and an amber collar on the engine's side
+// (the top) with a dark arrow pointing up at the engine.
 function decoupler() {
   const [w, h] = size('decoupler');
   const ribs = 6;
   return render(w, h, (u, v) => {
-    const edge = Math.abs(u) > 0.965 ? 0.55 : 1;
+    const edge = Math.abs(u) > 0.965 ? 0.7 : 1;
     if (v < 0.13) {
       const stud = Math.abs(((u + 1) * 7.5) % 1 - 0.5) < 0.17 && v > 0.04 && v < 0.1;
       return mul(stud ? hex(0xdfe4ea) : v > 0.1 ? hex(0x8a93a0) : hex(0x59606b), edge);
     }
     if (v > 0.76) {
-      // The collar: amber, with a dark arrow pointing up (toward the engine).
       const arrow = v > 0.79 && v < 0.97 && Math.abs(u) < (0.97 - v) * 1.6;
       return mul(arrow ? hex(0x2d3139) : COLOR.stripe, edge * (v > 0.96 ? 0.8 : 1));
     }
     const cell = ((Math.asin(Math.max(-1, Math.min(1, u))) + Math.PI / 2) / Math.PI) * ribs;
-    const inCell = cell - Math.floor(cell);
-    if (inCell > 0.22 && inCell < 0.78) return mul(hex(0xdce7f2), edge);
-    const funnelHalf = 0.16 + (0.76 - v) * 0.5;
-    if (Math.abs(u) < funnelHalf) return [...hex(0x5f6e80), 0.9];
-    return [...hex(0xa8c3de), 0.55];
+    const frac = cell - Math.floor(cell);
+    const d = Math.min(frac, 1 - frac);
+    if (d < 0.22) return mul(hex(0xdce7f2), 1 - 0.26 * (d / 0.22));
+    return mul(hex(0x8ea3b9), edge);
   });
 }
 
@@ -204,10 +202,9 @@ const sprites = {
   capsule: capsule(), decoupler: decoupler(), 'engine-a': engine('engine-a'), 'engine-v': engine('engine-v'), 'engine-l': engine('engine-l'),
   'solid-motor': solidMotor(), 'tank-mid': tankMiddle(), 'tank-top': tankCap(true), 'tank-bottom': tankCap(false),
 };
-for (const name of ['capsule', 'decoupler', 'engine-a', 'engine-v', 'engine-l', 'solid-motor']) sprites[name] = outlined(sprites[name]);
-sprites['tank-mid'] = outlined(sprites['tank-mid'], { tileY: true });
-sprites['tank-top'] = outlined(riveted(sprites['tank-top'], 0.45), { openBottom: true });
-sprites['tank-bottom'] = outlined(riveted(sprites['tank-bottom'], 0.55), { openTop: true });
+// No black outline round sprite parts any more (2026-11-30).
+sprites['tank-top'] = riveted(sprites['tank-top'], 0.45);
+sprites['tank-bottom'] = riveted(sprites['tank-bottom'], 0.55);
 mkdirSync(join(root, 'public/sprites'), { recursive: true });
 for (const [name, image] of Object.entries(sprites)) {
   writeFileSync(join(root, 'public/sprites', `${name}.png`), png(image));

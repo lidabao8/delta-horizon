@@ -20,9 +20,9 @@ function recorder(): { g: never; fills: Set<number> } {
   return { g: proxy as never, fills };
 }
 
-function colorsFor(stack: Parameters<typeof blueprintFromStack>[1]): Set<number> {
+function colorsFor(stack: Parameters<typeof blueprintFromStack>[1], inFlight = false): Set<number> {
   const { g, fills } = recorder();
-  drawVessel(g, assemble(blueprintFromStack('test', stack), catalog));
+  drawVessel(g, assemble(blueprintFromStack('test', stack), catalog), 0, inFlight);
   return fills;
 }
 
@@ -43,9 +43,9 @@ describe('every kind of part reaches its own drawing', () => {
   });
 
   it('after staging: the upper piece (engine on a spent decoupler, nothing below) has no shroud; the dropped piece keeps an empty cup', () => {
-    const upper = colorsFor([{ id: 'c', partId: 'capsule' }, { id: 'e', partId: 'engine-v' }, { id: 'd', partId: 'decoupler' }]);
+    const upper = colorsFor([{ id: 'c', partId: 'capsule' }, { id: 'e', partId: 'engine-v' }, { id: 'd', partId: 'decoupler' }], true);
     expect(upper.has(PALETTE.shroud)).toBe(false);
-    const dropped = colorsFor([{ id: 'd', partId: 'decoupler' }, { id: 't', partId: 'tank' }, { id: 'e', partId: 'engine-a' }]);
+    const dropped = colorsFor([{ id: 'd', partId: 'decoupler' }, { id: 't', partId: 'tank' }, { id: 'e', partId: 'engine-a' }], true);
     expect(dropped.has(PALETTE.shroud)).toBe(true);
   });
 
