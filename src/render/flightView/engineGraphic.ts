@@ -109,9 +109,14 @@ export function drawBell(g: Pen, kind: EngineKind, cx: number, y: number, h: num
   g.poly([...turn(cx - exitHalf, y), ...turn(cx + exitHalf, y), ...turn(cx + exitHalf, y + lip), ...turn(cx - exitHalf, y + lip)]).fill(shade(PALETTE.engineBell, 1.6));
 }
 
-/** A decoupler's shroud around the engine above it: a skirt as wide as the decoupler, reaching up over the engine's bell. */
-export function drawShroud(g: Pen, cx: number, bottomY: number, heightM: number, diameterM: number): void {
-  g.rect(cx - diameterM / 2, bottomY, diameterM, heightM).fill(PALETTE.shroud);
-  shadeSolid(g, cx, bottomY, heightM, diameterM / 2);
-  g.rect(cx - diameterM / 2, bottomY + heightM - 0.04, diameterM, 0.04).fill(PALETTE.decouplerStripe);
+/**
+ * A decoupler's shroud around the engine above it: a skirt standing on the decoupler, as wide as the decoupler at its
+ * foot and as wide as the part above the engine at its top, so it covers the whole engine and meets the tank above it.
+ */
+export function drawShroud(g: Pen, cx: number, bottomY: number, heightM: number, diameterM: number, topDiameterM = diameterM): void {
+  const bottomHalf = diameterM / 2;
+  const topHalf = topDiameterM / 2;
+  g.poly([cx - bottomHalf, bottomY, cx + bottomHalf, bottomY, cx + topHalf, bottomY + heightM, cx - topHalf, bottomY + heightM]).fill(PALETTE.shroud);
+  shadeProfile(g, cx, bottomY, heightM, (t) => bottomHalf + (topHalf - bottomHalf) * t, 8);
+  g.rect(cx - bottomHalf, bottomY, diameterM, 0.04).fill(PALETTE.decouplerStripe);
 }

@@ -4,7 +4,7 @@ import { PALETTE } from '../palette';
 import { portFacing } from '../../sim/vessel/ports';
 import { drawSprite } from '../sprites';
 import { tankSkin } from '../tankSkins';
-import { drawEngine, drawShroud, BELLS, engineKind } from './engineGraphic';
+import { drawEngine, drawShroud, engineKind } from './engineGraphic';
 import { OUTLINE_COLOR, OUTLINE_M, shadeProfile, shadeSolid } from './shading';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
 
@@ -43,8 +43,9 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
       }
       const below = column[index + 1];
       if (below && isShrouded(column, index)) {
-        const bellM = part.heightM * BELLS[engineKind(part.def)].joint;
-        drawShroud(g, drawnX(below), below.bottomM + below.heightM, Math.min(bellM, part.heightM * 0.9), below.diameterM);
+        // Over the whole engine, widening to the part above it (a tank wider than the decoupler is met flush).
+        const above = column[index - 1];
+        drawShroud(g, drawnX(below), below.bottomM + below.heightM, part.heightM, below.diameterM, above && !isSideways(above) ? above.diameterM : part.diameterM);
       }
     }
   }
