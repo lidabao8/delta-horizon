@@ -118,6 +118,10 @@ const RulesSchema = z.strictObject({
   /** Sandbox cheats (Milestone UX, format 16): present only when on. */
   infinitePropellant: z.literal(true).optional(),
   noCrashDamage: z.literal(true).optional(),
+  /** Reliability and RCS choices (2026-11-30, widens format 17): present only when on. */
+  ignitionFailureChance: finite.min(0).max(0.5).optional(),
+  engineShutdownPerHour: finite.min(0).max(20).optional(),
+  rcsDisabled: z.literal(true).optional(),
 });
 
 const CareerSchema = z.strictObject({

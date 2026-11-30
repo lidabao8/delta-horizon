@@ -5,6 +5,14 @@ import type { WarpTargetKind } from './state';
  * audio and the tutorial decide what to do about them.
  */
 export type SimEvent =
+  /** An engine failed (2026-11-30, a game with reliability on): it did not light (`ignition`) or shut itself down (`shutdown`), and is switched off. */
+  | {
+      readonly type: 'engineFailed';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly partId: string;
+      readonly cause: 'ignition' | 'shutdown';
+    }
   /** One or more engines lit by one press. `engineId` is the first of `engineIds` (the core's, if it lit). */
   | {
       readonly type: 'engineIgnited';

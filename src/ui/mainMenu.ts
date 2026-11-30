@@ -1,6 +1,7 @@
 import type { GameRecord, SaveSummary } from '../app/storage/gameStore';
 import { TextCell, el } from './dom';
 import { formatGameDate } from './format';
+import type { GameExtras } from '../sim/career/rules';
 import type { Overlay } from './overlay';
 
 export interface MainMenuActions {
@@ -13,8 +14,8 @@ export interface MainMenuActions {
     preset: 'relaxed' | 'standard' | 'hardcore',
     heatMultiplier: number,
     engineHeat: boolean,
-    /** Sandbox cheats (Milestone UX); ignored for a career or a science game. */
-    cheats?: { readonly infinitePropellant: boolean; readonly noCrashDamage: boolean },
+    /** The extras of the dialog: costs, science, reliability, RCS, and the sandbox cheats (which a career or a science game ignores). */
+    extras?: GameExtras,
   ): void;
   /** The heat multiplier a preset sets (the slider starts there). */
   presetHeatMultiplier(preset: 'relaxed' | 'standard' | 'hardcore'): number;
@@ -172,11 +173,38 @@ export class MainMenu {
       label.append(el('span', 'readout-label', text), box);
       return { label, box };
     };
+    // Sliders for the rest of the rules (2026-11-30): each starts at the standard game and says what it does.
+    const slider = (text: string, min: number, max: number, step: number, value: number, show: (value: number) => string): { label: HTMLLabelElement; input: HTMLInputElement } => {
+      const input = el('input', 'overlay-slider');
+      input.type = 'range';
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = String(value);
+      const out = el('span', 'readout-value', show(value));
+      input.addEventListener('input', () => (out.textContent = show(Number(input.value))));
+      const label = el('label', 'overlay-field');
+      label.append(el('span', 'readout-label', text), input, out);
+      return { label, input };
+    };
+    const { label: costLabel, input: costSlider } = slider('Part prices (career)', 0.25, 2, 0.05, 1, (v) => `${v.toFixed(2)}x`);
+    const { label: scienceLabel, input: scienceSlider } = slider('Science rewards', 0.25, 3, 0.05, 1, (v) => `${v.toFixed(2)}x`);
+    const ignition = slider('Engines can fail to light', 0, 30, 1, 0, (v) => (v === 0 ? 'never' : `${v}% of lightings`));
+    const shutdown = slider('Engines can shut down by themselves', 0, 20, 1, 0, (v) => (v === 0 ? 'never' : `${v} a burn-hour per engine`));
+    const noRcs = checkbox('No RCS: thrusters never fire');
     const infinite = checkbox('Sandbox only: infinite propellant (tanks never drain)');
     const noCrash = checkbox('Sandbox only: no crash damage (any touchdown is survived)');
     const start = (kind: 'career' | 'sandbox' | 'science'): void => {
       this.overlay.hide();
-      this.actions.newGame(input.value, kind, preset(), Number(heatSlider.value), engineHeat.checked, { infinitePropellant: infinite.box.checked, noCrashDamage: noCrash.box.checked });
+      this.actions.newGame(input.value, kind, preset(), Number(heatSlider.value), engineHeat.checked, {
+        infinitePropellant: infinite.box.checked,
+        noCrashDamage: noCrash.box.checked,
+        partCostMult: Number(costSlider.value),
+        scienceRewardMult: Number(scienceSlider.value),
+        ignitionFailureChance: Number(ignition.input.value) / 100,
+        engineShutdownPerHour: Number(shutdown.input.value),
+        noRcs: noRcs.box.checked,
+      });
     };
     input.addEventListener('keydown', (event) => {
       event.stopPropagation();
@@ -189,9 +217,14 @@ export class MainMenu {
       rulesLabel,
       heatLabel,
       engineHeatLabel,
+      costLabel,
+      scienceLabel,
+      ignition.label,
+      shutdown.label,
+      noRcs.label,
       infinite.label,
       noCrash.label,
-      'Career: earn funds and science by flying, and research new parts on the way to Lumen. Science: the same tree with no money; the launchpad grows with milestones. Sandbox: every part unlocked and nothing costs anything.',
+      'Career: earn funds and science by flying, and research new parts on the way to Lumen. Science: the same tree with no money and no launchpad limit. Sandbox: every part unlocked and nothing costs anything.',
     ], [
       { label: 'Start a career', onClick: () => start('career'), primary: true },
       { label: 'Start a science game', onClick: () => start('science') },

@@ -10,6 +10,7 @@ import { massProps } from '../vessel/massProps';
 import { longitudeAt } from '../bodies/rotation';
 import { reachM, resolveContacts, type ContactBody } from './collision';
 import { attract, capture } from './capture';
+import { shutdowns } from './reliability';
 import { targetReadouts } from './target';
 import { applyCommand, type Command } from './commands';
 import type { SimContext } from './context';
@@ -52,13 +53,19 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
   for (const vessel of current.vessels) {
     // Only the flown vessel has a target, and only its target modes look for it.
     const aim = vessel.id === activeVesselId && isTargetMode(vessel.sasMode) ? (targetReadouts(current, sim)?.bearingRad ?? null) : null;
-    const stepped = advanceVessel(vessel, current.timeS, FIXED_DT_S, sim, aim, current.rules);
+    // No RCS in this game (a rule chosen at creation): every vessel has it switched off.
+    const given = current.rules.rcsDisabled && !vessel.rcsOff ? { ...vessel, rcsOff: true as const } : vessel;
+    const stepped = advanceVessel(given, current.timeS, FIXED_DT_S, sim, aim, current.rules);
     // Charge (Milestone 9): every vessel with power parts brings its pool up to the end of the step; others come back untouched.
     const steppedAssembly = stepped.vessel ? vesselAssembly(stepped.vessel, sim.catalog) : null;
     const powered = stepped.vessel ? advanceCharge(stepped.vessel, steppedAssembly!, current.timeS, current.timeS + FIXED_DT_S, sim, electricDrawW(stepped.vessel, steppedAssembly!)) : null;
     // A probe that has just gone dark turns its SAS off, so that its wheels stop costing what the sun cannot cover; the player turns it on again (Milestone 9).
     const charged = powered && powered.sasMode !== 'off' && controlLost(powered, vesselAssembly(powered, sim.catalog)) ? { ...powered, sasMode: 'off' as const } : powered;
-    const advanced = charged === stepped.vessel ? stepped : { ...stepped, vessel: charged };
+    // Random engine shutdowns (a rule chosen at creation): a burning engine may switch itself off this step.
+    const failing = charged && current.rules.engineShutdownPerHour ? shutdowns(charged, current.timeS, FIXED_DT_S, current.rules, sim) : null;
+    const reliable = failing && failing.events.length > 0 ? failing.vessel : charged;
+    if (failing) events.push(...failing.events);
+    const advanced = reliable === stepped.vessel ? stepped : { ...stepped, vessel: reliable };
     events.push(...advanced.events);
     if (advanced.vessel && advanced.cutAt !== undefined) {
       // A joint or part gave way (Milestone 10): the vessel splits there; what hung beyond it flies off as debris.

@@ -109,6 +109,10 @@ export function eventMessage(
       return concernsActive ? { text: `Docked with ${event.partnerName}`, tone: 'good' } : null;
     case 'undocked':
       return concernsActive ? { text: `Undocked from ${event.partnerName}`, tone: 'info' } : null;
+    case 'engineFailed':
+      return concernsActive
+        ? { text: event.cause === 'ignition' ? 'An engine failed to light. Right-click it and switch it on to try again.' : 'An engine shut down by itself. Right-click it and switch it on to restart it.', tone: 'bad' }
+        : null;
     case 'legsMoving':
       return concernsActive ? { text: event.deploying ? 'Legs deploying' : 'Legs stowing', tone: 'info' } : null;
     case 'legsRefused':

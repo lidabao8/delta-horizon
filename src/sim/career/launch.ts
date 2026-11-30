@@ -12,9 +12,9 @@ export type LaunchRefusal =
   | { readonly kind: 'tooHeavy'; readonly massKg: number; readonly limitKg: number }
   | { readonly kind: 'tooExpensive'; readonly costFunds: number; readonly funds: number };
 
-/** The heaviest vessel the launchpad takes, or Infinity in Sandbox. */
-export const launchMassLimitKg = (career: CareerState | null, sim: SimContext): number =>
-  career ? (sim.catalog.career.launchpad[career.launchpadLevel]?.massLimitKg ?? Infinity) : Infinity;
+/** The heaviest vessel the launchpad takes, or Infinity in Sandbox and in Science mode (where there is no pad to upgrade). */
+export const launchMassLimitKg = (career: CareerState | null, sim: SimContext, scienceMode = false): number =>
+  career && !scienceMode ? (sim.catalog.career.launchpad[career.launchpadLevel]?.massLimitKg ?? Infinity) : Infinity;
 
 /** The least a launch can be paid from: the base floor, raised by each milestone reached. */
 export function fundsFloor(career: CareerState, sim: SimContext): number {
@@ -33,7 +33,7 @@ export function launchRefusal(world: WorldState, blueprint: Blueprint, sim: SimC
   const issues = lockedIssues(blueprint, allowed(career, sim.catalog), sim.catalog);
   if (issues.length > 0) return { kind: 'locked', issues };
   const cost = designCost(blueprint, sim.catalog, world.rules.partCostMult);
-  const limitKg = launchMassLimitKg(career, sim);
+  const limitKg = launchMassLimitKg(career, sim, world.rules.scienceMode);
   if (cost.massKg > limitKg) return { kind: 'tooHeavy', massKg: cost.massKg, limitKg };
   const funds = launchFunds(career, sim);
   if (!world.rules.scienceMode && cost.totalFunds > funds) return { kind: 'tooExpensive', costFunds: cost.totalFunds, funds };

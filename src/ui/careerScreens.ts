@@ -156,13 +156,10 @@ export function showMissionControl(overlay: Overlay, host: MissionControlHost): 
   }
 
   if (host.scienceMode) {
-    const pads = catalog.career.launchpad;
-    const gates = catalog.career.scienceModePad;
     const pad = el('div', 'career-item');
     pad.append(
-      el('div', 'career-item-name', `Launchpad, level ${career.launchpadLevel + 1} of ${pads.length}: launches up to ${formatMass(pads[career.launchpadLevel]!.massLimitKg)}`),
-      el('div', 'career-item-text', 'There is no money in a Science game. The launchpad grows as you reach milestones:'),
-      ...gates.map((gate) => el('div', `career-item-text${career.milestones.includes(gate.milestone) ? ' career-done' : ''}`, `${career.milestones.includes(gate.milestone) ? '✓ ' : ''}${MILESTONE_NAMES[gate.milestone] ?? gate.milestone}: up to ${formatMass(pads[gate.level]!.massLimitKg)}`)),
+      el('div', 'career-item-name', 'Launchpad: no weight limit'),
+      el('div', 'career-item-text', 'There is no money and no launchpad limit in a Science game: build what you like, and spend your effort on research.'),
     );
     const heading = (text: string): HTMLElement => el('div', 'panel-title', text);
     const rows = scienceList(career, catalog, host.homeBodyId);

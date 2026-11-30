@@ -49,6 +49,7 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
     case 'parachuteDestroyed':
       return active ? cue('parachuteTorn') : null;
     case 'partLost':
+    case 'engineFailed':
       return active ? cue('warning', 0.9) : null;
     case 'landed':
       if (!active || event.descentSpeedMS < SILENT_TOUCHDOWN_MS) return null;

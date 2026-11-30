@@ -14,6 +14,24 @@ export interface GameRules extends RulesValues {
   /** Sandbox cheats (Milestone UX), present only in a sandbox game that turns them on: tanks never drain; touchdowns never break the vessel. */
   readonly infinitePropellant?: true;
   readonly noCrashDamage?: true;
+  /** Reliability (2026-11-30), chosen at creation, absent when off: the chance an engine fails to light when staged or switched on (0 to 0.5). */
+  readonly ignitionFailureChance?: number;
+  /** A lit engine shuts itself down at this rate per hour of burn, per engine (0 to 20). */
+  readonly engineShutdownPerHour?: number;
+  /** RCS is not available in this game: no thruster fires. */
+  readonly rcsDisabled?: true;
+}
+
+/** Creation choices beyond the preset (the New game dialog's extras). */
+export interface GameExtras {
+  readonly partCostMult?: number;
+  readonly scienceRewardMult?: number;
+  readonly ignitionFailureChance?: number;
+  readonly engineShutdownPerHour?: number;
+  readonly noRcs?: boolean;
+  /** Sandbox cheats, ignored by a career or a science game. */
+  readonly infinitePropellant?: boolean;
+  readonly noCrashDamage?: boolean;
 }
 
 export const RULES_PRESETS = RULE_PRESET_IDS;

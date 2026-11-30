@@ -12,7 +12,7 @@ import type { MusicMood } from '../audio/music';
 import { BuilderView } from '../render/builderView/builderView';
 import { designCost } from '../sim/career/costs';
 import { fundsFloor, launchDesign, launchFunds, launchMassLimitKg, launchRefusal, type LaunchRefusal } from '../sim/career/launch';
-import { rulesFor, STANDARD_RULES } from '../sim/career/rules';
+import { rulesFor, STANDARD_RULES, type GameExtras } from '../sim/career/rules';
 import { newCareer } from '../sim/career/state';
 type RulePreset = 'relaxed' | 'standard' | 'hardcore';
 import { allowed } from '../sim/career/tech';
@@ -886,23 +886,29 @@ export async function startGame(root: HTMLElement): Promise<void> {
     preset: RulePreset,
     heatMultiplier: number,
     engineHeat: boolean,
-    cheats?: { readonly infinitePropellant: boolean; readonly noCrashDamage: boolean },
+    extras?: GameExtras,
   ): void => {
     const career = kind !== 'sandbox';
     store.createGame(name).then(
       (game) => {
         currentGame = game;
         const preRules = rulesFor(preset, sim.catalog, kind === 'science');
-        // A heat multiplier moved off the preset's value makes the rules Custom.
-        const rules = heatMultiplier === preRules.heatMultiplier && engineHeat === preRules.engineHeat ? preRules : { ...preRules, preset: 'custom' as const, heatMultiplier, engineHeat };
-        const sandboxRules = heatMultiplier === STANDARD_RULES.heatMultiplier && engineHeat === STANDARD_RULES.engineHeat ? STANDARD_RULES : { ...STANDARD_RULES, preset: 'custom' as const, heatMultiplier, engineHeat };
-        // Sandbox cheats (Milestone UX): present only when turned on, so a game without them has exactly the rules it always had.
-        const withCheats = {
-          ...sandboxRules,
-          ...(cheats?.infinitePropellant ? { infinitePropellant: true as const } : {}),
-          ...(cheats?.noCrashDamage ? { noCrashDamage: true as const } : {}),
+        // A value moved off the preset's makes the rules Custom (Standard values for a sandbox).
+        const base = career ? preRules : STANDARD_RULES;
+        const costMult = extras?.partCostMult ?? base.partCostMult;
+        const scienceMult = extras?.scienceRewardMult ?? base.scienceRewardMult;
+        const moved = heatMultiplier !== base.heatMultiplier || engineHeat !== base.engineHeat || Math.abs(costMult - base.partCostMult) > 1e-9 || Math.abs(scienceMult - base.scienceRewardMult) > 1e-9;
+        const chosen = moved ? { ...base, preset: 'custom' as const, heatMultiplier, engineHeat, partCostMult: costMult, scienceRewardMult: scienceMult } : base;
+        // Reliability, RCS and the sandbox cheats are present only when turned on, so a game without them has exactly the rules it always had.
+        const rules = {
+          ...chosen,
+          ...(extras?.ignitionFailureChance ? { ignitionFailureChance: extras.ignitionFailureChance } : {}),
+          ...(extras?.engineShutdownPerHour ? { engineShutdownPerHour: extras.engineShutdownPerHour } : {}),
+          ...(extras?.noRcs ? { rcsDisabled: true as const } : {}),
+          ...(!career && extras?.infinitePropellant ? { infinitePropellant: true as const } : {}),
+          ...(!career && extras?.noCrashDamage ? { noCrashDamage: true as const } : {}),
         };
-        scene.load(career ? { ...emptyWorld(), career: newCareer(sim.catalog, rules.startFundsMult), rules } : { ...emptyWorld(), rules: withCheats });
+        scene.load(career ? { ...emptyWorld(), career: newCareer(sim.catalog, rules.startFundsMult), rules } : { ...emptyWorld(), rules });
         records = emptyRecords();
         beforeLaunch = null;
         // A new game starts with a bare table: just the grid.
@@ -921,7 +927,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       science
         ? [
             'There is no money here: every part is free, and science pays for research. You start with a capsule, a parachute, small tanks and one engine.',
-            'The launchpad grows as you reach milestones (see Mission control). Fly, run instruments, and bring capsules home: recovery pays the rest of what instruments found.',
+            'There is no money and no launchpad weight limit. Fly, run instruments, and bring capsules home: recovery pays the rest of what instruments found.',
           ]
         : [
         `You have ${formatFunds(sim.catalog.career.startFunds)} and a small rocket's worth of research: a capsule, a parachute, small tanks and one engine.`,
@@ -1592,9 +1598,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (mode === 'builder') {
         const career = scene.state.career;
         builder.setRules(allowed(career, sim.catalog));
-        builder.setLaunchIssues(career ? launchIssues(launchFunds(career, sim), launchMassLimitKg(career, sim)) : []);
+        builder.setLaunchIssues(career ? launchIssues(launchFunds(career, sim), launchMassLimitKg(career, sim, scene.state.rules.scienceMode)) : []);
         builder.frame(width, height);
-        const line = career ? builderCareerText(launchFunds(career, sim), launchMassLimitKg(career, sim)) : '';
+        const line = career ? builderCareerText(launchFunds(career, sim), launchMassLimitKg(career, sim, scene.state.rules.scienceMode)) : '';
         if (builderPanel.careerLine.textContent !== line) builderPanel.careerLine.textContent = line;
       } else if (mode === 'menu') {
         // Nothing moves on the main menu.

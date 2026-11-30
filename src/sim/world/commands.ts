@@ -8,6 +8,7 @@ import { nextStageToFire } from '../vessel/staging';
 import { controlTorqueNm, partOwner, thrusting } from './advanceVessel';
 import { pump, pumpBlocker } from '../vessel/pump';
 import { feedPlan, fireableEngines, rcsThrusters } from '../vessel/feed';
+import { failedIgnitions } from './reliability';
 import { getBody } from '../bodies/system';
 import { findNextEvent } from '../orbit/events';
 import { vesselKinematics } from './kinematics';
@@ -329,6 +330,7 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
     }
 
     case 'toggleRcs': {
+      if (world.rules.rcsDisabled) return unchanged(world);
       const { rcsOff: _off, ...rest } = vessel;
       return updated(world, vessel.rcsOff ? rest : { ...rest, rcsOff: true });
     }
@@ -415,8 +417,16 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
   const lit = fireableEngines(assemble(kept.blueprint, sim.catalog))
     .filter(({ part }) => part.stage === firing)
     .map(({ part }) => part.instanceId);
-  if (lit.length > 0) {
-    events.push({ type: 'engineIgnited', timeS: world.timeS, vesselId: vessel.id, engineId: lit[0]!, engineIds: lit });
+  // In a game with ignition failures some of them do not light: they are switched off (the player may switch them on to try again).
+  const failed = failedIgnitions(vessel.id, lit, firing, world.rules);
+  if (failed.length > 0) {
+    kept = { ...kept, disabledEngines: [...new Set([...kept.disabledEngines, ...failed])] };
+    current = withVessel(current, kept);
+    for (const partId of failed) events.push({ type: 'engineFailed', timeS: world.timeS, vesselId: vessel.id, partId, cause: 'ignition' });
+  }
+  const working = lit.filter((id) => !failed.includes(id));
+  if (working.length > 0) {
+    events.push({ type: 'engineIgnited', timeS: world.timeS, vesselId: vessel.id, engineId: working[0]!, engineIds: working });
   }
 
   // A parachute waits, and opens by itself when it is low, descending and slow enough (see advanceVessel).
