@@ -268,7 +268,13 @@ export function vesselStats(blueprint: Blueprint, catalog: Catalog, options: Sta
       const atStart = thrustTorqueNm(igniting, startProps.comAcrossM, startProps.comM);
       const atEnd = thrustTorqueNm(igniting, endProps.comAcrossM, endProps.comM);
       const torqueNm = Math.abs(atEnd) > Math.abs(atStart) ? atEnd : atStart;
-      const rawTorqueNm = assembly.allParts.reduce((sum, part) => sum + (part.def.command?.torqueNm ?? 0), 0);
+      const wheelTorqueNm = assembly.allParts.reduce((sum, part) => sum + (part.def.command?.torqueNm ?? 0), 0);
+      // The gimbals of the engines this press lights add turning torque while they burn (as the flight sim counts it, in vacuum).
+      const gimbalNm = igniting.reduce(
+        (sum, engine) => (engine.def.engine?.gimbalDeg && partAcrossDirection(engine) === 0 ? sum + thrustAt(engine.def.engine, 0, engine.thrustLimit) * Math.abs(startProps.comM - engine.bottomM) * Math.sin((engine.def.engine.gimbalDeg * Math.PI) / 180) : sum),
+        0,
+      );
+      const rawTorqueNm = wheelTorqueNm + gimbalNm;
       const controlTorqueNm = limitedTorqueNm(rawTorqueNm, startProps.inertiaKgM2, options.control.minRadS2, options.control.maxRadS2);
       offCentre = {
         torqueNm,
