@@ -162,7 +162,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   const half = d / 2;
   const cx = drawnX(part);
   // A sprite, for a part drawn upright with a real pen (not turned or flipped) and with its nozzle not drawn apart for the gimbal swing.
-  if (upright && !bellApart && !part.skin && drawSprite(g, part.def, cx, y, h, d)) return;
+  if (upright && !bellApart && !part.skin && part.topFraction === undefined && drawSprite(g, part.def, cx, y, h, d)) return;
   /** A polygon given relative to the part's centre line. */
   const poly = (points: number[]) => g.poly(points.map((value, index) => (index % 2 === 0 ? value + cx : value)));
   const rect = (x: number, ry: number, w: number, rh: number) => g.rect(cx + x, ry, w, rh);
@@ -218,6 +218,14 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     shadeSolid(g, cx, y, h * 0.7, half, half * 0.82);
     rect(-half * 0.5, y + h * 0.1, d * 0.5, h * 0.12).fill({ color: 0x000000, alpha: 0.25 });
   } else if (part.def.decoupler || part.def.radialDecoupler) {
+    const topHalf = part.def.decoupler && part.topFraction !== undefined ? half * part.topFraction : half;
+    if (topHalf < half) {
+      // A tapering stack decoupler: straight sides from its full width at the foot to `topFraction` of it at the top.
+      poly([-half, y, half, y, topHalf, y + h, -topHalf, y + h]).fill(PALETTE.decoupler);
+      poly([-half + (half - topHalf) * 0.3, y + h * 0.3, half - (half - topHalf) * 0.3, y + h * 0.3, topHalf + (half - topHalf) * 0.3, y + h * 0.7, -topHalf - (half - topHalf) * 0.3, y + h * 0.7]).fill(PALETTE.decouplerStripe);
+      shadeProfile(g, cx, y, h, (t) => half + (topHalf - half) * t);
+      return;
+    }
     rect(-half, y, d, h).fill(PALETTE.decoupler);
     if (part.def.decoupler) rect(-half, y + h * 0.3, d, h * 0.4).fill(PALETTE.decouplerStripe);
     else rect(-half * 0.4, y, d * 0.4, h).fill(PALETTE.decouplerStripe);

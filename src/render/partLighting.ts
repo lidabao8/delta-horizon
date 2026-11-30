@@ -61,6 +61,7 @@ function profile(part: StackPart): { readonly t0: number; readonly t1: number; r
       { t0: 0.75, t1: 1, r0: r(0.75), r1: r(1) },
     ];
   }
+  if (def.decoupler && part.topFraction !== undefined) return [{ t0: 0, t1: 1, r0: half, r1: half * part.topFraction }];
   if (def.shape === 'taper') return [{ t0: 0, t1: 1, r0: half, r1: half * (def.topFraction ?? 0.5) }];
   if (def.heatShield) return [{ t0: 0, t1: 0.7, r0: half, r1: half * 0.82 }, { t0: 0.7, t1: 1, r0: half * 0.82, r1: half * 0.82 }];
   if (def.dockingPort?.kind === 'stack') return [{ t0: 0, t1: 1, r0: half, r1: half * 0.8 }];

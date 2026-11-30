@@ -48,6 +48,12 @@ const PartParamsSchema = z.strictObject({
    * nothing in the sim reads it. A widening of blueprint format 4 with no version bump; absent means the plain white.
    */
   skin: z.string().regex(/^[a-z][a-z-]{0,23}$/).optional(),
+  /**
+   * Stack decouplers only: the width of the top face as a fraction of the bottom one (0.4 to 1), so one decoupler can step
+   * from a wide tank down to a narrow one like an adapter. Absent means a plain cylinder. A widening of blueprint format 4
+   * with no version bump (no older file has it).
+   */
+  topFraction: z.number().min(0.4).max(1).optional(),
 });
 
 /**

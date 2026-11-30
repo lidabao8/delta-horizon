@@ -79,13 +79,16 @@ export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
         issues.push(`${where}.params.lengthM: must be between ${minLengthM} and ${maxLengthM} m (got ${lengthM})`);
       }
     } else if (params.diameterM !== undefined || params.lengthM !== undefined) {
-      issues.push(`${where}.params: only tanks and nose cones can be resized, and "${def.name}" cannot be`);
+      issues.push(`${where}.params: only tanks, nose cones, adapters and stack decouplers can be resized, and "${def.name}" cannot be`);
     }
     if (params.thrustLimit !== undefined && !def.engine) {
       issues.push(`${where}.params.thrustLimit: only engines have a thrust limit, and "${def.name}" is not an engine`);
     }
     if (params.skin !== undefined && !def.tank) {
       issues.push(`${where}.params.skin: only tanks have a color scheme, and "${def.name}" is not a tank`);
+    }
+    if (params.topFraction !== undefined && !(def.decoupler && def.resize)) {
+      issues.push(`${where}.params.topFraction: only stack decouplers can taper, and "${def.name}" cannot`);
     }
     if (params.crossfeed !== undefined && !def.radialDecoupler) {
       issues.push(`${where}.params.crossfeed: only radial decouplers have crossfeed, and "${def.name}" is not one`);

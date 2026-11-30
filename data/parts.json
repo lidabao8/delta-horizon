@@ -112,6 +112,12 @@
       "decoupler": {
         "ejectImpulseNs": 2500
       },
+      "resize": {
+        "minDiameterM": 0.5,
+        "maxDiameterM": 5,
+        "minLengthM": 0.1,
+        "maxLengthM": 0.5
+      },
       "sprite": {
         "image": "sprites/decoupler.png",
         "pixelsPerM": 240

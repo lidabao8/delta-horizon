@@ -21,6 +21,7 @@ import {
   restage,
   setCrossfeed,
   setSkin,
+  setTaper,
   setStage,
   setThrustLimit,
 } from '../sim/vessel/builder';
@@ -81,6 +82,14 @@ type Gesture =
   | { readonly kind: 'carry' };
 
 const snap = (value: number, step: number): number => Math.round(value / step) * step;
+
+/** A stack decoupler's taper steps, top width over bottom: a plain cylinder, then three quarters, then a half. */
+const TAPERS = [1, 0.75, 0.5];
+const nextTaper = (fraction: number): { percent: number; nextPercent: number; next: number } => {
+  const at = TAPERS.findIndex((step) => Math.abs(step - fraction) < 0.01);
+  const next = TAPERS[(at + 1) % TAPERS.length]!;
+  return { percent: Math.round(fraction * 100), nextPercent: Math.round(next * 100), next };
+};
 
 /**
  * The builder: it owns the workbench (the rocket and any loose sections) and
@@ -929,6 +938,7 @@ export class BuilderScene {
         crossfeed: part.crossfeed,
         isTank: Boolean(part.def.tank || part.def.resize),
         ...(part.def.tank ? { skin: { name: tankSkin(part.skin).name, next: nextSkin(part.skin), nextName: tankSkin(nextSkin(part.skin) ?? undefined).name } } : {}),
+        ...(part.def.decoupler && part.def.resize ? { taper: nextTaper(part.topFraction ?? 1) } : {}),
         stageNumber: instance?.stage !== undefined ? instance.stage + 1 : null,
         stageCount: this.stagingRows().length,
         canDelete: part.parentId !== null,
@@ -971,6 +981,9 @@ export class BuilderScene {
         break;
       case 'delete':
         this.deleteSelected();
+        break;
+      case 'taper':
+        this.edit(setTaper(this.design, this.sim.catalog, id, action.topFraction));
         break;
       case 'skin':
         this.edit(setSkin(this.design, this.sim.catalog, id, action.skin));

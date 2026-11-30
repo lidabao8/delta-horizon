@@ -48,4 +48,11 @@ describe('every kind of part reaches its own drawing', () => {
     const dropped = colorsFor([{ id: 'd', partId: 'decoupler' }, { id: 't', partId: 'tank' }, { id: 'e', partId: 'engine-a' }]);
     expect(dropped.has(PALETTE.shroud)).toBe(true);
   });
+
+  it('draws a tapered decoupler and a shroud that widens to the tank above its engine', () => {
+    const tapered = colorsFor([{ id: 'c', partId: 'capsule' }, { id: 'd', partId: 'decoupler', params: { diameterM: 1.25, topFraction: 0.5 } }, { id: 't', partId: 'tank' }]);
+    expect(tapered.has(PALETTE.decoupler)).toBe(true);
+    const shrouded = colorsFor([{ id: 't', partId: 'tank', params: { diameterM: 2 } }, { id: 'e', partId: 'engine-v' }, { id: 'd', partId: 'decoupler' }, { id: 'b', partId: 'tank' }]);
+    expect(shrouded.has(PALETTE.shroud)).toBe(true);
+  });
 });

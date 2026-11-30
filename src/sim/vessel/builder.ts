@@ -433,6 +433,16 @@ export function setSkin(blueprint: Blueprint, catalog: Catalog, id: string, skin
   return withParams(blueprint, id, ({ skin: _old, ...params }) => (skin === null ? params : { ...params, skin }));
 }
 
+/** Tapers a stack decoupler (and its twin): `topFraction` is its top width over its bottom width, 0.4 to 1; 1 makes it a cylinder again. */
+export function setTaper(blueprint: Blueprint, catalog: Catalog, id: string, topFraction: number): Blueprint {
+  const part = byId(blueprint, id);
+  const def = part ? catalog.parts[part.partId] : undefined;
+  if (!part || !def?.decoupler || !def.resize) return blueprint;
+  const fraction = clamp(topFraction, 0.4, 1);
+  if ((part.params?.topFraction ?? 1) === fraction) return blueprint;
+  return withParams(blueprint, id, ({ topFraction: _old, ...params }) => (fraction >= 1 ? params : { ...params, topFraction: fraction }));
+}
+
 /**
  * Moves a part the stage key fires (and its twin) into stage `stage`; one past
  * the last stage makes a new last stage. The design keeps its stage numbers

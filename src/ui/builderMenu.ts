@@ -15,6 +15,8 @@ export interface BuilderMenuFacts {
   readonly isTank: boolean;
   /** A real tank (not a nose cone): its colour scheme's name, and the next one's (Milestone LF). */
   readonly skin?: { readonly name: string; readonly nextName: string; readonly next: string | null };
+  /** A stack decoupler's taper: its top width as a percent of its bottom one, and what a click sets next (as a fraction). */
+  readonly taper?: { readonly percent: number; readonly nextPercent: number; readonly next: number };
   /** The part's place in the staging list (1 is the first press), or null when the stage key does not fire it. */
   readonly stageNumber: number | null;
   readonly stageCount: number;
@@ -37,6 +39,7 @@ export type BuilderMenuAction =
   | { readonly kind: 'flip' }
   | { readonly kind: 'delete' }
   | { readonly kind: 'skin'; readonly skin: string | null }
+  | { readonly kind: 'taper'; readonly topFraction: number }
   /** Save the part and everything hanging from it to the library as a subassembly (Milestone UX). */
   | { readonly kind: 'subassembly' }
   /** Put the part in an action group, 1 to 9, or none (Milestone UX). */
@@ -93,6 +96,7 @@ export function builderMenuModel(facts: BuilderMenuFacts): BuilderMenuModel {
     items.push({ label: `Action group: ${facts.group ?? 'none'} (click for ${next ?? 'none'})`, action: { kind: 'group', group: next } });
   }
   if (facts.skin) items.push({ label: `Color: ${facts.skin.name} (click for ${facts.skin.nextName})`, action: { kind: 'skin', skin: facts.skin.next } });
+  if (facts.taper) items.push({ label: `Taper: ${facts.taper.percent}% at the top (click for ${facts.taper.nextPercent}%)`, action: { kind: 'taper', topFraction: facts.taper.next } });
   items.push({ label: 'Save as subassembly', action: { kind: 'subassembly' } });
   items.push({ label: facts.mirrored ? 'Delete (and its twin)' : 'Delete', action: { kind: 'delete' }, disabled: !facts.canDelete });
   return { title: facts.name, items };
