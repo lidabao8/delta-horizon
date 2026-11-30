@@ -1,5 +1,6 @@
-import { Container, Graphics, Sprite } from 'pixi.js';
-import { planetTexture } from './planetTexture';
+import { Container, Graphics } from 'pixi.js';
+import { drawAtmosphereBands, drawNight, drawPlanet, facetCount, type PlanetFrame } from './planetShape';
+import { atmosphereRings } from './skyColour';
 import type { Assembly } from '../sim/vessel/assemble';
 import { StarLayer } from './flightView/stars';
 import { drawVessel } from './flightView/vesselGraphic';
@@ -14,8 +15,6 @@ export class SceneBackdrop {
   readonly container = new Container();
   private readonly stars = new StarLayer();
   private readonly scene = new Graphics();
-  private readonly planet = new Sprite();
-  private readonly shade = new Graphics();
   private readonly rocketHolder = new Container();
   private readonly rocket = new Graphics();
   private readonly plume = new Graphics();
@@ -26,8 +25,7 @@ export class SceneBackdrop {
     this.lighting.setShapes(litShapes(assembly));
     this.rocket.filters = [this.lighting];
     this.rocketHolder.addChild(this.plume, this.rocket);
-    this.planet.anchor.set(0.5);
-    this.container.addChild(this.stars.container, this.scene, this.planet, this.shade, this.rocketHolder);
+    this.container.addChild(this.stars.container, this.scene, this.rocketHolder);
     this.container.visible = false;
   }
 
@@ -47,27 +45,15 @@ export class SceneBackdrop {
     this.stars.update(width, height, 0.15);
     this.stars.setSun(Math.PI * 0.82, 0.9, width, height);
     const g = this.scene.clear();
-    // Cradle, large, low on the right: atmosphere rings, the ground, seas, clouds, and its night side away from the sun.
+    // Cradle, large, low on the right: the same faceted world as flight and the map, turning slowly, its night side toward
+    // the lower right (the sun is up and to the left).
     const r = height * 0.85;
-    const cx = width * 0.78;
-    const cy = height * 1.38;
-    for (let i = 6; i >= 1; i -= 1) g.circle(cx, cy, r * (1 + i * 0.012)).fill({ color: 0x62b2f2, alpha: 0.07 });
-    // Cradle's own texture, turning slowly; its night side toward the lower right (the sun is up and to the left).
-    this.planet.visible = true;
-    this.planet.texture = planetTexture({ id: 'cradle', surface: 'grass', groundColor: 0x567f3f, seaColor: 0x2a5f93, cloudColor: 0xffffff });
-    this.planet.position.set(cx, cy);
-    this.planet.width = this.planet.height = r * 2;
-    this.planet.rotation = timeS * 0.004;
-    const shade = this.shade.clear();
-    const away = Math.atan2(0.6, 0.8);
-    for (const [spread, alpha] of [[Math.PI / 2 + 0.3, 0.1], [Math.PI / 2 + 0.18, 0.1], [Math.PI / 2 + 0.06, 0.1], [Math.PI / 2 - 0.06, 0.12], [Math.PI / 2 - 0.18, 0.12], [Math.PI / 2 - 0.3, 0.12]] as const) {
-      const points: number[] = [];
-      for (let i = 0; i <= 64; i += 1) {
-        const a = away - spread + (2 * spread * i) / 64;
-        points.push(cx + r * Math.cos(a), cy + r * Math.sin(a));
-      }
-      shade.poly(points).fill({ color: 0x02040a, alpha });
-    }
+    const radiusM = 640_000;
+    const k = r / radiusM;
+    const shape: PlanetFrame = { cx: width * 0.78, cy: height * 1.38, k, flip: true, rotationRad: timeS * 0.004, radiusM, n: facetCount(radiusM, k) };
+    drawAtmosphereBands(g, shape, atmosphereRings(70_000, 5_600, 0x7ab6e6, 0x1f4f9c));
+    drawPlanet(g, shape, { groundColor: 0x567f3f, soilColor: 0x5a4632, surface: 'grass', seaColor: 0x2a5f93, padLongitudeRad: null }, k, null);
+    drawNight(g, shape, Math.PI - Math.atan2(0.6, 0.8));
 
     // The rocket, burning, drifting a little.
     const zoom = height / 70;

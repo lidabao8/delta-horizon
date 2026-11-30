@@ -1,3 +1,4 @@
+import { terrainHeightM } from '../sim/bodies/terrain';
 import { massParts, type Assembly } from '../sim/vessel/assemble';
 import { nightFraction } from '../render/flightView/night';
 import { VerticalAlignment, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, zoomByWheel, type Camera } from '../render/camera';
@@ -269,6 +270,20 @@ export class FlightScene {
     this.zoom = zoomByWheel(this.zoom, wheelDeltaY);
   }
 
+  /** The flight camera's zoom (pixels per metre), for the smooth hand-over to the map (Milestone LF). */
+  get zoomLevel(): number {
+    return this.zoom;
+  }
+
+  setZoom(zoom: number): void {
+    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+  }
+
+  /** Whether the flight camera is as far out as it goes: zooming out further hands over to the map. */
+  get atFarthestZoom(): boolean {
+    return this.zoom <= MIN_ZOOM * 1.0001;
+  }
+
   /** Advances the world by one fixed step, with the keys held and pressed during it. */
   step(held: ReadonlySet<Action>, pressed: readonly Action[]): void {
     const flown0 = activeVessel(this.world);
@@ -487,6 +502,9 @@ export class FlightScene {
         ...(appearance.seaColor ? { seaColor: hexToNumber(appearance.seaColor) } : {}),
         ...(appearance.clouds ? { cloudColor: hexToNumber(appearance.clouds) } : {}),
         rotationRad: bodyRotationAt(body, timeS),
+        soilColor: hexToNumber(appearance.soilColor),
+        ...(body.terrain ? { heightAt: (lon: number) => terrainHeightM(body, lon) } : {}),
+        padLongitudeRad: body.launchSite?.longitudeRad ?? null,
       };
     });
 
@@ -958,7 +976,10 @@ export class FlightScene {
       tuning.alignBlendOutByM,
     );
     // The world direction π/2 + rotationRad is up the screen: Chase puts the nose there, Free keeps world +y there.
-    const rotationRad = this.cameraMode === 'chase' && flownAngleRad !== null ? flownAngleRad - Math.PI / 2 : this.cameraMode === 'free' ? 0 : autoRad;
+    const turnedRad = this.cameraMode === 'chase' && flownAngleRad !== null ? flownAngleRad - Math.PI / 2 : this.cameraMode === 'free' ? 0 : autoRad;
+    // Milestone LF: zoomed far out, the view turns north up, so it meets the map (which never turns) without a jump.
+    const t = Math.min(1, Math.max(0, Math.log(this.zoom / (MIN_ZOOM * 8)) / Math.log(1 / 8)));
+    const rotationRad = wrapPi(turnedRad) * (1 - t * t * (3 - 2 * t));
     return { focus, zoom: this.zoom, rotationRad, screenWidth, screenHeight };
   }
 

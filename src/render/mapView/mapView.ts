@@ -1,5 +1,5 @@
-import { Container, Graphics, Sprite, Text } from 'pixi.js';
-import { planetTexture } from '../planetTexture';
+import { Container, Graphics, Text } from 'pixi.js';
+import { drawAtmosphereBands, drawNight, drawPlanet, facetCount, pushRing, type PlanetFrame } from '../planetShape';
 import type { Vec2 } from '../../sim/math/vec2';
 import { atmosphereRings } from '../skyColour';
 import { StarLayer } from '../flightView/stars';
@@ -42,6 +42,10 @@ export interface MapBody {
   readonly seaColor?: number;
   readonly cloudColor?: number;
   readonly rotationRad?: number;
+  /** The soil under the surface, the sim's terrain and the launch site: the same faceted world as the flight view. */
+  readonly soilColor?: number;
+  readonly heightAt?: (longitudeRad: number) => number;
+  readonly padLongitudeRad?: number | null;
 }
 
 export interface MapVessel {
@@ -197,12 +201,11 @@ export class MapView {
   /** Event icons drawn this frame, for hover and pinning: key, screen point. */
   private eventIcons: { key: string; at: Vec2 }[] = [];
 
-  /** Milestone LF: each world as a textured ball (`planetTexture`), between the orbit lines and the icons. */
-  private readonly planetLayer = new Container();
-  private readonly planetSprites = new Map<string, Sprite>();
+  /** Milestone LF: each world as the same faceted cross-section as the flight view (`planetShape`), between the orbit lines and the icons. */
+  private readonly planets = new Graphics();
 
   constructor() {
-    this.container.addChild(this.stars.container, this.lines, this.planetLayer, this.icons, this.labelLayer);
+    this.container.addChild(this.stars.container, this.lines, this.planets, this.icons, this.labelLayer);
   }
 
   /** Where the pointer is (for showing an event's label on hover, KSP-style). */
@@ -280,6 +283,20 @@ export class MapView {
     return Math.hypot(at.x - this.size.width / 2, at.y - this.size.height / 2) - radiusPx > reach;
   }
 
+  /** The map's zoom (pixels per metre), for the smooth hand-over from and to the flight view (Milestone LF). */
+  get zoomLevel(): number {
+    return this.zoom;
+  }
+
+  setZoom(zoom: number): void {
+    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+  }
+
+  /** Whether the map is centred on this vessel, not panned away from it: zooming in there hands back to the flight view. */
+  followsVessel(id: string): boolean {
+    return !this.systemScope && this.focus?.kind === 'vessel' && this.focus.id === id && Math.hypot(this.pan.x, this.pan.y) * this.zoom < 40;
+  }
+
   zoomBy(wheelDeltaY: number): void {
     this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * Math.exp(-wheelDeltaY * 0.0015)));
   }
@@ -351,40 +368,41 @@ export class MapView {
       this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, STYLE_COLORS[orbit.style], 2, orbit.range, orbit.style === 'current', orbit.style === 'planned', fadeFrom);
     }
 
-    const shownPlanets = new Set<string>();
+    this.planets.clear();
     for (const body of frame.bodies) {
       const at = this.toScreen(body.position);
       const radiusPx = Math.max(3, body.radiusM * this.zoom);
       if (this.farOff(at, radiusPx)) continue;
-      if (body.atmosphereM > 0) {
-        for (const ring of atmosphereRings(body.atmosphereM, body.scaleHeightM, body.skyColor, body.skyHighColor)) {
-          this.lines.circle(at.x, at.y, radiusPx + ring.altitudeM * this.zoom).fill({ color: ring.color, alpha: ring.alpha });
-        }
-      }
-      if (body.surface) {
-        let sprite = this.planetSprites.get(body.id);
-        if (!sprite) {
-          sprite = new Sprite(planetTexture({ id: body.id, surface: body.surface, groundColor: body.color, ...(body.seaColor !== undefined ? { seaColor: body.seaColor } : {}), ...(body.cloudColor !== undefined ? { cloudColor: body.cloudColor } : {}) }));
-          sprite.anchor.set(0.5);
-          this.planetSprites.set(body.id, sprite);
-          this.planetLayer.addChild(sprite);
-        }
-        sprite.visible = true;
-        sprite.position.set(at.x, at.y);
-        sprite.width = sprite.height = radiusPx * 2;
-        // The screen's y runs down, so the world's turn is the other way round on screen.
-        sprite.rotation = -(body.rotationRad ?? 0);
-        shownPlanets.add(body.id);
-        this.nightSide(at, radiusPx, body.position);
+      const k = radiusPx / body.radiusM;
+      const shape: PlanetFrame = {
+        cx: at.x,
+        cy: at.y,
+        k,
+        flip: true,
+        rotationRad: body.rotationRad ?? 0,
+        radiusM: body.radiusM,
+        n: facetCount(body.radiusM, k),
+        heightAt: body.heightAt,
+      };
+      if (body.atmosphereM > 0) drawAtmosphereBands(this.planets, shape, atmosphereRings(body.atmosphereM, body.scaleHeightM, body.skyColor, body.skyHighColor));
+      if (body.surface || body.orbit) {
+        drawPlanet(this.planets, shape, { groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null }, k, null);
+        // The night side, away from the root star (at the origin).
+        if (radiusPx >= 4 && (body.position.x !== 0 || body.position.y !== 0)) drawNight(this.planets, shape, Math.atan2(-body.position.y, -body.position.x));
       } else {
-        // The star: a bright disc with a soft corona.
-        for (const [k, alpha] of [[1.6, 0.08], [1.3, 0.14]] as const) this.icons.circle(at.x, at.y, radiusPx * k).fill({ color: 0xffe9b0, alpha });
-        this.icons.circle(at.x, at.y, radiusPx).fill(0xfff4d6);
+        // The star: a bright polygon with a soft faceted corona.
+        for (const [scale, alpha] of [[1.6, 0.08], [1.3, 0.14]] as const) {
+          const corona: number[] = [];
+          pushRing(corona, shape, body.radiusM * scale);
+          this.planets.poly(corona).fill({ color: 0xffe9b0, alpha });
+        }
+        const disc: number[] = [];
+        pushRing(disc, shape, body.radiusM);
+        this.planets.poly(disc).fill(0xfff4d6);
       }
       if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
       this.label(body.name, at.x, at.y + radiusPx + 6, 0.5, false, `body:${body.id}`);
     }
-    for (const [id, sprite] of this.planetSprites) if (!shownPlanets.has(id)) sprite.visible = false;
 
     frame.orbits.forEach((orbit, index) => {
       if (orbit.periapsis) this.apsis(orbit, 0, orbit.periapsis.label, false, `pe:${index}`);
@@ -607,19 +625,6 @@ export class MapView {
 
 
   /** The half of a world away from the star in shadow, with a soft edge (two overlapping half-discs), inside its circle. */
-  private nightSide(at: Vec2, radiusPx: number, position: Vec2): void {
-    if (radiusPx < 4 || (position.x === 0 && position.y === 0)) return;
-    const sun = this.toScreen({ x: 0, y: 0 });
-    const away = Math.atan2(at.y - sun.y, at.x - sun.x);
-    for (const [spread, alpha] of [[Math.PI / 2 + 0.3, 0.1], [Math.PI / 2 + 0.18, 0.1], [Math.PI / 2 + 0.06, 0.1], [Math.PI / 2 - 0.06, 0.12], [Math.PI / 2 - 0.18, 0.12], [Math.PI / 2 - 0.3, 0.12]] as const) {
-      const points: number[] = [];
-      for (let i = 0; i <= 48; i += 1) {
-        const a = away - spread + (2 * spread * i) / 48;
-        points.push(at.x + radiusPx * Math.cos(a), at.y + radiusPx * Math.sin(a));
-      }
-      this.icons.poly(points).fill({ color: 0x02040a, alpha });
-    }
-  }
 
   /** The target's mark: a ring broken into four arcs with ticks pointing inward, unlike any other marker. */
   private targetRing(x: number, y: number, radiusPx: number): void {

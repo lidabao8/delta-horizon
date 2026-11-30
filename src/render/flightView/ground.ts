@@ -1,7 +1,7 @@
-import { Container, Graphics, Sprite } from 'pixi.js';
-import { planetTexture } from '../planetTexture';
+import { Container, Graphics } from 'pixi.js';
+import { drawNight, drawPlanet, facetCount, facetHeightM, isSea, layerDepths, mixColor, pushSurface, type PlanetFrame, type PlanetLook } from '../planetShape';
 import { PALETTE, shade } from '../palette';
-import { arcSegments, pushArc, visibleHalfAngle, type ArcView } from './arc';
+import { pushArc, visibleHalfAngle, type ArcView } from './arc';
 import { PAD_BLEND_M, PAD_FLAT_M } from '../../sim/bodies/terrain';
 
 /** Candidate spacings for the surface markings, in metres along the ground. */
@@ -35,26 +35,6 @@ export interface PadPlacement {
   readonly longitudeRad: number;
 }
 
-/**
- * Points along the ground (the sim's terrain), like `pushArc` at the body's radius but following the hills: each point at
- * its own body-fixed longitude's height, less `depthM` below it. With no terrain it is exactly `pushArc`.
- */
-function pushGround(out: number[], view: ArcView, radiusM: number, rotationRad: number, heightAt: ((lon: number) => number) | undefined, fromRad: number, toRad: number, segments: number, depthM = 0): void {
-  if (!heightAt) {
-    pushArc(out, view, radiusM - depthM, fromRad, toRad, segments);
-    return;
-  }
-  for (let i = 0; i <= segments; i += 1) {
-    const angle = fromRad + ((toRad - fromRad) * i) / segments;
-    const r = radiusM + heightAt(angle - rotationRad) - depthM;
-    out.push(view.centreX + r * Math.cos(angle), view.centreY + r * Math.sin(angle));
-  }
-}
-
-/** Enough points to follow the hills: about one every `spacingM` of ground, and never fewer than the round arc needs. */
-const groundSegments = (spanRad: number, radiusM: number, zoom: number, terrain: boolean, max = 256): number =>
-  terrain ? Math.min(1024, Math.max(arcSegments(spanRad, radiusM, zoom, max), Math.ceil((Math.abs(spanRad) * radiusM) / 150))) : arcSegments(spanRad, radiusM, zoom, max);
-
 // ---- Deterministic noise along the body-fixed longitude (drawing only) ----
 
 /** A hash of an integer to [0, 1). */
@@ -73,11 +53,7 @@ export function valueNoise(t: number, seed = 0): number {
   return hash01(i + seed * 7919) * (1 - s) + hash01(i + 1 + seed * 7919) * s;
 }
 
-/** Mixes two colours: 0 gives `a`, 1 gives `b`. */
-export function mixColor(a: number, b: number, t: number): number {
-  const ch = (shift: number) => Math.round(((a >> shift) & 255) * (1 - t) + ((b >> shift) & 255) * t);
-  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
-}
+export { mixColor };
 
 const HILL_AMPLITUDE_M: Readonly<Record<SurfaceKind, number>> = { grass: 900, rock: 1500, sand: 380, regolith: 700, scorched: 650 };
 /** No decorative hills or seas this close to the pad: the sim's own flat zone (`bodies/terrain.ts`), so the two agree. */
@@ -96,15 +72,13 @@ export class GroundLayer {
   private readonly soil = new Graphics();
   private readonly surface = new Graphics();
   private readonly detail = new Graphics();
-  private readonly planet = new Sprite();
   private readonly pad = new Graphics();
   private padLongitudeRad: number | null = null;
   private radiusM = 1;
+  private frame: PlanetFrame | null = null;
 
   constructor() {
-    this.planet.anchor.set(0.5);
-    this.planet.visible = false;
-    this.container.addChild(this.hills, this.soil, this.planet, this.surface, this.detail, this.pad);
+    this.container.addChild(this.hills, this.soil, this.surface, this.detail, this.pad);
   }
 
   update(
@@ -114,7 +88,6 @@ export class GroundLayer {
     style: GroundStyle,
     pad: PadPlacement | null,
   ): void {
-    this.planet.visible = false;
     this.hills.clear();
     this.soil.clear();
     this.surface.clear();
@@ -122,6 +95,19 @@ export class GroundLayer {
     this.pad.clear();
     this.padLongitudeRad = pad?.longitudeRad ?? null;
     this.radiusM = bodyRadiusM;
+    // The world's shape (Milestone LF, SFS style): the same faceted outline as the map and the world seen whole.
+    const frame: PlanetFrame = {
+      cx: view.centreX,
+      cy: view.centreY,
+      k: 1,
+      flip: false,
+      rotationRad: bodyRotationRad,
+      radiusM: bodyRadiusM,
+      n: facetCount(bodyRadiusM, view.zoom),
+      heightAt: style.heightAt,
+    };
+    this.frame = frame;
+    const look: PlanetLook = { groundColor: style.groundColor, soilColor: style.soilColor, surface: style.surface, seaColor: style.seaColor, padLongitudeRad: this.padLongitudeRad };
 
     // The decorative haze hills only on a world without real terrain: where the ground has hills of its own, they would read
     // as solid ground the rocket passes in front of or sinks into.
@@ -138,53 +124,19 @@ export class GroundLayer {
     }
 
     if (halfAngle >= Math.PI * 0.98) {
-      this.drawWholeWorld(view, bodyRadiusM, bodyRotationRad, style);
+      drawPlanet(this.soil, frame, look, view.zoom, null);
+      if (style.sunRad !== undefined) drawNight(this.detail, frame, style.sunRad);
       return;
-    } else {
-      const from = view.focusAngleRad - halfAngle;
-      const to = view.focusAngleRad + halfAngle;
-      const points: number[] = [];
-      pushGround(points, view, bodyRadiusM, bodyRotationRad, style.heightAt, from, to, groundSegments(2 * halfAngle, bodyRadiusM, view.zoom, Boolean(style.heightAt)));
-      // Close the shape well below the bottom of the screen.
-      const deepRadiusM = Math.max(0, bodyRadiusM - 2.5 * view.viewRadiusM);
-      pushArc(points, view, deepRadiusM, to, from, 1);
-      this.soil.poly(points).fill(style.soilColor);
     }
-
+    const from = view.focusAngleRad - halfAngle;
+    const to = view.focusAngleRad + halfAngle;
+    // Close the shape well below the bottom of the screen.
+    const deepRadiusM = Math.max(0, bodyRadiusM - 2.5 * view.viewRadiusM);
+    drawPlanet(this.soil, frame, look, view.zoom, { fromRad: from, toRad: to, deepRadiusM });
     this.drawSurfaceBands(view, bodyRadiusM, bodyRotationRad, halfAngle, style);
     if (style.surface) this.drawDetail(view, bodyRadiusM, bodyRotationRad, halfAngle, style);
     if (pad) this.drawPad(view, bodyRadiusM, bodyRotationRad + pad.longitudeRad, halfAngle);
   }
-
-  /**
-   * The world seen whole from space (Milestone LF, B4.1): its surface colour, seas or craters or dunes as patches, clouds,
-   * and the night side away from its star. Drawing only.
-   */
-  private drawWholeWorld(view: ArcView, radiusM: number, rotationRad: number, style: GroundStyle): void {
-    // Milestone LF: the world's own texture (`planetTexture`), cut to its circle, turning with it.
-    const sprite = this.planet;
-    sprite.texture = planetTexture({
-      id: style.planetId ?? 'world',
-      ...(style.surface ? { surface: style.surface } : {}),
-      groundColor: style.groundColor,
-      ...(style.seaColor !== undefined ? { seaColor: style.seaColor } : {}),
-      ...(style.cloudColor !== undefined ? { cloudColor: style.cloudColor } : {}),
-    });
-    sprite.visible = true;
-    sprite.position.set(view.centreX, view.centreY);
-    sprite.width = sprite.height = radiusM * 2;
-    sprite.rotation = rotationRad;
-    // The night side: the half away from the star, with a soft edge (two overlapping half-discs), inside the circle.
-    if (style.sunRad !== undefined) {
-      const away = style.sunRad + Math.PI;
-      for (const [spread, alpha] of [[Math.PI / 2 + 0.3, 0.1], [Math.PI / 2 + 0.18, 0.1], [Math.PI / 2 + 0.06, 0.1], [Math.PI / 2 - 0.06, 0.12], [Math.PI / 2 - 0.18, 0.12], [Math.PI / 2 - 0.3, 0.12]] as const) {
-        const points: number[] = [];
-        pushArc(points, view, radiusM, away - spread, away + spread, 64);
-        this.detail.poly(points).fill({ color: 0x02040a, alpha });
-      }
-    }
-  }
-
 
   /** Metres along the ground from the pad to a body-fixed longitude (Infinity with no pad). */
   private fromPadM(longitudeRad: number): number {
@@ -194,13 +146,6 @@ export class GroundLayer {
     return Math.abs(d) * this.radiusM;
   }
 
-  /** Whether a body-fixed longitude is sea, on a grass world: broad stretches, never near the pad. */
-  private isSea(longitudeRad: number, style: GroundStyle): boolean {
-    if (style.surface !== 'grass' || style.seaColor === undefined) return false;
-    if (this.fromPadM(longitudeRad) < PAD_CLEAR_M * 2) return false;
-    return valueNoise((longitudeRad * this.radiusM) / 22_000, 3) < 0.34;
-  }
-
   /** Height of the distant hills at a body-fixed longitude (m), fading to nothing near the pad and at sea. */
   private hillHeightM(longitudeRad: number, style: GroundStyle): number {
     const kind = style.surface!;
@@ -208,7 +153,7 @@ export class GroundLayer {
     let h = 0.55 * valueNoise(x / 7000, 1) + 0.3 * valueNoise(x / 2200, 2) + 0.15 * valueNoise(x / 650, 4);
     h = Math.max(0, h - 0.25) / 0.75;
     const padFade = Math.min(1, Math.max(0, (this.fromPadM(longitudeRad) - PAD_CLEAR_M * 0.5) / PAD_CLEAR_M));
-    if (this.isSea(longitudeRad, style)) return 0;
+    if (isSea(this.look(style), this.radiusM, longitudeRad)) return 0;
     return h * HILL_AMPLITUDE_M[kind] * padFade;
   }
 
@@ -242,53 +187,35 @@ export class GroundLayer {
     this.hills.poly([...near, ...base]).fill(hazeNear);
   }
 
-  /** The surface layer, in bands that alternate between two shades, under a lighter top strip (sea where there is sea). */
-  private drawSurfaceBands(
-    view: ArcView,
-    bodyRadiusM: number,
-    bodyRotationRad: number,
-    halfAngle: number,
-    style: GroundStyle,
-  ): void {
-    const depthM = Math.max(1.5, 6 / view.zoom);
-    const spacingM =
-      MARK_SPACINGS_M.find((spacing) => spacing * view.zoom >= MIN_MARK_PX) ?? MARK_SPACINGS_M.at(-1)!;
+  /**
+   * Bands along the ground at regular intervals, so speed over the ground is visible: every other band a shade darker in the
+   * ground layer, every tenth darker still. Drawn over the layers, on the same facets; none on the sea.
+   */
+  private drawSurfaceBands(view: ArcView, bodyRadiusM: number, bodyRotationRad: number, halfAngle: number, style: GroundStyle): void {
+    const frame = this.frame!;
+    const { topM, groundM } = layerDepths(bodyRadiusM, view.zoom);
+    const spacingM = MARK_SPACINGS_M.find((spacing) => spacing * view.zoom >= MIN_MARK_PX) ?? MARK_SPACINGS_M.at(-1)!;
     const stepRad = spacingM / bodyRadiusM;
-
     // Band k covers body-fixed longitudes [k, k + 1) · stepRad.
     const first = Math.floor((view.focusAngleRad - halfAngle - bodyRotationRad) / stepRad);
     const last = Math.floor((view.focusAngleRad + halfAngle - bodyRotationRad) / stepRad);
     if (last - first > 2000) return;
-
     const subtle = style.surface !== undefined;
-    const colors = [style.groundColor, shade(style.groundColor, subtle ? 0.975 : 0.86)];
-    const topM = Math.max(0.5, 3 / view.zoom);
     for (let k = first; k <= last; k += 1) {
+      const tenth = k % 10 === 0;
+      if (!tenth && Math.abs(k) % 2 === 0) continue;
+      if (isSea(this.look(style), bodyRadiusM, k * stepRad + stepRad / 2)) continue;
       const from = bodyRotationRad + k * stepRad;
       const to = from + stepRad;
-      const segments = groundSegments(stepRad, bodyRadiusM, view.zoom, Boolean(style.heightAt), 64);
-      const sea = this.isSea(k * stepRad + stepRad / 2, style);
       const points: number[] = [];
-      pushGround(points, view, bodyRadiusM, bodyRotationRad, style.heightAt, from, to, segments);
-      pushGround(points, view, bodyRadiusM, bodyRotationRad, style.heightAt, to, from, segments, depthM);
-      // Every tenth band is darker still, as a longer-range reference.
-      const color = sea ? style.seaColor! : k % 10 === 0 ? shade(style.groundColor, subtle ? 0.93 : 0.7) : colors[Math.abs(k) % 2]!;
-      this.surface.poly(points).fill(color);
-      if (!subtle) continue;
-      // The lit top strip: brighter grass, or the sea's foam line.
-      const top: number[] = [];
-      pushGround(top, view, bodyRadiusM, bodyRotationRad, style.heightAt, from, to, segments);
-      pushGround(top, view, bodyRadiusM, bodyRotationRad, style.heightAt, to, from, segments, topM);
-      this.surface.poly(top).fill(sea ? mixColor(style.seaColor!, 0xffffff, 0.3) : shade(style.groundColor, 1.07));
-      // A dirt layer between the surface and the soil, so the ground shades into the earth below instead of stopping.
-      if (!sea) {
-        const dirtM = Math.max(3, 18 / view.zoom);
-        const dirt: number[] = [];
-        pushGround(dirt, view, bodyRadiusM, bodyRotationRad, style.heightAt, from, to, segments, depthM);
-        pushGround(dirt, view, bodyRadiusM, bodyRotationRad, style.heightAt, to, from, segments, depthM + dirtM);
-        this.surface.poly(dirt).fill(mixColor(style.groundColor, style.soilColor, 0.62));
-      }
+      pushSurface(points, frame, from, to, subtle ? topM : 0);
+      pushSurface(points, frame, to, from, groundM);
+      this.surface.poly(points).fill(shade(style.groundColor, tenth ? (subtle ? 0.93 : 0.7) : subtle ? 0.975 : 0.86));
     }
+  }
+
+  private look(style: GroundStyle): PlanetLook {
+    return { groundColor: style.groundColor, soilColor: style.soilColor, surface: style.surface, seaColor: style.seaColor, padLongitudeRad: this.padLongitudeRad };
   }
 
   /** Small things on the ground, every few metres when close: tufts, bushes, rocks, ripples, cracks (drawing only). */
@@ -306,7 +233,7 @@ export class GroundLayer {
     for (let k = first; k <= last; k += 1) {
       const lon = k * stepRad;
       if (this.fromPadM(lon) < 22) continue;
-      if (this.isSea(lon, style)) continue;
+      if (isSea(this.look(style), radiusM, lon)) continue;
       const r = hash01(k);
       const r2 = hash01(k + 101);
       const a = rotationRad + lon + (r2 - 0.5) * stepRad * 0.8;
@@ -314,7 +241,7 @@ export class GroundLayer {
       const uy = Math.sin(a);
       const sx = -uy;
       const sy = ux;
-      const groundR = radiusM + (style.heightAt ? style.heightAt(a - rotationRad) : 0);
+      const groundR = radiusM + facetHeightM(this.frame!, a - rotationRad);
       const bx = view.centreX + groundR * ux;
       const by = view.centreY + groundR * uy;
       const at = (across: number, up: number): [number, number] => [bx + sx * across + ux * up, by + sy * across + uy * up];
