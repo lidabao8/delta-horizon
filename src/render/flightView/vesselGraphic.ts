@@ -39,13 +39,13 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
       // An engine straight above a stack decoupler is shrouded by it: a drawing of the decoupler, so it goes when the decoupler does.
       // A stack decoupler with nothing above it (a stage that has dropped away) keeps its shroud, empty: it left with the decoupler.
       if (index === 0 && part.def.decoupler && !isSideways(part) && !part.reversed) {
-        drawShroud(g, drawnX(part), part.bottomM + part.heightM, part.diameterM * 0.45, part.diameterM);
+        drawShroud(g, drawnX(part), part.bottomM + part.heightM, part.diameterM * 0.45, part.diameterM * (part.topFraction ?? 1));
       }
       const below = column[index + 1];
       if (below && isShrouded(column, index)) {
         // Over the whole engine, widening to the part above it (a tank wider than the decoupler is met flush).
         const above = column[index - 1];
-        drawShroud(g, drawnX(below), below.bottomM + below.heightM, part.heightM, below.diameterM, above && !isSideways(above) ? above.diameterM : part.diameterM);
+        drawShroud(g, drawnX(below), below.bottomM + below.heightM, part.heightM, below.diameterM * (below.topFraction ?? 1), above && !isSideways(above) ? above.diameterM : part.diameterM);
       }
     }
   }

@@ -96,7 +96,7 @@ describe('blueprints', () => {
 
     const resizedCapsule = readRawStarterRocket();
     resizedCapsule.parts[0].params = { diameterM: 2 };
-    expect(() => parseDesign(resizedCapsule, catalog, 'test')).toThrow(/can be resized, and "Capsule" cannot be|cannot be/);
+    expect(() => parseDesign(resizedCapsule, catalog, 'test')).toThrow(/only tanks, nose cones, adapters and stack decouplers can be resized/);
 
     const limitedTank = readRawStarterRocket();
     limitedTank.parts[2].params.thrustLimit = 0.5;
