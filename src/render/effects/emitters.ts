@@ -80,18 +80,27 @@ export class Emitters {
       const at = toBodyFixed(drawingToBody(vessel, source.x, source.y), rotationRad);
       const before = this.lastAt.get(key);
       this.lastAt.set(key, at);
+      // A jump (a new vessel, warp) is not a path; anything a rocket can fly is.
+      const pathM = before && dtS > 0 ? Math.hypot(at.x - before.x, at.y - before.y) : 0;
+      const from = before && dtS > 0 && pathM < 20_000 * dtS + 50 ? before : at;
+      const speedMS = from === at || dtS <= 0 ? 0 : pathM / dtS;
+      const baseRate = smokeRatePerS(source.output, pressureFraction, quality) * (near ? 1.8 : 1);
+      // Fast, the puffs come often enough to touch along the path (no gaps), capped, each shorter-lived and fainter so the
+      // trail costs and weighs about the same.
+      const startSizeM = source.nozzleWidthM * 1.8;
+      const ratePerS = baseRate > 0 ? Math.min(Math.max(baseRate, speedMS / (startSizeM * 0.5)), Math.max(baseRate, 260)) : 0;
+      const thin = baseRate > 0 ? Math.max(0.3, Math.sqrt(baseRate / ratePerS)) : 1;
+      const lifeS = Math.max(0.7, Math.min(near ? 4.5 : 3.5, (baseRate * 3.5) / Math.max(1e-6, ratePerS) + 0.4));
       const owedBefore = this.owed.get(key) ?? 0;
-      const ratePerS = smokeRatePerS(source.output, pressureFraction, quality) * (near ? 1.8 : 1);
       const count = this.due(key, ratePerS, dtS);
       if (count === 0) continue;
-      // Spread this frame's puffs evenly along the nozzle's path since the last frame, each aged by when in the frame it
-      // was made, so a fast rocket leaves an even trail instead of clumps one frame apart. A jump (a new vessel, warp) is not a path.
-      const from = before && dtS > 0 && Math.hypot(at.x - before.x, at.y - before.y) < 2000 * dtS + 50 ? before : at;
+      // Spread this frame's puffs along the nozzle's path since the last frame, each aged by when in the frame it was
+      // made, with a little jitter so the spacing is not regular.
       const dir = drawingDirection(vessel, 0, source.up ? 1 : -1);
       const down = toBodyFixed(dir, rotationRad);
       for (let i = 0; i < count; i += 1) {
         // When in the frame this puff was due: 0 at its start, 1 now.
-        const f = ratePerS * dtS > 0 ? Math.min(1, (i + 1 - owedBefore) / (ratePerS * dtS)) : 1;
+        const f = ratePerS * dtS > 0 ? Math.min(1, Math.max(0, (i + 1 - owedBefore - this.random() * 0.85) / (ratePerS * dtS))) : 1;
         const px = from.x + (at.x - from.x) * f;
         const py = from.y + (at.y - from.y) * f;
         // Along the ground, outward from the nozzle, when the flame is pressed against it; otherwise a slow drift behind.
@@ -105,12 +114,12 @@ export class Emitters {
           ageS: Math.max(0, (1 - f) * dtS),
           vx,
           vy,
-          lifeS: near ? 4.5 : 3.5,
-          startSizeM: source.nozzleWidthM * 1.8,
+          lifeS,
+          startSizeM,
           endSizeM: source.nozzleWidthM * (near ? 11 : 7.5),
           startColor: 0xffd9a0,
           endColor: 0xeeeef2,
-          alpha: 0.78 * Math.min(1, source.output + 0.2) * Math.min(1, Math.sqrt(pressureFraction) * 1.3),
+          alpha: 0.78 * thin * Math.min(1, source.output + 0.2) * Math.min(1, Math.sqrt(pressureFraction) * 1.3),
         });
       }
     }

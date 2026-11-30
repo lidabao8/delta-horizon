@@ -4,7 +4,7 @@ import starterRocketJson from '../../data/starter-rocket.json';
 import tuningJson from '../../data/tuning.json';
 import careerJson from '../../data/career.json';
 import techJson from '../../data/tech.json';
-import { MIN_ZOOM } from '../render/camera';
+import { MIN_ZOOM, mapFadeIn } from '../render/camera';
 import { AudioEngine } from '../audio/audioEngine';
 import { cuesForEvents } from '../audio/eventSounds';
 import type { SimEvent } from '../sim/world/events';
@@ -540,6 +540,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
   /** `handOverZoom`: the map opened (or closed) by zooming past the flight view's limit, at this zoom, on the flown vessel (Milestone LF). */
   const setMapOpen = (open: boolean, handOverZoom?: number): void => {
     mapOpen = open;
+    mapView.setOverlay(null);
+    mapView.container.alpha = 1;
     if (!open) orbitMenu.hide();
     const flying = mode === 'flight' || mode === 'tracking';
     view.container.visible = (mode === 'flight' || mode === 'spaceCentre') && !open;
@@ -1579,6 +1581,19 @@ export async function startGame(root: HTMLElement): Promise<void> {
           mapView.update(mapControls.frame);
         } else {
           scene.frame(pauseMenuOpen ? 1 : alpha, width, height);
+          // Milestone LF: zooming out toward the hand-over, the map's orbits, markers and labels fade in over the flight view.
+          const fade = mapFadeIn(scene.zoomLevel);
+          const flown = mode === 'flight' ? activeVessel(scene.state) : undefined;
+          if (flown && fade > 0.01) {
+            mapView.setOverlay(flown.bodyId);
+            mapView.setFocus({ kind: 'vessel', id: flown.id });
+            mapView.setZoom(scene.zoomLevel);
+            mapView.update(scene.mapFrame(width, height));
+            mapView.container.alpha = fade;
+            mapView.container.visible = true;
+          } else if (mapView.container.visible) {
+            mapView.container.visible = false;
+          }
         }
         if (mode === 'flight') {
           const base = scene.hudState();

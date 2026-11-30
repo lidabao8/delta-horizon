@@ -90,7 +90,7 @@ export class StarLayer {
    * Where the star is (direction in the body's frame, rad) and how strongly it shows (0 hidden, e.g. behind a planet or
    * washed out by the day sky, 1 in open space). Its glow sits toward the edge of the screen in that direction.
    */
-  setSun(directionRad: number | null, strength: number, screenWidth: number, screenHeight: number): void {
+  setSun(directionRad: number | null, strength: number, screenWidth: number, screenHeight: number, fade = 1): void {
     // Eased in real time (Milestone LF): passing into or out of a planet's shadow fades the glow over about a second
     // rather than switching it, which read as the view jumping.
     const nowMs = performance.now();
@@ -99,11 +99,11 @@ export class StarLayer {
     const target = directionRad === null ? 0 : strength;
     this.sunShown += (target - this.sunShown) * Math.min(1, dtS * 2.2);
     if (directionRad !== null) this.sunDirectionRad = directionRad;
-    this.sun.visible = this.sunShown > 0.01 && this.sunDirectionRad !== null;
+    this.sun.visible = this.sunShown * fade > 0.01 && this.sunDirectionRad !== null;
     if (!this.sun.visible || this.sunDirectionRad === null) return;
     const reach = Math.hypot(screenWidth, screenHeight) * 0.42;
     this.sun.position.set(Math.cos(this.sunDirectionRad) * reach, Math.sin(this.sunDirectionRad) * reach);
-    this.sun.alpha = this.sunShown;
+    this.sun.alpha = this.sunShown * fade;
     const size = Math.max(screenWidth, screenHeight) * 0.55;
     this.sun.width = size;
     this.sun.height = size;

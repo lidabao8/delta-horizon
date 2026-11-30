@@ -28,6 +28,8 @@ export interface GroundStyle {
   readonly planetId?: string;
   /** Milestone LF: the sim's terrain height at a body-fixed longitude (m); the ground is drawn along it. Absent: flat. */
   readonly heightAt?: (longitudeRad: number) => number;
+  /** The highest the terrain reaches above the radius (m). */
+  readonly terrainMaxM?: number;
 }
 
 export interface PadPlacement {
@@ -54,9 +56,6 @@ export function valueNoise(t: number, seed = 0): number {
 }
 
 export { mixColor };
-
-/** Whether the whole world is in view (then its outline is drawn whole, with a capped number of facets). */
-const halfAngleWhole = (view: ArcView, radiusM: number): boolean => (visibleHalfAngle(view, radiusM) ?? 0) >= Math.PI * 0.98;
 
 const HILL_AMPLITUDE_M: Readonly<Record<SurfaceKind, number>> = { grass: 900, rock: 1500, sand: 380, regolith: 700, scorched: 650 };
 /** No decorative hills or seas this close to the pad: the sim's own flat zone (`bodies/terrain.ts`), so the two agree. */
@@ -101,6 +100,16 @@ export class GroundLayer {
     this.shadeLayer.clear();
     this.padLongitudeRad = pad?.longitudeRad ?? null;
     this.radiusM = bodyRadiusM;
+    // What of the ground can be on screen: the ground lies anywhere between the radius and the highest hills, so test the
+    // radius, the ground under the camera and the hilltops (a camera on a hill sees ground far above the bare radius).
+    const groundHereR = bodyRadiusM + (style.heightAt ? style.heightAt(view.focusAngleRad - bodyRotationRad) : 0);
+    const halves = [bodyRadiusM, groundHereR, bodyRadiusM + (style.terrainMaxM ?? 0)]
+      .map((r) => visibleHalfAngle(view, r))
+      .filter((h): h is number => h !== null);
+    const halfAngle = halves.length > 0 ? Math.max(...halves) : null;
+    // The planet's centre on screen, or nearly all its outline: draw it whole.
+    const whole = halfAngle !== null && (halfAngle >= Math.PI * 0.98 || view.focusDistanceM <= view.viewRadiusM * 1.02);
+
     // The world's shape (Milestone LF, SFS style): the same faceted outline as the map and the world seen whole.
     const frame: PlanetFrame = {
       cx: view.centreX,
@@ -109,7 +118,7 @@ export class GroundLayer {
       flip: false,
       rotationRad: bodyRotationRad,
       radiusM: bodyRadiusM,
-      n: facetCount(bodyRadiusM, view.zoom, halfAngleWhole(view, bodyRadiusM) ? 4096 : undefined),
+      n: facetCount(bodyRadiusM, view.zoom, whole ? 8192 : undefined),
       heightAt: style.heightAt,
     };
     this.frame = frame;
@@ -119,30 +128,29 @@ export class GroundLayer {
     // as solid ground the rocket passes in front of or sinks into.
     if (style.surface && !style.heightAt) this.drawHills(view, bodyRadiusM, bodyRotationRad, style);
 
-    const halfAngle = visibleHalfAngle(view, bodyRadiusM);
     if (halfAngle === null) {
       // Either the ground is out of view, or the camera is deep inside it.
-      if (view.focusDistanceM < bodyRadiusM) {
+      if (view.focusDistanceM < groundHereR) {
         const reach = view.viewRadiusM * 1.5;
         this.soil.rect(-reach, -reach, 2 * reach, 2 * reach).fill(style.soilColor);
       }
       return;
     }
 
-    if (halfAngle >= Math.PI * 0.98) {
+    if (whole) {
       drawPlanet(this.soil, frame, look, view.zoom, null);
       if (style.sunRad !== undefined) drawNight(this.shadeLayer, frame, style.sunRad);
       return;
     }
-    const from = view.focusAngleRad - halfAngle;
-    const to = view.focusAngleRad + halfAngle;
-    // Close the shape well below the bottom of the screen.
-    const deepRadiusM = Math.max(0, bodyRadiusM - 2.5 * view.viewRadiusM);
-    drawPlanet(this.soil, frame, look, view.zoom, { fromRad: from, toRad: to, deepRadiusM });
+    // The filled piece: a wedge from the centre wide enough to hold the whole view (its sides touch the view's circle), so no
+    // part of the planet on screen is left out, however much of it shows.
+    const fill = Math.asin(Math.min(1, (view.viewRadiusM * 1.02) / view.focusDistanceM));
+    const piece = { fromRad: view.focusAngleRad - fill, toRad: view.focusAngleRad + fill, deepRadiusM: 0 };
+    drawPlanet(this.soil, frame, look, view.zoom, piece);
     this.drawSurfaceBands(view, bodyRadiusM, bodyRotationRad, halfAngle, style);
     if (style.surface) this.drawDetail(view, bodyRadiusM, bodyRotationRad, halfAngle, style);
     if (pad) this.drawPad(view, bodyRadiusM, bodyRotationRad + pad.longitudeRad, halfAngle);
-    if (style.sunRad !== undefined) drawNight(this.shadeLayer, frame, style.sunRad, { fromRad: from, toRad: to, deepRadiusM });
+    if (style.sunRad !== undefined) drawNight(this.shadeLayer, frame, style.sunRad, piece);
   }
 
   /** Metres along the ground from the pad to a body-fixed longitude (Infinity with no pad). */

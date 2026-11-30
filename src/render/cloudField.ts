@@ -1,0 +1,156 @@
+import { GraphicsContext, type Graphics } from 'pixi.js';
+import { mixColor, nightShade } from './planetShape';
+
+/**
+ * A world's clouds (Milestone LF, SFS style): flat low-poly cumulus at fixed body-fixed longitudes, drifting slowly. The same
+ * clouds at every zoom. Close up the flight view draws the few in sight each frame; from farther out the whole ring is drawn
+ * from geometry made once (in slices round the world, each tinted for dusk and night where it is), in the flight view and
+ * on the map alike. Drawing only.
+ */
+
+/** About one cloud spot every this many metres round the world (some have none). */
+export const CLOUD_SPACING_M = 2600;
+/** How fast the clouds drift with the wind (m/s). */
+export const CLOUD_DRIFT_MS = 4;
+/** The ring is made in this many slices, each tinted on its own. */
+export const CLOUD_SECTORS = 64;
+
+export interface CloudSpot {
+  /** Body-fixed longitude before drift (rad). */
+  readonly lonRad: number;
+  readonly altitudeM: number;
+  readonly widthM: number;
+  readonly index: number;
+}
+
+function hash01(k: number): number {
+  let x = Math.imul(k | 0, 0x27d4eb2d) ^ 0x165667b1;
+  x = Math.imul(x ^ (x >>> 15), 0x85ebca6b);
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+}
+
+/** How many cloud spots round a world: a whole number, so the ring closes. */
+export const cloudPeriod = (radiusM: number): number => Math.max(8, Math.round((2 * Math.PI * radiusM) / CLOUD_SPACING_M));
+
+/** The cloud at spot `k` (any integer, wrapped round the world), or null where there is none. */
+export function cloudAt(k: number, radiusM: number, topAltitudeM: number): CloudSpot | null {
+  const period = cloudPeriod(radiusM);
+  const i = ((k % period) + period) % period;
+  if (hash01(i * 3 + 1) > 0.55) return null;
+  const lowM = Math.min(1500, topAltitudeM * 0.03);
+  const highM = Math.min(5000, topAltitudeM * 0.1);
+  return {
+    lonRad: ((k + hash01(i * 5)) * 2 * Math.PI) / period,
+    altitudeM: lowM + (highM - lowM) * hash01(i * 3 + 2),
+    widthM: 700 + 1800 * hash01(i * 3 + 3),
+    index: i,
+  };
+}
+
+/** The drift so far (rad), added to every cloud's longitude. */
+export const cloudDriftRad = (timeS: number, radiusM: number): number => (timeS * CLOUD_DRIFT_MS) / radiusM;
+
+interface Lump {
+  readonly u: number;
+  readonly v: number;
+  readonly r: number;
+  readonly turn: number;
+}
+
+function lumps(index: number, widthM: number): Lump[] {
+  const count = 3 + Math.floor(hash01(index * 11) * 3);
+  const out: Lump[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const t = (i / (count - 1)) * 2 - 1;
+    const r = widthM * (0.2 + 0.14 * (1 - Math.abs(t)) + 0.06 * hash01(index * 13 + i));
+    out.push({ u: t * widthM * 0.32, v: r * (0.25 + 0.3 * hash01(index * 17 + i)), r, turn: hash01(index * 19 + i) });
+  }
+  return out;
+}
+
+/** A lump as a seven-sided polygon, raised by `lift`, cut flat below `cutV`. */
+function lumpPolygon(lump: Lump, lift: number, cutV: number, at: (u: number, v: number) => [number, number]): number[] {
+  const sides = 7;
+  const points: [number, number][] = [];
+  for (let i = 0; i < sides; i += 1) {
+    const angle = ((i + lump.turn) / sides) * 2 * Math.PI;
+    points.push([lump.u + lump.r * Math.cos(angle), lump.v + lift + lump.r * Math.sin(angle)]);
+  }
+  const kept: [number, number][] = [];
+  for (let i = 0; i < points.length; i += 1) {
+    const p = points[i]!;
+    const q = points[(i + 1) % points.length]!;
+    const pIn = p[1] >= cutV;
+    const qIn = q[1] >= cutV;
+    if (pIn) kept.push(p);
+    if (pIn !== qIn) kept.push([p[0] + (q[0] - p[0]) * ((cutV - p[1]) / (q[1] - p[1])), cutV]);
+  }
+  return kept.length >= 3 ? kept.flatMap(([u, v]) => at(u, v)) : [];
+}
+
+/** The shaded underside's brightness against the top's. */
+const UNDER = 0.84;
+
+/**
+ * Draws one cloud standing on the world at angle `a` (rad, in the drawing's axes, y up) around centre (cx, cy): a shaded
+ * underside and a bright top, in `top` and `under` colours.
+ */
+export function drawCloud(g: Graphics | GraphicsContext, cloud: CloudSpot, cx: number, cy: number, radiusM: number, a: number, top: number, under: number): void {
+  const r = radiusM + cloud.altitudeM;
+  const ox = cx + r * Math.cos(a);
+  const oy = cy + r * Math.sin(a);
+  const up = { x: Math.cos(a), y: Math.sin(a) };
+  const along = { x: -up.y, y: up.x };
+  const at = (u: number, v: number): [number, number] => [ox + along.x * u + up.x * v, oy + along.y * u + up.y * v];
+  const shape = lumps(cloud.index, cloud.widthM);
+  for (const lump of shape) {
+    const points = lumpPolygon(lump, 0, 0, at);
+    if (points.length) g.poly(points).fill(under);
+  }
+  const band = cloud.widthM * 0.07;
+  for (const lump of shape) {
+    const points = lumpPolygon({ ...lump, r: lump.r * 0.9 }, cloud.widthM * 0.04, band, at);
+    if (points.length) g.poly(points).fill(top);
+  }
+}
+
+/** A colour scaled channel by channel (a tint). */
+export function multiplyColor(a: number, b: number): number {
+  const ch = (shift: number) => Math.round((((a >> shift) & 255) * ((b >> shift) & 255)) / 255);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
+/** A cloud's colour where it stands: its world's cloud colour, pink at dusk, grey-blue at night. `angleRad` and `sunRad` in the same axes. */
+export function cloudTint(color: number, angleRad: number, sunRad: number | undefined): number {
+  if (sunRad === undefined) return color;
+  const dark = nightShade(Math.cos(angleRad - sunRad));
+  const dusk = Math.sin(Math.PI * Math.min(1, dark * 1.15));
+  return mixColor(mixColor(color, 0xffa88a, 0.7 * dusk), 0x3a4568, dark);
+}
+
+const rings = new Map<string, GraphicsContext[]>();
+
+/**
+ * The whole ring of a world's clouds, made once, in slices: each a context in the world's own frame (centre at the origin,
+ * y up, body-fixed longitude 0 along +x, before drift), drawn white and grey so a tint gives its colour.
+ */
+export function cloudRing(key: string, radiusM: number, topAltitudeM: number): GraphicsContext[] {
+  const known = rings.get(key);
+  if (known) return known;
+  const sectors = Array.from({ length: CLOUD_SECTORS }, () => new GraphicsContext());
+  const period = cloudPeriod(radiusM);
+  const underGrey = Math.round(255 * UNDER);
+  const under = (underGrey << 16) | (underGrey << 8) | underGrey;
+  for (let k = 0; k < period; k += 1) {
+    const cloud = cloudAt(k, radiusM, topAltitudeM);
+    if (!cloud) continue;
+    const sector = Math.floor((cloud.lonRad / (2 * Math.PI)) * CLOUD_SECTORS) % CLOUD_SECTORS;
+    drawCloud(sectors[sector]!, cloud, 0, 0, radiusM, cloud.lonRad, 0xffffff, under);
+  }
+  rings.set(key, sectors);
+  return sectors;
+}
+
+/** The underside colour for a top colour. */
+export const underColor = (top: number): number => multiplyColor(top, (Math.round(255 * UNDER) << 16) | (Math.round(255 * UNDER) << 8) | Math.round(255 * UNDER));

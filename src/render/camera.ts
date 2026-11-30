@@ -51,6 +51,20 @@ export const MIN_ZOOM = 0.00035;
 export const MAX_ZOOM = 60;
 export const DEFAULT_ZOOM = 14;
 
+const smooth01 = (t: number): number => {
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * (3 - 2 * c);
+};
+
+/**
+ * Milestone LF: how far the map has faded in over the flight view as it zooms out toward the hand-over (0 none, 1 fully):
+ * from 6× to 1.6× the farthest zoom, so orbits appear well before the switch and the sun's glow is gone by then.
+ */
+export const mapFadeIn = (zoom: number): number => smooth01(Math.log((MIN_ZOOM * 6) / zoom) / Math.log(6 / 1.6));
+
+/** How far the flight view has turned north up as it zooms out (0 not at all, 1 fully): done before the map fades in. */
+export const northUpBlend = (zoom: number): number => smooth01(Math.log((MIN_ZOOM * 40) / zoom) / Math.log(40 / 7));
+
 /** Zooms by a mouse-wheel delta, keeping within the allowed range. */
 export const zoomByWheel = (zoom: number, wheelDeltaY: number): number =>
   Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * Math.exp(-wheelDeltaY * 0.0015)));

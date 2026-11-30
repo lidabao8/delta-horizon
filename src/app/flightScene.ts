@@ -1,7 +1,8 @@
+import { cloudDriftRad } from '../render/cloudField';
 import { heightAboveGroundM, terrainHeightM } from '../sim/bodies/terrain';
 import { massParts, type Assembly } from '../sim/vessel/assemble';
 import { nightFraction } from '../render/flightView/night';
-import { VerticalAlignment, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, zoomByWheel, type Camera } from '../render/camera';
+import { VerticalAlignment, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, mapFadeIn, northUpBlend, zoomByWheel, type Camera } from '../render/camera';
 
 /** The flight camera's ways of turning (Milestone UX). */
 export type CameraMode = 'auto' | 'chase' | 'free';
@@ -475,6 +476,7 @@ export class FlightScene {
     const flags = (this.world.flags ?? []).filter((flag) => flag.bodyId === body.id);
     const frame: FlightFrame = {
       camera,
+      mapFade: mapFadeIn(this.zoom),
       body,
       bodyRotationRad: bodyRotationAt(body, timeS),
       timeS,
@@ -517,6 +519,7 @@ export class FlightScene {
         soilColor: hexToNumber(appearance.soilColor),
         ...(body.terrain ? { heightAt: (lon: number) => terrainHeightM(body, lon) } : {}),
         padLongitudeRad: body.launchSite?.longitudeRad ?? null,
+        cloudTurnRad: bodyRotationAt(body, timeS) + cloudDriftRad(timeS, body.radiusM),
       };
     });
 
@@ -990,7 +993,7 @@ export class FlightScene {
     // The world direction π/2 + rotationRad is up the screen: Chase puts the nose there, Free keeps world +y there.
     const turnedRad = this.cameraMode === 'chase' && flownAngleRad !== null ? flownAngleRad - Math.PI / 2 : this.cameraMode === 'free' ? 0 : autoRad;
     // Milestone LF: zoomed far out, the view turns north up, so it meets the map (which never turns) without a jump.
-    const t = Math.min(1, Math.max(0, Math.log(this.zoom / (MIN_ZOOM * 8)) / Math.log(1 / 8)));
+    const t = northUpBlend(this.zoom);
     // Blend the view's "up" toward north rather than scaling its angle, so nothing flips when the turn passes half a revolution.
     const w = t * t * (3 - 2 * t);
     const rotationRad = w === 0 ? turnedRad : Math.atan2((1 - w) * Math.sin(turnedRad), (1 - w) * Math.cos(turnedRad) + w);

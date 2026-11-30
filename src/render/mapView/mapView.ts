@@ -1,4 +1,5 @@
 import { Container, Graphics, Text } from 'pixi.js';
+import { CLOUD_SECTORS, cloudRing, cloudTint } from '../cloudField';
 import { drawAtmosphereBands, drawNight, drawPlanet, facetCount, pushRing, type PlanetFrame } from '../planetShape';
 import type { Vec2 } from '../../sim/math/vec2';
 import { atmosphereRings } from '../skyColour';
@@ -46,6 +47,8 @@ export interface MapBody {
   readonly soilColor?: number;
   readonly heightAt?: (longitudeRad: number) => number;
   readonly padLongitudeRad?: number | null;
+  /** How far the clouds have turned (the world's turn plus their drift), for the same clouds as the flight view. */
+  readonly cloudTurnRad?: number;
 }
 
 export interface MapVessel {
@@ -203,9 +206,12 @@ export class MapView {
 
   /** Milestone LF: each world as the same faceted cross-section as the flight view (`planetShape`), between the orbit lines and the icons. */
   private readonly planets = new Graphics();
+  /** Each world's ring of clouds (`cloudField`), over its night side, tinted slice by slice. */
+  private readonly cloudLayer = new Container();
+  private readonly cloudRings = new Map<string, Container>();
 
   constructor() {
-    this.container.addChild(this.stars.container, this.lines, this.planets, this.icons, this.labelLayer);
+    this.container.addChild(this.stars.container, this.lines, this.planets, this.cloudLayer, this.icons, this.labelLayer);
   }
 
   /** Where the pointer is (for showing an event's label on hover, KSP-style). */
@@ -277,10 +283,40 @@ export class MapView {
     }
   }
 
+  /** A world's clouds: the ring made once in its own frame, placed and scaled to the screen (y down), each slice tinted. */
+  private showClouds(body: MapBody, at: Vec2, k: number, sunRad: number): void {
+    let ring = this.cloudRings.get(body.id);
+    if (!ring) {
+      ring = new Container();
+      for (const context of cloudRing(`${body.id}:${body.radiusM}:${body.atmosphereM}`, body.radiusM, body.atmosphereM)) ring.addChild(new Graphics(context));
+      this.cloudRings.set(body.id, ring);
+      this.cloudLayer.addChild(ring);
+    }
+    const turn = body.cloudTurnRad ?? body.rotationRad ?? 0;
+    ring.visible = true;
+    ring.position.set(at.x, at.y);
+    // The world's y is up and the screen's down: flip, and turn the other way.
+    ring.scale.set(k, -k);
+    ring.rotation = -turn;
+    ring.children.forEach((slice, s) => {
+      (slice as Graphics).tint = cloudTint(body.cloudColor!, turn + ((s + 0.5) / CLOUD_SECTORS) * 2 * Math.PI, sunRad);
+    });
+  }
+
   /** Whether something centered at a screen point with this radius is so far from the screen that it is not worth drawing. */
   private farOff(at: Vec2, radiusPx: number): boolean {
     const reach = HUGE_SCREENS * Math.max(this.size.width, this.size.height);
     return Math.hypot(at.x - this.size.width / 2, at.y - this.size.height / 2) - radiusPx > reach;
+  }
+
+  /**
+   * Milestone LF: drawn faded over the flight view as it zooms out toward the hand-over: without stars, and without the
+   * world being flown around (the flight view draws that), so only orbits, markers, labels and other worlds show. Null: the map itself.
+   */
+  private overlayHides: string | null = null;
+
+  setOverlay(hiddenBodyId: string | null): void {
+    this.overlayHides = hiddenBodyId;
   }
 
   /** The map's zoom (pixels per metre), for the smooth hand-over from and to the flight view (Milestone LF). */
@@ -341,6 +377,7 @@ export class MapView {
     this.usedLabels = 0;
     this.placedLabels = [];
     this.eventIcons = [];
+    this.stars.container.visible = this.overlayHides === null;
     this.stars.update(frame.screenWidth, frame.screenHeight, 0);
 
     const screenPx = Math.max(this.size.width, this.size.height);
@@ -369,10 +406,16 @@ export class MapView {
     }
 
     this.planets.clear();
+    for (const ring of this.cloudRings.values()) ring.visible = false;
     for (const body of frame.bodies) {
       const at = this.toScreen(body.position);
       const radiusPx = Math.max(3, body.radiusM * this.zoom);
       if (this.farOff(at, radiusPx)) continue;
+      if (body.id === this.overlayHides) {
+        if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
+        this.label(body.name, at.x, at.y + radiusPx + 6, 0.5, false, `body:${body.id}`);
+        continue;
+      }
       const k = radiusPx / body.radiusM;
       const shape: PlanetFrame = {
         cx: at.x,
@@ -388,7 +431,9 @@ export class MapView {
       if (body.surface || body.orbit) {
         drawPlanet(this.planets, shape, { groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null }, k, null);
         // The night side, away from the root star (at the origin).
-        if (radiusPx >= 4 && (body.position.x !== 0 || body.position.y !== 0)) drawNight(this.planets, shape, Math.atan2(-body.position.y, -body.position.x));
+        const sunRad = Math.atan2(-body.position.y, -body.position.x);
+        if (radiusPx >= 4 && (body.position.x !== 0 || body.position.y !== 0)) drawNight(this.planets, shape, sunRad);
+        if (body.cloudColor !== undefined && body.atmosphereM > 0 && radiusPx >= 12) this.showClouds(body, at, k, sunRad);
       } else {
         // The star: a bright polygon with a soft faceted corona.
         for (const [scale, alpha] of [[1.6, 0.08], [1.3, 0.14]] as const) {

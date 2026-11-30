@@ -91,6 +91,8 @@ export interface FrameVessel {
 /** Everything the flight view needs to draw one frame. */
 export interface FlightFrame {
   readonly camera: Camera;
+  /** Milestone LF: how far the map has faded in over this view as it zooms out toward the hand-over (0–1). */
+  readonly mapFade?: number;
   readonly body: Body;
   /** The body's rotation angle at the moment being drawn. */
   readonly bodyRotationRad: number;
@@ -205,7 +207,9 @@ export class FlightView {
 
   update(frame: FlightFrame): void {
     const { camera, body } = frame;
-    this.stars.update(camera.screenWidth, camera.screenHeight, camera.rotationRad, camera.focus.x, camera.focus.y);
+    // The stars' slide with the camera fades out toward the map's hand-over, so they meet the map's stars where they are.
+    const still = 1 - (frame.mapFade ?? 0);
+    this.stars.update(camera.screenWidth, camera.screenHeight, camera.rotationRad, camera.focus.x * still, camera.focus.y * still);
 
     this.world.position.set(camera.screenWidth / 2, camera.screenHeight / 2);
     this.world.scale.set(camera.zoom, -camera.zoom);
@@ -241,17 +245,18 @@ export class FlightView {
         ...(body.atmosphere && appearance.skyLowColor ? { hazeColor: hexToNumber(appearance.skyLowColor) } : {}),
         ...(appearance.clouds ? { cloudColor: hexToNumber(appearance.clouds) } : {}),
         ...(frame.sunFromBodyRad !== undefined ? { sunRad: frame.sunFromBodyRad } : {}),
-        ...(body.terrain ? { heightAt: (lon: number) => terrainHeightM(body, lon) } : {}),
+        ...(body.terrain ? { heightAt: (lon: number) => terrainHeightM(body, lon), terrainMaxM: body.terrain.amplitudeM } : {}),
       },
       body.launchSite ? { longitudeRad: body.launchSite.longitudeRad } : null,
     );
 
     this.drawFlagsNightAndLights(frame, view);
-    this.clouds.update(view, body.radiusM, frame.bodyRotationRad, frame.timeS, appearance.clouds ? hexToNumber(appearance.clouds) : null, body.atmosphere ? body.atmosphere.topAltitudeM : 0);
+    this.clouds.update(view, body.radiusM, frame.bodyRotationRad, frame.timeS, appearance.clouds ? hexToNumber(appearance.clouds) : null, body.atmosphere ? body.atmosphere.topAltitudeM : 0, frame.sunFromBodyRad, body.id);
     // The star's glow (Milestone LF): from the flown vessel's sun direction, hidden in shadow and washed out by thick air.
     const flown = frame.vessels.find((v) => v.label === null && !v.debris) ?? frame.vessels[0];
     const airHere = flown ? flown.pressureFraction : 0;
-    this.stars.setSun(flown?.sunRad ?? null, flown?.sunlit === false ? 0 : Math.max(0, 1 - airHere * 4), camera.screenWidth, camera.screenHeight);
+    // The sun's glow fades out as the map fades in (the map shows the star itself instead).
+    this.stars.setSun(flown?.sunRad ?? null, flown?.sunlit === false ? 0 : Math.max(0, 1 - airHere * 4), camera.screenWidth, camera.screenHeight, 1 - (frame.mapFade ?? 0));
 
     // Game time since the last frame: particles live in game time (one frame's step is capped at a quarter second), so they hold still when paused and are cleared when warping fast.
     const dtS = Number.isNaN(this.lastTimeS) ? 0 : frame.timeS - this.lastTimeS;
@@ -340,14 +345,12 @@ export class FlightView {
     if (sunRad === undefined) {
       this.sky.mesh.tint = 0xffffff;
       this.sky.mesh.alpha = 1;
-      this.clouds.container.tint = 0xffffff;
       return;
     }
     const dark = nightShade(Math.cos(view.focusAngleRad - sunRad));
     const dusk = Math.sin(Math.PI * Math.min(1, dark * 1.15));
     this.sky.mesh.tint = mixColor(mixColor(0xffffff, 0xffc4b0, 0.7 * dusk), 0x2c447e, dark);
     this.sky.mesh.alpha = 1 - 0.82 * dark;
-    this.clouds.container.tint = mixColor(mixColor(0xffffff, 0xffa88a, 0.7 * dusk), 0x3a4568, dark);
     if (!atmosphere || dusk < 0.02) return;
     const radiusM = frame.body.radiusM;
     const half = visibleHalfAngle(view, radiusM);
