@@ -113,27 +113,24 @@ function capsule() {
   });
 }
 
-// The decoupler, as in SFS: a dark studded ring at the foot, an opaque body of solid panels between pale ribs (spaced by angle round
-// the cylinder, so they bunch up at the edges, and shaded across so each reads as round), and an amber collar on the engine's side
-// (the top) with a dark arrow pointing up at the engine.
+// The decoupler, drawn to the reference (SFS): a light ring of eleven flat facets (spaced by angle round the cylinder, each darker on
+// its left and white on its right) between a darker lower lip and two bands at the top; the top edge, on the engine's side, is amber
+// with a dark arrow so the way round is plain.
 function decoupler() {
   const [w, h] = size('decoupler');
-  const ribs = 6;
   return render(w, h, (u, v) => {
     const edge = Math.abs(u) > 0.965 ? 0.7 : 1;
-    if (v < 0.13) {
-      const stud = Math.abs(((u + 1) * 7.5) % 1 - 0.5) < 0.17 && v > 0.04 && v < 0.1;
-      return mul(stud ? hex(0xdfe4ea) : v > 0.1 ? hex(0x8a93a0) : hex(0x59606b), edge);
+    if (v < 0.1) return mul(hex(0xc2c2c2), edge);
+    if (v > 0.66) {
+      if (v > 0.88) {
+        const arrow = v < 0.97 && Math.abs(u) < (0.97 - v) * 1.3;
+        return mul(arrow ? hex(0x2d3139) : COLOR.stripe, edge);
+      }
+      return mul(v < 0.78 ? hex(0xc5c5c5) : hex(0xe8e8e8), edge);
     }
-    if (v > 0.76) {
-      const arrow = v > 0.79 && v < 0.97 && Math.abs(u) < (0.97 - v) * 1.6;
-      return mul(arrow ? hex(0x2d3139) : COLOR.stripe, edge * (v > 0.96 ? 0.8 : 1));
-    }
-    const cell = ((Math.asin(Math.max(-1, Math.min(1, u))) + Math.PI / 2) / Math.PI) * ribs;
+    const cell = ((Math.asin(Math.max(-1, Math.min(1, u))) + Math.PI / 2) / Math.PI) * 11;
     const frac = cell - Math.floor(cell);
-    const d = Math.min(frac, 1 - frac);
-    if (d < 0.22) return mul(hex(0xdce7f2), 1 - 0.26 * (d / 0.22));
-    return mul(hex(0x8ea3b9), edge);
+    return mul(hex(0xffffff), 0.6 + 0.4 * frac);
   });
 }
 

@@ -1,4 +1,5 @@
 import { isSideways, type Assembly, type StackPart } from '../../sim/vessel/assemble';
+import { SHROUD_BAND_RATIO, SHROUD_CAGE_RATIO } from './engineGraphic';
 
 /** A decoupler's shroud, in drawing metres: standing on the decoupler's top face and covering the engines above it. */
 export interface Shroud {
@@ -35,7 +36,8 @@ export function shroudsOf(assembly: Assembly, inFlight: boolean): Shroud[] {
       const hasBelow = column[index + 1] !== undefined;
       if (engines.length > 0) {
         if (inFlight && !hasBelow) return;
-        const heightM = Math.max(...engines.map((engine) => engine.heightM));
+        // The shroud is as tall as the reference's (a fixed share of its width), never taller than the engines it surrounds.
+        const heightM = Math.min(Math.max(...engines.map((engine) => engine.heightM)), (SHROUD_CAGE_RATIO + SHROUD_BAND_RATIO) * width);
         const engineTopM = engines[0]!.bottomM + engines[0]!.heightM;
         const above: StackPart | undefined = assembly.allParts.find(
           (part) => !part.def.engine && !isSideways(part) && Math.abs(part.bottomM - engineTopM) < TOUCH_M && Math.abs(drawnX(part) - cx) <= decoupler.diameterM / 2 + TOUCH_M,

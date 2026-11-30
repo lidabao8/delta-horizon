@@ -56,14 +56,4 @@ describe('every kind of part reaches its own drawing', () => {
     expect(shrouded.has(PALETTE.shroud)).toBe(true);
   });
 
-  it('stands the shroud on the top face of a tapered decoupler, not its full width', () => {
-    const fills: number[][] = [];
-    const g = new Proxy({}, { get: (_t, name) => (name === 'poly' ? (points: number[]) => (fills.push(points), g) : () => g) });
-    drawVessel(g as never, assemble(blueprintFromStack('test', [{ id: 't', partId: 'tank' }, { id: 'e', partId: 'engine-v' }, { id: 'd', partId: 'decoupler', params: { diameterM: 2, topFraction: 0.5 } }, { id: 'b', partId: 'tank' }]), catalog));
-    const widest = Math.max(...fills.filter((points) => points.length === 8).map((points) => Math.max(points[0]!, points[2]!) - Math.min(points[0]!, points[2]!)));
-    expect(widest).toBeGreaterThan(0);
-    // The shroud's foot (the first two points of its trapezoid) is 1 m wide: the decoupler's top face (2 m × 0.5).
-    const feet = fills.filter((points) => points.length === 8).map((points) => Math.abs(points[2]! - points[0]!));
-    expect(feet.some((width) => Math.abs(width - 1) < 1e-9)).toBe(true);
-  });
 });

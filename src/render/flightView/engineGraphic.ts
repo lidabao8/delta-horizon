@@ -113,37 +113,69 @@ export function drawBell(g: Pen, kind: EngineKind, cx: number, y: number, h: num
   g.poly([...turn(cx - exitHalf, y), ...turn(cx + exitHalf, y), ...turn(cx + exitHalf, y + lip), ...turn(cx - exitHalf, y + lip)]).fill(shade(PALETTE.engineBell, 1.6));
 }
 
-/**
- * A decoupler's shroud around the engine above it: a skirt standing on the decoupler, as wide as the decoupler at its
- * foot and as wide as the part above the engine at its top, so it covers the whole engine and meets the tank above it.
- */
-export function drawShroud(g: Pen, cx: number, bottomY: number, heightM: number, diameterM: number, topDiameterM = diameterM, opaque = false): void {
-  const bottomHalf = diameterM / 2;
-  const topHalf = topDiameterM / 2;
-  const at = (t: number, k: number): number => cx + (bottomHalf + (topHalf - bottomHalf) * t) * k;
-  // The shell: glass in the builder (the engine shows through, less faintly than before), opaque once launched.
-  g.poly([cx - bottomHalf, bottomY, cx + bottomHalf, bottomY, cx + topHalf, bottomY + heightM, cx - topHalf, bottomY + heightM]).fill(opaque ? { color: 0x93a6ba } : { color: 0xa8c3de, alpha: 0.55 });
-  drawRibs(g, at, bottomY, heightM, 6, PALETTE.shroud);
-  g.rect(cx - topHalf, bottomY + heightM - 0.04, 2 * topHalf, 0.04).fill(PALETTE.decouplerStripe);
-}
+/** The number of facets round a decoupler's shroud and ring (measured from the reference: panels of about 16.5° each). */
+export const FACETS = 11;
 
 /**
- * Solid ribs on a round cage: spaced evenly by angle round the cylinder, so they bunch up toward its edges, one on each edge and
- * `n - 1` between; each is shaded across (bright in the middle, darker at its sides) so it reads as round. `at(t, k)` is the
- * x at height fraction t of the point k (−1 to 1) across the cage.
+ * Draws `FACETS` flat facets round a cylinder (or a cone: `at(t, k)` is the x at height fraction t of the point k, −1 to 1,
+ * across it), spaced evenly by angle so they are narrow at the edges, each shaded from dark on its left to bright on its right
+ * in `steps` flat strips, as the reference's panels are. `colorAt(f)` is the colour at fraction f (0 to 1) across a facet.
  */
-export function drawRibs(g: Pen, at: (t: number, k: number) => number, bottomY: number, heightM: number, n: number, color: number): void {
-  const halfAngle = (0.22 * Math.PI) / n;
-  const shades = [0.74, 0.88, 1, 0.88, 0.74];
-  for (let i = 0; i <= n; i += 1) {
-    const centre = (i / n) * Math.PI - Math.PI / 2;
-    shades.forEach((factor, strip) => {
-      const lo = Math.max(-Math.PI / 2, centre - halfAngle + (strip * 2 * halfAngle) / shades.length);
-      const hi = Math.min(Math.PI / 2, centre - halfAngle + ((strip + 1) * 2 * halfAngle) / shades.length);
-      if (hi <= lo) return;
-      const k0 = Math.sin(lo);
-      const k1 = Math.sin(hi);
-      g.poly([at(0, k0), bottomY, at(0, k1), bottomY, at(1, k1), bottomY + heightM, at(1, k0), bottomY + heightM]).fill(shade(color, factor));
-    });
+export function drawFacets(g: Pen, at: (t: number, k: number) => number, y: number, h: number, colorAt: (f: number) => number, steps = 6): void {
+  for (let i = 0; i < FACETS; i += 1) {
+    for (let strip = 0; strip < steps; strip += 1) {
+      const a0 = ((i + strip / steps) / FACETS) * Math.PI - Math.PI / 2;
+      const a1 = ((i + (strip + 1) / steps) / FACETS) * Math.PI - Math.PI / 2;
+      const k0 = Math.sin(a0);
+      const k1 = Math.sin(a1);
+      g.poly([at(0, k0), y, at(0, k1), y, at(1, k1), y + h, at(1, k0), y + h]).fill(colorAt((strip + 0.5) / steps));
+    }
+  }
+}
+
+/** The pale blue-grey glass of the shroud's panels: a panel runs from 60% of this on its left to all of it on its right. */
+const GLASS = 0xcfe0f0;
+/** The height of the shroud, as a fraction of its width: the panel cage (the top band is on top of it). */
+export const SHROUD_CAGE_RATIO = 0.6;
+export const SHROUD_BAND_RATIO = 0.085;
+
+/**
+ * A decoupler's shroud, drawn to the reference (SFS): a pale top band with a small mount box and triangle at its middle, two thin
+ * struts, and below it a cage of eleven flat blue-grey panels, each dark on its left and bright on its right, spaced by angle round
+ * the cylinder. In the builder it stands behind the engine (the engine shows in front of the panels); launched, it is opaque over it.
+ * `heightM` is the cage's height plus the band's; the shroud is as wide as the decoupler at its foot and as `topDiameterM` at its top.
+ */
+export function drawShroud(g: Pen, cx: number, bottomY: number, heightM: number, diameterM: number, topDiameterM = diameterM): void {
+  const bottomHalf = diameterM / 2;
+  const topHalf = topDiameterM / 2;
+  const bandM = Math.min(heightM * 0.25, SHROUD_BAND_RATIO * diameterM);
+  const cageH = heightM - bandM;
+  const at = (t: number, k: number): number => cx + (bottomHalf + (topHalf - bottomHalf) * t) * k;
+  const atCage = (t: number, k: number): number => at(t * (cageH / heightM), k);
+  drawFacets(g, atCage, bottomY, cageH, (f) => shade(GLASS, 0.6 + 0.4 * f));
+  // The band across the top: light, shaded in three bevel steps.
+  const topY = bottomY + cageH;
+  const topX = (k: number): number => cx + topHalf * k;
+  const steps: [number, number][] = [[0.34, 0xd5d5d5], [0.3, 0xe8e8e8], [0.36, 0xdcdcdc]];
+  let y = topY + bandM;
+  for (const [fraction, color] of steps) {
+    y -= bandM * fraction;
+    g.rect(topX(-1), y, topX(1) - topX(-1), bandM * fraction).fill(color);
+  }
+  // The mount box and its triangle, hanging from the band's middle, and two thin struts to the sides.
+  const boxW = 0.18 * diameterM;
+  const boxH = 0.17 * diameterM;
+  const boxTop = topY + bandM + 0.01 * diameterM;
+  g.rect(cx - boxW / 2, boxTop - boxH, boxW, boxH).fill(0xe6e6e6);
+  g.rect(cx - boxW / 2, boxTop - boxH * 0.14, boxW, boxH * 0.14).fill(0xf6f6f6);
+  g.rect(cx - boxW / 2, boxTop - boxH, boxW, boxH * 0.14).fill(0xbdbdbd);
+  g.poly([cx - 0.045 * diameterM, boxTop - boxH * 0.78, cx + 0.045 * diameterM, boxTop - boxH * 0.78, cx, boxTop - boxH * 0.22]).fill(PALETTE.shroud);
+  const strut = 0.014 * diameterM;
+  for (const side of [-1, 1]) {
+    const x0 = cx + side * boxW * 0.5;
+    const x1 = cx + side * 0.3 * diameterM;
+    const yFrom = boxTop - boxH * 0.3;
+    const yTo = boxTop - boxH - 0.06 * diameterM;
+    g.poly([x0, yFrom, x0, yFrom - strut * 1.5, x1, yTo - strut * 1.5, x1, yTo]).fill(0xd2d2d2);
   }
 }

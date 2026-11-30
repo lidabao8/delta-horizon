@@ -98,11 +98,10 @@ export function litShapes(assembly: Assembly, inFlight = false): LitShape[] {
       shapes.push({ ox: ox + ax * startM, oy: oy + ay * startM, ax, ay, lengthM, rBaseM: piece.r0, rEndM: piece.r1 });
     }
   }
-  // A decoupler's shroud is a round shell over the engines: lit as itself, so the engines' ends do not darken it.
-  for (const shroud of shroudsOf(assembly, inFlight)) {
-    shapes.push({ ox: shroud.cx, oy: shroud.bottomY, ax: 0, ay: 1, lengthM: shroud.heightM, rBaseM: shroud.diameterM / 2, rEndM: shroud.topDiameterM / 2 });
-  }
-  return shapes;
+  // A decoupler's shroud is a round shell: lit as itself. In the builder it stands behind the engine (the engine's shape wins over it);
+  // launched it is opaque over the engine (its shape wins).
+  const shrouds = shroudsOf(assembly, inFlight).map((shroud): LitShape => ({ ox: shroud.cx, oy: shroud.bottomY, ax: 0, ay: 1, lengthM: shroud.heightM, rBaseM: shroud.diameterM / 2, rEndM: shroud.topDiameterM / 2 }));
+  return inFlight ? [...shapes, ...shrouds] : [...shrouds, ...shapes];
 }
 
 /** Packs shapes for the shader: two vec4 each, (ox, oy, ax, ay) and (length, rBase, rEnd, 0). */
@@ -146,8 +145,8 @@ export function shadeAt(u: number, slope: number, light: readonly [number, numbe
 
 /** Light strength terms: what is left in full shadow, how strongly the sun lights, and the specular highlight. */
 export const AMBIENT = 0.3;
-export const DIFFUSE = 0.92;
-export const SPECULAR = 0.22;
+export const DIFFUSE = 0.7;
+export const SPECULAR = 0.04;
 
 const vertex = /* glsl */ `
 in vec2 aPosition;
