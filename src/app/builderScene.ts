@@ -592,8 +592,10 @@ export class BuilderScene {
         return;
       }
     } else if (spot?.reason && spot.reason !== 'it would join nothing') {
-      // It would overlap the rocket: nothing changes (a lifted piece goes back where it was).
-      this.say(`It does not fit there: ${spot.reason}.`);
+      // It would overlap the rocket: it stays where it was let go, grayed out and loose (as in SFS), not snapped back.
+      this.say(`Loose: it does not fit there (${spot.reason}), so it is not part of the rocket.`);
+      const piece: LoosePiece = { blueprint: carry.piece, xM: centre.x, yM: centre.y };
+      this.commit({ ...present, design: carry.origin === 'placed' ? carry.rest : this.design, loose: [...withoutCarried, piece] });
       return;
     }
     // Anywhere else it stays on the table where it is, grayed out, loose.
