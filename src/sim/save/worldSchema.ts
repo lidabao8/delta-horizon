@@ -97,6 +97,7 @@ export const VesselSchema = z.strictObject({
   /** Lights on (Milestone UX, format 16); absent: off. */
   lightsOn: z.literal(true).optional(),
   rcsOff: z.literal(true).optional(),
+  panels: z.record(z.string(), z.strictObject({ out: z.boolean(), atS: finite })).optional(),
   /** How hot its parts are and how much ablator is left (Milestone 10); absent while everything is cold. */
   heat: z
     .strictObject({ timeS: finite, tempsK: z.record(z.string(), finite.positive()), ablatorKg: z.record(z.string(), finite.nonnegative()) })

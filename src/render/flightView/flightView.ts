@@ -59,6 +59,8 @@ export interface FrameVessel {
   readonly engines: readonly BurningEngine[];
   /** How far out the landing legs are, 0 (folded) to 1 (out), for drawing them. */
   readonly legsOut: number;
+  /** How far unfolded each solar array and radiator is, by part id (0 to 1); absent parts are folded. */
+  readonly panels?: Readonly<Record<string, number>>;
   /** The hottest part against its limit, 0–1: the re-entry glow (Milestone 10). Absent: cold. */
   readonly heatGlow?: number;
   /** How far a heat shield's ablator has worn, 0–1: the scorched look. Absent: none. */
@@ -157,6 +159,8 @@ interface VesselSprite {
   assembly: Assembly | null;
   /** How far out the legs were drawn. */
   legsOut: number;
+  /** The unfolding the hull was last drawn with (as text). */
+  panelsKey: string;
   heightM: number;
 }
 
@@ -583,13 +587,15 @@ export class FlightView {
         lit.filters = [lighting];
         container.addChild(parachute, plumeLayer, lit, marker);
         this.vesselLayer.addChild(container);
-        sprite = { container, lit, lighting, sun: 1, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, heightM: 0 };
+        sprite = { container, lit, lighting, sun: 1, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, panelsKey: '', heightM: 0 };
         this.sprites.set(vessel.id, sprite);
       }
       // Redrawn when the parts change (a stage drops, a partner docks or undocks) or the legs move.
-      if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut) {
+      const panelsKey = vessel.panels ? JSON.stringify(vessel.panels) : '';
+      if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut || sprite.panelsKey !== panelsKey) {
         sprite.assembly = vessel.assembly;
-        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true);
+        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true, vessel.panels ?? {});
+        sprite.panelsKey = panelsKey;
         sprite.lighting.setShapes(litShapes(vessel.assembly, true));
         this.rebuildBells(sprite, vessel.assembly);
         sprite.heightM = vessel.assembly.heightM;

@@ -122,7 +122,9 @@ export type Command =
   /** Milestone UX: switch the flown vessel's lights on or off. */
   | { readonly type: 'toggleLights' }
   /** Switches the vessel's RCS off or on (it only matters to a vessel with RCS blocks). */
-  | { readonly type: 'toggleRcs' };
+  | { readonly type: 'toggleRcs' }
+  /** Extends or retracts a solar array or radiator (a part of the vessel's own, by id). */
+  | { readonly type: 'toggleExtend'; readonly partId: string };
 
 export interface CommandResult {
   readonly world: WorldState;
@@ -327,6 +329,14 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
     case 'renameVessel': {
       const name = command.name.trim().slice(0, 40);
       return name ? updated(world, { ...vessel, name }) : unchanged(world);
+    }
+
+    case 'toggleExtend': {
+      // Only a deployable solar array or a radiator moves; a vessel in air cannot open an array (it would be torn off).
+      const part = vesselAssembly(vessel, sim.catalog).allParts.find((candidate) => candidate.instanceId === command.partId);
+      if (!part || !(part.def.solar?.deploys || part.def.radiator)) return unchanged(world);
+      const out = !(vessel.panels?.[command.partId]?.out ?? false);
+      return updated(world, { ...vessel, panels: { ...(vessel.panels ?? {}), [command.partId]: { out, atS: world.timeS } } });
     }
 
     case 'toggleRcs': {

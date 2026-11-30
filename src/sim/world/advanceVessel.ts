@@ -30,7 +30,7 @@ import { firingThrusters, rcsStep } from './rcs';
 import { DOCK_SEPARATOR, type VesselState } from './state';
 import { controlOffsetRad, vesselAssembly } from '../vessel/merged';
 import { controlLost } from './charge';
-import { powerSummary } from '../power/summary';
+import { extendedSet, powerSummary } from '../power/summary';
 
 /** Thrust within this long of the suggested start time begins the node's burn. */
 const NODE_BURN_WINDOW_S = 60;
@@ -686,7 +686,7 @@ function advanceFlying(
       engineWatts = {};
       const pressurePa = airAt(body, endAltitudeM).pressurePa;
       // Radiators (Milestone 12t) carry away waste heat from engines with their own heat share (the nuclear engine), first come first served.
-      let rejectW = burning.some(({ engine }) => engine.part.def.engine?.heatFraction !== undefined) ? powerSummary(assembly).radiatorRejectW : 0;
+      let rejectW = burning.some(({ engine }) => engine.part.def.engine?.heatFraction !== undefined) ? powerSummary(assembly, extendedSet(vessel.panels)).radiatorRejectW : 0;
       for (const { engine, output } of burning) {
         const def = engine.part.def.engine!;
         const jetWatts = (thrustAt(def, pressurePa, output) * ispAt(def, pressurePa) * G0_MS2) / 2;

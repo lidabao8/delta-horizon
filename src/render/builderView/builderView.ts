@@ -41,6 +41,8 @@ export interface BuilderFrame {
    * in full), otherwise it would stay loose (drawn grayed out).
    */
   readonly ghost: { readonly assembly: Assembly; readonly offset: Vec2; readonly snapped: boolean } | null;
+  /** In mirror mode the other half of what is being placed, on the other side of the rocket. */
+  readonly ghostTwin?: { readonly assembly: Assembly; readonly offset: Vec2; readonly snapped: boolean } | null;
   /** Loose sections left on the workbench, grayed out, each drawn with its drawing origin at `offset`. */
   readonly loose: readonly { readonly assembly: Assembly; readonly offset: Vec2 }[];
   readonly markers: BuilderMarkers | null;
@@ -74,6 +76,9 @@ export class BuilderView {
   private looseDrawn: readonly Assembly[] = [];
   private drawn: Assembly | null = null;
   private ghostDrawn: Assembly | null = null;
+  private readonly ghostB = new Graphics();
+  private ghostBDrawn: Assembly | null = null;
+  private readonly ghostBLight = new PartLightingFilter();
   private zoom = 40;
   private pan: Vec2 = { x: 0, y: 0 };
   private origin: Vec2 = { x: 0, y: 0 };
@@ -84,7 +89,8 @@ export class BuilderView {
   constructor() {
     this.hull.filters = [this.hullLight];
     this.ghost.filters = [this.ghostLight];
-    this.world.addChild(this.looseLayer, this.hull, this.ghost, this.overlay);
+    this.ghostB.filters = [this.ghostBLight];
+    this.world.addChild(this.looseLayer, this.hull, this.ghost, this.ghostB, this.overlay);
     this.container.addChild(this.grid, this.world);
   }
 
@@ -99,6 +105,13 @@ export class BuilderView {
     this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * Math.exp(-wheelDeltaY * 0.0015)));
   }
 
+  /** Zooms by a wheel step about a screen point: the point of the table under the cursor stays under it. */
+  zoomAt(wheelDeltaY: number, screenX: number, screenY: number): void {
+    const before = this.toMetres(screenX, screenY);
+    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * Math.exp(-wheelDeltaY * 0.0015)));
+    this.pan = { x: this.pan.x + (screenX - (this.origin.x + before.x * this.zoom)), y: this.pan.y + (screenY - (this.origin.y - before.y * this.zoom)) };
+  }
+
   panBy(dxPx: number, dyPx: number): void {
     this.pan = { x: this.pan.x + dxPx, y: this.pan.y + dyPx };
   }
@@ -111,6 +124,10 @@ export class BuilderView {
   /** The part under a point (metres), with a little slack so narrow parts are easy to hit. The last drawn (on top) wins. */
   partAt(assembly: Assembly, point: Vec2): StackPart | null {
     const slackM = 6 / this.zoom;
+    // Surface-mounted parts are in front of their host: they win where they are.
+    for (const part of assembly.overlays ?? []) {
+      if (Math.abs(point.y - part.centreM) <= part.heightM / 2 + slackM && Math.abs(point.x - drawnX(part)) <= part.diameterM / 2 + slackM) return part;
+    }
     const parts = [...assembly.sideParts, ...assembly.allParts.filter((p) => p.column >= 0)];
     for (const part of parts) {
       const halfWidth = acrossSpanM(part) / 2 + slackM;
@@ -208,6 +225,20 @@ export class BuilderView {
       this.ghostLight.setLight(this.ghost, BUILDER_LIGHT, 1);
     } else {
       this.ghost.visible = false;
+    }
+    const twin = frame.ghost ? frame.ghostTwin : null;
+    if (twin) {
+      if (this.ghostBDrawn !== twin.assembly) {
+        drawVessel(this.ghostB, twin.assembly);
+        this.ghostBLight.setShapes(litShapes(twin.assembly));
+        this.ghostBDrawn = twin.assembly;
+      }
+      this.ghostB.visible = true;
+      this.ghostB.alpha = twin.snapped ? 0.8 : LOOSE_ALPHA;
+      this.ghostB.position.set(twin.offset.x, twin.offset.y);
+      this.ghostBLight.setLight(this.ghostB, BUILDER_LIGHT, 1);
+    } else {
+      this.ghostB.visible = false;
     }
   }
 

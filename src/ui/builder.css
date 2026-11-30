@@ -857,3 +857,33 @@
 .part-card-more {
   color: var(--heading);
 }
+
+/* Colour swatches in a tank's part menu: a grid of small coloured squares instead of one button that cycles. */
+.swatch-row {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.25rem 0;
+}
+.swatch-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 2rem);
+  gap: 0.35rem;
+}
+.swatch {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 2px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.swatch:hover {
+  border-color: var(--text);
+}
+.swatch-on {
+  border-color: var(--accent, #f2c14e);
+}

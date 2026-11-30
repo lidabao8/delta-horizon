@@ -216,8 +216,9 @@ void main(void) {
     float slope = (b.z - b.y) / len;
     vec3 nl = normalize(vec3(u, -slope, sqrt(max(0.0, 1.0 - u * u))));
     n = vec3(across * nl.x + axis * nl.y, nl.z);
-    float endM = min(along, len - along);
-    depth = (1.0 - 0.32 * pow(abs(u), 3.0)) * (1.0 - 0.24 * exp(-max(endM, 0.0) / 0.045));
+    // Vertical bands only: the sides fall off dark by their distance from the middle line, whatever the height, so a shadow never
+    // curves round a part's corners.
+    depth = 1.0 - 0.32 * pow(abs(u), 3.0);
   }
   if (uTerms.w > 1.5) { finalColor = vec4(fract(vGlobal.x / 100.0), fract(vGlobal.y / 100.0), 0.0, 1.0) * c.a; return; }
   if (uTerms.w > 0.5) { finalColor = vec4(fract(p.x), fract(p.y), n.z < 0.999 ? 1.0 : 0.0, 1.0) * c.a; return; }

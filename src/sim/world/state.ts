@@ -103,6 +103,11 @@ export interface VesselState {
   readonly lightsOn?: true;
   /** Its RCS is switched off (2026-11-30): the arrow keys and the steering assist fire nothing. Absent: on. */
   readonly rcsOff?: true;
+  /**
+   * Solar arrays and radiators that have been extended or retracted by the player (2026-11-30), by part id: `out` is where they are
+   * going and `atS` when the move began (the drawing unfolds over `tuning.panelsDeployTimeS`). A part not listed is folded.
+   */
+  readonly panels?: Readonly<Record<string, { readonly out: boolean; readonly atS: number }>>;
 }
 
 /** One experiment's result: which part ran it, and the key `experiment@body:band[#region]`. */

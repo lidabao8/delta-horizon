@@ -27,7 +27,7 @@ import {
   setStage,
   setThrustLimit,
 } from '../sim/vessel/builder';
-import { nextSkin, tankSkin } from '../render/tankSkins';
+import { nextSkin, TANK_SKIN_ORDER, tankSkin } from '../render/tankSkins';
 import { staged, vesselStats, type VesselStats } from '../sim/vessel/deltaV';
 import { drainOrder } from '../sim/vessel/feed';
 import { amend, canRedo, canUndo, record, redo, startHistory, undo, type History } from '../sim/vessel/history';
@@ -68,6 +68,8 @@ interface Carry {
   restore?: Pick<Lifted, 'links' | 'order'>;
   /** What lifting cut loose from the rocket besides the piece: it stays on the table. */
   orphans?: readonly LoosePiece[];
+  /** The lifted part's mirror twin (still on the rocket), which goes with it in mirror mode when it is deleted. */
+  twinId?: string;
   moved: boolean;
   /** Picked up by a click: it follows the pointer until the next click. */
   sticky: boolean;
@@ -155,6 +157,7 @@ export class BuilderScene {
     this.engineerBodyId = sim.bodies.homeId;
 
     canvas.addEventListener('pointerdown', (event) => this.onCanvasDown(event));
+    canvas.addEventListener('dblclick', (event) => this.onDoubleClick(event));
     canvas.addEventListener('contextmenu', (event) => {
       if (!this.active) return;
       event.preventDefault();
@@ -183,9 +186,17 @@ export class BuilderScene {
     canvas.addEventListener(
       'wheel',
       (event) => {
-        if (this.active) this.view.zoomBy(event.deltaY);
+        if (!this.active) return;
+        event.preventDefault();
+        // Shift (or a pinch) zooms about the cursor; plain scrolling moves the table up and down like a page.
+        if (event.shiftKey || event.ctrlKey) {
+          // A browser on a Mac turns shift-scroll into sideways scroll: take whichever delta there is.
+          const step = event.deltaY !== 0 ? event.deltaY : event.deltaX;
+          const rect = canvas.getBoundingClientRect();
+          this.view.zoomAt(event.ctrlKey ? step * 3 : step, event.clientX - rect.left, event.clientY - rect.top);
+        } else this.view.panBy(-event.deltaX, -event.deltaY);
       },
-      { passive: true },
+      { passive: false },
     );
   }
 
@@ -574,7 +585,13 @@ export class BuilderScene {
     }
     if (where === 'palette') {
       // Dropped on the parts list: a new part is dropped, a lifted one deleted.
-      if (carry.origin === 'placed') this.commitRocket({ rocket: carry.rest, loose: [] }, withoutCarried, origin);
+      if (carry.origin === 'placed') {
+        // In mirror mode the part's twin goes with it.
+        let rest = carry.rest;
+        const twinId = carry.twinId;
+        if (this.symmetric && twinId !== undefined && rest.parts.some((part) => part.id === twinId)) rest = deletePart(rest, this.sim.catalog, twinId)?.rocket ?? rest;
+        this.commitRocket({ rocket: rest, loose: [] }, withoutCarried, origin);
+      }
       else if (carry.origin === 'loose') this.commit({ ...present, loose: withoutCarried });
       return;
     }
@@ -601,6 +618,23 @@ export class BuilderScene {
     const rest = carry.origin === 'placed' ? carry.rest : this.design;
     this.commit({ ...present, design: rest, loose: [...withoutCarried, loose] });
     if (carry.origin === 'new') this.say('Loose: it touches nothing, so it is not part of the rocket.');
+  }
+
+  /** The mirror image of each carried piece, made once so its drawing is too. */
+  private readonly twinPieces = new WeakMap<Blueprint, Blueprint>();
+
+  /** In mirror mode the other half of a part being placed: its mirror image on the other side of the rocket, shown as the preview too. */
+  private twinGhost(carry: Carry | null, spot: { readonly local: Vec2; readonly joins: boolean } | null, rocketOffset: Vec2): { assembly: Assembly; offset: Vec2; snapped: boolean } | null {
+    if (!carry || !carry.moved || !spot || !this.symmetric || carry.origin === 'loose' || Math.abs(spot.local.x) <= 0.05) return null;
+    let mirrored = this.twinPieces.get(carry.piece);
+    if (!mirrored) {
+      mirrored = twinOf(carry.piece);
+      this.twinPieces.set(carry.piece, mirrored);
+    }
+    const twin = this.pieceOf(mirrored);
+    const root = this.anchorOf(carry.rest);
+    const at = { x: rocketOffset.x + root.x - spot.local.x, y: rocketOffset.y + root.y + spot.local.y };
+    return { assembly: twin.assembly, offset: { x: at.x - twin.rootCentre.x, y: at.y - twin.rootCentre.y }, snapped: spot.joins };
   }
 
   /** Records a changed rocket, with what came apart from it left on the table where it was, and keeps staging in step. `origin` is where the rocket's root centre was. */
@@ -638,6 +672,7 @@ export class BuilderScene {
         carry && centre && carry.moved
           ? { assembly: carry.assembly, offset: ghostOffset(carry, centre, spot, rocketOffset, this.anchorOf(carry.rest)), snapped: spot?.joins === true }
           : null,
+      ghostTwin: this.twinGhost(carry, spot, rocketOffset),
       loose: loose.map((entry) => ({ assembly: entry.assembly, offset: entry.offset })),
       markers: carry ? null : this.markers(stats),
       flow: carry ? [] : this.flowArrows(shown, selected?.instanceId ?? null),
@@ -772,7 +807,9 @@ export class BuilderScene {
 
   private commit(wanted: Workbench): void {
     const present = this.history.present;
-    const next = this.pinned(present, wanted);
+    // Loose parts are single parts: a loose section falls apart into the parts it was made of, each movable on its own.
+    const single = wanted.loose.some((piece) => piece.blueprint.parts.length > 1) ? { ...wanted, loose: wanted.loose.flatMap(explodeLoose) } : wanted;
+    const next = this.pinned(present, single);
     if (next.design === present.design && next.loose === present.loose && next.rocket === present.rocket) return;
     this.history = record(this.history, next);
     this.continuousTag = null;
@@ -796,6 +833,32 @@ export class BuilderScene {
 
   private overCanvas(): boolean {
     return document.elementFromPoint(this.cursor.x, this.cursor.y) === this.canvas;
+  }
+
+  /**
+   * A double click on a part picks it up and it stays with the pointer, with no button held, until the next click sets it down
+   * (a loose part is picked up the same way; the root part slides the whole rocket instead).
+   */
+  private onDoubleClick(event: MouseEvent): void {
+    if (!this.active || event.button !== 0 || this.carry) return;
+    this.cursor = { x: event.clientX, y: event.clientY };
+    const point = this.view.toMetres(event.clientX, event.clientY);
+    const offset = this.rocketOffset(this.design);
+    const local = { x: point.x - offset.x, y: point.y - offset.y };
+    const part = this.view.partAt(this.assemblyOf(this.design), local);
+    if (part) {
+      this.liftPart(part.instanceId, event.clientX, event.clientY, false, false);
+    } else {
+      for (const entry of [...this.looseDrawn()].reverse()) {
+        if (this.view.partAt(entry.assembly, { x: point.x - entry.offset.x, y: point.y - entry.offset.y })) {
+          this.liftLoose(entry.index, event.clientX, event.clientY);
+          break;
+        }
+      }
+    }
+    const carried = this.carry as Carry | null;
+    if (carried) carried.sticky = true;
+    this.gesture = carried ? { kind: 'carry' } : null;
   }
 
   private onCanvasDown(event: PointerEvent): void {
@@ -928,7 +991,7 @@ export class BuilderScene {
         isRadialDecoupler: Boolean(part.def.radialDecoupler),
         crossfeed: part.crossfeed,
         isTank: Boolean(part.def.tank || part.def.resize),
-        ...(part.def.tank ? { skin: { name: tankSkin(part.skin).name, next: nextSkin(part.skin), nextName: tankSkin(nextSkin(part.skin) ?? undefined).name } } : {}),
+        ...(part.def.tank ? { skin: { name: tankSkin(part.skin).name, next: nextSkin(part.skin), nextName: tankSkin(nextSkin(part.skin) ?? undefined).name, current: part.skin ?? null, swatches: TANK_SKIN_ORDER.map((id) => ({ id: id === 'white' ? null : id, name: tankSkin(id).name, color: tankSkin(id).body, band: tankSkin(id).band })) } } : {}),
         ...(part.def.leg ? { legAtLaunch: { deployed: instance?.params?.deployedAtLaunch === true } } : {}),
         ...(part.def.decoupler && part.def.resize ? { taper: nextTaper(part.topFraction ?? 1) } : {}),
         stageNumber: instance?.stage !== undefined ? instance.stage + 1 : null,
@@ -1057,6 +1120,8 @@ export class BuilderScene {
       this.startCarry('placed', lifted.piece, lifted.rest, grab, null);
       this.carry!.orphans = orphans;
       this.carry!.restore = { links: lifted.links, order: lifted.order };
+      const twin = this.design.parts.find((candidate) => candidate.id === partId)?.mirror;
+      if (twin !== undefined) this.carry!.twinId = twin;
     }
     this.carry!.moved = true;
     this.selectedId = null;
@@ -1112,6 +1177,20 @@ export class BuilderScene {
 function ghostOffset(carry: Carry, centre: Vec2, spot: { readonly local: Vec2 } | null, rocketOffset: Vec2, rootDrawn: Vec2): Vec2 {
   const at = spot ? { x: rocketOffset.x + rootDrawn.x + spot.local.x, y: rocketOffset.y + rootDrawn.y + spot.local.y } : centre;
   return { x: at.x - carry.rootCentre.x, y: at.y - carry.rootCentre.y };
+}
+
+/** A loose piece as one loose piece for each of its parts, each where it lay (a part keeps its turn and flip, loses its links). */
+export function explodeLoose(piece: LoosePiece): LoosePiece[] {
+  if (piece.blueprint.parts.length <= 1) return [piece];
+  return piece.blueprint.parts.map((part) => {
+    const { mirror: _mirror, stage: _stage, attachedTo: _attached, place, ...rest } = part;
+    const at = place ?? { x: 0, y: 0, rot: 0, flip: false };
+    return {
+      blueprint: { ...piece.blueprint, name: 'Piece', parts: [{ ...rest, attachedTo: null, place: { x: 0, y: 0, rot: at.rot, flip: at.flip } }] },
+      xM: piece.xM + at.x,
+      yM: piece.yM + at.y,
+    };
+  });
 }
 
 /** A tank's name with its size, so the fuel flow list tells tanks apart. */

@@ -14,7 +14,7 @@ export interface BuilderMenuFacts {
   readonly crossfeed: boolean;
   readonly isTank: boolean;
   /** A real tank (not a nose cone): its colour scheme's name, and the next one's (Milestone LF). */
-  readonly skin?: { readonly name: string; readonly nextName: string; readonly next: string | null };
+  readonly skin?: { readonly name: string; readonly nextName: string; readonly next: string | null; readonly swatches?: readonly { readonly id: string | null; readonly name: string; readonly color: number; readonly band: number }[]; readonly current?: string | null };
   /** A stack decoupler's taper: its top width as a percent of its bottom one, and what a click sets next (as a fraction). */
   /** A landing leg's launch state: whether it is deployed at launch (click toggles). */
   readonly legAtLaunch?: { readonly deployed: boolean };
@@ -49,6 +49,8 @@ export type BuilderMenuAction =
   | { readonly kind: 'group'; readonly group: number | null };
 
 export interface BuilderMenuItem {
+  /** A row of colour swatches (a tank's schemes) shown in place of a button; each applies its own action. */
+  readonly swatches?: readonly { readonly name: string; readonly color: number; readonly band: number; readonly selected: boolean; readonly action: BuilderMenuAction }[];
   readonly label: string;
   readonly action: BuilderMenuAction;
   readonly active?: boolean;
@@ -98,7 +100,13 @@ export function builderMenuModel(facts: BuilderMenuFacts): BuilderMenuModel {
     const next = facts.group === null ? 1 : facts.group === 9 ? null : facts.group + 1;
     items.push({ label: `Action group: ${facts.group ?? 'none'} (click for ${next ?? 'none'})`, action: { kind: 'group', group: next } });
   }
-  if (facts.skin) items.push({ label: `Color: ${facts.skin.name} (click for ${facts.skin.nextName})`, action: { kind: 'skin', skin: facts.skin.next } });
+  if (facts.skin?.swatches) {
+    items.push({
+      label: `Color: ${facts.skin.name}`,
+      action: { kind: 'skin', skin: facts.skin.next },
+      swatches: facts.skin.swatches.map((swatch) => ({ name: swatch.name, color: swatch.color, band: swatch.band, selected: swatch.id === (facts.skin!.current ?? null), action: { kind: 'skin', skin: swatch.id } })),
+    });
+  } else if (facts.skin) items.push({ label: `Color: ${facts.skin.name} (click for ${facts.skin.nextName})`, action: { kind: 'skin', skin: facts.skin.next } });
   if (facts.taper) items.push({ label: `Taper: ${facts.taper.percent}% at the top (click for ${facts.taper.nextPercent}%)`, action: { kind: 'taper', topFraction: facts.taper.next } });
   if (facts.legAtLaunch) items.push({ label: `At launch: ${facts.legAtLaunch.deployed ? 'deployed' : 'retracted'} (click for ${facts.legAtLaunch.deployed ? 'retracted' : 'deployed'})`, action: { kind: 'legLaunch', deployed: !facts.legAtLaunch.deployed } });
   items.push({ label: 'Save as subassembly', action: { kind: 'subassembly' } });
@@ -124,6 +132,27 @@ export class BuilderMenu {
   show(model: BuilderMenuModel, x: number, y: number): void {
     this.element.replaceChildren(el('div', 'panel-title', model.title));
     for (const item of model.items) {
+      if (item.swatches) {
+        // A row of coloured swatches: click one to paint the tank that colour.
+        const swatchRow = el('div', 'swatch-row');
+        swatchRow.append(el('div', 'swatch-label', item.label));
+        const grid = el('div', 'swatch-grid');
+        for (const swatch of item.swatches) {
+          const button = el('button', swatch.selected ? 'swatch swatch-on' : 'swatch');
+          button.type = 'button';
+          button.title = swatch.name;
+          const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
+          button.style.background = `linear-gradient(90deg, ${hex(swatch.color)} 0 70%, ${hex(swatch.band)} 70% 100%)`;
+          button.addEventListener('click', () => {
+            this.hide();
+            this.onPick(swatch.action);
+          });
+          grid.append(button);
+        }
+        swatchRow.append(grid);
+        this.element.append(swatchRow);
+        continue;
+      }
       const row = el('button', item.active ? 'button button-small button-active' : 'button button-small', item.label);
       row.type = 'button';
       row.disabled = item.disabled === true;

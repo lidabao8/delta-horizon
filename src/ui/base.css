@@ -56,6 +56,22 @@
   --report: #56b4e9;
 }
 
+/* No text in the game can be selected (labels, readouts, menus); only the boxes a player types in keep their selection. */
+html,
+body,
+* {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+select,
+[contenteditable='true'] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 html,
 body {
   margin: 0;

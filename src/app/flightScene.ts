@@ -61,6 +61,21 @@ import { partBoxes } from '../sim/world/collision';
 /** A step's events, with the vessel that was being flown when they happened. */
 export type EventListener = (events: readonly SimEvent[], activeVesselId: string | null) => void;
 
+/** Seconds a solar array or radiator takes to unfold or fold (drawing only). */
+const PANELS_MOVE_S = 3;
+
+/** How far out each moving array or radiator is drawn, by part id; none for a vessel that never moved one. */
+function panelFractions(panels: VesselState['panels'], timeS: number): Record<string, number> | undefined {
+  if (!panels) return undefined;
+  const out: Record<string, number> = {};
+  for (const [id, state] of Object.entries(panels)) {
+    const progress = Math.min(1, Math.max(0, (timeS - state.atS) / PANELS_MOVE_S));
+    // Rounded to a twentieth so the drawing is redone only as it visibly changes.
+    out[id] = Math.round((state.out ? progress : 1 - progress) * 20) / 20;
+  }
+  return out;
+}
+
 /** Where the camera looks once the vessel it was following is gone. */
 interface Wreck {
   readonly bodyId: string;
@@ -487,6 +502,7 @@ export class FlightScene {
         debris: vessel.isDebris,
         rcs: rcsIntent(vessel, assembly),
         legsOut: legsOutFraction(vessel.legs, timeS, this.sim.catalog.tuning.legs.deployTimeS),
+        panels: panelFractions(vessel.panels, timeS),
         sunRad: Math.atan2(-hostRoot.y - r.y, -hostRoot.x - r.x),
         airflowRad: Math.atan2(air.y, air.x),
         airSpeedMS: Math.hypot(air.x, air.y),
@@ -815,6 +831,11 @@ export class FlightScene {
     const s = Math.sin(flown.angleRad);
     const along = dx * c + dy * s + flown.comM;
     const across = -dx * s + dy * c + flown.comAcrossM;
+    // Surface-mounted parts (instruments, cells, antennas) are in front of their host, and small: they win where they are.
+    const slackM = 6 / this.zoom;
+    for (const part of flown.assembly.overlays ?? []) {
+      if (Math.abs(along - part.centreM) <= part.heightM / 2 + slackM && Math.abs(across - part.acrossM) <= part.diameterM / 2 + slackM) return part.instanceId;
+    }
     let best: { id: string; area: number } | null = null;
     for (const box of partBoxes(flown.assembly)) {
       if (along < box.alongMinM || along > box.alongMaxM || across < box.acrossMinM || across > box.acrossMaxM) continue;

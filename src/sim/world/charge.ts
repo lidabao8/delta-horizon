@@ -2,7 +2,7 @@ import { airAt } from '../bodies/atmosphere';
 import { getBody } from '../bodies/system';
 import { TWO_PI } from '../math/angles';
 import { vlen } from '../math/vec2';
-import { powerSummary, tankParts, type PowerSummary } from '../power/summary';
+import { extendedSet, powerSummary, tankParts, type PowerSummary } from '../power/summary';
 import { sunlightAt } from '../power/sunlight';
 import type { Assembly } from '../vessel/assemble';
 import { vesselAssembly } from '../vessel/merged';
@@ -105,7 +105,7 @@ export function advanceCharge(
 ): VesselState {
   const power = sim.catalog.tuning.power;
   if (!power || vessel.isDebris || toS <= fromS) return vessel;
-  const summary: PowerSummary = powerSummary(assembly);
+  const summary: PowerSummary = powerSummary(assembly, extendedSet(vessel.panels));
   const generates = summary.solarFixedW > 0 || summary.solarArrayW > 0 || summary.fuelW > 0 || summary.generatorW > 0;
   if (!generates && summary.baseDrawW === 0 && summary.sasDrawW === 0 && engineDrawW === 0) return vessel;
   const capacityJ = summary.capacityJ;
@@ -226,7 +226,7 @@ export function powerReadout(
   const power = sim.catalog.tuning.power;
   if (!power || vessel.isDebris) return null;
   const assembly = vesselAssembly(vessel, sim.catalog);
-  const summary = powerSummary(assembly);
+  const summary = powerSummary(assembly, extendedSet(vessel.panels));
   const solarParts = summary.solarFixedW > 0 || summary.solarArrayW > 0;
   // A vessel that neither makes nor spends charge has nothing to show (a capsule with its battery only); electric engines, RTGs,
   // reactors and reaction wheels (Milestone 12t) count as making or spending it.

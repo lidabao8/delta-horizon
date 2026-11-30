@@ -31,8 +31,13 @@ export interface PowerSummary {
 
 const cache = new WeakMap<Assembly, PowerSummary>();
 
-export function powerSummary(assembly: Assembly): PowerSummary {
-  const known = cache.get(assembly);
+/**
+ * What a vessel's parts do about power. `extended`, when given, is the set of solar arrays and radiators that are out (a vessel's
+ * own state): a folded one makes and rejects nothing. Left out, every array and radiator counts (the builder's view, and anything
+ * that does not depend on them).
+ */
+export function powerSummary(assembly: Assembly, extended?: ReadonlySet<string>): PowerSummary {
+  const known = extended ? undefined : cache.get(assembly);
   if (known) return known;
   let capacityJ = 0;
   let solarFixedW = 0;
@@ -54,7 +59,9 @@ export function powerSummary(assembly: Assembly): PowerSummary {
     const def = part.def;
     if (def.battery) capacityJ += def.battery.capacityJ;
     if (def.solar) {
-      if (def.solar.deploys) solarArrayW += def.solar.wattsAtHome;
+      if (def.solar.deploys) {
+        if (!extended || extended.has(part.instanceId)) solarArrayW += def.solar.wattsAtHome;
+      }
       else solarFixedW += def.solar.wattsAtHome;
     }
     if (def.fuelCell) {
@@ -78,16 +85,20 @@ export function powerSummary(assembly: Assembly): PowerSummary {
       reactorW += def.reactor.watts;
       reactorWasteW += def.reactor.wasteW;
     }
-    if (def.radiator) radiatorRejectW += def.radiator.rejectW;
+    if (def.radiator && (!extended || extended.has(part.instanceId))) radiatorRejectW += def.radiator.rejectW;
     // A reaction wheel draws while SAS or steering is on, like a probe core's wheels.
     if (def.reactionWheel) sasDrawW += def.reactionWheel.drawW;
     if (def.engine?.drawW) electric = true;
   }
   const generatorW = rtgW + (reactorWasteW > 0 ? reactorW * Math.min(1, radiatorRejectW / reactorWasteW) : 0);
   const summary: PowerSummary = { capacityJ, solarFixedW, solarArrayW, fuelW, fuelKgPerS, baseDrawW, sasDrawW, probeOnly: commands > 0 && probes === commands, antennaRangeM, relay, generatorW, radiatorRejectW, electric };
-  cache.set(assembly, summary);
+  if (!extended) cache.set(assembly, summary);
   return summary;
 }
+
+/** The ids of the solar arrays and radiators a vessel has out (from its `panels` state). */
+export const extendedSet = (panels: Readonly<Record<string, { readonly out: boolean }>> | undefined): ReadonlySet<string> =>
+  new Set(Object.entries(panels ?? {}).filter(([, state]) => state.out).map(([id]) => id));
 
 /** The tanks a fuel cell can burn from, in the vessel's part order. */
 export const tankParts = (assembly: Assembly): readonly StackPart[] => assembly.allParts.filter((part) => part.propellantCapacityKg > 0);
