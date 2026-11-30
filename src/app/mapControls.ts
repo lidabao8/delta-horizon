@@ -60,13 +60,13 @@ export class MapControls {
     } else this.gesture = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false };
   }
 
-  /** The node's handle under a screen position, if any (for the mouse wheel). */
+  /** The node's handle under a screen position, if any (for the mouse wheel); the node itself counts as its prograde handle. */
   handleAt(screenX: number, screenY: number): Exclude<NodePart, 'node'> | null {
     const { open, canEditNode } = this.state();
     const node = this.frame?.node;
     if (!open || !canEditNode || !node) return null;
     const part = this.mapView.pickNode(node, screenX, screenY);
-    return part === 'node' ? null : part;
+    return part === 'node' ? 'prograde' : part;
   }
 
   private onMove(event: PointerEvent): void {

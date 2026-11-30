@@ -1196,6 +1196,21 @@ export async function startGame(root: HTMLElement): Promise<void> {
     { passive: false },
   );
   const orbitMenu = new OrbitMenu();
+  /** Takes the controls of another vessel (from the map or the flight view's right-click menu); the sim refuses while the flown one burns. */
+  const switchTo = (vesselId: string): void => {
+    const before = scene.state.activeVesselId;
+    scene.applyNow({ type: 'switchVessel', vesselId });
+    if (scene.state.activeVesselId === before) messages.show('You cannot leave a vessel while its engine is running or its RCS is firing.');
+    else messages.show(`Flying ${scene.state.vessels.find((vessel) => vessel.id === scene.state.activeVesselId)?.name ?? 'the vessel'}`, 'info');
+  };
+  const offerVesselChoices = (vesselId: string, name: string, screenX: number, screenY: number): void => {
+    const target = liveTarget(scene.state);
+    const isTarget = target !== null && target.kind === 'vessel' && target.id === vesselId;
+    orbitMenu.show(screenX, screenY, [
+      { label: `Switch to ${name}`, onChoose: () => switchTo(vesselId) },
+      isTarget ? { label: 'Clear target', onChoose: () => scene.queue({ type: 'setTarget', kind: null }) } : { label: 'Set as target', onChoose: () => scene.queue({ type: 'setTarget', kind: 'vessel', id: vesselId }) },
+    ]);
+  };
   /** A click on the orbit: place (or move) the node there, or warp there. Warp-to needs no research; nodes do. */
   const onOrbitClick = (nu: number, screenX: number, screenY: number): void => {
     if (mode !== 'flight') return;
@@ -1238,8 +1253,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
       }
       const target = liveTarget(scene.state);
       const isTarget = target !== null && target.kind === picked.kind && target.id === picked.id;
+      const otherVessel = picked.kind === 'vessel' ? scene.state.vessels.find((vessel) => vessel.id === picked.id) : undefined;
       orbitMenu.show(screenX, screenY, [
         { label: 'Center here', onChoose: () => mapView.setFocus(picked) },
+        ...(otherVessel && !otherVessel.isDebris ? [{ label: `Switch to ${otherVessel.name}`, onChoose: () => switchTo(otherVessel.id) }] : []),
         isTarget
           ? { label: 'Clear target', onChoose: () => scene.queue({ type: 'setTarget', kind: null }) }
           : { label: 'Set as target', onChoose: () => scene.queue({ type: 'setTarget', kind: picked.kind, id: picked.id }) },
@@ -1338,7 +1355,14 @@ export async function startGame(root: HTMLElement): Promise<void> {
     event.preventDefault();
     const rect = pixi.canvas.getBoundingClientRect();
     const partId = scene.partAt(event.clientX - rect.left, event.clientY - rect.top);
-    if (partId) partMenu.show(partId, event.clientX, event.clientY);
+    if (partId) {
+      partMenu.show(partId, event.clientX, event.clientY);
+      return;
+    }
+    // Another vessel: switch to it, or aim at it (the same choices as a click on it on the map).
+    const otherId = scene.otherVesselAt(event.clientX - rect.left, event.clientY - rect.top);
+    const other = otherId ? scene.state.vessels.find((vessel) => vessel.id === otherId) : undefined;
+    if (other) offerVesselChoices(other.id, other.name, event.clientX, event.clientY);
   });
   const updatePartMenu = (): void => {
     const vessel = mode === 'flight' && !mapOpen && !overlay.open ? activeVessel(scene.state) : undefined;

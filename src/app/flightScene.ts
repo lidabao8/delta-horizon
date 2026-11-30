@@ -660,8 +660,9 @@ export class FlightScene {
     const age = performance.now() - this.patchesAtMs;
     const onRails = vessel.motion.kind === 'rails';
     // While an engine or RCS thrusts the path changes every step, so it is redone every couple of frames (33 ms), but never
-    // so often that the redo takes more than about a third of the time (the interval follows the measured cost).
-    const refreshMs = thrusting(vessel, this.sim) ? Math.max(33, this.patchesCostMs * 3) : 250;
+    // so often that the redo takes more than about a half of the time (the interval follows the measured cost: a path that
+    // crosses into other spheres costs more, and so waits longer, but never three times its cost as before).
+    const refreshMs = thrusting(vessel, this.sim) ? Math.max(33, this.patchesCostMs * 2) : 250;
     if (key !== this.patchesKey || (!onRails && age > refreshMs) || (onRails && this.patchesFor !== vessel.motion)) {
       // A first node whose burn has started no longer describes the path ahead: the chain leaves it out.
       const startedMs = performance.now();
@@ -821,6 +822,29 @@ export class FlightScene {
       if (!best || area < best.area) best = { id: box.partId, area };
     }
     return best?.id ?? null;
+  }
+
+  /**
+   * Another vessel under a screen point in the flight view (not debris, not the flown one), by id, or null: for the right-click
+   * menu that switches to it.
+   */
+  otherVesselAt(screenX: number, screenY: number): string | null {
+    const frame = this.lastFrame;
+    if (!frame) return null;
+    const point = screenToWorld(frame.camera, { x: screenX, y: screenY });
+    for (const other of frame.vessels) {
+      if (other.id === this.world.activeVesselId) continue;
+      const state = this.world.vessels.find((vessel) => vessel.id === other.id);
+      if (!state || state.isDebris) continue;
+      const dx = point.x - other.r.x;
+      const dy = point.y - other.r.y;
+      const c = Math.cos(other.angleRad);
+      const s = Math.sin(other.angleRad);
+      const along = dx * c + dy * s + other.comM;
+      const across = -dx * s + dy * c + other.comAcrossM;
+      if (partBoxes(other.assembly).some((box) => along >= box.alongMinM && along <= box.alongMaxM && across >= box.acrossMinM && across <= box.acrossMaxM)) return other.id;
+    }
+    return null;
   }
 
   /** The chain as the map predicts it: the player's edit if one is waiting for the sim, else the sim's own nodes. */
