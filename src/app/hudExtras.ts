@@ -25,6 +25,8 @@ export interface HudExtras {
   readonly resources: readonly ResourceLine[];
   readonly inputs: { readonly steer: number; readonly along: number; readonly across: number };
   readonly hasRcs: boolean;
+  /** Its RCS is switched off. */
+  readonly rcsOff?: boolean;
   readonly crew: readonly CrewCard[];
 }
 
@@ -103,6 +105,7 @@ export class HudExtrasSource {
       resources,
       inputs: { steer: vessel.steer, along: vessel.translate.along, across: vessel.translate.across },
       hasRcs: assembly.allParts.some((part) => Boolean(part.def.rcs)),
+      rcsOff: vessel.rcsOff === true,
       // Derived crew (Milestone LF): one portrait per crewed capsule, a card for each probe core.
       crew: assembly.allParts
         .filter((part) => part.def.command)

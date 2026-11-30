@@ -4,7 +4,7 @@ import { PALETTE } from '../palette';
 import { portFacing } from '../../sim/vessel/ports';
 import { drawSprite } from '../sprites';
 import { tankSkin } from '../tankSkins';
-import { drawEngine, drawShroud, engineKind } from './engineGraphic';
+import { drawEngine, drawShroud, swings } from './engineGraphic';
 import { OUTLINE_COLOR, OUTLINE_M, shadeProfile, shadeSolid } from './shading';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
 
@@ -29,13 +29,13 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
   // Side parts behind, then each column bottom first, so each part overlaps the one below it cleanly.
   for (const part of assembly.sideParts) {
     if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true));
-    else drawPart(pen(part), part, assembly, animatedBells && engineKind(part.def) === 'gimbal' && !part.reversed, !part.reversed);
+    else drawPart(pen(part), part, assembly, animatedBells && swings(part.def) && !part.reversed, !part.reversed);
   }
   for (const column of [...assembly.columns].reverse()) {
     for (let index = column.length - 1; index >= 0; index -= 1) {
       const part = column[index]!;
       if (isSideways(part)) drawTurned(part);
-      else drawPart(pen(part), part, assembly, animatedBells && engineKind(part.def) === 'gimbal' && !isShrouded(column, index), !part.reversed);
+      else drawPart(pen(part), part, assembly, animatedBells && swings(part.def) && !isShrouded(column, index), !part.reversed);
       // An engine straight above a stack decoupler is shrouded by it: a drawing of the decoupler, so it goes when the decoupler does.
       // A stack decoupler with nothing above it (a stage that has dropped away) keeps its shroud, empty: it left with the decoupler.
       if (index === 0 && part.def.decoupler && !isSideways(part) && !part.reversed) {
@@ -87,10 +87,10 @@ export function swingingEngines(assembly: Assembly): StackPart[] {
   const found: StackPart[] = [];
   for (const column of assembly.columns) {
     column.forEach((part, index) => {
-      if (engineKind(part.def) === 'gimbal' && !isSideways(part) && !part.reversed && !isShrouded(column, index)) found.push(part);
+      if (swings(part.def) && !isSideways(part) && !part.reversed && !isShrouded(column, index)) found.push(part);
     });
   }
-  for (const part of assembly.sideParts) if (engineKind(part.def) === 'gimbal' && !isSideways(part) && !part.reversed) found.push(part);
+  for (const part of assembly.sideParts) if (swings(part.def) && !isSideways(part) && !part.reversed) found.push(part);
   return found;
 }
 

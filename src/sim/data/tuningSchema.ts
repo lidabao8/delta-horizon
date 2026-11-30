@@ -50,6 +50,9 @@ export const TuningSchema = z
       captureMaxAngleRad: positive,
       captureMaxSpeedMS: positive,
       captureMinClosingMS: positive,
+      /** A soft pull between two facing open ports closer than `attractDistanceM` (pulling the flown vessel at up to `attractAccelMS2`); both optional, none when absent. */
+      attractDistanceM: positive.optional(),
+      attractAccelMS2: positive.optional(),
       undockSpeedMS: positive,
     }),
     maxPredictedPatches: z.number().int().positive(),

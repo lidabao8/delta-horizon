@@ -256,9 +256,17 @@ export class BuilderView {
     const g = this.grid;
     g.clear();
     g.rect(0, 0, width, height).fill(BACKDROP_COLOR);
-    // One line per metre, or per five when zoomed far out.
+    // One line per metre (every fifth brighter), or per five when zoomed far out; zoomed in, a dim, faint line at each half metre.
     const stepM = this.zoom >= 18 ? 1 : 5;
     const stepPx = stepM * this.zoom;
+    if (stepM === 1 && this.zoom >= 30) {
+      const half = stepPx / 2;
+      const alpha = Math.min(0.4, (this.zoom - 30) / 60 + 0.12);
+      const firstHalfX = this.origin.x - Math.ceil(this.origin.x / stepPx) * stepPx + half;
+      for (let x = firstHalfX; x <= width; x += stepPx) g.rect(Math.round(x), 0, 1, height).fill({ color: GRID_COLOR, alpha });
+      const firstHalfY = this.origin.y - Math.ceil(this.origin.y / stepPx) * stepPx + half;
+      for (let y = firstHalfY; y <= height; y += stepPx) g.rect(0, Math.round(y), width, 1).fill({ color: GRID_COLOR, alpha });
+    }
     const firstX = this.origin.x - Math.ceil(this.origin.x / stepPx) * stepPx;
     for (let x = firstX, i = Math.round((firstX - this.origin.x) / stepPx); x <= width; x += stepPx, i += 1) {
       g.rect(Math.round(x), 0, 1, height).fill(i % 5 === 0 ? GRID_MAJOR_COLOR : GRID_COLOR);

@@ -58,6 +58,8 @@ export interface HudState {
   readonly inputs?: { readonly steer: number; readonly along: number; readonly across: number };
   /** Whether the flown vessel has RCS thrusters (lights the RCS indicator). */
   readonly hasRcs?: boolean;
+  /** Whether the flown vessel's RCS is switched off (the light goes dark; a click or the RCS key switches it). */
+  readonly rcsOff?: boolean;
   /** The portraits at the bottom right (Milestone LF: derived crew). */
   readonly crew?: readonly CrewCard[];
 }
@@ -362,7 +364,8 @@ export class FlightHud {
     this.sasToggle.type = 'button';
     this.sasToggle.dataset.tip = 'SAS: hold the current direction, or off';
     this.sasToggle.addEventListener('click', () => this.onCommand({ type: 'setSasMode', mode: this.lastSas === 'off' ? 'hold' : 'off' }));
-    this.rcsLight.dataset.tip = 'RCS: lit while this vessel has thrusters';
+    this.rcsLight.dataset.tip = 'RCS: lit while this vessel has thrusters and they are on. Click (or press the RCS key) to switch them on or off';
+    this.rcsLight.addEventListener('click', () => this.onCommand({ type: 'toggleRcs' }));
     speedRow.append(this.rcsLight, speed, this.sasToggle);
 
     const ballRow = el('div', 'hud-ball-row');
@@ -547,7 +550,7 @@ export class FlightHud {
     this.updatePlanning(readouts, state.planning ?? null);
     this.lastSas = readouts.sasMode;
     this.sasToggle.classList.toggle('hud-round-on', readouts.sasMode !== 'off');
-    this.rcsLight.classList.toggle('hud-round-on', Boolean(state.hasRcs));
+    this.rcsLight.classList.toggle('hud-round-on', Boolean(state.hasRcs) && !state.rcsOff);
     this.sasMenu.update({
       current: readouts.sasMode,
       allowed: state.sasModes ?? SAS_MODES,

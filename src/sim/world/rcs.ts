@@ -53,7 +53,7 @@ export function firingThrusters(plan: FeedPlan, along: number, across: number, t
  * of inertia; neither is needed unless the vessel is steered by hand.
  */
 export function rcsStep(vessel: VesselState, assembly: Assembly, wheelTorqueNm: () => number, inertiaKgM2: () => number, tuning: Tuning): RcsStep | null {
-  if (vessel.isDebris || vessel.motion.kind !== 'physics') return null;
+  if (vessel.isDebris || vessel.motion.kind !== 'physics' || vessel.rcsOff) return null;
   if (rcsThrusters(assembly).length === 0) return null;
   // The arrow keys move toward the controlling capsule's nose and left (Milestone 7b): turned with it.
   const turned = vessel.controlPartId !== null && controlOffsetRad(vessel, assembly) !== 0;

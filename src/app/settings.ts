@@ -17,6 +17,8 @@ export interface Settings {
   readonly reducedFlashing: boolean;
   /** The builder snaps tank sizes to fixed steps (on); off, sizes follow the pointer to 0.01 m. */
   readonly snapTankSizes: boolean;
+  /** A landing or a crash shows its end screen by itself (on, default); off, the flight goes on until the player chooses "End flight" in the pause menu. */
+  readonly autoEndScreen: boolean;
   /** Offer the guided first launch on a new game. */
   readonly tutorial: boolean;
   /** Show one-time hints. */
@@ -50,6 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   colorSafe: false,
   reducedFlashing: false,
   snapTankSizes: true,
+  autoEndScreen: true,
   tutorial: true,
   hints: true,
   hintsSeen: [],
@@ -111,6 +114,7 @@ export function parseSettings(raw: unknown): Settings {
     colorSafe: flag(raw['colorSafe'], DEFAULT_SETTINGS.colorSafe),
     reducedFlashing: flag(raw['reducedFlashing'], DEFAULT_SETTINGS.reducedFlashing),
     snapTankSizes: flag(raw['snapTankSizes'], DEFAULT_SETTINGS.snapTankSizes),
+    autoEndScreen: flag(raw['autoEndScreen'], DEFAULT_SETTINGS.autoEndScreen),
     tutorial: flag(raw['tutorial'], DEFAULT_SETTINGS.tutorial),
     hints: flag(raw['hints'], DEFAULT_SETTINGS.hints),
     hintsSeen: Array.isArray(raw['hintsSeen'])

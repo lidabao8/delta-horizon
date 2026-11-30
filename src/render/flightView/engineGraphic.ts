@@ -6,11 +6,15 @@ import { shadeProfile, shadeSolid } from './shading';
 /** The five engine silhouettes. Chosen from the part's numbers, not its id, so a new engine in the data gets the nearest form. */
 export type EngineKind = 'standard' | 'gimbal' | 'vacuum' | 'lander' | 'solid';
 
+/** Whether the engine's nozzle swings (a gimbal range, and not a solid motor): it is drawn apart from the hull in flight. */
+export const swings = (def: PartDef): boolean => Boolean(def.engine?.gimbalDeg) && !def.engine?.solid;
+
 export function engineKind(def: PartDef): EngineKind {
   const engine = def.engine;
   if (!engine) return 'standard';
   if (engine.solid) return 'solid';
-  if (engine.gimbalDeg) return 'gimbal';
+  // The Gimbal Engine keeps its own look (actuator rods); every other engine's gimbal only swings its nozzle.
+  if (engine.gimbalDeg && def.id === 'engine-g') return 'gimbal';
   if (engine.ispVacS / engine.ispSlS > 1.8) return 'vacuum';
   if (engine.thrustVacN <= 60000) return 'lander';
   return 'standard';

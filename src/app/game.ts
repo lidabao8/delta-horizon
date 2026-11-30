@@ -224,6 +224,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
   let touchdown = noTouchdown<{ event: LandedEvent; first: boolean }>();
   /** A crash whose end screen waits a few seconds so the explosion is seen (Milestone LF). */
   let pendingCrash: { event: DestroyedEvent; waitedS: number } | null = null;
+  /** A landing or crash whose end screen waits for the player to choose "End flight" (the setting is off). */
+  let holdEnd: { kind: 'landed'; event: LandedEvent; first: boolean } | { kind: 'crash'; event: DestroyedEvent } | null = null;
   const CRASH_PAUSE_S = 3.5;
   /** The last warp refusal for the flown vessel, shown by the warp indicator for a few seconds. */
   let warpRefusal: { reason: WarpRefusalReason; atMs: number } | null = null;
@@ -355,6 +357,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
     scene.state.rules.revertAllowed
       ? [
           { label: 'Revert to launch', onClick: revertToLaunch },
+          ...(scene.canRevertBack(30) ? [{ label: 'Revert 30 s', onClick: () => revertBack(30) }] : []),
+          ...(scene.canRevertBack(180) ? [{ label: 'Revert 3 min', onClick: () => revertBack(180) }] : []),
+          ...(scene.canRevertBack('burn') ? [{ label: 'Revert to last burn', onClick: () => revertBack('burn') }] : []),
           ...(beforeLaunch ? [{ label: 'Revert to builder', onClick: revertToBuilder }] : []),
         ]
       : [];
@@ -365,6 +370,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       const leaving = leavingButtons();
       overlay.show('Paused', leaving.note ? [leaving.note] : [], [
         { label: 'Resume', onClick: closeOverlay, primary: true },
+        ...(holdEnd ? [{ label: 'End flight', onClick: endHeldFlight }] : []),
         ...revertButtons(),
         ...leaving.buttons,
         ...(currentGame
@@ -623,6 +629,19 @@ export async function startGame(root: HTMLElement): Promise<void> {
     leaveTo('spaceCentre');
     announcePayout(before, after);
     overlay.show('Flight report', [reportElement()], [{ label: 'Continue', onClick: closeOverlay, primary: true }]);
+  };
+  /** The end screen the player held back (setting "End screen after a landing or crash" off), shown now. */
+  const endHeldFlight = (): void => {
+    const held = holdEnd;
+    holdEnd = null;
+    if (!held) return;
+    if (held.kind === 'landed') showLanded(held.event, held.first);
+    else showFlightEnded(held.event);
+  };
+  const revertBack = (kind: 'burn' | number): void => {
+    scene.revertBack(kind);
+    messages.clear();
+    closeOverlay();
   };
   const revertToLaunch = (): void => {
     scene.revertToLaunch();
@@ -1490,7 +1509,13 @@ export async function startGame(root: HTMLElement): Promise<void> {
         crashed: false,
       });
       touchdown = waited.state;
-      if (waited.show && !overlay.open) showLanded(waited.show.event, waited.show.first);
+      if (waited.show && !overlay.open) {
+        if (settings.autoEndScreen) showLanded(waited.show.event, waited.show.first);
+        else {
+          holdEnd = { kind: 'landed', event: waited.show.event, first: waited.show.first };
+          messages.show('Landed. Choose End flight in the pause menu when you are ready.', 'good');
+        }
+      }
       if (pendingCrash) {
         pendingCrash.waitedS += FIXED_DT_S;
         // Gone from flight, or flying again (a revert, a load): that crash's end screen is no longer wanted.
@@ -1498,9 +1523,16 @@ export async function startGame(root: HTMLElement): Promise<void> {
         else if (pendingCrash.waitedS >= CRASH_PAUSE_S && !overlay.open) {
           const crash = pendingCrash.event;
           pendingCrash = null;
-          showFlightEnded(crash);
+          if (settings.autoEndScreen) showFlightEnded(crash);
+          else {
+            holdEnd = { kind: 'crash', event: crash };
+            messages.show('The vessel was lost. Choose End flight in the pause menu when you are ready.', 'bad');
+          }
         }
       }
+
+      // A held end screen is forgotten once the flight is not over any more (a revert, a load, a lift-off, another launch).
+      if (holdEnd && (mode !== 'flight' || (holdEnd.kind === 'crash' ? Boolean(activeVessel(scene.state)) : activeVessel(scene.state)?.motion.kind !== 'landed'))) holdEnd = null;
 
       // Menu keys act at once; everything else waits for a step that runs.
       for (const action of pressed) {

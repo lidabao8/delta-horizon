@@ -70,7 +70,8 @@
       "engine": {
         "thrustVacN": 400000,
         "ispVacS": 320,
-        "ispSlS": 280
+        "ispSlS": 280,
+        "gimbalDeg": 3
       },
       "sprite": {
         "image": "sprites/engine-a.png",
@@ -144,8 +145,8 @@
     {
       "id": "engine-v",
       "name": "Vacuum Engine",
-      "dryMassKg": 350,
-      "diameterM": 1.0,
+      "dryMassKg": 380,
+      "diameterM": 1.25,
       "heightM": 1.5,
       "crashToleranceMS": 8,
       "costFunds": 4500,
@@ -154,9 +155,10 @@
         "bottomCd": 1.5625
       },
       "engine": {
-        "thrustVacN": 120000,
-        "ispVacS": 350,
-        "ispSlS": 150
+        "thrustVacN": 100000,
+        "ispVacS": 375,
+        "ispSlS": 90,
+        "gimbalDeg": 2
       },
       "sprite": {
         "image": "sprites/engine-v.png",
@@ -178,7 +180,8 @@
       "engine": {
         "thrustVacN": 45000,
         "ispVacS": 315,
-        "ispSlS": 270
+        "ispSlS": 270,
+        "gimbalDeg": 4
       },
       "sprite": {
         "image": "sprites/engine-l.png",
@@ -287,7 +290,8 @@
       "engine": {
         "thrustVacN": 1500000,
         "ispVacS": 300,
-        "ispSlS": 285
+        "ispSlS": 285,
+        "gimbalDeg": 3
       }
     },
     {
@@ -306,7 +310,8 @@
         "thrustVacN": 60000,
         "ispVacS": 800,
         "ispSlS": 185,
-        "heatFraction": 0.03
+        "heatFraction": 0.03,
+        "gimbalDeg": 2
       }
     },
     {

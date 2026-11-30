@@ -81,7 +81,7 @@ function turnEffort(before: VesselState, now: VesselState, dtS: number, fullEffo
 
 /** The RCS keys held, for the jets: only for a vessel in physics with RCS blocks that have propellant to draw on (a drawing of sim state). */
 function rcsIntent(vessel: VesselState, assembly: Assembly): { along: number; across: number; steer: number } | undefined {
-  if (vessel.isDebris || vessel.motion.kind !== 'physics') return undefined;
+  if (vessel.isDebris || vessel.motion.kind !== 'physics' || vessel.rcsOff) return undefined;
   if (vessel.translate.along === 0 && vessel.translate.across === 0 && vessel.steer === 0) return undefined;
   if (rcsThrusters(assembly).length === 0) return undefined;
   if (!feedPlan(assembly, vessel.propellant, true).thrusters.some((thruster) => thruster.pool !== null)) return undefined;
@@ -107,7 +107,13 @@ export class FlightScene {
   /** What "revert to launch" restores. */
   private revertPoint: WorldState;
   private liftedOff = false;
+  /** Worlds kept as the flight goes (one every few seconds of flight time, the last few minutes), for "revert 30 s / 3 min". */
+  private trail: WorldState[] = [];
+  /** The world just before the most recent burn began (the throttle opening from nothing), for "revert to last burn". */
+  private burnPoint: WorldState | null = null;
   private wreck: Wreck | null = null;
+  /** After two vessels dock the pair's centre of mass is not the flown vessel's: the camera eases across that jump instead of snapping. */
+  private dockEase: { offset: Vec2; atMs: number } | null = null;
   private queued: Command[] = [];
   private zoom = DEFAULT_ZOOM;
   /** How the flight camera turns (Milestone UX): Auto (local vertical up near the ground), Chase (the nose up) or Free (north up). */
@@ -190,6 +196,9 @@ export class FlightScene {
     this.world = world;
     this.previous = world;
     this.revertPoint = world;
+    this.trail = [];
+    this.burnPoint = null;
+    this.dockEase = null;
     this.liftedOff = false;
     this.wreck = null;
     this.queued = [];
@@ -226,6 +235,35 @@ export class FlightScene {
     this.revertPoint = world;
   }
 
+  /** Whether there is somewhere to go back to: `burn` (before the last burn) or a number of seconds of flight time. */
+  canRevertBack(kind: 'burn' | number): boolean {
+    return kind === 'burn' ? this.burnPoint !== null : this.trailPoint(kind) !== null;
+  }
+
+  /** The newest kept world at least `seconds` older than now, or the oldest kept one if the flight is younger than that. */
+  private trailPoint(seconds: number): WorldState | null {
+    if (this.trail.length === 0) return null;
+    const limit = this.world.timeS - seconds;
+    const older = this.trail.filter((entry) => entry.timeS <= limit);
+    return older.length > 0 ? older[older.length - 1]! : this.trail[0]!;
+  }
+
+  /**
+   * Puts the flight back: before the last burn, or `kind` seconds ago (as far as the kept history goes). Everything that
+   * happened since is undone; "revert to launch" still returns to lift-off.
+   */
+  revertBack(kind: 'burn' | number): void {
+    const target = kind === 'burn' ? this.burnPoint : this.trailPoint(kind);
+    if (!target) return;
+    const launchPoint = this.revertPoint;
+    const lifted = this.liftedOff;
+    const kept = this.trail.filter((entry) => entry.timeS < target.timeS);
+    this.load(target);
+    this.revertPoint = launchPoint;
+    this.liftedOff = lifted;
+    this.trail = kept;
+  }
+
   /** The world and the point "revert to launch" returns to, for saving. */
   snapshot(): { world: WorldState; revertToLaunch: WorldState | null } {
     return { world: this.world, revertToLaunch: activeVessel(this.world) ? this.revertPoint : null };
@@ -237,6 +275,19 @@ export class FlightScene {
     if (revertToLaunch) this.revertPoint = revertToLaunch;
     // A vessel that has already lifted off keeps the revert point it was saved with.
     this.liftedOff = activeVessel(world)?.launchedAtS != null;
+  }
+
+  /** Keeps `before` in the revert history: one world every 5 s of flight time, the last 200 s; and the start of each burn. */
+  private keepTrail(before: WorldState): void {
+    const flown = activeVessel(before);
+    if (!flown) return;
+    const last = this.trail[this.trail.length - 1];
+    if (!last || before.timeS - last.timeS >= 5) {
+      this.trail.push(before);
+      while (this.trail.length > 0 && before.timeS - this.trail[0]!.timeS > 200) this.trail.shift();
+    }
+    const after = activeVessel(this.world);
+    if (after && after.id === flown.id && flown.throttle === 0 && after.throttle > 0) this.burnPoint = before;
   }
 
   /** Applies a command at once, without advancing time. For actions taken from menus. */
@@ -330,6 +381,7 @@ export class FlightScene {
 
     this.log = logForWorld(this.log, this.world);
     logTick(this.log, before, this.world, result.events, this.sim);
+    this.keepTrail(before);
 
     // Once the sim has the node the player set (or has finished or dropped it), stop overriding it.
     if (this.plannedNodes && commands.length === 0) this.plannedNodes = null;
@@ -356,6 +408,15 @@ export class FlightScene {
         // The moment just before lift-off is what "revert to launch" returns to.
         this.liftedOff = true;
         this.revertPoint = before;
+      }
+      if (event.type === 'docked') {
+        // Where the camera was looking (the flown vessel's centre a step on) against where the pair's centre now is.
+        const was = findVessel(before, event.vesselId);
+        const now = findVessel(this.world, event.vesselId);
+        if (was && now && was.motion.kind === 'physics' && now.motion.kind === 'physics') {
+          const dtS = this.world.timeS - before.timeS;
+          this.dockEase = { offset: { x: was.motion.r.x + was.motion.v.x * dtS - now.motion.r.x, y: was.motion.r.y + was.motion.v.y * dtS - now.motion.r.y }, atMs: performance.now() };
+        }
       }
       if (event.type === 'destroyed') {
         const at = blewUpAt.get(event.vesselId);
@@ -469,7 +530,7 @@ export class FlightScene {
         : surfaceStateAt(body, body.launchSite?.longitudeRad ?? Math.PI / 2, timeS, 4).r;
     }
 
-    const camera = this.cameraFor(this.shaken(focus), body, screenWidth, screenHeight, flownAngleRad);
+    const camera = this.cameraFor(this.shaken(this.dockEased(focus)), body, screenWidth, screenHeight, flownAngleRad);
     // Milestone UX: flags planted here, and how dark it is at the focus (the star's direction from this body).
     const star = body.isStar ? null : bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
     const night = nightFraction(focus, star ? { x: -star.x, y: -star.y } : null, Math.hypot(focus.x, focus.y) - body.radiusM, Math.max(50_000, (body.atmosphere?.topAltitudeM ?? 0) * 0.7));
@@ -998,6 +1059,18 @@ export class FlightScene {
     const w = t * t * (3 - 2 * t);
     const rotationRad = w === 0 ? turnedRad : Math.atan2((1 - w) * Math.sin(turnedRad), (1 - w) * Math.cos(turnedRad) + w);
     return { focus, zoom: this.zoom, rotationRad, screenWidth, screenHeight };
+  }
+
+  /** The focus eased across a docking jump: it starts where the camera was and slides to the merged vessel's centre over 0.9 s. */
+  private dockEased(focus: Vec2): Vec2 {
+    if (!this.dockEase) return focus;
+    const t = (performance.now() - this.dockEase.atMs) / 900;
+    if (t >= 1) {
+      this.dockEase = null;
+      return focus;
+    }
+    const remaining = 1 - t * t * (3 - 2 * t);
+    return { x: focus.x + this.dockEase.offset.x * remaining, y: focus.y + this.dockEase.offset.y * remaining };
   }
 
   /** The focus moved by the camera shake, if one is running: a few pixels, dying away over half a second. */

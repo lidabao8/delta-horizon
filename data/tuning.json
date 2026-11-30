@@ -23,6 +23,8 @@
     "captureMaxAngleRad": 0.17453292519943295,
     "captureMaxSpeedMS": 0.5,
     "captureMinClosingMS": 0.001,
+    "attractDistanceM": 2.5,
+    "attractAccelMS2": 0.12,
     "undockSpeedMS": 0.2
   },
   "transonicDrag": { "mach": [0.8, 1.1, 2.5, 4], "multiplier": [1, 1.4, 1.12, 1.1] },

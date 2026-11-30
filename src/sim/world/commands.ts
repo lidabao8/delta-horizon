@@ -119,7 +119,9 @@ export type Command =
   /** Milestone UX: plant a flag where the flown vessel stands (not on the home world). */
   | { readonly type: 'plantFlag' }
   /** Milestone UX: switch the flown vessel's lights on or off. */
-  | { readonly type: 'toggleLights' };
+  | { readonly type: 'toggleLights' }
+  /** Switches the vessel's RCS off or on (it only matters to a vessel with RCS blocks). */
+  | { readonly type: 'toggleRcs' };
 
 export interface CommandResult {
   readonly world: WorldState;
@@ -135,7 +137,7 @@ const updated = (world: WorldState, vessel: VesselState, events: readonly SimEve
 /** Whether a vessel has RCS blocks with propellant to draw on. */
 function canTranslate(vessel: VesselState | undefined, sim: SimContext): boolean {
   // RCS never fires on a landed vessel, so its arrow keys change nothing there either.
-  if (!vessel || vessel.isDebris || vessel.motion.kind === 'landed') return false;
+  if (!vessel || vessel.isDebris || vessel.motion.kind === 'landed' || vessel.rcsOff) return false;
   const assembly = vesselAssembly(vessel, sim.catalog);
   if (rcsThrusters(assembly).length === 0) return false;
   return feedPlan(assembly, vessel.propellant, true).thrusters.some((thruster) => thruster.pool !== null);
@@ -324,6 +326,11 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
     case 'renameVessel': {
       const name = command.name.trim().slice(0, 40);
       return name ? updated(world, { ...vessel, name }) : unchanged(world);
+    }
+
+    case 'toggleRcs': {
+      const { rcsOff: _off, ...rest } = vessel;
+      return updated(world, vessel.rcsOff ? rest : { ...rest, rcsOff: true });
     }
 
     case 'toggleLights': {

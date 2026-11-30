@@ -141,3 +141,56 @@ export function capture(vessels: VesselState[], activeVesselId: string | null, t
   vessels.splice(index, 1);
   events.push({ type: 'docked', timeS, vesselId: flown.id, partnerId: other.id, partnerName: other.name, hostPortId, portId });
 }
+
+/**
+ * A soft pull between ports (2026-11-30): when the flown vessel has an open port within `attractDistanceM` of another
+ * vessel's open port of the same kind, the two roughly facing each other and not moving apart fast, the flown vessel's
+ * velocity is nudged toward that port (strongest when close), so a careful approach settles into a dock instead of drifting
+ * past. Mutates `vessels`. Deterministic; nothing else pulls.
+ */
+export function attract(vessels: VesselState[], activeVesselId: string | null, dtS: number, sim: SimContext): void {
+  const tuning = sim.catalog.tuning.docking;
+  const rangeM = tuning.attractDistanceM;
+  const accel = tuning.attractAccelMS2;
+  if (!rangeM || !accel) return;
+  const flownIndex = vessels.findIndex((vessel) => vessel.id === activeVesselId);
+  const flown = vessels[flownIndex];
+  if (!flown || flown.isDebris || flown.motion.kind !== 'physics') return;
+  if (cachedOpenPorts(vesselAssembly(flown, sim.catalog)).length === 0) return;
+  const here = flown.motion.r;
+  let pull: { x: number; y: number; distanceM: number; relX: number; relY: number } | null = null;
+  const ours = placedPorts(flown, sim);
+  for (const other of vessels) {
+    if (other === flown || other.isDebris || other.bodyId !== flown.bodyId || other.motion.kind !== 'physics') continue;
+    if (Math.hypot(other.motion.r.x - here.x, other.motion.r.y - here.y) > NEAR_M) continue;
+    if (cachedOpenPorts(vesselAssembly(other, sim.catalog)).length === 0) continue;
+    const theirs = placedPorts(other, sim);
+    for (const a of ours.ports) {
+      for (const b of theirs.ports) {
+        if (a.side !== b.side) continue;
+        const dx = b.at.x - a.at.x;
+        const dy = b.at.y - a.at.y;
+        const distanceM = Math.hypot(dx, dy);
+        if (distanceM > rangeM || distanceM < 1e-6 || (pull && distanceM >= pull.distanceM)) continue;
+        // Facing each other to within about 25 degrees.
+        if (a.facing.x * b.facing.x + a.facing.y * b.facing.y > -0.9) continue;
+        // Not tearing past: the relative speed must be modest.
+        const relX = b.velocity.x - a.velocity.x;
+        const relY = b.velocity.y - a.velocity.y;
+        if (Math.hypot(relX, relY) > 2) continue;
+        pull = { x: dx / distanceM, y: dy / distanceM, distanceM, relX, relY };
+      }
+    }
+  }
+  if (!pull) return;
+  // Steer the approach toward a gentle closing speed (slower the nearer, always within what a capture accepts), with the
+  // sideways drift taken out: the change in velocity is capped, so it is a nudge, never a shove.
+  const closingMS = Math.min(0.3, 0.08 + 0.1 * pull.distanceM);
+  const wantX = pull.relX + pull.x * closingMS;
+  const wantY = pull.relY + pull.y * closingMS;
+  const wanted = Math.hypot(wantX, wantY);
+  const maxDv = accel * dtS;
+  const scale = wanted > maxDv ? maxDv / wanted : 1;
+  const v = flown.motion.v;
+  vessels[flownIndex] = { ...flown, motion: { kind: 'physics', r: flown.motion.r, v: { x: v.x + wantX * scale, y: v.y + wantY * scale } } };
+}

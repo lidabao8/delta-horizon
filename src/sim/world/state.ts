@@ -101,6 +101,8 @@ export interface VesselState {
   readonly chargeJ?: number;
   /** Its lights are on (Milestone UX); absent: off. Lights draw no charge. */
   readonly lightsOn?: true;
+  /** Its RCS is switched off (2026-11-30): the arrow keys and the steering assist fire nothing. Absent: on. */
+  readonly rcsOff?: true;
 }
 
 /** One experiment's result: which part ran it, and the key `experiment@body:band[#region]`. */
