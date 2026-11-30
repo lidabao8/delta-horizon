@@ -7,8 +7,9 @@ import type { Vec2 } from '../../sim/math/vec2';
 import type { Assembly, StackPart } from '../../sim/vessel/assemble';
 import { viewRadiusM, worldToScreen, type Camera } from '../camera';
 import { hexToNumber } from '../palette';
-import type { ArcView } from './arc';
-import { GroundLayer } from './ground';
+import { visibleHalfAngle, type ArcView } from './arc';
+import { GroundLayer, mixColor } from './ground';
+import { nightShade } from '../planetShape';
 import { CloudLayer } from './clouds';
 import { ExplosionLayer } from './explosions';
 import { Emitters, drawingToBody, type EmitterVessel, type RcsIntent } from '../effects/emitters';
@@ -193,7 +194,7 @@ export class FlightView {
   private readonly plasmaCore = new Graphics();
 
   constructor(private readonly catalog: Catalog) {
-    this.world.addChild(this.sky.mesh, this.ground.container, this.clouds.container, this.flagLayer, this.nightLayer, this.particles.container, this.vesselLayer, this.plasmaLayer, this.plasmaCore, this.lightLayer, this.explosions.container);
+    this.world.addChild(this.sky.mesh, this.nightLayer, this.ground.container, this.clouds.container, this.flagLayer, this.particles.container, this.vesselLayer, this.plasmaLayer, this.plasmaCore, this.lightLayer, this.explosions.container);
     this.plasmaCore.blendMode = 'add';
     this.plasmaLayer.blendMode = 'add';
     this.plasmaLayer.filters = [new BlurFilter({ strength: 9, quality: 3, resolution: 'inherit' })];
@@ -316,8 +317,7 @@ export class FlightView {
       flags.poly([topX, topY, topX + ax * 1.6, topY + ay * 1.6, topX + ax * 1.6 - ux * 0.9, topY + ay * 1.6 - uy * 0.9, topX - ux * 0.9, topY - uy * 0.9]).fill(0xd9743a);
     }
     const night = frame.night ?? 0;
-    const veil = this.nightLayer.clear();
-    if (night > 0.01) veil.rect(-view.viewRadiusM, -view.viewRadiusM, view.viewRadiusM * 2, view.viewRadiusM * 2).fill({ color: 0x02040a, alpha: 0.45 * night });
+    this.drawDusk(frame, view);
     const lights = this.lightLayer.clear();
     for (const vessel of frame.vessels) {
       if (!vessel.lightRangeM) continue;
@@ -325,6 +325,59 @@ export class FlightView {
       const y = vessel.r.y + view.centreY;
       // A soft halo a fixed size on screen (about 60, 35 and 18 pixels), not the light's reach in metres, so it never fills the view.
       for (const [px, alpha] of [[60, 0.05], [35, 0.07], [18, 0.09]] as const) lights.circle(x, y, px / view.zoom).fill({ color: 0xfff1c4, alpha: alpha * (0.4 + night) });
+    }
+  }
+
+  /**
+   * Dusk and night (Milestone LF): the ground darkens with the planet's own night gradient (`drawNight` in the ground layer),
+   * the sky deepens to a dark blue that lets the stars through, clouds turn pink then grey-blue, and at dusk a warm glow lies
+   * along the horizon, strongest toward the star. All from where the star stands over the camera's spot, so it changes smoothly.
+   */
+  private drawDusk(frame: FlightFrame, view: ArcView): void {
+    const glow = this.nightLayer.clear();
+    const sunRad = frame.sunFromBodyRad;
+    const atmosphere = frame.body.atmosphere;
+    if (sunRad === undefined) {
+      this.sky.mesh.tint = 0xffffff;
+      this.sky.mesh.alpha = 1;
+      this.clouds.container.tint = 0xffffff;
+      return;
+    }
+    const dark = nightShade(Math.cos(view.focusAngleRad - sunRad));
+    const dusk = Math.sin(Math.PI * Math.min(1, dark * 1.15));
+    this.sky.mesh.tint = mixColor(mixColor(0xffffff, 0xffc4b0, 0.7 * dusk), 0x2c447e, dark);
+    this.sky.mesh.alpha = 1 - 0.82 * dark;
+    this.clouds.container.tint = mixColor(mixColor(0xffffff, 0xffa88a, 0.7 * dusk), 0x3a4568, dark);
+    if (!atmosphere || dusk < 0.02) return;
+    const radiusM = frame.body.radiusM;
+    const half = visibleHalfAngle(view, radiusM);
+    if (half === null) return;
+    const span = Math.min(half, Math.PI);
+    // Which way along the ground the star lies from here: the glow is strongest on that side.
+    const toward = Math.sign(Math.sin(sunRad - view.focusAngleRad)) || 1;
+    const heightM = Math.min(14_000, atmosphere.topAltitudeM * 0.18);
+    const bands = 8;
+    const segments = 24;
+    for (let k = 0; k < bands; k += 1) {
+      const r0 = radiusM + (heightM * k) / bands;
+      const r1 = radiusM + (heightM * (k + 1)) / bands;
+      const fade = (1 - (k + 0.5) / bands) ** 1.6;
+      for (let i = 0; i < segments; i += 1) {
+        const a0 = view.focusAngleRad - span + (2 * span * i) / segments;
+        const a1 = a0 + (2 * span) / segments;
+        const across = ((a0 + a1) / 2 - view.focusAngleRad) / span; // −1 to 1 across the view
+        const side = 0.3 + 0.7 * Math.min(1, Math.max(0, 0.5 + 0.5 * across * toward));
+        const alpha = 0.3 * dusk * fade * side;
+        if (alpha < 0.005) continue;
+        glow
+          .poly([
+            view.centreX + r0 * Math.cos(a0), view.centreY + r0 * Math.sin(a0),
+            view.centreX + r0 * Math.cos(a1), view.centreY + r0 * Math.sin(a1),
+            view.centreX + r1 * Math.cos(a1), view.centreY + r1 * Math.sin(a1),
+            view.centreX + r1 * Math.cos(a0), view.centreY + r1 * Math.sin(a0),
+          ])
+          .fill({ color: k < 2 ? 0xff8a3c : k < 5 ? 0xff7a5a : 0xc8648c, alpha });
+      }
     }
   }
 

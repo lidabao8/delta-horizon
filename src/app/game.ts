@@ -1492,7 +1492,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (waited.show && !overlay.open) showLanded(waited.show.event, waited.show.first);
       if (pendingCrash) {
         pendingCrash.waitedS += FIXED_DT_S;
-        if (mode !== 'flight') pendingCrash = null;
+        // Gone from flight, or flying again (a revert, a load): that crash's end screen is no longer wanted.
+        if (mode !== 'flight' || activeVessel(scene.state)) pendingCrash = null;
         else if (pendingCrash.waitedS >= CRASH_PAUSE_S && !overlay.open) {
           const crash = pendingCrash.event;
           pendingCrash = null;

@@ -35,6 +35,8 @@ export interface ParticleSpec {
    * body-fixed one, so the jet stays at its nozzle however fast the vessel moves.
    */
   readonly vesselId?: string;
+  /** How old it already is (s): a puff made part-way through the frame, so a fast vessel leaves an even trail. */
+  readonly ageS?: number;
 }
 
 interface Particle extends ParticleSpec {
@@ -80,7 +82,7 @@ export class ParticleLayer {
   /** Makes a particle if there is room under the cap. Returns whether it did. */
   emit(spec: ParticleSpec): boolean {
     if (this.live.length >= this.cap) return false;
-    this.live.push({ ...spec, ageS: 0, px: spec.x, py: spec.y });
+    this.live.push({ ...spec, ageS: spec.ageS ?? 0, px: spec.x, py: spec.y });
     return true;
   }
 

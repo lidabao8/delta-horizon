@@ -1,4 +1,4 @@
-import { terrainHeightM } from '../sim/bodies/terrain';
+import { heightAboveGroundM, terrainHeightM } from '../sim/bodies/terrain';
 import { massParts, type Assembly } from '../sim/vessel/assemble';
 import { nightFraction } from '../render/flightView/night';
 import { VerticalAlignment, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, zoomByWheel, type Camera } from '../render/camera';
@@ -333,11 +333,22 @@ export class FlightScene {
     // Once the sim has the node the player set (or has finished or dropped it), stop overriding it.
     if (this.plannedNodes && commands.length === 0) this.plannedNodes = null;
 
+    /** Where each vessel destroyed this step blew up, when that was in the air rather than on the ground. */
+    const blewUpAt = new Map<string, Vec2>();
     for (const event of result.events) {
       if (event.type === 'destroyed') {
         const lost = findVessel(before, event.vesselId);
         const sizeM = lost ? vesselAssembly(lost, this.sim.catalog).heightM : 4;
-        this.view.explode(event.longitudeRad, event.timeS, Math.max(3, sizeM * 0.55), event.collision?.at);
+        // Milestone LF: a vessel torn apart by heat or air load high above the ground explodes where it was, not on the
+        // ground below it (where the camera would follow).
+        let at = event.collision?.at;
+        if (!at && lost && event.bodyId === lost.bodyId) {
+          const r = vesselKinematics(lost, before.timeS, this.sim).r;
+          const lostBody = getBody(this.sim.bodies, lost.bodyId);
+          if (heightAboveGroundM(lostBody, r, before.timeS) > Math.max(25, sizeM * 2)) at = r;
+        }
+        if (at) blewUpAt.set(event.vesselId, at);
+        this.view.explode(event.longitudeRad, event.timeS, Math.max(3, sizeM * 0.55), at);
       }
       if (event.vesselId !== before.activeVesselId) continue;
       if (event.type === 'liftoff' && !this.liftedOff) {
@@ -346,7 +357,8 @@ export class FlightScene {
         this.revertPoint = before;
       }
       if (event.type === 'destroyed') {
-        this.wreck = { bodyId: event.bodyId, longitudeRad: event.longitudeRad, ...(event.collision ? { at: event.collision.at } : {}) };
+        const at = blewUpAt.get(event.vesselId);
+        this.wreck = { bodyId: event.bodyId, longitudeRad: event.longitudeRad, ...(at ? { at } : {}) };
       }
     }
     if (result.events.length > 0) this.onEvents(result.events, before.activeVesselId);
@@ -452,7 +464,7 @@ export class FlightScene {
 
     if (!focus) {
       focus = this.wreck
-        ? (this.wreck.at ?? surfaceStateAt(body, this.wreck.longitudeRad, timeS, 4).r)
+        ? (this.wreck.at ?? surfaceStateAt(body, this.wreck.longitudeRad, timeS, 4 + terrainHeightM(body, this.wreck.longitudeRad)).r)
         : surfaceStateAt(body, body.launchSite?.longitudeRad ?? Math.PI / 2, timeS, 4).r;
     }
 
@@ -979,7 +991,9 @@ export class FlightScene {
     const turnedRad = this.cameraMode === 'chase' && flownAngleRad !== null ? flownAngleRad - Math.PI / 2 : this.cameraMode === 'free' ? 0 : autoRad;
     // Milestone LF: zoomed far out, the view turns north up, so it meets the map (which never turns) without a jump.
     const t = Math.min(1, Math.max(0, Math.log(this.zoom / (MIN_ZOOM * 8)) / Math.log(1 / 8)));
-    const rotationRad = wrapPi(turnedRad) * (1 - t * t * (3 - 2 * t));
+    // Blend the view's "up" toward north rather than scaling its angle, so nothing flips when the turn passes half a revolution.
+    const w = t * t * (3 - 2 * t);
+    const rotationRad = w === 0 ? turnedRad : Math.atan2((1 - w) * Math.sin(turnedRad), (1 - w) * Math.cos(turnedRad) + w);
     return { focus, zoom: this.zoom, rotationRad, screenWidth, screenHeight };
   }
 

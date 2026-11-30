@@ -70,9 +70,14 @@ export class ExplosionLayer {
     }
     this.explosions = this.explosions.filter((explosion) => {
       const age = timeS - explosion.startTimeS;
-      if (age < 0 || age > DURATION_S) {
+      if (age > DURATION_S) {
         explosion.graphic.destroy();
         return false;
+      }
+      // A frame drawn a moment before the impact (frames are interpolated between steps): not yet, but keep it.
+      if (age < 0) {
+        explosion.graphic.clear();
+        return true;
       }
       // A collision in flight sits where it happened; a crash sits on the ground and turns with it.
       const { position, upRad } =

@@ -381,7 +381,7 @@ export class MapView {
         flip: true,
         rotationRad: body.rotationRad ?? 0,
         radiusM: body.radiusM,
-        n: facetCount(body.radiusM, k),
+        n: facetCount(body.radiusM, k, 4096),
         heightAt: body.heightAt,
       };
       if (body.atmosphereM > 0) drawAtmosphereBands(this.planets, shape, atmosphereRings(body.atmosphereM, body.scaleHeightM, body.skyColor, body.skyHighColor));

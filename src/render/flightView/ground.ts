@@ -55,6 +55,9 @@ export function valueNoise(t: number, seed = 0): number {
 
 export { mixColor };
 
+/** Whether the whole world is in view (then its outline is drawn whole, with a capped number of facets). */
+const halfAngleWhole = (view: ArcView, radiusM: number): boolean => (visibleHalfAngle(view, radiusM) ?? 0) >= Math.PI * 0.98;
+
 const HILL_AMPLITUDE_M: Readonly<Record<SurfaceKind, number>> = { grass: 900, rock: 1500, sand: 380, regolith: 700, scorched: 650 };
 /** No decorative hills or seas this close to the pad: the sim's own flat zone (`bodies/terrain.ts`), so the two agree. */
 const PAD_CLEAR_M = PAD_FLAT_M + PAD_BLEND_M;
@@ -73,12 +76,14 @@ export class GroundLayer {
   private readonly surface = new Graphics();
   private readonly detail = new Graphics();
   private readonly pad = new Graphics();
+  /** The night side's darkness, over everything on the ground (Milestone LF: the same gradient at every zoom). */
+  private readonly shadeLayer = new Graphics();
   private padLongitudeRad: number | null = null;
   private radiusM = 1;
   private frame: PlanetFrame | null = null;
 
   constructor() {
-    this.container.addChild(this.hills, this.soil, this.surface, this.detail, this.pad);
+    this.container.addChild(this.hills, this.soil, this.surface, this.detail, this.pad, this.shadeLayer);
   }
 
   update(
@@ -93,6 +98,7 @@ export class GroundLayer {
     this.surface.clear();
     this.detail.clear();
     this.pad.clear();
+    this.shadeLayer.clear();
     this.padLongitudeRad = pad?.longitudeRad ?? null;
     this.radiusM = bodyRadiusM;
     // The world's shape (Milestone LF, SFS style): the same faceted outline as the map and the world seen whole.
@@ -103,7 +109,7 @@ export class GroundLayer {
       flip: false,
       rotationRad: bodyRotationRad,
       radiusM: bodyRadiusM,
-      n: facetCount(bodyRadiusM, view.zoom),
+      n: facetCount(bodyRadiusM, view.zoom, halfAngleWhole(view, bodyRadiusM) ? 4096 : undefined),
       heightAt: style.heightAt,
     };
     this.frame = frame;
@@ -125,7 +131,7 @@ export class GroundLayer {
 
     if (halfAngle >= Math.PI * 0.98) {
       drawPlanet(this.soil, frame, look, view.zoom, null);
-      if (style.sunRad !== undefined) drawNight(this.detail, frame, style.sunRad);
+      if (style.sunRad !== undefined) drawNight(this.shadeLayer, frame, style.sunRad);
       return;
     }
     const from = view.focusAngleRad - halfAngle;
@@ -136,6 +142,7 @@ export class GroundLayer {
     this.drawSurfaceBands(view, bodyRadiusM, bodyRotationRad, halfAngle, style);
     if (style.surface) this.drawDetail(view, bodyRadiusM, bodyRotationRad, halfAngle, style);
     if (pad) this.drawPad(view, bodyRadiusM, bodyRotationRad + pad.longitudeRad, halfAngle);
+    if (style.sunRad !== undefined) drawNight(this.shadeLayer, frame, style.sunRad, { fromRad: from, toRad: to, deepRadiusM });
   }
 
   /** Metres along the ground from the pad to a body-fixed longitude (Infinity with no pad). */

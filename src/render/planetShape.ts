@@ -12,13 +12,16 @@ import { PAD_BLEND_M, PAD_FLAT_M } from '../sim/bodies/terrain';
  * as the view zooms (vertices only appear or vanish between levels), and from far off a world is a visible polygon.
  */
 
-export const FACET_PX = 30;
+export const FACET_PX = 3;
 
-/** Vertices round the whole world at a zoom (pixels per metre): a power of two, at least 8. */
-export function facetCount(radiusM: number, pxPerM: number): number {
+/**
+ * Vertices round the whole world at a zoom (pixels per metre): a power of two, at least 128, so a world reads as round at
+ * any size and a change of level moves nothing by more than a fraction of a pixel. `max` caps a whole outline's cost.
+ */
+export function facetCount(radiusM: number, pxPerM: number, max = 2 ** 28): number {
   const ideal = (2 * Math.PI * radiusM * pxPerM) / FACET_PX;
   const k = Math.round(Math.log2(Math.max(1, ideal)));
-  return 2 ** Math.min(28, Math.max(3, k));
+  return Math.min(max, 2 ** Math.min(28, Math.max(7, k)));
 }
 
 /** Where and how big a world is drawn. */
@@ -116,6 +119,61 @@ function hash01(k: number): number {
 const SEA_CLEAR_M = 2 * (PAD_FLAT_M + PAD_BLEND_M);
 const SEA_CELL_M = 22_000;
 
+const SEA_LEVEL = 0.34;
+const seaPeriod = (radiusM: number) => Math.max(1, Math.round((TWO_PI * radiusM) / SEA_CELL_M));
+const seaCell = (i: number, period: number) => hash01((((i % period) + period) % period) + 3 * 7919);
+/** The inverse of smoothstep on [0, 1]. */
+const unsmooth = (s: number) => 0.5 - Math.sin(Math.asin(Math.max(-1, Math.min(1, 1 - 2 * s))) / 3);
+
+/**
+ * The stretches of sea between two body-fixed longitudes, as exact [from, to] longitudes: the same noise as `isSea`, with its
+ * shorelines solved exactly, so seas keep their size and place at every zoom and level of detail.
+ */
+export function seaIntervals(look: PlanetLook, radiusM: number, lonFrom: number, lonTo: number): [number, number][] {
+  if (look.surface !== 'grass' || look.seaColor === undefined || lonTo <= lonFrom) return [];
+  const period = seaPeriod(radiusM);
+  const cellRad = TWO_PI / period;
+  const out: [number, number][] = [];
+  const add = (a: number, b: number) => {
+    const from = Math.max(a, lonFrom);
+    const to = Math.min(b, lonTo);
+    if (to <= from) return;
+    const last = out[out.length - 1];
+    if (last && from - last[1] < 1e-12) last[1] = to;
+    else out.push([from, to]);
+  };
+  for (let i = Math.floor(lonFrom / cellRad); i * cellRad < lonTo; i += 1) {
+    const v0 = seaCell(i, period);
+    const v1 = seaCell(i + 1, period);
+    const a = i * cellRad;
+    const b = (i + 1) * cellRad;
+    if (v0 < SEA_LEVEL && v1 < SEA_LEVEL) add(a, b);
+    else if (v0 < SEA_LEVEL || v1 < SEA_LEVEL) {
+      const f = unsmooth((SEA_LEVEL - v0) / (v1 - v0));
+      if (v0 < SEA_LEVEL) add(a, a + f * cellRad);
+      else add(a + f * cellRad, b);
+    }
+  }
+  // No sea near the launch site.
+  const pad = look.padLongitudeRad;
+  if (pad === undefined || pad === null) return out;
+  const clearRad = SEA_CLEAR_M / radiusM;
+  let result = out;
+  for (let k = Math.floor((lonFrom - pad - clearRad) / TWO_PI); k <= Math.ceil((lonTo - pad + clearRad) / TWO_PI); k += 1) {
+    const c = pad + k * TWO_PI;
+    const next: [number, number][] = [];
+    for (const [a, b] of result) {
+      if (b <= c - clearRad || a >= c + clearRad) next.push([a, b]);
+      else {
+        if (a < c - clearRad) next.push([a, c - clearRad]);
+        if (b > c + clearRad) next.push([c + clearRad, b]);
+      }
+    }
+    result = next;
+  }
+  return result;
+}
+
 /** Whether a body-fixed longitude is sea, on a grass world with seas: broad stretches, never near the pad. Wraps round the world. */
 export function isSea(look: PlanetLook, radiusM: number, longitudeRad: number): boolean {
   if (look.surface !== 'grass' || look.seaColor === undefined) return false;
@@ -125,13 +183,13 @@ export function isSea(look: PlanetLook, radiusM: number, longitudeRad: number): 
     d -= TWO_PI * Math.round(d / TWO_PI);
     if (Math.abs(d) * radiusM < SEA_CLEAR_M) return false;
   }
-  const period = Math.max(1, Math.round((TWO_PI * radiusM) / SEA_CELL_M));
+  const period = seaPeriod(radiusM);
   const t = (lon / TWO_PI) * period;
   const i = Math.floor(t);
   const f = t - i;
   const s = f * f * (3 - 2 * f);
-  const v = hash01((i % period) + 3 * 7919) * (1 - s) + hash01(((i + 1) % period) + 3 * 7919) * s;
-  return v < 0.34;
+  const v = seaCell(i, period) * (1 - s) + seaCell(i + 1, period) * s;
+  return v < SEA_LEVEL;
 }
 
 /** Mixes two colours: 0 gives `a`, 1 gives `b`. */
@@ -190,20 +248,15 @@ export function drawPlanet(g: Graphics, frame: PlanetFrame, look: PlanetLook, px
   drawSeas(g, frame, look, depths, arc);
 }
 
-/** Sea on each facet whose middle is sea: deep water over the ground and dirt, with a pale line at the top. */
+/** Sea on its exact stretches of coast (`seaIntervals`): deep water over the ground and dirt, with a pale line at the top. */
 function drawSeas(g: Graphics, frame: PlanetFrame, look: PlanetLook, depths: ReturnType<typeof layerDepths>, arc: { fromRad: number; toRad: number } | null): void {
   if (look.surface !== 'grass' || look.seaColor === undefined) return;
-  const step = TWO_PI / frame.n;
   const lonFrom = arc ? Math.min(arc.fromRad, arc.toRad) - frame.rotationRad : 0;
   const lonTo = arc ? Math.max(arc.fromRad, arc.toRad) - frame.rotationRad : TWO_PI;
-  const first = Math.floor(lonFrom / step);
-  const last = Math.ceil(lonTo / step);
-  if (last - first > 4096) return;
   const foam = mixColor(look.seaColor, 0xffffff, 0.3);
-  for (let i = first; i < last; i += 1) {
-    if (!isSea(look, frame.radiusM, (i + 0.5) * step)) continue;
-    const a = Math.max(lonFrom, i * step) + frame.rotationRad;
-    const b = Math.min(lonTo, (i + 1) * step) + frame.rotationRad;
+  for (const [lonA, lonB] of seaIntervals(look, frame.radiusM, lonFrom, lonTo)) {
+    const a = lonA + frame.rotationRad;
+    const b = lonB + frame.rotationRad;
     const water: number[] = [];
     pushSurface(water, frame, a, b, 0);
     pushSurface(water, frame, b, a, depths.dirtM);
@@ -215,16 +268,69 @@ function drawSeas(g: Graphics, frame: PlanetFrame, look: PlanetLook, depths: Ret
   }
 }
 
+/** How dark the ground is where the star stands at `cosSun` from straight up (1 overhead, −1 at midnight): 0 by day, 1 at night. */
+export function nightShade(cosSun: number): number {
+  const t = Math.min(1, Math.max(0, (0.1 - cosSun) / 0.3));
+  return t * t * (3 - 2 * t);
+}
+
+export const NIGHT_COLOR = 0x040818;
+export const NIGHT_ALPHA = 0.62;
+const NIGHT_STEPS = 28;
+
 /**
- * The night side: the half of the world away from its star, in two flat steps (SFS style, no gradient), following the facets.
- * `sunRad` is the direction from the world's centre to the star in the sim's axes (y up).
+ * The night side: darkness that deepens smoothly across dusk into night (`nightShade`), drawn as thin slices across the
+ * terminator, each a step darker than the last, so it reads as a continuous gradient. `sunRad` is the direction from the
+ * world's centre to the star in the sim's axes (y up). With `arc`, only that piece of the world (the flight view near the
+ * ground), each slice closed far below at `arc.deepRadiusM`.
  */
-export function drawNight(g: Graphics, frame: PlanetFrame, sunRad: number): void {
+export function drawNight(g: Graphics, frame: PlanetFrame, sunRad: number, arc: { fromRad: number; toRad: number; deepRadiusM: number } | null = null): void {
   const away = sunRad + Math.PI;
-  for (const [spread, alpha] of [[Math.PI / 2 + 0.1, 0.2], [Math.PI / 2 - 0.1, 0.28]] as const) {
-    const points: number[] = [];
-    pushSurface(points, frame, away - spread, away + spread, 0);
-    g.poly(points).fill({ color: 0x02040a, alpha });
+  // Slice k covers cosines of the angle from the star between c0 and c1; its angles from `away` are acos(-c).
+  const edges: number[] = [];
+  for (let k = 0; k <= NIGHT_STEPS; k += 1) edges.push(0.1 - (0.3 * k) / NIGHT_STEPS);
+  const pieces: { from: number; to: number; alpha: number }[] = [];
+  for (let k = 0; k < NIGHT_STEPS; k += 1) {
+    const c0 = edges[k]!;
+    const c1 = edges[k + 1]!;
+    const alpha = NIGHT_ALPHA * nightShade((c0 + c1) / 2);
+    const outer = Math.acos(-c0); // farther from `away`
+    const inner = Math.acos(-c1);
+    pieces.push({ from: away + inner, to: away + outer, alpha }, { from: away - outer, to: away - inner, alpha });
+  }
+  const deep = Math.acos(-edges[NIGHT_STEPS]!);
+  if (!arc) {
+    // Whole: each slice is the band between two chords; the deep night the cap beyond the last.
+    for (let k = 0; k < NIGHT_STEPS; k += 1) {
+      const a = pieces[2 * k]!;
+      const b = pieces[2 * k + 1]!;
+      if (a.alpha < 0.004) continue;
+      const points: number[] = [];
+      pushSurface(points, frame, a.from, a.to, 0);
+      pushSurface(points, frame, b.from, b.to, 0);
+      g.poly(points).fill({ color: NIGHT_COLOR, alpha: a.alpha });
+    }
+    const cap: number[] = [];
+    pushSurface(cap, frame, away - deep, away + deep, 0);
+    g.poly(cap).fill({ color: NIGHT_COLOR, alpha: NIGHT_ALPHA });
+    return;
+  }
+  // A piece of the world: each slice's angles clipped to the arc (both ways round the world), closed down to the deep radius.
+  pieces.push({ from: away - deep, to: away + deep, alpha: NIGHT_ALPHA });
+  const lo = Math.min(arc.fromRad, arc.toRad);
+  const hi = Math.max(arc.fromRad, arc.toRad);
+  const r = arc.deepRadiusM * frame.k;
+  for (const piece of pieces) {
+    if (piece.alpha < 0.004) continue;
+    for (let turn = -2; turn <= 2; turn += 1) {
+      const from = Math.max(lo, piece.from + turn * TWO_PI);
+      const to = Math.min(hi, piece.to + turn * TWO_PI);
+      if (to <= from) continue;
+      const points: number[] = [];
+      pushSurface(points, frame, from, to, 0);
+      for (const a of [to, from]) points.push(frame.cx + r * Math.cos(a), frame.cy + (frame.flip ? -r : r) * Math.sin(a));
+      g.poly(points).fill({ color: NIGHT_COLOR, alpha: piece.alpha });
+    }
   }
 }
 

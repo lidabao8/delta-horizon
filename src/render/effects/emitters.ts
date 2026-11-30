@@ -49,6 +49,8 @@ const toBodyFixed = (p: Vec2, rotationRad: number): Vec2 => {
 /** Makes exhaust smoke and RCS jets in the one particle layer. Holds only the fractional puffs owed to each source. */
 export class Emitters {
   private readonly owed = new Map<string, number>();
+  /** Where each source's nozzle was last frame (body-fixed), so this frame's puffs are spread along the path between. */
+  private readonly lastAt = new Map<string, Vec2>();
   private seed = 0x1badf00d;
 
   private random(): number {
@@ -65,6 +67,7 @@ export class Emitters {
 
   reset(): void {
     this.owed.clear();
+    this.lastAt.clear();
   }
 
   /** Smoke from each lit engine: puffs that hang in the air, sprayed along the ground when the nozzle is close to it. */
@@ -73,20 +76,33 @@ export class Emitters {
       if (source.turnRad !== undefined) continue;
       // Milestone LF: a launch cloud. With the flame pressed against the ground, smoke pours out along it much faster.
       const near = !source.up && clearanceM(source) < source.nozzleWidthM * 6;
-      const count = this.due(`${vessel.id}/${source.id}`, smokeRatePerS(source.output, pressureFraction, quality) * (near ? 1.8 : 1), dtS);
-      if (count === 0) continue;
-      const dir = drawingDirection(vessel, 0, source.up ? 1 : -1);
+      const key = `${vessel.id}/${source.id}`;
       const at = toBodyFixed(drawingToBody(vessel, source.x, source.y), rotationRad);
+      const before = this.lastAt.get(key);
+      this.lastAt.set(key, at);
+      const owedBefore = this.owed.get(key) ?? 0;
+      const ratePerS = smokeRatePerS(source.output, pressureFraction, quality) * (near ? 1.8 : 1);
+      const count = this.due(key, ratePerS, dtS);
+      if (count === 0) continue;
+      // Spread this frame's puffs evenly along the nozzle's path since the last frame, each aged by when in the frame it
+      // was made, so a fast rocket leaves an even trail instead of clumps one frame apart. A jump (a new vessel, warp) is not a path.
+      const from = before && dtS > 0 && Math.hypot(at.x - before.x, at.y - before.y) < 2000 * dtS + 50 ? before : at;
+      const dir = drawingDirection(vessel, 0, source.up ? 1 : -1);
       const down = toBodyFixed(dir, rotationRad);
       for (let i = 0; i < count; i += 1) {
+        // When in the frame this puff was due: 0 at its start, 1 now.
+        const f = ratePerS * dtS > 0 ? Math.min(1, (i + 1 - owedBefore) / (ratePerS * dtS)) : 1;
+        const px = from.x + (at.x - from.x) * f;
+        const py = from.y + (at.y - from.y) * f;
         // Along the ground, outward from the nozzle, when the flame is pressed against it; otherwise a slow drift behind.
         const side = this.random() < 0.5 ? -1 : 1;
         const speed = near ? 12 + 14 * this.random() : 2 + 4 * this.random();
         const vx = near ? -down.y * side * speed : down.x * speed;
         const vy = near ? down.x * side * speed : down.y * speed;
         layer.emit({
-          x: at.x + (this.random() - 0.5) * source.nozzleWidthM * 0.4,
-          y: at.y,
+          x: px + (this.random() - 0.5) * source.nozzleWidthM * 0.4,
+          y: py,
+          ageS: Math.max(0, (1 - f) * dtS),
           vx,
           vy,
           lifeS: near ? 4.5 : 3.5,

@@ -91,15 +91,27 @@ export class StarLayer {
    * washed out by the day sky, 1 in open space). Its glow sits toward the edge of the screen in that direction.
    */
   setSun(directionRad: number | null, strength: number, screenWidth: number, screenHeight: number): void {
-    this.sun.visible = directionRad !== null && strength > 0.01;
-    if (!this.sun.visible || directionRad === null) return;
+    // Eased in real time (Milestone LF): passing into or out of a planet's shadow fades the glow over about a second
+    // rather than switching it, which read as the view jumping.
+    const nowMs = performance.now();
+    const dtS = this.lastSunMs === null ? 1 : Math.min(0.5, (nowMs - this.lastSunMs) / 1000);
+    this.lastSunMs = nowMs;
+    const target = directionRad === null ? 0 : strength;
+    this.sunShown += (target - this.sunShown) * Math.min(1, dtS * 2.2);
+    if (directionRad !== null) this.sunDirectionRad = directionRad;
+    this.sun.visible = this.sunShown > 0.01 && this.sunDirectionRad !== null;
+    if (!this.sun.visible || this.sunDirectionRad === null) return;
     const reach = Math.hypot(screenWidth, screenHeight) * 0.42;
-    this.sun.position.set(Math.cos(directionRad) * reach, Math.sin(directionRad) * reach);
-    this.sun.alpha = strength;
+    this.sun.position.set(Math.cos(this.sunDirectionRad) * reach, Math.sin(this.sunDirectionRad) * reach);
+    this.sun.alpha = this.sunShown;
     const size = Math.max(screenWidth, screenHeight) * 0.55;
     this.sun.width = size;
     this.sun.height = size;
   }
+
+  private sunShown = 0;
+  private sunDirectionRad: number | null = null;
+  private lastSunMs: number | null = null;
 
   /** Shows a third, two thirds or all of the stars. */
   setDensity(quality: 'low' | 'medium' | 'high'): void {
