@@ -152,7 +152,7 @@ function drawDecouplerCage(g: Graphics, cx: number, y: number, h: number, d: num
   const ribs = 9;
   for (let i = 0; i < ribs; i += 1) {
     const x0 = cx - half + (d * (i + 0.18)) / ribs;
-    g.rect(x0, cageY, (d * 0.64) / ribs, cageH).fill(0xdde8f3);
+    g.rect(x0, cageY, (d * 0.64) / ribs, cageH).fill(0xdce7f2);
   }
   // The foot ring with its studs, and the collar.
   g.rect(cx - half, y, d, foot).fill(0x59606b);
