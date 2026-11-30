@@ -103,7 +103,7 @@
       "name": "Decoupler",
       "dryMassKg": 50,
       "diameterM": 1.0,
-      "heightM": 0.5,
+      "heightM": 0.25,
       "crashToleranceMS": 8,
       "costFunds": 300,
       "drag": {

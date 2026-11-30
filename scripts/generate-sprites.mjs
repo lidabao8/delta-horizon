@@ -12,7 +12,7 @@ const parts = Object.fromEntries(JSON.parse(readFileSync(join(root, 'data/parts.
 
 const hex = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 const COLOR = {
-  capsule: hex(0xd9dee6), capsuleShade: hex(0xaab2bf), window: hex(0x1c2a3d), tank: hex(0xe9ebee), band: hex(0x8d96a3),
+  capsule: hex(0xefefef), capsuleShade: hex(0xb7b7b8), window: hex(0x1c2a3d), tank: hex(0xf4f4f4), band: hex(0xb7b7b8),
   block: hex(0x5b626e), bell: hex(0x3a3f48), solid: hex(0x9a5444), dec: hex(0x2d3139), stripe: hex(0xe0b23a),
 };
 
@@ -113,35 +113,29 @@ function capsule() {
   });
 }
 
-// The decoupler, as in SFS: a dark studded ring at the foot, a glassy cage of pale vertical ribs (the funnel of the stage
-// above showing through the gaps), and a light collar with a small funnel on top.
+// The decoupler, as in SFS: a dark studded ring at the foot, a cage of solid pale ribs (spaced by angle round the cylinder, so
+// they bunch up at the edges) with the funnel of the stage above showing through the glass between them, and an amber collar
+// on the engine's side (the top) with a dark arrow pointing up at the engine.
 function decoupler() {
   const [w, h] = size('decoupler');
-  const ribs = 9;
+  const ribs = 6;
   return render(w, h, (u, v) => {
     const edge = Math.abs(u) > 0.965 ? 0.55 : 1;
     if (v < 0.13) {
-      // The foot: a dark ring with a row of bright studs and a lighter lip along its top.
       const stud = Math.abs(((u + 1) * 7.5) % 1 - 0.5) < 0.17 && v > 0.04 && v < 0.1;
       return mul(stud ? hex(0xdfe4ea) : v > 0.1 ? hex(0x8a93a0) : hex(0x59606b), edge);
     }
-    if (v > 0.86) {
-      // The collar: pale, with a small darker funnel in the middle.
-      const funnel = Math.abs(u) < 0.1 + (v - 0.86) * 0.9 && v < 0.97;
-      return mul(funnel ? hex(0x9aa3b0) : hex(0xe3e7ec), edge * (v > 0.96 ? 0.8 : 1));
+    if (v > 0.76) {
+      // The collar: amber, with a dark arrow pointing up (toward the engine).
+      const arrow = v > 0.79 && v < 0.97 && Math.abs(u) < (0.97 - v) * 1.6;
+      return mul(arrow ? hex(0x2d3139) : COLOR.stripe, edge * (v > 0.96 ? 0.8 : 1));
     }
-    const cell = ((u + 1) / 2) * ribs;
+    const cell = ((Math.asin(Math.max(-1, Math.min(1, u))) + Math.PI / 2) / Math.PI) * ribs;
     const inCell = cell - Math.floor(cell);
-    const rib = inCell > 0.18 && inCell < 0.82;
-    if (rib) {
-      // A pale rib, a little darker toward its edges, so it reads as round.
-      const k = 0.78 + 0.22 * Math.sin(((inCell - 0.18) / 0.64) * Math.PI);
-      return mul(hex(0xdde8f3), k * edge);
-    }
-    // The gap between ribs: glass, with the dark funnel behind it widening toward the foot.
-    const funnelHalf = 0.16 + (0.86 - v) * 0.5;
+    if (inCell > 0.22 && inCell < 0.78) return mul(hex(0xdce7f2), edge);
+    const funnelHalf = 0.16 + (0.76 - v) * 0.5;
     if (Math.abs(u) < funnelHalf) return [...hex(0x5f6e80), 0.9];
-    return [...hex(0xa8c3de), 0.5];
+    return [...hex(0xa8c3de), 0.55];
   });
 }
 

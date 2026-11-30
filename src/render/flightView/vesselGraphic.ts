@@ -38,14 +38,15 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
       else drawPart(pen(part), part, assembly, animatedBells && swings(part.def) && !isShrouded(column, index), !part.reversed);
       // An engine straight above a stack decoupler is shrouded by it: a drawing of the decoupler, so it goes when the decoupler does.
       // A stack decoupler with nothing above it (a stage that has dropped away) keeps its shroud, empty: it left with the decoupler.
-      if (index === 0 && part.def.decoupler && !isSideways(part) && !part.reversed) {
-        drawShroud(g, drawnX(part), part.bottomM + part.heightM, part.diameterM * 0.45, part.diameterM * (part.topFraction ?? 1));
+      // The builder shows no cup: placing a decoupler shows just the decoupler.
+      if (animatedBells && index === 0 && part.def.decoupler && !isSideways(part) && !part.reversed) {
+        drawShroud(g, drawnX(part), part.bottomM + part.heightM, part.diameterM * 0.45, part.diameterM * (part.topFraction ?? 1), part.diameterM * (part.topFraction ?? 1), true);
       }
       const below = column[index + 1];
       if (below && isShrouded(column, index)) {
         // Over the whole engine, widening to the part above it (a tank wider than the decoupler is met flush).
         const above = column[index - 1];
-        drawShroud(g, drawnX(below), below.bottomM + below.heightM, part.heightM, below.diameterM * (below.topFraction ?? 1), above && !isSideways(above) ? above.diameterM : part.diameterM);
+        drawShroud(g, drawnX(below), below.bottomM + below.heightM, part.heightM, below.diameterM * (below.topFraction ?? 1), above && !isSideways(above) ? above.diameterM : part.diameterM, animatedBells);
       }
     }
   }
@@ -143,23 +144,25 @@ function quarterTurned(g: Graphics, cx: number, cy: number, turns: 1 | 3) {
 function drawDecouplerCage(g: Graphics, cx: number, y: number, h: number, d: number): void {
   const half = d / 2;
   const foot = h * 0.13;
-  const collar = h * 0.14;
+  const collar = h * 0.24;
   const cageY = y + foot;
   const cageH = h - foot - collar;
-  // Glass behind the ribs, and the funnel seen through it, widest at the foot.
   g.rect(cx - half, cageY, d, cageH).fill({ color: 0xa8c3de, alpha: 0.5 });
   g.poly([cx - half * 0.46, cageY, cx + half * 0.46, cageY, cx + half * 0.16, cageY + cageH, cx - half * 0.16, cageY + cageH]).fill({ color: 0x5f6e80, alpha: 0.85 });
-  const ribs = 9;
+  // Solid ribs spaced by angle round the cylinder, so they bunch up toward its edges.
+  const ribs = 6;
   for (let i = 0; i < ribs; i += 1) {
-    const x0 = cx - half + (d * (i + 0.18)) / ribs;
-    g.rect(x0, cageY, (d * 0.64) / ribs, cageH).fill(0xdce7f2);
+    const a0 = ((i + 0.22) / ribs) * Math.PI - Math.PI / 2;
+    const a1 = ((i + 0.78) / ribs) * Math.PI - Math.PI / 2;
+    g.rect(cx + half * Math.sin(a0), cageY, half * (Math.sin(a1) - Math.sin(a0)), cageH).fill(0xdce7f2);
   }
-  // The foot ring with its studs, and the collar.
+  // The foot ring with its studs.
   g.rect(cx - half, y, d, foot).fill(0x59606b);
   g.rect(cx - half, y + foot * 0.78, d, foot * 0.22).fill(0x8a93a0);
   for (let i = 0; i < 15; i += 1) g.circle(cx - half + (d * (i + 0.5)) / 15, y + foot * 0.42, Math.min(0.03, d / 50)).fill(0xdfe4ea);
-  g.rect(cx - half, y + h - collar, d, collar).fill(0xe3e7ec);
-  g.poly([cx - half * 0.1, y + h - collar, cx + half * 0.1, y + h - collar, cx + half * 0.2, y + h - collar * 0.15, cx - half * 0.2, y + h - collar * 0.15]).fill(0x9aa3b0);
+  // The collar on the engine's side: amber, with a dark arrow pointing up toward the engine, so the way round is plain.
+  g.rect(cx - half, y + h - collar, d, collar).fill(PALETTE.decouplerStripe);
+  g.poly([cx - half * 0.2, y + h - collar * 0.85, cx + half * 0.2, y + h - collar * 0.85, cx, y + h - collar * 0.12]).fill(0x2d3139);
   g.rect(cx - half, y, d, h).stroke({ width: OUTLINE_M, color: OUTLINE_COLOR, alignment: 0.5 });
 }
 

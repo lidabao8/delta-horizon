@@ -12,14 +12,14 @@ export interface TankSkin {
 }
 
 export const TANK_SKINS: Readonly<Record<string, TankSkin>> = {
-  white: { name: 'White', body: 0xe9ebee, band: 0x8d96a3 },
+  white: { name: 'White', body: 0xf4f4f4, band: 0xb7b7b8 },
   orange: { name: 'Orange', body: 0xd9782f, band: 0x7a4422 },
   silver: { name: 'Silver', body: 0xb9c0c9, band: 0x6c737d },
   black: { name: 'Black', body: 0x2e3238, band: 0x8d96a3 },
   blue: { name: 'Blue', body: 0x2f6fb4, band: 0xd9dee6 },
   rust: { name: 'Rust', body: 0x9a5444, band: 0x4f2a22 },
-  stripes: { name: 'White, black rings', body: 0xe9ebee, band: 0x2e3238, pattern: 'stripes', accent: 0x2e3238 },
-  'roll-pattern': { name: 'Roll pattern', body: 0xe9ebee, band: 0x2e3238, pattern: 'halves', accent: 0x2e3238 },
+  stripes: { name: 'White, black rings', body: 0xf4f4f4, band: 0x2e3238, pattern: 'stripes', accent: 0x2e3238 },
+  'roll-pattern': { name: 'Roll pattern', body: 0xf4f4f4, band: 0x2e3238, pattern: 'halves', accent: 0x2e3238 },
 };
 
 /** The schemes in the order the builder cycles through them; the first is the plain default. */

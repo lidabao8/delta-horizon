@@ -117,17 +117,20 @@ export function drawBell(g: Pen, kind: EngineKind, cx: number, y: number, h: num
  * A decoupler's shroud around the engine above it: a skirt standing on the decoupler, as wide as the decoupler at its
  * foot and as wide as the part above the engine at its top, so it covers the whole engine and meets the tank above it.
  */
-export function drawShroud(g: Pen, cx: number, bottomY: number, heightM: number, diameterM: number, topDiameterM = diameterM): void {
+export function drawShroud(g: Pen, cx: number, bottomY: number, heightM: number, diameterM: number, topDiameterM = diameterM, opaque = false): void {
   const bottomHalf = diameterM / 2;
   const topHalf = topDiameterM / 2;
   const at = (t: number, k: number): number => cx + (bottomHalf + (topHalf - bottomHalf) * t) * k;
-  // As in SFS the shroud is a glassy cage: a pale translucent shell with vertical ribs, so the engine shows through it.
-  g.poly([cx - bottomHalf, bottomY, cx + bottomHalf, bottomY, cx + topHalf, bottomY + heightM, cx - topHalf, bottomY + heightM]).fill({ color: 0xa8c3de, alpha: 0.38 });
-  const ribs = Math.max(5, Math.round(diameterM * 9));
+  // As in SFS the shroud is a cage of solid pale ribs. In the builder the gaps are glass, so the engine shows through; once
+  // launched the shell is opaque (the ribs stay as its texture).
+  const outline = [cx - bottomHalf, bottomY, cx + bottomHalf, bottomY, cx + topHalf, bottomY + heightM, cx - topHalf, bottomY + heightM];
+  g.poly(outline).fill(opaque ? { color: 0xa9b6c4 } : { color: 0xa8c3de, alpha: 0.34 });
+  // Ribs are spaced by angle round the cylinder, so they bunch up toward the edges as on a real round shroud.
+  const ribs = 6;
   for (let i = 0; i < ribs; i += 1) {
-    const k0 = -1 + (2 * (i + 0.18)) / ribs;
-    const k1 = -1 + (2 * (i + 0.82)) / ribs;
-    g.poly([at(0, k0), bottomY, at(0, k1), bottomY, at(1, k1), bottomY + heightM, at(1, k0), bottomY + heightM]).fill({ color: PALETTE.shroud, alpha: 0.78 });
+    const k0 = Math.sin(((i + 0.22) / ribs) * Math.PI - Math.PI / 2);
+    const k1 = Math.sin(((i + 0.78) / ribs) * Math.PI - Math.PI / 2);
+    g.poly([at(0, k0), bottomY, at(0, k1), bottomY, at(1, k1), bottomY + heightM, at(1, k0), bottomY + heightM]).fill(PALETTE.shroud);
   }
   g.rect(cx - topHalf, bottomY + heightM - 0.04, 2 * topHalf, 0.04).fill(PALETTE.decouplerStripe);
   shadeProfile(g, cx, bottomY, heightM, (t) => bottomHalf + (topHalf - bottomHalf) * t, 8);

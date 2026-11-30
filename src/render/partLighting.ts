@@ -119,13 +119,13 @@ export function packShapes(shapes: readonly LitShape[], out = new Float32Array(M
 export function lightInDrawing(sunWorldRad: number, vesselAngleRad: number): [number, number, number] {
   // The drawing's +y is the nose (world angle vesselAngleRad); its +x is a quarter turn clockwise from it.
   const rel = sunWorldRad - (vesselAngleRad - Math.PI / 2);
-  const inPlane = 0.86;
+  const inPlane = 0.75;
   const toward = Math.sqrt(1 - inPlane * inPlane);
   return [Math.cos(rel) * inPlane, Math.sin(rel) * inPlane, toward];
 }
 
 /** The builder's light: the same model, from a fixed sun high to the upper left of the hangar floor. */
-export const BUILDER_LIGHT: [number, number, number] = [-0.6 * 0.86, 0.8 * 0.86, Math.sqrt(1 - 0.86 * 0.86)];
+export const BUILDER_LIGHT: [number, number, number] = [-0.6 * 0.65, 0.8 * 0.65, Math.sqrt(1 - 0.65 * 0.65)];
 
 /**
  * The brightness factor the shader applies at a point of a round surface, for tests and for reasoning about the look:
@@ -140,7 +140,7 @@ export function shadeAt(u: number, slope: number, light: readonly [number, numbe
 }
 
 /** Light strength terms: what is left in full shadow, how strongly the sun lights, and the specular highlight. */
-export const AMBIENT = 0.24;
+export const AMBIENT = 0.3;
 export const DIFFUSE = 0.92;
 export const SPECULAR = 0.22;
 
