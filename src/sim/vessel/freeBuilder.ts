@@ -356,7 +356,7 @@ export const moved = (piece: Blueprint, dx: number, dy: number): Blueprint => ({
 export function newPiece(catalog: Catalog, partId: string, params: PartInstance['params']): Blueprint {
   if (!catalog.parts[partId]) throw new Error(`Unknown part "${partId}".`);
   return {
-    formatVersion: 4,
+    formatVersion: 5,
     name: 'Piece',
     parts: [{ id: `${partId}-1`, partId, ...(params ? { params } : {}), attachedTo: null, place: { x: 0, y: 0, rot: 0, flip: false } }],
   };

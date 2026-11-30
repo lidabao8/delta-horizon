@@ -13,7 +13,7 @@ const catalog = testCatalog();
 
 /** A capsule, a 2 m core tank and an engine, with a 5 m tank and an engine hanging from the core's left side, 1 m below its top. */
 const withSideTank = (extra: Blueprint['parts'] = []): Blueprint => ({
-  formatVersion: 4,
+  formatVersion: 5,
   name: 'Side tank',
   parts: [
     { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -83,7 +83,7 @@ describe('a main part hanging from the side of a tank (format 3)', () => {
 
 describe('the nose cone sizes like a tank', () => {
   const cone = (params?: { diameterM?: number; lengthM?: number }): Blueprint => ({
-    formatVersion: 4,
+    formatVersion: 5,
     name: 'Cone',
     parts: [
       { id: 'cone', partId: 'nose-cone', ...(params ? { params } : {}), attachedTo: null },

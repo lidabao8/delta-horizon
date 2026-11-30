@@ -4,13 +4,13 @@
       "id": "capsule",
       "name": "Capsule",
       "dryMassKg": 800,
-      "diameterM": 1.25,
-      "heightM": 1.2,
+      "diameterM": 1.0,
+      "heightM": 1.0,
       "crashToleranceMS": 12,
       "costFunds": 4000,
       "drag": {
-        "topCd": 0.25,
-        "bottomCd": 1.0
+        "topCd": 0.3906,
+        "bottomCd": 1.5625
       },
       "command": {
         "torqueNm": 5000
@@ -31,20 +31,20 @@
       "id": "tank",
       "name": "Propellant Tank",
       "dryMassKg": 0,
-      "diameterM": 1.25,
-      "heightM": 2,
+      "diameterM": 1.0,
+      "heightM": 1.5,
       "crashToleranceMS": 8,
       "costFunds": 0,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 0.8
+        "topCd": 0.9375,
+        "bottomCd": 1.25
       },
       "tank": {
-        "minDiameterM": 0.6,
-        "maxDiameterM": 5,
-        "minLengthM": 0.5,
-        "maxLengthM": 12,
-        "propellantDensityKgM3": 1000,
+        "minDiameterM": 0.5,
+        "maxDiameterM": 4.0,
+        "minLengthM": 0.375,
+        "maxLengthM": 9.5,
+        "propellantDensityKgM3": 1953.125,
         "dryMassFraction": 0.1
       },
       "maxAmbientPressurePa": 400000,
@@ -59,13 +59,13 @@
       "id": "engine-a",
       "name": "Engine A",
       "dryMassKg": 700,
-      "diameterM": 1.25,
-      "heightM": 1.5,
+      "diameterM": 1.0,
+      "heightM": 1.25,
       "crashToleranceMS": 8,
       "costFunds": 3000,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 1.0
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
       },
       "engine": {
         "thrustVacN": 400000,
@@ -81,13 +81,13 @@
       "id": "engine-g",
       "name": "Gimbal Engine",
       "dryMassKg": 850,
-      "diameterM": 1.25,
-      "heightM": 1.5,
+      "diameterM": 1.0,
+      "heightM": 1.25,
       "crashToleranceMS": 8,
       "costFunds": 4500,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 1.0
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
       },
       "engine": {
         "thrustVacN": 400000,
@@ -101,22 +101,22 @@
       "id": "decoupler",
       "name": "Decoupler",
       "dryMassKg": 50,
-      "diameterM": 1.25,
-      "heightM": 0.2,
+      "diameterM": 1.0,
+      "heightM": 0.125,
       "crashToleranceMS": 8,
       "costFunds": 300,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 0.8
+        "topCd": 0.9375,
+        "bottomCd": 1.25
       },
       "decoupler": {
         "ejectImpulseNs": 2500
       },
       "resize": {
-        "minDiameterM": 0.5,
-        "maxDiameterM": 5,
-        "minLengthM": 0.1,
-        "maxLengthM": 0.5
+        "minDiameterM": 0.375,
+        "maxDiameterM": 4.0,
+        "minLengthM": 0.125,
+        "maxLengthM": 0.375
       },
       "sprite": {
         "image": "sprites/decoupler.png",
@@ -127,13 +127,13 @@
       "id": "parachute",
       "name": "Parachute",
       "dryMassKg": 100,
-      "diameterM": 0.6,
-      "heightM": 0.4,
+      "diameterM": 0.5,
+      "heightM": 0.375,
       "crashToleranceMS": 8,
       "costFunds": 500,
       "drag": {
-        "topCd": 0.35,
-        "bottomCd": 0.8
+        "topCd": 0.5469,
+        "bottomCd": 1.25
       },
       "parachute": {
         "deployedDragAreaM2": 1600,
@@ -145,13 +145,13 @@
       "id": "engine-v",
       "name": "Vacuum Engine",
       "dryMassKg": 350,
-      "diameterM": 1.25,
-      "heightM": 1.8,
+      "diameterM": 1.0,
+      "heightM": 1.5,
       "crashToleranceMS": 8,
       "costFunds": 4500,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 1.0
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
       },
       "engine": {
         "thrustVacN": 120000,
@@ -167,13 +167,13 @@
       "id": "engine-l",
       "name": "Lander Engine",
       "dryMassKg": 180,
-      "diameterM": 0.8,
-      "heightM": 0.8,
+      "diameterM": 0.75,
+      "heightM": 0.75,
       "crashToleranceMS": 10,
       "costFunds": 2000,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 1.0
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
       },
       "engine": {
         "thrustVacN": 45000,
@@ -189,13 +189,13 @@
       "id": "radial-decoupler",
       "name": "Radial Decoupler",
       "dryMassKg": 60,
-      "diameterM": 0.3,
-      "heightM": 0.8,
+      "diameterM": 0.25,
+      "heightM": 0.75,
       "crashToleranceMS": 8,
       "costFunds": 400,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 0.8
+        "topCd": 0.9375,
+        "bottomCd": 1.25
       },
       "sideMount": true,
       "radialDecoupler": {
@@ -206,18 +206,18 @@
       "id": "landing-leg",
       "name": "Landing Leg",
       "dryMassKg": 90,
-      "diameterM": 0.4,
-      "heightM": 2.0,
+      "diameterM": 0.375,
+      "heightM": 1.5,
       "crashToleranceMS": 14,
       "costFunds": 700,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 0.8
+        "topCd": 0.9375,
+        "bottomCd": 1.25
       },
       "sideMount": true,
       "leg": {
-        "reachBelowM": 2.6,
-        "reachOutM": 0.8
+        "reachBelowM": 2.08,
+        "reachOutM": 0.64
       },
       "maxAmbientPressurePa": 3000000
     },
@@ -225,13 +225,13 @@
       "id": "drogue-chute",
       "name": "Drogue Chute",
       "dryMassKg": 25,
-      "diameterM": 0.4,
-      "heightM": 0.3,
+      "diameterM": 0.375,
+      "heightM": 0.25,
       "crashToleranceMS": 8,
       "costFunds": 250,
       "drag": {
-        "topCd": 0.35,
-        "bottomCd": 0.8
+        "topCd": 0.5469,
+        "bottomCd": 1.25
       },
       "parachute": {
         "deployedDragAreaM2": 20,
@@ -244,20 +244,20 @@
       "id": "solid-motor",
       "name": "Solid Rocket Motor",
       "dryMassKg": 300,
-      "diameterM": 1.25,
-      "heightM": 2.4,
+      "diameterM": 1.0,
+      "heightM": 2.0,
       "crashToleranceMS": 8,
       "costFunds": 900,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 0.8
+        "topCd": 0.9375,
+        "bottomCd": 1.25
       },
       "tank": {
-        "minDiameterM": 1.25,
-        "maxDiameterM": 1.25,
-        "minLengthM": 2.4,
-        "maxLengthM": 2.4,
-        "propellantDensityKgM3": 1700,
+        "minDiameterM": 1.0,
+        "maxDiameterM": 1.0,
+        "minLengthM": 2.0,
+        "maxLengthM": 2.0,
+        "propellantDensityKgM3": 3320.3125,
         "dryMassFraction": 0.08
       },
       "engine": {
@@ -276,13 +276,13 @@
       "id": "engine-h",
       "name": "Heavy Engine",
       "dryMassKg": 2400,
-      "diameterM": 2.5,
-      "heightM": 2.2,
+      "diameterM": 2.0,
+      "heightM": 1.75,
       "crashToleranceMS": 8,
       "costFunds": 9000,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 1
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
       },
       "engine": {
         "thrustVacN": 1500000,
@@ -294,13 +294,13 @@
       "id": "engine-n",
       "name": "Nuclear Engine",
       "dryMassKg": 2500,
-      "diameterM": 1.25,
-      "heightM": 2.6,
+      "diameterM": 1.0,
+      "heightM": 2.0,
       "crashToleranceMS": 8,
       "costFunds": 12000,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 1
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
       },
       "engine": {
         "thrustVacN": 60000,
@@ -313,13 +313,13 @@
       "id": "engine-ion",
       "name": "Ion Engine",
       "dryMassKg": 250,
-      "diameterM": 0.8,
-      "heightM": 0.8,
+      "diameterM": 0.75,
+      "heightM": 0.75,
       "crashToleranceMS": 8,
       "costFunds": 9000,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 1
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
       },
       "engine": {
         "thrustVacN": 1500,
@@ -332,13 +332,13 @@
       "id": "engine-rj",
       "name": "Resistojet",
       "dryMassKg": 40,
-      "diameterM": 0.5,
-      "heightM": 0.4,
+      "diameterM": 0.375,
+      "heightM": 0.375,
       "crashToleranceMS": 8,
       "costFunds": 1500,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 1
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
       },
       "engine": {
         "thrustVacN": 400,
@@ -351,35 +351,35 @@
       "id": "fairing",
       "name": "Fairing",
       "dryMassKg": 60,
-      "diameterM": 1.5,
-      "heightM": 2,
+      "diameterM": 1.25,
+      "heightM": 1.5,
       "crashToleranceMS": 8,
       "costFunds": 600,
       "drag": {
-        "topCd": 0.2,
-        "bottomCd": 0.8
+        "topCd": 0.3125,
+        "bottomCd": 1.25
       },
       "maxTempK": 1500,
       "overlay": true,
       "fairing": true,
       "resize": {
-        "minDiameterM": 0.6,
-        "maxDiameterM": 5,
-        "minLengthM": 0.5,
-        "maxLengthM": 6
+        "minDiameterM": 0.5,
+        "maxDiameterM": 4.0,
+        "minLengthM": 0.375,
+        "maxLengthM": 4.75
       }
     },
     {
       "id": "strut",
       "name": "Strut",
       "dryMassKg": 12,
-      "diameterM": 0.12,
-      "heightM": 1.2,
+      "diameterM": 0.125,
+      "heightM": 1.0,
       "crashToleranceMS": 8,
       "costFunds": 80,
       "drag": {
-        "topCd": 0.3,
-        "bottomCd": 0.3
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
       },
       "strut": {
         "strengthN": 600000
@@ -390,13 +390,13 @@
       "id": "heat-shield",
       "name": "Heat Shield",
       "dryMassKg": 200,
-      "diameterM": 1.25,
+      "diameterM": 1.0,
       "heightM": 0.25,
       "crashToleranceMS": 8,
       "costFunds": 1200,
       "drag": {
-        "topCd": 0.3,
-        "bottomCd": 1.0
+        "topCd": 0.4688,
+        "bottomCd": 1.5625
       },
       "maxTempK": 1800,
       "maxQPa": 3000000,
@@ -405,10 +405,10 @@
         "ablationJPerKg": 80000000
       },
       "resize": {
-        "minDiameterM": 0.6,
-        "maxDiameterM": 5,
-        "minLengthM": 0.15,
-        "maxLengthM": 0.6
+        "minDiameterM": 0.5,
+        "maxDiameterM": 4.0,
+        "minLengthM": 0.125,
+        "maxLengthM": 0.5
       },
       "maxAmbientPressurePa": 3000000
     },
@@ -416,20 +416,20 @@
       "id": "inflatable-shield",
       "name": "Inflatable Heat Shield",
       "dryMassKg": 150,
-      "diameterM": 1.25,
-      "heightM": 0.3,
+      "diameterM": 1.0,
+      "heightM": 0.25,
       "crashToleranceMS": 8,
       "costFunds": 4000,
       "drag": {
-        "topCd": 0.3,
-        "bottomCd": 1
+        "topCd": 0.4688,
+        "bottomCd": 1.5625
       },
       "maxTempK": 1800,
       "maxQPa": 3000000,
       "heatShield": {
         "ablatorFraction": 0.5,
         "ablationJPerKg": 80000000,
-        "inflatedDiameterM": 4
+        "inflatedDiameterM": 3.25
       },
       "maxAmbientPressurePa": 3000000
     },
@@ -437,56 +437,56 @@
       "id": "nose-cone",
       "name": "Nose Cone",
       "dryMassKg": 40,
-      "diameterM": 1.25,
-      "heightM": 1.0,
+      "diameterM": 1.0,
+      "heightM": 0.75,
       "crashToleranceMS": 8,
       "costFunds": 200,
       "drag": {
-        "topCd": 0.15,
-        "bottomCd": 0.8
+        "topCd": 0.2344,
+        "bottomCd": 1.25
       },
       "maxTempK": 2400,
       "maxQPa": 3000000,
       "shape": "cone",
       "resize": {
-        "minDiameterM": 0.5,
-        "maxDiameterM": 5,
-        "minLengthM": 0.5,
-        "maxLengthM": 5
+        "minDiameterM": 0.375,
+        "maxDiameterM": 4.0,
+        "minLengthM": 0.375,
+        "maxLengthM": 4.0
       }
     },
     {
       "id": "adapter",
       "name": "Adapter",
       "dryMassKg": 120,
-      "diameterM": 2.5,
-      "heightM": 1,
+      "diameterM": 2.0,
+      "heightM": 0.75,
       "crashToleranceMS": 8,
       "costFunds": 400,
       "drag": {
-        "topCd": 0.5,
-        "bottomCd": 0.8
+        "topCd": 0.7812,
+        "bottomCd": 1.25
       },
       "shape": "taper",
       "topFraction": 0.5,
       "resize": {
-        "minDiameterM": 1,
-        "maxDiameterM": 5,
-        "minLengthM": 0.5,
-        "maxLengthM": 3
+        "minDiameterM": 0.75,
+        "maxDiameterM": 4.0,
+        "minLengthM": 0.375,
+        "maxLengthM": 2.5
       }
     },
     {
       "id": "reaction-wheel",
       "name": "Reaction Wheel",
       "dryMassKg": 100,
-      "diameterM": 1.25,
-      "heightM": 0.4,
+      "diameterM": 1.0,
+      "heightM": 0.375,
       "crashToleranceMS": 8,
       "costFunds": 1500,
       "drag": {
-        "topCd": 0.8,
-        "bottomCd": 0.8
+        "topCd": 1.25,
+        "bottomCd": 1.25
       },
       "reactionWheel": {
         "torqueNm": 3000,
@@ -497,13 +497,13 @@
       "id": "launch-clamp",
       "name": "Launch Clamp",
       "dryMassKg": 0,
-      "diameterM": 0.4,
-      "heightM": 3,
+      "diameterM": 0.375,
+      "heightM": 2.5,
       "crashToleranceMS": 20,
       "costFunds": 200,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 0.6
+        "topCd": 0.9375,
+        "bottomCd": 0.9375
       },
       "sideMount": true,
       "launchClamp": true
@@ -513,12 +513,12 @@
       "name": "Light",
       "dryMassKg": 5,
       "diameterM": 0.25,
-      "heightM": 0.2,
+      "heightM": 0.125,
       "crashToleranceMS": 10,
       "costFunds": 100,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 0.6
+        "topCd": 0.9375,
+        "bottomCd": 0.9375
       },
       "overlay": true,
       "light": {
@@ -529,13 +529,13 @@
       "id": "rcs-block",
       "name": "RCS Block",
       "dryMassKg": 40,
-      "diameterM": 0.3,
-      "heightM": 0.5,
+      "diameterM": 0.25,
+      "heightM": 0.375,
       "crashToleranceMS": 10,
       "costFunds": 500,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 0.8
+        "topCd": 0.9375,
+        "bottomCd": 1.25
       },
       "sideMount": true,
       "rcs": {
@@ -549,13 +549,13 @@
       "id": "docking-port",
       "name": "Docking Port",
       "dryMassKg": 50,
-      "diameterM": 1.25,
-      "heightM": 0.3,
+      "diameterM": 1.0,
+      "heightM": 0.25,
       "crashToleranceMS": 10,
       "costFunds": 800,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 0.6
+        "topCd": 0.9375,
+        "bottomCd": 0.9375
       },
       "dockingPort": {
         "kind": "stack"
@@ -565,13 +565,13 @@
       "id": "side-docking-port",
       "name": "Side Docking Port",
       "dryMassKg": 50,
-      "diameterM": 0.4,
-      "heightM": 1.0,
+      "diameterM": 0.375,
+      "heightM": 0.75,
       "crashToleranceMS": 10,
       "costFunds": 800,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 0.6
+        "topCd": 0.9375,
+        "bottomCd": 0.9375
       },
       "sideMount": true,
       "dockingPort": {
@@ -582,13 +582,13 @@
       "id": "thermometer",
       "name": "Thermometer",
       "dryMassKg": 10,
-      "diameterM": 0.3,
-      "heightM": 0.2,
+      "diameterM": 0.25,
+      "heightM": 0.125,
       "crashToleranceMS": 20,
       "costFunds": 300,
       "drag": {
-        "topCd": 0.01,
-        "bottomCd": 0.01
+        "topCd": 0.0156,
+        "bottomCd": 0.0156
       },
       "overlay": true,
       "instrument": {
@@ -608,13 +608,13 @@
       "id": "barometer",
       "name": "Barometer",
       "dryMassKg": 10,
-      "diameterM": 0.3,
-      "heightM": 0.2,
+      "diameterM": 0.25,
+      "heightM": 0.125,
       "crashToleranceMS": 20,
       "costFunds": 400,
       "drag": {
-        "topCd": 0.01,
-        "bottomCd": 0.01
+        "topCd": 0.0156,
+        "bottomCd": 0.0156
       },
       "overlay": true,
       "instrument": {
@@ -630,13 +630,13 @@
       "id": "magnetometer",
       "name": "Magnetometer",
       "dryMassKg": 15,
-      "diameterM": 0.3,
-      "heightM": 0.2,
+      "diameterM": 0.25,
+      "heightM": 0.125,
       "crashToleranceMS": 20,
       "costFunds": 900,
       "drag": {
-        "topCd": 0.01,
-        "bottomCd": 0.01
+        "topCd": 0.0156,
+        "bottomCd": 0.0156
       },
       "overlay": true,
       "instrument": {
@@ -654,13 +654,13 @@
       "id": "seismometer",
       "name": "Seismometer",
       "dryMassKg": 30,
-      "diameterM": 0.3,
-      "heightM": 0.2,
+      "diameterM": 0.25,
+      "heightM": 0.125,
       "crashToleranceMS": 20,
       "costFunds": 1200,
       "drag": {
-        "topCd": 0.01,
-        "bottomCd": 0.01
+        "topCd": 0.0156,
+        "bottomCd": 0.0156
       },
       "overlay": true,
       "instrument": {
@@ -675,13 +675,13 @@
       "id": "probe-core",
       "name": "Probe Core",
       "dryMassKg": 60,
-      "diameterM": 0.8,
-      "heightM": 0.4,
+      "diameterM": 0.75,
+      "heightM": 0.375,
       "crashToleranceMS": 10,
       "costFunds": 1500,
       "drag": {
-        "topCd": 0.4,
-        "bottomCd": 0.8
+        "topCd": 0.625,
+        "bottomCd": 1.25
       },
       "command": {
         "torqueNm": 400,
@@ -700,13 +700,13 @@
       "id": "battery-pack",
       "name": "Battery Pack",
       "dryMassKg": 90,
-      "diameterM": 1.25,
-      "heightM": 0.5,
+      "diameterM": 1.0,
+      "heightM": 0.375,
       "crashToleranceMS": 10,
       "costFunds": 1200,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 0.8
+        "topCd": 0.9375,
+        "bottomCd": 1.25
       },
       "battery": {
         "capacityJ": 1500000
@@ -716,13 +716,13 @@
       "id": "battery-cell",
       "name": "Battery Cell",
       "dryMassKg": 12,
-      "diameterM": 0.3,
-      "heightM": 0.2,
+      "diameterM": 0.25,
+      "heightM": 0.125,
       "crashToleranceMS": 10,
       "costFunds": 300,
       "drag": {
-        "topCd": 0.01,
-        "bottomCd": 0.01
+        "topCd": 0.0156,
+        "bottomCd": 0.0156
       },
       "overlay": true,
       "battery": {
@@ -733,13 +733,13 @@
       "id": "solar-cells",
       "name": "Solar Cells",
       "dryMassKg": 8,
-      "diameterM": 0.4,
-      "heightM": 0.1,
+      "diameterM": 0.375,
+      "heightM": 0.125,
       "crashToleranceMS": 10,
       "costFunds": 500,
       "drag": {
-        "topCd": 0.01,
-        "bottomCd": 0.01
+        "topCd": 0.0156,
+        "bottomCd": 0.0156
       },
       "overlay": true,
       "solar": {
@@ -750,13 +750,13 @@
       "id": "fuel-cell",
       "name": "Fuel Cell",
       "dryMassKg": 25,
-      "diameterM": 0.3,
-      "heightM": 0.3,
+      "diameterM": 0.25,
+      "heightM": 0.25,
       "crashToleranceMS": 10,
       "costFunds": 1500,
       "drag": {
-        "topCd": 0.01,
-        "bottomCd": 0.01
+        "topCd": 0.0156,
+        "bottomCd": 0.0156
       },
       "overlay": true,
       "fuelCell": {
@@ -768,13 +768,13 @@
       "id": "whip-antenna",
       "name": "Whip Antenna",
       "dryMassKg": 5,
-      "diameterM": 0.2,
-      "heightM": 0.4,
+      "diameterM": 0.125,
+      "heightM": 0.375,
       "crashToleranceMS": 10,
       "costFunds": 250,
       "drag": {
-        "topCd": 0.01,
-        "bottomCd": 0.01
+        "topCd": 0.0156,
+        "bottomCd": 0.0156
       },
       "overlay": true,
       "antenna": {
@@ -785,13 +785,13 @@
       "id": "solar-array",
       "name": "Solar Array",
       "dryMassKg": 30,
-      "diameterM": 0.15,
-      "heightM": 1.6,
+      "diameterM": 0.125,
+      "heightM": 1.25,
       "crashToleranceMS": 10,
       "costFunds": 1800,
       "drag": {
-        "topCd": 0.3,
-        "bottomCd": 0.3
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
       },
       "sideMount": true,
       "solar": {
@@ -803,13 +803,13 @@
       "id": "solar-array-large",
       "name": "Large Solar Array",
       "dryMassKg": 150,
-      "diameterM": 0.2,
-      "heightM": 3,
+      "diameterM": 0.125,
+      "heightM": 2.5,
       "crashToleranceMS": 10,
       "costFunds": 6000,
       "drag": {
-        "topCd": 0.3,
-        "bottomCd": 0.3
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
       },
       "sideMount": true,
       "solar": {
@@ -821,13 +821,13 @@
       "id": "rtg",
       "name": "RTG",
       "dryMassKg": 80,
-      "diameterM": 0.5,
-      "heightM": 0.6,
+      "diameterM": 0.375,
+      "heightM": 0.5,
       "crashToleranceMS": 10,
       "costFunds": 8000,
       "drag": {
-        "topCd": 0.6,
-        "bottomCd": 0.6
+        "topCd": 0.9375,
+        "bottomCd": 0.9375
       },
       "sideMount": true,
       "generator": {
@@ -838,13 +838,13 @@
       "id": "reactor",
       "name": "Fission Reactor",
       "dryMassKg": 900,
-      "diameterM": 1.25,
-      "heightM": 1.2,
+      "diameterM": 1.0,
+      "heightM": 1.0,
       "crashToleranceMS": 8,
       "costFunds": 20000,
       "drag": {
-        "topCd": 0.8,
-        "bottomCd": 0.8
+        "topCd": 1.25,
+        "bottomCd": 1.25
       },
       "reactor": {
         "watts": 3000,
@@ -855,13 +855,13 @@
       "id": "radiator",
       "name": "Radiator",
       "dryMassKg": 60,
-      "diameterM": 0.2,
-      "heightM": 2,
+      "diameterM": 0.125,
+      "heightM": 1.5,
       "crashToleranceMS": 10,
       "costFunds": 3000,
       "drag": {
-        "topCd": 0.3,
-        "bottomCd": 0.3
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
       },
       "sideMount": true,
       "radiator": {
@@ -872,13 +872,13 @@
       "id": "long-antenna",
       "name": "Long Antenna",
       "dryMassKg": 9,
-      "diameterM": 0.2,
-      "heightM": 0.8,
+      "diameterM": 0.125,
+      "heightM": 0.75,
       "crashToleranceMS": 10,
       "costFunds": 700,
       "drag": {
-        "topCd": 0.3,
-        "bottomCd": 0.3
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
       },
       "overlay": true,
       "antenna": {
@@ -889,13 +889,13 @@
       "id": "dish-antenna",
       "name": "Dish Antenna",
       "dryMassKg": 20,
-      "diameterM": 0.4,
-      "heightM": 0.5,
+      "diameterM": 0.375,
+      "heightM": 0.375,
       "crashToleranceMS": 10,
       "costFunds": 1500,
       "drag": {
-        "topCd": 0.4,
-        "bottomCd": 0.4
+        "topCd": 0.625,
+        "bottomCd": 0.625
       },
       "sideMount": true,
       "antenna": {
@@ -906,13 +906,13 @@
       "id": "relay-dish",
       "name": "Relay Dish",
       "dryMassKg": 45,
-      "diameterM": 0.6,
-      "heightM": 0.8,
+      "diameterM": 0.5,
+      "heightM": 0.75,
       "crashToleranceMS": 10,
       "costFunds": 4000,
       "drag": {
-        "topCd": 0.4,
-        "bottomCd": 0.4
+        "topCd": 0.625,
+        "bottomCd": 0.625
       },
       "sideMount": true,
       "antenna": {
@@ -924,13 +924,13 @@
       "id": "small-relay",
       "name": "Small Relay",
       "dryMassKg": 30,
-      "diameterM": 0.5,
-      "heightM": 0.6,
+      "diameterM": 0.375,
+      "heightM": 0.5,
       "crashToleranceMS": 10,
       "costFunds": 1800,
       "drag": {
-        "topCd": 0.3,
-        "bottomCd": 0.3
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
       },
       "sideMount": true,
       "antenna": {

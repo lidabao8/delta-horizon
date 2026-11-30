@@ -256,7 +256,7 @@ export const SCENARIOS: readonly Scenario[] = [
     description: 'A rocket with one booster on its left only and a landing leg on its right, on the pad: checks side parts sit where the sim has them.',
     build: (sim) => {
       const lopsided: Blueprint = {
-        formatVersion: 4,
+        formatVersion: 5,
         name: 'Lopsided',
         parts: [
           { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -278,7 +278,7 @@ export const SCENARIOS: readonly Scenario[] = [
     description: 'A lander with landing legs, stowed, 3 km above Lumen and falling slowly: for deploying the legs (G) and landing on them.',
     build: (sim) => {
       const lander: Blueprint = {
-        formatVersion: 4,
+        formatVersion: 5,
         name: 'Legged lander',
         parts: [
           { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -340,7 +340,7 @@ export const SCENARIOS: readonly Scenario[] = [
         };
       };
       const craft: Blueprint = {
-        formatVersion: 4,
+        formatVersion: 5,
         name: 'RCS craft',
         parts: [
           { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -371,7 +371,7 @@ export const SCENARIOS: readonly Scenario[] = [
       const heading = angle + (direction * Math.PI) / 2;
       const state = { r: { x: radiusM * Math.cos(angle), y: radiusM * Math.sin(angle) }, v: { x: speedMS * Math.cos(heading), y: speedMS * Math.sin(heading) } };
       const craft = (name: string): Blueprint => ({
-        formatVersion: 4,
+        formatVersion: 5,
         name,
         parts: [
           { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -397,7 +397,7 @@ export const SCENARIOS: readonly Scenario[] = [
       const speedMS = Math.sqrt(body.mu / radiusM);
       const direction = Math.sign(body.rotationRateRadS) || 1;
       const craft = (name: string): Blueprint => ({
-        formatVersion: 4,
+        formatVersion: 5,
         name,
         parts: [
           { id: 'capsule', partId: 'capsule', attachedTo: null },

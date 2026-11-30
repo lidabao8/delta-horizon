@@ -10,7 +10,7 @@ import { parseDesign } from '../vessel/blueprint';
  * format 2 blueprint (side nodes, mirror twins, stage numbers). A later format
  * bumps the version and adds a step to `MIGRATIONS`.
  */
-export const DESIGN_FORMAT_VERSION = 4;
+export const DESIGN_FORMAT_VERSION = 5;
 const DESIGN_KIND = 'delta-horizon-design';
 
 export interface DesignFile {
@@ -42,6 +42,8 @@ const MIGRATIONS: Readonly<Record<number, (file: Record<string, unknown>) => Rec
   2: (file) => ({ ...file, formatVersion: 3, blueprint: upgradeBlueprint(file['blueprint']) }),
   // A format 3 blueprint is a valid format 4 one: only its version changes; the places are written on loading, where the catalog is (Milestone SFS).
   3: (file) => ({ ...file, formatVersion: 4, blueprint: upgradeBlueprint(file['blueprint']) }),
+  // Format 5 (2026-11-30): every length in the blueprint is 0.8 of what it was, which `upgradeBlueprint` does by the blueprint's own version.
+  4: (file) => ({ ...file, formatVersion: 5, blueprint: upgradeBlueprint(file['blueprint']) }),
 };
 
 export const serializeDesign = (blueprint: Blueprint): DesignFile => ({

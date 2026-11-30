@@ -19,7 +19,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 16;
+export const SAVE_FORMAT_VERSION = 17;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -146,10 +146,11 @@ function migrateVesselTo6(vessel: Raw, catalog: Catalog): Raw {
   const base: Raw = { ...rest, nextStage: 0, legs: { deployed: true, changedAtS: null } };
   if (!isRecord(vessel['blueprint'])) return base;
   const parsed = BlueprintSchema.safeParse({ ...vessel['blueprint'], formatVersion: BLUEPRINT_FORMAT_VERSION });
+  // Saves of this age hold format 4 blueprints (sizes as they were); the step to version 17 scales them.
   if (!parsed.success || stackIssues(parsed.data, catalog).length > 0) {
-    return { ...base, blueprint: { ...vessel['blueprint'], formatVersion: BLUEPRINT_FORMAT_VERSION } };
+    return { ...base, blueprint: { ...vessel['blueprint'], formatVersion: 4 } };
   }
-  const blueprint = autoStage(parsed.data, catalog);
+  const blueprint = { ...autoStage(parsed.data, catalog), formatVersion: 4 } as unknown as typeof parsed.data;
   if (vessel['isDebris'] === true) return { ...base, blueprint };
   const stageOf = (id: string) => blueprint.parts.find((part) => part.id === id)?.stage ?? -1;
   let nextStage = 0;
@@ -284,7 +285,17 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   // Version 16 (Milestone UX): optional sandbox cheats in the rules, planted flags, a vessel's lights, records beside the world. All
   // absent in older saves, which mean none, off and empty. Nothing to add.
   15: (file) => file,
+  // Version 17 (2026-11-30): every part is 0.8 of its size, so each vessel's blueprint (and each docked partner's) is rewritten in format 5.
+  16: (file) => eachWorld(file, (world) => ({ ...world, vessels: Array.isArray(world['vessels']) ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo17(vessel) : vessel)) : world['vessels'] })),
 };
+
+/** A vessel (or a docked partner's state) with its blueprint, and every docked partner's, in format 5. Safe to apply twice. */
+function migrateVesselTo17(vessel: Raw): Raw {
+  const docked = Array.isArray(vessel['docked'])
+    ? vessel['docked'].map((dock: unknown) => (isRecord(dock) && isRecord(dock['partner']) ? { ...dock, partner: migrateVesselTo17(dock['partner']) } : dock))
+    : vessel['docked'];
+  return { ...vessel, blueprint: upgradeBlueprint(vessel['blueprint']), docked };
+}
 
 /** A vessel (or a docked partner's state) that carries no experiment results yet. Safe to apply twice. */
 function migrateVesselTo13(vessel: Raw): Raw {

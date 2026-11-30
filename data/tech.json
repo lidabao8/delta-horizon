@@ -15,7 +15,7 @@
           "light"
         ],
         "tankMaxDiameterM": 1.0,
-        "tankMaxLengthM": 12,
+        "tankMaxLengthM": 9.5,
         "minThrustLimit": 0.5
       }
     },
@@ -37,13 +37,13 @@
     {
       "id": "tankage",
       "name": "Wider tanks",
-      "description": "Tanks up to 1.25 m across, as wide as the capsule.",
+      "description": "Tanks up to 1.5 m across, wider than the capsule.",
       "costScience": 20,
       "requires": [
         "basics"
       ],
       "unlocks": {
-        "tankMaxDiameterM": 1.25
+        "tankMaxDiameterM": 1.5
       }
     },
     {
@@ -66,7 +66,7 @@
     {
       "id": "heavyTankage",
       "name": "Heavy tanks",
-      "description": "Tanks up to 2.5 m across, for big first stages.",
+      "description": "Tanks up to 2 m across, for big first stages.",
       "costScience": 60,
       "requires": [
         "tankage",
@@ -76,7 +76,7 @@
         "orbit"
       ],
       "unlocks": {
-        "tankMaxDiameterM": 2.5
+        "tankMaxDiameterM": 2
       }
     },
     {
@@ -372,7 +372,7 @@
     {
       "id": "heavyLift",
       "name": "Heavy lifters",
-      "description": "The Heavy Engine, tanks up to 5 m across, and adapters between sizes: first stages for the biggest launchpad.",
+      "description": "The Heavy Engine, tanks up to 4 m across, and adapters between sizes: first stages for the biggest launchpad.",
       "costScience": 150,
       "requires": [
         "heavyTankage"
@@ -385,7 +385,7 @@
           "engine-h",
           "adapter"
         ],
-        "tankMaxDiameterM": 5
+        "tankMaxDiameterM": 4
       }
     },
     {

@@ -21,7 +21,10 @@ import { parseData } from './errors';
  * numbers and crossfeed. A version 1 blueprint is a valid version 2 one once
  * its version number is changed: saves and design files migrate that way.
  */
-export const BLUEPRINT_FORMAT_VERSION = 4;
+export const BLUEPRINT_FORMAT_VERSION = 5;
+
+/** Format 5 (2026-11-30): every part is 0.8 times the size it was in format 4, so the capsule is 1 m wide and sizes fit a 0.25 m grid. */
+export const SIZE_SCALE_V5 = 0.8;
 
 /**
  * The attachment points a part offers. Main parts stack on `top` and
@@ -210,7 +213,42 @@ export type PartParams = z.infer<typeof PartParamsSchema>;
 export function upgradeBlueprint(raw: unknown): unknown {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
   const version = (raw as { formatVersion?: unknown }).formatVersion;
-  return version === 1 || version === 2 || version === 3 ? { ...raw, formatVersion: BLUEPRINT_FORMAT_VERSION } : raw;
+  // Formats 1 to 3 are valid format 4 ones as they are; format 4 to 5 changes every length in the file by one factor.
+  return version === 1 || version === 2 || version === 3 || version === 4 ? scaleBlueprintMetres(raw as Record<string, unknown>, SIZE_SCALE_V5) : raw;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * A format 1 to 4 blueprint written as a format 5 one: the explicit sizes (`diameterM`, `lengthM`), the heights along a
+ * parent (`alongM`), the offsets across (`acrossM`) and the table places are multiplied by `factor`. Tanks always carry
+ * their sizes, so their volume scales by factor³ and the game's propellant density (÷ factor³) keeps their propellant.
+ */
+export function scaleBlueprintMetres(raw: Record<string, unknown>, factor: number): Record<string, unknown> {
+  const scale = (value: unknown): unknown => (typeof value === 'number' ? value * factor : value);
+  const parts = Array.isArray(raw['parts']) ? raw['parts'] : [];
+  return {
+    ...raw,
+    formatVersion: BLUEPRINT_FORMAT_VERSION,
+    parts: parts.map((part: unknown) => {
+      if (!isRecord(part)) return part;
+      const out: Record<string, unknown> = { ...part };
+      if (isRecord(part['params'])) {
+        const params: Record<string, unknown> = { ...part['params'] };
+        if ('diameterM' in params) params['diameterM'] = scale(params['diameterM']);
+        if ('lengthM' in params) params['lengthM'] = scale(params['lengthM']);
+        out['params'] = params;
+      }
+      if (isRecord(part['attachedTo'])) {
+        const link: Record<string, unknown> = { ...part['attachedTo'] };
+        if ('alongM' in link) link['alongM'] = scale(link['alongM']);
+        if ('acrossM' in link) link['acrossM'] = scale(link['acrossM']);
+        out['attachedTo'] = link;
+      }
+      if (isRecord(part['place'])) out['place'] = { ...part['place'], x: scale(part['place']['x']), y: scale(part['place']['y']) };
+      return out;
+    }),
+  };
 }
 
 /** Validates the structure of a blueprint (upgrading an older format first), or throws a DataError naming `source`. */

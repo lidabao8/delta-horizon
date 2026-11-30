@@ -165,7 +165,7 @@ describe('design files', () => {
 /** A core tank with side parts, for the attachment rules. */
 function sided(extra: (PartInstance & Record<string, unknown>)[]): Blueprint {
   return {
-    formatVersion: 4,
+    formatVersion: 5,
     name: 'Sided',
     parts: [
       { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -227,7 +227,7 @@ describe('side attachment rules', () => {
   });
 
   it('refuses a side part as the root, stage numbers on parts that do not stage, and heights on stacked parts', () => {
-    const rootLeg: Blueprint = { formatVersion: 4, name: 'L', parts: [{ id: 'leg', partId: 'landing-leg', attachedTo: null }] };
+    const rootLeg: Blueprint = { formatVersion: 5, name: 'L', parts: [{ id: 'leg', partId: 'landing-leg', attachedTo: null }] };
     expect(designIssues(parseBlueprint(rootLeg, 'test'), catalog).join('\n')).toMatch(/a side part cannot be the root/);
     // A dropped booster is rooted at its radial decoupler: fine as a flying piece.
     expect(issues(rootLeg)).toBe('');

@@ -34,7 +34,7 @@ describe('a rocket laid on its side: every part lies on the table, so the engine
   // Capsule, tank and engine in a row along the table's x axis, all centred at y = 0 and turned a quarter.
   const row = (): Blueprint => {
     const stack: Blueprint = {
-      formatVersion: 4,
+      formatVersion: 5,
       name: 'Sideways',
       parts: [
         { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -103,7 +103,7 @@ describe('a mirrored pair of engines lying on opposite sides', () => {
   // Capsule, tank, and an engine on each side of the tank, tops toward it (rot 3 on the left pushes right; rot 1 on the right pushes left).
   const pair = (): Blueprint => {
     const stack: Blueprint = {
-      formatVersion: 4,
+      formatVersion: 5,
       name: 'Pair',
       parts: [
         { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -150,7 +150,7 @@ describe('a decoupler in a stack lying on its side (Milestone SFS, F5)', () => {
   const row = (): Blueprint => {
     const ids = ['capsule', 'tank-a', 'decoupler', 'tank-b', 'engine'];
     const stack: Blueprint = {
-      formatVersion: 4,
+      formatVersion: 5,
       name: 'Row',
       parts: [
         { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -194,7 +194,7 @@ describe('a decoupler placed upside down (rot 2) in an upright stack', () => {
   const stack = (): Blueprint =>
     withPlaces(
       {
-        formatVersion: 4,
+        formatVersion: 5,
         name: 'Upside down',
         parts: [
           { id: 'capsule', partId: 'capsule', attachedTo: null },

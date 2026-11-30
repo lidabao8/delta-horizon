@@ -38,7 +38,7 @@ function sideTanks(sides: ('left' | 'right')[] = ['left', 'right']): Blueprint {
       { id: `engine-${s}`, partId: 'engine-a', ...twinEngine, attachedTo: { instanceId: `tank-${s}`, node: 'bottom' } },
     );
   }
-  return { formatVersion: 4, name: 'Side tanks', parts };
+  return { formatVersion: 5, name: 'Side tanks', parts };
 }
 
 describe('feed through attachments with no decoupler (B2b)', () => {
@@ -124,7 +124,7 @@ describe('the push of a decoupler above the part that holds it (B2c)', () => {
 
 describe('engines off the axis under a wide tank (Milestone 5)', () => {
   const wide = (engines: number[]): Blueprint => ({
-    formatVersion: 4,
+    formatVersion: 5,
     name: 'Wide',
     parts: [
       { id: 'capsule', partId: 'capsule', attachedTo: null },

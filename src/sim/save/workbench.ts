@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parseBlueprint, type Blueprint } from '../data/blueprintSchema';
+import { parseBlueprint, SIZE_SCALE_V5, type Blueprint } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import { DataError, parseData } from '../data/errors';
 import { stackIssues } from '../vessel/blueprint';
@@ -16,7 +16,7 @@ import { migratedBlueprint, serializeDesign, type DesignFile } from './design';
  * adds the loose pieces. Reading a version 1 record gives a workbench with
  * none.
  */
-export const WORKBENCH_FORMAT_VERSION = 2;
+export const WORKBENCH_FORMAT_VERSION = 3;
 const WORKBENCH_KIND = 'delta-horizon-workbench';
 
 /**
@@ -94,16 +94,18 @@ export function deserializeWorkbench(raw: unknown, catalog: Catalog, source: str
     throw new DataError(source, [`it was saved by a newer version of the game (workbench format ${file.formatVersion}; this version reads up to ${WORKBENCH_FORMAT_VERSION})`]);
   }
   const design = readRocket(file.design, catalog, source);
+  // Format 3 (2026-11-30): parts are 0.8 of their old size, and so are the table positions that came before it.
+  const lengthScale = file.formatVersion < 3 ? SIZE_SCALE_V5 : 1;
   const loose: LoosePiece[] = [];
   for (const entry of file.loose) {
     try {
       const piece = entry as { blueprint?: unknown; xM?: unknown; yM?: unknown };
       if (typeof piece.xM !== 'number' || typeof piece.yM !== 'number' || !Number.isFinite(piece.xM) || !Number.isFinite(piece.yM)) continue;
       const blueprint = parseBlueprint(piece.blueprint, source);
-      if (stackIssues(blueprint, catalog).length === 0) loose.push({ blueprint, xM: piece.xM, yM: piece.yM });
+      if (stackIssues(blueprint, catalog).length === 0) loose.push({ blueprint, xM: piece.xM * lengthScale, yM: piece.yM * lengthScale });
     } catch {
       // A piece that cannot be read is left out; the rest of the table stays.
     }
   }
-  return { design, loose, rocket: file.rocket ?? { xM: 0, yM: 0 }, ...(file.blank ? { blank: true as const } : {}) };
+  return { design, loose, rocket: file.rocket ? { xM: file.rocket.xM * lengthScale, yM: file.rocket.yM * lengthScale } : { xM: 0, yM: 0 }, ...(file.blank ? { blank: true as const } : {}) };
 }

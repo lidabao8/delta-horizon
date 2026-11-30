@@ -25,13 +25,13 @@ function rocket(engineRot: 0 | 3 | null): Blueprint {
     { id: 'tank', partId: 'tank', params: TANK, attachedTo: { instanceId: 'capsule', node: 'bottom' } },
   ];
   if (engineRot !== null) parts.push({ id: 'side-engine', partId: 'engine-a', attachedTo: { instanceId: 'tank', node: 'left', alongM: 1 } });
-  return { formatVersion: 4, name: 'Turned', parts };
+  return { formatVersion: 5, name: 'Turned', parts };
 }
 
 describe('a tank lying on its side', () => {
   // Hung from the capsule's right, 0.7 m out; its length runs across the axis.
   const lying: Blueprint = withPlaces(
-    { formatVersion: 4, name: 'Lying', parts: [{ id: 'capsule', partId: 'capsule', attachedTo: null }, { id: 'tank', partId: 'tank', params: TANK, attachedTo: { instanceId: 'capsule', node: 'right', alongM: capsule.heightM / 2 } }] },
+    { formatVersion: 5, name: 'Lying', parts: [{ id: 'capsule', partId: 'capsule', attachedTo: null }, { id: 'tank', partId: 'tank', params: TANK, attachedTo: { instanceId: 'capsule', node: 'right', alongM: capsule.heightM / 2 } }] },
     { tank: { x: capsule.diameterM / 2 + TANK.lengthM / 2, y: 0, rot: 1 } },
   );
   const assembly = assemble(lying, catalog);
