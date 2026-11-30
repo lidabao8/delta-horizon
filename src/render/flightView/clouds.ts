@@ -64,7 +64,7 @@ export class CloudLayer {
       // The drawing's y is up (the world container flips it), so the cloud stands upright on local "up".
       sprite.rotation = a - Math.PI / 2;
       sprite.width = widthM;
-      sprite.height = widthM * 0.42;
+      sprite.height = -widthM * 0.42;
     }
     done();
   }
