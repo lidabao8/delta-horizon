@@ -21,10 +21,6 @@
       },
       "antenna": {
         "rangeM": 50000000
-      },
-      "sprite": {
-        "image": "sprites/capsule.png",
-        "pixelsPerM": 240
       }
     },
     {
@@ -72,10 +68,6 @@
         "ispVacS": 320,
         "ispSlS": 280,
         "gimbalDeg": 3
-      },
-      "sprite": {
-        "image": "sprites/engine-a.png",
-        "pixelsPerM": 240
       }
     },
     {
@@ -159,10 +151,6 @@
         "ispVacS": 375,
         "ispSlS": 90,
         "gimbalDeg": 2
-      },
-      "sprite": {
-        "image": "sprites/engine-v.png",
-        "pixelsPerM": 240
       }
     },
     {
@@ -182,10 +170,6 @@
         "ispVacS": 315,
         "ispSlS": 270,
         "gimbalDeg": 4
-      },
-      "sprite": {
-        "image": "sprites/engine-l.png",
-        "pixelsPerM": 240
       }
     },
     {
@@ -269,11 +253,7 @@
         "ispSlS": 225,
         "solid": true
       },
-      "maxAmbientPressurePa": 3000000,
-      "sprite": {
-        "image": "sprites/solid-motor.png",
-        "pixelsPerM": 240
-      }
+      "maxAmbientPressurePa": 3000000
     },
     {
       "id": "engine-h",

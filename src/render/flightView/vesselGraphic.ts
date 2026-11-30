@@ -60,10 +60,39 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
       g.rect(cx - 0.012, part.centreM - h / 2, 0.024, h * 0.9).fill({ color: 0x000000, alpha: 0.3 });
       continue;
     }
-    const colour = part.def.battery ? PALETTE.batteryBody : part.def.solar ? PALETTE.solarPanel : part.def.antenna ? PALETTE.dish : part.def.fuelCell ? 0xb0704a : 0xe0a030;
-    g.roundRect(cx - w / 2, part.centreM - h / 2, w, h, Math.min(w, h) * 0.2).fill(colour);
-    shadeSolid(g, cx, part.centreM - h / 2, h, w / 2);
-    g.circle(cx, part.centreM, Math.min(w, h) * 0.22).fill(0x20252c);
+    const bottom = part.centreM - h / 2;
+    const id = part.def.id;
+    if (id === 'thermometer') {
+      // KSP's 2HOT: a silver drum with a copper-red cap and a thin probe.
+      g.rect(cx - w * 0.22, bottom, w * 0.44, h * 0.7).fill(0xcfd4da);
+      g.rect(cx - w * 0.22, bottom + h * 0.5, w * 0.44, h * 0.1).fill(0x8a8f98);
+      g.circle(cx, bottom + h * 0.7, w * 0.22).fill(0xc04030);
+      g.rect(cx - w * 0.03, bottom + h * 0.7, w * 0.06, h * 0.3).fill(0x8a8f98);
+    } else if (id === 'barometer') {
+      // KSP's PresMat: a gold drum with a blue band and vent slits.
+      g.rect(cx - w * 0.3, bottom, w * 0.6, h * 0.85).fill(0xd9a441);
+      g.rect(cx - w * 0.3, bottom + h * 0.45, w * 0.6, h * 0.2).fill(0x3f6fb4);
+      for (let i = 0; i < 3; i += 1) g.rect(cx - w * 0.22 + i * w * 0.16, bottom + h * 0.12, w * 0.06, h * 0.2).fill(0x5a431a);
+      g.rect(cx - w * 0.3, bottom + h * 0.85, w * 0.6, h * 0.1).fill(0xaeb4be);
+    } else if (id === 'magnetometer') {
+      // A pale box with a yellow stripe and two booms ending in balls.
+      g.rect(cx - w * 0.3, bottom, w * 0.6, h * 0.65).fill(0xdfe3ea);
+      g.rect(cx - w * 0.3, bottom + h * 0.25, w * 0.6, h * 0.14).fill(0xe0b23a);
+      g.rect(cx - w * 0.04, bottom + h * 0.65, w * 0.08, h * 0.35).fill(0x6a717d);
+      g.circle(cx, bottom + h, w * 0.07).fill(0xc04030);
+      g.rect(cx + w * 0.3, bottom + h * 0.4, w * 0.2, h * 0.08).fill(0x6a717d);
+      g.circle(cx + w * 0.5, bottom + h * 0.44, w * 0.06).fill(0xc04030);
+    } else if (id === 'seismometer') {
+      // A white box on an orange plate, with a dark ground spike and a little antenna.
+      g.rect(cx - w * 0.32, bottom + h * 0.22, w * 0.64, h * 0.55).fill(0xe9ebee);
+      g.rect(cx - w * 0.4, bottom + h * 0.1, w * 0.8, h * 0.14).fill(0xd9662f);
+      g.poly([cx - w * 0.08, bottom + h * 0.1, cx + w * 0.08, bottom + h * 0.1, cx, bottom]).fill(0x3a3f48);
+      g.rect(cx + w * 0.2, bottom + h * 0.77, w * 0.04, h * 0.23).fill(0x6a717d);
+    } else {
+      const colour = part.def.battery ? PALETTE.batteryBody : part.def.solar ? PALETTE.solarPanel : part.def.antenna ? PALETTE.dish : part.def.fuelCell ? 0xb0704a : 0xe0a030;
+      g.roundRect(cx - w / 2, bottom, w, h, Math.min(w, h) * 0.2).fill(colour);
+      g.circle(cx, part.centreM, Math.min(w, h) * 0.22).fill(0x20252c);
+    }
   }
 }
 
@@ -183,20 +212,35 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   const rect = (x: number, ry: number, w: number, rh: number) => g.rect(cx + x, ry, w, rh);
 
   if (part.def.command?.uncrewed) {
-    // A probe core: a grey box with a small dish on top.
-    rect(-half, y, d, h).fill(PALETTE.probeBody);
-    rect(-half, y + h * 0.7, d, h * 0.3).fill(PALETTE.capsuleShade);
-    shadeSolid(g, cx, y, h, half);
-    g.circle(cx, y + h * 0.35, d * 0.14).fill(PALETTE.window);
+    // A probe core (KSP's Probodobodyne): a dark grey drum wrapped in gold foil, with a lighter top plate and a small dish.
+    rect(-half, y, d, h).fill(0x5c6470);
+    rect(-half, y + h * 0.18, d, h * 0.36).fill(0xd9a441);
+    rect(-half, y + h * 0.2, d, h * 0.05).fill(0xa87a2c);
+    rect(-half, y + h * 0.46, d, h * 0.05).fill(0xa87a2c);
+    rect(-half, y + h * 0.82, d, h * 0.18).fill(0xaeb4be);
+    rect(-half, y, d, h * 0.08).fill(0x3d434c);
+    poly([-d * 0.16, y + h, d * 0.16, y + h, d * 0.1, y + h * 0.9, -d * 0.1, y + h * 0.9]).fill(0xdfe3ea);
   } else if (part.def.command) {
-    poly([-half, y, half, y, 0.3 * d, y + h, -0.3 * d, y + h]).fill(PALETTE.capsule);
-    rect(-half, y, d, h * 0.12).fill(PALETTE.capsuleShade);
-    // A hatch line and a round window with a rim.
-    rect(-0.18 * d, y + h * 0.18, 0.02, h * 0.62).fill({ color: 0x000000, alpha: 0.18 });
-    shadeSolid(g, cx, y, h, half, 0.3 * d);
-    g.circle(cx, y + h * 0.55, d * 0.135).fill(0x50565f);
-    g.circle(cx, y + h * 0.55, d * 0.11).fill(PALETTE.window);
-    g.circle(cx - d * 0.035, y + h * 0.58, d * 0.03).fill({ color: 0xffffff, alpha: 0.35 });
+    // A capsule in the style of KSP's Mk1 pod and SFS's: a white cone with a dark heat shield at its base, a grey band with an orange
+    // line, a round porthole with a glass highlight, two hatch seams, and a docking cap on top.
+    const topHalf = 0.3 * d;
+    const halfAt = (t: number): number => half - (half - topHalf) * t;
+    poly([-half, y, half, y, topHalf, y + h, -topHalf, y + h]).fill(PALETTE.capsule);
+    const shield = 0.14;
+    poly([-halfAt(0), y, halfAt(0), y, halfAt(shield), y + h * shield, -halfAt(shield), y + h * shield]).fill(0x4a4038);
+    poly([-halfAt(shield), y + h * shield, halfAt(shield), y + h * shield, halfAt(shield + 0.025), y + h * (shield + 0.025), -halfAt(shield + 0.025), y + h * (shield + 0.025)]).fill(0x8a6a52);
+    poly([-halfAt(0.3), y + h * 0.3, halfAt(0.3), y + h * 0.3, halfAt(0.37), y + h * 0.37, -halfAt(0.37), y + h * 0.37]).fill(PALETTE.capsuleShade);
+    poly([-halfAt(0.37), y + h * 0.37, halfAt(0.37), y + h * 0.37, halfAt(0.4), y + h * 0.4, -halfAt(0.4), y + h * 0.4]).fill(0xd9662f);
+    // Two hatch seams, and the porthole: a grey rim, dark glass, a lighter lower half and a highlight.
+    rect(-0.2 * d, y + h * 0.43, 0.015, h * 0.46).fill({ color: 0x000000, alpha: 0.16 });
+    rect(0.2 * d, y + h * 0.43, 0.015, h * 0.4).fill({ color: 0x000000, alpha: 0.16 });
+    g.circle(cx, y + h * 0.62, d * 0.14).fill(0x9aa1ab);
+    g.circle(cx, y + h * 0.62, d * 0.115).fill(PALETTE.window);
+    g.circle(cx, y + h * 0.6, d * 0.085).fill(0x2f4a6b);
+    g.circle(cx - d * 0.04, y + h * 0.65, d * 0.03).fill({ color: 0xffffff, alpha: 0.45 });
+    // The docking cap.
+    rect(-topHalf * 0.7, y + h * 0.95, topHalf * 1.4, h * 0.05).fill(0xcfd3da);
+    rect(-topHalf * 0.5, y + h * 0.99, topHalf * 1.0, h * 0.012).fill(0x7d8490);
   } else if (part.def.engine) {
     drawEngine(g, part.def, cx, y, h, d, 0, !bellApart);
   } else if (part.def.tank) {
