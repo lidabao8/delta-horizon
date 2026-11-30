@@ -150,6 +150,27 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    id: 'reentry',
+    name: 'Re-entry',
+    description: 'A capsule with a heat shield coming in at 2.3 km/s, 40 km above Cradle: for checking the re-entry flames.',
+    build: (sim) => {
+      const body = rootBody(sim);
+      const longitudeRad = (body.launchSite?.longitudeRad ?? Math.PI / 2) - 0.3;
+      const state = surfaceStateAt(body, longitudeRad, 0, 40_000);
+      const r = Math.hypot(state.r.x, state.r.y);
+      const up = { x: state.r.x / r, y: state.r.y / r };
+      const east = { x: -up.y, y: up.x };
+      const v = { x: state.v.x + east.x * 2200 - up.x * 600, y: state.v.y + east.y * 2200 - up.y * 600 };
+      const capsule = blueprintFromStack('Re-entry capsule', [
+        { id: 'chute', partId: 'parachute' },
+        { id: 'capsule', partId: 'capsule' },
+        { id: 'shield', partId: 'heat-shield' },
+      ]);
+      // Nose pointing back along the motion: the heat shield leads.
+      return spawnInFlight(emptyWorld(), capsule, body.id, { r: state.r, v }, Math.atan2(-v.y, -v.x), sim).world;
+    },
+  },
+  {
     id: 'transfer',
     name: 'On the way to the moon',
     description: 'First stage gone, just after the burn that sends it out to meet the first moon.',

@@ -17,6 +17,7 @@ import { ParticleLayer } from '../effects/particles';
 import { drawParachute } from './parachute';
 import { drawPlume } from './plume';
 import { SkyLayer } from './sky';
+import { drawReentry, placeOutline, vesselOutline } from './reentry';
 import { terrainHeightM } from '../../sim/bodies/terrain';
 import { PartLightingFilter, lightInDrawing, litShapes } from '../partLighting';
 import { StarLayer } from './stars';
@@ -188,11 +189,14 @@ export class FlightView {
   private readonly lightLayer = new Graphics();
   /** Milestone LF (B2.3): the re-entry bow shock and streaks, blurred and added. */
   private readonly plasmaLayer = new Graphics();
+  /** The crisp re-entry flame tongues over the blurred glow (Milestone LF). */
+  private readonly plasmaCore = new Graphics();
 
   constructor(private readonly catalog: Catalog) {
-    this.world.addChild(this.sky.mesh, this.ground.container, this.clouds.container, this.flagLayer, this.nightLayer, this.particles.container, this.vesselLayer, this.plasmaLayer, this.lightLayer, this.explosions.container);
+    this.world.addChild(this.sky.mesh, this.ground.container, this.clouds.container, this.flagLayer, this.nightLayer, this.particles.container, this.vesselLayer, this.plasmaLayer, this.plasmaCore, this.lightLayer, this.explosions.container);
+    this.plasmaCore.blendMode = 'add';
     this.plasmaLayer.blendMode = 'add';
-    this.plasmaLayer.filters = [new BlurFilter({ strength: 5, quality: 2, resolution: 'inherit' })];
+    this.plasmaLayer.filters = [new BlurFilter({ strength: 9, quality: 3, resolution: 'inherit' })];
     this.container.addChild(this.stars.container, this.world, this.labelLayer);
     // The dev build lets a check read how many particles are alive against the cap.
     if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __dhParticles?: ParticleLayer }).__dhParticles = this.particles;
@@ -231,6 +235,7 @@ export class FlightView {
         groundColor,
         soilColor: hexToNumber(appearance.soilColor),
         ...(appearance.surface ? { surface: appearance.surface } : {}),
+        planetId: body.id,
         ...(appearance.seaColor ? { seaColor: hexToNumber(appearance.seaColor) } : {}),
         ...(body.atmosphere && appearance.skyLowColor ? { hazeColor: hexToNumber(appearance.skyLowColor) } : {}),
         ...(appearance.clouds ? { cloudColor: hexToNumber(appearance.clouds) } : {}),
@@ -328,44 +333,32 @@ export class FlightView {
    * and streaks trailing behind it. Driven by the heat model's glow and the motion through the air; drawing only.
    */
   private drawPlasma(frame: FlightFrame): void {
-    const g = this.plasmaLayer.clear();
+    const glow = this.plasmaLayer.clear();
+    const core = this.plasmaCore.clear();
     for (const vessel of frame.vessels) {
-      const glow = vessel.heatGlow ?? 0;
-      if (glow < 0.12 || vessel.airflowRad === undefined || (vessel.airSpeedMS ?? 0) < 600) continue;
+      if (vessel.airflowRad === undefined) continue;
       const sprite = this.sprites.get(vessel.id);
-      if (!sprite || !sprite.lit.visible) continue;
-      const strength = Math.min(1, (glow - 0.12) / 0.6);
-      const flicker = this.flicker ? 0.85 + 0.15 * Math.sin(frame.timeS * 53 + vessel.r.x) : 1;
-      const size = Math.max(2, sprite.heightM * 0.55);
-      const cx = vessel.r.x - frame.camera.focus.x;
-      const cy = vessel.r.y - frame.camera.focus.y;
-      const fx = Math.cos(vessel.airflowRad);
-      const fy = Math.sin(vessel.airflowRad);
-      const sx = -fy;
-      const sy = fx;
-      // The shock: a bright arc just ahead, wrapping back round the sides.
-      const shell: number[] = [];
-      for (let i = 0; i <= 16; i += 1) {
-        const a = -1.35 + (2.7 * i) / 16;
-        const r = size * (1.05 + 0.15 * Math.cos(a));
-        shell.push(cx + (fx * Math.cos(a) + sx * Math.sin(a)) * r, cy + (fy * Math.cos(a) + sy * Math.sin(a)) * r);
-      }
-      for (let i = 16; i >= 0; i -= 1) {
-        const a = -1.35 + (2.7 * i) / 16;
-        const r = size * 0.72;
-        shell.push(cx + (fx * Math.cos(a) + sx * Math.sin(a)) * r, cy + (fy * Math.cos(a) + sy * Math.sin(a)) * r);
-      }
-      g.poly(shell).fill({ color: 0xff7a2a, alpha: 0.75 * strength * flicker });
-      g.circle(cx + fx * size * 0.95, cy + fy * size * 0.95, size * 0.35).fill({ color: 0xfff0c8, alpha: 0.85 * strength * flicker });
-      // Streaks trailing behind from the edges of the shock.
-      for (const side of [-1, -0.5, 0.5, 1]) {
-        const ox = cx + sx * side * size * 0.95 + fx * size * 0.2;
-        const oy = cy + sy * side * size * 0.95 + fy * size * 0.2;
-        const len = size * (3 + 1.5 * Math.abs(side)) * strength * flicker;
-        g.poly([ox, oy, ox - fx * len + sx * side * size * 0.35, oy - fy * len + sy * side * size * 0.35, ox - fx * len * 0.9 + sx * side * size * 0.15, oy - fy * len * 0.9 + sy * side * size * 0.15]).fill({ color: 0xff5a1e, alpha: 0.45 * strength });
-      }
+      if (!sprite || !sprite.lit.visible || !sprite.container.visible || !sprite.assembly) continue;
+      // How fierce: the heat model's glow, or the ram heating of thick air at high speed (density × speed³), whichever is more.
+      const speed = vessel.airSpeedMS ?? 0;
+      const ram = Math.min(1, Math.sqrt(Math.max(0, vessel.pressureFraction)) * 3.2 * Math.max(0, (speed - 800) / 1400) ** 2);
+      const fromHeat = Math.max(0, ((vessel.heatGlow ?? 0) - 0.1) / 0.6);
+      const strength = Math.min(1, Math.max(ram, fromHeat));
+      if (strength < 0.03 || speed < 750) continue;
+      const centre = { x: vessel.r.x - frame.camera.focus.x, y: vessel.r.y - frame.camera.focus.y };
+      const outline = placeOutline(vesselOutline(sprite.assembly), centre, vessel.angleRad, vessel.comAcrossM, vessel.comM);
+      drawReentry(glow, core, {
+        outline,
+        flow: { x: Math.cos(vessel.airflowRad), y: Math.sin(vessel.airflowRad) },
+        strength,
+        timeS: frame.timeS,
+        sizeM: Math.max(2, sprite.heightM * 0.5),
+        flicker: this.flicker,
+        seed: vessel.id.length * 1.37,
+      });
     }
   }
+
 
   /** Applies the graphics settings: how many stars, and whether flames flicker and explosions flash. */
   setOptions(quality: 'low' | 'medium' | 'high', reducedFlashing: boolean): void {

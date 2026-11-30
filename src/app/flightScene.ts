@@ -322,7 +322,7 @@ export class FlightScene {
       if (event.type === 'destroyed') {
         const lost = findVessel(before, event.vesselId);
         const sizeM = lost ? vesselAssembly(lost, this.sim.catalog).heightM : 4;
-        this.view.explode(event.longitudeRad, event.timeS, Math.max(2, sizeM * 0.35), event.collision?.at);
+        this.view.explode(event.longitudeRad, event.timeS, Math.max(3, sizeM * 0.55), event.collision?.at);
       }
       if (event.vesselId !== before.activeVesselId) continue;
       if (event.type === 'liftoff' && !this.liftedOff) {
@@ -335,6 +335,16 @@ export class FlightScene {
       }
     }
     if (result.events.length > 0) this.onEvents(result.events, before.activeVesselId);
+  }
+
+  /**
+   * Points the view at a world's launch site with nothing flown (Milestone LF: the SFS-style space center, which shows the
+   * live pad, terrain and sky behind its buttons). Forgets any wreck being looked at.
+   */
+  showLaunchSite(bodyId: string): void {
+    this.bodyId = bodyId;
+    this.wreck = null;
+    this.zoom = 4.5;
   }
 
   /** Draws the world as it is `alpha` of the way from the previous step to the current one. */

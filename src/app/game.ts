@@ -110,7 +110,7 @@ import { loadSettings, saveSettings } from './storage/settingsStore';
 import { DesignLibrary } from './storage/designLibrary';
 import { installTooltips } from '../ui/tooltip';
 import { setRenderScale } from '../render/pixiApp';
-import { SceneBackdrop, campusLayout } from '../render/sceneBackdrop';
+import { SceneBackdrop } from '../render/sceneBackdrop';
 import { MapFilterBar } from '../ui/mapFilters';
 import { HudExtrasSource } from './hudExtras';
 import { vesselAssembly } from '../sim/vessel/merged';
@@ -221,6 +221,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
   let pendingFirstLanding: string | null = null;
   /** A landing whose summary waits a moment so the vessel is seen to settle. */
   let touchdown = noTouchdown<{ event: LandedEvent; first: boolean }>();
+  /** A crash whose end screen waits a few seconds so the explosion is seen (Milestone LF). */
+  let pendingCrash: { event: DestroyedEvent; waitedS: number } | null = null;
+  const CRASH_PAUSE_S = 3.5;
   /** The last warp refusal for the flown vessel, shown by the warp indicator for a few seconds. */
   let warpRefusal: { reason: WarpRefusalReason; atMs: number } | null = null;
 
@@ -472,7 +475,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if ((event.type === 'liftoff' || event.type === 'stageSeparated') && !settings.reducedFlashing && settings.graphics !== 'low') scene.shake(event.type === 'liftoff' ? 6 : 4);
       if (event.type === 'destroyed') {
         touchdown = noTouchdown();
-        showFlightEnded(event);
+        // Milestone LF: the crash is seen first: a hard shake, then the end screen after a few seconds.
+        if (!settings.reducedFlashing && settings.graphics !== 'low') scene.shake(14);
+        pendingCrash = { event, waitedS: 0 };
       }
       // A landing after a real flight gets a summary; settling back onto the pad does not.
       if (event.type === 'landed' && (scene.flightStats().flightTimeS ?? 0) > MIN_FLIGHT_FOR_SUMMARY_S) {
@@ -535,7 +540,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     mapOpen = open;
     if (!open) orbitMenu.hide();
     const flying = mode === 'flight' || mode === 'tracking';
-    view.container.visible = mode === 'flight' && !open;
+    view.container.visible = (mode === 'flight' || mode === 'spaceCentre') && !open;
     mapView.container.visible = flying && open;
     if (open) {
       // Open on the body being flown around, framed to show the vessel's surroundings.
@@ -565,7 +570,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
     builderPanel.element.hidden = next !== 'builder';
     if (next !== 'builder') builderPanel.engineer.element.hidden = true;
     spaceCentre.element.hidden = next !== 'spaceCentre';
-    backdrop.show(next === 'menu' ? 'menu' : next === 'spaceCentre' ? 'campus' : null);
+    backdrop.show(next === 'menu' ? 'menu' : null);
+    // Milestone LF: the space center shows the live launch site of the home world behind its buttons, SFS-style.
+    if (next === 'spaceCentre') scene.showLaunchSite(homeId);
+    view.container.visible = next === 'flight' || next === 'spaceCentre';
     trackingPanel.element.hidden = next !== 'tracking';
     builder.setActive(next === 'builder');
     audio.setMood(MOODS_BY_MODE[next]);
@@ -839,8 +847,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     saveGame: () => showSaveDialog(closeOverlay),
     loadGame: () => showLoadDialog(closeOverlay),
     mainMenu: quitToMenu,
-  });  spaceCentre.onHover = (place) => backdrop.setHovered(place);
-
+  });
 
   // ---- The main menu ----------------------------------------------------------------------
 
@@ -1276,6 +1283,12 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (action.command) scene.queue(action.command);
   });
   ui.append(partMenu.element);
+  // The browser's own right-click menu ("Save image as…") never shows over the game; text fields keep theirs.
+  window.addEventListener('contextmenu', (event) => {
+    const target = event.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+    event.preventDefault();
+  });
   pixi.canvas.addEventListener('contextmenu', (event) => {
     if (mode !== 'flight' || mapOpen || overlay.open) return;
     event.preventDefault();
@@ -1459,6 +1472,15 @@ export async function startGame(root: HTMLElement): Promise<void> {
       });
       touchdown = waited.state;
       if (waited.show && !overlay.open) showLanded(waited.show.event, waited.show.first);
+      if (pendingCrash) {
+        pendingCrash.waitedS += FIXED_DT_S;
+        if (mode !== 'flight') pendingCrash = null;
+        else if (pendingCrash.waitedS >= CRASH_PAUSE_S && !overlay.open) {
+          const crash = pendingCrash.event;
+          pendingCrash = null;
+          showFlightEnded(crash);
+        }
+      }
 
       // Menu keys act at once; everything else waits for a step that runs.
       for (const action of pressed) {
@@ -1525,6 +1547,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       } else if (mode === 'menu') {
         // Nothing moves on the main menu.
       } else if (mode === 'spaceCentre') {
+        scene.frame(1, width, height);
         spaceCentre.update(
           formatGameDate(scene.state.timeS, dayLengthS),
           scene.state.vessels.filter((vessel) => !vessel.isDebris).length,
@@ -1613,7 +1636,6 @@ export async function startGame(root: HTMLElement): Promise<void> {
       tutorialCard.frame();
       // Milestone LF: the menu and space-center backdrops, and the space center's hotspots over its buildings.
       backdrop.update(pixi.screen.width, pixi.screen.height, performance.now() / 1000);
-      if (mode === 'spaceCentre') spaceCentre.layout(campusLayout(pixi.screen.width, pixi.screen.height));
       mapFilters.element.hidden = !(mapOpen && (mode === 'flight' || mode === 'tracking') && !overlay.open);
       const drawStartMs = performance.now();
       pixi.render();

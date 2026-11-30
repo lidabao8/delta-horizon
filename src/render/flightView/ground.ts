@@ -1,4 +1,5 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
+import { planetTexture } from '../planetTexture';
 import { PALETTE, shade } from '../palette';
 import { arcSegments, pushArc, visibleHalfAngle, type ArcView } from './arc';
 import { PAD_BLEND_M, PAD_FLAT_M } from '../../sim/bodies/terrain';
@@ -23,6 +24,8 @@ export interface GroundStyle {
   readonly cloudColor?: number;
   /** Direction from the body's centre to its star (rad, body frame), for the night side seen from space. */
   readonly sunRad?: number;
+  /** The world's id, for its texture seen whole from space. */
+  readonly planetId?: string;
   /** Milestone LF: the sim's terrain height at a body-fixed longitude (m); the ground is drawn along it. Absent: flat. */
   readonly heightAt?: (longitudeRad: number) => number;
 }
@@ -93,12 +96,15 @@ export class GroundLayer {
   private readonly soil = new Graphics();
   private readonly surface = new Graphics();
   private readonly detail = new Graphics();
+  private readonly planet = new Sprite();
   private readonly pad = new Graphics();
   private padLongitudeRad: number | null = null;
   private radiusM = 1;
 
   constructor() {
-    this.container.addChild(this.hills, this.soil, this.surface, this.detail, this.pad);
+    this.planet.anchor.set(0.5);
+    this.planet.visible = false;
+    this.container.addChild(this.hills, this.soil, this.planet, this.surface, this.detail, this.pad);
   }
 
   update(
@@ -108,6 +114,7 @@ export class GroundLayer {
     style: GroundStyle,
     pad: PadPlacement | null,
   ): void {
+    this.planet.visible = false;
     this.hills.clear();
     this.soil.clear();
     this.surface.clear();
@@ -154,45 +161,30 @@ export class GroundLayer {
    * and the night side away from its star. Drawing only.
    */
   private drawWholeWorld(view: ArcView, radiusM: number, rotationRad: number, style: GroundStyle): void {
-    const cx = view.centreX;
-    const cy = view.centreY;
-    const g = this.soil;
-    g.circle(cx, cy, radiusM).fill(style.groundColor);
-    const kind = style.surface;
-    // Patches: body-fixed, so they turn with the world.
-    const patches = 26;
-    for (let i = 0; i < patches; i += 1) {
-      const a = rotationRad + hash01(i * 7 + 1) * Math.PI * 2;
-      const d = radiusM * Math.sqrt(hash01(i * 7 + 2)) * 0.82;
-      const size = radiusM * (0.08 + 0.22 * hash01(i * 7 + 3));
-      const px = cx + d * Math.cos(a);
-      const py = cy + d * Math.sin(a);
-      if (kind === 'grass' && style.seaColor !== undefined) g.ellipse(px, py, size * 1.4, size).fill({ color: style.seaColor, alpha: 0.9 });
-      else if (kind === 'regolith' || kind === 'rock') {
-        g.circle(px, py, size * 0.5).fill({ color: shade(style.groundColor, 0.82), alpha: 0.9 });
-        g.circle(px - size * 0.08, py + size * 0.08, size * 0.42).fill({ color: shade(style.groundColor, 0.92), alpha: 0.9 });
-      } else if (kind === 'sand') g.ellipse(px, py, size * 1.8, size * 0.35).fill({ color: shade(style.groundColor, 1.12), alpha: 0.6 });
-      else if (kind === 'scorched') g.circle(px, py, size * 0.4).fill({ color: 0x3a2018, alpha: 0.7 });
-    }
-    if (style.cloudColor !== undefined) {
-      for (let i = 0; i < 18; i += 1) {
-        const a = rotationRad * 0.97 + hash01(i * 5 + 40) * Math.PI * 2;
-        const d = radiusM * Math.sqrt(hash01(i * 5 + 41)) * 0.85;
-        const size = radiusM * (0.06 + 0.12 * hash01(i * 5 + 42));
-        g.ellipse(cx + d * Math.cos(a), cy + d * Math.sin(a), size * 2, size * 0.5).fill({ color: style.cloudColor, alpha: 0.45 });
-      }
-    }
-    g.circle(cx, cy, radiusM).stroke({ width: radiusM * 0.004, color: 0x000000, alpha: 0.35 });
-    // The night side: the half away from the star, with a soft edge (two overlapping half-discs).
+    // Milestone LF: the world's own texture (`planetTexture`), cut to its circle, turning with it.
+    const sprite = this.planet;
+    sprite.texture = planetTexture({
+      id: style.planetId ?? 'world',
+      ...(style.surface ? { surface: style.surface } : {}),
+      groundColor: style.groundColor,
+      ...(style.seaColor !== undefined ? { seaColor: style.seaColor } : {}),
+      ...(style.cloudColor !== undefined ? { cloudColor: style.cloudColor } : {}),
+    });
+    sprite.visible = true;
+    sprite.position.set(view.centreX, view.centreY);
+    sprite.width = sprite.height = radiusM * 2;
+    sprite.rotation = rotationRad;
+    // The night side: the half away from the star, with a soft edge (two overlapping half-discs), inside the circle.
     if (style.sunRad !== undefined) {
       const away = style.sunRad + Math.PI;
-      for (const [spread, alpha] of [[Math.PI / 2 + 0.12, 0.3], [Math.PI / 2 - 0.08, 0.45]] as const) {
+      for (const [spread, alpha] of [[Math.PI / 2 + 0.3, 0.1], [Math.PI / 2 + 0.18, 0.1], [Math.PI / 2 + 0.06, 0.1], [Math.PI / 2 - 0.06, 0.12], [Math.PI / 2 - 0.18, 0.12], [Math.PI / 2 - 0.3, 0.12]] as const) {
         const points: number[] = [];
-        pushArc(points, view, radiusM * 1.001, away - spread, away + spread, 64);
-        g.poly(points).fill({ color: 0x02040a, alpha });
+        pushArc(points, view, radiusM, away - spread, away + spread, 64);
+        this.detail.poly(points).fill({ color: 0x02040a, alpha });
       }
     }
   }
+
 
   /** Metres along the ground from the pad to a body-fixed longitude (Infinity with no pad). */
   private fromPadM(longitudeRad: number): number {
@@ -269,7 +261,7 @@ export class GroundLayer {
     if (last - first > 2000) return;
 
     const subtle = style.surface !== undefined;
-    const colors = [style.groundColor, shade(style.groundColor, subtle ? 0.94 : 0.86)];
+    const colors = [style.groundColor, shade(style.groundColor, subtle ? 0.975 : 0.86)];
     const topM = Math.max(0.5, 3 / view.zoom);
     for (let k = first; k <= last; k += 1) {
       const from = bodyRotationRad + k * stepRad;
@@ -280,14 +272,22 @@ export class GroundLayer {
       pushGround(points, view, bodyRadiusM, bodyRotationRad, style.heightAt, from, to, segments);
       pushGround(points, view, bodyRadiusM, bodyRotationRad, style.heightAt, to, from, segments, depthM);
       // Every tenth band is darker still, as a longer-range reference.
-      const color = sea ? style.seaColor! : k % 10 === 0 ? shade(style.groundColor, subtle ? 0.82 : 0.7) : colors[Math.abs(k) % 2]!;
+      const color = sea ? style.seaColor! : k % 10 === 0 ? shade(style.groundColor, subtle ? 0.93 : 0.7) : colors[Math.abs(k) % 2]!;
       this.surface.poly(points).fill(color);
       if (!subtle) continue;
       // The lit top strip: brighter grass, or the sea's foam line.
       const top: number[] = [];
       pushGround(top, view, bodyRadiusM, bodyRotationRad, style.heightAt, from, to, segments);
       pushGround(top, view, bodyRadiusM, bodyRotationRad, style.heightAt, to, from, segments, topM);
-      this.surface.poly(top).fill(sea ? mixColor(style.seaColor!, 0xffffff, 0.45) : shade(style.groundColor, 1.18));
+      this.surface.poly(top).fill(sea ? mixColor(style.seaColor!, 0xffffff, 0.3) : shade(style.groundColor, 1.07));
+      // A dirt layer between the surface and the soil, so the ground shades into the earth below instead of stopping.
+      if (!sea) {
+        const dirtM = Math.max(3, 18 / view.zoom);
+        const dirt: number[] = [];
+        pushGround(dirt, view, bodyRadiusM, bodyRotationRad, style.heightAt, from, to, segments, depthM);
+        pushGround(dirt, view, bodyRadiusM, bodyRotationRad, style.heightAt, to, from, segments, depthM + dirtM);
+        this.surface.poly(dirt).fill(mixColor(style.groundColor, style.soilColor, 0.62));
+      }
     }
   }
 
@@ -301,7 +301,7 @@ export class GroundLayer {
     if (last - first > 900) return;
     const g = this.detail;
     const kind = style.surface!;
-    const dark = shade(style.groundColor, 0.72);
+    const dark = shade(style.groundColor, 0.82);
     const rockColor = kind === 'grass' ? 0x8a8a84 : kind === 'scorched' ? 0x3a2a24 : shade(style.groundColor, 0.8);
     for (let k = first; k <= last; k += 1) {
       const lon = k * stepRad;
@@ -318,30 +318,23 @@ export class GroundLayer {
       const bx = view.centreX + groundR * ux;
       const by = view.centreY + groundR * uy;
       const at = (across: number, up: number): [number, number] => [bx + sx * across + ux * up, by + sy * across + uy * up];
-      if (kind === 'grass' && r < 0.45) {
-        // A tuft: three blades.
-        const h = 0.5 + r2 * 0.7;
-        for (const [dx, lean] of [[-0.25, -0.15], [0, 0], [0.25, 0.15]] as const) {
-          g.poly([...at(dx - 0.08, 0), ...at(dx + 0.08, 0), ...at(dx + lean, h * (dx === 0 ? 1 : 0.75))]).fill(dark);
+      if (kind === 'grass' && r < 0.5) {
+        // Fine grass: a few thin dark blades, low and close to the surface colour.
+        const h = 0.25 + r2 * 0.35;
+        for (const dx of [-0.3, -0.1, 0.12, 0.28]) {
+          g.poly([...at(dx - 0.03, 0), ...at(dx + 0.03, 0), ...at(dx + 0.05 * Math.sign(dx), h)]).fill({ color: dark, alpha: 0.55 });
         }
-      } else if (kind === 'grass' && r < 0.55) {
-        // A bush.
-        const s = 0.6 + r2 * 0.8;
-        for (const [dx, dy, rr] of [[-0.4, 0.4, 0.55], [0.35, 0.45, 0.5], [0, 0.75, 0.6]] as const) {
-          const [cx, cy] = at(dx * s, dy * s);
-          g.circle(cx, cy, rr * s).fill(shade(style.groundColor, 0.8 + 0.1 * dy));
-        }
-      } else if (r < (kind === 'grass' ? 0.6 : 0.42)) {
+      } else if (r < (kind === 'grass' ? 0.56 : 0.42)) {
         // A rock, half sunk.
-        const s = 0.3 + r2 * (kind === 'rock' || kind === 'regolith' ? 1.1 : 0.6);
+        const s = 0.2 + r2 * (kind === 'rock' || kind === 'regolith' ? 0.8 : 0.4);
         g.poly([...at(-s, -0.1), ...at(-s * 0.7, s * 0.55), ...at(s * 0.1, s * 0.75), ...at(s * 0.8, s * 0.4), ...at(s, -0.1)]).fill(rockColor);
-        g.poly([...at(-s * 0.6, s * 0.5), ...at(s * 0.1, s * 0.7), ...at(s * 0.05, s * 0.4)]).fill({ color: 0xffffff, alpha: 0.15 });
+        g.poly([...at(-s * 0.6, s * 0.5), ...at(s * 0.1, s * 0.7), ...at(s * 0.05, s * 0.4)]).fill({ color: 0xffffff, alpha: 0.08 });
       } else if (kind === 'sand' && r < 0.7) {
         // A ripple.
-        g.poly([...at(-1.2, 0), ...at(0, 0.18), ...at(1.2, 0)]).fill(shade(style.groundColor, 1.1));
+        g.poly([...at(-1.2, 0), ...at(0, 0.12), ...at(1.2, 0)]).fill({ color: shade(style.groundColor, 1.06), alpha: 0.7 });
       } else if (kind === 'scorched' && r < 0.6) {
         // A glowing crack.
-        g.poly([...at(-0.6, 0.02), ...at(0, -0.4), ...at(0.6, 0.02)]).fill(0xff6a1e);
+        g.poly([...at(-0.6, 0.02), ...at(0, -0.4), ...at(0.6, 0.02)]).fill({ color: 0xc85a24, alpha: 0.6 });
       } else if (kind === 'regolith' && r < 0.62) {
         // A small crater's rim.
         const s = 0.8 + r2 * 1.6;

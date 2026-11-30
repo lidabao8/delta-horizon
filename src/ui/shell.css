@@ -345,3 +345,62 @@
 .main-menu-buttons .button-primary {
   color: var(--cyan);
 }
+
+/* ---- Milestone LF: the space center, SFS-style: big buttons along the bottom over the live launch site ---- */
+.space-center-places.hub-bar {
+  position: absolute;
+  inset: auto 0 1.2rem 0;
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  pointer-events: none;
+}
+.hub-button {
+  all: unset;
+  pointer-events: auto;
+  width: 7.2rem;
+  height: 5.6rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background: rgb(18 20 24 / 0.82);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
+  color: #f2f2f2;
+  cursor: pointer;
+  --icon-accent: rgb(18 20 24);
+  transition: transform 0.12s, background 0.12s;
+}
+.hub-button .icon {
+  width: 2.3rem;
+  height: 2.3rem;
+}
+.hub-button .place-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: center;
+}
+.hub-button:hover {
+  background: rgb(40 44 52 / 0.92);
+  transform: translateY(-2px);
+}
+.hub-builder {
+  background: rgb(33 103 184 / 0.9);
+  --icon-accent: rgb(33 103 184);
+}
+.hub-launchpad {
+  background: rgb(61 154 42 / 0.9);
+  --icon-accent: rgb(61 154 42);
+}
+.hub-builder:hover {
+  background: rgb(44 127 216 / 0.95);
+}
+.hub-launchpad:hover {
+  background: rgb(76 178 54 / 0.95);
+}
+.hub-button[hidden] {
+  display: none;
+}

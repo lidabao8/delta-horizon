@@ -100,13 +100,13 @@
       },
       "terrain": { "amplitudeM": 500, "wavelengthM": 15000, "seed": 7 },
       "appearance": {
-        "groundColor": "#5c9e3c",
-        "soilColor": "#6b4b2e",
-        "skyLowColor": "#62b2f2",
+        "groundColor": "#567f3f",
+        "soilColor": "#5a4632",
+        "skyLowColor": "#7ab6e6",
         "skyHighColor": "#1f4f9c",
         "surface": "grass",
         "clouds": "#ffffff",
-        "seaColor": "#2f7fc8"
+        "seaColor": "#2a5f93"
       },
       "home": true,
       "orbit": {

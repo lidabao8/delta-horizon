@@ -1,5 +1,6 @@
 import { TextCell, el } from './dom';
 import { guideTarget } from './guide';
+import { icon } from './icons';
 
 export interface SpaceCentreActions {
   openBuilder(): void;
@@ -15,7 +16,7 @@ export interface SpaceCentreActions {
   mainMenu(): void;
 }
 
-/** The places, in the order the panorama draws them (Milestone LF: `render/sceneBackdrop.ts`'s `CampusPlace`). */
+/** The places the space center's buttons lead to (Milestone LF). */
 export type PlaceKey = 'builder' | 'research' | 'mission' | 'launchpad' | 'tracking' | 'records';
 
 /**
@@ -30,23 +31,12 @@ export class SpaceCentre {
   private readonly careerLine: TextCell;
   private readonly careerPlaces: HTMLElement[] = [];
   private readonly hotspots = new Map<PlaceKey, HTMLElement>();
-  private lastLayout = '';
   /** Called with the building under the pointer, so the panorama can highlight it. */
   onHover: (place: PlaceKey | null) => void = () => {};
 
-  /** Puts each hotspot over its building (screen rectangles from the panorama's layout). */
-  layout(rects: Readonly<Record<PlaceKey, { x: number; y: number; w: number; h: number }>>): void {
-    const key = JSON.stringify(rects);
-    if (key === this.lastLayout) return;
-    this.lastLayout = key;
-    for (const [place, spot] of this.hotspots) {
-      const r = rects[place];
-      spot.style.left = `${r.x}px`;
-      spot.style.top = `${r.y}px`;
-      spot.style.width = `${r.w}px`;
-      spot.style.height = `${r.h}px`;
-    }
-  }
+  /** Kept for callers from the campus era; the SFS-style bar lays itself out (Milestone LF). */
+  layout(_rects: unknown): void {}
+
 
   constructor(actions: SpaceCentreActions) {
     const panel = el('div', 'space-center-panel');
@@ -59,24 +49,22 @@ export class SpaceCentre {
     this.careerLine = new TextCell(careerLine);
     panel.append(date, flights, careerLine);
 
-    const places: [PlaceKey, string, string, () => void][] = [
-      ['builder', 'Builder', 'Design a rocket, then launch it.', actions.openBuilder],
-      ['launchpad', 'Launchpad', 'Launch a design from your library.', actions.openLaunchpad],
-      ['tracking', 'Tracking station', 'See every flight, and fly, recover or end one.', actions.openTrackingStation],
-      ['research', 'Research', 'Spend science on new parts and abilities.', actions.openResearch],
-      ['mission', 'Mission control', 'Milestones to reach, and the launchpad.', actions.openMissionControl],
-      ['records', 'Records', 'Highest, fastest, farthest and the landings, for this game.', actions.openRecords],
+    // Milestone LF: SFS-style: the live launch site fills the screen behind a row of big buttons along the bottom.
+    const places: [PlaceKey, string, string, string, () => void][] = [
+      ['builder', 'Builder', 'Design a rocket, then launch it.', 'newDesign', actions.openBuilder],
+      ['launchpad', 'Launchpad', 'Launch a design from your library.', 'launch', actions.openLaunchpad],
+      ['tracking', 'Tracking station', 'See every flight, and fly, recover or end one.', 'map', actions.openTrackingStation],
+      ['research', 'Research', 'Spend science on new parts and abilities.', 'science', actions.openResearch],
+      ['mission', 'Mission control', 'Milestones to reach, and the launchpad.', 'flag', actions.openMissionControl],
+      ['records', 'Records', 'Highest, fastest, farthest and the landings, for this game.', 'records', actions.openRecords],
     ];
-    const grid = el('div', 'space-center-places');
-    for (const [key, name, description, open] of places) {
-      const place = guideTarget(el('button', 'space-center-place campus-spot'), name.toLowerCase());
+    const grid = el('div', 'space-center-places hub-bar');
+    for (const [key, name, description, iconName, open] of places) {
+      const place = guideTarget(el('button', `space-center-place hub-button hub-${key}`), name.toLowerCase());
       place.type = 'button';
-      const tag = el('span', 'campus-tag');
-      tag.append(el('span', 'place-name', name), el('span', 'place-description', description));
-      place.append(tag);
+      place.dataset.tip = description;
+      place.append(icon(iconName), el('span', 'place-name', name));
       place.addEventListener('click', open);
-      place.addEventListener('pointerenter', () => this.onHover(key));
-      place.addEventListener('pointerleave', () => this.onHover(null));
       if (open === actions.openResearch || open === actions.openMissionControl) this.careerPlaces.push(place);
       this.hotspots.set(key, place);
       grid.append(place);

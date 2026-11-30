@@ -3,7 +3,7 @@ import type { Vec2 } from '../../sim/math/vec2';
 import { PALETTE } from '../palette';
 
 /** Milestone LF: longer, with a smoke column that rises and lingers. */
-const DURATION_S = 5;
+const DURATION_S = 9;
 /** How many scorch marks stay on the ground (the oldest go first). */
 const MAX_SCORCH = 40;
 
@@ -87,15 +87,20 @@ export class ExplosionLayer {
       const progress = age / DURATION_S;
       const fade = 1 - progress;
       // The fireball burns for the first quarter, then the smoke column carries on rising and spreading.
-      const fire = Math.max(0, 1 - progress * 4);
+      const fire = Math.max(0, 1 - progress * 6);
+      // After the fireball the wreck burns: low flickering flames that die down over the rest of the time.
+      const burning = progress < 0.85 ? Math.min(1, progress * 8) * (1 - progress / 0.85) : 0;
       const size = explosion.sizeM;
       const radiusM = size * (0.6 + 1.6 * (1 - Math.exp(-10 * progress)));
       // Smoke: a column of dark puffs rising and widening, fading at the end.
-      for (let i = 0; i < 7; i += 1) {
-        const rise = size * (0.6 + i * 0.9) * Math.min(1, progress * 2.2) + size * 2.5 * progress;
-        const r = size * (0.7 + 0.25 * i) * (0.6 + progress);
-        const sway = Math.sin(i * 1.7 + progress * 2) * size * 0.4;
-        g.circle(sway, rise, r).fill({ color: i % 2 ? 0x2a2a2e : 0x3b3b40, alpha: 0.55 * fade * Math.min(1, progress * 6) });
+      // Many soft, overlapping, see-through puffs of varied grey, so the column reads as smoke rather than discs.
+      for (let i = 0; i < 18; i += 1) {
+        const k = i / 17;
+        const rise = size * (0.4 + k * 6) * Math.min(1, progress * 2.2) + size * 2.5 * progress * k;
+        const r = size * (0.6 + 1.4 * k) * (0.6 + progress) * (0.8 + 0.4 * ((i * 37) % 7) / 7);
+        const sway = Math.sin(i * 1.7 + progress * 2) * size * (0.3 + 0.6 * k);
+        const grey = [0x2a2a2e, 0x3b3b40, 0x4a4a50, 0x55555b][i % 4]!;
+        g.circle(sway, rise, r).fill({ color: grey, alpha: 0.2 * fade * Math.min(1, progress * 6) * (1 - 0.4 * k) });
       }
       if (fire > 0) {
         // The fireball: lumpy orange puffs round a hot core.
@@ -108,11 +113,20 @@ export class ExplosionLayer {
           g.circle(0, radiusM * 0.55, radiusM * 0.25).fill({ color: 0xffffff, alpha: 0.9 * fire * fire });
         }
       }
-      // Fragments and sparks thrown outwards on arcs; the fragments tumble as small dark plates.
-      for (let i = 0; i < 12; i += 1) {
+      if (burning > 0 && !explosion.at) {
+        for (let i = 0; i < 7; i += 1) {
+          const x = (i - 3) * size * 0.35;
+          const flick = this.reducedFlashing ? 1 : 0.75 + 0.25 * Math.sin(age * (9 + i * 2.3) + i);
+          const h = size * (0.5 + 0.35 * ((i * 53) % 7) / 7) * burning * flick;
+          g.poly([x - size * 0.18, 0, x, h, x + size * 0.18, 0]).fill({ color: 0xff7a1e, alpha: 0.75 * burning });
+          g.poly([x - size * 0.09, 0, x, h * 0.6, x + size * 0.09, 0]).fill({ color: 0xffd27a, alpha: 0.85 * burning });
+        }
+      }
+      // Fragments and sparks thrown outwards on arcs; the fragments tumble as small dark plates and come to rest.
+      for (let i = 0; i < 22; i += 1) {
         const angle = Math.PI * (0.08 + (0.84 * i) / 11);
         const speedM = size * (3 + 1.6 * ((i * 37) % 5));
-        const t = Math.min(progress * 2.5, 1);
+        const t = Math.min(progress * 4, 1);
         const x = Math.cos(angle) * speedM * t;
         const y = Math.sin(angle) * speedM * t - 5 * size * t * t;
         if (y < 0) continue;
