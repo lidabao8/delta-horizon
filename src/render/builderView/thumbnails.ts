@@ -4,6 +4,7 @@ import { assemble } from '../../sim/vessel/assemble';
 import { blueprintFromStack } from '../../sim/vessel/blueprint';
 import { defaultParams } from '../../sim/vessel/builder';
 import { drawVessel } from '../flightView/vesselGraphic';
+import { tierFor } from '../parts/kit';
 import { BUILDER_LIGHT, PartLightingFilter, litShapes } from '../partLighting';
 
 const BOX_PX = 44;
@@ -20,7 +21,9 @@ export async function partThumbnails(app: Application, catalog: Catalog): Promis
       const params = defaultParams(catalog, part.id);
       const assembly = assemble(blueprintFromStack('thumb', [{ id: 'part', partId: part.id, ...(params ? { params } : {}) }]), catalog);
       const graphic = new Graphics();
-      drawVessel(graphic, assembly);
+      // Milestone PA: the detail tier for the thumbnail's own scale (its box, drawn at four times the resolution).
+      const sizeM = Math.max(assembly.heightM - assembly.lowestM, ...assembly.allParts.map((part) => part.diameterM), 0.1);
+      drawVessel(graphic, assembly, 0, false, {}, tierFor((BOX_PX * 4) / sizeM / 2));
       const holder = new Container();
       holder.addChild(graphic);
       const bounds = graphic.getLocalBounds();

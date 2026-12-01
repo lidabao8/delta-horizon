@@ -67,27 +67,64 @@ export function drawSolarCells(g: Pen, cx: number, bottom: number, w: number, h:
   }
 }
 
+/** Which stowed housing a folding part has: each reads differently at a glance, even as a palette thumbnail. */
+export type WingHousing = 'solar' | 'solar-large' | 'radiator';
+
 /**
- * A folding array's housing (solar or radiator): a slim white box with dark end caps, a window showing the folded stack's edges, and a
- * hinge drum on its outer side. `outward` +1 or −1 in the drawing.
+ * A folding part's housing, folded or not. `outward` +1 or −1 in the drawing.
+ * - **solar**: a slim white box with dark end caps, one window on the folded blue stack, a hinge drum on its outer side.
+ * - **solar-large**: gold foil end bands, two stacked windows, a zigzag truss boom between them, and twin hinge drums.
+ * - **radiator**: a dark grey box with copper manifolds at each end and orange coolant pipes running between them, no window.
  */
-export function drawWingHousing(g: Pen, cx: number, y: number, h: number, d: number, outward: number, kind: 'solar' | 'radiator'): void {
+export function drawWingHousing(g: Pen, cx: number, y: number, h: number, d: number, outward: number, kind: WingHousing): void {
   const half = d / 2;
-  g.rect(cx - half, y, d, h).fill(PALETTE.hullWhite);
   const cap = Math.min(0.12, h * 0.08);
-  g.rect(cx - half, y, d, cap).fill(PALETTE.metalDark);
-  g.rect(cx - half, y + h - cap, d, cap).fill(PALETTE.metalDark);
-  // The folded panels seen edge-on through the window.
-  const wx = cx - half * 0.55;
-  g.rect(wx, y + cap * 1.6, d * 0.55, h - cap * 3.2).fill(kind === 'solar' ? PALETTE.solarCell : PALETTE.radiatorPanel);
-  if (lod(1)) {
-    const lines = Math.max(3, Math.round(h / 0.25));
-    for (let k = 1; k < lines; k += 1) g.rect(wx, y + cap * 1.6 + ((h - cap * 3.2) * k) / lines - 0.006, d * 0.55, 0.012).fill(kind === 'solar' ? PALETTE.solarGridLine : PALETTE.coolant);
+  if (kind === 'radiator') {
+    g.rect(cx - half, y, d, h).fill(PALETTE.metalDark);
+    for (const at of [y, y + h - cap * 1.2]) {
+      g.rect(cx - half, at, d, cap * 1.2).fill(PALETTE.copper);
+      if (lod(1)) g.rect(cx - half, at + cap * 0.45, d, cap * 0.3).fill(shade(PALETTE.copper, 0.7));
+    }
+    for (const k of [-0.5, 0, 0.5]) pipe(g, cx + half * k, y + cap * 1.2, y + h - cap * 1.2, d * 0.08, PALETTE.coolant, 0);
+    if (lod(2)) for (let at = y + cap * 2; at < y + h - cap * 2; at += 0.25) g.rect(cx - half, at, d, 0.02).fill(PALETTE.metalBlack);
+    return;
   }
-  // The hinge drum down the outer edge.
+  const large = kind === 'solar-large';
+  g.rect(cx - half, y, d, h).fill(PALETTE.hullWhite);
+  g.rect(cx - half, y, d, cap).fill(large ? PALETTE.foilGold : PALETTE.metalDark);
+  g.rect(cx - half, y + h - cap, d, cap).fill(large ? PALETTE.foilGold : PALETTE.metalDark);
+  const wx = cx - half * 0.55;
+  const window = (from: number, to: number): void => {
+    g.rect(wx, from, d * 0.55, to - from).fill(PALETTE.solarCell);
+    if (!lod(1)) return;
+    const lines = Math.max(3, Math.round((to - from) / 0.25));
+    for (let k = 1; k < lines; k += 1) g.rect(wx, from + ((to - from) * k) / lines - 0.006, d * 0.55, 0.012).fill(PALETTE.solarGridLine);
+  };
+  const top = y + h - cap * 1.6;
+  const bottom = y + cap * 1.6;
+  if (large) {
+    // Two windows with a truss boom between them.
+    const mid = y + h / 2;
+    const gap = Math.min(0.3, h * 0.12);
+    window(bottom, mid - gap);
+    window(mid + gap, top);
+    g.rect(cx - half, mid - gap, d, 2 * gap).fill(PALETTE.metalMid);
+    if (lod(1)) {
+      const n = 3;
+      for (let k = 0; k < n; k += 1) {
+        const a = mid - gap + (2 * gap * k) / n;
+        const b = a + (2 * gap) / n;
+        g.poly([cx - half, a, cx - half + d * 0.12, a, cx + half, b, cx + half - d * 0.12, b]).fill(PALETTE.metalDark);
+      }
+    }
+  } else window(bottom, top);
+  // Hinge drums on the outer edge: one long one, or two for the large array.
   const hx = cx + outward * half * 0.72;
-  g.rect(hx - half * 0.22, y + cap, half * 0.44, h - 2 * cap).fill(PALETTE.metalMid);
-  if (lod(2)) for (let at = y + cap + 0.1; at < y + h - cap - 0.05; at += 0.3) g.rect(hx - half * 0.28, at, half * 0.56, 0.03).fill(PALETTE.metalDark);
+  const drums = large ? [[y + cap, y + h / 2 - Math.min(0.3, h * 0.12)], [y + h / 2 + Math.min(0.3, h * 0.12), y + h - cap]] : [[y + cap, y + h - cap]];
+  for (const [from, to] of drums) {
+    g.rect(hx - half * 0.22, from!, half * 0.44, to! - from!).fill(PALETTE.metalMid);
+    if (lod(2)) for (let at = from! + 0.1; at < to! - 0.05; at += 0.3) g.rect(hx - half * 0.28, at, half * 0.56, 0.03).fill(PALETTE.metalDark);
+  }
 }
 
 /**

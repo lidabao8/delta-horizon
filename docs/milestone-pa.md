@@ -91,6 +91,7 @@ What differs from the plan:
 - Engines were redesigned, not only polished (the user asked that every engine have its own form). Sim sizes did not change.
 - The shroud was redrawn to the user's SFS reference (it was "leave as is" in Q2); the decoupler itself kept its approved look.
 - The capsule is symmetric (the user's request).
-- Rule 10 (draw budget) was not measured on the reference machine; the browser pane ran the pad scenario at about 37 fps with the DEV panel open, as before.
+- Rule 10 (draw budget) is not confirmed. Frame rate could not be measured: the browser pane was hidden (throttled to a few fps). The DEV panel's draw time read about 4.5 to 5.4 ms (side-parts, crowd, pad) against about 3.1 to 3.8 ms for side-parts before the change, taken under different conditions. Engines now add 5 to 7 lit shapes each (4 before) against the cap of 96. Check the frame rate on the reference machine.
+- The three folding parts got distinct stowed housings after review (`WingHousing`): the solar array white with one window, the large array gold-banded with two windows and a truss, the radiator dark with copper manifolds and orange coolant pipes. Palette thumbnails draw at the tier of their own scale.
 
-Seen: every part and state in the gallery at three scales and both lights; the pad and side-parts scenarios in flight. Not seen: the builder's palette thumbnails after the change, plumes on the new nozzle widths, a docked pair, the heat tint.
+Seen: every part and state in the gallery at three scales and both lights; the pad and side-parts scenarios in flight. Seen as well: the builder's palette with the new thumbnails. Not seen: plumes on the new nozzle widths, a docked pair, the heat tint.

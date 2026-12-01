@@ -192,7 +192,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   } else if (def.rcs) drawRcsBlock(g, cx, y, h, d, outward);
   else if (def.radiator || def.solar) {
     const kind = def.radiator ? 'radiator' : 'solar';
-    drawWingHousing(g, cx, y, h, d, outward, kind);
+    drawWingHousing(g, cx, y, h, d, outward, def.radiator ? 'radiator' : (def.solar?.wattsAtHome ?? 0) > 500 ? 'solar-large' : 'solar');
     if (fold > 0) drawFoldingWing(g, cx + outward * half, y, h, outward, fold, kind);
   } else if (def.generator) drawRtg(g, cx, y, h, d);
   else if (def.reactor) drawReactor(g, cx, y, h, d);
