@@ -74,3 +74,40 @@ What differs from the plan or was added:
 Tests: own tests in `src/sim/career/experiments.test.ts` (formula, subjects, biomes, crew report, holding, recovery, Sandbox, Science-mode rules, the pool) and `src/sim/save/format18.test.ts` (migration from a version-17 fixture); `comms.test.ts`'s sending tests rewritten for Send. **Moved and left failing (balance, as the plan said):** `audit/treePacing.test.ts` (two), `progression.test.ts` ("cannot help reach Lumen the first time"). Pre-existing failures are unchanged.
 
 Seen in the browser: the panel at 12 km over Cradle (Run all stored three results; Send paid the crew report's 3.5 in full), Mission control's science list by body. Not looked at: a full recovery's report, the panel landed or in space, a Science game's research screen without milestone locks.
+
+## Tree prices like KSP's (2026-12-01, the user: "make the tree prices comparable to KSP for the same general unlocks")
+
+Each node is priced at the tier of the KSP node that unlocks the same kind of part (KSP's tiers: 5, 15–20, 45, 90, 160, 300, 550, 1,000). The tree goes from 2,140 to 6,968 science, about 43% of the 16,200 on offer (as in KSP, Kerbin, the Mun and Minmus buy the middle of the tree; the planets pay for the top).
+
+| Node | Was | Now | KSP equivalent |
+|---|---:|---:|---|
+| Staging | 15 | 5 | Basic Rocketry / Engineering 101 (decouplers) |
+| Solid motors | 30 | 5 | Basic Rocketry (RT-10 Hammer) |
+| Basic instruments | 20 | 5 | Engineering 101 (2HOT thermometer) |
+| Re-entry | 60 | 15 | Survivability (heat shield, drogue) |
+| Stability system | 15 | 18 | Stability |
+| Wider tanks | 20 | 20 | General Rocketry |
+| Orbital navigation | 45 | 45 | Flight Control |
+| Attitude control | 40 | 45 | Flight Control (reaction wheels) |
+| Deep throttling | 40 | 45 | Flight Control tier |
+| Vacuum engine | 60 | 45 | Advanced Rocketry (LV-909 Terrier) |
+| Side boosters | 80 | 45 | General Construction (radial decouplers, struts, nose cones, fairings) |
+| Probes | 30 | 45 | Basic Science (probe cores) |
+| Heavy tanks | 60 | 90 | Fuel Systems (2.5 m tanks) |
+| Lander engine | 80 | 90 | Propulsion Systems |
+| Landing legs | 40 | 90 | Landing |
+| Magnetic fields | 40 | 90 | Space Exploration |
+| Solar power | 35 | 90 | Electrics |
+| Surface science | 45 | 160 | Advanced Exploration |
+| Dish antennas | 45 | 160 | Advanced Electrics |
+| Docking (ports and RCS) | 60 | 160 | Specialized Construction |
+| Relays | 60 | 300 | Electronics |
+| Heavy lifters | 150 | 300 | Heavier Rocketry (3.75 m) |
+| Advanced solar | 120 | 550 | Large Electrics (Gigantor) |
+| Aerobraking | 140 | 550 | Advanced Aerodynamics tier (inflatable shield) |
+| Electric propulsion | 160 | 1,000 | Ion Propulsion |
+| Nuclear propulsion | 250 | 1,000 | Nuclear Propulsion (LV-N) |
+| Radioisotope power | 180 | 1,000 | Experimental Electrics (PB-NUK) |
+| Fission power | 220 | 1,000 | Experimental Electrics tier (no stock reactor) |
+
+With prerequisites: the vacuum engine costs 88, docking 223, heavy lifters 415, nuclear 1,478, ion 1,613. In a Career game milestones still pay science and gate nodes as before. `docs/balance-table.md` is regenerated; the balance audit tests (`treePacing`, `progression`) were already failing after the science rework and move further.
