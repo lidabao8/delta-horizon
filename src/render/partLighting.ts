@@ -1,6 +1,7 @@
 import { Filter, GlProgram, Matrix, type Container, type FilterSystem, type RenderSurface, type Texture } from 'pixi.js';
 import { isSideways, type Assembly, type StackPart } from '../sim/vessel/assemble';
-import { BELLS, bellHalfWidth, engineKind } from './flightView/engineGraphic';
+import { CAPSULE_TOP, noseHalf } from './parts/command';
+import { engineKind, engineProfile } from './parts/engines';
 import { shroudsOf } from './flightView/shrouds';
 
 /**
@@ -41,26 +42,21 @@ function profile(part: StackPart): { readonly t0: number; readonly t1: number; r
   const d = part.diameterM;
   const half = d / 2;
   const def = part.def;
-  if (def.command && !def.command.uncrewed) return [{ t0: 0, t1: 1, r0: half, r1: 0.3 * d }];
-  if (def.engine) {
-    const kind = engineKind(def);
-    const joint = BELLS[kind].joint;
-    // The bell: t across it runs from the exit (0) to the joint (1); three frusta follow its flare.
-    const bell = [0, 1 / 3, 2 / 3, 1].map((t) => bellHalfWidth(kind, d, t));
-    return [
-      { t0: 0, t1: joint / 3, r0: bell[0]!, r1: bell[1]! },
-      { t0: joint / 3, t1: (2 * joint) / 3, r0: bell[1]!, r1: bell[2]! },
-      { t0: (2 * joint) / 3, t1: joint, r0: bell[2]!, r1: bell[3]! },
-      { t0: joint, t1: 1, r0: half, r1: half },
-    ];
-  }
+  if (def.command && !def.command.uncrewed) return [{ t0: 0, t1: 1, r0: half, r1: CAPSULE_TOP * d }];
+  // Each engine form's own outline (Milestone PA): its nozzle in three frusta, then its body pieces.
+  if (def.engine) return engineProfile(engineKind(def)).map((piece) => ({ t0: piece.t0, t1: piece.t1, r0: piece.r0 * d, r1: piece.r1 * d }));
   if (def.shape === 'cone') {
-    const r = (t: number) => half * (0.06 + 0.94 * (1 - t) ** 0.62);
+    const r = (t: number) => d * noseHalf(t);
     return [
       { t0: 0, t1: 0.4, r0: r(0), r1: r(0.4) },
       { t0: 0.4, t1: 0.75, r0: r(0.4), r1: r(0.75) },
       { t0: 0.75, t1: 1, r0: r(0.75), r1: r(1) },
     ];
+  }
+  // An inflated shield (Milestone PA): its stacked rings narrow to the hub.
+  if (def.heatShield?.inflatedDiameterM && d > def.diameterM * 1.3) {
+    const hub = Math.min(half * 0.32, 0.55);
+    return [{ t0: 0, t1: 0.8, r0: half, r1: hub }, { t0: 0.8, t1: 1, r0: hub, r1: hub }];
   }
   if (def.decoupler && part.topFraction !== undefined) return [{ t0: 0, t1: 1, r0: half, r1: half * part.topFraction }];
   if (def.shape === 'taper') return [{ t0: 0, t1: 1, r0: half, r1: half * (def.topFraction ?? 0.5) }];
@@ -71,7 +67,7 @@ function profile(part: StackPart): { readonly t0: number; readonly t1: number; r
 }
 
 /** Parts with no round body to light (flat panels, struts, legs drawn apart): lit as flat surfaces. */
-const flat = (part: StackPart): boolean => Boolean(part.def.leg || part.def.solar || part.def.antenna || part.def.strut || part.def.radiator);
+const flat = (part: StackPart): boolean => Boolean(part.def.leg || part.def.solar || part.def.antenna || part.def.strut || part.def.radiator || part.def.rcs);
 
 /** The lit shapes of every part of an assembly, in drawing order (a later shape wins where two overlap). */
 export function litShapes(assembly: Assembly, inFlight = false): LitShape[] {

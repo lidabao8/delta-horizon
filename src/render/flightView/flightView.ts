@@ -22,7 +22,8 @@ import { drawReentry, placeOutline, vesselOutline } from './reentry';
 import { terrainHeightM } from '../../sim/bodies/terrain';
 import { PartLightingFilter, lightInDrawing, litShapes } from '../partLighting';
 import { StarLayer } from './stars';
-import { drawBell, engineKind } from './engineGraphic';
+import { drawBell, engineKind } from '../parts/engines';
+import { tierFor, withTier, type Tier } from '../parts/kit';
 import { drawVessel, drawnX, plumeSources, swingingEngines, type BurningEngine, type PlumeSource } from './vesselGraphic';
 
 /**
@@ -161,6 +162,8 @@ interface VesselSprite {
   legsOut: number;
   /** The unfolding the hull was last drawn with (as text). */
   panelsKey: string;
+  /** The detail tier the hull was last drawn at (Milestone PA): it is redrawn when the zoom crosses a tier. */
+  tier: Tier;
   heightM: number;
 }
 
@@ -544,7 +547,7 @@ export class FlightView {
       if (Math.abs(swingRad - bell.swingRad) < 0.002) continue;
       bell.swingRad = swingRad;
       bell.g.clear();
-      drawBell(bell.g, engineKind(part.def), drawnX(part), part.bottomM, part.heightM, part.diameterM, swingRad);
+      withTier(sprite.tier, () => drawBell(bell.g, engineKind(part.def), drawnX(part), part.bottomM, part.heightM, part.diameterM, swingRad));
     }
   }
 
@@ -589,14 +592,16 @@ export class FlightView {
         lit.filters = [lighting];
         container.addChild(parachute, plumeLayer, lit, marker);
         this.vesselLayer.addChild(container);
-        sprite = { container, lit, lighting, sun: 1, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, panelsKey: '', heightM: 0 };
+        sprite = { container, lit, lighting, sun: 1, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, panelsKey: '', tier: 2, heightM: 0 };
         this.sprites.set(vessel.id, sprite);
       }
       // Redrawn when the parts change (a stage drops, a partner docks or undocks) or the legs move.
       const panelsKey = vessel.panels ? JSON.stringify(vessel.panels) : '';
-      if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut || sprite.panelsKey !== panelsKey) {
+      const tier = tierFor(frame.camera.zoom);
+      if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut || sprite.panelsKey !== panelsKey || sprite.tier !== tier) {
         sprite.assembly = vessel.assembly;
-        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true, vessel.panels ?? {});
+        sprite.tier = tier;
+        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true, vessel.panels ?? {}, tier);
         sprite.panelsKey = panelsKey;
         sprite.lighting.setShapes(litShapes(vessel.assembly, true));
         this.rebuildBells(sprite, vessel.assembly);

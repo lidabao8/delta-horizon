@@ -1,13 +1,17 @@
 import type { Graphics } from 'pixi.js';
 import { isSideways, partUp, type Assembly, type StackPart } from '../../sim/vessel/assemble';
-import { PALETTE, shade } from '../palette';
+import { PALETTE } from '../palette';
 import { portFacing } from '../../sim/vessel/ports';
-import { drawSprite } from '../sprites';
-import { tankSkin } from '../tankSkins';
-import { drawEngine, drawRibs, drawShroud, swings } from './engineGraphic';
+import { drawAdapter, drawCapsule, drawFairing, drawNoseCone, drawProbeCore } from '../parts/command';
+import { drawLongAntenna, drawDish, drawRelayDish, drawSmallRelay, drawWhip } from '../parts/comms';
+import { drawRcsBlock, drawReactionWheel } from '../parts/control';
+import { drawEngine, nozzleExitWidthM, swings } from '../parts/engines';
+import { withTier, type Tier } from '../parts/kit';
+import { drawBatteryCell, drawBatteryPack, drawFoldingWing, drawReactor, drawRtg, drawSolarCells, drawWingHousing } from '../parts/power';
+import { drawChutePack, drawDroguePack, drawHeatShield, drawInflatableShield, drawLegShape } from '../parts/recovery';
+import { drawBarometer, drawMagnetometer, drawSeismometer, drawThermometer } from '../parts/science';
+import { drawDecouplerCage, drawRadialDecoupler, drawShroud, drawSidePort, drawStackPort, drawStrut, drawTank, drawTaperedDecoupler } from '../parts/structure';
 import { shroudsOf } from './shrouds';
-import { drawBatteryCell, drawBatteryPack, drawDish, drawHeatShield, drawLongAntenna, drawReactionWheel, drawReactor, drawRtg, drawWhip } from './machinery';
-import { shadeProfile, shadeSolid } from './shading';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
 
 /**
@@ -18,7 +22,17 @@ import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
  * with the nose up, it is on the left of the screen. Landing legs are drawn
  * `legsOut` of the way out (0 folded, as the builder shows them; 1 fully out).
  */
-export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animatedBells = false, panels: Readonly<Record<string, number>> = {}): void {
+export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animatedBells = false, panels: Readonly<Record<string, number>> = {}, tier: Tier = 2): void {
+  withTier(tier, () => drawVesselNow(g, assembly, legsOut, animatedBells, panels));
+}
+
+/**
+ * The detail tier for a vessel `heightM` tall drawn at `pxPerM`: the screen scale's tier (`tierFor`), so a rocket seen far off keeps
+ * only its silhouettes and main colours. Kept here so the flight view and the builder agree.
+ */
+export { tierFor } from '../parts/kit';
+
+function drawVesselNow(g: Graphics, assembly: Assembly, legsOut: number, animatedBells: boolean, panels: Readonly<Record<string, number>>): void {
   g.clear();
   // A part turned end for end (a docked partner's, Milestone 7b) is drawn upside down about its own centre:
   // its sides are already right where it sits, only its top and bottom swap.
@@ -33,13 +47,13 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
   // Side parts behind, then each column bottom first, so each part overlaps the one below it cleanly.
   for (const part of assembly.sideParts) {
     if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true));
-    else drawPart(pen(part), part, assembly, animatedBells && swings(part.def) && !part.reversed, !part.reversed, panels[part.instanceId] ?? 0);
+    else drawPart(pen(part), part, assembly, animatedBells && swings(part.def) && !part.reversed, panels[part.instanceId] ?? 0);
   }
   for (const column of [...assembly.columns].reverse()) {
     for (let index = column.length - 1; index >= 0; index -= 1) {
       const part = column[index]!;
       if (isSideways(part)) drawTurned(part);
-      else drawPart(pen(part), part, assembly, animatedBells && swings(part.def) && !covered.has(part.instanceId), !part.reversed);
+      else drawPart(pen(part), part, assembly, animatedBells && swings(part.def) && !covered.has(part.instanceId));
     }
   }
   // The shroud: glass over the engine in the builder, opaque once launched.
@@ -48,112 +62,33 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
   for (const part of assembly.overlays ?? []) drawOverlay(g, part);
 }
 
-/** A surface-mounted part (an instrument, a cell, a light, an antenna, a fairing): drawn on its own, so it looks the same loose, in the parts list, placed and in flight. */
+/** A surface-mounted part (an instrument, a cell, an antenna, a fairing): drawn on its own, so it looks the same loose, in the parts list, placed and in flight. */
 export function drawOverlay(g: Graphics, part: StackPart): void {
   const cx = drawnX(part);
   const w = part.diameterM;
   const h = part.heightM;
-  if (part.def.fairing) {
-    // A fairing: a pale translucent shell, ogive-topped, over what it covers, with a seam down the middle.
-    const half = w / 2;
-    const top = part.centreM + h / 2;
-    const shoulder = top - h * 0.28;
-    g.poly([cx - half, part.centreM - h / 2, cx + half, part.centreM - h / 2, cx + half, shoulder, cx + half * 0.55, top - h * 0.08, cx, top, cx - half * 0.55, top - h * 0.08, cx - half, shoulder]).fill({ color: PALETTE.fairingShell, alpha: 0.82 });
-    shadeSolid(g, cx, part.centreM - h / 2, shoulder - (part.centreM - h / 2), half);
-    g.rect(cx - 0.012, part.centreM - h / 2, 0.024, h * 0.9).fill({ color: 0x000000, alpha: 0.3 });
-    return;
-  }
   const bottom = part.centreM - h / 2;
-  const id = part.def.id;
-  if (id === 'thermometer') {
-    // KSP's 2HOT: a silver drum with a copper-red cap and a thin probe.
-    g.rect(cx - w * 0.22, bottom, w * 0.44, h * 0.7).fill(0xcfd4da);
-    g.rect(cx - w * 0.22, bottom + h * 0.5, w * 0.44, h * 0.1).fill(0x8a8f98);
-    g.circle(cx, bottom + h * 0.7, w * 0.22).fill(0xc04030);
-    g.rect(cx - w * 0.03, bottom + h * 0.7, w * 0.06, h * 0.3).fill(0x8a8f98);
-  } else if (id === 'barometer') {
-    // KSP's PresMat: a gold drum with a blue band and vent slits.
-    g.rect(cx - w * 0.3, bottom, w * 0.6, h * 0.85).fill(0xd9a441);
-    g.rect(cx - w * 0.3, bottom + h * 0.45, w * 0.6, h * 0.2).fill(0x3f6fb4);
-    for (let i = 0; i < 3; i += 1) g.rect(cx - w * 0.22 + i * w * 0.16, bottom + h * 0.12, w * 0.06, h * 0.2).fill(0x5a431a);
-    g.rect(cx - w * 0.3, bottom + h * 0.85, w * 0.6, h * 0.1).fill(0xaeb4be);
-  } else if (id === 'magnetometer') {
-    // A pale box with a yellow stripe and two booms ending in balls.
-    g.rect(cx - w * 0.3, bottom, w * 0.6, h * 0.65).fill(0xdfe3ea);
-    g.rect(cx - w * 0.3, bottom + h * 0.25, w * 0.6, h * 0.14).fill(0xe0b23a);
-    g.rect(cx - w * 0.04, bottom + h * 0.65, w * 0.08, h * 0.35).fill(0x6a717d);
-    g.circle(cx, bottom + h, w * 0.07).fill(0xc04030);
-    g.rect(cx + w * 0.3, bottom + h * 0.4, w * 0.2, h * 0.08).fill(0x6a717d);
-    g.circle(cx + w * 0.5, bottom + h * 0.44, w * 0.06).fill(0xc04030);
-  } else if (id === 'seismometer') {
-    // A white box on an orange plate, with a dark ground spike and a little antenna.
-    g.rect(cx - w * 0.32, bottom + h * 0.22, w * 0.64, h * 0.55).fill(0xe9ebee);
-    g.rect(cx - w * 0.4, bottom + h * 0.1, w * 0.8, h * 0.14).fill(0xd9662f);
-    g.poly([cx - w * 0.08, bottom + h * 0.1, cx + w * 0.08, bottom + h * 0.1, cx, bottom]).fill(0x3a3f48);
-    g.rect(cx + w * 0.2, bottom + h * 0.77, w * 0.04, h * 0.23).fill(0x6a717d);
-  } else {
-    if (part.def.solar) {
-      // Solar cells: a thin silver frame round a grid of blue cells, each two-toned (a lighter upper half) with silver bus lines.
-      g.rect(cx - w / 2, bottom, w, h).fill(0xaeb7c4);
-      const cols = Math.max(3, Math.round(w / 0.07));
-      const rows = 2;
-      const pad = Math.min(w, h) * 0.08;
-      const cw = (w - 2 * pad) / cols;
-      const rh = (h - 2 * pad) / rows;
-      for (let i = 0; i < cols; i += 1) {
-        for (let j = 0; j < rows; j += 1) {
-          const x0 = cx - w / 2 + pad + i * cw;
-          const y0 = bottom + pad + j * rh;
-          g.rect(x0 + cw * 0.06, y0 + rh * 0.06, cw * 0.88, rh * 0.88).fill(0x2a4f9b);
-          g.rect(x0 + cw * 0.06, y0 + rh * 0.5, cw * 0.88, rh * 0.44).fill(0x3a66b8);
-          g.rect(x0 + cw * 0.46, y0 + rh * 0.06, cw * 0.08, rh * 0.88).fill(0x9db8e6);
-        }
-      }
-    } else if (part.def.battery) {
-      drawBatteryCell(g, cx, bottom, w, h);
-    } else if (part.def.fuelCell) {
-      // A fuel cell: a copper-brown drum with a dark band and a vent on top.
-      g.rect(cx - w * 0.32, bottom, w * 0.64, h * 0.82).fill(0xb0704a);
-      g.rect(cx - w * 0.32, bottom + h * 0.4, w * 0.64, h * 0.14).fill(0x3a3f48);
-      g.rect(cx - w * 0.1, bottom + h * 0.82, w * 0.2, h * 0.18).fill(0x8a8f98);
-    } else if (part.def.antenna) {
-      if (part.def.id === 'long-antenna') drawLongAntenna(g, cx, bottom, w, h);
-      else drawWhip(g, cx, bottom, w, h);
-    } else if (part.def.light) {
-      // A lamp: a small grey housing with a warm lens.
-      g.rect(cx - w * 0.3, bottom, w * 0.6, h * 0.45).fill(0x6a717d);
-      g.circle(cx, bottom + h * 0.62, Math.min(w, h * 1.6) * 0.3).fill(0xf2d56b);
-    } else {
-      g.circle(cx, part.centreM, Math.min(w, h) * 0.35).fill(0xe0a030);
-    }
-  }
-}
-
-/**
- * A folding wing seen from the front: `fold` 0 is folded flat against its mount (nothing shows), 1 fully out. Three panels hinged in a
- * zigzag, so while it moves each shows a narrower, shaded face; a solar wing has blue cells with silver lines, a radiator a pale
- * surface with hot ribs. `x0` is the mount's outer edge, `outward` is +1 or −1 in the drawing.
- */
-function drawFoldingWing(g: Graphics, x0: number, y: number, h: number, outward: number, fold: number, base: number, accent: number, kind: 'solar' | 'radiator'): void {
-  const f = Math.min(1, Math.max(0, fold));
-  const lengthM = h * 0.9;
-  const panels = 3;
-  const panelM = lengthM / panels;
-  const projected = panelM * Math.sin((f * Math.PI) / 2);
-  let x = x0;
-  for (let k = 0; k < panels; k += 1) {
-    const left = outward > 0 ? x : x - projected;
-    const shadeK = f >= 1 ? 1 : k % 2 === 0 ? 1 : 0.72;
-    g.rect(left, y, projected, h).fill(shade(base, shadeK));
-    if (kind === 'solar') {
-      for (let c = 1; c < 3; c += 1) g.rect(left + (projected * c) / 3 - 0.006, y, 0.012, h).fill(accent);
-      for (let r = 1; r < 6; r += 1) g.rect(left, y + (h * r) / 6 - 0.006, projected, 0.012).fill(accent);
-    } else {
-      for (let r = 1; r < 8; r += 1) g.rect(left, y + (h * r) / 8 - 0.008, projected, 0.016).fill(accent);
-    }
-    g.rect(outward > 0 ? left + projected - 0.012 : left, y, 0.012, h).fill(0xaeb7c4);
-    x += outward * projected;
-  }
+  const def = part.def;
+  if (def.fairing) drawFairing(g, cx, bottom, h, w);
+  else if (def.id === 'thermometer') drawThermometer(g, cx, bottom, w, h);
+  else if (def.id === 'barometer') drawBarometer(g, cx, bottom, w, h);
+  else if (def.id === 'magnetometer') drawMagnetometer(g, cx, bottom, w, h);
+  else if (def.id === 'seismometer') drawSeismometer(g, cx, bottom, w, h);
+  else if (def.solar) drawSolarCells(g, cx, bottom, w, h);
+  else if (def.battery) drawBatteryCell(g, cx, bottom, w, h);
+  else if (def.fuelCell) {
+    // Retired: a copper drum with a dark band and a vent on top.
+    g.rect(cx - w * 0.32, bottom, w * 0.64, h * 0.82).fill(PALETTE.copper);
+    g.rect(cx - w * 0.32, bottom + h * 0.4, w * 0.64, h * 0.14).fill(PALETTE.metalBlack);
+    g.rect(cx - w * 0.1, bottom + h * 0.82, w * 0.2, h * 0.18).fill(PALETTE.metalMid);
+  } else if (def.antenna) {
+    if (def.id === 'long-antenna') drawLongAntenna(g, cx, bottom, w, h);
+    else drawWhip(g, cx, bottom, w, h);
+  } else if (def.light) {
+    // Retired: a small grey housing with a warm lens.
+    g.rect(cx - w * 0.3, bottom, w * 0.6, h * 0.45).fill(PALETTE.metalMid);
+    g.circle(cx, bottom + h * 0.62, Math.min(w, h * 1.6) * 0.3).fill(PALETTE.lampLens);
+  } else g.circle(cx, part.centreM, Math.min(w, h) * 0.35).fill(PALETTE.accentAmber);
 }
 
 /** Whether an engine sits straight above a stack decoupler, which shrouds it. */
@@ -178,6 +113,7 @@ function upsideDown(g: Graphics, centreY: number) {
   const y = (value: number) => 2 * centreY - value;
   const pen = {
     rect: (x: number, top: number, w: number, h: number) => (g.rect(x, y(top) - h, w, h), pen),
+    ellipse: (x: number, cy: number, rx: number, ry: number) => (g.ellipse(x, y(cy), rx, ry), pen),
     roundRect: (x: number, top: number, w: number, h: number, radius: number) => (g.roundRect(x, y(top) - h, w, h, radius), pen),
     circle: (x: number, cy: number, r: number) => (g.circle(x, y(cy), r), pen),
     poly: (points: number[]) => (g.poly(points.map((value, index) => (index % 2 === 0 ? value : y(value)))), pen),
@@ -206,6 +142,7 @@ function quarterTurned(g: Graphics, cx: number, cy: number, turns: 1 | 3) {
     rect: (x: number, y: number, w: number, h: number) => (g.poly(flat([x, y, x + w, y, x + w, y + h, x, y + h])), pen),
     roundRect: (x: number, y: number, w: number, h: number, _radius: number) => (g.poly(flat([x, y, x + w, y, x + w, y + h, x, y + h])), pen),
     circle: (x: number, y: number, r: number) => (g.circle(...point(x, y), r), pen),
+    ellipse: (x: number, y: number, rx: number, ry: number) => (g.ellipse(...point(x, y), ry, rx), pen),
     poly: (points: number[]) => (g.poly(flat(points)), pen),
     moveTo: (x: number, y: number) => (g.moveTo(...point(x, y)), pen),
     lineTo: (x: number, y: number) => (g.lineTo(...point(x, y)), pen),
@@ -215,221 +152,66 @@ function quarterTurned(g: Graphics, cx: number, cy: number, turns: 1 | 3) {
   return pen;
 }
 
-/**
- * A stack decoupler as in SFS (the drawing used when the sprite is not): a dark studded ring at the foot, a glassy cage of
- * pale vertical ribs with the funnel of the stage above showing through, and a light collar with a small funnel on top.
- */
-function drawDecouplerCage(g: Graphics, cx: number, y: number, h: number, d: number): void {
-  const half = d / 2;
-  const foot = h * 0.13;
-  const collar = h * 0.24;
-  const cageY = y + foot;
-  const cageH = h - foot - collar;
-  // The decoupler's own body is fully opaque: solid panels between the ribs.
-  g.rect(cx - half, cageY, d, cageH).fill(0x8ea3b9);
-  drawRibs(g, (_t, k) => cx + half * k, cageY, cageH, 6, 0xdce7f2);
-  // The foot ring with its studs.
-  g.rect(cx - half, y, d, foot).fill(0x59606b);
-  g.rect(cx - half, y + foot * 0.78, d, foot * 0.22).fill(0x8a93a0);
-  for (let i = 0; i < 15; i += 1) g.circle(cx - half + (d * (i + 0.5)) / 15, y + foot * 0.42, Math.min(0.03, d / 50)).fill(0xdfe4ea);
-  // The collar on the engine's side: amber, with a dark arrow pointing up toward the engine, so the way round is plain.
-  g.rect(cx - half, y + h - collar, d, collar).fill(PALETTE.decouplerStripe);
-  g.poly([cx - half * 0.2, y + h - collar * 0.85, cx + half * 0.2, y + h - collar * 0.85, cx, y + h - collar * 0.12]).fill(0x2d3139);
-}
-
-/** A landing leg: the hinge housing at the top of its mount, the strut, and the foot pad. */
+/** A landing leg: the hinge housing at the top of its mount, the shock strut, and the foot pad. */
 function drawLeg(g: Graphics, pose: LegPose): void {
-  const { hinge, foot, padWidthM, strutM } = pose;
-  const half = padWidthM / 2;
-  // The strut, a thick line from the hinge to the top of the pad.
-  const padTop = { x: foot.x, y: foot.y + LEG_PAD_M };
-  const dx = padTop.x - hinge.x;
-  const dy = padTop.y - hinge.y;
-  const length = Math.hypot(dx, dy) || 1;
-  const nx = (-dy / length) * (strutM / 2);
-  const ny = (dx / length) * (strutM / 2);
-  g.poly([hinge.x + nx, hinge.y + ny, padTop.x + nx, padTop.y + ny, padTop.x - nx, padTop.y - ny, hinge.x - nx, hinge.y - ny]).fill(PALETTE.legStrut);
-  g.rect(foot.x - half, foot.y, padWidthM, LEG_PAD_M).fill(PALETTE.legPad);
-  g.rect(hinge.x - half, hinge.y - LEG_HOUSING_M / 2, padWidthM, LEG_HOUSING_M).fill(PALETTE.legHousing);
+  drawLegShape(g, { hinge: pose.hinge, foot: pose.foot, padWidthM: pose.padWidthM, strutM: pose.strutM, housingM: LEG_HOUSING_M, padM: LEG_PAD_M });
 }
 
 /** Where a part is drawn across: the sim's positive across is the drawing's −x. */
 export const drawnX = (part: { readonly acrossM: number }): number => -part.acrossM;
 
-function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = false, upright = false, fold = 0): void {
+function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = false, fold = 0): void {
   const y = part.bottomM;
   const h = part.heightM;
   const d = part.diameterM;
   const half = d / 2;
   const cx = drawnX(part);
-  // A sprite, for a part drawn upright with a real pen (not turned or flipped) and with its nozzle not drawn apart for the gimbal swing.
-  if (upright && !bellApart && !part.skin && part.topFraction === undefined && drawSprite(g, part.def, cx, y, h, d)) return;
+  const def = part.def;
+  // The side away from the part's parent, in the drawing (the sim's positive across is the drawing's −x).
+  const outward = part.acrossM > 0 ? -1 : 1;
   // A surface-mounted part on its own (loose, in the parts list, or being carried) is drawn as it is on a vessel.
-  if (part.def.overlay) {
-    drawOverlay(g, part);
-    return;
-  }
+  if (def.overlay) drawOverlay(g, part);
   // A landing leg that is the root of a loose piece (not a side part of anything) is still drawn as a leg, folded.
-  if (part.def.leg) {
-    drawLeg(g, legPose(assembly, part, 0));
-    return;
-  }
-  /** A polygon given relative to the part's centre line. */
-  const poly = (points: number[]) => g.poly(points.map((value, index) => (index % 2 === 0 ? value + cx : value)));
-  const rect = (x: number, ry: number, w: number, rh: number) => g.rect(cx + x, ry, w, rh);
-
-  if (part.def.command?.uncrewed) {
-    // A probe core (KSP's Probodobodyne): a dark grey drum wrapped in gold foil, with a lighter top plate and a small dish.
-    rect(-half, y, d, h).fill(0x5c6470);
-    rect(-half, y + h * 0.18, d, h * 0.36).fill(0xd9a441);
-    rect(-half, y + h * 0.2, d, h * 0.05).fill(0xa87a2c);
-    rect(-half, y + h * 0.46, d, h * 0.05).fill(0xa87a2c);
-    rect(-half, y + h * 0.82, d, h * 0.18).fill(0xaeb4be);
-    rect(-half, y, d, h * 0.08).fill(0x3d434c);
-    poly([-d * 0.16, y + h, d * 0.16, y + h, d * 0.1, y + h * 0.9, -d * 0.1, y + h * 0.9]).fill(0xdfe3ea);
-  } else if (part.def.command) {
-    // A capsule in the style of KSP's Mk1 pod and SFS's: a white cone with a dark heat shield at its base, a grey band with an orange
-    // line, a round porthole with a glass highlight, two hatch seams, and a docking cap on top.
-    const topHalf = 0.3 * d;
-    const halfAt = (t: number): number => half - (half - topHalf) * t;
-    poly([-half, y, half, y, topHalf, y + h, -topHalf, y + h]).fill(PALETTE.capsule);
-    const shield = 0.14;
-    poly([-halfAt(0), y, halfAt(0), y, halfAt(shield), y + h * shield, -halfAt(shield), y + h * shield]).fill(0x4a4038);
-    poly([-halfAt(shield), y + h * shield, halfAt(shield), y + h * shield, halfAt(shield + 0.025), y + h * (shield + 0.025), -halfAt(shield + 0.025), y + h * (shield + 0.025)]).fill(0x8a6a52);
-    poly([-halfAt(0.3), y + h * 0.3, halfAt(0.3), y + h * 0.3, halfAt(0.37), y + h * 0.37, -halfAt(0.37), y + h * 0.37]).fill(PALETTE.capsuleShade);
-    poly([-halfAt(0.37), y + h * 0.37, halfAt(0.37), y + h * 0.37, halfAt(0.4), y + h * 0.4, -halfAt(0.4), y + h * 0.4]).fill(0xd9662f);
-    // Two hatch seams, and the porthole: a grey rim, dark glass, a lighter lower half and a highlight.
-    rect(-0.2 * d, y + h * 0.43, 0.015, h * 0.46).fill({ color: 0x000000, alpha: 0.16 });
-    rect(0.2 * d, y + h * 0.43, 0.015, h * 0.4).fill({ color: 0x000000, alpha: 0.16 });
-    g.circle(cx, y + h * 0.62, d * 0.14).fill(0x9aa1ab);
-    g.circle(cx, y + h * 0.62, d * 0.115).fill(PALETTE.window);
-    g.circle(cx, y + h * 0.6, d * 0.085).fill(0x2f4a6b);
-    g.circle(cx - d * 0.04, y + h * 0.65, d * 0.03).fill({ color: 0xffffff, alpha: 0.45 });
-    // The docking cap.
-    rect(-topHalf * 0.7, y + h * 0.95, topHalf * 1.4, h * 0.05).fill(0xcfd3da);
-    rect(-topHalf * 0.5, y + h * 0.99, topHalf * 1.0, h * 0.012).fill(0x7d8490);
-  } else if (part.def.engine) {
-    drawEngine(g, part.def, cx, y, h, d, 0, !bellApart);
-  } else if (part.def.tank) {
-    const band = Math.min(0.14, h * 0.12);
-    // Milestone LF: the tank's colour scheme (white by default).
-    const skin = tankSkin(part.skin);
-    rect(-half, y, d, h).fill(skin.body);
-    if (skin.pattern === 'stripes' && skin.accent !== undefined) {
-      for (let at = y + band + 0.5; at + 0.3 < y + h - band; at += 1.4) rect(-half, at, d, 0.3).fill(skin.accent);
-    } else if (skin.pattern === 'halves' && skin.accent !== undefined) {
-      const sections = Math.max(1, Math.round((h - 2 * band) / 1.6));
-      for (let i = 0; i < sections; i += 1) {
-        const from = y + band + ((h - 2 * band) * i) / sections;
-        rect(i % 2 === 0 ? -half : 0, from, half, (h - 2 * band) / sections).fill(skin.accent);
-      }
-    }
-    rect(-half, y, d, band).fill(skin.band);
-    rect(-half, y + h - band, d, band).fill(skin.band);
-    // Panel seams every metre or so, and a row of rivets along each band (Milestone LF: SFS-style surface detail).
-    const panels = Math.max(1, Math.round((h - 2 * band) / 1.1));
-    for (let i = 1; i < panels; i += 1) rect(-half, y + band + ((h - 2 * band) * i) / panels - 0.012, d, 0.024).fill({ color: 0x000000, alpha: 0.16 });
-    const rivets = Math.max(3, Math.round(d / 0.28));
-    for (let i = 0; i < rivets; i += 1) {
-      const x = -half + (d * (i + 0.5)) / rivets;
-      g.circle(cx + x, y + band * 0.5, Math.min(0.025, band * 0.18)).fill({ color: 0x000000, alpha: 0.3 });
-      g.circle(cx + x, y + h - band * 0.5, Math.min(0.025, band * 0.18)).fill({ color: 0x000000, alpha: 0.3 });
-    }
-    // Lit from the left: the cylinder is rounded by shading.
-    shadeSolid(g, cx, y, h, half);
-  } else if (part.def.heatShield) {
-    drawHeatShield(g, cx, y, h, d);
-  } else if (part.def.decoupler || part.def.radialDecoupler) {
-    const topHalf = part.def.decoupler && part.topFraction !== undefined ? half * part.topFraction : half;
-    if (topHalf < half) {
-      // A tapering stack decoupler: straight sides from its full width at the foot to `topFraction` of it at the top.
-      poly([-half, y, half, y, topHalf, y + h, -topHalf, y + h]).fill(PALETTE.decoupler);
-      poly([-half + (half - topHalf) * 0.3, y + h * 0.3, half - (half - topHalf) * 0.3, y + h * 0.3, topHalf + (half - topHalf) * 0.3, y + h * 0.7, -topHalf - (half - topHalf) * 0.3, y + h * 0.7]).fill(PALETTE.decouplerStripe);
-      shadeProfile(g, cx, y, h, (t) => half + (topHalf - half) * t);
-      return;
-    }
-    if (part.def.decoupler) {
-      drawDecouplerCage(g, cx, y, h, d);
-      return;
-    }
-    rect(-half, y, d, h).fill(PALETTE.decoupler);
-    rect(-half * 0.4, y, d * 0.4, h).fill(PALETTE.decouplerStripe);
-    shadeSolid(g, cx, y, h, half);
-  } else if (part.def.dockingPort) {
-    // A docking port: a dark collar with a bright plate on its open face, so the player sees which way it points.
+  else if (def.leg) drawLeg(g, legPose(assembly, part, 0));
+  else if (def.command?.uncrewed) drawProbeCore(g, cx, y, h, d);
+  else if (def.command) drawCapsule(g, cx, y, h, d);
+  else if (def.engine) drawEngine(g, def, cx, y, h, d, 0, !bellApart);
+  else if (def.tank) drawTank(g, cx, y, h, d, part.skin);
+  else if (def.heatShield?.inflatedDiameterM) drawInflatableShield(g, cx, y, h, d, d > def.diameterM * 1.3);
+  else if (def.heatShield) drawHeatShield(g, cx, y, h, d);
+  else if (def.decoupler) {
+    if (part.topFraction !== undefined && part.topFraction < 1) drawTaperedDecoupler(g, cx, y, h, half, half * part.topFraction);
+    else drawDecouplerCage(g, cx, y, h, d);
+  } else if (def.radialDecoupler) drawRadialDecoupler(g, cx, y, h, d);
+  else if (def.dockingPort) {
     // Drawn in the part's own frame: a turned stack port's open face is its own top or bottom.
     const merged = portFacing(assembly, part);
     const facing = part.reversed && (merged === 'up' || merged === 'down') ? (merged === 'up' ? 'down' : 'up') : merged;
-    if (part.def.dockingPort.kind === 'stack') {
-      poly([-half, y, half, y, half * 0.8, y + h, -half * 0.8, y + h]).fill(PALETTE.decoupler);
-      shadeSolid(g, cx, y, h, half, half * 0.8);
-      const plate = Math.min(0.08, h * 0.3);
-      if (facing === 'up') rect(-half * 0.8, y + h - plate, d * 0.8, plate).fill(PALETTE.portFace);
-      if (facing === 'down') rect(-half, y, d, plate).fill(PALETTE.portFace);
-    } else {
-      rect(-half, y, d, h).fill(PALETTE.decoupler);
-      shadeSolid(g, cx, y, h, half);
-      const plate = Math.min(0.08, d * 0.3);
-      // The sim's left is the drawing's −x.
-      if (facing === 'left') rect(-half, y + h * 0.1, plate, h * 0.8).fill(PALETTE.portFace);
-      if (facing === 'right') rect(half - plate, y + h * 0.1, plate, h * 0.8).fill(PALETTE.portFace);
-    }
-  } else if (part.def.rcs) {
-    // An RCS block: a dark housing with a nozzle at each end and one facing outward.
-    rect(-half, y, d, h).fill(PALETTE.decoupler);
-    shadeSolid(g, cx, y, h, half);
-    const nozzle = Math.min(d, h) * 0.35;
-    rect(-nozzle / 2, y + h - nozzle * 0.4, nozzle, nozzle * 0.8).fill(PALETTE.decouplerStripe);
-    rect(-nozzle / 2, y - nozzle * 0.4, nozzle, nozzle * 0.8).fill(PALETTE.decouplerStripe);
-    const outward = part.acrossM > 0 ? -1 : 1;
-    rect(outward > 0 ? half - nozzle * 0.4 : -half - nozzle * 0.4, y + h / 2 - nozzle / 2, nozzle * 0.8, nozzle).fill(PALETTE.decouplerStripe);
-  } else if (part.def.radiator) {
-    // A radiator (Milestone 12t): a long pale panel with ribs.
-    rect(-half, y, d, h).fill(PALETTE.fairingShell);
-    for (let i = 1; i < 6; i += 1) rect(-half, y + (h * i) / 6 - 0.01, d, 0.02).fill(PALETTE.decouplerStripe);
-    if (fold > 0) drawFoldingWing(g, cx + (part.acrossM > 0 ? -half : half), y, h, part.acrossM > 0 ? -1 : 1, fold, 0xe8eaee, 0xc8643c, 'radiator');
-  } else if (part.def.generator) {
-    drawRtg(g, cx, y, h, d);
-  } else if (part.def.reactor) {
-    drawReactor(g, cx, y, h, d);
-  } else if (part.def.reactionWheel) {
-    drawReactionWheel(g, cx, y, h, d);
-  } else if (part.def.solar) {
-    // A solar array: a long blue panel with a grid.
-    rect(-half, y, d, h).fill(PALETTE.solarPanel);
-    for (let i = 1; i < 4; i += 1) rect(-half, y + (h * i) / 4 - 0.01, d, 0.02).fill(PALETTE.solarGrid);
-    if (fold > 0) drawFoldingWing(g, cx + (part.acrossM > 0 ? -half : half), y, h, part.acrossM > 0 ? -1 : 1, fold, PALETTE.solarPanel, PALETTE.solarGrid, 'solar');
-  } else if (part.def.antenna) {
-    // A dish on its mast: a deployable one unfolds as the player extends it; a relay is a larger, static disk. Its size follows its reach.
-    drawDish(g, cx, y, d, part.def.antenna.deploys ? fold : 1, part.acrossM > 0 ? -1 : 1);
-  } else if (part.def.battery) {
-    drawBatteryPack(g, cx, y, h, d);
-  } else if (part.def.parachute) {
-    g.roundRect(cx - half, y, d, h, Math.min(half, h) * 0.6).fill(PALETTE.parachutePack);
-    rect(-half, y, d, h * 0.25).fill(PALETTE.capsuleShade);
-    shadeSolid(g, cx, y, h, half);
-  } else if (part.def.shape === 'cone') {
-    // An ogive: curved sides closing to a small rounded tip.
-    const points: number[] = [];
-    const steps = 10;
-    for (let i = 0; i <= steps; i += 1) {
-      const t = i / steps;
-      points.push(half * (0.06 + 0.94 * (1 - t) ** 0.62), y + h * t);
-    }
-    for (let i = steps; i >= 0; i -= 1) points.push(-points[i * 2]!, points[i * 2 + 1]!);
-    poly(points).fill(PALETTE.capsule);
-    rect(-half, y, d, Math.min(0.1, h * 0.1)).fill(PALETTE.tankBand);
-    shadeProfile(g, cx, y, h, (t) => half * (0.06 + 0.94 * (1 - t) ** 0.62), 10);
-  } else if (part.def.shape === 'taper') {
-    // An adapter (Milestone 12t): straight sides from its full width down to `topFraction` of it at the narrow end.
-    const top = half * (part.def.topFraction ?? 0.5);
-    poly([-half, y, half, y, top, y + h, -top, y + h]).fill(PALETTE.tank);
-    rect(-half, y, d, Math.min(0.1, h * 0.1)).fill(PALETTE.tankBand);
-    shadeProfile(g, cx, y, h, (t) => half - (half - top) * t, 4);
-  } else {
-    rect(-half, y, d, h).fill(PALETTE.tankBand);
-    shadeSolid(g, cx, y, h, half);
-  }
+    if (def.dockingPort.kind === 'stack') drawStackPort(g, cx, y, h, d, facing);
+    else drawSidePort(g, cx, y, h, d, facing);
+  } else if (def.rcs) drawRcsBlock(g, cx, y, h, d, outward);
+  else if (def.radiator || def.solar) {
+    const kind = def.radiator ? 'radiator' : 'solar';
+    drawWingHousing(g, cx, y, h, d, outward, kind);
+    if (fold > 0) drawFoldingWing(g, cx + outward * half, y, h, outward, fold, kind);
+  } else if (def.generator) drawRtg(g, cx, y, h, d);
+  else if (def.reactor) drawReactor(g, cx, y, h, d);
+  else if (def.reactionWheel) drawReactionWheel(g, cx, y, h, d);
+  else if (def.antenna?.relay) {
+    if (d >= 0.7) drawRelayDish(g, cx, y, h, d);
+    else drawSmallRelay(g, cx, y, h, d);
+  } else if (def.antenna) drawDish(g, cx, y, d, def.antenna.deploys ? fold : 1);
+  else if (def.battery) drawBatteryPack(g, cx, y, h, d);
+  else if (def.parachute?.drogue) drawDroguePack(g, cx, y, h, d);
+  else if (def.parachute) drawChutePack(g, cx, y, h, d);
+  else if (def.strut) drawStrut(g, cx, y, h, d);
+  else if (def.shape === 'cone') drawNoseCone(g, cx, y, h, d);
+  else if (def.shape === 'taper') drawAdapter(g, cx, y, h, d, def.topFraction ?? 0.5);
+  else if (def.launchClamp) {
+    // Retired: a dark lattice tower.
+    g.rect(cx - half, y, d, h).fill(PALETTE.metalDark);
+    for (let at = y + 0.2; at < y + h; at += 0.4) g.rect(cx - half, at, d, 0.05).fill(PALETTE.metalMid);
+  } else g.rect(cx - half, y, d, h).fill(PALETTE.metalMid);
 }
 
 /** An engine burning now, and its output (throttle × thrust limit). */
@@ -467,9 +249,9 @@ export function plumeSources(assembly: Assembly, burning: readonly BurningEngine
       // Lying on its side: the nozzle is on the side its top is not, and the flame leaves that way.
       const dir = { x: partUp(engine).across, y: -partUp(engine).along };
       const reach = engine.heightM / 2;
-      sources.push({ id, up: true, turnRad: Math.atan2(dir.x, -dir.y), x: drawnX(engine) + dir.x * reach, y: engine.centreM + dir.y * reach, nozzleWidthM: engine.diameterM * 0.8, output });
-    } else if (engine.reversed) sources.push({ id, up: true, x: drawnX(engine), y: engine.bottomM + engine.heightM, nozzleWidthM: engine.diameterM * 0.8, output });
-    else sources.push({ id, x: drawnX(engine), y: engine.bottomM, nozzleWidthM: engine.diameterM * 0.8, output });
+      sources.push({ id, up: true, turnRad: Math.atan2(dir.x, -dir.y), x: drawnX(engine) + dir.x * reach, y: engine.centreM + dir.y * reach, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output });
+    } else if (engine.reversed) sources.push({ id, up: true, x: drawnX(engine), y: engine.bottomM + engine.heightM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output });
+    else sources.push({ id, x: drawnX(engine), y: engine.bottomM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output });
   }
   return sources;
 }

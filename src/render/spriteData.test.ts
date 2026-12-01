@@ -17,8 +17,8 @@ function pngSize(path: string): { w: number; h: number } | null {
 describe('part sprites match their parts', () => {
   const withSprite = Object.values(catalog.parts).filter((part) => part.sprite);
 
-  it('exist for the first set (capsule, tank, four engines, decoupler)', () => {
-    expect(withSprite.map((part) => part.id).sort()).toEqual(['capsule', 'decoupler', 'engine-a', 'engine-l', 'engine-v', 'solid-motor', 'tank']);
+  it('none is used since Milestone PA: every part is drawn in code', () => {
+    expect(withSprite.map((part) => part.id)).toEqual([]);
   });
 
   it('every referenced image exists and is a PNG', () => {
@@ -38,8 +38,9 @@ describe('part sprites match their parts', () => {
 
   it('a tank’s three pieces share one width, the diameter, and its caps fit in the shortest tank', () => {
     const tank = catalog.parts['tank']!;
-    const sprite = tank.sprite!;
-    const [middle, top, bottom] = [sprite.image, sprite.top!, sprite.bottom!].map((path) => pngSize(join(publicDir, path))!);
+    const sprite = tank.sprite;
+    if (!sprite?.top || !sprite.bottom) return;
+    const [middle, top, bottom] = [sprite.image, sprite.top, sprite.bottom].map((path) => pngSize(join(publicDir, path))!);
     expect(middle!.w).toBe(top!.w);
     expect(middle!.w).toBe(bottom!.w);
     expect(Math.abs(middle!.w - tank.diameterM * sprite.pixelsPerM)).toBeLessThanOrEqual(1);

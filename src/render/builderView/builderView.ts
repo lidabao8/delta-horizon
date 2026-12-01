@@ -3,6 +3,7 @@ import { BUILDER_LIGHT, PartLightingFilter, litShapes } from '../partLighting';
 import type { Vec2 } from '../../sim/math/vec2';
 import { acrossSpanM, alongSpanM, type Assembly, type StackPart } from '../../sim/vessel/assemble';
 import { drawVessel, drawnX } from '../flightView/vesselGraphic';
+import { tierFor, type Tier } from '../parts/kit';
 
 /** Where a dragged part would snap, for the old drop marks (unused by the free builder, which shows the ghost instead). */
 export type DropTarget = never;
@@ -82,6 +83,7 @@ export class BuilderView {
   private ghostBDrawn: Assembly | null = null;
   private readonly ghostBLight = new PartLightingFilter();
   private zoom = 40;
+  private drawnTier: Tier = 2;
   private pan: Vec2 = { x: 0, y: 0 };
   private origin: Vec2 = { x: 0, y: 0 };
 
@@ -167,8 +169,11 @@ export class BuilderView {
     this.hull.position.set(frame.rocketOffset.x, frame.rocketOffset.y);
     this.overlay.position.set(frame.rocketOffset.x, frame.rocketOffset.y);
     this.drawGrid(frame.screenWidth, frame.screenHeight);
-    if (this.drawn !== frame.assembly) {
-      drawVessel(this.hull, frame.assembly);
+    // Milestone PA: the finest details appear only when zoomed in close enough to see them.
+    const tier = tierFor(this.zoom);
+    if (this.drawn !== frame.assembly || this.drawnTier !== tier) {
+      this.drawnTier = tier;
+      drawVessel(this.hull, frame.assembly, 0, false, {}, tier);
       this.hullLight.setShapes(litShapes(frame.assembly));
       this.drawn = frame.assembly;
     }

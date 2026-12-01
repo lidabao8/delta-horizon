@@ -43,13 +43,7 @@
         "propellantDensityKgM3": 1953.125,
         "dryMassFraction": 0.1
       },
-      "maxAmbientPressurePa": 400000,
-      "sprite": {
-        "image": "sprites/tank-mid.png",
-        "pixelsPerM": 240,
-        "top": "sprites/tank-top.png",
-        "bottom": "sprites/tank-bottom.png"
-      }
+      "maxAmbientPressurePa": 400000
     },
     {
       "id": "engine-a",
@@ -110,10 +104,6 @@
         "maxDiameterM": 4.0,
         "minLengthM": 0.25,
         "maxLengthM": 1.0
-      },
-      "sprite": {
-        "image": "sprites/decoupler.png",
-        "pixelsPerM": 240
       }
     },
     {

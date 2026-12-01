@@ -42,6 +42,11 @@ export class DevMenu {
       });
       this.element.append(button);
     }
+    // Milestone PA: every part in every state, at three zooms.
+    const gallery = el('a', 'button button-small', 'Part gallery');
+    gallery.setAttribute('href', '/gallery.html');
+    gallery.setAttribute('target', '_blank');
+    this.element.append(gallery);
     this.element.append(el('div', 'dev-hint', '` hides this panel'));
   }
 
