@@ -1780,3 +1780,13 @@
 .science-send:hover:not(:disabled) {
   background: #2c7fd8;
 }
+
+/* Flight panels move by their red title bars (draggableByTitle). */
+[data-draggable='title'] > .panel-title,
+[data-draggable='title'] > .gw-title {
+  cursor: grab;
+  touch-action: none;
+}
+[data-draggable='title'].gw-dragged {
+  z-index: 30;
+}

@@ -11,7 +11,7 @@ import type { Vec2 } from '../sim/math/vec2';
 import { blankWorkbench, emptyWorkbench, type LoosePiece, type Workbench } from '../sim/save/workbench';
 import { structureNote, structurePreview } from '../sim/vessel/structurePreview';
 import { getBody } from '../sim/bodies/system';
-import { assemble, type Assembly } from '../sim/vessel/assemble';
+import { assemble, massParts, type Assembly } from '../sim/vessel/assemble';
 import { designIssues } from '../sim/vessel/blueprint';
 import {
   defaultParams,
@@ -653,16 +653,20 @@ export class BuilderScene {
 
   /** In mirror mode the other half of a part being placed: its mirror image on the other side of the rocket, shown as the preview too. */
   private twinGhost(carry: Carry | null, spot: { readonly local: Vec2; readonly joins: boolean } | null, rocketOffset: Vec2): { assembly: Assembly; offset: Vec2; snapped: boolean } | null {
-    if (!carry || !carry.moved || !spot || !this.symmetric || carry.origin === 'loose' || Math.abs(spot.local.x) <= 0.05) return null;
+    if (!carry || !carry.moved || !this.symmetric || carry.origin === 'loose') return null;
+    const root = this.anchorOf(carry.rest);
+    // Where the carried part is, from the rocket's root: its snap spot, or (where it fits nowhere, overlapping) where it is held.
+    const centre = this.carriedCentre();
+    const local = spot?.local ?? (centre ? { x: centre.x - (rocketOffset.x + root.x), y: centre.y - (rocketOffset.y + root.y) } : null);
+    if (!local || Math.abs(local.x) <= 0.05) return null;
     let mirrored = this.twinPieces.get(carry.piece);
     if (!mirrored) {
       mirrored = twinOf(carry.piece);
       this.twinPieces.set(carry.piece, mirrored);
     }
     const twin = this.pieceOf(mirrored);
-    const root = this.anchorOf(carry.rest);
-    const at = { x: rocketOffset.x + root.x - spot.local.x, y: rocketOffset.y + root.y + spot.local.y };
-    return { assembly: twin.assembly, offset: { x: at.x - twin.rootCentre.x, y: at.y - twin.rootCentre.y }, snapped: spot.joins };
+    const at = { x: rocketOffset.x + root.x - local.x, y: rocketOffset.y + root.y + local.y };
+    return { assembly: twin.assembly, offset: { x: at.x - twin.rootCentre.x, y: at.y - twin.rootCentre.y }, snapped: spot?.joins === true };
   }
 
   /** Records a changed rocket, with what came apart from it left on the table where it was, and keeps staging in step. `origin` is where the rocket's root centre was. */
@@ -679,7 +683,7 @@ export class BuilderScene {
       this.fitted = true;
     }
     const full = this.assemblyOf(this.design);
-    const selected = full.allParts.find((part) => part.instanceId === this.selectedId) ?? null;
+    const selected = massParts(full).find((part) => part.instanceId === this.selectedId) ?? null;
     const stats = this.stats();
     const staging = this.stagingRows();
     // A chosen stage that an edit has removed falls back to the first.
@@ -914,7 +918,7 @@ export class BuilderScene {
     const offset = this.rocketOffset(this.design);
     const local = { x: point.x - offset.x, y: point.y - offset.y };
 
-    const selected = assembly.allParts.find((part) => part.instanceId === this.selectedId);
+    const selected = massParts(assembly).find((part) => part.instanceId === this.selectedId);
     const handle = (selected?.def.tank || selected?.def.resize) && selected.turns === undefined ? this.view.handleAt(selected, local, this.growsDown(assembly, selected)) : null;
     if (selected && handle) {
       this.gesture = { kind: 'resize', handle, partId: selected.instanceId };
@@ -957,7 +961,7 @@ export class BuilderScene {
       gesture.lastY = event.clientY;
     } else if (gesture.kind === 'resize') {
       const assembly = this.assemblyOf(this.design);
-      const part = assembly.allParts.find((candidate) => candidate.instanceId === gesture.partId);
+      const part = massParts(assembly).find((candidate) => candidate.instanceId === gesture.partId);
       if (!part) return;
       const offset = this.rocketOffset(this.design);
       const raw = this.view.toMetres(event.clientX, event.clientY);
@@ -1054,7 +1058,7 @@ export class BuilderScene {
   applyMenuAction(action: BuilderMenuAction): void {
     const id = this.selectedId;
     if (!id || this.carry) return;
-    const part = this.assemblyOf(this.design).allParts.find((candidate) => candidate.instanceId === id);
+    const part = massParts(this.assemblyOf(this.design)).find((candidate) => candidate.instanceId === id);
     if (!part) return;
     switch (action.kind) {
       case 'thrust':
@@ -1138,7 +1142,7 @@ export class BuilderScene {
   /** A press on a placed part turned into a drag: lift it with everything beyond it (Ctrl or Cmd: just the part; Alt: a copy). */
   private liftPart(partId: string, startX: number, startY: number, copy: boolean, single = false): void {
     const assembly = this.assemblyOf(this.design);
-    const part = assembly.allParts.find((candidate) => candidate.instanceId === partId);
+    const part = massParts(assembly).find((candidate) => candidate.instanceId === partId);
     this.gesture = null;
     if (!part) return;
     const root = this.design.parts.find((candidate) => candidate.attachedTo === null);

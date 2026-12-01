@@ -37,13 +37,15 @@ export const enginesBurning = (vessel: VesselState, sim: SimContext): boolean =>
 /**
  * Why `vessel` may not warp faster than 4×: its engines burning; the ground
  * close (an impact within the tuned time, or its lowest point below the
- * tuned height while descending); or its parachute open and it not landed.
+ * tuned height while descending). An open parachute allows every physics level, ground or not.
  */
 export function fastWarpBlocker(vessel: VesselState, timeS: number, sim: SimContext): FastWarpBlocker | null {
   if (vessel.isDebris) return null;
   if (enginesBurning(vessel, sim)) return 'thrusting';
   if (vessel.motion.kind === 'landed') return null;
-  if (vessel.parachute.status === 'deployed') return 'parachute';
+  // Under an open parachute every physics level is allowed, all the way down (the user's choice, 2026-11-30): the descent is slow and
+  // the sim still takes every fixed step, so the touchdown is flown exactly as at 1×.
+  if (vessel.parachute.status === 'deployed') return null;
   const tuning = sim.catalog.tuning.fastWarp;
   const impact = timeToImpact(vessel, timeS, sim);
   if (impact !== null && impact.inS < tuning.dropWithinImpactS) return 'ground';

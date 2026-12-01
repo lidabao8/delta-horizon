@@ -1,7 +1,7 @@
 import type { FlightReadouts } from '../../sim/world/readouts';
 import type { StageContents } from '../../sim/vessel/staging';
 import { TextCell, el, svg } from '../dom';
-import { GameWindow } from '../window';
+import { GameWindow, draggableByTitle } from '../window';
 import { icon } from '../icons';
 import { Odometer } from '../odometer';
 import { ValueBar } from '../controls';
@@ -407,7 +407,9 @@ export class FlightHud {
     };
 
     this.resourceWindow = new GameWindow({ id: 'resources', title: 'Resources', onClose: () => this.toggleWindow('resources'), fixed: true, className: 'hud-resources' });
+    draggableByTitle(this.resourceWindow.element, 'resources');
     this.dataWindow = new GameWindow({ id: 'flight-data', title: 'Flight data', onClose: () => this.toggleWindow('flightData'), fixed: true, className: 'hud-data' });
+    draggableByTitle(this.dataWindow.element, 'flight-data');
     const flight = this.dataWindow.section('Flight');
     flight.append(this.altitude.row, this.vertical.row, this.horizontal.row, this.apoapsis.row, this.periapsis.row, this.mass.row, this.impact.row, this.braking.row);
     const engines = this.dataWindow.section('Engines and stages');

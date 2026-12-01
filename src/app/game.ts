@@ -46,6 +46,7 @@ import { TransferPanel } from '../ui/transferPanel';
 import { PumpPanel } from '../ui/pumpPanel';
 import { ExperimentPanel } from '../ui/experimentPanel';
 import { PowerPanel } from '../ui/powerPanel';
+import { draggableByTitle } from '../ui/window';
 import { powerSummary } from '../sim/power/summary';
 import { powerReadout } from '../sim/world/charge';
 import { commNetwork, type CommNetwork } from '../sim/world/comms';
@@ -1311,6 +1312,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   // The experiments panel (Milestone 8e): the flown vessel's instruments and their Run buttons.
   const experimentPanel = new ExperimentPanel((partId) => scene.queue({ type: 'runExperiment', partId }));
   ui.append(experimentPanel.element);
+  draggableByTitle(experimentPanel.element, 'experiments');
   const updateExperimentPanel = (): void => {
     const vessel = mode === 'flight' && !overlay.open && !mapOpen ? activeVessel(scene.state) : undefined;
     experimentPanel.update(vessel ? instrumentRows(vessel, scene.state, sim, isRailsWarp(scene.state, sim.catalog.tuning)) : null);
@@ -1318,6 +1320,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   // The power and link panel (Milestone 9): charge, sun and shadow, and whether the radio reaches home. The network is worked out a few times a second.
   const powerPanel = new PowerPanel();
   ui.append(powerPanel.element);
+  draggableByTitle(powerPanel.element, 'power-link');
   let network: CommNetwork | null = null;
   let framesSinceNetwork = 0;
   const updatePowerPanel = (): void => {

@@ -649,7 +649,7 @@ export class FlightView {
         // Milestone LF: a slow sway under the canopy.
         const sway = this.flicker ? Math.sin(frame.timeS * 1.1 + sprite.heightM) * 0.06 * vessel.parachute.open : 0;
         sprite.parachute.rotation = vessel.parachute.trailRad - vessel.angleRad + sway;
-        drawParachute(sprite.parachute, vessel.parachute.dragAreaM2, vessel.parachute.open);
+        drawParachute(sprite.parachute, vessel.parachute.dragAreaM2, vessel.parachute.open, frame.timeS);
       }
 
       this.updatePlumes(sprite, vessel, frame);

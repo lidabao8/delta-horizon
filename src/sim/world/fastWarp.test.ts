@@ -82,7 +82,7 @@ describe('engines off above 4×', () => {
 });
 
 describe('the automatic drop to 4×', () => {
-  it('comes at the step the parachute opens, not at the end of the tick, and 16× is refused while it is open', () => {
+  it('an open parachute keeps 16× all the way down (2026-11-30): no drop when it opens, and 16× is allowed under it', () => {
     // The upper stage 1,010 m up, coming down slowly (5 m/s), parachute armed: it opens below 1,000 m with the ground still over 10 s away.
     const scenario = findScenario('falling').build(sim, starterRocket());
     const vessel = activeVessel(scenario)!;
@@ -95,19 +95,14 @@ describe('the automatic drop to 4×', () => {
       ...scenario,
       vessels: [{ ...vessel, motion: { kind: 'physics', r: { x: up.x * newRadiusM, y: up.y * newRadiusM }, v: { x: ground.x - 5 * up.x, y: ground.y - 5 * up.y } } }],
     };
-    const { world, events } = ticks(start, 2000, (tick) =>
+    const { world, events } = ticks(start, 200, (tick) =>
       tick === 0 ? [{ type: 'stage' }, { type: 'stage' }, { type: 'stage' }] : tick === 1 ? [{ type: 'setWarp', index: at(16) }] : [],
     );
-    const opened = of(events, 'parachuteDeployed')[0]!;
-    const drop = of(events, 'warpStopped').find((event) => event.reason === 'parachute')!;
-    expect(drop).toBeDefined();
-    // Same step: a step's events carry its start time; the drop is checked at its end.
-    expect(drop.timeS).toBeCloseTo(opened.timeS + FIXED_DT_S, 9);
-    expect(drop.toFactor).toBe(4);
-    // Asking for 16× again under the open parachute is refused.
+    expect(of(events, 'parachuteDeployed').length).toBeGreaterThan(0);
+    expect(of(events, 'warpStopped').filter((event) => event.reason === 'parachute')).toEqual([]);
+    expect(warpFactor(world, tuning)).toBe(16);
     const again = ticks(world, 1, () => [{ type: 'setWarp', index: at(16) }]);
-    expect(of(again.events, 'warpRefused')).toEqual([expect.objectContaining({ reason: 'parachute' })]);
-    expect(warpFactor(again.world, tuning)).toBe(4);
+    expect(of(again.events, 'warpRefused')).toEqual([]);
   });
 
   it('comes at the step the ground gets close, and not one step before', () => {

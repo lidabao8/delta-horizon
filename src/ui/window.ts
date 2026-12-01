@@ -162,3 +162,48 @@ export class GameWindow {
     });
   }
 }
+
+/**
+ * Makes a panel draggable by its red title bar (a `.panel-title` or `.gw-title` inside it, found when the press lands, so a panel that
+ * rebuilds its contents keeps working). It stays in its layout until first dragged; from then on it floats where it was left, and the
+ * place is remembered under `id` like a window's.
+ */
+export function draggableByTitle(element: HTMLElement, id: string): void {
+  const place = (x: number, y: number): void => {
+    const width = globalThis.innerWidth ?? 1600;
+    const height = globalThis.innerHeight ?? 900;
+    element.classList.add('gw-dragged');
+    element.style.position = 'fixed';
+    element.style.right = 'auto';
+    element.style.bottom = 'auto';
+    element.style.margin = '0';
+    element.style.left = `${Math.max(0, Math.min(width - 60, x))}px`;
+    element.style.top = `${Math.max(0, Math.min(height - 24, y))}px`;
+  };
+  element.dataset.draggable = 'title';
+  const remembered = readPlaces()[id];
+  if (remembered) place(remembered.x, remembered.y);
+  element.addEventListener('pointerdown', (event) => {
+    const target = event.target as HTMLElement;
+    const handle = target.closest('.panel-title, .gw-title') as HTMLElement | null;
+    if (!handle || !element.contains(handle) || target.closest('.gw-tool, button')) return;
+    const rect = element.getBoundingClientRect();
+    const dx = event.clientX - rect.left;
+    const dy = event.clientY - rect.top;
+    const width = rect.width;
+    element.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    const move = (e: PointerEvent): void => {
+      place(e.clientX - dx, e.clientY - dy);
+      element.style.width = `${width}px`;
+    };
+    const up = (): void => {
+      element.removeEventListener('pointermove', move);
+      element.removeEventListener('pointerup', up);
+      const r = element.getBoundingClientRect();
+      writePlace(id, r.left, r.top);
+    };
+    element.addEventListener('pointermove', move);
+    element.addEventListener('pointerup', up);
+  });
+}

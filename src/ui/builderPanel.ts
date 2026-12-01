@@ -326,6 +326,8 @@ export class BuilderPanel {
     this.budgetWindow = new GameWindow({ id: 'builder-budget', title: 'Δv budget', onClose: () => this.toggle(this.budgetWindow), className: 'bp-window bp-budget' });
     this.budgetWindow.body.append(this.budgetSelect, this.budgetText, button('Δv map', actions.deltaVMap, 'button button-small'));
     this.budgetWindow.element.hidden = true;
+    // The report opens only when asked for (its toolbar button, or the warning badge), not over a new design.
+    this.reportWindow.element.hidden = true;
 
     // ---- Toolbar (bottom right)
     const toolbar = el('div', 'bp-toolbar');
