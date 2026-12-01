@@ -96,6 +96,8 @@ export function surfaceCrossingNu(p: number, e: number, radiusM: number, fromNu:
   const cos = (p / radiusM - 1) / e;
   if (cos <= -1 || cos >= 1) return null;
   let nu = -Math.acos(cos);
+  // An open conic comes down once, on its way in: behind the start, it never does again.
+  if (e >= 1) return nu >= fromNu ? nu : null;
   while (nu < fromNu) nu += 2 * Math.PI;
   while (nu - 2 * Math.PI >= fromNu) nu -= 2 * Math.PI;
   return nu;

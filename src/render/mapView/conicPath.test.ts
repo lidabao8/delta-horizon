@@ -46,3 +46,12 @@ describe('where a path meets the ground', () => {
     expect(surfaceCrossingNu(900, 0, 800, 0)).toBeNull();
   });
 });
+
+describe('surfaceCrossingNu on a hyperbola (2026-12-01)', () => {
+  it('finds the way down only ahead of the start, never a lap later on the other branch', () => {
+    // p = 1500, e = 2, ground at 700: r = 700 where cos ν = (1500 / 700 − 1) / 2.
+    const down = -Math.acos((1500 / 700 - 1) / 2);
+    expect(surfaceCrossingNu(1500, 2, 700, down - 0.1)).toBeCloseTo(down, 12);
+    expect(surfaceCrossingNu(1500, 2, 700, down + 0.1)).toBeNull();
+  });
+});

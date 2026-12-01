@@ -606,17 +606,22 @@ export class MapView {
     // The stretch to draw: the range given, or the whole conic (an open one between its asymptotes and inside the sphere).
     let fromNu: number;
     let toNu: number;
+    const open = shape.eccentricity >= 1;
+    let limit = open ? asymptoteTrueAnomaly(shape.eccentricity) - 1e-3 : Math.PI;
+    if (Number.isFinite(maxRadiusM)) {
+      // Stop where the conic leaves the sphere of influence.
+      const cos = (shape.semiLatusRectumM / maxRadiusM - 1) / shape.eccentricity;
+      if (shape.eccentricity > 0 && cos > -1 && cos < 1) limit = Math.min(limit, Math.acos(cos));
+    }
     if (range) {
       fromNu = range.fromNu;
       toNu = range.toNu;
-    } else {
-      const open = shape.eccentricity >= 1;
-      let limit = open ? asymptoteTrueAnomaly(shape.eccentricity) - 1e-3 : Math.PI;
-      if (Number.isFinite(maxRadiusM)) {
-        // Stop where the conic leaves the sphere of influence.
-        const cos = (shape.semiLatusRectumM / maxRadiusM - 1) / shape.eccentricity;
-        if (shape.eccentricity > 0 && cos > -1 && cos < 1) limit = Math.min(limit, Math.acos(cos));
+      // An open conic exists only between its asymptotes: past them the formula draws the other branch (2026-12-01).
+      if (open) {
+        fromNu = Math.max(-limit, Math.min(limit, fromNu));
+        toNu = Math.max(fromNu, Math.min(limit, toNu));
       }
+    } else {
       fromNu = -limit;
       toNu = limit;
     }

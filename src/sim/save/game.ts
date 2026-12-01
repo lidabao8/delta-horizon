@@ -8,6 +8,8 @@ import { stackIssues, stagingIssues } from '../vessel/blueprint';
 import { activeEngine, autoStage } from '../vessel/staging';
 import { assemble } from '../vessel/assemble';
 import { withStoredPlaces } from '../vessel/placement';
+import { sizePart } from '../vessel/sizing';
+import type { Blueprint, PartInstance } from '../data/blueprintSchema';
 import { dockRefusal, vesselAssembly } from '../vessel/merged';
 import type { Tuning } from '../data/tuningSchema';
 import { DOCK_SEPARATOR, type VesselState, type WorldState } from '../world/state';
@@ -20,7 +22,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 19;
+export const SAVE_FORMAT_VERSION = 20;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -307,7 +309,43 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
       const next = [...(researched.includes('start') ? [] : ['start']), ...researched, ...(researched.includes('basics') && !researched.includes('liquidBasics') ? ['liquidBasics'] : [])];
       return { ...world, career: { ...career, researched: next } };
     }),
+  // Version 19's tanks held propellant at 1953 kg/m³ (solids 3320); 2026-12-01 they hold the real 1000 (solids 1700). A vessel in
+  // flight keeps what it carried only up to its tanks' new capacity, so no tank is fuller than full.
+  19: (file, catalog) =>
+    eachWorld(file, (world) => ({
+      ...world,
+      vessels: Array.isArray(world['vessels']) ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? clampPropellant(vessel, catalog) : vessel)) : world['vessels'],
+    })),
 };
+
+/** Each tank's capacity (kg) of a raw vessel and its docked partners, by the key its propellant is stored under. */
+function tankCapacities(vessel: Raw, catalog: Catalog, prefix: string, out: Map<string, number>): void {
+  const blueprint = vessel['blueprint'];
+  if (isRecord(blueprint) && Array.isArray(blueprint['parts'])) {
+    for (const part of blueprint['parts']) {
+      if (!isRecord(part) || typeof part['id'] !== 'string' || typeof part['partId'] !== 'string' || !catalog.parts[part['partId']]?.tank) continue;
+      out.set(prefix + part['id'], sizePart(part as unknown as PartInstance, blueprint as unknown as Blueprint, catalog).propellantCapacityKg);
+    }
+  }
+  if (Array.isArray(vessel['docked'])) {
+    for (const dock of vessel['docked']) {
+      if (isRecord(dock) && typeof dock['dockId'] === 'string' && isRecord(dock['partner'])) tankCapacities(dock['partner'], catalog, `${prefix}${dock['dockId']}${DOCK_SEPARATOR}`, out);
+    }
+  }
+}
+
+/** A raw vessel with every tank's propellant at most its capacity. */
+function clampPropellant(vessel: Raw, catalog: Catalog): Raw {
+  if (!isRecord(vessel['propellant'])) return vessel;
+  const capacity = new Map<string, number>();
+  tankCapacities(vessel, catalog, '', capacity);
+  const propellant: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(vessel['propellant'])) {
+    const cap = capacity.get(key);
+    propellant[key] = typeof value === 'number' && cap !== undefined ? Math.min(value, cap) : value;
+  }
+  return { ...vessel, propellant };
+}
 
 /**
  * An old result key (`partId@body:band[#region]`, Milestone 8d) as a subject of the KSP-style science (Milestone KS), or null

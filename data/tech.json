@@ -3,7 +3,7 @@
     {
       "id": "start",
       "name": "Sounding rockets",
-      "description": "A capsule with a parachute and a small solid motor, as in KSP: light it and it burns to the end. Fly up to the edge of space and come back down. A launchpad for rockets up to 30 t. Opens: first hops, and the first science.",
+      "description": "A capsule with a parachute and a small solid motor, as in KSP: light it and it burns to the end. Fly high into the sky and come back down. A launchpad for rockets up to 30 t. Opens: first hops, and the first science in the air.",
       "costScience": 0,
       "requires": [],
       "unlocks": {
@@ -116,14 +116,14 @@
     {
       "id": "solidMotors",
       "name": "Longer stages",
-      "description": "Tanks and solid motors up to 4 m long. Opens: stages with enough in them for a first orbit.",
+      "description": "Tanks and solid motors up to 5 m long. Opens: stages with enough in them for a first orbit.",
       "costScience": 20,
       "requires": [
         "staging",
         "basics"
       ],
       "unlocks": {
-        "tankMaxLengthM": 4
+        "tankMaxLengthM": 5
       }
     },
     {

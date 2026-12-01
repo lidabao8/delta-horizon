@@ -711,8 +711,11 @@ export class FlightScene {
       if (Number.isFinite(patch.endS)) {
         const endState = propagateKepler(startState, body.mu, patch.endS - startS);
         let toNu = elementsFromState(endState, body.mu).trueAnomalyRad;
-        // True anomaly only grows along the path; step it forward past the start.
-        while (toNu <= elements.trueAnomalyRad) toNu += TWO_PI;
+        // True anomaly only grows along the path; step it forward past the start. An open conic has no second lap: a leg that
+        // ends where it starts (an event at once, as inside the air) runs on to where the conic leaves the sphere, never around
+        // through the other branch of the hyperbola (2026-12-01: the "X" drawn through a world).
+        if (closed) while (toNu <= elements.trueAnomalyRad) toNu += TWO_PI;
+        else if (toNu <= elements.trueAnomalyRad) toNu = Infinity;
         range = { fromNu: elements.trueAnomalyRad, toNu };
         const names = { soiExit: `Leave ${body.name}`, soiEntry: 'Encounter', atmosphereEntry: 'Atmosphere', impact: 'Impact' };
         if (patch.end !== 'none' && patch.end !== 'maneuver') {
@@ -749,8 +752,8 @@ export class FlightScene {
       const inRange = (nu: number): boolean => {
         if (!range) return true;
         let shifted = nu;
-        while (shifted < range.fromNu) shifted += TWO_PI;
-        return shifted <= range.toNu;
+        if (closed) while (shifted < range.fromNu) shifted += TWO_PI;
+        return shifted >= range.fromNu && shifted <= range.toNu;
       };
       return {
         shape: elements,

@@ -1,0 +1,209 @@
+{
+ "kind": "delta-horizon-save",
+ "formatVersion": 19,
+ "world": {
+  "timeS": 0,
+  "vessels": [
+   {
+    "id": "vessel-1",
+    "name": "Lumen Starter",
+    "blueprint": {
+     "formatVersion": 5,
+     "name": "Lumen Starter",
+     "parts": [
+      {
+       "id": "capsule",
+       "partId": "capsule",
+       "attachedTo": null,
+       "place": {
+        "x": 0,
+        "y": 0,
+        "rot": 0,
+        "flip": false
+       }
+      },
+      {
+       "id": "parachute",
+       "partId": "parachute",
+       "attachedTo": {
+        "instanceId": "capsule",
+        "node": "top"
+       },
+       "place": {
+        "x": 0,
+        "y": 0.6399999999999992,
+        "rot": 0,
+        "flip": false
+       },
+       "stage": 2
+      },
+      {
+       "id": "lander-tank",
+       "partId": "tank",
+       "params": {
+        "diameterM": 1,
+        "lengthM": 1.6
+       },
+       "attachedTo": {
+        "instanceId": "capsule",
+        "node": "bottom"
+       },
+       "place": {
+        "x": 0,
+        "y": -1.2799999999999998,
+        "rot": 0,
+        "flip": false
+       }
+      },
+      {
+       "id": "lander-engine",
+       "partId": "engine-a",
+       "params": {
+        "thrustLimit": 0.1
+       },
+       "attachedTo": {
+        "instanceId": "lander-tank",
+        "node": "bottom"
+       },
+       "place": {
+        "x": 0,
+        "y": -2.6799999999999997,
+        "rot": 0,
+        "flip": false
+       },
+       "stage": 1
+      },
+      {
+       "id": "decoupler-2",
+       "partId": "decoupler",
+       "attachedTo": {
+        "instanceId": "lander-engine",
+        "node": "bottom"
+       },
+       "place": {
+        "x": 0,
+        "y": -3.3599999999999994,
+        "rot": 0,
+        "flip": false
+       },
+       "stage": 1
+      },
+      {
+       "id": "stage-2-tank",
+       "partId": "tank",
+       "params": {
+        "diameterM": 1,
+        "lengthM": 3.2
+       },
+       "attachedTo": {
+        "instanceId": "decoupler-2",
+        "node": "bottom"
+       },
+       "place": {
+        "x": 0,
+        "y": -5.039999999999999,
+        "rot": 0,
+        "flip": false
+       }
+      },
+      {
+       "id": "stage-2-engine",
+       "partId": "engine-a",
+       "attachedTo": {
+        "instanceId": "stage-2-tank",
+        "node": "bottom"
+       },
+       "place": {
+        "x": 0,
+        "y": -7.239999999999999,
+        "rot": 0,
+        "flip": false
+       },
+       "stage": 0
+      }
+     ]
+    },
+    "propellant": {
+     "lander-tank": 2454.369260617026,
+     "stage-2-tank": 4908.738521234052
+    },
+    "bodyId": "cradle",
+    "motion": {
+     "kind": "physics",
+     "r": {
+      "x": 0,
+      "y": 720000
+     },
+     "v": {
+      "x": 2362.3787446836996,
+      "y": 0
+     }
+    },
+    "angleRad": 0,
+    "angularRateRadS": 0,
+    "throttle": 0,
+    "steer": 0,
+    "translate": {
+     "along": 0,
+     "across": 0
+    },
+    "nextStage": 1,
+    "legs": {
+     "deployed": true,
+     "changedAtS": null
+    },
+    "launchedAtS": 0,
+    "isDebris": false,
+    "sasMode": "hold",
+    "sasHoldAngleRad": 0,
+    "velocityReference": "orbit",
+    "parachute": {
+     "status": "stowed"
+    },
+    "nodes": [],
+    "records": [],
+    "science": [],
+    "fundedShare": 1,
+    "docked": [],
+    "controlPartId": null,
+    "disabledEngines": []
+   }
+  ],
+  "activeVesselId": "vessel-1",
+  "nextVesselNumber": 2,
+  "warpTarget": null,
+  "target": null,
+  "landedOn": [],
+  "career": {
+   "funds": 25000,
+   "science": 0,
+   "researched": [
+    "start",
+    "basics",
+    "liquidBasics"
+   ],
+   "milestones": [],
+   "scienceCollected": {},
+   "launchpadLevel": 0
+  },
+  "rules": {
+   "preset": "standard",
+   "fundsRewardMult": 1,
+   "scienceRewardMult": 1,
+   "partCostMult": 1,
+   "startFundsMult": 1,
+   "revertAllowed": true,
+   "quickloadAllowed": true,
+   "heatMultiplier": 1,
+   "structureFailure": true,
+   "engineHeat": true,
+   "scienceMode": false
+  },
+  "warp": {
+   "kind": "physics",
+   "factor": 1
+  }
+ },
+ "revertToLaunch": null,
+ "revertToBuilder": null
+}

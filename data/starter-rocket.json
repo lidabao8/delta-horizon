@@ -7,7 +7,7 @@
     {
       "id": "lander-tank",
       "partId": "tank",
-      "params": { "diameterM": 1, "lengthM": 1.5 },
+      "params": { "diameterM": 1, "lengthM": 3 },
       "attachedTo": { "instanceId": "capsule", "node": "bottom" }
     },
     {
@@ -20,7 +20,7 @@
     {
       "id": "stage-2-tank",
       "partId": "tank",
-      "params": { "diameterM": 1, "lengthM": 3.25 },
+      "params": { "diameterM": 1, "lengthM": 6.25 },
       "attachedTo": { "instanceId": "decoupler-2", "node": "bottom" }
     },
     { "id": "stage-2-engine", "partId": "engine-a", "attachedTo": { "instanceId": "stage-2-tank", "node": "bottom" } },
@@ -28,7 +28,7 @@
     {
       "id": "stage-1-tank",
       "partId": "tank",
-      "params": { "diameterM": 1.75, "lengthM": 2.75 },
+      "params": { "diameterM": 1.75, "lengthM": 5.5 },
       "attachedTo": { "instanceId": "decoupler-1", "node": "bottom" }
     },
     { "id": "stage-1-engine", "partId": "engine-a", "attachedTo": { "instanceId": "stage-1-tank", "node": "bottom" } }

@@ -73,7 +73,7 @@ export class UpcomingPanel {
     if (key === this.lastKey) return;
     this.lastKey = key;
     if (shown.length === 0) {
-      this.list.replaceChildren(el('div', 'upcoming-empty', 'Nothing ahead: every flight coasts on a closed orbit.'));
+      this.list.replaceChildren(el('div', 'upcoming-empty', 'Nothing ahead.'));
       return;
     }
     this.list.replaceChildren(

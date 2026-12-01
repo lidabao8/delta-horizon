@@ -58,7 +58,7 @@
         "maxDiameterM": 4.0,
         "minLengthM": 0.375,
         "maxLengthM": 9.5,
-        "propellantDensityKgM3": 1953.125,
+        "propellantDensityKgM3": 1000,
         "dryMassFraction": 0.1
       },
       "maxAmbientPressurePa": 400000
@@ -252,11 +252,11 @@
         "maxDiameterM": 4.0,
         "minLengthM": 1.0,
         "maxLengthM": 9.5,
-        "propellantDensityKgM3": 3320.3125,
+        "propellantDensityKgM3": 1700,
         "dryMassFraction": 0.08
       },
       "engine": {
-        "thrustVacN": 600000,
+        "thrustVacN": 307200,
         "ispVacS": 250,
         "ispSlS": 225,
         "solid": true

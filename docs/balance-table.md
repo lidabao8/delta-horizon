@@ -20,7 +20,7 @@
 | Radial Decoupler | 60 | ₣400 | 0.25 × 0.75 | radial decoupler | Side boosters |
 | Landing Leg | 90 | ₣700 | 0.375 × 1.5 | landing leg | Landing legs |
 | Drogue Chute | 25 | ₣250 | 0.5 × 0.25 | drogue 20 m² | Re-entry |
-| Solid Rocket Motor | 300 | ₣900 | 1 × 2 | 600 kN, Isp 250/225 s; solid, 5216 kg propellant | Sounding rockets |
+| Solid Rocket Motor | 300 | ₣900 | 1 × 2 | 307.2 kN, Isp 250/225 s; solid, 2670 kg propellant | Sounding rockets |
 | Heavy Engine | 2400 | ₣9,000 | 2 × 1.75 | 1.5k kN, Isp 300/285 s; gimbal 3° | Heavy lifters |
 | Nuclear Engine | 2500 | ₣12,000 | 1 × 2 | 60 kN, Isp 800/185 s; gimbal 2° | Nuclear propulsion |
 | Ion Engine | 250 | ₣9,000 | 0.75 × 0.75 | 1.5 kN, Isp 4000/150 s; draws 1000 W | Electric propulsion |
@@ -70,7 +70,7 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Stability system | 18 | Sounding rockets | — | SAS prograde, SAS retrograde, SAS radialOut, SAS radialIn |
 | Heavy tanks | 90 | Wider tanks, Staging | orbit | tanks ≤ 2 m wide, tanks ≤ 9.5 m long |
 | Orbital navigation | 45 | Stability system | orbit | SAS maneuver, maneuver nodes |
-| Longer stages | 20 | Staging, Liquid engines | — | tanks ≤ 4 m long |
+| Longer stages | 20 | Staging, Liquid engines | — | tanks ≤ 5 m long |
 | Re-entry | 15 | Orbital navigation | orbit | Heat Shield, Drogue Chute |
 | Deep throttling | 45 | Stability system | orbit | thrust limit down to 10% |
 | Vacuum engine | 45 | Staging, Wider tanks, Stability system | reachSpace | Vacuum Engine |
