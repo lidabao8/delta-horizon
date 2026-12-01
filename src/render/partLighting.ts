@@ -2,6 +2,7 @@ import { Filter, GlProgram, Matrix, type Container, type FilterSystem, type Rend
 import { isSideways, type Assembly, type StackPart } from '../sim/vessel/assemble';
 import { CAPSULE_TOP, noseHalf } from './parts/command';
 import { engineKind, engineProfile } from './parts/engines';
+import { SHIELD_RIM, shieldHalf } from './parts/recovery';
 import { shroudsOf } from './flightView/shrouds';
 
 /**
@@ -44,7 +45,7 @@ function profile(part: StackPart): { readonly t0: number; readonly t1: number; r
   const def = part.def;
   if (def.command && !def.command.uncrewed) return [{ t0: 0, t1: 1, r0: half, r1: CAPSULE_TOP * d }];
   // Each engine form's own outline (Milestone PA): its nozzle in three frusta, then its body pieces.
-  if (def.engine) return engineProfile(engineKind(def)).map((piece) => ({ t0: piece.t0, t1: piece.t1, r0: piece.r0 * d, r1: piece.r1 * d }));
+  if (def.engine) return engineProfile(engineKind(def), d, part.heightM).map((piece) => ({ t0: piece.t0, t1: piece.t1, r0: piece.r0 * d, r1: piece.r1 * d }));
   if (def.shape === 'cone') {
     const r = (t: number) => d * noseHalf(t);
     return [
@@ -60,7 +61,14 @@ function profile(part: StackPart): { readonly t0: number; readonly t1: number; r
   }
   if (def.decoupler && part.topFraction !== undefined) return [{ t0: 0, t1: 1, r0: half, r1: half * part.topFraction }];
   if (def.shape === 'taper') return [{ t0: 0, t1: 1, r0: half, r1: half * (def.topFraction ?? 0.5) }];
-  if (def.heatShield) return [{ t0: 0, t1: 0.7, r0: half, r1: half * 0.82 }, { t0: 0.7, t1: 1, r0: half * 0.82, r1: half * 0.82 }];
+  if (def.heatShield && !def.heatShield.inflatedDiameterM) {
+    // The rounded dish (Milestone PA): four frusta following its curve, then the rim.
+    const aspect = part.heightM / d;
+    const dishT = 1 - SHIELD_RIM;
+    const ts = [0, 0.12, 0.3, 0.55, 1].map((k) => k * dishT);
+    const pieces = ts.slice(1).map((t1, i) => ({ t0: ts[i]!, t1, r0: half * shieldHalf(ts[i]!, aspect), r1: half * shieldHalf(t1, aspect) }));
+    return [...pieces, { t0: dishT, t1: 1, r0: half, r1: half }];
+  }
   if (def.dockingPort?.kind === 'stack') return [{ t0: 0, t1: 1, r0: half, r1: half * 0.8 }];
   if (def.generator) return [{ t0: 0, t1: 1, r0: half * 0.6, r1: half * 0.6 }];
   return [{ t0: 0, t1: 1, r0: half, r1: half }];

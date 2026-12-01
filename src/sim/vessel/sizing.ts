@@ -13,11 +13,20 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
   let heightM = def.heightM;
   let dryMassKg = def.dryMassKg;
   let propellantCapacityKg = 0;
+  // The definition this instance uses: the catalog's own, except for a solid motor resized away from its catalog size.
+  let sizedDef = def;
   if (def.tank) {
     diameterM = params.diameterM ?? def.diameterM;
     heightM = params.lengthM ?? def.heightM;
     const volumeM3 = Math.PI * (diameterM / 2) ** 2 * heightM;
     propellantCapacityKg = volumeM3 * def.tank.propellantDensityKgM3;
+    // A solid motor resized like a tank (2026-11-30): its thrust and its own dry mass scale with its volume, so it burns for the same
+    // time at any size. At the catalog size nothing changes (the catalog's definition object itself is kept).
+    if (def.engine && (diameterM !== def.diameterM || heightM !== def.heightM)) {
+      const scale = (diameterM * diameterM * heightM) / (def.diameterM * def.diameterM * def.heightM);
+      sizedDef = { ...def, engine: { ...def.engine, thrustVacN: def.engine.thrustVacN * scale } };
+      dryMassKg = def.dryMassKg * scale;
+    }
     dryMassKg += propellantCapacityKg * def.tank.dryMassFraction;
   }
 
@@ -33,7 +42,7 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
 
   return {
     instanceId: instance.id,
-    def,
+    def: sizedDef,
     diameterM,
     heightM,
     dryMassKg,

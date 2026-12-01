@@ -7,8 +7,8 @@ import { band, crinkle, flange, hatch, led, lod, porthole, rivets, seam, stringe
  * `partLighting.ts`.
  */
 
-/** The capsule's top half-width, as a fraction of its diameter (its lit profile uses the same). */
-export const CAPSULE_TOP = 0.3;
+/** The capsule's top half-width, as a fraction of its diameter (its lit profile uses the same): 0.5 m across on the 1 m capsule, so 0.5 m parts sit flush. */
+export const CAPSULE_TOP = 0.25;
 
 /**
  * The crew capsule, symmetric about its centre line: a white cone on a dark heat shield, a bolted lip, an orange band, panel seams,
@@ -47,8 +47,8 @@ export function drawCapsule(g: Pen, cx: number, y: number, h: number, d: number)
 }
 
 /**
- * The probe core: an eight-sided avionics drum (alternate facets a shade apart), a gold foil wrap, a chamfered top plate with a
- * small sensor dome, status lights and a bolted foot.
+ * The probe core: an eight-sided avionics drum (alternate facets a shade apart), a gold foil wrap, a chamfered top plate, status
+ * lights and a bolted foot.
  */
 export function drawProbeCore(g: Pen, cx: number, y: number, h: number, d: number): void {
   const half = d / 2;
@@ -67,10 +67,9 @@ export function drawProbeCore(g: Pen, cx: number, y: number, h: number, d: numbe
   led(g, cx - d * 0.16, at(0.7), d * 0.016, PALETTE.accentGreen);
   led(g, cx - d * 0.08, at(0.7), d * 0.016, PALETTE.accentAmber);
   if (lod(2)) for (let k = 0; k < 4; k += 1) g.rect(cx + d * (0.06 + k * 0.05), at(0.66), d * 0.025, h * 0.09).fill(PALETTE.metalBlack);
-  // The chamfered top plate and the sensor dome.
+  // The chamfered top plate.
   g.poly([cx - half, at(0.84), cx + half, at(0.84), cx + half * 0.9, at(1), cx - half * 0.9, at(1)]).fill(PALETTE.metalLight);
   seam(g, cx, at(0.9), half * 0.95, PALETTE.metalMid);
-  g.ellipse(cx + d * 0.18, at(1) - h * 0.005, d * 0.07, h * 0.05).fill(PALETTE.bolt);
   flange(g, cx, y, half, h * 0.06, PALETTE.metalMid);
 }
 

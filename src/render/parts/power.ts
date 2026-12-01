@@ -1,5 +1,6 @@
 import { PALETTE, shade } from '../palette';
 import { trefoil } from './engines';
+import { mountPlate } from './science';
 import { flange, grille, hazard, led, lod, pipe, rivets, stringers, sx, type Pen } from './kit';
 
 /**
@@ -36,24 +37,25 @@ export function drawBatteryPack(g: Pen, cx: number, y: number, h: number, d: num
   rivets(g, cx, y + h * 0.175, r, Math.min(0.02, h * 0.02), PALETTE.metalLight, 0.12);
 }
 
-/** A battery cell (small, surface-mounted): a green cylinder with a pale label, a dark band, and a terminal cap. */
+/** A battery cell (surface-mounted): on its bolted plate, a green cell with a pale label, a charge gauge and a terminal at each end. */
 export function drawBatteryCell(g: Pen, cx: number, y: number, w: number, h: number): void {
-  const r = w * 0.3;
-  g.rect(cx - w * 0.4, y, w * 0.8, h * 0.08).fill(PALETTE.metalDark);
-  g.rect(cx - r, y + h * 0.08, 2 * r, h * 0.7).fill(PALETTE.batteryGreen);
-  g.rect(cx - r, y + h * 0.32, 2 * r, h * 0.2).fill(PALETTE.labelPale);
-  if (lod(2)) g.rect(cx - r * 0.6, y + h * 0.39, r * 0.9, h * 0.05).fill(PALETTE.batteryGreen);
-  g.rect(cx - r, y + h * 0.16, 2 * r, h * 0.05).fill(PALETTE.metalBlack);
-  g.rect(cx - r * 0.35, y + h * 0.78, r * 0.7, h * 0.16).fill(PALETTE.metalLight);
-  g.rect(cx - r * 0.2, y + h * 0.94, r * 0.4, h * 0.06).fill(PALETTE.bolt);
+  mountPlate(g, cx, y, w, h);
+  const bw = w * 0.66;
+  const bh = h * 0.56;
+  const by = y + (h - bh) / 2;
+  g.roundRect(cx - bw / 2, by, bw, bh, bh * 0.2).fill(PALETTE.batteryGreen);
+  g.rect(cx - bw * 0.3, by + bh * 0.2, bw * 0.6, bh * 0.6).fill(PALETTE.labelPale);
+  if (lod(1)) for (let k = 0; k < 4; k += 1) g.rect(cx - bw * 0.24 + k * bw * 0.13, by + bh * 0.3, bw * 0.09, bh * 0.4).fill(k < 3 ? PALETTE.chargeFull : PALETTE.chargeEmpty);
+  g.rect(cx - bw / 2 - w * 0.04, by + bh * 0.3, w * 0.04, bh * 0.4).fill(PALETTE.accentRed);
+  g.rect(cx + bw / 2, by + bh * 0.3, w * 0.04, bh * 0.4).fill(PALETTE.metalBlack);
 }
 
-/** Solar cells (surface-mounted): a silver frame round two rows of blue cells, each with a lighter top half and a bus line. */
+/** Solar cells (surface-mounted): a bolted silver frame round two rows of blue cells, each with a lighter top half and a bus line. */
 export function drawSolarCells(g: Pen, cx: number, bottom: number, w: number, h: number): void {
-  g.rect(cx - w / 2, bottom, w, h).fill(PALETTE.metalLight);
+  mountPlate(g, cx, bottom, w, h);
+  const pad = Math.min(w, h) * 0.16;
   const cols = Math.max(3, Math.round(w / 0.07));
   const rows = 2;
-  const pad = Math.min(w, h) * 0.08;
   const cw = (w - 2 * pad) / cols;
   const rh = (h - 2 * pad) / rows;
   for (let i = 0; i < cols; i += 1) {
@@ -200,33 +202,47 @@ export function drawRtg(g: Pen, cx: number, y: number, h: number, d: number): vo
   g.rect(cx - r * 1.2, y, r * 2.4, h * 0.08).fill(PALETTE.metalDark);
 }
 
-/** A fission reactor: a bolted base, a containment drum with a hazard band and trefoil, rod housings on top, loop pipes with valves. */
+/**
+ * A fission reactor, symmetric: full-width bolted flanges at top and bottom (so it sits solidly on whatever it joins), a containment
+ * drum with a hazard band, and a central window framed in dark steel showing the control rods, copper and steel, with the core's
+ * cyan glow between them; coolant pipes with valves at ±55° and a trefoil on each side.
+ */
 export function drawReactor(g: Pen, cx: number, y: number, h: number, d: number): void {
   const r = d / 2;
-  const baseH = h * 0.14;
-  const vesselTop = y + h * 0.86;
-  g.rect(cx - r, y + baseH, d, vesselTop - y - baseH).fill(PALETTE.metalMid);
-  stringers(g, cx, y + baseH, vesselTop, r, r, 10, shade(PALETTE.metalMid, 0.88), d * 0.012, 2);
-  flange(g, cx, y, r, baseH, PALETTE.metalDark);
-  const span = vesselTop - y - baseH;
-  hazard(g, cx - r, y + baseH + span * 0.5, d, span * 0.14, span * 0.12);
-  trefoil(g, cx, y + baseH + span * 0.26, r * 0.2);
-  // Rod housings on top, with orange caps.
-  for (const dx of [-0.42, 0, 0.42]) {
-    g.rect(cx + dx * r - r * 0.09, vesselTop, r * 0.18, h * 0.11).fill(PALETTE.metalDark);
-    g.rect(cx + dx * r - r * 0.12, vesselTop + h * 0.1, r * 0.24, h * 0.04).fill(PALETTE.accentOrange);
+  const flangeH = h * 0.1;
+  const bodyY = y + flangeH;
+  const bodyTop = y + h - flangeH;
+  const span = bodyTop - bodyY;
+  g.rect(cx - r, bodyY, d, span).fill(PALETTE.metalMid);
+  stringers(g, cx, bodyY, bodyTop, r, r, 10, shade(PALETTE.metalMid, 0.88), d * 0.012, 2);
+  hazard(g, cx - r, bodyTop - span * 0.12, d, span * 0.08, span * 0.08);
+  // The rod window.
+  const winW = d * 0.36;
+  const winY = bodyY + span * 0.12;
+  const winH = span * 0.68;
+  g.rect(cx - winW / 2 - d * 0.03, winY - d * 0.03, winW + d * 0.06, winH + d * 0.06).fill(PALETTE.metalDark);
+  g.rect(cx - winW / 2, winY, winW, winH).fill(PALETTE.metalBlack);
+  g.rect(cx - winW / 2, winY, winW, winH).fill({ color: PALETTE.accentCyan, alpha: 0.35 });
+  const rods = 5;
+  for (let k = 0; k < rods; k += 1) {
+    const x = cx - winW / 2 + (winW * (k + 0.5)) / rods;
+    const rw = (winW / rods) * 0.5;
+    const top = winY + winH * (k % 2 === 0 ? 1 : 0.86);
+    g.rect(x - rw / 2, winY, rw, top - winY).fill(k % 2 === 0 ? PALETTE.copper : PALETTE.metalLight);
+    if (lod(2)) g.rect(x - rw * 0.3, winY, rw * 0.15, top - winY).fill(shade(k % 2 === 0 ? PALETTE.copper : PALETTE.metalLight, 1.3));
   }
-  g.rect(cx - r, vesselTop - h * 0.03, d, h * 0.04).fill(PALETTE.metalLight);
-  // A gauge, and loop pipes at ±55° with a valve each.
-  if (lod(1)) {
-    g.circle(cx + r * 0.55, y + baseH + span * 0.28, r * 0.09).fill(PALETTE.bolt);
-    g.circle(cx + r * 0.55, y + baseH + span * 0.28, r * 0.06).fill(PALETTE.metalBlack);
+  if (lod(2)) {
+    for (const [fx, fy] of [[-1, 0], [1, 0], [-1, 1], [1, 1]] as const) g.circle(cx + fx * (winW / 2 + d * 0.015), winY + fy * winH, d * 0.012).fill(PALETTE.bolt);
   }
+  for (const k of [-1, 1]) trefoil(g, cx + k * r * 0.62, bodyY + span * 0.36, r * 0.13);
+  // Coolant pipes at ±55° with a valve each.
   for (const side of [-1, 1]) {
     const px = sx(cx, r, side * 0.97);
-    pipe(g, px, y + baseH, vesselTop + h * 0.02, r * 0.05, PALETTE.metalBlack, 0);
-    g.rect(px - r * 0.07, y + h * 0.36, r * 0.14, h * 0.05).fill(PALETTE.accentOrange);
-    if (lod(2)) g.circle(px, y + h * 0.7, r * 0.07).fill(PALETTE.metalLight);
+    pipe(g, px, bodyY, bodyTop, r * 0.045, PALETTE.metalBlack, 0);
+    g.rect(px - r * 0.07, bodyY + span * 0.6, r * 0.14, span * 0.06).fill(PALETTE.accentOrange);
   }
-  grille(g, cx - r * 0.5, y + baseH + span * 0.84, r * 0.5, span * 0.08, 5, PALETTE.metalDark);
+  grille(g, cx, bodyY + span * 0.05, winW, span * 0.05, 6, PALETTE.metalDark);
+  // The flanges, full width, bolted.
+  flange(g, cx, y, r, flangeH, PALETTE.metalDark);
+  flange(g, cx, y + h - flangeH, r, flangeH, PALETTE.metalDark, true);
 }

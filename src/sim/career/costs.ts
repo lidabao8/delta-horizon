@@ -9,7 +9,9 @@ export function partCostFunds(part: StackPart, catalog: Catalog, partCostMult = 
   const structure = part.def.tank ? Math.PI * (part.diameterM / 2) ** 2 * part.heightM * catalog.career.tankCostPerM3 : 0;
   // A resizable part (the nose cone) costs the catalog price at its catalog size, and scales with its volume away from it.
   const def = part.def;
-  const scale = def.resize && (part.diameterM !== def.diameterM || part.heightM !== def.heightM) ? (part.diameterM ** 2 * part.heightM) / (def.diameterM ** 2 * def.heightM) : 1;
+  // A solid motor resized like a tank (2026-11-30) scales its own price the same way.
+  const scales = Boolean(def.resize || (def.tank && def.engine));
+  const scale = scales && (part.diameterM !== def.diameterM || part.heightM !== def.heightM) ? (part.diameterM ** 2 * part.heightM) / (def.diameterM ** 2 * def.heightM) : 1;
   return (def.costFunds * scale + structure) * partCostMult;
 }
 

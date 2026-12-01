@@ -6,7 +6,7 @@ import { drawAdapter, drawCapsule, drawFairing, drawNoseCone, drawProbeCore } fr
 import { drawLongAntenna, drawDish, drawRelayDish, drawSmallRelay, drawWhip } from '../parts/comms';
 import { drawRcsBlock, drawReactionWheel } from '../parts/control';
 import { drawEngine, nozzleExitWidthM, swings } from '../parts/engines';
-import { withTier, type Tier } from '../parts/kit';
+import { smoothPen, withTier, type Tier } from '../parts/kit';
 import { drawBatteryCell, drawBatteryPack, drawFoldingWing, drawReactor, drawRtg, drawSolarCells, drawWingHousing } from '../parts/power';
 import { drawChutePack, drawDroguePack, drawHeatShield, drawInflatableShield, drawLegShape } from '../parts/recovery';
 import { drawBarometer, drawMagnetometer, drawSeismometer, drawThermometer } from '../parts/science';
@@ -32,8 +32,10 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
  */
 export { tierFor } from '../parts/kit';
 
-function drawVesselNow(g: Graphics, assembly: Assembly, legsOut: number, animatedBells: boolean, panels: Readonly<Record<string, number>>): void {
-  g.clear();
+function drawVesselNow(graphics: Graphics, assembly: Assembly, legsOut: number, animatedBells: boolean, panels: Readonly<Record<string, number>>): void {
+  graphics.clear();
+  // Every part is drawn through a pen that keeps small circles round (Milestone PA).
+  const g = smoothPen(graphics);
   // A part turned end for end (a docked partner's, Milestone 7b) is drawn upside down about its own centre:
   // its sides are already right where it sits, only its top and bottom swap.
   const pen = (part: StackPart): Graphics => (part.reversed ? (upsideDown(g, part.centreM) as unknown as Graphics) : g);

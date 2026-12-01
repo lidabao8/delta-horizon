@@ -116,15 +116,43 @@ export const ENGINE_BODIES: Readonly<Record<EngineKind, readonly ProfilePiece[]>
   ],
 };
 
-/** The whole lit profile of an engine (nozzle then body), fractions of its height and diameter. */
-export function engineProfile(kind: EngineKind): ProfilePiece[] {
-  const joint = BELLS[kind].joint;
+/**
+ * A solid motor's heights (Milestone PA: it can be resized like a tank), as fractions of its height `h` for a motor `d` wide: the
+ * nozzle and the aft skirt are sized by the diameter and the forward ring is fixed, so a long motor gets a longer casing, not a longer
+ * nozzle. At the catalog size (1 × 2 m) this is the same as `BELLS.solid` and `ENGINE_BODIES.solid`.
+ */
+export function solidHeights(d: number, h: number): { readonly joint: number; readonly skirtTop: number; readonly ringBottom: number } {
+  const nozzle = Math.min(0.24 * d, 0.2 * h);
+  const skirt = Math.min(0.36 * d, 0.22 * h);
+  const ring = Math.min(0.1 * d, 0.06 * h);
+  return { joint: nozzle / h, skirtTop: (nozzle + skirt) / h, ringBottom: 1 - ring / h };
+}
+
+/** The nozzle geometry of a form at a size: `BELLS`, with a solid motor's joint following its length. */
+export function bellGeometry(kind: EngineKind, d = 1, h = 2): BellGeometry {
+  return kind === 'solid' ? { ...BELLS.solid, joint: solidHeights(d, h).joint } : BELLS[kind];
+}
+
+/** A form's body pieces at a size: `ENGINE_BODIES`, with a solid motor's following its length. */
+export function engineBodies(kind: EngineKind, d = 1, h = 2): readonly ProfilePiece[] {
+  if (kind !== 'solid') return ENGINE_BODIES[kind];
+  const { joint, skirtTop, ringBottom } = solidHeights(d, h);
+  return [
+    { t0: joint, t1: skirtTop, r0: 0.5, r1: 0.46 },
+    { t0: skirtTop, t1: ringBottom, r0: 0.46, r1: 0.46 },
+    { t0: ringBottom, t1: 1, r0: 0.44, r1: 0.44 },
+  ];
+}
+
+/** The whole lit profile of an engine (nozzle then body), fractions of its height and diameter, for a part `d` wide and `h` tall. */
+export function engineProfile(kind: EngineKind, d = 1, h = kind === 'solid' ? 2 : 1): ProfilePiece[] {
+  const joint = bellGeometry(kind, d, h).joint;
   const r = (t: number): number => bellHalfWidth(kind, 1, t);
   return [
     { t0: 0, t1: joint / 3, r0: r(0), r1: r(1 / 3) },
     { t0: joint / 3, t1: (2 * joint) / 3, r0: r(1 / 3), r1: r(2 / 3) },
     { t0: (2 * joint) / 3, t1: joint, r0: r(2 / 3), r1: r(1) },
-    ...ENGINE_BODIES[kind],
+    ...engineBodies(kind, d, h),
   ];
 }
 
@@ -264,20 +292,27 @@ export function drawEngine(g: Pen, def: PartDef, cx: number, y: number, h: numbe
       break;
     }
     case 'solid': {
-      // The aft skirt, the casing in three segments with bolted joints, a roll pattern up top, and the forward ring.
-      piece(0.12, 0.3, 0.5, 0.46, PALETTE.metalMid);
-      stringers(g, cx, at(0.12), at(0.3), W(0.5), W(0.46), 7, PALETTE.metalDark, W(0.014));
-      g.rect(cx - W(0.48), at(0.13), W(0.96), h * 0.012).fill(PALETTE.metalDark);
-      piece(0.3, 0.95, 0.46, 0.46, PALETTE.engineSolid);
-      g.rect(cx - W(0.46), at(0.5), W(0.92), h * 0.07).fill(PALETTE.accentOrange);
+      // The aft skirt, the casing in bolted segments (one about every 0.8 diameters), an orange band, a roll pattern up top, the
+      // forward ring. Heights follow the motor's length (`solidHeights`).
+      const { joint, skirtTop, ringBottom } = solidHeights(d, h);
+      piece(joint, skirtTop, 0.5, 0.46, PALETTE.metalMid);
+      stringers(g, cx, at(joint), at(skirtTop), W(0.5), W(0.46), 7, PALETTE.metalDark, W(0.014));
+      g.rect(cx - W(0.48), at(joint) + d * 0.02, W(0.96), d * 0.024).fill(PALETTE.metalDark);
+      piece(skirtTop, ringBottom, 0.46, 0.46, PALETTE.engineSolid);
+      const casingM = (ringBottom - skirtTop) * h;
+      const segments = Math.max(2, Math.round(casingM / (0.8 * d)));
+      const segmentM = casingM / segments;
+      const casingY = at(skirtTop);
+      g.rect(cx - W(0.46), casingY + segmentM * 0.35, W(0.92), Math.min(segmentM * 0.22, d * 0.14)).fill(PALETTE.accentOrange);
       if (lod(1)) {
-        // The roll pattern: a black quarter, then a black band.
-        g.rect(cx, at(0.82), W(0.46), h * 0.1).fill(PALETTE.hazardBlack);
-        g.rect(cx - W(0.46), at(0.72), W(0.46), h * 0.1).fill(PALETTE.hazardBlack);
+        // The roll pattern on the top segment: a black quarter over a black band on the other side.
+        const top = casingY + casingM - segmentM;
+        g.rect(cx, top + segmentM * 0.55, W(0.46), segmentM * 0.3).fill(PALETTE.hazardBlack);
+        g.rect(cx - W(0.46), top + segmentM * 0.2, W(0.46), segmentM * 0.3).fill(PALETTE.hazardBlack);
       }
-      for (const t of [0.44, 0.66]) flange(g, cx, at(t), W(0.46), h * 0.025, PALETTE.metalMid);
-      flange(g, cx, at(0.3), W(0.46), h * 0.02, PALETTE.metalDark);
-      flange(g, cx, at(0.95), W(0.44), h * 0.05, PALETTE.metalDark, true);
+      for (let k = 1; k < segments; k += 1) flange(g, cx, casingY + segmentM * k - d * 0.025, W(0.46), d * 0.05, PALETTE.metalMid);
+      flange(g, cx, casingY, W(0.46), d * 0.04, PALETTE.metalDark);
+      flange(g, cx, at(ringBottom), W(0.44), h * (1 - ringBottom), PALETTE.metalDark, true);
       break;
     }
   }
@@ -303,7 +338,7 @@ export function trefoil(g: Pen, x: number, y: number, r: number): void {
 
 /** The nozzle, turned by `swingRad` about its joint (positive is counter-clockwise on screen). */
 export function drawBell(g: Pen, kind: EngineKind, cx: number, y: number, h: number, d: number, swingRad = 0): void {
-  const geometry = BELLS[kind];
+  const geometry = bellGeometry(kind, d, h);
   const jointY = y + h * geometry.joint;
   const length = jointY - y;
   const cos = Math.cos(swingRad);

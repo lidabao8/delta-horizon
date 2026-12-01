@@ -76,6 +76,7 @@ export const PALETTE = {
   dishFace: 0xd4d8de,
   dishRim: 0xe8eaee,
   lampLens: 0xf2d56b,
+  glassPale: 0xd7e3ec,
 
   plumeOuter: 0xff9a3c,
   plumeCore: 0xfff2c4,

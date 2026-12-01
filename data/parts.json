@@ -230,10 +230,10 @@
         "bottomCd": 1.25
       },
       "tank": {
-        "minDiameterM": 1.0,
-        "maxDiameterM": 1.0,
-        "minLengthM": 2.0,
-        "maxLengthM": 2.0,
+        "minDiameterM": 0.5,
+        "maxDiameterM": 4.0,
+        "minLengthM": 1.0,
+        "maxLengthM": 9.5,
         "propellantDensityKgM3": 3320.3125,
         "dryMassFraction": 0.08
       },
@@ -652,7 +652,7 @@
       "id": "probe-core",
       "name": "Probe Core",
       "dryMassKg": 60,
-      "diameterM": 0.75,
+      "diameterM": 1,
       "heightM": 0.5,
       "crashToleranceMS": 10,
       "costFunds": 1500,

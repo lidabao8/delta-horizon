@@ -23,7 +23,7 @@ import { terrainHeightM } from '../../sim/bodies/terrain';
 import { PartLightingFilter, lightInDrawing, litShapes } from '../partLighting';
 import { StarLayer } from './stars';
 import { drawBell, engineKind } from '../parts/engines';
-import { tierFor, withTier, type Tier } from '../parts/kit';
+import { smoothPen, tierFor, withTier, type Tier } from '../parts/kit';
 import { drawVessel, drawnX, plumeSources, swingingEngines, type BurningEngine, type PlumeSource } from './vesselGraphic';
 
 /**
@@ -547,7 +547,7 @@ export class FlightView {
       if (Math.abs(swingRad - bell.swingRad) < 0.002) continue;
       bell.swingRad = swingRad;
       bell.g.clear();
-      withTier(sprite.tier, () => drawBell(bell.g, engineKind(part.def), drawnX(part), part.bottomM, part.heightM, part.diameterM, swingRad));
+      withTier(sprite.tier, () => drawBell(smoothPen(bell.g), engineKind(part.def), drawnX(part), part.bottomM, part.heightM, part.diameterM, swingRad));
     }
   }
 

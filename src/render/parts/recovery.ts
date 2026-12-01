@@ -1,5 +1,5 @@
 import { PALETTE, shade } from '../palette';
-import { band, flange, hazard, lod, rivets, seam, stringers, sx, type Pen } from './kit';
+import { flange, hazard, lod, rivets, seam, stringers, sx, type Pen } from './kit';
 
 /**
  * Recovery and landing (Milestone PA, family D): the main and drogue chute packs, the landing leg in any pose, the heat shield and
@@ -92,42 +92,80 @@ export function drawLegShape(g: Pen, leg: LegShape): void {
   if (lod(2)) g.circle(hinge.x, hinge.y, strutM * 0.2).fill(PALETTE.metalBlack);
 }
 
+/** Fraction of a heat shield's height its bolted rim takes at the top; the dish fills the rest. */
+export const SHIELD_RIM = 0.2;
+
 /**
- * A heat shield: a dark ablator frustum, widest at the face that meets the air, with ring bands, radial seams and lighter tiles at
- * their true angles, under a bolted metal collar.
+ * The heat shield dish's half-width at `t` of its height (0 the lowest point, at the centre; `1 - SHIELD_RIM` where it meets the
+ * rim), as a fraction of the part's half-width: a spherical cap, so the face that meets the air is rounded, like SFS's and KSP's.
+ * `aspect` is the height over the diameter.
+ */
+export function shieldHalf(t: number, aspect: number): number {
+  const sag = (1 - SHIELD_RIM) * aspect; // the dish's depth, in diameters
+  const radius = (0.25 + sag * sag) / (2 * sag); // its sphere's radius, in diameters
+  const z = Math.min(sag, Math.max(0, t * aspect));
+  return Math.min(1, Math.sqrt(Math.max(0, radius * radius - (radius - z) ** 2)) / 0.5);
+}
+
+/**
+ * A heat shield: a rounded dish of dark ablator, curving down to its lowest point at the centre, with ring bands and radial seams that
+ * follow its curve and lighter tiles between them, under a bolted metal rim that meets the part above flat and full width.
  */
 export function drawHeatShield(g: Pen, cx: number, y: number, h: number, d: number): void {
   const r = d / 2;
-  const ablatorH = h * 0.7;
-  const topR = r * 0.82;
-  band(g, cx, y, y + ablatorH, r, topR, PALETTE.ablator);
-  const radiusAt = (t: number): number => r + (topR - r) * t;
-  const line = shade(PALETTE.ablator, 0.5);
-  if (lod(1)) {
-    for (const t of [0.3, 0.62]) {
-      const rr = radiusAt(t);
-      g.rect(cx - rr, y + ablatorH * t - h * 0.012, 2 * rr, h * 0.024).fill(line);
+  const aspect = h / d;
+  const dishT = 1 - SHIELD_RIM;
+  const w = (t: number): number => r * shieldHalf(t, aspect);
+  const at = (t: number): number => y + h * t;
+  const steps = 14;
+  const curve = (from: number, to: number, scale = 1): number[] => {
+    const pts: number[] = [];
+    for (let i = 0; i <= steps; i += 1) {
+      const t = from + ((to - from) * i) / steps;
+      pts.push(cx + w(t) * scale, at(t));
     }
-    for (let k = -4; k <= 4; k += 1) {
-      const theta = (k * Math.PI) / 9;
-      const x0 = sx(cx, r, theta);
-      const x1 = sx(cx, topR, theta);
-      const w = Math.min(h * 0.01, d * 0.004);
-      g.poly([x0 - w, y, x0 + w, y, x1 + w, y + ablatorH, x1 - w, y + ablatorH]).fill(line);
+    return pts;
+  };
+  // The dish outline: up the right side from the centre, across the top, and down the left.
+  const right = curve(0, dishT);
+  const left: number[] = [];
+  for (let i = right.length - 2; i >= 0; i -= 2) left.push(2 * cx - right[i]!, right[i + 1]!);
+  g.poly([...right, ...left]).fill(PALETTE.ablator);
+  const line = shade(PALETTE.ablator, 0.55);
+  if (lod(1)) {
+    for (const t of [0.22, 0.48]) {
+      const half = w(t);
+      g.rect(cx - half, at(t) - h * 0.012, 2 * half, h * 0.024).fill(line);
+    }
+    // Radial seams converging on the centre, at their true angles round the dish.
+    for (let k = -3; k <= 3; k += 1) {
+      const theta = (k * Math.PI) / 8;
+      const pts: number[] = [];
+      const ww = Math.max(0.006, d * 0.004);
+      for (let i = 1; i <= 8; i += 1) {
+        const t = (dishT * i) / 8;
+        pts.push(cx + w(t) * Math.sin(theta) - ww, at(t));
+      }
+      for (let i = 8; i >= 1; i -= 1) {
+        const t = (dishT * i) / 8;
+        pts.push(cx + w(t) * Math.sin(theta) + ww, at(t));
+      }
+      g.poly(pts).fill(line);
     }
   }
   if (lod(2)) {
-    for (let k = -4; k < 4; k += 2) {
-      const t0 = ((k + 0.12) * Math.PI) / 9;
-      const t1 = ((k + 0.88) * Math.PI) / 9;
-      const lo = 0.34;
-      const hi = 0.58;
-      g.poly([sx(cx, radiusAt(lo), t0), y + ablatorH * lo, sx(cx, radiusAt(lo), t1), y + ablatorH * lo, sx(cx, radiusAt(hi), t1), y + ablatorH * hi, sx(cx, radiusAt(hi), t0), y + ablatorH * hi]).fill(shade(PALETTE.ablator, 1.2));
+    for (let k = -3; k < 3; k += 2) {
+      const t0 = ((k + 0.15) * Math.PI) / 8;
+      const t1 = ((k + 0.85) * Math.PI) / 8;
+      const lo = 0.27;
+      const hi = 0.44;
+      g.poly([cx + w(lo) * Math.sin(t0), at(lo), cx + w(lo) * Math.sin(t1), at(lo), cx + w(hi) * Math.sin(t1), at(hi), cx + w(hi) * Math.sin(t0), at(hi)]).fill(shade(PALETTE.ablator, 1.22));
     }
   }
-  g.rect(cx - topR, y + ablatorH, 2 * topR, h - ablatorH).fill(PALETTE.metalLight);
-  g.rect(cx - topR, y + h - h * 0.06, 2 * topR, h * 0.06).fill(shade(PALETTE.metalLight, 1.1));
-  rivets(g, cx, y + ablatorH + (h - ablatorH) * 0.45, topR, Math.min((h - ablatorH) * 0.16, d * 0.02), PALETTE.metalDark, Math.max(0.1, d * 0.12), 1);
+  // The rim: a bolted ring the full width, flat on top so the part above sits on it.
+  g.rect(cx - r, at(dishT), d, h * SHIELD_RIM).fill(PALETTE.metalMid);
+  g.rect(cx - r, at(1) - h * SHIELD_RIM * 0.3, d, h * SHIELD_RIM * 0.3).fill(PALETTE.metalLight);
+  rivets(g, cx, at(dishT + SHIELD_RIM * 0.4), r, Math.min(h * SHIELD_RIM * 0.18, d * 0.016), PALETTE.metalDark, Math.max(0.08, d * 0.1), 1);
 }
 
 /**

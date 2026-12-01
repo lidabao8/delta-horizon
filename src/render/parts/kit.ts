@@ -182,3 +182,47 @@ export function box(g: Pen, x: number, y: number, w: number, h: number, color: n
   g.rect(x - w / 2, y, w, h).fill(color);
   g.rect(x - w / 2, y + h * 0.78, w, h * 0.22).fill(shade(color, 0.75));
 }
+
+/**
+ * A pen that draws circles, ellipses and rounded rectangles as polygons with enough sides (Milestone PA). PixiJS picks a circle's
+ * segment count from its radius in local units, and parts are drawn in metres, so a 5 cm rivet or porthole would come out as a diamond.
+ * Everything else goes straight to `g`.
+ */
+export function smoothPen(g: Graphics): Pen {
+  const ring = (x: number, y: number, rx: number, ry: number): number[] => {
+    const n = 20;
+    const pts: number[] = [];
+    for (let i = 0; i < n; i += 1) {
+      const a = (i / n) * Math.PI * 2;
+      pts.push(x + Math.cos(a) * rx, y + Math.sin(a) * ry);
+    }
+    return pts;
+  };
+  const pen = {
+    rect: (x: number, y: number, w: number, h: number) => (g.rect(x, y, w, h), pen),
+    poly: (points: number[]) => (g.poly(points), pen),
+    moveTo: (x: number, y: number) => (g.moveTo(x, y), pen),
+    lineTo: (x: number, y: number) => (g.lineTo(x, y), pen),
+    fill: (style: Parameters<Graphics['fill']>[0]) => (g.fill(style), pen),
+    stroke: (style: Parameters<Graphics['stroke']>[0]) => (g.stroke(style), pen),
+    circle: (x: number, y: number, r: number) => (g.poly(ring(x, y, r, r)), pen),
+    ellipse: (x: number, y: number, rx: number, ry: number) => (g.poly(ring(x, y, rx, ry)), pen),
+    roundRect: (x: number, y: number, w: number, h: number, radius: number) => {
+      const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+      if (r <= 0) return (g.rect(x, y, w, h), pen);
+      const pts: number[] = [];
+      const corner = (cx: number, cy: number, start: number): void => {
+        for (let i = 0; i <= 4; i += 1) {
+          const a = start + (i / 4) * (Math.PI / 2);
+          pts.push(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        }
+      };
+      corner(x + w - r, y + r, -Math.PI / 2);
+      corner(x + w - r, y + h - r, 0);
+      corner(x + r, y + h - r, Math.PI / 2);
+      corner(x + r, y + r, Math.PI);
+      return (g.poly(pts), pen);
+    },
+  };
+  return pen as unknown as Pen;
+}

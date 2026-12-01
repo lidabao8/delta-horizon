@@ -1,6 +1,6 @@
 import { PALETTE, shade } from '../palette';
 import { tankSkin } from '../tankSkins';
-import { band, flange, hazard, lod, pipe, rivets, seam, stringers, sx, type Pen } from './kit';
+import { band, flange, hazard, lod, rivets, seam, stringers, sx, type Pen } from './kit';
 
 /**
  * Tanks and structure (Milestone PA, family B): the tank in every skin and size, the stack decoupler (its approved look kept), the
@@ -8,8 +8,8 @@ import { band, flange, hazard, lod, pipe, rivets, seam, stringers, sx, type Pen 
  */
 
 /**
- * A propellant tank: the skin's body, bolted end rings in the skin's band colour, weld lines just inside them, panel seams about
- * every metre, faint stringers, and a feed line down its right side on brackets. Looks alike from 0.375 m to 9.5 m long.
+ * A propellant tank, symmetric about its centre line: the skin's body, bolted end rings in the skin's band colour, weld lines just
+ * inside them, panel seams about every metre and faint stringers. Looks alike from 0.375 m to 9.5 m long.
  */
 export function drawTank(g: Pen, cx: number, y: number, h: number, d: number, skinId?: string): void {
   const half = d / 2;
@@ -32,19 +32,6 @@ export function drawTank(g: Pen, cx: number, y: number, h: number, d: number, sk
   seam(g, cx, y + h - ring - 0.05, half, seamColor, 0.012);
   const panels = Math.max(1, Math.round((h - 2 * ring) / 1.1));
   for (let i = 1; i < panels; i += 1) seam(g, cx, y + ring + ((h - 2 * ring) * i) / panels, half, seamColor);
-  // The feed line, at 60° round to the right, on brackets.
-  if (h >= 0.9 && lod(1)) {
-    const x = sx(cx, half * 0.97, 1.05);
-    const r = Math.min(0.035, d * 0.03);
-    pipe(g, x, y + ring, y + h - ring, r, shade(skin.body, 0.78));
-    if (lod(2)) {
-      const brackets = Math.max(2, Math.round(h / 0.8));
-      for (let i = 0; i <= brackets; i += 1) {
-        const at = y + ring + 0.06 + ((h - 2 * ring - 0.12) * i) / brackets;
-        g.rect(x - r * 1.5, at - 0.015, r * 3, 0.03).fill(shade(skin.body, 0.62));
-      }
-    }
-  }
   flange(g, cx, y, half, ring, skin.band);
   flange(g, cx, y + h - ring, half, ring, skin.band, true);
 }
@@ -122,7 +109,7 @@ function petals(g: Pen, cx: number, base: number, w: number, tall: number, dir: 
 }
 
 /**
- * A stack docking port: a bolted grey collar narrowing to its open face, where a teal soft-capture ring and three guide petals show
+ * A stack docking port: a bolted grey collar narrowing to its open face, where a dark seal ring and three guide petals show
  * which way it points (`facing`: up, down, or neither while docked).
  */
 export function drawStackPort(g: Pen, cx: number, y: number, h: number, d: number, facing: string | null): void {
@@ -134,22 +121,22 @@ export function drawStackPort(g: Pen, cx: number, y: number, h: number, d: numbe
     band(g, cx, y, at(0.62), half, halfAt(0.62), PALETTE.metalMid);
     band(g, cx, y, at(0.14), half, halfAt(0.14), PALETTE.metalDark);
     rivets(g, cx, at(0.07), halfAt(0.07), Math.min(0.02, h * 0.04), PALETTE.bolt, 0.12, 1);
-    band(g, cx, at(0.62), at(0.74), halfAt(0.62), halfAt(0.74), PALETTE.portTeal);
+    band(g, cx, at(0.62), at(0.74), halfAt(0.62), halfAt(0.74), PALETTE.metalBlack);
     petals(g, cx, at(0.74), 2 * halfAt(0.74), h * 0.26, 1);
   } else if (facing === 'down') {
     band(g, cx, at(0.38), at(1), halfAt(0.38), top, PALETTE.metalMid);
     band(g, cx, at(0.86), at(1), halfAt(0.86), top, PALETTE.metalDark);
     rivets(g, cx, at(0.93), halfAt(0.93), Math.min(0.02, h * 0.04), PALETTE.bolt, 0.12, 1);
-    band(g, cx, at(0.26), at(0.38), halfAt(0.26), halfAt(0.38), PALETTE.portTeal);
+    band(g, cx, at(0.26), at(0.38), halfAt(0.26), halfAt(0.38), PALETTE.metalBlack);
     petals(g, cx, at(0.26), 2 * halfAt(0.26), h * 0.26, -1);
   } else {
     band(g, cx, y, y + h, half, top, PALETTE.metalMid);
-    band(g, cx, at(0.44), at(0.56), halfAt(0.44), halfAt(0.56), PALETTE.portTeal);
+    band(g, cx, at(0.44), at(0.56), halfAt(0.44), halfAt(0.56), PALETTE.metalBlack);
     rivets(g, cx, at(0.2), halfAt(0.2), Math.min(0.02, h * 0.04), PALETTE.bolt, 0.12, 1);
   }
 }
 
-/** A side docking port: a grey block whose open face (`left` or `right` in the drawing, or neither) carries the teal ring and petals. */
+/** A side docking port: a grey block whose open face (`left` or `right` in the drawing, or neither) carries the dark seal ring and petals. */
 export function drawSidePort(g: Pen, cx: number, y: number, h: number, d: number, facing: string | null): void {
   const half = d / 2;
   // The sim's left is the drawing's −x.
@@ -163,7 +150,7 @@ export function drawSidePort(g: Pen, cx: number, y: number, h: number, d: number
   if (dir === 0) return;
   const face = bodyX + dir * bodyHalf;
   const ring = half * 0.14;
-  g.rect(dir > 0 ? face : face - ring, y + h * 0.1, ring, h * 0.8).fill(PALETTE.portTeal);
+  g.rect(dir > 0 ? face : face - ring, y + h * 0.1, ring, h * 0.8).fill(PALETTE.metalBlack);
   const base = face + dir * ring;
   const reach = Math.max(0.02, Math.abs(cx + dir * half - base)) * dir;
   for (const k of [-0.62, 0, 0.62]) {
