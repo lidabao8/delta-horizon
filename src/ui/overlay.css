@@ -455,6 +455,23 @@
 .tech-line-open {
   stroke: var(--good);
 }
+/* 2026-12-01: tree lines. The line to the node a node hangs from is in its branch's colour; others are thin and dashed. */
+.tech-line-main {
+  stroke: var(--branch, #4a4f58);
+  stroke-opacity: 0.55;
+  stroke-width: 2.5;
+}
+.tech-line-main.tech-line-open {
+  stroke-opacity: 1;
+}
+.tech-line-extra {
+  stroke-width: 1.2;
+  stroke-dasharray: 4 4;
+  stroke-opacity: 0.6;
+}
+.tech-node {
+  border-left: 5px solid var(--branch, #3a3e45) !important;
+}
 .tech-node {
   all: unset;
   position: absolute;

@@ -6,6 +6,9 @@ import { atmosphereRings } from '../skyColour';
 import { StarLayer } from '../flightView/stars';
 import { asymptoteTrueAnomaly } from '../../sim/orbit/anomaly';
 import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements';
+import { sampleConic } from './conicPath';
+
+const TWO_PI_MAP = 2 * Math.PI;
 
 const MIN_ZOOM = 2e-9;
 const MAX_ZOOM = 4e-3;
@@ -600,69 +603,85 @@ export class MapView {
     /** Milestone LF: the flown vessel's screen point: a closed orbit fades out behind it, KSP-style. */
     fadeFrom: Vec2 | null = null,
   ): void {
-    if (fadeFrom && !range && shape.eccentricity < 1) {
-      const steps = 360;
-      const points: Vec2[] = [];
-      for (let i = 0; i <= steps; i += 1) {
-        const nu = -Math.PI + (2 * Math.PI * i) / steps;
-        const local = positionAtTrueAnomaly(shape, nu);
-        const at = this.toScreen({ x: centre.x + local.x, y: centre.y + local.y });
-        points.push(at);
-        if (pickable) this.pickable.push({ x: at.x, y: at.y, nu });
+    // The stretch to draw: the range given, or the whole conic (an open one between its asymptotes and inside the sphere).
+    let fromNu: number;
+    let toNu: number;
+    if (range) {
+      fromNu = range.fromNu;
+      toNu = range.toNu;
+    } else {
+      const open = shape.eccentricity >= 1;
+      let limit = open ? asymptoteTrueAnomaly(shape.eccentricity) - 1e-3 : Math.PI;
+      if (Number.isFinite(maxRadiusM)) {
+        // Stop where the conic leaves the sphere of influence.
+        const cos = (shape.semiLatusRectumM / maxRadiusM - 1) / shape.eccentricity;
+        if (shape.eccentricity > 0 && cos > -1 && cos < 1) limit = Math.min(limit, Math.acos(cos));
       }
-      let here = 0;
+      fromNu = -limit;
+      toNu = limit;
+    }
+    // 2026-12-01: sampled finely wherever it is on screen, so a small or zoomed-in path stays smooth.
+    const at = (nu: number): Vec2 => {
+      const local = positionAtTrueAnomaly(shape, nu);
+      return this.toScreen({ x: centre.x + local.x, y: centre.y + local.y });
+    };
+    const points = sampleConic(at, fromNu, toNu, this.size);
+    if (pickable) for (const point of points) this.pickable.push({ x: point.x, y: point.y, nu: point.nu });
+
+    if (fadeFrom && !range && shape.eccentricity < 1) {
+      // Bright ahead of the vessel, fading to a quarter over the half-orbit behind it. Orbits run counter-clockwise (increasing nu).
+      let hereNu = 0;
       let best = Infinity;
-      points.forEach((p, i) => {
-        const d = Math.hypot(p.x - fadeFrom.x, p.y - fadeFrom.y);
+      for (const point of points) {
+        const d = Math.hypot(point.x - fadeFrom.x, point.y - fadeFrom.y);
         if (d < best) {
           best = d;
-          here = i;
+          hereNu = point.nu;
         }
-      });
-      // Bright ahead of the vessel, fading to a quarter over the half-orbit behind it. Orbits run counter-clockwise (increasing nu).
-      for (let i = 0; i < steps; i += 1) {
-        const behind = (((here - i) % steps) + steps) % steps;
-        const alpha = behind > steps / 2 ? 1 : 0.25 + 0.75 * (1 - behind / (steps / 2));
-        this.lines.moveTo(points[i]!.x, points[i]!.y).lineTo(points[i + 1]!.x, points[i + 1]!.y).stroke({ width, color, alpha });
       }
+      const level = (nu: number): number => {
+        const behind = (((hereNu - nu) % TWO_PI_MAP) + TWO_PI_MAP) % TWO_PI_MAP;
+        const alpha = behind > Math.PI ? 1 : 0.25 + 0.75 * (1 - behind / Math.PI);
+        return Math.round(alpha * 16) / 16;
+      };
+      // Runs of the same (rounded) brightness are stroked together, so a finely sampled orbit stays cheap to draw.
+      let runAlpha = -1;
+      for (let i = 1; i < points.length; i += 1) {
+        const a = points[i - 1]!;
+        const b = points[i]!;
+        const alpha = level((a.nu + b.nu) / 2);
+        if (alpha !== runAlpha) {
+          if (runAlpha >= 0) this.lines.stroke({ width, color, alpha: runAlpha });
+          runAlpha = alpha;
+          this.lines.moveTo(a.x, a.y);
+        }
+        if (b.gap) this.lines.moveTo(b.x, b.y);
+        else this.lines.lineTo(b.x, b.y);
+      }
+      if (runAlpha >= 0) this.lines.stroke({ width, color, alpha: runAlpha });
       return;
     }
-    // A dashed line: every other run of steps is skipped (Milestone LF: the planned orbit).
-    const pen = (i: number, x: number, y: number) => {
-      if (i === 0 || (dashed && i % 6 === 0)) this.lines.moveTo(x, y);
-      else if (dashed && Math.floor(i / 3) % 2 === 1) this.lines.moveTo(x, y);
-      else this.lines.lineTo(x, y);
-    };
-    if (range) {
-      const steps = Math.max(8, Math.ceil(((range.toNu - range.fromNu) / (2 * Math.PI)) * 360));
-      for (let i = 0; i <= steps; i += 1) {
-        const nu = range.fromNu + ((range.toNu - range.fromNu) * i) / steps;
-        const local = positionAtTrueAnomaly(shape, nu);
-        const at = this.toScreen({ x: centre.x + local.x, y: centre.y + local.y });
-        pen(i, at.x, at.y);
-        if (pickable) this.pickable.push({ x: at.x, y: at.y, nu });
+
+    // A dashed line (Milestone LF: the planned orbit): dashes measured along the screen, so they stay even at any zoom.
+    const DASH_PX = 9;
+    let along = 0;
+    this.lines.moveTo(points[0]!.x, points[0]!.y);
+    for (let i = 1; i < points.length; i += 1) {
+      const a = points[i - 1]!;
+      const b = points[i]!;
+      if (b.gap) {
+        this.lines.moveTo(b.x, b.y);
+        continue;
       }
-      this.lines.stroke({ width, color });
-      return;
-    }
-    const open = shape.eccentricity >= 1;
-    // An open orbit runs between its asymptotes; a closed one all the way round.
-    let limit = open ? asymptoteTrueAnomaly(shape.eccentricity) - 1e-3 : Math.PI;
-    if (Number.isFinite(maxRadiusM)) {
-      // Stop where the conic leaves the sphere of influence.
-      const cos = (shape.semiLatusRectumM / maxRadiusM - 1) / shape.eccentricity;
-      if (shape.eccentricity > 0 && cos > -1 && cos < 1) limit = Math.min(limit, Math.acos(cos));
-    }
-    const steps = 360;
-    let started = false;
-    for (let i = 0; i <= steps; i += 1) {
-      const nu = -limit + (2 * limit * i) / steps;
-      const local = positionAtTrueAnomaly(shape, nu);
-      const at = this.toScreen({ x: centre.x + local.x, y: centre.y + local.y });
-      if (pickable) this.pickable.push({ x: at.x, y: at.y, nu });
-      if (started) pen(i, at.x, at.y);
-      else this.lines.moveTo(at.x, at.y);
-      started = true;
+      if (!dashed) {
+        this.lines.lineTo(b.x, b.y);
+        continue;
+      }
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      const on = Math.floor(along / DASH_PX) % 2 === 0;
+      along += length;
+      if (on) this.lines.lineTo(b.x, b.y);
+      else this.lines.moveTo(b.x, b.y);
     }
     this.lines.stroke({ width, color });
   }

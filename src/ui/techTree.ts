@@ -1,16 +1,21 @@
 import type { TechNode } from '../sim/data/careerSchema';
 
-/** A node's place in the drawn tree: its column (depth from the start) and its row within the column. */
+/** A node's place in the drawn tree: its column (depth from the start) and its row (may be fractional: the tree is not a grid). */
 export interface TreePlace {
   readonly id: string;
   readonly column: number;
   readonly row: number;
+  /** The node it hangs from in the drawing (the requirement in the nearest column), or null for the start. */
+  readonly parent: string | null;
+  /** Which first-level branch it belongs to (the start's child it descends from), for colouring; null for the start. */
+  readonly branch: string | null;
 }
 
 /**
- * Lays out the tech tree for the research screen (Milestone LF, A5.4): each node's column is the length of the longest
- * chain of requirements leading to it, so every line runs left to right; within a column, nodes are ordered by the mean row
- * of what they need, so lines cross as little as a simple pass allows. Pure, so it can be tested.
+ * Lays out the tech tree for the research screen as a tree (2026-12-01; a grid of packed columns before). Each node's column
+ * is the length of the longest chain of requirements to it, so every line runs left to right. Each node hangs from one parent
+ * (its requirement in the nearest column); leaves take the next free row, in the order the data lists them, and a parent sits
+ * centred beside its children, so branches fan out from the start. Other requirements are still drawn, as lighter lines. Pure.
  */
 export function layoutTree(nodes: readonly TechNode[]): TreePlace[] {
   const byId = new Map(nodes.map((node) => [node.id, node]));
@@ -26,24 +31,58 @@ export function layoutTree(nodes: readonly TechNode[]): TreePlace[] {
     return Math.max(0, d);
   };
   for (const node of nodes) depthOf(node.id);
-  const columns = new Map<number, TechNode[]>();
+
+  // The drawing parent: the requirement in the nearest column (the deepest one), the first listed on a tie.
+  const parentOf = new Map<string, string | null>();
   for (const node of nodes) {
-    const c = depth.get(node.id)!;
-    columns.set(c, [...(columns.get(c) ?? []), node]);
+    const known = node.requires.filter((r) => byId.has(r));
+    let best: string | null = null;
+    for (const r of known) if (best === null || depth.get(r)! > depth.get(best)!) best = r;
+    parentOf.set(node.id, best);
   }
+  const children = new Map<string, string[]>();
+  for (const node of nodes) {
+    const parent = parentOf.get(node.id);
+    if (parent) children.set(parent, [...(children.get(parent) ?? []), node.id]);
+  }
+
   const row = new Map<string, number>();
-  const places: TreePlace[] = [];
-  for (const c of [...columns.keys()].sort((a, b) => a - b)) {
-    const list = columns.get(c)!;
-    const key = (node: TechNode): number => {
-      const parents = node.requires.filter((r) => row.has(r)).map((r) => row.get(r)!);
-      return parents.length > 0 ? parents.reduce((s, v) => s + v, 0) / parents.length : nodes.indexOf(node);
-    };
-    const sorted = [...list].sort((a, b) => key(a) - key(b));
-    sorted.forEach((node, i) => {
-      row.set(node.id, i);
-      places.push({ id: node.id, column: c, row: i });
-    });
-  }
-  return places;
+  let nextRow = 0;
+  const place = (id: string): void => {
+    const kids = children.get(id) ?? [];
+    if (kids.length === 0) {
+      row.set(id, nextRow);
+      nextRow += 1;
+      return;
+    }
+    for (const kid of kids) place(kid);
+    row.set(id, (row.get(kids[0]!)! + row.get(kids[kids.length - 1]!)!) / 2);
+  };
+  for (const node of nodes) if (parentOf.get(node.id) === null) place(node.id);
+
+  const branchOf = (id: string): string | null => {
+    let at = id;
+    let parent = parentOf.get(at) ?? null;
+    if (parent === null) return null;
+    while (parentOf.get(parent) !== null && parentOf.get(parent) !== undefined) {
+      at = parent;
+      parent = parentOf.get(at)!;
+    }
+    return at;
+  };
+
+  return nodes.map((node) => ({ id: node.id, column: depth.get(node.id)!, row: row.get(node.id)!, parent: parentOf.get(node.id) ?? null, branch: branchOf(node.id) }));
+}
+
+/**
+ * A curved line from the right edge of one node to the left edge of another (2026-12-01): an S-curve that leaves and arrives
+ * level, like a branch.
+ */
+export function treeCurve(from: { x: number; y: number }, to: { x: number; y: number }, size: { nodeW: number; nodeH: number }): string {
+  const x1 = from.x + size.nodeW;
+  const y1 = from.y + size.nodeH / 2;
+  const x2 = to.x;
+  const y2 = to.y + size.nodeH / 2;
+  const bend = Math.max(30, (x2 - x1) * 0.5);
+  return `M${x1} ${y1} C${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
 }

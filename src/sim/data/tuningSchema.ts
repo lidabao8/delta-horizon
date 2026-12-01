@@ -113,6 +113,12 @@ export const TuningSchema = z
      * at the maximum for light ones. A vessel with no torque gets none.
      */
     turnAcceleration: z.strictObject({ minRadS2: positive, maxRadS2: positive }),
+    /**
+     * An open parachute's turning (2026-12-01): it pulls at the point it is attached, along the airflow, so the vessel swings
+     * until the chute trails behind it, damped by the air. The stiffness is the real one (lever × drag ÷ inertia), capped at
+     * `maxNaturalFrequencyRadS`² so the fixed step stays stable; `dampingRatio` sets how quickly the swing dies. Absent: none.
+     */
+    parachuteTorque: z.strictObject({ maxNaturalFrequencyRadS: positive.max(20), dampingRatio: positive.max(3) }).optional(),
     /** Landing legs: how long they take to swing out or in, the most tilt a touchdown on them survives, and the height below which a descent with them stowed is warned about. */
     legs: z.strictObject({ deployTimeS: positive, maxTiltRad: positive, warnBelowM: positive }),
     /** The engineer's panel warns when a stage's thrust turns the vessel with more than this fraction of the control torque. */

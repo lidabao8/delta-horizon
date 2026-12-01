@@ -3,7 +3,7 @@
     {
       "id": "basics",
       "name": "Sounding rockets",
-      "description": "A capsule with a parachute, small tanks and one engine. Fly up, come down. Opens: hops to the edge of space and back.",
+      "description": "A capsule with a parachute, small tanks and one engine. Fly up, come down. A launchpad for rockets up to 30 t. Opens: hops to the edge of space and back.",
       "costScience": 0,
       "requires": [],
       "unlocks": {
@@ -15,7 +15,8 @@
         ],
         "tankMaxDiameterM": 1.0,
         "tankMaxLengthM": 9.5,
-        "minThrustLimit": 0.5
+        "minThrustLimit": 0.5,
+        "launchMassLimitKg": 30000
       }
     },
     {
@@ -491,6 +492,54 @@
         "parts": [
           "inflatable-shield"
         ]
+      }
+    },
+    {
+      "id": "launchpad2",
+      "name": "Bigger launchpad",
+      "description": "A reinforced pad and a taller service tower: rockets up to 80 t. Opens: first orbits with room to spare, and early trips to Lumen.",
+      "costScience": 20,
+      "requires": [
+        "basics"
+      ],
+      "unlocks": {
+        "launchMassLimitKg": 80000
+      }
+    },
+    {
+      "id": "launchpad3",
+      "name": "Heavy launchpad",
+      "description": "A flame trench and heavy clamps: rockets up to 200 t. Opens: landers and return trips to Lumen and Pip.",
+      "costScience": 90,
+      "requires": [
+        "launchpad2"
+      ],
+      "unlocks": {
+        "launchMassLimitKg": 200000
+      }
+    },
+    {
+      "id": "launchpad4",
+      "name": "Super-heavy launchpad",
+      "description": "A deep pad on bedrock with a water deluge: rockets up to 600 t. Opens: missions to the planets in one launch.",
+      "costScience": 300,
+      "requires": [
+        "launchpad3"
+      ],
+      "unlocks": {
+        "launchMassLimitKg": 600000
+      }
+    },
+    {
+      "id": "launchpad5",
+      "name": "Unlimited launch complex",
+      "description": "The finished launch complex: no weight limit at all. Opens: whatever you can build.",
+      "costScience": 1000,
+      "requires": [
+        "launchpad4"
+      ],
+      "unlocks": {
+        "unlimitedLaunchMass": true
       }
     }
   ],

@@ -154,6 +154,10 @@ const UnlocksSchema = z.strictObject({
   minThrustLimit: fraction.optional(),
   sasModes: z.array(z.enum(['prograde', 'retrograde', 'maneuver', 'radialIn', 'radialOut', 'target', 'antiTarget'])).optional(),
   maneuverNodes: z.boolean().optional(),
+  /** The heaviest vessel the launchpad takes once this is researched (2026-12-01: the launchpad is a research branch). */
+  launchMassLimitKg: positive.optional(),
+  /** The launchpad takes any weight. */
+  unlimitedLaunchMass: z.literal(true).optional(),
 });
 
 export const TechNodeSchema = z.strictObject({

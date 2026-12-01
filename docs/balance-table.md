@@ -3,7 +3,7 @@
 > Generated from `data/*.json` by `src/sim/career/balanceTable.ts`. Do not edit by hand: run
 > `UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts` after a data change. The test fails while this file is stale.
 
-**47 parts, 29 tech nodes (6968 science in all), 17 milestones.**
+**47 parts, 33 tech nodes (8378 science in all), 17 milestones.**
 
 ## Parts
 
@@ -92,6 +92,10 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Nuclear propulsion | 1000 | Vacuum engine, Heavy lifters | halcyonOrbit | Nuclear Engine, Radiator |
 | Fission power | 1000 | Radioisotope power | rustLanding | Fission Reactor, Radiator |
 | Aerobraking | 550 | Re-entry | halcyonOrbit | Inflatable Heat Shield |
+| Bigger launchpad | 20 | Sounding rockets | — |  |
+| Heavy launchpad | 90 | Bigger launchpad | — |  |
+| Super-heavy launchpad | 300 | Heavy launchpad | — |  |
+| Unlimited launch complex | 1000 | Super-heavy launchpad | — |  |
 
 ## Milestones
 

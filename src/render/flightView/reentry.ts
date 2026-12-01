@@ -102,8 +102,11 @@ export function placeOutline(outline: readonly Vec2[], centre: Vec2, angleRad: n
  * white-hot front. Both are meant to be added (blend mode `add`).
  */
 export function drawReentry(glow: Graphics, core: Graphics, pose: ReentryPose): void {
-  const { flow, strength, timeS, sizeM, seed } = pose;
-  if (strength <= 0.01 || pose.outline.length < 3) return;
+  const { flow, timeS, sizeM, seed } = pose;
+  if (pose.strength <= 0.003 || pose.outline.length < 3) return;
+  // 2026-12-01: sizes grow from nothing with the strength, and colours fade in on a soft curve, so the effect appears smoothly.
+  const strength = pose.strength;
+  const fade = strength * strength * (3 - 2 * strength);
   const points = resample(pose.outline, 40);
   // How far each point lies along the flow: the most forward is 1, the most rearward 0.
   const along = points.map((p) => p.x * flow.x + p.y * flow.y);
@@ -119,9 +122,9 @@ export function drawReentry(glow: Graphics, core: Graphics, pose: ReentryPose): 
     const ahead = sizeM * 0.06 * strength;
     const x = p.x + flow.x * ahead;
     const y = p.y + flow.y * ahead;
-    const r = sizeM * (0.1 + 0.12 * f) * (0.6 + 0.4 * strength);
-    glow.circle(x, y, r * 2.2).fill({ color: 0xff7a26, alpha: 0.35 * strength });
-    core.circle(x, y, r).fill({ color: 0xfff6dc, alpha: 0.85 * strength * (0.8 + 0.2 * wave(0, 40)) });
+    const r = sizeM * (0.1 + 0.12 * f) * (0.25 + 0.75 * strength);
+    glow.circle(x, y, r * 2.2).fill({ color: 0xff7a26, alpha: 0.35 * fade });
+    core.circle(x, y, r).fill({ color: 0xfff6dc, alpha: 0.85 * fade * (0.8 + 0.2 * wave(0, 40)) });
   }
 
   // Flame tongues from every point that faces the flow, streaming back past the vessel.
@@ -129,8 +132,8 @@ export function drawReentry(glow: Graphics, core: Graphics, pose: ReentryPose): 
     const f = (along[i]! - back) / depth; // 1 at the front
     const facing = Math.max(0, f - 0.15) / 0.85;
     if (facing <= 0) return;
-    const reach = sizeM * (1.6 + 7 * strength) * (0.5 + 0.5 * facing) * (0.7 + 0.5 * wave(i, 23 + (i % 5) * 3));
-    const width = sizeM * (0.09 + 0.12 * facing) * (0.75 + 0.6 * strength);
+    const reach = sizeM * (0.2 + 8.4 * strength) * (0.5 + 0.5 * facing) * (0.7 + 0.5 * wave(i, 23 + (i % 5) * 3));
+    const width = sizeM * (0.09 + 0.12 * facing) * (0.35 + 1 * strength);
     // Tongues fan out a little from the sides, as the flow wraps the body.
     const out = (p.x - points.reduce((sx, q) => sx + q.x, 0) / points.length) * side.x + (p.y - points.reduce((sy, q) => sy + q.y, 0) / points.length) * side.y;
     const spread = Math.sign(out) * Math.min(0.35, Math.abs(out) / sizeM) * reach * 0.25;
@@ -139,9 +142,9 @@ export function drawReentry(glow: Graphics, core: Graphics, pose: ReentryPose): 
       const end = { x: p.x + (tip.x - p.x) * len, y: p.y + (tip.y - p.y) * len };
       g.poly([p.x + side.x * w, p.y + side.y * w, end.x, end.y, p.x - side.x * w, p.y - side.y * w]).fill({ color, alpha });
     };
-    tongue(1, width * 1.6, 0xd2301a, 0.28 * strength, glow);
-    tongue(0.8, width * 1.1, 0xff6a1e, 0.5 * strength * facing, core);
-    tongue(0.5, width * 0.75, 0xffb43c, 0.6 * strength * facing, core);
-    tongue(0.22, width * 0.5, 0xfff0c0, 0.75 * strength * facing * facing, core);
+    tongue(1, width * 1.6, 0xd2301a, 0.28 * fade, glow);
+    tongue(0.8, width * 1.1, 0xff6a1e, 0.5 * fade * facing, core);
+    tongue(0.5, width * 0.75, 0xffb43c, 0.6 * fade * facing, core);
+    tongue(0.22, width * 0.5, 0xfff0c0, 0.75 * fade * facing * facing, core);
   });
 }

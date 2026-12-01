@@ -19,6 +19,7 @@ import { drawParachute } from './parachute';
 import { drawPlume } from './plume';
 import { SkyLayer } from './sky';
 import { drawReentry, placeOutline, vesselOutline } from './reentry';
+import { aeroTargets, drawAero } from './aero';
 import { terrainHeightM } from '../../sim/bodies/terrain';
 import { PartLightingFilter, lightInDrawing, litShapes } from '../partLighting';
 import { StarLayer } from './stars';
@@ -77,6 +78,9 @@ export interface FrameVessel {
   /** Milestone LF re-entry: the direction the vessel moves through the air (rad) and how fast (m/s). */
   readonly airflowRad?: number;
   readonly airSpeedMS?: number;
+  /** Mach number through the air, and dynamic pressure (Pa), for the aero effects (2026-12-01). Absent: no air. */
+  readonly mach?: number;
+  readonly dynamicPressurePa?: number;
   /** Milestone LF lighting: the direction from the vessel to the star (body frame, rad), and whether it is in sunlight. */
   readonly sunRad?: number;
   readonly sunlit?: boolean;
@@ -198,15 +202,18 @@ export class FlightView {
   private readonly nightLayer = new Graphics();
   private readonly lightLayer = new Graphics();
   /** Milestone LF (B2.3): the re-entry bow shock and streaks, blurred and added. */
+  /** 2026-12-01: vapor cone, shock lines and speed streaks (aero.ts), softly blurred. */
+  private readonly aeroLayer = new Graphics();
   private readonly plasmaLayer = new Graphics();
   /** The crisp re-entry flame tongues over the blurred glow (Milestone LF). */
   private readonly plasmaCore = new Graphics();
 
   constructor(private readonly catalog: Catalog) {
-    this.world.addChild(this.sky.mesh, this.nightLayer, this.ground.container, this.clouds.container, this.flagLayer, this.particles.container, this.vesselLayer, this.plasmaLayer, this.plasmaCore, this.lightLayer, this.explosions.container);
+    this.world.addChild(this.sky.mesh, this.nightLayer, this.ground.container, this.clouds.container, this.flagLayer, this.particles.container, this.vesselLayer, this.aeroLayer, this.plasmaLayer, this.plasmaCore, this.lightLayer, this.explosions.container);
     this.plasmaCore.blendMode = 'add';
     this.plasmaLayer.blendMode = 'add';
     this.plasmaLayer.filters = [new BlurFilter({ strength: 9, quality: 3, resolution: 'inherit' })];
+    this.aeroLayer.filters = [new BlurFilter({ strength: 2.5, quality: 2, resolution: 'inherit' })];
     this.container.addChild(this.stars.container, this.world, this.labelLayer);
     // The dev build lets a check read how many particles are alive against the cap.
     if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __dhParticles?: ParticleLayer }).__dhParticles = this.particles;
@@ -400,16 +407,42 @@ export class FlightView {
   private drawPlasma(frame: FlightFrame): void {
     const glow = this.plasmaLayer.clear();
     const core = this.plasmaCore.clear();
+    const aero = this.aeroLayer.clear();
     for (const vessel of frame.vessels) {
       if (vessel.airflowRad === undefined) continue;
       const sprite = this.sprites.get(vessel.id);
       if (!sprite || !sprite.lit.visible || !sprite.container.visible || !sprite.assembly) continue;
+      // Mach and aero effects (2026-12-01), eased like the flames; weaker while re-entry flames take over.
+      if (vessel.mach !== undefined && vessel.dynamicPressurePa !== undefined && !vessel.debris) {
+        const wanted = aeroTargets(vessel.mach, vessel.dynamicPressurePa, vessel.pressureFraction, this.plasmaEase.get(vessel.id)?.value ?? 0);
+        const vapor = this.eased(`v:${vessel.id}`, wanted.vapor, 0.25, 0.6);
+        const shock = this.eased(`s:${vessel.id}`, wanted.shock, 0.4, 0.8);
+        const streaks = this.eased(`t:${vessel.id}`, wanted.streaks, 0.4, 0.8);
+        if (vapor + shock + streaks > 0.005) {
+          const centre = { x: vessel.r.x - frame.camera.focus.x, y: vessel.r.y - frame.camera.focus.y };
+          drawAero(aero, {
+            outline: placeOutline(vesselOutline(sprite.assembly), centre, vessel.angleRad, vessel.comAcrossM, vessel.comM),
+            flow: { x: Math.cos(vessel.airflowRad), y: Math.sin(vessel.airflowRad) },
+            mach: vessel.mach,
+            sizeM: Math.max(2, sprite.heightM * 0.5),
+            timeS: frame.timeS,
+            flicker: this.flicker,
+            seed: vessel.id.length * 2.11,
+            vapor,
+            shock,
+            streaks,
+          });
+        }
+      }
       // How fierce: the heat model's glow, or the ram heating of thick air at high speed (density × speed³), whichever is more.
       const speed = vessel.airSpeedMS ?? 0;
-      const ram = Math.min(1, Math.sqrt(Math.max(0, vessel.pressureFraction)) * 3.2 * Math.max(0, (speed - 800) / 1400) ** 2);
+      const ram = Math.min(1, Math.sqrt(Math.max(0, vessel.pressureFraction)) * 3.2 * Math.max(0, (speed - 700) / 1500) ** 2);
       const fromHeat = Math.max(0, ((vessel.heatGlow ?? 0) - 0.1) / 0.6);
-      const strength = Math.min(1, Math.max(ram, fromHeat));
-      if (strength < 0.03 || speed < 750) continue;
+      // 2026-12-01: no hard cut-offs. Speed fades the effect in between 600 and 1,100 m/s, and the strength is eased over real
+      // time (about half a second up, a second down), so flames grow out of a faint glow instead of popping in.
+      const target = Math.min(1, Math.max(ram, fromHeat)) * smoothstep(600, 1100, speed);
+      const strength = this.easedPlasma(vessel.id, target);
+      if (strength < 0.004) continue;
       const centre = { x: vessel.r.x - frame.camera.focus.x, y: vessel.r.y - frame.camera.focus.y };
       const outline = placeOutline(vesselOutline(sprite.assembly), centre, vessel.angleRad, vessel.comAcrossM, vessel.comM);
       drawReentry(glow, core, {
@@ -424,6 +457,33 @@ export class FlightView {
     }
   }
 
+
+  /** Eased aero strengths by key (2026-12-01): rising with time constant `upS`, falling with `downS`, in real time. */
+  private readonly aeroEase = new Map<string, { value: number; atMs: number }>();
+  private eased(key: string, target: number, upS: number, downS: number): number {
+    const now = performance.now();
+    const last = this.aeroEase.get(key);
+    const dt = last ? Math.min(0.25, Math.max(0, (now - last.atMs) / 1000)) : 0;
+    const from = last?.value ?? 0;
+    const value = from + (target - from) * (1 - Math.exp(-dt / (target > from ? upS : downS)));
+    this.aeroEase.set(key, { value, atMs: now });
+    return value;
+  }
+
+  /** Each vessel's re-entry strength as last drawn, and when (real milliseconds), for easing it. */
+  private readonly plasmaEase = new Map<string, { value: number; atMs: number }>();
+
+  /** Eases a vessel's re-entry strength toward `target`: rising with a 0.5 s time constant, falling with 1 s. */
+  private easedPlasma(id: string, target: number): number {
+    const now = performance.now();
+    const last = this.plasmaEase.get(id);
+    const dt = last ? Math.min(0.25, Math.max(0, (now - last.atMs) / 1000)) : 0;
+    const from = last?.value ?? 0;
+    const tau = target > from ? 0.5 : 1;
+    const value = from + (target - from) * (1 - Math.exp(-dt / tau));
+    this.plasmaEase.set(id, { value, atMs: now });
+    return value;
+  }
 
   /** Applies the graphics settings: how many stars, and whether flames flicker and explosions flash. */
   setOptions(quality: 'low' | 'medium' | 'high', reducedFlashing: boolean): void {
@@ -687,4 +747,10 @@ export class FlightView {
       this.labels.delete(id);
     }
   }
+}
+
+/** 0 below `a`, 1 above `b`, and a smooth S between. */
+function smoothstep(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
 }

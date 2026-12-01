@@ -1,5 +1,5 @@
 import { clamp } from '../math/angles';
-import type { Assembly } from '../vessel/assemble';
+import { partAcrossDirection, partDirection, type Assembly } from '../vessel/assemble';
 
 /**
  * A vessel's parachute: packed, armed (waiting to open by itself), out, or
@@ -78,3 +78,28 @@ export const parachuteDragAreaM2 = (
   if (state.status === 'destroyed' || state.status === 'stowed' || state.drogueAtS === undefined) return main;
   return main + drogueAreaM2(assembly) * clamp((timeS - state.drogueAtS) / openingTimeS, 0, 1);
 };
+
+/**
+ * Where the open parachutes pull, and how hard (2026-12-01): the drag area each adds right now (mains by their opening, drogues
+ * by theirs, the same terms as `parachuteDragAreaM2`), and the area-weighted point they pull at: the top of each parachute part
+ * in the vessel's frame (`alongM` from the core's base, `acrossM` to the left), following turned parts. Every chute pulls along
+ * the same airflow, so this mean point gives exactly the summed torque. Null when nothing is open.
+ */
+export function parachutePull(assembly: Assembly, state: ParachuteState, timeS: number, openingTimeS: number): { areaM2: number; alongM: number; acrossM: number } | null {
+  const mainOpen = parachuteOpenFraction(state, timeS, openingTimeS);
+  const drogueOpen = state.status === 'destroyed' || state.status === 'stowed' || state.drogueAtS === undefined ? 0 : clamp((timeS - state.drogueAtS) / openingTimeS, 0, 1);
+  let areaM2 = 0;
+  let along = 0;
+  let across = 0;
+  for (const part of assembly.allParts) {
+    const chute = part.def.parachute;
+    if (!chute) continue;
+    const area = chute.deployedDragAreaM2 * (chute.drogue ? drogueOpen : mainOpen);
+    if (area <= 0) continue;
+    const half = part.heightM / 2;
+    areaM2 += area;
+    along += area * (part.centreM + partDirection(part) * half);
+    across += area * (part.acrossM + partAcrossDirection(part) * half);
+  }
+  return areaM2 > 0 ? { areaM2, alongM: along / areaM2, acrossM: across / areaM2 } : null;
+}

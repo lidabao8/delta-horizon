@@ -36,6 +36,8 @@ export interface Allowed {
   readonly minThrustLimit: number;
   readonly sasModes: readonly SasMode[];
   readonly maneuverNodes: boolean;
+  /** The heaviest vessel the launchpad takes (2026-12-01: set by research); Infinity in Sandbox or with the last launchpad node. */
+  readonly launchMassLimitKg: number;
 }
 
 /** SAS modes that need no research: off and hold. */
@@ -48,7 +50,7 @@ const ALL_SAS: readonly SasMode[] = SAS_MODES;
  */
 export function allowed(career: CareerState | null, catalog: Catalog): Allowed {
   if (!career) {
-    return { parts: null, tankMaxDiameterM: Infinity, tankMaxLengthM: Infinity, minThrustLimit: 0, sasModes: ALL_SAS, maneuverNodes: true };
+    return { parts: null, tankMaxDiameterM: Infinity, tankMaxLengthM: Infinity, minThrustLimit: 0, sasModes: ALL_SAS, maneuverNodes: true, launchMassLimitKg: Infinity };
   }
   const parts = new Set<string>();
   const sas = new Set<SasMode>(BASIC_SAS);
@@ -56,6 +58,7 @@ export function allowed(career: CareerState | null, catalog: Catalog): Allowed {
   let tankMaxLengthM = 0;
   let minThrustLimit = 1;
   let maneuverNodes = false;
+  let launchMassLimitKg = 0;
   // Retired nodes (Milestone 12t) a career researched before they were merged away still unlock what they did.
   for (const node of [...catalog.tech, ...catalog.retiredTech]) {
     if (!career.researched.includes(node.id)) continue;
@@ -66,6 +69,7 @@ export function allowed(career: CareerState | null, catalog: Catalog): Allowed {
     tankMaxLengthM = Math.max(tankMaxLengthM, unlocks.tankMaxLengthM ?? 0);
     minThrustLimit = Math.min(minThrustLimit, unlocks.minThrustLimit ?? 1);
     maneuverNodes ||= unlocks.maneuverNodes ?? false;
+    launchMassLimitKg = Math.max(launchMassLimitKg, unlocks.unlimitedLaunchMass ? Infinity : (unlocks.launchMassLimitKg ?? 0));
   }
   return {
     parts,
@@ -74,6 +78,8 @@ export function allowed(career: CareerState | null, catalog: Catalog): Allowed {
     minThrustLimit,
     sasModes: ALL_SAS.filter((mode) => sas.has(mode)),
     maneuverNodes,
+    // A career whose research names no launchpad (an old save) is not refused: no limit.
+    launchMassLimitKg: launchMassLimitKg > 0 ? launchMassLimitKg : Infinity,
   };
 }
 

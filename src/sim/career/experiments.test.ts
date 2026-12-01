@@ -162,7 +162,7 @@ describe('Science games (KSP’s Science mode)', () => {
     // Staging, Solid motors, Basic instruments and Stability system cost 5 + 5 + 5 + 18 (KSP's first tiers).
     expect(crewAtCradle).toBeGreaterThan(30);
     expect(at('cradle')).toBeGreaterThan(250);
-    // KSP-priced tree (2026-12-01): the whole game holds a little over twice the tree, so all of it can be bought, with room to spare.
-    expect(rows.reduce((sum, row) => sum + row.cap, 0)).toBeGreaterThan(tree * 2);
+    // KSP-priced tree with the launchpad branch (2026-12-01): the whole game holds about twice the tree, so all of it can be bought.
+    expect(rows.reduce((sum, row) => sum + row.cap, 0)).toBeGreaterThan(tree * 1.5);
   });
 });

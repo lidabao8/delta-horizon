@@ -783,6 +783,8 @@
 
 /* Experiments (Milestone 8e) */
 .experiment-panel {
+  /* The HUD layer lets clicks through to the flight view; this panel's buttons must catch them (2026-12-01 fix). */
+  pointer-events: auto;
   position: absolute;
   top: 16.4rem;
   left: 0.9rem;
@@ -794,7 +796,7 @@
 }
 .experiment-row {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: auto 1fr auto auto;
   gap: 0.6rem;
   align-items: center;
   padding: 0.15rem 0;
@@ -824,6 +826,7 @@
 
 /* Power and link (Milestone 9) */
 .power-panel {
+  pointer-events: auto;
   position: absolute;
   top: 8.6rem;
   left: 0.9rem;

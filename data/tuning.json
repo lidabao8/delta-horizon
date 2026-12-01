@@ -1,4 +1,5 @@
 {
+  "parachuteTorque": { "maxNaturalFrequencyRadS": 3, "dampingRatio": 0.35 },
   "sideDragCoefficient": 1.5625,
   "touchdown": {
     "maxHorizontalSpeedMS": 3,

@@ -28,17 +28,20 @@ describe('Science mode (8f)', () => {
     expect(flown.vessels[0]!.fundedShare).toBe(1);
   });
 
-  it('the launchpad cannot be bought; it opens with milestones', () => {
+  it('the launchpad cannot be bought; its limit comes from the launchpad research branch, the last node unlimited (2026-12-01)', () => {
     const world = scienceWorld();
-    expect(upgradeLaunchpad({ ...world, career: { ...world.career!, funds: 1e9 } }, sim).career!.launchpadLevel).toBe(0);
-    const [first, ...rest] = catalog.career.scienceModePad;
-    let next = world;
-    for (const gate of [first!, ...rest]) {
-      next = payMilestonesForTest(next, gate.milestone, sim);
-      expect(next.career!.launchpadLevel).toBe(gate.level);
-      expect(next.career!.funds).toBe(world.career!.funds);
+    expect(upgradeLaunchpad({ ...world, career: { ...world.career!, funds: 1e9 } }, sim).career!.launchpadLevel).toBe(world.career!.launchpadLevel);
+    expect(launchMassLimitKg(world.career, sim)).toBe(30_000);
+    const chain = ['launchpad2', 'launchpad3', 'launchpad4'];
+    let last = launchMassLimitKg(world.career, sim);
+    const researched = [...world.career!.researched];
+    for (const id of chain) {
+      researched.push(id);
+      const limit = launchMassLimitKg({ ...world.career!, researched }, sim);
+      expect(limit).toBeGreaterThan(last);
+      last = limit;
     }
-    expect(launchMassLimitKg(next.career, sim)).toBeGreaterThan(launchMassLimitKg(world.career, sim));
+    expect(launchMassLimitKg({ ...world.career!, researched: [...researched, 'launchpad5'] }, sim)).toBe(Infinity);
   });
 
   it('a Career game with the same milestone still pays funds and does not move the launchpad', () => {

@@ -7,7 +7,7 @@ import { GOAL_ORDER, MILESTONE_HOW, nextGoal } from './milestoneGuide';
 import { el, svg } from './dom';
 import { icon } from './icons';
 import { partIconName } from './partIcon';
-import { layoutTree } from './techTree';
+import { layoutTree, treeCurve } from './techTree';
 import { MILESTONE_NAMES } from './eventMessages';
 import { formatFunds, formatMass, formatScience } from './format';
 import type { Overlay } from './overlay';
@@ -27,6 +27,8 @@ function unlockSummary(node: TechNode, catalog: Catalog): string {
   if (unlocks.minThrustLimit !== undefined) items.push(`thrust limits down to ${Math.round(unlocks.minThrustLimit * 100)}%`);
   for (const mode of unlocks.sasModes ?? []) items.push(`SAS ${mode}`);
   if (unlocks.maneuverNodes) items.push('maneuver nodes');
+  if (unlocks.unlimitedLaunchMass) items.push('a launchpad with no weight limit');
+  else if (unlocks.launchMassLimitKg) items.push(`a launchpad for rockets up to ${formatMass(unlocks.launchMassLimitKg)}`);
   return items.join(', ');
 }
 
@@ -37,6 +39,9 @@ export interface ResearchHost {
   readonly scienceMode: boolean;
   close(): void;
 }
+
+/** One colour per branch of the research tree (2026-12-01), told apart by hue and by brightness. */
+const BRANCH_COLORS = ['#e8963c', '#4fa3e0', '#7cc95a', '#d46ab0', '#e6cf4a', '#5fc8c0', '#b08be0', '#e0705a'];
 
 /** Why a node cannot be researched yet, as a kind the screen can draw (2026-12-01). */
 export type NodeState = 'done' | 'ready' | 'needsScience' | 'needsMilestone' | 'needsResearch';
@@ -118,11 +123,22 @@ export function showResearch(overlay: Overlay, host: ResearchHost, chosenId: str
   canvas.style.width = `${fullW}px`;
   canvas.style.height = `${fullH}px`;
   const lines = svg('svg', { class: 'tech-lines', width: fullW, height: fullH });
+  // 2026-12-01: a tree, not a grid. Each branch from the start has its colour; a node's line to the parent it hangs from is a
+  // full curve in that colour, its other requirements thin dashed curves.
+  const branches = [...new Set(places.map((p) => p.branch).filter((b): b is string => b !== null))];
+  const branchColor = (id: string | null): string => (id === null ? '#9aa0a8' : BRANCH_COLORS[branches.indexOf(id) % BRANCH_COLORS.length]!);
   for (const node of host.catalog.tech) {
+    const place = placeOf.get(node.id)!;
     for (const need of node.requires) {
       if (!placeOf.has(need)) continue;
       const done = career.researched.includes(need);
-      lines.append(svg('path', { d: treeLinePath(box(need), box(node.id), size), class: done ? 'tech-line tech-line-open' : 'tech-line' }));
+      const main = need === place.parent;
+      const path = svg('path', {
+        d: treeCurve(box(need), box(node.id), size),
+        class: `tech-line${main ? ' tech-line-main' : ' tech-line-extra'}${done ? ' tech-line-open' : ''}`,
+      });
+      if (main) path.setAttribute('style', `--branch: ${branchColor(place.branch)}`);
+      lines.append(path);
     }
   }
   canvas.append(lines);
@@ -144,11 +160,13 @@ export function showResearch(overlay: Overlay, host: ResearchHost, chosenId: str
     cell.style.top = `${at.y}px`;
     cell.style.width = `${NODE_W}px`;
     cell.style.height = `${NODE_H}px`;
+    cell.style.setProperty('--branch', branchColor(placeOf.get(node.id)!.branch));
     const icons = el('span', 'tech-icons');
     for (const partId of (node.unlocks.parts ?? []).slice(0, 4)) {
       const def = host.catalog.parts[partId];
       if (def) icons.append(icon(partIconName(def)));
     }
+    if (node.unlocks.launchMassLimitKg !== undefined || node.unlocks.unlimitedLaunchMass) icons.append(icon('launch'));
     const cost = state === 'done' ? '✓' : formatScience(node.costScience);
     cell.append(el('span', 'tech-name', node.name), icons, el('span', 'tech-cost', cost));
     // Any node still waiting for a milestone names it, even while it also waits for other research.
@@ -303,7 +321,6 @@ export function showResearch(overlay: Overlay, host: ResearchHost, chosenId: str
 export interface MissionControlHost {
   career(): CareerState;
   readonly catalog: Catalog;
-  upgradeLaunchpad(): void;
   /** The least a launch can be paid from (see `fundsFloor`). */
   fundsFloor(): number;
   readonly homeBodyId: string;
@@ -334,35 +351,23 @@ export function showMissionControl(overlay: Overlay, host: MissionControlHost): 
   const heading = (text: string): HTMLElement => el('div', 'panel-title', text);
   const science = scienceSection(career, catalog, host.homeBodyId);
 
-  if (host.scienceMode) {
-    const pad = el('div', 'career-item');
-    const pads = catalog.career.launchpad;
-    pad.append(
-      el('div', 'career-item-name', `Launchpad, level ${pads.length} of ${pads.length}: fully upgraded`),
-      el('div', 'career-item-text', 'In a Science game every building is fully upgraded from the start and there is no money: the launchpad takes any weight, so build what you like and spend your effort on research.'),
-    );
-    overlay.show('Mission control', [careerSummary(career, true), heading('Milestones'), milestones, heading('Science'), science, heading('Facilities'), pad], [{ label: 'Done', onClick: host.close, primary: true }]);
-    return;
-  }
-  const pads = catalog.career.launchpad;
-  const pad = pads[career.launchpadLevel]!;
-  const next = pads[career.launchpadLevel + 1];
+  // The launchpad (2026-12-01): its limit is set by the launchpad branch of the research tree, in both modes.
+  const limitKg = allowed(career, catalog).launchMassLimitKg;
+  const nextPad = catalog.tech.find((node) => !career.researched.includes(node.id) && (node.unlocks.launchMassLimitKg !== undefined || node.unlocks.unlimitedLaunchMass));
   const launchpad = el('div', 'career-item');
   launchpad.append(
-    el('div', 'career-item-name', `Launchpad, level ${career.launchpadLevel + 1} of ${pads.length}`),
-    el('div', 'career-item-text', `Launches up to ${formatMass(pad.massLimitKg)}.`),
+    el('div', 'career-item-name', Number.isFinite(limitKg) ? `Launchpad: rockets up to ${formatMass(limitKg)}` : 'Launchpad: no weight limit'),
+    el(
+      'div',
+      'career-item-text',
+      nextPad
+        ? `Research ${nextPad.name} (${formatScience(nextPad.costScience)}) to raise it to ${nextPad.unlocks.unlimitedLaunchMass ? 'any weight' : formatMass(nextPad.unlocks.launchMassLimitKg!)}.`
+        : 'The launch complex is finished.',
+    ),
   );
-  if (next) {
-    const affordable = career.funds >= next.costFunds;
-    const button = el('button', 'button button-small button-primary', `Upgrade to ${formatMass(next.massLimitKg)} for ${formatFunds(next.costFunds)}`);
-    button.type = 'button';
-    button.disabled = !affordable;
-    button.addEventListener('click', () => {
-      host.upgradeLaunchpad();
-      showMissionControl(overlay, host);
-    });
-    launchpad.append(button);
-    if (!affordable) launchpad.append(el('div', 'career-item-blocker', `You have ${formatFunds(career.funds)}.`));
+  if (host.scienceMode) {
+    overlay.show('Mission control', [careerSummary(career, true), heading('Milestones'), milestones, heading('Science'), science, heading('Facilities'), launchpad], [{ label: 'Done', onClick: host.close, primary: true }]);
+    return;
   }
 
   const budget = el('div', 'career-item');

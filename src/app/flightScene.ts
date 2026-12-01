@@ -14,7 +14,8 @@ import { legsOutFraction } from '../render/flightView/legs';
 import { commNetwork, STATION_ID } from '../sim/world/comms';
 import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapVessel } from '../render/mapView/mapView';
 import { hexToNumber } from '../render/palette';
-import { elementsFromState } from '../sim/orbit/elements';
+import { elementsFromState, positionAtTrueAnomaly } from '../sim/orbit/elements';
+import { surfaceCrossingNu } from '../render/mapView/conicPath';
 import { propagateKepler, type StateVector } from '../sim/orbit/kepler';
 import { timeSincePeriapsis } from '../sim/orbit/anomaly';
 import { maneuverAxes, nodeDeltaVSize } from '../sim/orbit/maneuver';
@@ -22,7 +23,7 @@ import type { NodePrediction, Patch } from '../sim/orbit/patches';
 import { burnNode, vesselChain, type VesselChain } from '../sim/world/nodes';
 import { timeToPeriapsis } from '../sim/orbit/elements';
 import { formatClock, formatDistance, formatSpeed } from '../ui/format';
-import { airAt } from '../sim/bodies/atmosphere';
+import { airAt, airFlow } from '../sim/bodies/atmosphere';
 import { bodyRotationAt, surfaceStateAt } from '../sim/bodies/rotation';
 import { bodyRootStateAt, getBody, type Body } from '../sim/bodies/system';
 import { sunlightAt } from '../sim/power/sunlight';
@@ -506,6 +507,8 @@ export class FlightScene {
         sunRad: Math.atan2(-hostRoot.y - r.y, -hostRoot.x - r.x),
         airflowRad: Math.atan2(air.y, air.x),
         airSpeedMS: Math.hypot(air.x, air.y),
+        // 2026-12-01: Mach number and dynamic pressure, for the vapor cone, shock lines and speed streaks.
+        ...(body.atmosphere ? (({ machNumber, dynamicPressurePa }) => ({ mach: machNumber ?? 0, dynamicPressurePa }))(airFlow(body, Math.hypot(r.x, r.y) - body.radiusM, Math.hypot(air.x, air.y))) : {}),
         sunlit: sunlightAt(this.sim.bodies, vessel.bodyId, r, timeS, 1).lit,
         pressureFraction: body.atmosphere
           ? airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa / body.atmosphere.seaLevelPressurePa
@@ -692,7 +695,7 @@ export class FlightScene {
     if (!chain) return { orbits: [], node: null, otherNodes: [] };
     const prediction = chain.prediction;
 
-    const toOrbit = (patch: Patch, style: MapOrbit['style'], fromNow: boolean): MapOrbit => {
+    const toOrbit = (patch: Patch, style: MapOrbit['style'], fromNow: boolean): MapOrbit | null => {
       const body = getBody(this.sim.bodies, patch.bodyId);
       const centre = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
       // The patch being flown is drawn from where the vessel is now, so it never trails behind it.
@@ -728,6 +731,19 @@ export class FlightScene {
         });
       }
 
+      // 2026-12-01: a path never runs through the ground. Where the conic comes down to the surface, it ends there; a
+      // vessel already below the surface (in the air near the ground, or crashing) shows no path at all.
+      if (Math.hypot(startState.r.x, startState.r.y) < body.radiusM) return null;
+      if (elements.periapsisRadiusM < body.radiusM) {
+        const ground = surfaceCrossingNu(elements.semiLatusRectumM, elements.eccentricity, body.radiusM, elements.trueAnomalyRad);
+        if (ground !== null && (!range || ground < range.toNu)) {
+          range = { fromNu: elements.trueAnomalyRad, toNu: ground };
+          if (!markers.some((marker) => marker.kind === 'impact')) {
+            markers.push({ kind: 'impact', local: positionAtTrueAnomaly(elements, ground), label: 'Impact' });
+          }
+        }
+      }
+
       const inRange = (nu: number): boolean => {
         if (!range) return true;
         let shifted = nu;
@@ -749,9 +765,24 @@ export class FlightScene {
       };
     };
 
-    const orbits = prediction.legs.flatMap((leg, legIndex) =>
-      leg.map((patch, index) => toOrbit(patch, legIndex > 0 ? 'planned' : index === 0 ? 'current' : 'later', legIndex === 0 && index === 0)),
-    );
+    // Nothing is drawn after the path meets the ground: later patches of that leg, and the legs after it.
+    const orbits: MapOrbit[] = [];
+    let crashed = false;
+    for (const [legIndex, leg] of prediction.legs.entries()) {
+      if (crashed) break;
+      for (const [index, patch] of leg.entries()) {
+        const orbit = toOrbit(patch, legIndex > 0 ? 'planned' : index === 0 ? 'current' : 'later', legIndex === 0 && index === 0);
+        if (!orbit) {
+          crashed = true;
+          break;
+        }
+        orbits.push(orbit);
+        if (patch.end === 'impact' || orbit.markers.some((marker) => marker.kind === 'impact')) {
+          crashed = true;
+          break;
+        }
+      }
+    }
 
     // One mark per node the path reaches: the selected one with its handles, the others plain and numbered.
     let mapNode: MapNode | null = null;

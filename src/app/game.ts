@@ -862,17 +862,18 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (builder.blank) return [];
     const cost = designCost(builder.design, sim.catalog, scene.state.rules.partCostMult);
     const issues: string[] = [];
-    if (cost.massKg > limitKg) issues.push(`Too heavy for the launchpad: ${formatMass(cost.massKg)}, and it takes ${formatMass(limitKg)}. Upgrade it in Mission control.`.replace('Upgrade it in Mission control.', scene.state.rules.scienceMode ? 'Reach more milestones to enlarge it.' : 'Upgrade it in Mission control.'));
+    if (cost.massKg > limitKg) issues.push(`Too heavy for the launchpad: ${formatMass(cost.massKg)}, and it takes ${formatMass(limitKg)}. Research a bigger launchpad to raise the limit.`);
     if (!scene.state.rules.scienceMode && cost.totalFunds > funds) issues.push(`Costs ${formatFunds(Math.ceil(cost.totalFunds))}, and you can spend ${formatFunds(Math.floor(funds))}.`);
     return issues;
   };
   /** The design's cost and mass against the funds and the launchpad, for the builder in a career. */
   const builderCareerText = (funds: number, limitKg: number): string => {
-    // Science games (2026-12-01): every building is at its top level and the pad takes any mass.
-    if (scene.state.rules.scienceMode) return builder.blank ? 'Launchpad: fully upgraded, no weight limit' : `Mass ${formatMass(designCost(builder.design, sim.catalog).massKg)} · no launchpad limit`;
-    if (builder.blank) return `Funds ${formatFunds(funds)} · Launchpad takes ${formatMass(limitKg)}`;
+    // Science games: no money, so only the launchpad's limit (set by research) matters.
+    const padText = Number.isFinite(limitKg) ? formatMass(limitKg) : 'any weight';
+    if (scene.state.rules.scienceMode) return builder.blank ? `Launchpad takes ${padText}` : `Mass ${formatMass(designCost(builder.design, sim.catalog).massKg)} of ${padText}`;
+    if (builder.blank) return `Funds ${formatFunds(funds)} · Launchpad takes ${padText}`;
     const cost = designCost(builder.design, sim.catalog, scene.state.rules.partCostMult);
-    return `Cost ${formatFunds(cost.totalFunds)} of ${formatFunds(funds)} · Mass ${formatMass(cost.massKg)} of ${formatMass(limitKg)}`;
+    return `Cost ${formatFunds(cost.totalFunds)} of ${formatFunds(funds)} · Mass ${formatMass(cost.massKg)} of ${padText}`;
   };
 
   // ---- The space centre and the tracking station ----------------------------------------
@@ -890,7 +891,6 @@ export async function startGame(root: HTMLElement): Promise<void> {
       showMissionControl(overlay, {
         career: () => scene.state.career!,
         catalog: sim.catalog,
-        upgradeLaunchpad: () => scene.applyNow({ type: 'upgradeLaunchpad' }),
         fundsFloor: () => fundsFloor(scene.state.career!, sim),
         homeBodyId: homeId,
         scienceMode: scene.state.rules.scienceMode,
@@ -1734,9 +1734,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
           markNewParts([], new Set(builder.blank ? [] : builder.design.parts.map((part) => part.partId)));
           builder.setNewParts(currentNewParts());
         } else builder.setNewParts([]);
-        builder.setLaunchIssues(career && !onLoan() ? launchIssues(launchFunds(career, sim), launchMassLimitKg(career, sim, scene.state.rules.scienceMode)) : []);
+        builder.setLaunchIssues(career && !onLoan() ? launchIssues(launchFunds(career, sim), launchMassLimitKg(career, sim)) : []);
         builder.frame(width, height);
-        const line = career ? builderCareerText(launchFunds(career, sim), launchMassLimitKg(career, sim, scene.state.rules.scienceMode)) : '';
+        const line = career ? builderCareerText(launchFunds(career, sim), launchMassLimitKg(career, sim)) : '';
         if (builderPanel.careerLine.textContent !== line) builderPanel.careerLine.textContent = line;
       } else if (mode === 'menu') {
         // Nothing moves on the main menu.

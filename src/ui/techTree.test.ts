@@ -13,7 +13,22 @@ describe('the tech tree layout', () => {
         if (at.has(need)) expect(at.get(need)!.column).toBeLessThan(at.get(node.id)!.column);
       }
     }
-    // No two nodes share a cell.
-    expect(new Set(places.map((p) => `${p.column}:${p.row}`)).size).toBe(places.length);
+    // No two nodes in a column closer than a whole row (rows may be fractional: it is a tree, not a grid).
+    for (const a of places) for (const b of places) if (a !== b && a.column === b.column) expect(Math.abs(a.row - b.row)).toBeGreaterThanOrEqual(1);
+  });
+
+  it('hangs each node from its nearest requirement, with the parent centred beside its children (2026-12-01)', () => {
+    const nodes = testCatalog().tech;
+    const places = layoutTree(nodes);
+    const at = new Map(places.map((p) => [p.id, p]));
+    expect(at.get('basics')!.parent).toBeNull();
+    expect(at.get('launchpad3')!.parent).toBe('launchpad2');
+    expect(at.get('launchpad2')!.branch).toBe('launchpad2');
+    for (const place of places) {
+      const kids = places.filter((p) => p.parent === place.id);
+      if (kids.length === 0) continue;
+      const rows = kids.map((k) => k.row);
+      expect(place.row).toBeCloseTo((Math.min(...rows) + Math.max(...rows)) / 2, 9);
+    }
   });
 });

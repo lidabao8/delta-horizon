@@ -10,7 +10,7 @@ import { landedEffects } from './surfaceHeat';
 import { crushedPart, jointLoads, overPressure, partThrusts, worstJoint } from '../flight/structure';
 import { dragAreaAt, enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
 import { integrateSegment } from '../flight/integrator';
-import { drogueAreaM2, drogueOpenBelowM, drogueSafeSpeedMS, fullParachuteAreaM2, parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type ParachuteState, type ParachuteWait } from '../flight/parachute';
+import { parachutePull, drogueAreaM2, drogueOpenBelowM, drogueSafeSpeedMS, fullParachuteAreaM2, parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type ParachuteState, type ParachuteWait } from '../flight/parachute';
 import { attitudeControl, type SasMode, type VelocityReference } from '../flight/sas';
 import type { Tuning } from '../data/tuningSchema';
 import type { Vec2 } from '../math/vec2';
@@ -278,6 +278,19 @@ export function referenceVelocity(body: Body, r: Vec2, v: Vec2, reference: Veloc
   return { x: v.x - ground.x, y: v.y - ground.y };
 }
 
+/**
+ * Where a vessel's open parachutes pull (2026-12-01), relative to the centre of mass, with the tuning's turning limits; none when
+ * no chute is open. The point comes from `parachutePull`, with the same open fractions as the drag area.
+ */
+export function chuteAnchor(
+  props: { readonly comM: number; readonly comAcrossM: number },
+  pull: { readonly alongM: number; readonly acrossM: number } | null,
+  limits: { readonly maxNaturalFrequencyRadS: number; readonly dampingRatio: number },
+): { chute: { alongM: number; acrossM: number; maxNaturalFrequencyRadS: number; dampingRatio: number } } | Record<string, never> {
+  if (!pull) return {};
+  return { chute: { alongM: pull.alongM - props.comM, acrossM: pull.acrossM - props.comAcrossM, ...limits } };
+}
+
 /** A vessel's drag areas right now: its shape from each direction (legs only when out), plus its parachute as far as it has opened. */
 export function vesselDragAreas(
   assembly: Assembly,
@@ -468,6 +481,9 @@ function advanceFlying(
     inertiaKgM2: props.inertiaKgM2,
     drag: vesselDragAreas(assembly, tuning.sideDragCoefficient, parachute, timeS, tuning.parachuteOpeningTimeS, legsAreOut),
     ...(tuning.transonicDrag ? { transonic: tuning.transonicDrag } : {}),
+    ...(tuning.parachuteTorque && parachute.status !== 'stowed' && parachute.status !== 'destroyed'
+      ? chuteAnchor(props, parachutePull(assembly, parachute, timeS, tuning.parachuteOpeningTimeS), tuning.parachuteTorque)
+      : {}),
     control: offsetRad !== 0 && sasControl.kind === 'sas' ? { ...sasControl, targetRad: sasControl.targetRad - offsetRad } : sasControl,
   };
 

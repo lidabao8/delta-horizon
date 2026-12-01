@@ -68,7 +68,28 @@ export class ExperimentPanel {
       button.addEventListener('mousedown', (event) => event.preventDefault());
       button.addEventListener('click', () => this.run(row.partId));
       const note = row.status === 'ready' ? worthText(row) : row.status === 'held' ? `${STATUS_TEXT.held}: send it or bring it home` : STATUS_TEXT[row.status];
-      line.append(el('span', 'experiment-name', row.name), el('span', 'experiment-note', note), button);
+      // A separate Send button (2026-12-01): sends this experiment's newest result, kept on board until now.
+      const send = el('button', 'node-button science-action science-send');
+      send.append(icon('comms'), el('span', 'science-action-label', 'Send'));
+      send.type = 'button';
+      send.tabIndex = -1;
+      const canSend = row.heldKey !== null && row.sending === 'ok';
+      send.disabled = !canSend;
+      send.dataset.tip =
+        row.heldKey === null
+          ? 'Nothing to send: run it first'
+          : row.sending === 'ok'
+            ? state.sandbox
+              ? 'Transmit the result home'
+              : `Transmit the result home for ${formatScience(row.heldSendWorth)} (it leaves the vessel)`
+            : row.sending === 'noPower'
+              ? 'Not enough charge to send'
+              : 'No link to send';
+      send.addEventListener('mousedown', (event) => event.preventDefault());
+      send.addEventListener('click', () => {
+        if (row.heldKey) this.send(row.partId, row.heldKey);
+      });
+      line.append(el('span', 'experiment-name', row.name), el('span', 'experiment-note', note), button, send);
       this.element.append(line);
     }
     if (runnable.length > 1) {
@@ -84,7 +105,7 @@ export class ExperimentPanel {
     }
 
     if (state.stored.length > 0) {
-      this.element.append(el('div', 'experiment-subtitle', `Results on board (${state.stored.length})`));
+      this.element.append(el('div', 'experiment-subtitle', `All results on board (${state.stored.length})`));
       for (const result of state.stored) {
         const line = el('div', 'experiment-row experiment-stored');
         const sendable = result.sending === 'ok';

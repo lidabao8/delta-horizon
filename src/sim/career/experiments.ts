@@ -159,6 +159,12 @@ export interface InstrumentRow {
   readonly sendWorth: number;
   /** The subject it would record, or null when nowhere. */
   readonly key: string | null;
+  /** The newest result this experiment holds (its subject), which its row's Send button sends; null when it holds none. */
+  readonly heldKey: string | null;
+  /** What sending that result pays now, at the game's reward rate. */
+  readonly heldSendWorth: number;
+  /** Whether a result can be sent now (Milestone 9: a link and charge); a Sandbox game always can. */
+  readonly sending: TransmitStatus;
 }
 
 /** A result the flown vessel holds, as the panel lists it: what sending it pays now, and whether it can be sent. */
@@ -181,15 +187,20 @@ export function instrumentRows(vessel: VesselState, world: WorldState, sim: SimC
   const place = placeOf(vessel, world, sim);
   const held = allResults(vessel);
   const mult = world.career ? world.rules.scienceRewardMult : 0;
+  const sending: TransmitStatus = world.career ? transmitStatus(world, vessel, sim) : 'ok';
   return experimentParts(vessel, sim).map((part) => {
     const found = experimentAt(part.def, place, sim.catalog);
     const name = part.def.instrument!.name;
-    if ('refusal' in found) return { partId: part.instanceId, name, status: 'wrongPlace' as const, worth: 0, sendWorth: 0, key: null };
+    const mine = held.filter((result) => result.partId === part.instanceId);
+    const heldKey = mine.length > 0 ? mine[mine.length - 1]!.key : null;
+    const heldSendWorth = heldKey ? subjectPayout(heldKey, collectedOf(world.career, heldKey), sim.catalog, transmitShare(heldKey, sim.catalog)) * mult : 0;
+    const extra = { heldKey, heldSendWorth, sending };
+    if ('refusal' in found) return { partId: part.instanceId, name, status: 'wrongPlace' as const, worth: 0, sendWorth: 0, key: null, ...extra };
     const collected = collectedOf(world.career, found.key);
     const worth = subjectPayout(found.key, collected, sim.catalog) * mult;
     const sendWorth = subjectPayout(found.key, collected, sim.catalog, transmitShare(found.key, sim.catalog)) * mult;
     const status = held.some((result) => result.key === found.key) ? ('held' as const) : rails ? ('railsWarp' as const) : ('ready' as const);
-    return { partId: part.instanceId, name, status, worth, sendWorth, key: found.key };
+    return { partId: part.instanceId, name, status, worth, sendWorth, key: found.key, ...extra };
   });
 }
 

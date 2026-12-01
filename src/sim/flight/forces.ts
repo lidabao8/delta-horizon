@@ -82,6 +82,11 @@ export interface FlightParams {
   readonly transonic?: MachCurve;
   /** RCS blocks firing this step (Milestone 7); left out or empty when none fire. */
   readonly thrusters?: readonly FiringThruster[];
+  /**
+   * Where the open parachutes pull (2026-12-01), relative to the centre of mass in the vessel's frame (`alongM` toward the nose,
+   * `acrossM` to its left), and the turning limits from the tuning. Absent: the chute turns nothing (as before).
+   */
+  readonly chute?: { readonly alongM: number; readonly acrossM: number; readonly maxNaturalFrequencyRadS: number; readonly dampingRatio: number };
 }
 
 /**
@@ -227,6 +232,7 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
     }
   }
 
+  let chuteAccelRadS2 = 0;
   if (air.densityKgM3 > 0) {
     // The air turns with the body, so drag uses velocity relative to ω × r.
     const relX = vars.vx + body.rotationRateRadS * vars.ry;
@@ -245,6 +251,23 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
       // Drag only: the force is straight against the motion through the air. There is no lift.
       ax += factor * relX;
       ay += factor * relY;
+      const chute = params.chute;
+      if (chute && params.drag.fixedM2 > 0) {
+        // The chute pulls at its attachment, straight back along the airflow: it turns the vessel until the chute trails
+        // behind the centre of mass (a pendulum), with torque lever × drag × sin(angle off). The air damps the swing.
+        const cos = Math.cos(vars.angleRad);
+        const sin = Math.sin(vars.angleRad);
+        const leverX = chute.alongM * cos - chute.acrossM * sin;
+        const leverY = chute.alongM * sin + chute.acrossM * cos;
+        const leverM = Math.hypot(leverX, leverY);
+        if (leverM > 1e-6) {
+          const pullN = 0.5 * air.densityKgM3 * speed * speed * params.drag.fixedM2;
+          // sin of the angle from the lever to the trailing direction (−air velocity).
+          const sinOff = (leverX * -relY - leverY * -relX) / (leverM * speed);
+          const stiffness = Math.min((leverM * pullN) / params.inertiaKgM2, chute.maxNaturalFrequencyRadS ** 2);
+          chuteAccelRadS2 = stiffness * sinOff - 2 * chute.dampingRatio * Math.sqrt(stiffness) * vars.angularRateRadS;
+        }
+      }
     }
   }
 
@@ -254,10 +277,14 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
     vx: ax,
     vy: ay,
     angleRad: vars.angularRateRadS,
-    angularRateRadS:
-      thrustTorqueNm === 0
-        ? angularAcceleration(params.control, vars.angleRad, vars.angularRateRadS, params.inertiaKgM2)
-        : angularAcceleration(params.control, vars.angleRad, vars.angularRateRadS, params.inertiaKgM2) + thrustTorqueNm / params.inertiaKgM2,
+    angularRateRadS: ((): number => {
+      const base =
+        thrustTorqueNm === 0
+          ? angularAcceleration(params.control, vars.angleRad, vars.angularRateRadS, params.inertiaKgM2)
+          : angularAcceleration(params.control, vars.angleRad, vars.angularRateRadS, params.inertiaKgM2) + thrustTorqueNm / params.inertiaKgM2;
+      // Only a vessel with an open chute gets the term, so every other one is computed exactly as before.
+      return params.chute ? base + chuteAccelRadS2 : base;
+    })(),
     pools: poolRates,
   };
 }
