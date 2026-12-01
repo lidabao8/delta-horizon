@@ -181,8 +181,20 @@ export function eventMessage(
     }
     case 'milestoneReached':
       return { text: `Milestone: ${MILESTONE_NAMES[event.milestone] ?? event.milestone} (+${formatFunds(event.funds)}, +${formatScience(event.science)})`, tone: 'good' };
-    case 'recoveryPaid':
-      return { text: `${event.vesselName} recovered: +${formatFunds(event.funds)}${event.science > 0 ? `, +${formatScience(event.science)} returned` : ''}`, tone: 'good' };
+    case 'recoveryPaid': {
+      // 2026-12-01: where the funds came from, in brackets, when there is more than one source.
+      const b = event.breakdown;
+      const parts = b
+        ? [
+            [b.partsFunds + b.propellantFunds, 'parts'],
+            [b.nearPadFunds, 'near the pad'],
+            [b.sponsorshipFunds, 'sponsorship'],
+          ].filter(([funds]) => (funds as number) >= 1).map(([funds, what]) => `${formatFunds(funds as number)} ${what}`)
+        : [];
+      const fundsText = event.funds > 0 ? `+${formatFunds(event.funds)}${parts.length > 1 ? ` (${parts.join(', ')})` : ''}` : '';
+      const scienceText = event.science > 0 ? `+${formatScience(event.science)} returned` : '';
+      return { text: `${event.vesselName} recovered${fundsText || scienceText ? ': ' : ''}${[fundsText, scienceText].filter(Boolean).join(', ')}`, tone: 'good' };
+    }
     case 'firstLanding':
       return { text: `First landing on ${bodyName(event.bodyId)}!`, tone: 'good' };
     case 'warpRefused':

@@ -147,6 +147,8 @@ export class BuilderScene {
   private selectedStage: number | null = null;
   /** Career only: why the design cannot be launched beyond research (too heavy, too dear). */
   private launchIssues: readonly string[] = [];
+  /** Parts researched but not yet used in a design (2026-12-01), marked "new" in the parts list. */
+  private newParts: readonly string[] = [];
   private budgetLegs: ReturnType<typeof deltaVBudget> | undefined;
   private readonly assemblies = new WeakMap<Blueprint, Assembly>();
 
@@ -240,6 +242,11 @@ export class BuilderScene {
   }
 
   /** Sets the career's reasons the design cannot be launched (its mass and cost), recomputed every frame. */
+  /** Sets the parts the list marks as new (researched, not yet used). */
+  setNewParts(ids: readonly string[]): void {
+    this.newParts = ids;
+  }
+
   setLaunchIssues(issues: readonly string[]): void {
     this.launchIssues = issues;
   }
@@ -810,6 +817,7 @@ export class BuilderScene {
       engineerBodies: this.sim.bodies.list.filter((body) => !body.isStar).map((body) => ({ id: body.id, name: body.name })),
       minThrustLimit: this.rules.minThrustLimit,
       lockedParts: this.rules.parts ? this.sim.catalog.partList.filter((part) => !this.rules.parts!.has(part.id)).map((part) => part.id) : [],
+      newParts: this.newParts,
       symmetric: this.symmetric,
       notice: this.notice?.text ?? null,
       staging,

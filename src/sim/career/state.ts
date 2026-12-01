@@ -51,3 +51,13 @@ export const credit = (career: CareerState, funds: number, science: number): Car
   funds: Math.max(0, career.funds + funds),
   science: Math.max(0, career.science + science),
 });
+
+/**
+ * A Science game's buildings are fully upgraded from the start (2026-12-01): there is no money to upgrade them with, so
+ * the launchpad stands at its top level. Other careers are returned as they are. Applied to new Science games and to
+ * Science games loaded from older saves.
+ */
+export function withScienceFacilities(career: CareerState, catalog: Catalog, scienceMode: boolean): CareerState {
+  const top = catalog.career.launchpad.length - 1;
+  return scienceMode && career.launchpadLevel !== top ? { ...career, launchpadLevel: top } : career;
+}

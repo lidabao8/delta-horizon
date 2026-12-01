@@ -11,6 +11,8 @@
   min-width: 18rem;
   max-width: min(40rem, 90vw);
   max-height: 86vh;
+  /* A tall dialog (New game) scrolls rather than pushing its buttons off the screen. */
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   background: var(--panel-solid);
@@ -247,6 +249,26 @@
   min-height: 0;
 }
 
+/* 2026-12-01: what is new after the flight, and the recovery's payout line by line. */
+.report-new {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.report-heading {
+  color: var(--heading);
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.report-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
 .report-note {
   margin: 0;
   font-size: 0.85rem;
@@ -359,16 +381,67 @@
   flex: 1;
   margin-bottom: 0.8rem;
 }
+.tech-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
 .tech-tree {
   flex: 1;
   min-width: 0;
-  max-height: 66vh;
+  height: 62vh;
+  max-height: 62vh;
   overflow: auto;
   background: #0f1012;
   border: 1px solid var(--separator);
+  cursor: grab;
+}
+.tech-tree.tech-dragging {
+  cursor: grabbing;
+}
+.tech-sizer {
+  position: relative;
 }
 .tech-canvas {
   position: relative;
+  transform-origin: 0 0;
+}
+/* 2026-12-01: zoom buttons and a legend of node states above the tree. */
+.tech-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+.tech-legend {
+  display: flex;
+  gap: 0.8rem;
+  margin-left: 0.6rem;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  flex-wrap: wrap;
+}
+.tech-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.tech-swatch {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 2px solid #3a3e45;
+  background: var(--panel-raised);
+}
+.tech-gate {
+  grid-column: 1 / -1;
+  font-size: 0.7rem;
+  color: var(--warn);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tech-lines {
   position: absolute;
@@ -387,7 +460,7 @@
   position: absolute;
   box-sizing: border-box;
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto 1fr auto;
   grid-template-columns: 1fr auto;
   gap: 0.15rem 0.3rem;
   padding: 0.3rem 0.4rem;
@@ -431,6 +504,36 @@
 }
 .tech-locked {
   opacity: 0.55;
+}
+/* Short of science only: reachable now with more science, so it stays bright with its cost in red. */
+.tech-needsScience {
+  border-color: #6b5a2a;
+}
+.tech-needsScience .tech-cost {
+  color: var(--danger);
+}
+/* Waiting for a milestone: a dashed amber edge and the milestone named on the node. */
+.tech-needsMilestone {
+  border-style: dashed;
+  border-color: #8a6d24;
+  opacity: 0.8;
+}
+.tech-swatch.tech-ready {
+  border-color: #2f6fb4;
+}
+.tech-swatch.tech-needsScience {
+  border-color: #6b5a2a;
+}
+.tech-swatch.tech-needsMilestone {
+  border-style: dashed;
+  border-color: #8a6d24;
+}
+.tech-swatch.tech-needsResearch {
+  opacity: 0.55;
+}
+.tech-swatch.tech-done {
+  border-color: #3d9a2a;
+  background: #1f2e1c;
 }
 .tech-chosen {
   border-color: var(--heading);
@@ -513,4 +616,69 @@
 }
 .overlay-close {
   margin-left: auto;
+}
+
+/* 2026-12-01: Mission control. Milestones take their full height (the panel scrolls), the next goal is marked, and the
+   science list is grouped by body in folding sections. */
+.career-list.mission-milestones {
+  max-height: none;
+  overflow: visible;
+  flex: none;
+}
+.career-item.career-next {
+  border-left-color: var(--heading);
+  box-shadow: inset 0 0 0 1px rgb(244 210 60 / 0.35);
+}
+.science-section {
+  flex: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+.science-toggle {
+  font-size: 0.88rem;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.science-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  width: 100%;
+}
+.science-group {
+  border: 1px solid var(--separator);
+  padding: 0.15rem 0.45rem;
+}
+.science-group-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+  list-style-position: inside;
+}
+.science-group-head::-webkit-details-marker {
+  display: none;
+}
+.science-group-name {
+  font-weight: 700;
+}
+.science-group-name::before {
+  content: '▸ ';
+  color: var(--text-dim);
+}
+.science-group[open] .science-group-name::before {
+  content: '▾ ';
+}
+.science-group-count {
+  color: var(--text-dim);
+  font-family: var(--digits);
+  white-space: nowrap;
+}
+.science-group .science-list {
+  max-height: none;
+  padding: 0.2rem 0 0.3rem;
+}
+.science-sent {
+  color: #8fd0ff;
 }

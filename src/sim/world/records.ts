@@ -43,3 +43,28 @@ export function withSample(records: GameRecords, sample: RecordSample): GameReco
 }
 
 export const withLanding = (records: GameRecords, bodyId: string): GameRecords => ({ ...records, landings: { ...records.landings, [bodyId]: (records.landings[bodyId] ?? 0) + 1 } });
+
+/**
+ * The records `after` beats in `before`, in words (2026-12-01), for the flight report. Only records that already stood
+ * count (a first altitude above a new body is a first, not a record). Distances in km, speeds in m/s.
+ */
+export function recordsBeaten(before: GameRecords | null, after: GameRecords, bodyName: (id: string) => string): string[] {
+  if (!before) return [];
+  const out: string[] = [];
+  const km = (m: number): string => `${(m / 1000).toLocaleString('en-US', { maximumFractionDigits: m < 100_000 ? 1 : 0 })} km`;
+  const ms = (v: number): string => `${Math.round(v).toLocaleString('en-US')} m/s`;
+  for (const [bodyId, value] of Object.entries(after.highestM)) {
+    const old = before.highestM[bodyId] ?? 0;
+    if (old > 0 && value > old * 1.001) out.push(`Record: highest above ${bodyName(bodyId)}, ${km(value)} (was ${km(old)})`);
+  }
+  for (const [bodyId, value] of Object.entries(after.fastestMS)) {
+    const old = before.fastestMS[bodyId] ?? 0;
+    if (old > 0 && value > old * 1.001) out.push(`Record: fastest around ${bodyName(bodyId)}, ${ms(value)} (was ${ms(old)})`);
+  }
+  if (before.farthestFromHomeM > 0 && after.farthestFromHomeM > before.farthestFromHomeM * 1.001) out.push(`Record: farthest from home, ${km(after.farthestFromHomeM)}`);
+  if (before.longestFlightS > 0 && after.longestFlightS > before.longestFlightS + 1) {
+    const hours = after.longestFlightS / 3600;
+    out.push(`Record: longest flight, ${hours >= 1 ? `${hours.toFixed(1)} h` : `${Math.round(after.longestFlightS / 60)} min`}`);
+  }
+  return out;
+}

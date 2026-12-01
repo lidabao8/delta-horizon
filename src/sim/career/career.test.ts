@@ -9,7 +9,7 @@ import { spawnOnPad } from '../world/spawn';
 import { activeVessel, emptyWorld, type WorldState } from '../world/state';
 import { tickWorld } from '../world/warp';
 import { applyCommand } from '../world/commands';
-import { designCost, recoveryFunds, sponsorshipFunds } from './costs';
+import { designCost, recoveryBreakdown, recoveryFunds, sponsorshipFunds } from './costs';
 import { launchDesign, launchRefusal, payForLaunch } from './launch';
 import { assemble, fullPropellant } from '../vessel/assemble';
 import { scienceShares, situationValue } from './science';
@@ -239,7 +239,9 @@ describe('a career hop', () => {
     let paid = launchDesign(careerWorld({ funds: 20_000 }), sounder(), 'cradle', sim);
     expect(activeVessel(paid)!.fundedShare).toBe(1);
     paid = applyCommand(paid, { type: 'removeVessel', vesselId: activeVessel(paid)!.id }, sim).world;
-    expect(paid.career!.funds).toBeCloseTo(20_000 - designCost(sounder(), catalog).totalFunds + recoveryFunds(sounder(), fullPropellant(assemble(sounder(), catalog)), catalog), 6);
+    // Recovered on the pad itself: the parts' share plus the whole near-pad bonus (2026-12-01).
+    const back = recoveryBreakdown(sounder(), fullPropellant(assemble(sounder(), catalog)), catalog, 1, 1);
+    expect(paid.career!.funds).toBeCloseTo(20_000 - designCost(sounder(), catalog).totalFunds + back.partsFunds + back.propellantFunds + back.nearPadFunds, 6);
   });
 
   it('refunds a recovered vessel by its parts and the propellant left', () => {

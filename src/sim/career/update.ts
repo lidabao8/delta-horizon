@@ -1,10 +1,11 @@
 import { getBody } from '../bodies/system';
 import type { MilestoneId } from '../data/careerSchema';
 import type { SimContext } from '../world/context';
-import type { SimEvent } from '../world/events';
+import type { RecoveryPayout, SimEvent } from '../world/events';
 import { flightReadouts } from '../world/readouts';
 import { DOCK_SEPARATOR, activeVessel, type VesselState, type WorldState } from '../world/state';
-import { recoveryFunds, sponsorshipFunds } from './costs';
+import { recoveryBreakdown, sponsorshipFunds } from './costs';
+import { angleDelta } from '../math/angles';
 import { dockingMilestones, flightMilestones, returnMilestones, satelliteMilestones } from './milestones';
 import { powerSummary } from '../power/summary';
 import { chargeOf } from '../world/charge';
@@ -102,6 +103,18 @@ export function updateCareer(world: WorldState, sim: SimContext): { world: World
 }
 
 /**
+ * How near the launch site a vessel stands (2026-12-01): its distance along the ground, and the share of the near-pad
+ * bonus it earns (1 on the pad, falling evenly to 0 at `recoveryNearPad.withinM`). No launch site or not landed: none.
+ */
+export function nearPad(vessel: VesselState, sim: SimContext): { distanceM: number | null; share: number } {
+  const body = getBody(sim.bodies, vessel.bodyId);
+  if (vessel.motion.kind !== 'landed' || !body.launchSite) return { distanceM: null, share: 0 };
+  const distanceM = Math.abs(angleDelta(body.launchSite.longitudeRad, vessel.motion.longitudeRad)) * body.radiusM;
+  const withinM = sim.catalog.career.recoveryNearPad?.withinM;
+  return { distanceM, share: withinM ? Math.max(0, 1 - distanceM / withinM) : 0 };
+}
+
+/**
  * Recovering a vessel on the home body: a share of its cost comes back, the
  * science it carries pays its returned share (once per situation), and the
  * "return" milestones are paid.
@@ -129,20 +142,28 @@ export function payRecovery(world: WorldState, vessel: VesselState, sim: SimCont
   ];
   const records = vessel.docked.length === 0 ? vessel.records : [...new Set([...vessel.records, ...vessel.docked.flatMap((dock) => dock.partner.records)])];
   // Only the share the career paid for itself comes back; sponsorship is earned by flying.
+  const near = nearPad(vessel, sim);
   let partsFunds = 0;
-  for (const owner of owners) partsFunds += recoveryFunds(owner.blueprint, owner.propellant, sim.catalog, world.rules.partCostMult) * owner.fundedShare;
-  const earned = vessel.docked.length === 0
-    ? recoveryFunds(vessel.blueprint, vessel.propellant, sim.catalog, world.rules.partCostMult) * vessel.fundedShare + sponsorshipFunds(vessel.records, sim.catalog) * world.rules.fundsRewardMult
-    : partsFunds + sponsorshipFunds(records, sim.catalog) * world.rules.fundsRewardMult;
-  const funds = world.rules.scienceMode ? 0 : earned;
-  let science = 0;
+  let propellantFunds = 0;
+  let nearPadFunds = 0;
+  for (const owner of owners) {
+    const paid = recoveryBreakdown(owner.blueprint, owner.propellant, sim.catalog, world.rules.partCostMult, near.share);
+    partsFunds += paid.partsFunds * owner.fundedShare;
+    propellantFunds += paid.propellantFunds * owner.fundedShare;
+    nearPadFunds += paid.nearPadFunds * owner.fundedShare;
+  }
+  const sponsorship = sponsorshipFunds(records, sim.catalog) * world.rules.fundsRewardMult;
+  const fundsOn = !world.rules.scienceMode;
+  const funds = fundsOn ? partsFunds + propellantFunds + nearPadFunds + sponsorship : 0;
+  let situationScience = 0;
   const returned = [...career.returned];
   for (const situation of records) {
     if (returned.includes(situation)) continue;
-    science += scienceShares(situation, sim.catalog).returned * world.rules.scienceRewardMult;
+    situationScience += scienceShares(situation, sim.catalog).returned * world.rules.scienceRewardMult;
     returned.push(situation);
   }
   // Instrument results: the returned share, once per (instrument, situation, region) in the whole game.
+  let experimentScience = 0;
   const experimentsReturned = [...career.experimentsReturned];
   const experimentsRun = [...career.experiments];
   for (const result of allResults(vessel)) {
@@ -150,10 +171,20 @@ export function payRecovery(world: WorldState, vessel: VesselState, sim: SimCont
     const shares = experimentShares(result.key, sim.catalog);
     // A result that was never sent (no link, Milestone 9) pays in full now; one that was sent pays the share still owed.
     const unsent = !experimentsRun.includes(result.key);
-    science += (unsent ? shares.transmitted + shares.returned : shares.returned) * world.rules.scienceRewardMult;
+    experimentScience += (unsent ? shares.transmitted + shares.returned : shares.returned) * world.rules.scienceRewardMult;
     if (unsent) experimentsRun.push(result.key);
     experimentsReturned.push(result.key);
   }
+  const science = situationScience + experimentScience;
+  const breakdown: RecoveryPayout = {
+    partsFunds: fundsOn ? partsFunds : 0,
+    propellantFunds: fundsOn ? propellantFunds : 0,
+    nearPadFunds: fundsOn ? nearPadFunds : 0,
+    fromPadM: near.distanceM,
+    sponsorshipFunds: fundsOn ? sponsorship : 0,
+    situationScience,
+    experimentScience,
+  };
   let next: CareerState = {
     ...credit(career, funds, science),
     returned,
@@ -161,7 +192,7 @@ export function payRecovery(world: WorldState, vessel: VesselState, sim: SimCont
     ...(experimentsRun.length === career.experiments.length ? {} : { experiments: experimentsRun }),
   };
   const events: SimEvent[] = [
-    { type: 'recoveryPaid', timeS: world.timeS, vesselId: vessel.id, vesselName: vessel.name, funds, science },
+    { type: 'recoveryPaid', timeS: world.timeS, vesselId: vessel.id, vesselName: vessel.name, funds, science, breakdown },
   ];
   const paid = payMilestones(next, returnMilestones(records, sim.bodies.homeId), vessel.id, world.timeS, sim, world.rules);
   next = paid.career;

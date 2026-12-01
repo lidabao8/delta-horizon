@@ -11,11 +11,13 @@ import type { SimEvent } from '../sim/world/events';
 import type { MusicMood } from '../audio/music';
 import { BuilderView } from '../render/builderView/builderView';
 import { designCost } from '../sim/career/costs';
-import { fundsFloor, launchDesign, launchFunds, launchMassLimitKg, launchRefusal, type LaunchRefusal } from '../sim/career/launch';
+import { fundsFloor, launchDesign, launchFunds, launchLoaned, launchMassLimitKg, launchRefusal, type LaunchRefusal } from '../sim/career/launch';
 import { rulesFor, STANDARD_RULES, type GameExtras } from '../sim/career/rules';
-import { newCareer } from '../sim/career/state';
+import { newCareer, withScienceFacilities } from '../sim/career/state';
+import { loadNewParts, saveNewParts, updatedNewParts } from './storage/newParts';
 type RulePreset = 'relaxed' | 'standard' | 'hardcore';
-import { allowed } from '../sim/career/tech';
+import { MILESTONE_LABELS, allowed, lockedIssues, withLoan, type Allowed } from '../sim/career/tech';
+import { MILESTONE_HOW, nextGoal } from '../ui/milestoneGuide';
 import { careerSummary, showMissionControl, showResearch } from '../ui/careerScreens';
 import { FlightView } from '../render/flightView/flightView';
 import { MapView } from '../render/mapView/mapView';
@@ -38,7 +40,7 @@ import { BuilderPanel } from '../ui/builderPanel';
 import type { DevMenu } from '../ui/devMenu';
 import { el } from '../ui/dom';
 import { GuideCard } from '../ui/guide';
-import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
+import { describeLoss, eventMessage, situationName, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
 import { flightReport } from '../ui/flightReport';
 import { NodePanel, approachText } from '../ui/nodePanel';
 import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
@@ -50,7 +52,7 @@ import { draggableByTitle } from '../ui/window';
 import { powerSummary } from '../sim/power/summary';
 import { powerReadout } from '../sim/world/charge';
 import { commNetwork, type CommNetwork } from '../sim/world/comms';
-import { instrumentRows } from '../sim/career/experiments';
+import { instrumentRows, parseExperimentKey } from '../sim/career/experiments';
 import { PartMenu, partMenuModel } from '../ui/partMenu';
 import { UpcomingPanel, type UpcomingRow } from '../ui/upcomingPanel';
 import { UpcomingList } from './upcomingList';
@@ -68,7 +70,7 @@ import { showLibrary } from '../ui/libraryDialog';
 import { designOutlineSvg } from '../ui/designCard';
 import { BodyPanel } from '../ui/bodyPanel';
 import { recordsElement } from '../ui/recordsScreen';
-import { emptyRecords, withLanding, withSample, type GameRecords } from '../sim/world/records';
+import { emptyRecords, recordsBeaten, withLanding, withSample, type GameRecords } from '../sim/world/records';
 import { distanceTravelledM } from './flightLog';
 import { deltaVBudget } from '../sim/vessel/budget';
 import { deltaVMapElement } from '../ui/deltaVMap';
@@ -236,6 +238,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
   /** The game's records (Milestone UX): kept by the app, saved beside the world. */
   let records: GameRecords = emptyRecords();
+  /** The records as they stood at the last launch, so the flight report can say which this flight beat (null: not known). */
+  let recordsAtLaunch: GameRecords | null = null;
   const contents = (): SaveContents => ({ ...scene.snapshot(), revertToBuilder: beforeLaunch, records });
 
   /** Writes the current state to one of the game's save slots. Does nothing when no game is being played. */
@@ -257,7 +261,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
   /** Puts a loaded save on screen: in flight if a vessel was being flown, otherwise at the space centre. */
   const restore = (game: GameRecord, loaded: SaveContents): void => {
     currentGame = game;
-    scene.restore(loaded.world, loaded.revertToLaunch);
+    // Science games have every building at its top level (2026-12-01), older saves included.
+    const world = loaded.world.career && loaded.world.rules.scienceMode ? { ...loaded.world, career: withScienceFacilities(loaded.world.career, sim.catalog, true) } : loaded.world;
+    scene.restore(world, loaded.revertToLaunch);
     setMode(loaded.world.activeVesselId ? 'flight' : 'spaceCentre', false);
     beforeLaunch = loaded.revertToBuilder;
     records = loaded.records ?? emptyRecords();
@@ -416,9 +422,18 @@ export async function startGame(root: HTMLElement): Promise<void> {
         partial: log.partial,
         startedAtS: log.startedAtS,
         flightTimeS: scene.flightStats().flightTimeS,
+        recordsBroken: recordsBeaten(recordsAtLaunch, records, bodyName),
+        experimentName,
+        scienceMode: scene.state.rules.scienceMode,
       },
       bodyName,
     );
+  };
+  /** An experiment result in words: "Thermometer, landed on Lumen, Highlands". */
+  const experimentName = (key: string): string => {
+    const { partId, situation, bodyId, regionId } = parseExperimentKey(key);
+    const region = regionId ? sim.catalog.career.science.bodies[bodyId]?.regions?.find((candidate) => candidate.id === regionId)?.name : undefined;
+    return `${sim.catalog.parts[partId]?.name ?? partId}, ${situationName(situation, bodyName)}${region ? `, ${region}` : ''}`;
   };
 
   /** The flight summary: how the flight ended, its figures, and what to do next. */
@@ -674,7 +689,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const onPad = vesselOnPad(world, homeId, sim);
     // Recovering what stands on the pad pays for it in a career, which may make the launch affordable.
     const cleared = onPad ? applyCommand(world, { type: 'removeVessel', vesselId: onPad.id }, sim).world : world;
-    const refusal = launchRefusal(cleared, design, sim);
+    // The guided first launch in a Career or Science game flies the starter rocket on loan (2026-12-01): free, no research needed.
+    const loaned = onLoan();
+    const lockedOnLoan = loaned ? lockedIssues(design, loanRules(), sim.catalog) : [];
+    const refusal: LaunchRefusal | null = loaned ? (lockedOnLoan.length > 0 ? { kind: 'locked', issues: lockedOnLoan } : null) : launchRefusal(cleared, design, sim);
     if (refusal) {
       overlay.show('Cannot launch', [refusalText(refusal)], [{ label: 'Back', onClick: closeOverlay, primary: true }]);
       return;
@@ -684,7 +702,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (from !== 'builder' && !tutorial) builder.open(design);
       // Reverting to the builder returns to the world as it was, money and all.
       beforeLaunch = from === 'builder' ? world : null;
-      scene.load(launchDesign(start, design, homeId, sim));
+      scene.load(loaned ? launchLoaned(start, design, homeId, sim) : launchDesign(start, design, homeId, sim));
+      if (loaned) messages.show('The starter rocket is on loan for the tutorial: this launch is free.', 'good');
+      recordsAtLaunch = records;
       setMode('flight');
       announcePayout(world, start);
     };
@@ -752,6 +772,15 @@ export async function startGame(root: HTMLElement): Promise<void> {
     );
   };
   const builderPanel: BuilderPanel = new BuilderPanel(catalog.partList, {
+    researchFor: (partId) => {
+      if (!scene.state.career) return null;
+      const node = sim.catalog.tech.find((candidate) => candidate.unlocks.parts?.includes(partId));
+      return node ? { name: node.name, costScience: node.costScience } : null;
+    },
+    openResearchFor: (partId) => {
+      if (!scene.state.career || overlay.open) return;
+      openResearchAt(sim.catalog.tech.find((candidate) => candidate.unlocks.parts?.includes(partId))?.id ?? null);
+    },
     beginPaletteDrag: (partId, event) => builder.beginPaletteDrag(partId, event),
     carryPalettePart: (partId) => builder.carryPaletteSticky(partId),
     rename: (name) => builder.rename(name),
@@ -832,7 +861,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
   };
   /** The design's cost and mass against the funds and the launchpad, for the builder in a career. */
   const builderCareerText = (funds: number, limitKg: number): string => {
-    if (scene.state.rules.scienceMode) return builder.blank ? `Launchpad takes ${formatMass(limitKg)}` : `Mass ${formatMass(designCost(builder.design, sim.catalog).massKg)} of ${formatMass(limitKg)}`;
+    // Science games (2026-12-01): every building is at its top level and the pad takes any mass.
+    if (scene.state.rules.scienceMode) return builder.blank ? 'Launchpad: fully upgraded, no weight limit' : `Mass ${formatMass(designCost(builder.design, sim.catalog).massKg)} · no launchpad limit`;
     if (builder.blank) return `Funds ${formatFunds(funds)} · Launchpad takes ${formatMass(limitKg)}`;
     const cost = designCost(builder.design, sim.catalog, scene.state.rules.partCostMult);
     return `Cost ${formatFunds(cost.totalFunds)} of ${formatFunds(funds)} · Mass ${formatMass(cost.massKg)} of ${formatMass(limitKg)}`;
@@ -844,19 +874,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     openBuilder: () => setMode('builder'),
     openLaunchpad: () => openLibrary((design) => launch(design, 'spaceCentre'), 'Choose a design to launch'),
     openTrackingStation: () => setMode('tracking'),
-    openResearch: () => {
-      if (!scene.state.career) return;
-      showResearch(overlay, {
-        career: () => scene.state.career!,
-        catalog: sim.catalog,
-        research: (techId) => scene.applyNow({ type: 'research', techId }),
-        scienceMode: scene.state.rules.scienceMode,
-        close: () => {
-          closeOverlay();
-          autosave();
-        },
-      });
-    },
+    openResearch: () => openResearchAt(null),
     openRecords: () => {
       if (!overlay.open) overlay.show('Records', [recordsElement(records, bodyName)], [{ label: 'Close', onClick: closeOverlay, primary: true }]);
     },
@@ -910,33 +928,35 @@ export async function startGame(root: HTMLElement): Promise<void> {
           ...(!career && extras?.infinitePropellant ? { infinitePropellant: true as const } : {}),
           ...(!career && extras?.noCrashDamage ? { noCrashDamage: true as const } : {}),
         };
-        scene.load(career ? { ...emptyWorld(), career: newCareer(sim.catalog, rules.startFundsMult), rules } : { ...emptyWorld(), rules });
+        scene.load(career ? { ...emptyWorld(), career: withScienceFacilities(newCareer(sim.catalog, rules.startFundsMult), sim.catalog, kind === 'science'), rules } : { ...emptyWorld(), rules });
         records = emptyRecords();
         beforeLaunch = null;
         // A new game starts with a bare table: just the grid.
         builder.startNew();
         setMode('spaceCentre');
-        // The tutorial flies the starter rocket, which a new career has not researched.
-        if (career) showCareerIntro(kind === 'science');
+        // Every mode offers the tutorial (2026-12-01); a Career or Science game flies the starter rocket on loan.
+        if (career) showCareerIntro(kind === 'science', settings.tutorial ? offerTutorial : closeOverlay);
         else if (settings.tutorial) offerTutorial();
       },
       (error: unknown) => messages.show(`Could not start a game: ${errorText(error)}`, 'bad'),
     );
   };
-  const showCareerIntro = (science = false): void => {
+  const showCareerIntro = (science: boolean, then: () => void): void => {
     overlay.show(
-      science ? 'A new science game' : 'A new career',
+      science ? 'A new science game' : 'A new career (incomplete)',
       science
         ? [
-            'There is no money here: every part is free, and science pays for research. You start with a capsule, a parachute, small tanks and one engine.',
-            'There is no money and no launchpad weight limit. Fly, run instruments, and bring capsules home: recovery pays the rest of what instruments found.',
+            'There is no money here: every part is free, every building is fully upgraded, and science pays for research. You start with a capsule, a parachute, small tanks and one engine.',
+            'Fly, run instruments, and bring capsules home: recovery pays the rest of what instruments found. Spend science in Research, and see the milestones and experiments in Mission control.',
+            'The space center shows your next goal at the top.',
           ]
         : [
-        `You have ${formatFunds(sim.catalog.career.startFunds)} and a small rocket's worth of research: a capsule, a parachute, small tanks and one engine.`,
-        'Fly to earn science and reach milestones for funds. Bring capsules home under the parachute: recovery pays back most of a rocket, and the science it carries.',
-        'Spend science in Research, and see the milestones in Mission control. New to the game? The tutorial is offered in a Sandbox game.',
-      ],
-      [{ label: 'To the space center', onClick: closeOverlay, primary: true }],
+            'Career mode is not finished: money, contracts and facilities are still being worked on and will change. It can be played as it is.',
+            `You have ${formatFunds(sim.catalog.career.startFunds)} and a small rocket's worth of research: a capsule, a parachute, small tanks and one engine.`,
+            'Fly to earn science and reach milestones for funds. Bring capsules home under the parachute: recovery pays back most of a rocket, more if it lands near the pad, and the science it carries.',
+            'Spend science in Research, and see the milestones in Mission control. The space center shows your next goal at the top.',
+          ],
+      [{ label: 'To the space center', onClick: then, primary: true }],
     );
   };
   const mainMenu = new MainMenu(overlay, dayLengthS, {
@@ -1023,6 +1043,61 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   // ---- The guided first launch -------------------------------------------------------------
 
+  /** The research screen, on a chosen node or the first one ready (null). Research marks the node's parts new in the builder. */
+  const openResearchAt = (nodeId: string | null): void => {
+    if (!scene.state.career) return;
+    showResearch(
+      overlay,
+      {
+        career: () => scene.state.career!,
+        catalog: sim.catalog,
+        research: (techId) => {
+          const before = scene.state.career?.researched.length ?? 0;
+          scene.applyNow({ type: 'research', techId });
+          if ((scene.state.career?.researched.length ?? 0) > before) markNewParts(sim.catalog.tech.find((node) => node.id === techId)?.unlocks.parts ?? []);
+        },
+        scienceMode: scene.state.rules.scienceMode,
+        close: () => {
+          closeOverlay();
+          autosave();
+        },
+      },
+      nodeId,
+    );
+  };
+  /** Parts researched in this game and not yet used in a design (2026-12-01), kept in this browser. */
+  let newParts: readonly string[] = [];
+  let newPartsGameId: string | null = null;
+  const currentNewParts = (): readonly string[] => {
+    const id = currentGame?.id ?? null;
+    if (id !== newPartsGameId) {
+      newPartsGameId = id;
+      newParts = id ? loadNewParts(id) : [];
+    }
+    return newParts;
+  };
+  const markNewParts = (added: readonly string[], used: ReadonlySet<string> = new Set()): void => {
+    const list = currentNewParts();
+    const next = updatedNewParts(list, added, used);
+    if (next === list) return;
+    newParts = next;
+    if (currentGame) saveNewParts(currentGame.id, next);
+  };
+  /** The space center's next goal (2026-12-01): the first unreached milestone in the suggested order, with its reward at this game's rates. */
+  const goalCard = (): { name: string; how: string; reward: string } | null => {
+    const career = scene.state.career;
+    if (!career) return null;
+    const id = nextGoal(career.milestones);
+    if (!id) return null;
+    const reward = sim.catalog.career.milestones[id];
+    const rules = scene.state.rules;
+    const science = formatScience(reward.science * rules.scienceRewardMult);
+    return { name: MILESTONE_LABELS[id], how: MILESTONE_HOW[id], reward: rules.scienceMode ? science : `${formatFunds(reward.funds * rules.fundsRewardMult)} · ${science}` };
+  };
+  /** Whether the starter rocket is on loan: the tutorial is running in a Career or Science game (2026-12-01). */
+  const onLoan = (): boolean => tutorial !== null && scene.state.career !== null;
+  /** What the career allows, widened by the lent starter rocket's parts. */
+  const loanRules = (): Allowed => withLoan(allowed(scene.state.career, sim.catalog), rocket, sim.catalog);
   const endTutorial = (): void => {
     tutorial = null;
     eventsForTutorial = [];
@@ -1033,6 +1108,13 @@ export async function startGame(root: HTMLElement): Promise<void> {
       'Guided first launch',
       [
         'Would you like a short tutorial? It walks you through a first flight with the starter rocket: launching, dropping the stages and landing under the parachute.',
+        ...(scene.state.career
+          ? [
+              scene.state.rules.scienceMode
+                ? 'In this game the starter rocket is on loan for the tutorial: its parts may be flown before they are researched, and the science and milestones it earns are yours.'
+                : 'In this game the starter rocket is on loan for the tutorial: it costs nothing, and its parts may be flown before they are researched. Recovering it pays no part of its cost back, but the science and milestones it earns are yours.',
+            ]
+          : []),
         'It puts the starter rocket in the builder, in place of the design open there now: if you want to keep that design, choose No thanks, save it to your designs in the builder, then start a new game.',
         'You can turn the tutorial offer off in Settings.',
       ],
@@ -1625,8 +1707,13 @@ export async function startGame(root: HTMLElement): Promise<void> {
       const height = pixi.screen.height;
       if (mode === 'builder') {
         const career = scene.state.career;
-        builder.setRules(allowed(career, sim.catalog));
-        builder.setLaunchIssues(career ? launchIssues(launchFunds(career, sim), launchMassLimitKg(career, sim, scene.state.rules.scienceMode)) : []);
+        builder.setRules(onLoan() ? loanRules() : allowed(career, sim.catalog));
+        // A new part stops being new once it is on the rocket.
+        if (career) {
+          markNewParts([], new Set(builder.blank ? [] : builder.design.parts.map((part) => part.partId)));
+          builder.setNewParts(currentNewParts());
+        } else builder.setNewParts([]);
+        builder.setLaunchIssues(career && !onLoan() ? launchIssues(launchFunds(career, sim), launchMassLimitKg(career, sim, scene.state.rules.scienceMode)) : []);
         builder.frame(width, height);
         const line = career ? builderCareerText(launchFunds(career, sim), launchMassLimitKg(career, sim, scene.state.rules.scienceMode)) : '';
         if (builderPanel.careerLine.textContent !== line) builderPanel.careerLine.textContent = line;
@@ -1638,6 +1725,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
           formatGameDate(scene.state.timeS, dayLengthS),
           scene.state.vessels.filter((vessel) => !vessel.isDebris).length,
           scene.state.career ? careerSummary(scene.state.career, scene.state.rules.scienceMode) : null,
+          goalCard(),
         );
       } else {
         if (mapOpen) {

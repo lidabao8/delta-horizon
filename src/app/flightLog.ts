@@ -3,7 +3,7 @@ import { flightMilestones } from '../sim/career/milestones';
 import { MILESTONE_LABELS } from '../sim/career/tech';
 import type { MilestoneId } from '../sim/data/careerSchema';
 import type { SimContext } from '../sim/world/context';
-import type { SimEvent } from '../sim/world/events';
+import type { RecoveryPayout, SimEvent } from '../sim/world/events';
 import { flightReadouts } from '../sim/world/readouts';
 import { activeVessel, type WorldState } from '../sim/world/state';
 import { isRailsWarp } from '../sim/world/warp';
@@ -52,6 +52,12 @@ export interface FlightRecord {
   readonly science: number | null;
   /** Δv spent by the engines (thrust over mass, summed over time). */
   readonly deltaVUsedMS: number;
+  /** Situations (`body:band`) recorded for the first time in the game on this flight (career only). */
+  readonly newSituations: readonly string[];
+  /** Experiment results (`instrument@body:band[#region]`) run for the first time in the game on this flight (career only). */
+  readonly newExperiments: readonly string[];
+  /** What recovering the vessel paid, piece by piece, if it was recovered (career only). */
+  readonly recovery: RecoveryPayout | null;
 }
 
 /** A sample each second of game time while flying in physics, every ten seconds on rails. */
@@ -93,6 +99,9 @@ export class FlightLog {
   private readonly sandboxFirsts = new Set<MilestoneId>();
   private science = 0;
   private deltaVUsedMS = 0;
+  private readonly newSituations: string[] = [];
+  private readonly newExperiments: string[] = [];
+  private recovery: RecoveryPayout | null = null;
 
   /**
    * `startedAtS` is when the log began (a launch, or a load or reload part
@@ -158,9 +167,14 @@ export class FlightLog {
           break;
         case 'scienceRecorded':
           this.science += event.science;
+          if (!this.newSituations.includes(event.situation)) this.newSituations.push(event.situation);
+          break;
+        case 'experimentDone':
+          if (this.career && (event.science > 0 || event.sent === false) && !this.newExperiments.includes(event.key)) this.newExperiments.push(event.key);
           break;
         case 'recoveryPaid':
           this.science += event.science;
+          this.recovery = event.breakdown ?? null;
           break;
         default:
           break;
@@ -191,6 +205,9 @@ export class FlightLog {
       firsts: [...this.firsts],
       science: this.career ? this.science : null,
       deltaVUsedMS: this.deltaVUsedMS,
+      newSituations: [...this.newSituations],
+      newExperiments: [...this.newExperiments],
+      recovery: this.recovery,
     };
   }
 }

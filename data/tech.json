@@ -3,7 +3,7 @@
     {
       "id": "basics",
       "name": "Sounding rockets",
-      "description": "A capsule with a parachute, small tanks and one engine. Fly up, come down.",
+      "description": "A capsule with a parachute, small tanks and one engine. Fly up, come down. Opens: hops to the edge of space and back.",
       "costScience": 0,
       "requires": [],
       "unlocks": {
@@ -21,7 +21,7 @@
     {
       "id": "staging",
       "name": "Staging",
-      "description": "The decoupler: drop empty tanks and engines on the way up.",
+      "description": "The decoupler: drop empty tanks and engines on the way up. Opens: rockets that shed weight as they climb, the way to space and orbit.",
       "costScience": 15,
       "requires": [
         "basics"
@@ -35,7 +35,7 @@
     {
       "id": "tankage",
       "name": "Wider tanks",
-      "description": "Tanks up to 1.5 m across, wider than the capsule.",
+      "description": "Tanks up to 1.5 m across, wider than the capsule. Opens: more propellant in a shorter rocket, for a first orbit.",
       "costScience": 20,
       "requires": [
         "basics"
@@ -47,7 +47,7 @@
     {
       "id": "sas",
       "name": "Stability system",
-      "description": "SAS can follow your velocity, prograde and retrograde, and point away from or toward the body below: radial out and radial in.",
+      "description": "SAS can follow your velocity, prograde and retrograde, and point away from or toward the body below: radial out and radial in. Opens: steady burns along your path, the key to an efficient orbit.",
       "costScience": 15,
       "requires": [
         "basics"
@@ -64,7 +64,7 @@
     {
       "id": "heavyTankage",
       "name": "Heavy tanks",
-      "description": "Tanks up to 2 m across, for big first stages.",
+      "description": "Tanks up to 2 m across, for big first stages. Opens: first stages for the 9 t and 30 t launchpads.",
       "costScience": 60,
       "requires": [
         "tankage",
@@ -80,7 +80,7 @@
     {
       "id": "navigation",
       "name": "Orbital navigation",
-      "description": "Plan burns with maneuver nodes on the map, and point SAS at them.",
+      "description": "Plan burns with maneuver nodes on the map, and point SAS at them. Opens: planned transfers to Lumen and beyond.",
       "costScience": 45,
       "requires": [
         "sas"
@@ -98,7 +98,7 @@
     {
       "id": "solidMotors",
       "name": "Solid motors",
-      "description": "Cheap, strong motors with no throttle and no shutdown: once lit, they burn until they are spent.",
+      "description": "Cheap, strong motors with no throttle and no shutdown: once lit, they burn until they are spent. Opens: cheap boost off the pad.",
       "costScience": 30,
       "requires": [
         "staging"
@@ -112,7 +112,7 @@
     {
       "id": "heatShields",
       "name": "Re-entry",
-      "description": "Heat shields for fast returns, and the drogue chute that opens high to slow a fast fall before the main parachute.",
+      "description": "Heat shields for fast returns, and the drogue chute that opens high to slow a fast fall before the main parachute. Opens: coming home fast from Lumen and the other worlds.",
       "costScience": 60,
       "requires": [
         "navigation"
@@ -130,7 +130,7 @@
     {
       "id": "deepThrottle",
       "name": "Deep throttling",
-      "description": "Engines can be limited down to 10% thrust: gentle enough to land on Lumen.",
+      "description": "Engines can be limited down to 10% thrust: gentle enough to land on Lumen. Opens: soft landings on worlds without air.",
       "costScience": 40,
       "requires": [
         "sas"
@@ -145,7 +145,7 @@
     {
       "id": "vacuumEngine",
       "name": "Vacuum engine",
-      "description": "A light engine with a long nozzle: weak in air, very efficient in space.",
+      "description": "A light engine with a long nozzle: weak in air, very efficient in space. Opens: light upper stages that can reach Lumen from the 9 t pad.",
       "costScience": 60,
       "requires": [
         "staging",
@@ -164,7 +164,7 @@
     {
       "id": "landerEngine",
       "name": "Lander engine",
-      "description": "A small, light engine for landers.",
+      "description": "A small, light engine for landers. Opens: landers light enough to land on Lumen and fly home.",
       "costScience": 80,
       "requires": [
         "deepThrottle"
@@ -181,7 +181,7 @@
     {
       "id": "sideBoosters",
       "name": "Side boosters",
-      "description": "Radial decouplers and nose cones for boosters on the side, with struts to brace them and fairings to cover a payload.",
+      "description": "Radial decouplers and nose cones for boosters on the side, with struts to brace them and fairings to cover a payload. Opens: much heavier payloads from the same launchpad.",
       "costScience": 80,
       "requires": [
         "staging",
@@ -202,7 +202,7 @@
     {
       "id": "landingLegs",
       "name": "Landing legs",
-      "description": "Legs that swing out for a softer, steadier landing on Lumen.",
+      "description": "Legs that swing out for a softer, steadier landing on Lumen. Opens: landings on rough ground without tipping over.",
       "costScience": 40,
       "requires": [
         "landerEngine"
@@ -216,7 +216,7 @@
     {
       "id": "docking",
       "name": "Docking",
-      "description": "Docking ports for the nose and the side, RCS blocks for the last meters, and SAS that points at a target: two vessels can meet, join and share propellant.",
+      "description": "Docking ports for the nose and the side, RCS blocks for the last meters, and SAS that points at a target: two vessels can meet, join and share propellant. Opens: missions built from several launches, and refueling in orbit.",
       "costScience": 60,
       "requires": [
         "navigation"
@@ -239,7 +239,7 @@
     {
       "id": "instruments",
       "name": "Basic instruments",
-      "description": "A thermometer and a barometer, small parts that sit inside a tank or capsule and report on the air and space around you.",
+      "description": "A thermometer and a barometer, small parts that sit inside a tank or capsule and report on the air and space around you. Opens: science from every place and region you fly through.",
       "costScience": 20,
       "requires": [
         "basics"
@@ -254,7 +254,7 @@
     {
       "id": "fields",
       "name": "Magnetic fields",
-      "description": "A magnetometer for high air and space, and for flying past a world.",
+      "description": "A magnetometer for high air and space, and for flying past a world. Opens: science from space and from flybys of other worlds.",
       "costScience": 40,
       "requires": [
         "instruments",
@@ -269,7 +269,7 @@
     {
       "id": "surfaceScience",
       "name": "Surface science",
-      "description": "A seismometer for the ground of another world: where you land decides what it is worth.",
+      "description": "A seismometer for the ground of another world: where you land decides what it is worth. Opens: the richest science, from landings on other worlds.",
       "costScience": 45,
       "requires": [
         "landerEngine"
@@ -283,7 +283,7 @@
     {
       "id": "probes",
       "name": "Probes",
-      "description": "An uncrewed core that flies on a battery, with cells for sun and a whip antenna: the first satellites.",
+      "description": "An uncrewed core that flies on a battery, with cells for sun and a whip antenna: the first satellites. Opens: light uncrewed missions and a first satellite.",
       "costScience": 30,
       "requires": [
         "sas"
@@ -303,7 +303,7 @@
     {
       "id": "solarPower",
       "name": "Solar power",
-      "description": "A battery pack and the folding solar array, which opens by itself in space: power that lasts as long as the sun does.",
+      "description": "A battery pack and the folding solar array, which opens by itself in space: power that lasts as long as the sun does. Opens: probes that keep working for as long as they like.",
       "costScience": 35,
       "requires": [
         "probes"
@@ -318,7 +318,7 @@
     {
       "id": "dishes",
       "name": "Dish antennas",
-      "description": "A long antenna and a dish that reach the other worlds of the inner system from Cradle when they are not on the far side of the sun.",
+      "description": "A long antenna and a dish that reach the other worlds of the inner system from Cradle when they are not on the far side of the sun. Opens: sending science home from the other planets.",
       "costScience": 45,
       "requires": [
         "probes"
@@ -336,7 +336,7 @@
     {
       "id": "relays",
       "name": "Relays and fuel cells",
-      "description": "Relay dishes that pass a link on, so a probe behind a world can still be heard; and a fuel cell that burns propellant for power when the sun fails.",
+      "description": "Relay dishes that pass a link on, so a probe behind a world can still be heard; and a fuel cell that burns propellant for power when the sun fails. Opens: links from behind worlds and across the inner system.",
       "costScience": 60,
       "requires": [
         "dishes",
@@ -352,7 +352,7 @@
     {
       "id": "attitude",
       "name": "Attitude control",
-      "description": "A reaction wheel: more turning torque for light craft, drawing a little charge while it works.",
+      "description": "A reaction wheel: more turning torque for light craft, drawing a little charge while it works. Opens: crisp turning for probes and heavy craft.",
       "costScience": 40,
       "requires": [
         "sas"
@@ -369,7 +369,7 @@
     {
       "id": "heavyLift",
       "name": "Heavy lifters",
-      "description": "The Heavy Engine, tanks up to 4 m across, and adapters between sizes: first stages for the biggest launchpad.",
+      "description": "The Heavy Engine, tanks up to 4 m across, and adapters between sizes: first stages for the biggest launchpad. Opens: the 30 t and 100 t launchpads, for Rust and Ember.",
       "costScience": 150,
       "requires": [
         "heavyTankage"
@@ -388,7 +388,7 @@
     {
       "id": "electric",
       "name": "Electric propulsion",
-      "description": "Ion engines and resistojets: tiny thrust, enormous efficiency, paid for in charge.",
+      "description": "Ion engines and resistojets: tiny thrust, enormous efficiency, paid for in charge. Opens: slow but very efficient probes to the far planets.",
       "costScience": 160,
       "requires": [
         "relays"
@@ -406,7 +406,7 @@
     {
       "id": "advancedSolar",
       "name": "Advanced solar",
-      "description": "The Large Solar Array: a kilowatt and more near Cradle, enough for an ion engine.",
+      "description": "The Large Solar Array: a kilowatt and more near Cradle, enough for an ion engine. Opens: power for ion engines near Cradle.",
       "costScience": 120,
       "requires": [
         "solarPower"
@@ -423,7 +423,7 @@
     {
       "id": "rtgPower",
       "name": "Radioisotope power",
-      "description": "The RTG: a steady hundred watts in shadow or far from Halcyon.",
+      "description": "The RTG: a steady hundred watts in shadow or far from Halcyon. Opens: power in long shadows and far from Halcyon.",
       "costScience": 180,
       "requires": [
         "advancedSolar"
@@ -442,7 +442,7 @@
     {
       "id": "nuclear",
       "name": "Nuclear propulsion",
-      "description": "The Nuclear Engine: twice the efficiency of any chemical engine, weak thrust, and heat to get rid of with radiators.",
+      "description": "The Nuclear Engine: twice the efficiency of any chemical engine, weak thrust, and heat to get rid of with radiators. Opens: big transfer stages with half the propellant.",
       "costScience": 250,
       "requires": [
         "vacuumEngine",
@@ -461,7 +461,7 @@
     {
       "id": "fission",
       "name": "Fission power",
-      "description": "The Fission Reactor: kilowatts anywhere, as long as radiators carry its waste heat away.",
+      "description": "The Fission Reactor: kilowatts anywhere, as long as radiators carry its waste heat away. Opens: heavy electric ships anywhere in the system.",
       "costScience": 220,
       "requires": [
         "rtgPower"
@@ -479,7 +479,7 @@
     {
       "id": "aerobraking",
       "name": "Aerobraking",
-      "description": "The Inflatable Heat Shield: stowed small, inflated wide by the stage key to brake hard in a planet's air.",
+      "description": "The Inflatable Heat Shield: stowed small, inflated wide by the stage key to brake hard in a planet's air. Opens: braking into orbit with a planet’s air instead of propellant.",
       "costScience": 140,
       "requires": [
         "heatShields"

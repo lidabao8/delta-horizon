@@ -85,7 +85,7 @@ export class MainMenu {
     private readonly actions: MainMenuActions,
   ) {
     const panel = el('div', 'main-menu-panel');
-    panel.append(el('h1', 'main-menu-title', 'Delta Horizon'), el('div', 'main-menu-tagline', 'Build a rocket. Reach orbit. Land on Lumen.'));
+    panel.append(el('h1', 'main-menu-title', 'Delta Horizon'), el('div', 'main-menu-tagline', 'Build a rocket. Reach orbit. Explore the worlds of Halcyon.'));
 
     const big = (label: string, onClick: () => void, primary = false): HTMLButtonElement => {
       const button = el('button', primary ? 'button button-primary' : 'button', label);
@@ -224,9 +224,9 @@ export class MainMenu {
       noRcs.label,
       infinite.label,
       noCrash.label,
-      'Career: earn funds and science by flying, and research new parts on the way to Lumen. Science: the same tree with no money and no launchpad limit. Sandbox: every part unlocked and nothing costs anything.',
+      'Career (incomplete): earn funds and science by flying, and research new parts on the way to the other worlds. It can be played, but money, contracts and facilities are still being worked on and will change. Science: the same tree with no money, and every building fully upgraded. Sandbox: every part unlocked and nothing costs anything.',
     ], [
-      { label: 'Start a career', onClick: () => start('career'), primary: true },
+      { label: 'Start a career (incomplete)', onClick: () => start('career'), primary: true },
       { label: 'Start a science game', onClick: () => start('science') },
       { label: 'Start a sandbox game', onClick: () => start('sandbox') },
       { label: 'Cancel', onClick: this.close },

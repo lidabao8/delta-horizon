@@ -199,7 +199,23 @@ export type SimEvent =
       readonly vesselName: string;
       readonly funds: number;
       readonly science: number;
+      /** Where the funds and science came from (2026-12-01), each already at the game's reward rates. Absent in old records. */
+      readonly breakdown?: RecoveryPayout;
     };
+
+/** A recovery's payout piece by piece, for the message and the flight report. */
+export interface RecoveryPayout {
+  readonly partsFunds: number;
+  readonly propellantFunds: number;
+  readonly nearPadFunds: number;
+  /** How far from the launch site it landed, along the ground (m), or null with no launch site. */
+  readonly fromPadM: number | null;
+  readonly sponsorshipFunds: number;
+  /** The returned share of the situations it carried. */
+  readonly situationScience: number;
+  /** Instrument results brought home. */
+  readonly experimentScience: number;
+}
 
 export type SimEventType = SimEvent['type'];
 

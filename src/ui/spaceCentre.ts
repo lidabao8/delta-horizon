@@ -31,6 +31,9 @@ export class SpaceCentre {
   private readonly careerLine: TextCell;
   private readonly careerPlaces: HTMLElement[] = [];
   private readonly hotspots = new Map<PlaceKey, HTMLElement>();
+  /** The next goal (2026-12-01): a milestone to aim for, how, and its reward; hidden in Sandbox. */
+  private readonly goal = el('button', 'space-center-goal');
+  private goalKey = '';
   /** Called with the building under the pointer, so the panorama can highlight it. */
   onHover: (place: PlaceKey | null) => void = () => {};
 
@@ -84,10 +87,24 @@ export class SpaceCentre {
     }
     panel.append(menu);
     this.element.append(panel);
+    this.goal.type = 'button';
+    this.goal.hidden = true;
+    this.goal.dataset.tip = 'Open Mission control';
+    this.goal.addEventListener('click', actions.openMissionControl);
+    this.element.append(this.goal);
   }
 
-  /** `career` is the funds and science line, or null in a Sandbox game (which hides the career places). */
-  update(date: string, flightCount: number, career: string | null): void {
+  /**
+   * `career` is the funds and science line, or null in a Sandbox game (which hides the career places). `goal` is the next
+   * milestone to aim for (its name, how to reach it, its reward), or null for none (Sandbox, or every milestone reached).
+   */
+  update(date: string, flightCount: number, career: string | null, goal: { name: string; how: string; reward: string } | null = null): void {
+    const goalKey = goal ? `${goal.name}|${goal.how}|${goal.reward}` : '';
+    if (goalKey !== this.goalKey) {
+      this.goalKey = goalKey;
+      this.goal.hidden = goal === null;
+      if (goal) this.goal.replaceChildren(el('span', 'goal-kicker', 'Next goal'), el('span', 'goal-name', goal.name), el('span', 'goal-how', goal.how), el('span', 'goal-reward', goal.reward));
+    }
     this.date.set(date);
     this.careerLine.set(career ?? '');
     for (const place of this.careerPlaces) place.hidden = career === null;

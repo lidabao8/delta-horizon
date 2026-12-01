@@ -4,6 +4,10 @@
   "propellantCostPerKg": 0.4,
   "recoveryPartFraction": 0.8,
   "recoveryPropellantFraction": 0.8,
+  "recoveryNearPad": {
+    "withinM": 10000,
+    "bonusFraction": 0.15
+  },
   "sponsorship": {
     "landed": 3000,
     "lowAir": 0,

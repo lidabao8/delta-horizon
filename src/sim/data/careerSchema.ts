@@ -87,6 +87,12 @@ export const CareerFileSchema = z.strictObject({
   /** The share of the propellant left in a recovered vessel that comes back. */
   recoveryPropellantFraction: fraction,
   /**
+   * A bonus on the parts' share for landing near the launch site (2026-12-01): `bonusFraction` of the parts' cost more
+   * at the pad, falling to nothing at `withinM` along the ground. Part fraction plus bonus stays at most 1, so a
+   * recovery never pays back more than was paid. Absent: no bonus.
+   */
+  recoveryNearPad: z.strictObject({ withinM: z.number().positive(), bonusFraction: fraction }).optional(),
+  /**
    * Funds paid for every capsule brought home, by the best place it reached
    * (that band's value times the body's science multiplier). Unlike milestones
    * this is paid on every recovery, so a career can always earn its way back.

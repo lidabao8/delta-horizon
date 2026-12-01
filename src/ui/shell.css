@@ -404,3 +404,48 @@
 .hub-button[hidden] {
   display: none;
 }
+
+/* 2026-12-01: the next goal, under the top bar on the left; a click opens Mission control. */
+.space-center-goal {
+  all: unset;
+  position: absolute;
+  top: 2.9rem;
+  left: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  max-width: 22rem;
+  padding: 0.45rem 0.7rem 0.5rem;
+  background: rgb(20 21 24 / 0.92);
+  border-left: 3px solid var(--heading);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
+  cursor: pointer;
+}
+.space-center-goal[hidden] {
+  display: none;
+}
+.space-center-goal:hover {
+  background: rgb(32 34 38 / 0.95);
+}
+.goal-kicker {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.goal-name {
+  font-weight: 700;
+  color: var(--heading);
+  font-size: 1.02rem;
+}
+.goal-how {
+  font-size: 0.88rem;
+  color: var(--text);
+  line-height: 1.35;
+}
+.goal-reward {
+  font-family: var(--digits);
+  font-size: 0.85rem;
+  color: var(--good);
+}

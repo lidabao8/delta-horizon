@@ -16,6 +16,10 @@ import { paletteModel } from './paletteGroups';
 import { BuilderMenu, type BuilderMenuAction, type BuilderMenuModel } from './builderMenu';
 
 export interface BuilderPanelActions {
+  /** The research that unlocks a part and its cost, or null (Sandbox, or no node unlocks it). 2026-12-01. */
+  researchFor(partId: string): { readonly name: string; readonly costScience: number } | null;
+  /** Opens the research screen on the node that unlocks a part. */
+  openResearchFor(partId: string): void;
   /** A palette part was pressed; the scene decides whether it becomes a drag or a click. */
   beginPaletteDrag(partId: string, event: PointerEvent): void;
   carryPalettePart(partId: string): void;
@@ -93,6 +97,8 @@ export interface BuilderPanelState {
   readonly minThrustLimit: number;
   /** Parts not researched yet, which the palette shows as locked. */
   readonly lockedParts: readonly string[];
+  /** Parts researched but not yet used (2026-12-01), marked new. */
+  readonly newParts: readonly string[];
 }
 
 const button = (label: string, onClick: () => void, className = 'button button-small'): HTMLButtonElement => {
@@ -179,6 +185,11 @@ export class BuilderPanel {
   private readonly paletteItems = new Map<string, HTMLButtonElement>();
   private readonly thumbnails: Record<string, string> = {};
   private lockedKey = '';
+  private newKey = '';
+  private newParts: ReadonlySet<string> = new Set();
+  /** Whether the list hides parts not researched yet (2026-12-01); remembered in this browser. */
+  private hideLocked = readFlag('dh-hide-locked');
+  private readonly hideLockedButton: HTMLButtonElement;
   /** Career only: the design's cost and mass against the funds and the launchpad. */
   readonly careerLine = el('div', 'builder-career');
   private readonly undo: HTMLButtonElement;
@@ -285,10 +296,24 @@ export class BuilderPanel {
       item.addEventListener('dblclick', () => {
         if (!item.classList.contains('palette-locked')) actions.carryPalettePart(part.id);
       });
+      // A locked part opens the research that unlocks it (2026-12-01).
+      item.addEventListener('click', () => {
+        if (item.classList.contains('palette-locked')) actions.openResearchFor(part.id);
+      });
       setRichTip(item, () => this.partCard(part, item.classList.contains('palette-locked')));
       this.paletteItems.set(part.id, item);
       this.grid.append(item);
     }
+    this.hideLockedButton = button('Hide locked', () => {
+      this.hideLocked = !this.hideLocked;
+      writeFlag('dh-hide-locked', this.hideLocked);
+      this.hideLockedButton.classList.toggle('bp-head-on', this.hideLocked);
+      this.refilter();
+    }, 'bp-head bp-hide-locked');
+    this.hideLockedButton.dataset.tip = 'Hide the parts not researched yet';
+    this.hideLockedButton.classList.toggle('bp-head-on', this.hideLocked);
+    this.hideLockedButton.hidden = true;
+    heads.append(this.hideLockedButton);
     main.append(this.search, heads, this.grid, this.notice);
     const funds = el('div', 'bp-funds');
     const fundsInner = el('div', 'hazard');
@@ -370,7 +395,8 @@ export class BuilderPanel {
       const item = this.paletteItems.get(part.id)!;
       const group = groupOf(part);
       const text = `${part.name} ${group}`.toLowerCase();
-      item.hidden = !((this.group === null || this.group === group) && words.every((word) => text.includes(word)));
+      const hiddenLocked = this.hideLocked && item.classList.contains('palette-locked');
+      item.hidden = hiddenLocked || !((this.group === null || this.group === group) && words.every((word) => text.includes(word)));
       this.grid.append(item);
     }
   }
@@ -396,7 +422,9 @@ export class BuilderPanel {
     const details = paletteModel([part], new Set(locked ? [part.id] : [])).at(0)?.entries.at(0)?.details ?? '';
     card.append(body, el('div', 'part-card-text', details.replace(`${part.name}: `, '')));
     const foot = el('div', 'part-card-foot');
-    foot.append(el('span', 'part-card-cost', `Cost: ₣${part.costFunds.toLocaleString('en-US')}`), el('span', 'part-card-more', locked ? 'Not researched yet' : 'Drag onto the rocket'));
+    const research = locked ? this.actions.researchFor(part.id) : null;
+    const lockedText = research ? `Research ${research.name} (${Math.round(research.costScience)} science): click to open it` : 'Not researched yet';
+    foot.append(el('span', 'part-card-cost', `Cost: ₣${part.costFunds.toLocaleString('en-US')}`), el('span', 'part-card-more', locked ? lockedText : this.newParts.has(part.id) ? 'New: drag onto the rocket' : 'Drag onto the rocket'));
     card.append(foot);
     return card;
   }
@@ -446,6 +474,14 @@ export class BuilderPanel {
     if (lockedKey !== this.lockedKey) {
       this.lockedKey = lockedKey;
       for (const [id, item] of this.paletteItems) item.classList.toggle('palette-locked', state.lockedParts.includes(id));
+      this.hideLockedButton.hidden = state.lockedParts.length === 0;
+      this.refilter();
+    }
+    const newKey = state.newParts.join(',');
+    if (newKey !== this.newKey) {
+      this.newKey = newKey;
+      this.newParts = new Set(state.newParts);
+      for (const [id, item] of this.paletteItems) item.classList.toggle('palette-new', this.newParts.has(id));
     }
 
     const issuesKey = state.issues.join('\n');
@@ -633,5 +669,22 @@ export class BuilderPanel {
     const remove = button('Delete part', this.actions.deleteSelected);
     remove.disabled = !state.canDeleteSelected;
     this.selection.append(remove);
+  }
+}
+
+/** A remembered yes/no in this browser; false when storage is unavailable. */
+function readFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeFlag(key: string, on: boolean): void {
+  try {
+    localStorage.setItem(key, on ? '1' : '0');
+  } catch {
+    // Storage blocked: the choice lasts until the page reloads.
   }
 }

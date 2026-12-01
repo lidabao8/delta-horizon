@@ -141,3 +141,24 @@ export function lockedIssues(blueprint: Blueprint, rules: Allowed, catalog: Cata
   }
   return [...new Set(issues)];
 }
+
+/**
+ * The rules widened to allow every part of a lent design (2026-12-01: the guided first launch in a Career or Science game
+ * flies the starter rocket, whatever has been researched): its parts, tanks as large as its own, and its engines' thrust limits.
+ */
+export function withLoan(rules: Allowed, blueprint: Blueprint, catalog: Catalog): Allowed {
+  if (!rules.parts) return rules;
+  const parts = new Set(rules.parts);
+  let tankMaxDiameterM = rules.tankMaxDiameterM;
+  let tankMaxLengthM = rules.tankMaxLengthM;
+  let minThrustLimit = rules.minThrustLimit;
+  for (const part of massParts(assemble(blueprint, catalog))) {
+    parts.add(part.def.id);
+    if (part.def.engine) minThrustLimit = Math.min(minThrustLimit, part.thrustLimit);
+    if (part.def.tank) {
+      tankMaxDiameterM = Math.max(tankMaxDiameterM, part.diameterM);
+      tankMaxLengthM = Math.max(tankMaxLengthM, part.heightM);
+    }
+  }
+  return { ...rules, parts, tankMaxDiameterM, tankMaxLengthM, minThrustLimit };
+}

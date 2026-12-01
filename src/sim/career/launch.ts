@@ -70,6 +70,20 @@ export function launchDesign(world: WorldState, blueprint: Blueprint, bodyId: st
   };
 }
 
+/**
+ * Launches a lent design (2026-12-01: the guided first launch in a Career or Science game): it costs nothing and needs no
+ * research, and since the career paid none of it, recovering it pays back no part of its cost (sponsorship and science
+ * are earned as on any flight).
+ */
+export function launchLoaned(world: WorldState, blueprint: Blueprint, bodyId: string, sim: SimContext): WorldState {
+  const spawned = spawnOnPad(world, blueprint, bodyId, sim);
+  if (!world.career) return spawned.world;
+  return {
+    ...spawned.world,
+    vessels: spawned.world.vessels.map((vessel) => (vessel.id === spawned.vesselId ? { ...vessel, fundedShare: 0 } : vessel)),
+  };
+}
+
 /** Researches a node if it can be; the world is unchanged otherwise. */
 export function research(world: WorldState, nodeId: string, sim: SimContext): WorldState {
   const career = world.career;

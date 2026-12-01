@@ -37,15 +37,38 @@ export function designCost(blueprint: Blueprint, catalog: Catalog, partCostMult 
   };
 }
 
-/** What recovering a vessel pays back: a share of its parts and of the propellant left in it. */
-export function recoveryFunds(blueprint: Blueprint, propellant: PropellantState, catalog: Catalog, partCostMult = 1): number {
+/** What recovering a vessel pays back, piece by piece (2026-12-01). */
+export interface RecoveryBreakdown {
+  /** The share of the parts' cost that always comes back. */
+  readonly partsFunds: number;
+  /** The share of the propellant left in it. */
+  readonly propellantFunds: number;
+  /** The extra share of the parts' cost for landing near the launch site. */
+  readonly nearPadFunds: number;
+}
+
+/**
+ * What recovering a vessel pays back: a share of its parts and of the propellant left in it, and, with `nearPadShare`
+ * (0 to 1, from `nearPadShare` in update.ts), a bonus on the parts for landing near the pad. Parts never pay back more
+ * than their cost.
+ */
+export function recoveryBreakdown(blueprint: Blueprint, propellant: PropellantState, catalog: Catalog, partCostMult = 1, nearPadShare = 0): RecoveryBreakdown {
   const assembly = assemble(blueprint, catalog);
-  const partsFunds = massParts(assembly).reduce((sum, part) => sum + partCostFunds(part, catalog, partCostMult), 0);
+  const partsCost = massParts(assembly).reduce((sum, part) => sum + partCostFunds(part, catalog, partCostMult), 0);
   const leftKg = Object.values(propellant).reduce((sum, kg) => sum + kg, 0);
-  return (
-    partsFunds * catalog.career.recoveryPartFraction +
-    leftKg * catalog.career.propellantCostPerKg * catalog.career.recoveryPropellantFraction
-  );
+  const fraction = catalog.career.recoveryPartFraction;
+  const bonus = Math.min((catalog.career.recoveryNearPad?.bonusFraction ?? 0) * Math.min(1, Math.max(0, nearPadShare)), Math.max(0, 1 - fraction));
+  return {
+    partsFunds: partsCost * fraction,
+    propellantFunds: leftKg * catalog.career.propellantCostPerKg * catalog.career.recoveryPropellantFraction,
+    nearPadFunds: partsCost * bonus,
+  };
+}
+
+/** What recovering a vessel pays back: a share of its parts and of the propellant left in it (no near-pad bonus). */
+export function recoveryFunds(blueprint: Blueprint, propellant: PropellantState, catalog: Catalog, partCostMult = 1): number {
+  const paid = recoveryBreakdown(blueprint, propellant, catalog, partCostMult);
+  return paid.partsFunds + paid.propellantFunds;
 }
 
 /** The sponsorship a recovered capsule earns: the best of the places it carries records of. */
