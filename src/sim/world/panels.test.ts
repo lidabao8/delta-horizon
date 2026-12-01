@@ -5,6 +5,7 @@ import { testSim } from '../testing/sim';
 import { vesselAssembly } from '../vessel/merged';
 import { spawnInFlight } from './spawn';
 import { activeVessel, emptyWorld } from './state';
+import { commNetwork } from './comms';
 import { tickWorld } from './warp';
 
 const sim = testSim();
@@ -42,5 +43,37 @@ describe('extending solar arrays and radiators', () => {
   it('only a solar array or radiator can be extended', () => {
     const world = tickWorld(start(), [{ type: 'toggleExtend', partId: 'tank' }], sim).world;
     expect(activeVessel(world)!.panels).toBeUndefined();
+  });
+});
+
+describe('a deployable dish', () => {
+  const dishProbe: Blueprint = {
+    formatVersion: 5,
+    name: 'Dish test',
+    parts: [
+      { id: 'core', partId: 'probe-core', attachedTo: null },
+      { id: 'tank', partId: 'tank', params: { diameterM: 0.75, lengthM: 1.5 }, attachedTo: { instanceId: 'core', node: 'bottom' } },
+      { id: 'dish', partId: 'dish-antenna', attachedTo: { instanceId: 'tank', node: 'left', alongM: 0.75 } },
+    ],
+  };
+  const state = (world: ReturnType<typeof tickWorld>['world']): string => {
+    const vessel = activeVessel(world)!;
+    return commNetwork(world, sim).byVessel[vessel.id]!.state;
+  };
+
+  it('reaches only as far as the probe core’s own antenna while folded, and far once extended; retracting takes the reach away', () => {
+    const reach = (world: ReturnType<typeof tickWorld>['world']): number => {
+      const vessel = activeVessel(world)!;
+      return powerSummary(vesselAssembly(vessel, sim.catalog), extendedSet(vessel.panels)).antennaRangeM;
+    };
+    let world = spawnInFlight(emptyWorld(), dishProbe, 'cradle', orbit, 0, sim, false).world;
+    const folded = reach(world);
+    expect(folded).toBe(sim.catalog.parts['probe-core']!.antenna!.rangeM);
+    world = tickWorld(world, [{ type: 'toggleExtend', partId: 'dish' }], sim).world;
+    expect(reach(world)).toBe(sim.catalog.parts['dish-antenna']!.antenna!.rangeM);
+    expect(reach(world)).toBeGreaterThan(folded * 100);
+    expect(commNetwork(world, sim).byVessel[activeVessel(world)!.id]!.state).toBe('linked');
+    world = tickWorld(world, [{ type: 'toggleExtend', partId: 'dish' }], sim).world;
+    expect(reach(world)).toBe(folded);
   });
 });

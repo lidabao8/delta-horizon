@@ -401,7 +401,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     if (fold > 0) drawFoldingWing(g, cx + (part.acrossM > 0 ? -half : half), y, h, part.acrossM > 0 ? -1 : 1, fold, PALETTE.solarPanel, PALETTE.solarGrid, 'solar');
   } else if (part.def.antenna) {
     // A dish on its mast: a deployable one unfolds as the player extends it; a relay is a larger, static disk. Its size follows its reach.
-    drawDish(g, cx, y, d * (part.def.antenna.relay ? 1.15 : 1.05), part.def.antenna.deploys ? fold : 1, part.acrossM > 0 ? -1 : 1);
+    drawDish(g, cx, y, d, part.def.antenna.deploys ? fold : 1, part.acrossM > 0 ? -1 : 1);
   } else if (part.def.battery) {
     drawBatteryPack(g, cx, y, h, d);
   } else if (part.def.parachute) {
