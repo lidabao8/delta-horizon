@@ -99,6 +99,35 @@ export function drawStrut(g: Pen, cx: number, y: number, h: number, d: number): 
   if (lod(1)) g.rect(cx - half * 0.7, y + h * 0.49, d * 0.7, h * 0.02).fill(PALETTE.metalDark);
 }
 
+/**
+ * A strut placed end to end (2026-11-30): a light tube from (`cx` − span/2, `cy` − span/2) to the other end, with a dark clamp at each
+ * end and a turnbuckle in the middle. `d` is its thickness. The span is in drawing metres (x right, y up).
+ */
+export function drawStrutSpan(g: Pen, cx: number, cy: number, span: { readonly x: number; readonly y: number }, d: number): void {
+  const length = Math.hypot(span.x, span.y) || 1;
+  const ux = span.x / length;
+  const uy = span.y / length;
+  const along = (t: number): [number, number] => [cx + span.x * (t - 0.5), cy + span.y * (t - 0.5)];
+  const bar = (t0: number, t1: number, width: number, color: number): void => {
+    const [x0, y0] = along(t0);
+    const [x1, y1] = along(t1);
+    const nx = -uy * (width / 2);
+    const ny = ux * (width / 2);
+    g.poly([x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny]).fill(color);
+  };
+  const clampT = Math.min(0.2, (d * 1.1) / length);
+  bar(clampT * 0.5, 1 - clampT * 0.5, d * 0.45, PALETTE.metalLight);
+  if (lod(1)) bar(clampT * 0.5, 1 - clampT * 0.5, d * 0.12, shade(PALETTE.metalLight, 1.12));
+  const mid = Math.min(0.12, (d * 1.2) / length);
+  bar(0.5 - mid / 2, 0.5 + mid / 2, d * 0.7, PALETTE.metalMid);
+  if (lod(1)) bar(0.5 - mid * 0.1, 0.5 + mid * 0.1, d * 0.72, PALETTE.metalDark);
+  for (const t of [0, 1]) {
+    const [x, y] = along(t);
+    g.circle(x, y, d * 0.55).fill(PALETTE.metalDark);
+    if (lod(2)) g.circle(x, y, d * 0.22).fill(PALETTE.bolt);
+  }
+}
+
 /** Guide petals in a row on a docking face (`dir` +1 pointing up, −1 down), as tall as `tall`, across `w` centred on `cx`, from `base`. */
 function petals(g: Pen, cx: number, base: number, w: number, tall: number, dir: number): void {
   for (const k of [-0.62, 0, 0.62]) {

@@ -4,6 +4,7 @@ import type { Vec2 } from '../../sim/math/vec2';
 import { acrossSpanM, alongSpanM, type Assembly, type StackPart } from '../../sim/vessel/assemble';
 import { drawVessel, drawnX } from '../flightView/vesselGraphic';
 import { tierFor, type Tier } from '../parts/kit';
+import { drawStrutSpan } from '../parts/structure';
 
 /** Where a dragged part would snap, for the old drop marks (unused by the free builder, which shows the ghost instead). */
 export type DropTarget = never;
@@ -44,6 +45,8 @@ export interface BuilderFrame {
   readonly ghost: { readonly assembly: Assembly; readonly offset: Vec2; readonly snapped: boolean } | null;
   /** Parts picked by a drag rectangle, as boxes in the rocket's own coordinates (metres); they are outlined. */
   readonly multiBoxes?: readonly { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }[];
+  /** A strut being placed (2026-11-30): its first end and the pointer, in the rocket's drawing metres (the same point until the first end is set). */
+  readonly strutPreview?: { readonly a: Vec2; readonly b: Vec2 } | null;
   /** In mirror mode the other half of what is being placed, on the other side of the rocket. */
   readonly ghostTwin?: { readonly assembly: Assembly; readonly offset: Vec2; readonly snapped: boolean } | null;
   /** Loose sections left on the workbench, grayed out, each drawn with its drawing origin at `offset`. */
@@ -135,6 +138,16 @@ export class BuilderView {
     const slackM = 6 / this.zoom;
     // Surface-mounted parts are in front of their host: they win where they are.
     for (const part of assembly.overlays ?? []) {
+      if (part.strutSpan) {
+        // A strut placed end to end is hit near its line, not anywhere in its bounding box.
+        const sx = part.strutSpan.x;
+        const sy = part.strutSpan.y;
+        const ax = drawnX(part) - sx / 2;
+        const ay = part.centreM - sy / 2;
+        const t = Math.max(0, Math.min(1, ((point.x - ax) * sx + (point.y - ay) * sy) / Math.max(1e-9, sx * sx + sy * sy)));
+        if (Math.hypot(point.x - (ax + sx * t), point.y - (ay + sy * t)) <= part.diameterM / 2 + slackM) return part;
+        continue;
+      }
       if (Math.abs(point.y - part.centreM) <= part.heightM / 2 + slackM && Math.abs(point.x - drawnX(part)) <= part.diameterM / 2 + slackM) return part;
     }
     const parts = [...assembly.sideParts, ...assembly.allParts.filter((p) => p.column >= 0)];
@@ -214,6 +227,14 @@ export class BuilderView {
       const uy = dy / length;
       g.poly([arrow.to.x, arrow.to.y, arrow.to.x - ux * 12 * px + uy * 5 * px, arrow.to.y - uy * 12 * px - ux * 5 * px, arrow.to.x - ux * 12 * px - uy * 5 * px, arrow.to.y - uy * 12 * px + ux * 5 * px]).fill(color);
     });
+    if (frame.strutPreview) {
+      const { a, b } = frame.strutPreview;
+      if (Math.hypot(b.x - a.x, b.y - a.y) > 1e-6) {
+        drawStrutSpan(g, (a.x + b.x) / 2, (a.y + b.y) / 2, { x: b.x - a.x, y: b.y - a.y }, 0.125);
+        g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 1.5 * px, color: SELECT_COLOR, alpha: 0.7 });
+      }
+      for (const end of [a, b]) g.circle(end.x, end.y, 6 * px).stroke({ width: 2 * px, color: SELECT_COLOR });
+    }
     for (const box of frame.multiBoxes ?? []) {
       g.rect(box.x0 - 2 * px, box.y0 - 2 * px, box.x1 - box.x0 + 4 * px, box.y1 - box.y0 + 4 * px).fill({ color: SELECT_COLOR, alpha: 0.12 }).stroke({ width: 2 * px, color: SELECT_COLOR });
     }

@@ -10,7 +10,7 @@ import { smoothPen, withTier, type Tier } from '../parts/kit';
 import { drawBatteryCell, drawBatteryPack, drawFoldingWing, drawReactor, drawRtg, drawSolarCells, drawWingHousing } from '../parts/power';
 import { drawChutePack, drawDroguePack, drawHeatShield, drawInflatableShield, drawLegShape } from '../parts/recovery';
 import { drawBarometer, drawMagnetometer, drawSeismometer, drawThermometer } from '../parts/science';
-import { drawDecouplerCage, drawRadialDecoupler, drawShroud, drawSidePort, drawStackPort, drawStrut, drawTank, drawTaperedDecoupler } from '../parts/structure';
+import { drawDecouplerCage, drawRadialDecoupler, drawShroud, drawSidePort, drawStackPort, drawStrut, drawStrutSpan, drawTank, drawTaperedDecoupler } from '../parts/structure';
 import { shroudsOf } from './shrouds';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
 
@@ -71,7 +71,11 @@ export function drawOverlay(g: Graphics, part: StackPart): void {
   const h = part.heightM;
   const bottom = part.centreM - h / 2;
   const def = part.def;
-  if (def.fairing) drawFairing(g, cx, bottom, h, w);
+  if (def.strut) {
+    // A strut placed end to end (2026-11-30) is drawn along its span; an older one stands upright.
+    if (part.strutSpan) drawStrutSpan(g, cx, part.centreM, part.strutSpan, w);
+    else drawStrut(g, cx, bottom, h, w);
+  } else if (def.fairing) drawFairing(g, cx, bottom, h, w);
   else if (def.id === 'thermometer') drawThermometer(g, cx, bottom, w, h);
   else if (def.id === 'barometer') drawBarometer(g, cx, bottom, w, h);
   else if (def.id === 'magnetometer') drawMagnetometer(g, cx, bottom, w, h);
@@ -206,7 +210,10 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   else if (def.battery) drawBatteryPack(g, cx, y, h, d);
   else if (def.parachute?.drogue) drawDroguePack(g, cx, y, h, d);
   else if (def.parachute) drawChutePack(g, cx, y, h, d);
-  else if (def.strut) drawStrut(g, cx, y, h, d);
+  else if (def.strut) {
+    if (part.strutSpan) drawStrutSpan(g, cx, part.centreM, part.strutSpan, d);
+    else drawStrut(g, cx, y, h, d);
+  }
   else if (def.shape === 'cone') drawNoseCone(g, cx, y, h, d);
   else if (def.shape === 'taper') drawAdapter(g, cx, y, h, d, def.topFraction ?? 0.5);
   else if (def.launchClamp) {

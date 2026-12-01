@@ -2,6 +2,7 @@ import type { Blueprint, PartInstance, Place } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import { acrossSpanM, alongSpanM, type Assembly, type StackPart } from './assemble';
 import { sizePart } from './sizing';
+import { isSurfaceMounted } from './surfaceMount';
 
 /**
  * The assembler (Milestone SFS): turns a blueprint and the place of each of
@@ -26,7 +27,7 @@ export function assemblePlaced(blueprint: Blueprint, catalog: Catalog, places: R
   // Overlay parts (Milestone 8b) are taken out first, assembled with the rest, and added as parts with mass only. With none, nothing changes.
   // (One that has no host, a piece being carried, is an ordinary single part.)
   const overlayIds = blueprint.parts
-    .filter((instance) => catalog.parts[instance.partId]?.overlay && instance.attachedTo?.node === 'overlay')
+    .filter((instance) => isSurfaceMounted(catalog.parts[instance.partId], instance) && instance.attachedTo?.node === 'overlay')
     .map((instance) => instance.id);
   if (overlayIds.length > 0) {
     const inside = new Set(overlayIds);

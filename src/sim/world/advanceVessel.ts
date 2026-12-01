@@ -633,8 +633,10 @@ function advanceFlying(
     if (!part) return destroyAll();
     if (cutAt === undefined) {
       // A docked partner's part is cut through its merged id (the splitter reads those); a partner's fairing takes the vessel (it has no blueprint here to strip).
-      if (part.def.overlay && isDocked) return destroyAll();
-      if (part.def.overlay) blueprintNow = { ...blueprintNow, parts: blueprintNow.parts.filter((instance) => instance.id !== partId) };
+      // A surface-mounted part (an overlay; a strut placed end to end) has column −2.
+      const surface = part.def.overlay || part.column === -2;
+      if (surface && isDocked) return destroyAll();
+      if (surface) blueprintNow = { ...blueprintNow, parts: blueprintNow.parts.filter((instance) => instance.id !== partId) };
       else if (part.parentId === null) return destroyAll();
       else cutAt = partId;
       events.push({ type: 'partLost', timeS: endTimeS, vesselId: vessel.id, vesselName: vessel.name, partName: part.def.name, cause });

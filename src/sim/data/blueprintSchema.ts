@@ -62,6 +62,14 @@ const PartParamsSchema = z.strictObject({
    * leaves the pad with them retracted. A widening of blueprint format 4 with no version bump (no older file has it).
    */
   deployedAtLaunch: z.literal(true).optional(),
+  /**
+   * Struts placed end to end (2026-11-30): the vector from the strut's first end to its second, in metres on the builder table (x to
+   * the right, y up). Its `place` is the middle of the two ends, and it hangs off its host as a surface-mounted part (node `overlay`):
+   * it has no shape, so it may cross gaps and empty space. Absent on a strut stacked or hung from a side node as before. A widening of
+   * blueprint format 5 with no version bump (no older file has it).
+   */
+  strutDx: z.number().finite().optional(),
+  strutDy: z.number().finite().optional(),
 });
 
 /**

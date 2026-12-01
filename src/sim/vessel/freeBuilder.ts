@@ -1,5 +1,6 @@
 import type { Blueprint, PartInstance, Place } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
+import { isSurfaceMounted } from './surfaceMount';
 import { sizePart } from './sizing';
 import { partUp } from './assemble';
 
@@ -47,7 +48,7 @@ export function rectsOf(blueprint: Blueprint, catalog: Catalog): Map<string, Rec
 }
 
 /** Whether a part is an overlay (Milestone 8b): a small instrument inside a host, which joins nothing and overlaps nothing. */
-const isOverlay = (catalog: Catalog, part: PartInstance): boolean => catalog.parts[part.partId]?.overlay === true;
+const isOverlay = (catalog: Catalog, part: PartInstance): boolean => isSurfaceMounted(catalog.parts[part.partId], part);
 
 const overlapOf = (a: readonly [number, number], b: readonly [number, number]): number => Math.min(a[1], b[1]) - Math.max(a[0], b[0]);
 
@@ -362,6 +363,38 @@ export function newPiece(catalog: Catalog, partId: string, params: PartInstance[
   };
 }
 
+/** The part a strut hangs from when no part is under its middle: the one under either end, else the nearest part to its middle. */
+function strutHost(rocket: Blueprint, catalog: Catalog, rects: ReturnType<typeof rectsOf>, strut: PartInstance, x: number, y: number): PartInstance | undefined {
+  const dx = (strut.params?.strutDx ?? 0) / 2;
+  const dy = (strut.params?.strutDy ?? 0) / 2;
+  const shaped = rocket.parts.filter((part) => !isOverlay(catalog, part) && rects.has(part.id));
+  const inside = (px: number, py: number) => shaped.find((part) => {
+    const r = rects.get(part.id)!;
+    return px >= r.x0 && px <= r.x1 && py >= r.y0 && py <= r.y1;
+  });
+  const distance = (part: PartInstance): number => {
+    const r = rects.get(part.id)!;
+    return Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.y0 - y, 0, y - r.y1));
+  };
+  return inside(x - dx, y - dy) ?? inside(x + dx, y + dy) ?? [...shaped].sort((a, b) => distance(a) - distance(b))[0];
+}
+
+/**
+ * Puts a strut on the rocket from table point `a` to `b` (place coordinates, as `mergePiece` takes them): a surface-mounted strut
+ * whose place is the middle and whose params hold the span. Refused only on an empty rocket or a strut too short to see.
+ */
+export function placeStrut(rocket: Blueprint, catalog: Catalog, a: { x: number; y: number }, b: { x: number; y: number }): Merged {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  if (Math.hypot(dx, dy) < 0.1) return { ok: false, reason: 'the strut is too short' };
+  const piece: Blueprint = {
+    formatVersion: rocket.formatVersion,
+    name: 'Piece',
+    parts: [{ id: 'strut-1', partId: 'strut', params: { strutDx: dx, strutDy: dy }, attachedTo: null, place: { x: 0, y: 0, rot: 0, flip: false } }],
+  };
+  return mergePiece(rocket, piece, catalog, (a.x + b.x) / 2, (a.y + b.y) / 2);
+}
+
 export type Merged =
   | { readonly ok: true; readonly rocket: Blueprint; readonly loose: Retreed['loose']; readonly ids: readonly string[] }
   | { readonly ok: false; readonly reason: string };
@@ -383,10 +416,14 @@ export function mergePiece(rocket: Blueprint, piece: Blueprint, catalog: Catalog
       const r = rects.get(part.id);
       return r !== undefined && !isOverlay(catalog, part) && x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
     });
-    if (!host) return { ok: false, reason: 'it would join nothing' };
+    // A strut need not touch anything (2026-11-30): with no part under its middle it hangs from the part under one of its ends, or
+    // else the nearest part.
+    const fallback = !host && catalog.parts[instrument.partId]?.strut ? strutHost(rocket, catalog, rects, instrument, x, y) : undefined;
+    if (!host && !fallback) return { ok: false, reason: 'it would join nothing' };
+    const hostId = (host ?? fallback)!.id;
     const taken = new Set(rocket.parts.map((part) => part.id));
     const id = renamed(piece, taken).parts[0]!.id;
-    const added: PartInstance = { ...instrument, id, attachedTo: { instanceId: host.id, node: 'overlay' }, place: { x, y, rot: 0, flip: false } };
+    const added: PartInstance = { ...instrument, id, attachedTo: { instanceId: hostId, node: 'overlay' }, place: { x, y, rot: 0, flip: false } };
     return { ok: true, rocket: { ...rocket, parts: [...rocket.parts, added] }, loose: [], ids: [id] };
   }
   // Side parts stay upright for now.

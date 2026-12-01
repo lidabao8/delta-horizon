@@ -107,6 +107,28 @@ export function partThrusts(
 
 const TOUCH_M = 1e-3;
 
+/** How far outside a part a strut's end may be and still hold it (m): an end set on a part's edge counts. */
+const STRUT_REACH_M = 0.15;
+
+interface StrutEnd {
+  readonly across: number;
+  readonly along: number;
+}
+
+/** A surface-mounted strut's two ends in vessel axes (its span is in table metres: x right, which is −across; y up, along). */
+export function strutEnds(strut: StackPart): [StrutEnd, StrutEnd] {
+  const span = strut.strutSpan ?? { x: 0, y: strut.heightM };
+  return [
+    { across: strut.acrossM + span.x / 2, along: strut.centreM - span.y / 2 },
+    { across: strut.acrossM - span.x / 2, along: strut.centreM + span.y / 2 },
+  ];
+}
+
+const pointTouches = (part: StackPart, end: StrutEnd): boolean =>
+  end.along >= part.bottomM - STRUT_REACH_M &&
+  end.along <= part.bottomM + alongSpanM(part) + STRUT_REACH_M &&
+  Math.abs(end.across - part.acrossM) <= acrossSpanM(part) / 2 + STRUT_REACH_M;
+
 const boxesTouch = (a: StackPart, b: StackPart): boolean => {
   const aLow = a.bottomM;
   const aHigh = a.bottomM + alongSpanM(a);
@@ -140,6 +162,8 @@ export function radialJointLoads(
     children.set(part.parentId, [...(children.get(part.parentId) ?? []), part]);
   }
   const struts = assembly.allParts.filter((part) => part.def.strut);
+  // Struts placed end to end (2026-11-30) are surface-mounted: they hold a column when one end is on the core and the other on it.
+  const spans = (assembly.overlays ?? []).filter((part) => part.def.strut && part.strutSpan);
   const loads: JointLoad[] = [];
   for (const decoupler of radial) {
     const column: StackPart[] = [];
@@ -158,6 +182,12 @@ export function radialJointLoads(
     let limitN = tuning.radialJointN;
     for (const strut of struts) {
       if (assembly.core.some((part) => boxesTouch(strut, part)) && column.some((part) => boxesTouch(strut, part))) limitN += strut.def.strut!.strengthN;
+    }
+    for (const strut of spans) {
+      const [a, b] = strutEnds(strut);
+      const onCore = (end: StrutEnd) => assembly.core.some((part) => pointTouches(part, end));
+      const onColumn = (end: StrutEnd) => column.some((part) => pointTouches(part, end));
+      if ((onCore(a) && onColumn(b)) || (onCore(b) && onColumn(a))) limitN += strut.def.strut!.strengthN;
     }
     loads.push({ upperId: decoupler.parentId ?? decoupler.instanceId, lowerId: decoupler.instanceId, loadN: Math.abs(thrustN - massKg * axialAcceleration), limitN });
   }

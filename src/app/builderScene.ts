@@ -1,5 +1,5 @@
 import { withStoredPlaces } from '../sim/vessel/placement';
-import { type Lifted, growthOf, deletePart, flipped, lift, mergePiece, newPiece, pairTwins, reorient, resizePlaced, turned, twinOf, rectsOf, type Retreed } from '../sim/vessel/freeBuilder';
+import { type Lifted, growthOf, deletePart, flipped, lift, mergePiece, newPiece, placeStrut, pairTwins, reorient, resizePlaced, turned, twinOf, rectsOf, type Retreed } from '../sim/vessel/freeBuilder';
 import type { BuilderHandle, BuilderMarkers, BuilderView } from '../render/builderView/builderView';
 /** The builder's grid (m): parts snap by their edges to it, and Shift doubles its resolution. */
 const GRID_M = 0.25;
@@ -84,7 +84,8 @@ type Gesture =
   | { readonly kind: 'pressPart'; readonly partId: string; readonly startX: number; readonly startY: number; readonly copy: boolean; readonly single: boolean }
   | { readonly kind: 'moveRocket'; lastX: number; lastY: number }
   | { readonly kind: 'pressLoose'; readonly index: number; readonly startX: number; readonly startY: number }
-  | { readonly kind: 'carry' };
+  | { readonly kind: 'carry' }
+  | { readonly kind: 'strut'; readonly startX: number; readonly startY: number; dragging: boolean };
 
 const snap = (value: number, step: number): number => Math.round(value / step) * step;
 
@@ -125,6 +126,8 @@ export class BuilderScene {
   /** Edits with the same tag (one drag, one slider movement) share a single undo step. */
   private continuousTag: string | null = null;
   private engineerPanelOpen = false;
+  /** Placing a strut end to end (2026-11-30): null when not; otherwise its first end once set, in place coordinates. */
+  private strutMode: { a: Vec2 | null } | null = null;
   private active = false;
   private fitted = false;
   /** The body the engineer's panel measures TWR and sea-level figures against. */
@@ -164,6 +167,10 @@ export class BuilderScene {
     canvas.addEventListener('contextmenu', (event) => {
       if (!this.active) return;
       event.preventDefault();
+      if (this.strutMode) {
+        this.strutMode = null;
+        return;
+      }
       if (this.carry) {
         this.cancelCarry();
         return;
@@ -358,6 +365,7 @@ export class BuilderScene {
   carryPaletteSticky(partId: string): void {
     if (!this.active || this.carry) return;
     if (this.rules.parts && !this.rules.parts.has(partId)) return;
+    if (this.startStrutMode(partId)) return;
     const catalog = this.sim.catalog;
     this.startCarry('new', newPiece(catalog, partId, defaultParams(catalog, partId)), this.design, { x: 0, y: 0 }, null);
     const carried = this.carry as Carry | null;
@@ -379,9 +387,50 @@ export class BuilderScene {
     }
     if (this.carry) return;
     if (this.rules.parts && !this.rules.parts.has(partId)) return;
+    if (this.startStrutMode(partId)) return;
     const catalog = this.sim.catalog;
     this.cursor = { x: event.clientX, y: event.clientY };
     this.startCarry('new', newPiece(catalog, partId, defaultParams(catalog, partId)), this.design, { x: 0, y: 0 }, null);
+  }
+
+  /**
+   * A strut from the parts list is placed by its two ends (2026-11-30): a click sets the first end, then a click or the end of a drag
+   * sets the second. The ends snap to the grid and need not touch anything. Returns false for any other part. Picking it again, the
+   * pause key or a right click cancels.
+   */
+  private startStrutMode(partId: string): boolean {
+    if (!this.sim.catalog.parts[partId]?.strut) return false;
+    this.strutMode = this.strutMode ? null : { a: null };
+    if (this.strutMode) this.say('Strut: click its first end, then click (or drag to) its second end. Esc cancels.');
+    return true;
+  }
+
+  /** The pointer's place on the table in place coordinates (from the root's centre), its ends snapped to the grid. */
+  private strutPoint(clientX: number, clientY: number): Vec2 {
+    const point = this.view.toMetres(clientX, clientY);
+    const offset = this.rocketOffset(this.design);
+    const anchor = this.anchorOf(this.design);
+    const rootPart = this.design.parts.find((part) => part.attachedTo === null);
+    const rootRect = rootPart ? rectsOf(this.design, this.sim.catalog).get(rootPart.id) : undefined;
+    const originY = rootRect ? rootRect.y0 : 0;
+    const grid = this.gridStepM();
+    const raw = { x: point.x - offset.x - anchor.x, y: point.y - offset.y - anchor.y };
+    return { x: snap(raw.x, grid), y: originY + snap(raw.y - originY, grid) };
+  }
+
+  /** Puts the strut down from its first end to `b`. */
+  private finishStrut(b: Vec2): void {
+    const a = this.strutMode?.a;
+    if (!a) return;
+    const result = placeStrut(this.design, this.sim.catalog, a, b);
+    if (!result.ok) {
+      this.say(`No strut: ${result.reason}.`);
+      this.strutMode = { a: null };
+      return;
+    }
+    this.strutMode = null;
+    this.commitRocket(result);
+    this.selectedId = result.ids[0] ?? null;
   }
 
   /** Handles a key action. Returns true if the builder used it. */
@@ -411,7 +460,8 @@ export class BuilderScene {
         this.fitted = false;
         return true;
       case 'pause':
-        if (this.carry) this.cancelCarry();
+        if (this.strutMode) this.strutMode = null;
+        else if (this.carry) this.cancelCarry();
         else this.selectedId = null;
         return true;
       default:
@@ -705,6 +755,7 @@ export class BuilderScene {
           ? { assembly: carry.assembly, offset: ghostOffset(carry, centre, spot, rocketOffset, this.anchorOf(carry.rest)), snapped: spot?.joins === true }
           : null,
       multiBoxes: this.multiBoxes(rocketOffset),
+      strutPreview: this.strutPreview(),
       ghostTwin: this.twinGhost(carry, spot, rocketOffset),
       loose: loose.map((entry) => ({ assembly: entry.assembly, offset: entry.offset })),
       markers: carry ? null : this.markers(stats),
@@ -910,6 +961,16 @@ export class BuilderScene {
       return;
     }
     if (this.carry) return;
+    if (this.strutMode) {
+      this.cursor = { x: event.clientX, y: event.clientY };
+      this.shiftDown = event.shiftKey;
+      const point = this.strutPoint(event.clientX, event.clientY);
+      if (!this.strutMode.a) {
+        this.strutMode.a = point;
+        this.gesture = { kind: 'strut', startX: event.clientX, startY: event.clientY, dragging: false };
+      } else this.finishStrut(point);
+      return;
+    }
     this.multi = null;
     this.cursor = { x: event.clientX, y: event.clientY };
     this.shiftDown = event.shiftKey;
@@ -982,6 +1043,8 @@ export class BuilderScene {
       this.onChange(next);
       gesture.lastX = event.clientX;
       gesture.lastY = event.clientY;
+    } else if (gesture.kind === 'strut') {
+      if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > DRAG_THRESHOLD_PX) gesture.dragging = true;
     } else if (gesture.kind === 'carry') {
       if (this.carry && !this.carry.moved) this.carry.moved = true;
     } else if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > DRAG_THRESHOLD_PX) {
@@ -1213,6 +1276,12 @@ export class BuilderScene {
       this.drop(event);
       return;
     }
+    if (gesture.kind === 'strut') {
+      // The end of a drag sets the second end; a click leaves the first end set and waits for a second click.
+      this.gesture = null;
+      if (gesture.dragging) this.finishStrut(this.strutPoint(event.clientX, event.clientY));
+      return;
+    }
     if (gesture.kind === 'pressPart') {
       // A click on a placed part only selects it.
       this.gesture = null;
@@ -1229,6 +1298,15 @@ export class BuilderScene {
       return;
     }
     this.gesture = null;
+  }
+
+  /** The strut being placed, from its first end to the pointer, in the rocket's drawing metres; or where its first end would go. */
+  private strutPreview(): { a: Vec2; b: Vec2 } | null {
+    if (!this.strutMode) return null;
+    const anchor = this.anchorOf(this.design);
+    const b = this.strutPoint(this.cursor.x, this.cursor.y);
+    const a = this.strutMode.a ?? b;
+    return { a: { x: a.x + anchor.x, y: a.y + anchor.y }, b: { x: b.x + anchor.x, y: b.y + anchor.y } };
   }
 
   /** The parts picked by a drag rectangle: placed parts and loose ones, by their ids and indices. */

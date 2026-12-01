@@ -37,6 +37,10 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
     if (diameterM !== def.diameterM || heightM !== def.heightM) dryMassKg = def.dryMassKg * ((diameterM * diameterM * heightM) / (def.diameterM * def.diameterM * def.heightM));
   }
 
+  // A strut placed end to end (2026-11-30): as long as its span; its mass and strength stay the catalog's.
+  const strutSpan = def.strut && params.strutDx !== undefined ? { x: params.strutDx, y: params.strutDy ?? 0 } : undefined;
+  if (strutSpan) heightM = Math.max(def.diameterM, Math.hypot(strutSpan.x, strutSpan.y));
+
   // An inflatable heat shield the stage key has inflated (Milestone 12t): wide, with the same mass.
   if (def.heatShield?.inflatedDiameterM && params.inflated) diameterM = def.heatShield.inflatedDiameterM;
 
@@ -52,6 +56,7 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
     stage: instance.stage ?? null,
     crossfeed: Boolean(def.radialDecoupler && params.crossfeed),
     ...(def.tank && params.skin ? { skin: params.skin } : {}),
+    ...(strutSpan ? { strutSpan } : {}),
     ...(def.decoupler && def.resize && params.topFraction !== undefined && params.topFraction < 1 ? { topFraction: params.topFraction } : {}),
   };
 }
