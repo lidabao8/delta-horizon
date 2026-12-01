@@ -20,7 +20,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 18;
+export const SAVE_FORMAT_VERSION = 19;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -296,6 +296,17 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
       career: isRecord(world['career']) ? migrateCareerTo18(world['career'], catalog) : (world['career'] ?? null),
       vessels: Array.isArray(world['vessels']) ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo18(vessel, catalog) : vessel)) : world['vessels'],
     })),
+  // Version 18's tree started at "basics" (Engine A, tanks to 9.5 m). 2026-12-01: a solid-motor "start" node comes first and
+  // "basics" became Liquid engines (tanks to 2.5 m). A career gets "start", and one that had "basics" keeps its long tanks through
+  // the retired node "liquidBasics".
+  18: (file) =>
+    eachWorld(file, (world) => {
+      const career = world['career'];
+      if (!isRecord(career) || !Array.isArray(career['researched'])) return world;
+      const researched = career['researched'].filter((id: unknown): id is string => typeof id === 'string');
+      const next = [...(researched.includes('start') ? [] : ['start']), ...researched, ...(researched.includes('basics') && !researched.includes('liquidBasics') ? ['liquidBasics'] : [])];
+      return { ...world, career: { ...career, researched: next } };
+    }),
 };
 
 /**
@@ -545,10 +556,11 @@ export function deserializeSave(raw: unknown, catalog: Catalog, source: string):
     ...(parsed.revertToBuilder ? worldIssues(parsed.revertToBuilder, 'revertToBuilder', catalog) : []),
   ];
   if (issues.length > 0) throw new DataError(source, issues);
+  const loaded = (world: typeof parsed.world) => fromSaved(world, catalog.tuning);
   return {
-    world: fromSaved(parsed.world, catalog.tuning),
-    revertToLaunch: parsed.revertToLaunch && fromSaved(parsed.revertToLaunch, catalog.tuning),
-    revertToBuilder: parsed.revertToBuilder && fromSaved(parsed.revertToBuilder, catalog.tuning),
+    world: loaded(parsed.world),
+    revertToLaunch: parsed.revertToLaunch && loaded(parsed.revertToLaunch),
+    revertToBuilder: parsed.revertToBuilder && loaded(parsed.revertToBuilder),
     ...(parsed.records ? { records: parsed.records } : {}),
   };
 }

@@ -1,28 +1,44 @@
 {
   "nodes": [
     {
-      "id": "basics",
+      "id": "start",
       "name": "Sounding rockets",
-      "description": "A capsule with a parachute, small tanks and one engine. Fly up, come down. A launchpad for rockets up to 30 t. Opens: hops to the edge of space and back.",
+      "description": "A capsule with a parachute and a small solid motor, as in KSP: light it and it burns to the end. Fly up to the edge of space and come back down. A launchpad for rockets up to 30 t. Opens: first hops, and the first science.",
       "costScience": 0,
       "requires": [],
       "unlocks": {
         "parts": [
           "capsule",
           "parachute",
-          "tank",
-          "engine-a"
+          "solid-motor"
         ],
-        "tankMaxDiameterM": 1.0,
-        "tankMaxLengthM": 9.5,
+        "tankMaxDiameterM": 0.75,
+        "tankMaxLengthM": 1.5,
         "minThrustLimit": 0.5,
         "launchMassLimitKg": 30000
       }
     },
     {
+      "id": "basics",
+      "name": "Liquid engines",
+      "description": "Engine A and propellant tanks up to 1 m wide and 2.5 m long: an engine you can throttle and shut down. Solid motors up to that size too. Opens: controlled climbs, and with staging, the way to orbit.",
+      "costScience": 15,
+      "requires": [
+        "start"
+      ],
+      "unlocks": {
+        "parts": [
+          "tank",
+          "engine-a"
+        ],
+        "tankMaxDiameterM": 1,
+        "tankMaxLengthM": 2.5
+      }
+    },
+    {
       "id": "staging",
       "name": "Staging",
-      "description": "The decoupler: drop empty tanks and engines on the way up. Opens: rockets that shed weight as they climb, the way to space and orbit.",
+      "description": "The decoupler: drop spent motors, empty tanks and engines on the way up. Opens: rockets that shed weight as they climb.",
       "costScience": 5,
       "requires": [
         "basics"
@@ -51,7 +67,7 @@
       "description": "SAS can follow your velocity, prograde and retrograde, and point away from or toward the body below: radial out and radial in. Opens: steady burns along your path, the key to an efficient orbit.",
       "costScience": 18,
       "requires": [
-        "basics"
+        "start"
       ],
       "unlocks": {
         "sasModes": [
@@ -65,7 +81,7 @@
     {
       "id": "heavyTankage",
       "name": "Heavy tanks",
-      "description": "Tanks up to 2 m across, for big first stages. Opens: first stages for the 9 t and 30 t launchpads.",
+      "description": "Tanks up to 2 m across and 9.5 m long, for big first stages. Opens: first stages for the 9 t and 30 t launchpads.",
       "costScience": 90,
       "requires": [
         "tankage",
@@ -75,7 +91,8 @@
         "orbit"
       ],
       "unlocks": {
-        "tankMaxDiameterM": 2
+        "tankMaxDiameterM": 2,
+        "tankMaxLengthM": 9.5
       }
     },
     {
@@ -98,16 +115,15 @@
     },
     {
       "id": "solidMotors",
-      "name": "Solid motors",
-      "description": "Cheap, strong motors with no throttle and no shutdown: once lit, they burn until they are spent. Opens: cheap boost off the pad.",
-      "costScience": 5,
+      "name": "Longer stages",
+      "description": "Tanks and solid motors up to 4 m long. Opens: stages with enough in them for a first orbit.",
+      "costScience": 20,
       "requires": [
-        "staging"
+        "staging",
+        "basics"
       ],
       "unlocks": {
-        "parts": [
-          "solid-motor"
-        ]
+        "tankMaxLengthM": 4
       }
     },
     {
@@ -243,7 +259,7 @@
       "description": "A thermometer and a barometer, small parts that sit inside a tank or capsule and report on the air and space around you. Opens: science from every place and region you fly through.",
       "costScience": 5,
       "requires": [
-        "basics"
+        "start"
       ],
       "unlocks": {
         "parts": [
@@ -500,7 +516,7 @@
       "description": "A reinforced pad and a taller service tower: rockets up to 80 t. Opens: first orbits with room to spare, and early trips to Lumen.",
       "costScience": 20,
       "requires": [
-        "basics"
+        "start"
       ],
       "unlocks": {
         "launchMassLimitKg": 80000
@@ -567,6 +583,13 @@
         "parts": [
           "engine-g"
         ]
+      }
+    },
+    {
+      "id": "liquidBasics",
+      "unlocks": {
+        "tankMaxDiameterM": 1,
+        "tankMaxLengthM": 9.5
       }
     }
   ]

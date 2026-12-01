@@ -3,24 +3,24 @@
 > Generated from `data/*.json` by `src/sim/career/balanceTable.ts`. Do not edit by hand: run
 > `UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts` after a data change. The test fails while this file is stale.
 
-**47 parts, 33 tech nodes (8378 science in all), 17 milestones.**
+**47 parts, 34 tech nodes (8408 science in all), 17 milestones.**
 
 ## Parts
 
 | Part | Mass (kg) | Cost | Size (m) | What it does | Unlocked by |
 |---|---:|---:|---|---|---|
 | Capsule | 800 | ₣4,000 | 1 × 1 | crewed command; battery 2 MJ; radio 50 Mm; Crew report: base 5, cap 5, sent 100% (landed, lowAir, highAir, lowSpace, highSpace; biomes landed, lowAir) | Sounding rockets |
-| Propellant Tank | — | ₣150/m³ | 1 × 1.5 | dry 10% of propellant; 0.5–4 m wide | Sounding rockets |
-| Engine A | 700 | ₣3,000 | 1 × 1.25 | 400 kN, Isp 320/280 s; gimbal 3° | Sounding rockets |
+| Propellant Tank | — | ₣150/m³ | 1 × 1.5 | dry 10% of propellant; 0.5–4 m wide | Liquid engines |
+| Engine A | 700 | ₣3,000 | 1 × 1.25 | 400 kN, Isp 320/280 s; gimbal 3° | Liquid engines |
 | Gimbal Engine | 850 | ₣4,500 | 1 × 1.25 | 400 kN, Isp 320/280 s; gimbal 6° | — |
 | Decoupler | 50 | ₣300 | 1 × 0.25 | stack decoupler | Staging |
-| Parachute | 100 | ₣500 | 0.5 × 0.5 | chute 1600 m² | Sounding rockets |
+| Parachute | 100 | ₣500 | 0.5 × 0.25 | chute 1600 m² | Sounding rockets |
 | Vacuum Engine | 380 | ₣4,500 | 1.25 × 1.5 | 100 kN, Isp 375/90 s; gimbal 2° | Vacuum engine |
 | Lander Engine | 180 | ₣2,000 | 0.75 × 0.75 | 45 kN, Isp 315/270 s; gimbal 4° | Lander engine |
 | Radial Decoupler | 60 | ₣400 | 0.25 × 0.75 | radial decoupler | Side boosters |
 | Landing Leg | 90 | ₣700 | 0.375 × 1.5 | landing leg | Landing legs |
 | Drogue Chute | 25 | ₣250 | 0.5 × 0.25 | drogue 20 m² | Re-entry |
-| Solid Rocket Motor | 300 | ₣900 | 1 × 2 | 600 kN, Isp 250/225 s; solid, 5216 kg propellant | Solid motors |
+| Solid Rocket Motor | 300 | ₣900 | 1 × 2 | 600 kN, Isp 250/225 s; solid, 5216 kg propellant | Sounding rockets |
 | Heavy Engine | 2400 | ₣9,000 | 2 × 1.75 | 1.5k kN, Isp 300/285 s; gimbal 3° | Heavy lifters |
 | Nuclear Engine | 2500 | ₣12,000 | 1 × 2 | 60 kN, Isp 800/185 s; gimbal 2° | Nuclear propulsion |
 | Ion Engine | 250 | ₣9,000 | 0.75 × 0.75 | 1.5 kN, Isp 4000/150 s; draws 1000 W | Electric propulsion |
@@ -63,13 +63,14 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 
 | Node | Science | Needs | Milestones | Unlocks |
 |---|---:|---|---|---|
-| Sounding rockets | 0 | — | — | Capsule, Parachute, Propellant Tank, Engine A, tanks ≤ 1 m wide, tanks ≤ 9.5 m long, thrust limit down to 50% |
-| Staging | 5 | Sounding rockets | — | Decoupler |
-| Wider tanks | 20 | Sounding rockets | — | tanks ≤ 1.5 m wide |
+| Sounding rockets | 0 | — | — | Capsule, Parachute, Solid Rocket Motor, tanks ≤ 0.75 m wide, tanks ≤ 1.5 m long, thrust limit down to 50% |
+| Liquid engines | 15 | Sounding rockets | — | Propellant Tank, Engine A, tanks ≤ 1 m wide, tanks ≤ 2.5 m long |
+| Staging | 5 | Liquid engines | — | Decoupler |
+| Wider tanks | 20 | Liquid engines | — | tanks ≤ 1.5 m wide |
 | Stability system | 18 | Sounding rockets | — | SAS prograde, SAS retrograde, SAS radialOut, SAS radialIn |
-| Heavy tanks | 90 | Wider tanks, Staging | orbit | tanks ≤ 2 m wide |
+| Heavy tanks | 90 | Wider tanks, Staging | orbit | tanks ≤ 2 m wide, tanks ≤ 9.5 m long |
 | Orbital navigation | 45 | Stability system | orbit | SAS maneuver, maneuver nodes |
-| Solid motors | 5 | Staging | — | Solid Rocket Motor |
+| Longer stages | 20 | Staging, Liquid engines | — | tanks ≤ 4 m long |
 | Re-entry | 15 | Orbital navigation | orbit | Heat Shield, Drogue Chute |
 | Deep throttling | 45 | Stability system | orbit | thrust limit down to 10% |
 | Vacuum engine | 45 | Staging, Wider tanks, Stability system | reachSpace | Vacuum Engine |

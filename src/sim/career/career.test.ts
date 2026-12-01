@@ -34,7 +34,7 @@ describe('a new career', () => {
     const career = newCareer(catalog);
     expect(career.funds).toBe(catalog.career.startFunds);
     expect(career.science).toBe(0);
-    expect(career.researched).toEqual(['basics']);
+    expect(career.researched).toEqual(['start']);
     expect(career.launchpadLevel).toBe(0);
   });
 
@@ -55,9 +55,12 @@ describe('a new career', () => {
     const refusal = launchRefusal(world, starterRocket(), sim);
     expect(refusal?.kind).toBe('locked');
     expect(refusal?.kind === 'locked' && refusal.issues.join(' ')).toMatch(/Decoupler is not researched yet \(Staging\)/);
-    expect(launchRefusal(world, sounder(), sim)).toBeNull();
+    // 2026-12-01: the start is a solid motor, as in KSP; the liquid sounder needs Liquid engines.
+    expect(launchRefusal(world, sounder(), sim)?.kind).toBe('locked');
+    const liquid = careerWorld({ researched: ['start', 'basics'] });
+    expect(launchRefusal(liquid, sounder(), sim)).toBeNull();
     // Below the starting thrust limit is locked.
-    expect(lockedIssues(sounder(0.2), allowed(world.career, catalog), catalog)).toEqual(['Thrust limits below 50% need more research.']);
+    expect(lockedIssues(sounder(0.2), allowed(liquid.career, catalog), catalog)).toEqual(['Thrust limits below 50% need more research.']);
     // Sandbox launches anything.
     expect(launchRefusal(emptyWorld(), starterRocket(), sim)).toBeNull();
   });

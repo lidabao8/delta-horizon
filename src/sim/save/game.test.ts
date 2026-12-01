@@ -169,7 +169,8 @@ describe('old save versions', () => {
     const loaded = load(raw);
     // Format 18 (Milestone KS) replaced the situation and experiment lists with science collected per subject.
     const { recorded: _r, returned: _t, ...kept } = raw.world.career;
-    expect(loaded.world.career).toEqual({ ...kept, scienceCollected: {} });
+    // Format 19 adds the solid-motor start and keeps the old start's long tanks (liquidBasics).
+    expect(loaded.world.career).toEqual({ ...kept, researched: ['start', ...kept.researched, 'liquidBasics'], scienceCollected: {} });
     expect(loaded.world.vessels.map((vessel) => vessel.fundedShare)).toEqual(raw.world.vessels.map(() => 1));
     expect(loaded.world.vessels.map((vessel) => vessel.records)).toEqual(raw.world.vessels.map((vessel: any) => vessel.records));
   });

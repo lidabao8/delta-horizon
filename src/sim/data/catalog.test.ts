@@ -238,7 +238,7 @@ describe('loadCatalog rejects bad data with a readable message', () => {
 describe('the career and tech data', () => {
   const catalog = testCatalog();
   it('loads, with one free starting node and every node reachable', () => {
-    expect(catalog.tech[0]!.id).toBe('basics');
+    expect(catalog.tech[0]!.id).toBe('start');
     expect(catalog.tech.filter((node) => node.costScience === 0)).toHaveLength(1);
     const unlocked = catalog.tech.flatMap((node) => node.unlocks.parts ?? []);
     // The Milestone 3 parts join the tech tree in that milestone's step 9; until then they are Sandbox only.
