@@ -10,6 +10,8 @@ import { loadCatalog } from '../../sim/data/catalog';
 import { assemble, type Assembly } from '../../sim/vessel/assemble';
 import { blueprintFromStack, type StackEntry } from '../../sim/vessel/blueprint';
 import { defaultParams } from '../../sim/vessel/builder';
+import { placeStrut } from '../../sim/vessel/freeBuilder';
+import { withStoredPlaces } from '../../sim/vessel/placement';
 import { drawParachute } from '../../render/flightView/parachute';
 import { drawVessel } from '../../render/flightView/vesselGraphic';
 import { BUILDER_LIGHT, PartLightingFilter, lightInDrawing, litShapes } from '../../render/partLighting';
@@ -42,6 +44,24 @@ const single = (partId: string, params?: StackEntry['params']): Assembly => {
 const stack = (entries: readonly StackEntry[]): Assembly => assemble(blueprintFromStack('stack', entries), catalog);
 const design = (parts: Blueprint['parts']): Assembly => assemble({ formatVersion: 5, name: 'gallery', parts }, catalog);
 
+/** A core with a booster on a radial decoupler, and a strut placed end to end from the core to the booster. */
+function struttedBooster(): Assembly {
+  const placed = withStoredPlaces(
+    {
+      formatVersion: 5,
+      name: 'gallery',
+      parts: [
+        { id: 't', partId: 'tank', params: { diameterM: 1, lengthM: 3 }, attachedTo: null },
+        { id: 'rd', partId: 'radial-decoupler', attachedTo: { instanceId: 't', node: 'left', alongM: 1.5 } },
+        { id: 'b', partId: 'tank', params: { diameterM: 1, lengthM: 2 }, attachedTo: { instanceId: 'rd', node: 'left' } },
+      ],
+    },
+    catalog,
+  );
+  const result = placeStrut(placed, catalog, { x: 0, y: -0.75 }, { x: -1.25, y: 0.25 });
+  return assemble(result.ok ? result.rocket : placed, catalog);
+}
+
 const sections: { title: string; items: Item[] }[] = [];
 
 const visible = catalog.partList.filter((part) => !part.retired);
@@ -71,6 +91,9 @@ const shrouded: StackEntry[] = [
 sections.push({
   title: 'Structure states',
   items: [
+    { label: 'solid motor 2 × 6', assembly: single('solid-motor', { diameterM: 2, lengthM: 6 }) },
+    { label: 'solid motor 0.5 × 1', assembly: single('solid-motor', { diameterM: 0.5, lengthM: 1 }) },
+    { label: 'struts end to end', assembly: struttedBooster() },
     { label: 'decoupler 50% taper', assembly: single('decoupler', { diameterM: 1.25, lengthM: 0.5, topFraction: 0.5 }) },
     { label: 'shroud (builder)', assembly: stack(shrouded) },
     { label: 'shroud (flight)', assembly: stack(shrouded), inFlight: true },

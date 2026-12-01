@@ -1786,7 +1786,6 @@
 [data-draggable='title'] > .gw-title {
   cursor: grab;
   touch-action: none;
-}
-[data-draggable='title'].gw-dragged {
-  z-index: 30;
+  /* A panel that lets clicks through to the flight view (the power and link panel) still catches them on its title. */
+  pointer-events: auto;
 }

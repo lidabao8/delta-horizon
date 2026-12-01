@@ -343,7 +343,12 @@ export function turned(piece: Blueprint): Blueprint {
 export function flipped(piece: Blueprint): Blueprint {
   return {
     ...piece,
-    parts: placedParts(piece).map((part) => ({ ...part, place: { x: 0 - part.place.x, y: part.place.y, rot: ((4 - part.place.rot) % 4) as 0 | 1 | 2 | 3, flip: !part.place.flip } })),
+    parts: placedParts(piece).map((part) => ({
+      ...part,
+      // A strut placed end to end mirrors its slant too.
+      ...(part.params?.strutDx !== undefined ? { params: { ...part.params, strutDx: -part.params.strutDx } } : {}),
+      place: { x: 0 - part.place.x, y: part.place.y, rot: ((4 - part.place.rot) % 4) as 0 | 1 | 2 | 3, flip: !part.place.flip },
+    })),
   };
 }
 

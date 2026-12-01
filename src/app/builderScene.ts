@@ -422,15 +422,20 @@ export class BuilderScene {
   private finishStrut(b: Vec2): void {
     const a = this.strutMode?.a;
     if (!a) return;
-    const result = placeStrut(this.design, this.sim.catalog, a, b);
+    let result = placeStrut(this.design, this.sim.catalog, a, b);
     if (!result.ok) {
       this.say(`No strut: ${result.reason}.`);
       this.strutMode = { a: null };
       return;
     }
+    // In mirror mode a strut off the centre line gets its twin on the other side.
+    if (this.symmetric && Math.abs(a.x + b.x) > 0.1) {
+      const twin = placeStrut(result.rocket, this.sim.catalog, { x: -a.x, y: a.y }, { x: -b.x, y: b.y });
+      if (twin.ok) result = { ...twin, rocket: pairTwins(twin.rocket, result.ids, twin.ids), loose: [...result.loose, ...twin.loose] };
+    }
     this.strutMode = null;
     this.commitRocket(result);
-    this.selectedId = result.ids[0] ?? null;
+    this.selectedId = null;
   }
 
   /** Handles a key action. Returns true if the builder used it. */
@@ -673,7 +678,8 @@ export class BuilderScene {
         if (twin.ok) merged = { ...twin, rocket: pairTwins(twin.rocket, merged.ids, twin.ids), loose: [...merged.loose, ...twin.loose] };
       }
       if (merged.ok) {
-        this.selectedId = merged.ids[0] ?? null;
+        // A part set down from the parts list is not selected (no part window pops up over the build); one moved stays selected.
+        this.selectedId = carry.origin === 'placed' ? (merged.ids[0] ?? null) : null;
         this.commitRocket(merged, withoutCarried, origin);
         return;
       }
