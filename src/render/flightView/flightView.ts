@@ -283,6 +283,9 @@ export class FlightView {
     if (dtS > 0.5 || dtS < 0) {
       this.particles.clear();
       this.emitters.reset();
+      // A jump in time (a load, a revert): no glow carries over from before it.
+      this.plasmaEase.clear();
+      this.aeroEase.clear();
     }
 
     this.poses.clear();

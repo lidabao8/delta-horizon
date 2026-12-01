@@ -130,7 +130,7 @@ export function eventMessage(
         ? { text: `Landed on ${bodyName(event.bodyId)} at ${formatSpeed(event.descentSpeedMS)}`, tone: 'good' }
         : null;
     case 'partLost':
-      return concernsActive ? { text: `${event.partName} ${event.cause === 'heat' ? 'burned away' : event.cause === 'pressure' ? 'was crushed by the air' : 'broke off under load'}`, tone: 'bad' } : null;
+      return concernsActive ? { text: `${event.partName} ${event.cause === 'heat' ? 'burned away' : event.cause === 'pressure' ? 'was crushed by the air' : event.cause === 'impact' ? 'was destroyed on impact' : 'broke off under load'}`, tone: 'bad' } : null;
     case 'destroyed':
       return { text: describeLoss(event, bodyName(event.bodyId)), tone: concernsActive ? 'bad' : 'info' };
     case 'debrisRemoved':

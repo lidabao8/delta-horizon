@@ -1,5 +1,6 @@
 {
   "parachuteTorque": { "maxNaturalFrequencyRadS": 3, "dampingRatio": 0.35 },
+  "crashBreakup": { "wholeVesselSpeedMS": 32, "absorbFraction": 1 },
   "sideDragCoefficient": 1.5625,
   "touchdown": {
     "maxHorizontalSpeedMS": 3,

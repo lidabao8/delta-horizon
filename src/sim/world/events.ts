@@ -136,7 +136,7 @@ export type SimEvent =
       readonly vesselId: string;
       readonly vesselName: string;
       readonly partName: string;
-      readonly cause: 'structure' | 'heat' | 'pressure';
+      readonly cause: 'structure' | 'heat' | 'pressure' | 'impact';
     }
   | {
       readonly type: 'destroyed';

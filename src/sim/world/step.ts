@@ -7,7 +7,10 @@ import { advanceVessel, electricDrawW } from './advanceVessel';
 import { advanceCharge, controlLost } from './charge';
 import { vesselAssembly } from '../vessel/merged';
 import { massProps } from '../vessel/massProps';
-import { longitudeAt } from '../bodies/rotation';
+import { bodyRotationAt, longitudeAt } from '../bodies/rotation';
+import { lowestCorner } from '../flight/contact';
+import { contactShape, hasLegs } from '../vessel/massProps';
+import { legsOut } from './legs';
 import { reachM, resolveContacts, type ContactBody } from './collision';
 import { attract, capture } from './capture';
 import { shutdowns } from './reliability';
@@ -19,7 +22,7 @@ import { vesselKinematics } from './kinematics';
 import { toPhysics, toRails } from './rails';
 import { splitVessel } from './split';
 import { changeBody, soiChangedEvent, soiTarget } from './soi';
-import type { VesselState, WorldState } from './state';
+import { DOCK_SEPARATOR, type VesselState, type WorldState } from './state';
 
 export interface StepResult {
   readonly world: WorldState;
@@ -74,7 +77,32 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
       nextVesselNumber = split.world.nextVesselNumber;
       // The flown piece may now be another one (a docked vessel flown from a partner's capsule).
       if (vessel.id === activeVesselId) activeVesselId = split.world.activeVesselId;
-      const pieces = capsuleStays(split.pieces, sim);
+      let pieces = capsuleStays(split.pieces, sim);
+      // Broken on the ground (2026-12-01): the piece holding the broken part is destroyed where it hit, and what is left is brought
+      // down onto the ground (it would otherwise fall the broken part's length and hit harder than the crumple left it).
+      const crashed = advanced.crashedAt;
+      const holds = (piece: VesselState, id: string): boolean => piece.blueprint.parts.some((part) => part.id === id || id.endsWith(`${DOCK_SEPARATOR}${part.id}`));
+      const brokenPiece = crashed === undefined ? undefined : pieces.find((piece) => holds(piece, crashed));
+      if (brokenPiece) {
+        pieces = pieces.filter((piece) => piece !== brokenPiece).map((piece) => settleOnGround(piece, timeAfterS, sim));
+        const body = getBody(sim.bodies, brokenPiece.bodyId);
+        const at = vesselKinematics(brokenPiece, timeAfterS, sim);
+        const flown = brokenPiece.id === activeVesselId;
+        events.push({
+          type: 'destroyed',
+          timeS: timeAfterS,
+          vesselId: brokenPiece.id,
+          vesselName: brokenPiece.name,
+          isDebris: !flown && brokenPiece.isDebris,
+          bodyId: body.id,
+          longitudeRad: longitudeAt(body, at.r, timeAfterS),
+          cause: 'vertical speed',
+          descentSpeedMS: 0,
+          horizontalSpeedMS: 0,
+          tiltRad: 0,
+        });
+        if (flown) activeVesselId = null;
+      }
       vessels.push(...pieces);
       // A break is not a staging: no "stage separated" message.
       events.push(...split.events.filter((event) => event.type !== 'stageSeparated'));
@@ -289,4 +317,22 @@ function capsuleStays(pieces: readonly VesselState[], sim: SimContext): VesselSt
   };
   const debris: VesselState = { ...kept, id: piece.id, name: piece.name, isDebris: true, throttle: 0, sasMode: 'off', nodes: [], records: [] };
   return pieces.map((candidate, index) => (index === 0 ? flown : index === at ? debris : candidate));
+}
+
+/**
+ * A piece left above the ground by a part broken under it (2026-12-01): moved straight down until its lowest point touches, if that
+ * is within 4 m. Its speed is kept, so the next step judges the touchdown at the speed the crumple left it.
+ */
+function settleOnGround(piece: VesselState, timeS: number, sim: SimContext): VesselState {
+  if (piece.motion.kind !== 'physics') return piece;
+  const body = getBody(sim.bodies, piece.bodyId);
+  const assembly = vesselAssembly(piece, sim.catalog);
+  const props = massProps(assembly, piece.propellant);
+  const out = hasLegs(assembly) && legsOut(piece.legs, timeS, sim.catalog.tuning);
+  const { r, v } = piece.motion;
+  const gapM = lowestCorner(body, r, piece.angleRad, contactShape(assembly, props, out), bodyRotationAt(body, timeS)).altitudeM;
+  if (gapM <= 0 || gapM > 4) return piece;
+  const radius = Math.hypot(r.x, r.y);
+  const down = (radius - gapM) / radius;
+  return { ...piece, motion: { kind: 'physics', r: { x: r.x * down, y: r.y * down }, v } };
 }

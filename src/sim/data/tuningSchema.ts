@@ -119,6 +119,13 @@ export const TuningSchema = z
      * `maxNaturalFrequencyRadS`² so the fixed step stays stable; `dampingRatio` sets how quickly the swing dies. Absent: none.
      */
     parachuteTorque: z.strictObject({ maxNaturalFrequencyRadS: positive.max(20), dampingRatio: positive.max(3) }).optional(),
+    /**
+     * Crashes break a vessel up part by part (2026-12-01, as in KSP): a touchdown too hard for the part that touches destroys that
+     * part, which takes `absorbFraction` × its crash tolerance off the speed against the ground, and the rest is brought down onto
+     * the ground to meet it with its next part. A touchdown faster than `wholeVesselSpeedMS` destroys everything at once, as does tilt
+     * alone; debris always breaks whole. Absent: any unsafe touchdown destroys the whole vessel, as before.
+     */
+    crashBreakup: z.strictObject({ wholeVesselSpeedMS: positive, absorbFraction: positive }).optional(),
     /** Landing legs: how long they take to swing out or in, the most tilt a touchdown on them survives, and the height below which a descent with them stowed is warned about. */
     legs: z.strictObject({ deployTimeS: positive, maxTiltRad: positive, warnBelowM: positive }),
     /** The engineer's panel warns when a stage's thrust turns the vessel with more than this fraction of the control torque. */

@@ -62,6 +62,11 @@ export interface VesselAdvance {
    * leave the vessel as debris. The caller splits the returned vessel there (`splitVessel`).
    */
   readonly cutAt?: string;
+  /**
+   * Set with `cutAt` when the part broke on hitting the ground (2026-12-01): the piece the cut leaves is destroyed there, not left as
+   * debris, and the rest flies on slowed by what the part took.
+   */
+  readonly crashedAt?: string;
 }
 
 /** What a vessel's engines are doing right now, worked out from its parts and state. */
@@ -538,11 +543,29 @@ function advanceFlying(
   }
 
   const r = { x: next.rx, y: next.ry };
-  const v = { x: next.vx, y: next.vy };
+  let v = { x: next.vx, y: next.vy };
   const endTimeS = timeS + dtS;
 
   const contact = checkContact ? lowestCorner(body, r, next.angleRad, contactShape(assembly, props, legsAreOut), bodyRotationAt(body, endTimeS)) : null;
-  if (contact && contact.altitudeM <= 0) {
+  // Crashes break a vessel up part by part (2026-12-01, as in KSP): a touchdown too fast for the part that touches, but slower than
+  // `crashBreakup.wholeVesselSpeedMS`, destroys that part, which takes `absorbFraction` × its crash tolerance off the speed against
+  // the ground; the rest flies on (the caller brings it down onto the ground) to meet it with its next part. Tilt alone still destroys
+  // the vessel, and debris breaks whole, as before.
+  let impactPartId: string | null = null;
+  if (contact && contact.altitudeM <= 0 && tuning.crashBreakup && !flightRules.noCrashDamage && !body.isStar && !vessel.isDebris) {
+    const limits = touchdownLimits(assembly, props, contact.partId, legsAreOut, tuning);
+    const touchdown = assessTouchdown(body, r, v, next.angleRad, limits);
+    const impactMS = Math.hypot(Math.max(0, touchdown.descentSpeedMS), touchdown.horizontalSpeedMS);
+    const speedFailed = touchdown.descentSpeedMS > limits.maxVerticalSpeedMS || touchdown.horizontalSpeedMS > limits.maxHorizontalSpeedMS;
+    const touching = massParts(assembly).find((part) => part.instanceId === contact.partId);
+    if (speedFailed && touching && touching.parentId !== null && impactMS <= tuning.crashBreakup.wholeVesselSpeedMS) {
+      impactPartId = touching.instanceId;
+      const keep = Math.max(0, 1 - (touching.def.crashToleranceMS * tuning.crashBreakup.absorbFraction) / Math.max(impactMS, 1e-9));
+      const ground = rotatingFrameVelocity(body, r);
+      v = { x: ground.x + (v.x - ground.x) * keep, y: ground.y + (v.y - ground.y) * keep };
+    }
+  }
+  if (contact && contact.altitudeM <= 0 && impactPartId === null) {
     const limits = touchdownLimits(assembly, props, contact.partId, legsAreOut, tuning);
     const touchdown = assessTouchdown(body, r, v, next.angleRad, limits);
     const longitudeRad = longitudeAt(body, r, endTimeS);
@@ -639,11 +662,11 @@ function advanceFlying(
   // any other part leaves with what hangs beyond it, as the caller's split. The first loss in a step is the one that counts.
   let cutAt: string | undefined;
   let blueprintNow = vessel.blueprint;
-  const lose = (partId: string, cause: 'structure' | 'heat' | 'pressure'): 'destroyed' | 'lost' => {
+  const lose = (partId: string, cause: 'structure' | 'heat' | 'pressure' | 'impact'): 'destroyed' | 'lost' => {
     const part = massParts(assembly).find((candidate) => candidate.instanceId === partId);
     const isDocked = partId.includes(DOCK_SEPARATOR);
     const destroyAll = (): 'destroyed' => {
-      events.push({ type: 'destroyed', timeS: endTimeS, vesselId: vessel.id, vesselName: vessel.name, isDebris: vessel.isDebris, bodyId: body.id, longitudeRad: longitudeAt(body, r, endTimeS), cause, descentSpeedMS: 0, horizontalSpeedMS: 0, tiltRad: 0 });
+      events.push({ type: 'destroyed', timeS: endTimeS, vesselId: vessel.id, vesselName: vessel.name, isDebris: vessel.isDebris, bodyId: body.id, longitudeRad: longitudeAt(body, r, endTimeS), cause: cause === 'impact' ? 'vertical speed' : cause, descentSpeedMS: 0, horizontalSpeedMS: 0, tiltRad: 0 });
       return 'destroyed';
     };
     if (!part) return destroyAll();
@@ -659,6 +682,10 @@ function advanceFlying(
     }
     return 'lost';
   };
+
+  // A part broken on the ground (see above) goes first: with what hangs beyond it, as any lost part; the root takes the vessel.
+  if (impactPartId !== null && lose(impactPartId, 'impact') === 'destroyed') return { vessel: null, events };
+  const crashedAt = impactPartId !== null && cutAt === impactPartId ? impactPartId : undefined;
 
   // Structure (Milestone 10): a joint carrying more than it can, or air pressing harder than the leading part can take, breaks the vessel up.
   if (tuning.structure && flightRules.structureFailure) {
@@ -728,6 +755,7 @@ function advanceFlying(
 
   return {
     ...(cutAt !== undefined ? { cutAt } : {}),
+    ...(crashedAt !== undefined ? { crashedAt } : {}),
     vessel: {
       ...vessel,
       ...(blueprintNow !== vessel.blueprint ? { blueprint: blueprintNow } : {}),
