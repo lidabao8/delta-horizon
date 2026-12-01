@@ -18,8 +18,9 @@ import { ParticleLayer } from '../effects/particles';
 import { drawParachute } from './parachute';
 import { drawPlume } from './plume';
 import { SkyLayer } from './sky';
-import { drawReentry, placeOutline, vesselOutline } from './reentry';
-import { aeroTargets, drawAero } from './aero';
+import { placeOutline, vesselOutline } from './reentry';
+import { aeroTargets } from './aero';
+import { drawAeroFx, drawReentryFx, flowRotation, flowShape, type FlowShape } from './flowFx';
 import { terrainHeightM } from '../../sim/bodies/terrain';
 import { PartLightingFilter, lightInDrawing, litShapes } from '../partLighting';
 import { StarLayer } from './stars';
@@ -205,10 +206,12 @@ export class FlightView {
   private readonly lightLayer = new Graphics();
   /** Milestone LF (B2.3): the re-entry bow shock and streaks, blurred and added. */
   /** 2026-12-01: vapor cone, shock lines and speed streaks (aero.ts), softly blurred. */
-  private readonly aeroLayer = new Graphics();
-  private readonly plasmaLayer = new Graphics();
+  private readonly aeroLayer = new Container();
+  private readonly plasmaLayer = new Container();
   /** The bright skin of hot air on the leading face, lightly blurred, over the broad glow (Milestone LF; soft since 2026-12-01). */
-  private readonly plasmaCore = new Graphics();
+  private readonly plasmaCore = new Container();
+  /** Each vessel's effect shapes (2026-12-01, SFS style), drawn in its flow frame: glow, core and aero. */
+  private readonly fx = new Map<string, { glow: Graphics; core: Graphics; aero: Graphics }>();
 
   constructor(private readonly catalog: Catalog) {
     this.world.addChild(this.sky.mesh, this.nightLayer, this.ground.container, this.clouds.container, this.flagLayer, this.particles.container, this.vesselLayer, this.aeroLayer, this.plasmaLayer, this.plasmaCore, this.lightLayer, this.explosions.container);
@@ -413,55 +416,60 @@ export class FlightView {
    * and streaks trailing behind it. Driven by the heat model's glow and the motion through the air; drawing only.
    */
   private drawPlasma(frame: FlightFrame): void {
-    const glow = this.plasmaLayer.clear();
-    const core = this.plasmaCore.clear();
-    const aero = this.aeroLayer.clear();
+    const seen = new Set<string>();
     for (const vessel of frame.vessels) {
       if (vessel.airflowRad === undefined) continue;
       const sprite = this.sprites.get(vessel.id);
       if (!sprite || !sprite.lit.visible || !sprite.container.visible || !sprite.assembly) continue;
-      // Mach and aero effects (2026-12-01), eased like the flames; weaker while re-entry flames take over.
+      let fx = this.fx.get(vessel.id);
+      if (!fx) {
+        fx = { glow: new Graphics(), core: new Graphics(), aero: new Graphics() };
+        this.plasmaLayer.addChild(fx.glow);
+        this.plasmaCore.addChild(fx.core);
+        this.aeroLayer.addChild(fx.aero);
+        this.fx.set(vessel.id, fx);
+      }
+      seen.add(vessel.id);
+      fx.glow.clear();
+      fx.core.clear();
+      fx.aero.clear();
+      const flow = { x: Math.cos(vessel.airflowRad), y: Math.sin(vessel.airflowRad) };
+      const centre = { x: vessel.r.x - frame.camera.focus.x, y: vessel.r.y - frame.camera.focus.y };
+      const rotation = flowRotation(flow);
+      for (const g of [fx.glow, fx.core, fx.aero]) {
+        g.position.set(centre.x, centre.y);
+        g.rotation = rotation;
+      }
+      const shape = (): FlowShape => flowShape(placeOutline(vesselOutline(sprite.assembly!), centre, vessel.angleRad, vessel.comAcrossM, vessel.comM), centre, flow, Math.max(2, sprite.heightM * 0.5));
+      let placed: FlowShape | null = null;
+      // Mach and aero effects, eased; weaker while re-entry takes over.
       if (vessel.mach !== undefined && vessel.dynamicPressurePa !== undefined && !vessel.debris) {
         const wanted = aeroTargets(vessel.mach, vessel.dynamicPressurePa, vessel.pressureFraction, this.plasmaEase.get(vessel.id)?.value ?? 0);
         const vapor = this.eased(`v:${vessel.id}`, wanted.vapor, 0.25, 0.6);
         const shock = this.eased(`s:${vessel.id}`, wanted.shock, 0.4, 0.8);
         const streaks = this.eased(`t:${vessel.id}`, wanted.streaks, 0.4, 0.8);
         if (vapor + shock + streaks > 0.005) {
-          const centre = { x: vessel.r.x - frame.camera.focus.x, y: vessel.r.y - frame.camera.focus.y };
-          drawAero(aero, {
-            outline: placeOutline(vesselOutline(sprite.assembly), centre, vessel.angleRad, vessel.comAcrossM, vessel.comM),
-            flow: { x: Math.cos(vessel.airflowRad), y: Math.sin(vessel.airflowRad) },
-            mach: vessel.mach,
-            sizeM: Math.max(2, sprite.heightM * 0.5),
-            timeS: frame.timeS,
-            flicker: this.flicker,
-            seed: vessel.id.length * 2.11,
-            vapor,
-            shock,
-            streaks,
-          });
+          placed ??= shape();
+          drawAeroFx(fx.aero, placed, { mach: vessel.mach, vapor, shock, streaks, timeS: frame.timeS, flicker: this.flicker, seed: vessel.id.length * 2.11 });
         }
       }
       // How fierce: the heat model's glow, or the ram heating of thick air at high speed (density × speed³), whichever is more.
       const speed = vessel.airSpeedMS ?? 0;
-      const ram = Math.min(1, Math.sqrt(Math.max(0, vessel.pressureFraction)) * 3.2 * Math.max(0, (speed - 700) / 1500) ** 2);
+      const ram = Math.min(1, Math.sqrt(Math.max(0, vessel.pressureFraction)) * 5 * Math.max(0, (speed - 700) / 1500) ** 2);
       const fromHeat = Math.max(0, ((vessel.heatGlow ?? 0) - 0.1) / 0.6);
-      // 2026-12-01: no hard cut-offs. Speed fades the effect in between 600 and 1,100 m/s, and the strength is eased over real
-      // time (about half a second up, a second down), so flames grow out of a faint glow instead of popping in.
+      // No hard cut-offs: speed fades the effect in between 600 and 1,100 m/s, and the strength is eased over real time.
       const target = Math.min(1, Math.max(ram, fromHeat)) * smoothstep(600, 1100, speed);
       const strength = this.easedPlasma(vessel.id, target);
       if (strength < 0.004) continue;
-      const centre = { x: vessel.r.x - frame.camera.focus.x, y: vessel.r.y - frame.camera.focus.y };
-      const outline = placeOutline(vesselOutline(sprite.assembly), centre, vessel.angleRad, vessel.comAcrossM, vessel.comM);
-      drawReentry(glow, core, {
-        outline,
-        flow: { x: Math.cos(vessel.airflowRad), y: Math.sin(vessel.airflowRad) },
-        strength,
-        timeS: frame.timeS,
-        sizeM: Math.max(2, sprite.heightM * 0.5),
-        flicker: this.flicker,
-        seed: vessel.id.length * 1.37,
-      });
+      placed ??= shape();
+      drawReentryFx(fx.glow, fx.core, placed, { strength, timeS: frame.timeS, flicker: this.flicker, seed: vessel.id.length * 1.37 });
+    }
+    for (const [id, fx] of this.fx) {
+      if (seen.has(id)) continue;
+      fx.glow.destroy();
+      fx.core.destroy();
+      fx.aero.destroy();
+      this.fx.delete(id);
     }
   }
 
