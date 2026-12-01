@@ -12,7 +12,6 @@ import { applyCommand } from '../world/commands';
 import { designCost, recoveryBreakdown, recoveryFunds, sponsorshipFunds } from './costs';
 import { launchDesign, launchRefusal, payForLaunch } from './launch';
 import { assemble, fullPropellant } from '../vessel/assemble';
-import { scienceShares, situationValue } from './science';
 import { newCareer, type CareerState } from './state';
 import { allowed, lockedIssues, researchBlocker } from './tech';
 
@@ -129,15 +128,6 @@ describe('SAS modes and maneuver nodes in a career', () => {
   });
 });
 
-describe('science', () => {
-  it('is worth the band value times the body multiplier, part on recording and the rest on return', () => {
-    expect(situationValue('lumen:landed', catalog)).toBe(catalog.career.science.bands.landed * 4);
-    const shares = scienceShares('cradle:highAir', catalog);
-    expect(shares.transmitted + shares.returned).toBeCloseTo(situationValue('cradle:highAir', catalog), 9);
-    expect(shares.transmitted / (shares.transmitted + shares.returned)).toBeCloseTo(catalog.career.science.transmitFraction, 9);
-  });
-});
-
 /** Flies the sounding rocket straight up at full throttle, arms the parachute, lands, and recovers it. */
 function hop(start: WorldState): { world: WorldState; events: SimEvent[]; peakM: number } {
   let world = payForLaunch(start, sounder(), sim);
@@ -167,7 +157,7 @@ function hop(start: WorldState): { world: WorldState; events: SimEvent[]; peakM:
 }
 
 describe('a career hop', () => {
-  it('records science on the way up, pays milestones, and pays the rest on recovery', () => {
+  it('pays milestones and the refund; flying alone earns no science (Milestone KS: only experiments do)', () => {
     const start = careerWorld();
     const { world, events, peakM } = hop(start);
     const types = events.map((event) => event.type);
@@ -176,15 +166,13 @@ describe('a career hop', () => {
 
     expect(types, summary).toContain('landed');
     expect(types, summary).not.toContain('destroyed');
-    expect(career.recorded, summary).toEqual(['cradle:lowAir', 'cradle:highAir']);
-    expect(career.returned, summary).toEqual(['cradle:lowAir', 'cradle:highAir']);
+    expect(career.scienceCollected, summary).toEqual({});
     expect(career.milestones, summary).toEqual(['reach10km']);
     // The first flight stays in the air: space is for later research.
     expect(peakM, summary).toBeLessThan(70_000);
     expect(peakM, summary).toBeGreaterThan(18_000);
 
-    const scienceEarned =
-      situationValue('cradle:lowAir', catalog) + situationValue('cradle:highAir', catalog) + catalog.career.milestones.reach10km.science;
+    const scienceEarned = catalog.career.milestones.reach10km.science;
     expect(career.science, summary).toBeCloseTo(scienceEarned, 6);
     const refund = events.find((event) => event.type === 'recoveryPaid');
     expect(refund?.type === 'recoveryPaid' && refund.funds, summary).toBeGreaterThan(catalog.career.sponsorship.highAir);
@@ -200,14 +188,14 @@ describe('a career hop', () => {
     const first = hop(careerWorld()).world;
     const second = hop(first);
     expect(second.world.career!.science).toBeCloseTo(first.career!.science, 9);
-    expect(second.events.some((event) => event.type === 'scienceRecorded' || event.type === 'milestoneReached')).toBe(false);
+    expect(second.events.some((event) => event.type === 'milestoneReached')).toBe(false);
   }, 60_000);
 
   it('pays sponsorship on every recovery, by the best place the capsule reached', () => {
     const { sponsorship, science } = catalog.career;
     expect(sponsorshipFunds([], catalog)).toBe(0);
     expect(sponsorshipFunds(['cradle:lowAir', 'cradle:highAir'], catalog)).toBe(sponsorship.highAir);
-    expect(sponsorshipFunds(['cradle:highSpace', 'lumen:landed'], catalog)).toBe(sponsorship.landed * science.bodies['lumen']!.multiplier);
+    expect(sponsorshipFunds(['cradle:highSpace', 'lumen:landed'], catalog)).toBe(sponsorship.landed * science.bodies['lumen']!.sponsorshipMultiplier);
   });
 
   it('makes a second, identical hop pay only its refund and sponsorship', () => {

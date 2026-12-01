@@ -1789,3 +1789,24 @@
   /* A panel that lets clicks through to the flight view (the power and link panel) still catches them on its title. */
   pointer-events: auto;
 }
+
+/* Milestone KS: where the vessel is for science, the Run all button, and the results on board. */
+.experiment-here {
+  font-size: 0.8em;
+  color: var(--text-dim);
+  padding: 0.1rem 0 0.25rem;
+}
+.experiment-subtitle {
+  font-size: 0.75em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--separator);
+  margin-top: 0.25rem;
+}
+.experiment-all {
+  align-self: flex-end;
+  margin: 0.2rem 0;
+}

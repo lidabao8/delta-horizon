@@ -167,7 +167,9 @@ describe('old save versions', () => {
     const raw = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/save-v4.json', import.meta.url)), 'utf8'));
     expect(raw.formatVersion).toBe(4);
     const loaded = load(raw);
-    expect(loaded.world.career).toEqual({ ...raw.world.career, experiments: [], experimentsReturned: [], flybys: [], sampleBonus: [] });
+    // Format 18 (Milestone KS) replaced the situation and experiment lists with science collected per subject.
+    const { recorded: _r, returned: _t, ...kept } = raw.world.career;
+    expect(loaded.world.career).toEqual({ ...kept, scienceCollected: {} });
     expect(loaded.world.vessels.map((vessel) => vessel.fundedShare)).toEqual(raw.world.vessels.map(() => 1));
     expect(loaded.world.vessels.map((vessel) => vessel.records)).toEqual(raw.world.vessels.map((vessel: any) => vessel.records));
   });
@@ -176,7 +178,7 @@ describe('old save versions', () => {
     const base = busyWorld();
     const world: WorldState = {
       ...base,
-      career: { ...newCareer(catalog), funds: 12_345.5, science: 17.25, milestones: ['reach10km'], recorded: ['cradle:lowAir'] },
+      career: { ...newCareer(catalog), funds: 12_345.5, science: 17.25, milestones: ['reach10km'], scienceCollected: { 'crewReport@cradle:lowAir#dunes': 3.5 } },
       vessels: base.vessels.map((vessel, i) => (i === 0 ? { ...vessel, records: ['cradle:lowAir', 'cradle:highAir'] } : vessel)),
     };
     const loaded = load(throughJson(serializeSave({ world, revertToLaunch: null, revertToBuilder: null }, catalog))).world;

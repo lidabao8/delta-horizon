@@ -143,16 +143,28 @@ const DockingPortSchema = z.strictObject({
 });
 
 /**
- * An instrument (Milestone 8d): an experiment the player runs while the vessel is in one of `bands`. It pays `value` times the
- * band's science value times the body's multiplier times the region's, once per situation and region, 40% when it is run and
- * 60% when it is brought home.
+ * An experiment (Milestone 8d; KSP-style since 2026-12-01, Milestone KS). It runs in `bands` and pays per subject: experiment ×
+ * body × band, × biome (region) in `biomeBands`. A subject's cap is `cap` times the body's multiplier for that band; a result
+ * brought home pays `(cap − collected) × base / cap`, sent by radio that times `transmit`. An instrument part (an overlay) carries
+ * one; a crewed capsule carries its crew report.
  */
-export const InstrumentSchema = z.strictObject({
-  bands: z.array(z.enum(['landed', 'lowAir', 'highAir', 'lowSpace', 'highSpace', 'flyby'])).min(1),
-  value: positive,
-  /** Where the band has regions (landed, low air, low space), the instrument pays per region. */
-  regional: z.boolean(),
-});
+export const InstrumentSchema = z
+  .strictObject({
+    /** The experiment's id, the first part of its subject keys (`thermometer@cradle:lowAir#dunes`). */
+    id: z.string().min(1),
+    /** The experiment's name for the player ("Crew report"). */
+    name: z.string().min(1),
+    base: positive,
+    cap: positive,
+    /** The share of a result's value paid when it is sent instead of brought home. */
+    transmit: z.number().min(0).max(1),
+    bands: z.array(z.enum(['landed', 'lowAir', 'highAir', 'lowSpace', 'highSpace'])).min(1),
+    /** The bands where it pays per biome; elsewhere once per body and band. */
+    biomeBands: z.array(z.enum(['landed', 'lowAir', 'highAir', 'lowSpace', 'highSpace'])),
+    /** Works only at worlds with air (the barometer, landed included). */
+    needsAir: z.boolean().optional(),
+  })
+  .refine((instrument) => instrument.base <= instrument.cap, 'base must not exceed cap');
 
 const ParachuteSchema = z.strictObject({
   /** Drag coefficient times area when fully open (m²). */
@@ -264,7 +276,7 @@ export const PartSchema = z
       ctx.addIssue({ code: 'custom', path: ['dockingPort', 'kind'], message: 'a side docking port must be a side part, and a stack port must not be' });
     }
     if (part.fairing && !part.overlay) ctx.addIssue({ code: 'custom', path: ['fairing'], message: 'a fairing is an overlay part' });
-    if (part.instrument && !part.overlay) ctx.addIssue({ code: 'custom', path: ['instrument'], message: 'an instrument is an overlay part' });
+    if (part.instrument && !part.overlay && !(part.command && !part.command.uncrewed)) ctx.addIssue({ code: 'custom', path: ['instrument'], message: 'an instrument is an overlay part, or a crewed capsule\'s crew report' });
     if (part.overlay && (part.sideMount || part.command || part.tank || part.engine || part.decoupler || part.parachute || part.radialDecoupler || part.leg || part.rcs || part.dockingPort)) {
       ctx.addIssue({ code: 'custom', path: ['overlay'], message: 'an overlay part is a small instrument: not a side part, capsule, tank, engine, decoupler, parachute, leg, RCS block or port' });
     }

@@ -45,8 +45,10 @@ describe('a career saved before Milestone 3b', () => {
     const again = serializeSave({ world: loaded.world, revertToLaunch: null, revertToBuilder: null }, sim.catalog) as unknown as { world: Record<string, unknown> };
     const before = raw as unknown as { world: Record<string, unknown> };
     for (const field of ['timeS', 'activeVesselId', 'landedOn']) expect(again.world[field], field).toEqual(before.world[field]);
-    // Save format 13 (Milestone 8) added the experiment lists to the career, and nothing else changed in it.
-    expect(again.world['career']).toEqual({ ...(before.world['career'] as object), experiments: [], experimentsReturned: [], flybys: [], sampleBonus: [] });
+    // Save format 13 (Milestone 8) added the experiment lists; format 18 (Milestone KS) turned them and the situation lists into
+    // science collected per subject; nothing else changed in it.
+    const { recorded: _r, returned: _t, ...kept } = before.world['career'] as Record<string, unknown>;
+    expect(again.world['career']).toEqual({ ...kept, scienceCollected: {} });
     // Save format 8 (Milestone 7) gave vessels an RCS input and a list of nodes in place of the one node, format 9
     // docked partners and a control part, format 10 switched-off engines; the rest is as saved.
     // Save format 11 (Milestone 5b) made the blueprints format 3, which changes only their version number; format 12 gave each part a place.

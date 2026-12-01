@@ -89,8 +89,11 @@ export function sasModeUnlocks(catalog: Catalog): Partial<Record<SasMode, string
   return names;
 }
 
-/** Why a node cannot be researched now, or null if it can. */
-export function researchBlocker(career: CareerState, nodeId: string, catalog: Catalog): string | null {
+/**
+ * Why a node cannot be researched now, or null if it can. `scienceMode`: a Science game is KSP's Science mode (Milestone KS),
+ * where a node needs only the nodes before it and its science, not milestones.
+ */
+export function researchBlocker(career: CareerState, nodeId: string, catalog: Catalog, scienceMode = false): string | null {
   const node = catalog.tech.find((candidate) => candidate.id === nodeId);
   if (!node) return 'There is no such research.';
   if (career.researched.includes(node.id)) return 'Already researched.';
@@ -99,9 +102,9 @@ export function researchBlocker(career: CareerState, nodeId: string, catalog: Ca
     const names = missing.map((id) => catalog.tech.find((candidate) => candidate.id === id)?.name ?? id);
     return `Needs ${names.join(' and ')} first.`;
   }
-  const unreached = (node.requiresMilestones ?? []).filter((id) => !career.milestones.includes(id));
+  const unreached = scienceMode ? [] : (node.requiresMilestones ?? []).filter((id) => !career.milestones.includes(id));
   if (unreached.length > 0) return `Needs the milestone${unreached.length > 1 ? 's' : ''} ${unreached.map((id) => MILESTONE_LABELS[id]).join(' and ')} first.`;
-  const anyOf = node.requiresAnyMilestone ?? [];
+  const anyOf = scienceMode ? [] : (node.requiresAnyMilestone ?? []);
   if (anyOf.length > 0 && !anyOf.some((id) => career.milestones.includes(id))) return `Needs one of the milestones ${anyOf.map((id) => MILESTONE_LABELS[id]).join(', ')} first.`;
   if (career.science < node.costScience) return `Needs ${node.costScience} science; you have ${Math.floor(career.science)}.`;
   return null;

@@ -52,9 +52,7 @@ export interface FlightRecord {
   readonly science: number | null;
   /** Δv spent by the engines (thrust over mass, summed over time). */
   readonly deltaVUsedMS: number;
-  /** Situations (`body:band`) recorded for the first time in the game on this flight (career only). */
-  readonly newSituations: readonly string[];
-  /** Experiment results (`instrument@body:band[#region]`) run for the first time in the game on this flight (career only). */
+  /** Subjects (`experiment@body:band[#region]`) the flight ran a first result of (career only, Milestone KS). */
   readonly newExperiments: readonly string[];
   /** What recovering the vessel paid, piece by piece, if it was recovered (career only). */
   readonly recovery: RecoveryPayout | null;
@@ -99,7 +97,6 @@ export class FlightLog {
   private readonly sandboxFirsts = new Set<MilestoneId>();
   private science = 0;
   private deltaVUsedMS = 0;
-  private readonly newSituations: string[] = [];
   private readonly newExperiments: string[] = [];
   private recovery: RecoveryPayout | null = null;
 
@@ -165,12 +162,12 @@ export class FlightLog {
         case 'milestoneReached':
           this.firsts.push({ name: MILESTONE_LABELS[event.milestone as MilestoneId] ?? event.milestone, funds: event.funds, science: event.science });
           break;
-        case 'scienceRecorded':
-          this.science += event.science;
-          if (!this.newSituations.includes(event.situation)) this.newSituations.push(event.situation);
-          break;
         case 'experimentDone':
-          if (this.career && (event.science > 0 || event.sent === false) && !this.newExperiments.includes(event.key)) this.newExperiments.push(event.key);
+          // A first result of a subject the career has collected nothing of (Milestone KS).
+          if (this.career && event.fresh && !this.newExperiments.includes(event.key)) this.newExperiments.push(event.key);
+          break;
+        case 'resultSent':
+          this.science += event.science;
           break;
         case 'recoveryPaid':
           this.science += event.science;
@@ -205,7 +202,6 @@ export class FlightLog {
       firsts: [...this.firsts],
       science: this.career ? this.science : null,
       deltaVUsedMS: this.deltaVUsedMS,
-      newSituations: [...this.newSituations],
       newExperiments: [...this.newExperiments],
       recovery: this.recovery,
     };

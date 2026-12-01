@@ -262,9 +262,9 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
       return {
         title: 'No link to send science',
         body:
-          'An instrument\'s result is sent home only over a radio link: the Link row says whether you have one. A radio reaches as far as its range allows, with a world not in the way; ' +
-          'a relay dish passes a link on, so a satellite beside a far world can carry its probes. Until then the result is stored on the vessel and pays in full when it is brought home, ' +
-          'or press Send on the experiments list once there is a link. You can always fly the vessel: a lost link never stops that.',
+          'A result is sent home only over a radio link: the Link row says whether you have one. A radio reaches as far as its range allows, with a world not in the way; ' +
+          'a relay dish passes a link on, so a satellite beside a far world can carry its probes. Until then the result stays on board: bring it home for its full value, ' +
+          'or press Send in the Experiments panel once there is a link (sending pays only part of it, except a crew report). You can always fly the vessel: a lost link never stops that.',
       };
     case 'heating':
       return {

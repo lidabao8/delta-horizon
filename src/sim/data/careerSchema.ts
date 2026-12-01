@@ -40,14 +40,24 @@ const RegionSchema = z.strictObject({
   name: z.string().min(1),
   fromDeg: z.number(),
   toDeg: z.number(),
-  /** Every experiment done here is worth this much more. */
-  multiplier: positive,
+});
+
+/** A multiplier for each situation where science can be done at a body (KSP's per-body values); a band left out has none. */
+const SituationValuesSchema = z.strictObject({
+  landed: positive.optional(),
+  lowAir: positive.optional(),
+  highAir: positive.optional(),
+  lowSpace: positive.optional(),
+  highSpace: positive.optional(),
 });
 
 const ScienceBodySchema = z.strictObject({
+  /** The biomes. A body without them has one for the whole world. */
   regions: z.array(RegionSchema).optional(),
-  /** Every situation at this body is worth its band's value times this. */
-  multiplier: positive,
+  /** Science multiplier per situation (Milestone KS): a subject's cap and value are the experiment's times this. */
+  situations: SituationValuesSchema,
+  /** Sponsorship (funds for a recovered capsule) is the band's value times this. */
+  sponsorshipMultiplier: positive,
   /** Below this height the air is "low"; above it, up to the top of the atmosphere, "high". Bodies without air ignore it. */
   lowAirBelowM: positive.optional(),
   /** Below this height space is "low"; above it, "high". */
@@ -104,18 +114,8 @@ export const CareerFileSchema = z.strictObject({
     lowSpace: nonNegative,
     highSpace: nonNegative,
   }),
+  /** Science (Milestone KS, KSP-style): per-body situation multipliers and biomes. The experiments' own values are in parts.json. */
   science: z.strictObject({
-    /** The share of a situation's value credited when it is first recorded; the rest comes on recovery. */
-    transmitFraction: fraction,
-    /** The value of a flyby: in space around a body on a path that will not come back (instruments only). */
-    flyby: nonNegative,
-    bands: z.strictObject({
-      landed: nonNegative,
-      lowAir: nonNegative,
-      highAir: nonNegative,
-      lowSpace: nonNegative,
-      highSpace: nonNegative,
-    }),
     bodies: z.record(z.string(), ScienceBodySchema),
   }),
   /** The height that counts for the "reach 10 km" milestone. */

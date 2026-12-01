@@ -1,3 +1,4 @@
+import { scienceList } from './experiments';
 import { describe, expect, it } from 'vitest';
 import type { Blueprint } from '../data/blueprintSchema';
 import { Pilot } from '../testing/flights';
@@ -306,10 +307,8 @@ describe('the new parts in a career (Milestone 3b)', () => {
 
   /** All the science a career can earn before any flight to Lumen: Cradle's situations and the milestones that need no Lumen. */
   const cradleScience = (): number => {
-    const science = catalog.career.science;
-    const multiplier = science.bodies['cradle']!.multiplier;
-    // Landed on the home body does not count (docs/milestone-2.md).
-    const bands = Object.entries(science.bands).reduce((sum, [band, value]) => sum + (band === 'landed' ? 0 : value * multiplier), 0);
+    // Milestone KS: the capsule's crew reports stand in for the old automatic situation science.
+    const bands = scienceList({ scienceCollected: {} }, catalog).filter((row) => row.bodyId === 'cradle' && row.experimentId === 'crewReport').reduce((sum, row) => sum + row.cap, 0);
     const milestones = (['reach10km', 'reachSpace', 'orbit', 'returnFromSpace'] as const).reduce(
       (sum, id) => sum + catalog.career.milestones[id].science,
       0,

@@ -10,8 +10,8 @@ import { dockingMilestones, flightMilestones, returnMilestones, satelliteMilesto
 import { powerSummary } from '../power/summary';
 import { chargeOf } from '../world/charge';
 import { commNetwork } from '../world/comms';
-import { scienceShares, situationOf } from './science';
-import { allResults, experimentShares } from './experiments';
+import { situationOf } from './science';
+import { allResults, subjectPayout } from './experiments';
 import { credit, type CareerState } from './state';
 import type { GameRules } from './rules';
 import { vesselAssembly } from '../vessel/merged';
@@ -35,7 +35,8 @@ export function payMilestones(
     if (next.milestones.includes(id)) continue;
     const reward = sim.catalog.career.milestones[id];
     const funds = rules.scienceMode ? 0 : reward.funds * rules.fundsRewardMult;
-    const science = reward.science * rules.scienceRewardMult;
+    // Science games are KSP's Science mode (Milestone KS): milestones are achievements only and pay no science.
+    const science = rules.scienceMode ? 0 : reward.science * rules.scienceRewardMult;
     next = { ...credit(next, funds, science), milestones: [...next.milestones, id] };
     // Science mode: the launchpad has no price, so a level opens with its milestone.
     if (rules.scienceMode) {
@@ -66,15 +67,9 @@ export function updateCareer(world: WorldState, sim: SimContext): { world: World
   let next = career;
   let records = vessel.records;
 
+  // The places the vessel has been, for sponsorship and the "return" milestones. Since Milestone KS they pay no science.
   const situation = situationOf(readouts, body, homeId, sim.catalog);
-  if (situation && !records.includes(situation)) {
-    records = [...records, situation];
-    if (!next.recorded.includes(situation)) {
-      const transmitted = scienceShares(situation, sim.catalog).transmitted * world.rules.scienceRewardMult;
-      next = { ...credit(next, 0, transmitted), recorded: [...next.recorded, situation] };
-      events.push({ type: 'scienceRecorded', timeS: world.timeS, vesselId: vessel.id, situation, science: transmitted });
-    }
-  }
+  if (situation && !records.includes(situation)) records = [...records, situation];
 
   // Uncrewed craft (Milestone 9). The network is only worked out for a vessel that could earn one of these.
   const summary = powerSummary(vesselAssembly(vessel, sim.catalog));
@@ -155,42 +150,26 @@ export function payRecovery(world: WorldState, vessel: VesselState, sim: SimCont
   const sponsorship = sponsorshipFunds(records, sim.catalog) * world.rules.fundsRewardMult;
   const fundsOn = !world.rules.scienceMode;
   const funds = fundsOn ? partsFunds + propellantFunds + nearPadFunds + sponsorship : 0;
-  let situationScience = 0;
-  const returned = [...career.returned];
-  for (const situation of records) {
-    if (returned.includes(situation)) continue;
-    situationScience += scienceShares(situation, sim.catalog).returned * world.rules.scienceRewardMult;
-    returned.push(situation);
-  }
-  // Instrument results: the returned share, once per (instrument, situation, region) in the whole game.
+  // Every result on board is handed in (Milestone KS): each pays what is left of its subject, as KSP does; a second result of the
+  // same subject pays what the first left.
+  const collected: Record<string, number> = { ...career.scienceCollected };
   let experimentScience = 0;
-  const experimentsReturned = [...career.experimentsReturned];
-  const experimentsRun = [...career.experiments];
   for (const result of allResults(vessel)) {
-    if (experimentsReturned.includes(result.key)) continue;
-    const shares = experimentShares(result.key, sim.catalog);
-    // A result that was never sent (no link, Milestone 9) pays in full now; one that was sent pays the share still owed.
-    const unsent = !experimentsRun.includes(result.key);
-    experimentScience += (unsent ? shares.transmitted + shares.returned : shares.returned) * world.rules.scienceRewardMult;
-    if (unsent) experimentsRun.push(result.key);
-    experimentsReturned.push(result.key);
+    const raw = subjectPayout(result.key, collected[result.key] ?? 0, sim.catalog);
+    if (raw <= 0) continue;
+    collected[result.key] = (collected[result.key] ?? 0) + raw;
+    experimentScience += raw * world.rules.scienceRewardMult;
   }
-  const science = situationScience + experimentScience;
+  const science = experimentScience;
   const breakdown: RecoveryPayout = {
     partsFunds: fundsOn ? partsFunds : 0,
     propellantFunds: fundsOn ? propellantFunds : 0,
     nearPadFunds: fundsOn ? nearPadFunds : 0,
     fromPadM: near.distanceM,
     sponsorshipFunds: fundsOn ? sponsorship : 0,
-    situationScience,
     experimentScience,
   };
-  let next: CareerState = {
-    ...credit(career, funds, science),
-    returned,
-    ...(experimentsReturned.length === career.experimentsReturned.length ? {} : { experimentsReturned }),
-    ...(experimentsRun.length === career.experiments.length ? {} : { experiments: experimentsRun }),
-  };
+  let next: CareerState = { ...credit(career, funds, science), scienceCollected: collected };
   const events: SimEvent[] = [
     { type: 'recoveryPaid', timeS: world.timeS, vesselId: vessel.id, vesselName: vessel.name, funds, science, breakdown },
   ];

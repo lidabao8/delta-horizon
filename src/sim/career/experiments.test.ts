@@ -9,10 +9,15 @@ import { spawnInFlight } from '../world/spawn';
 import { activeVessel, emptyWorld, type WorldState } from '../world/state';
 import { payRecovery } from './update';
 import { newCareer } from './state';
-import { experimentValue, regionAt } from './experiments';
+import { experimentParts, instrumentRows, placeOf, regionAt, scienceList, subjectKey, subjectPayout, subjectValues, transmitShare } from './experiments';
 import { getBody } from '../bodies/system';
+import { researchBlocker } from './tech';
+import { payMilestones } from './update';
 
-/** Milestone 8c/8d: instruments work only where their data says, and pay by body, band and region, once. */
+/**
+ * Milestone KS: science the KSP way. Each experiment pays per subject (experiment × body × situation, × biome where it cares);
+ * a result handed in pays (cap − collected) × base / cap, times the transmit share when sent. The capsule carries a crew report.
+ */
 const sim = testSim();
 const catalog = sim.catalog;
 const body = (id: string) => getBody(sim.bodies, id);
@@ -22,124 +27,141 @@ const fitted = (...instruments: string[]): Blueprint => {
   const capsule = base.parts.find((part) => catalog.parts[part.partId]?.command)!;
   return {
     ...base,
-    parts: [
-      ...base.parts,
-      ...instruments.map((partId) => ({ id: `${partId}-1`, partId, attachedTo: { instanceId: capsule.id, node: 'overlay' as const }, place: { ...capsule.place!, x: capsule.place!.x, y: capsule.place!.y } })),
-    ],
+    parts: [...base.parts, ...instruments.map((partId) => ({ id: `${partId}-1`, partId, attachedTo: { instanceId: capsule.id, node: 'overlay' as const }, place: { ...capsule.place! } }))],
   };
 };
 
-const fly = (instruments: string[], bodyId: string, altitudeM: number, speedMS = 0, longitudeRad = 0): WorldState => {
+/** A vessel with the starter rocket's capsule and `instruments`, at `altitudeM` over `longitudeRad` of `bodyId`. */
+const fly = (instruments: string[], bodyId: string, altitudeM: number, longitudeRad = 0, world: WorldState = { ...emptyWorld(), career: newCareer(catalog) }): WorldState => {
   const radius = body(bodyId).radiusM + altitudeM + 3;
   const r = { x: radius * Math.cos(longitudeRad), y: radius * Math.sin(longitudeRad) };
-  const v = { x: -speedMS * Math.sin(longitudeRad), y: speedMS * Math.cos(longitudeRad) };
-  const world = { ...emptyWorld(), career: newCareer(catalog) };
-  return spawnInFlight(world, fitted(...instruments), bodyId, { r, v }, 0, sim).world;
+  return spawnInFlight(world, fitted(...instruments), bodyId, { r, v: { x: 0, y: 0 } }, 0, sim).world;
 };
 
+const crewReportId = (world: WorldState): string => experimentParts(activeVessel(world)!, sim).find((part) => part.def.instrument!.id === 'crewReport')!.instanceId;
 const run = (world: WorldState, partId: string): { world: WorldState; events: readonly SimEvent[] } => applyCommand(world, { type: 'runExperiment', partId }, sim);
-const refusal = (result: { events: readonly SimEvent[] }) => result.events.find((event) => event.type === 'experimentRefused');
+const doneKey = (result: { events: readonly SimEvent[] }): string => {
+  const done = result.events.find((event) => event.type === 'experimentDone');
+  if (done?.type !== 'experimentDone') throw new Error(JSON.stringify(result.events));
+  return done.key;
+};
 
-describe('where an instrument works', () => {
-  it('a thermometer works in the air and pays 40% of its value, once', () => {
+describe('subjects and the payout formula', () => {
+  it('a subject is worth the experiment times the body’s situation multiplier', () => {
+    expect(subjectValues('crewReport@lumen:landed#craters', catalog)).toEqual({ cap: 5 * 4, base: 5 * 4 });
+    expect(subjectValues('seismometer@rust:landed#dust', catalog)).toEqual({ cap: 22 * 8, base: 20 * 8 });
+    // No such situation at that body: nothing.
+    expect(subjectValues('crewReport@lumen:lowAir', catalog).cap).toBe(0);
+  });
+
+  it('pays (cap − collected) × base / cap: a crew report all at once, a seismometer less each time', () => {
+    expect(subjectPayout('crewReport@cradle:highAir', 0, catalog)).toBeCloseTo(5 * 0.9, 9);
+    expect(subjectPayout('crewReport@cradle:highAir', 5 * 0.9, catalog)).toBe(0);
+    const key = 'seismometer@lumen:landed#maria';
+    let collected = 0;
+    const paid: number[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const raw = subjectPayout(key, collected, catalog);
+      paid.push(raw);
+      collected += raw;
+    }
+    expect(paid[0]).toBeCloseTo(80, 9);
+    expect(paid[1]).toBeCloseTo((88 - 80) * (20 / 22), 9);
+    expect(paid[2]!).toBeLessThan(paid[1]!);
+    expect(collected).toBeLessThan(88);
+  });
+
+  it('sending pays the transmit share; what is left can still come home, never past the cap', () => {
+    const key = 'thermometer@lumen:lowSpace#rilles';
+    const sent = subjectPayout(key, 0, catalog, transmitShare(key, catalog));
+    expect(sent).toBeCloseTo(8 * 3 * 0.5, 9);
+    const home = subjectPayout(key, sent, catalog);
+    expect(sent + home).toBeLessThanOrEqual(subjectValues(key, catalog).cap + 1e-9);
+    expect(transmitShare('crewReport@cradle:lowAir', catalog)).toBe(1);
+  });
+});
+
+describe('situations and biomes', () => {
+  it('a crew report is biome-dependent flying low, not flying high; a thermometer flying low is not', () => {
+    const low = fly([], 'cradle', 5000, Math.PI / 2);
+    expect(doneKey(run(low, crewReportId(low)))).toBe(subjectKey('crewReport', 'cradle:lowAir', 'dunes'));
+    const high = fly([], 'cradle', 30_000, Math.PI / 2);
+    expect(doneKey(run(high, crewReportId(high)))).toBe('crewReport@cradle:highAir');
+    expect(doneKey(run(fly(['thermometer'], 'cradle', 5000, Math.PI / 2), 'thermometer-1'))).toBe('thermometer@cradle:lowAir');
+  });
+
+  it('landed on the home world counts (as at KSP’s space center)', () => {
+    const world = fly([], 'cradle', 5000);
+    const vessel = activeVessel(world)!;
+    const landed = { ...world, vessels: world.vessels.map((v) => (v.id === vessel.id ? { ...v, motion: { kind: 'landed' as const, longitudeRad: 0 } } : v)) };
+    expect(placeOf(activeVessel(landed)!, landed, sim)?.band).toBe('landed');
+    expect(doneKey(run(landed, crewReportId(landed)))).toMatch(/^crewReport@cradle:landed#/);
+  });
+
+  it('the barometer needs air; the seismometer needs ground', () => {
+    const lumenOrbit = fly(['barometer', 'seismometer'], 'lumen', 20_000);
+    const rows = instrumentRows(activeVessel(lumenOrbit)!, lumenOrbit, sim, false);
+    expect(rows.find((row) => row.partId === 'barometer-1')!.status).toBe('wrongPlace');
+    expect(rows.find((row) => row.partId === 'seismometer-1')!.status).toBe('wrongPlace');
+    expect(rows.find((row) => row.name === 'Crew report')!.status).toBe('ready');
+  });
+
+  it('every body’s regions cover the whole surface, and Pip, Flint and Ash now have biomes', () => {
+    for (const id of ['cradle', 'lumen', 'pip', 'ember', 'vesper', 'rust', 'flint', 'ash']) {
+      for (let deg = 0; deg < 360; deg += 7) expect(regionAt(body(id), (deg * Math.PI) / 180, catalog), `${id} ${deg}`).not.toBeNull();
+    }
+  });
+});
+
+describe('running, holding and recovery', () => {
+  it('running stores the result and pays nothing; running it again while held is refused', () => {
     const world = fly(['thermometer'], 'cradle', 5000);
     const first = run(world, 'thermometer-1');
-    const done = first.events.find((event) => event.type === 'experimentDone');
-    expect(done).toBeTruthy();
-    const key = (done as { key: string }).key;
-    expect(key.startsWith('thermometer@cradle:lowAir')).toBe(true);
-    expect(first.world.career!.science).toBeCloseTo(experimentValue(key, catalog) * catalog.career.science.transmitFraction, 9);
-    // The same place again: refused, nothing more paid.
-    const again = run(first.world, 'thermometer-1');
-    expect((refusal(again) as { reason: string }).reason).toBe('alreadyDone');
-    expect(again.world.career!.science).toBe(first.world.career!.science);
+    expect(first.world.career!.science).toBe(0);
+    expect(activeVessel(first.world)!.science).toHaveLength(1);
+    expect(run(first.world, 'thermometer-1').events[0]).toMatchObject({ type: 'experimentRefused', reason: 'alreadyHeld' });
   });
 
-  it('the barometer needs air; the magnetometer needs high air or space; the seismometer needs the ground', () => {
-    const inSpace = fly(['barometer', 'magnetometer', 'seismometer'], 'cradle', 400_000, 2000);
-    expect((refusal(run(inSpace, 'barometer-1')) as { reason: string }).reason).toBe('wrongPlace');
-    expect((refusal(run(inSpace, 'seismometer-1')) as { reason: string }).reason).toBe('wrongPlace');
-    expect(refusal(run(inSpace, 'magnetometer-1'))).toBeUndefined();
-    const lowAir = fly(['barometer', 'magnetometer'], 'cradle', 5000);
-    expect(refusal(run(lowAir, 'barometer-1'))).toBeUndefined();
-    expect((refusal(run(lowAir, 'magnetometer-1')) as { reason: string }).reason).toBe('wrongPlace');
-  });
-
-  it('refuses an id that is not an instrument, and during rails warp', () => {
+  it('recovery pays every result on board by the formula, and a second identical flight pays what is left', () => {
     const world = fly(['thermometer'], 'cradle', 5000);
-    expect((refusal(run(world, 'capsule')) as { reason: string }).reason).toBe('notInstrument');
-    const railsIndex = catalog.tuning.physicsWarpLevels.length;
-    expect((refusal(run({ ...world, warpIndex: railsIndex + 1 }, 'thermometer-1')) as { reason: string }).reason).toBe('railsWarp');
+    const ran = run(run(world, 'thermometer-1').world, crewReportId(world)).world;
+    const keys = activeVessel(ran)!.science.map((result) => result.key);
+    const first = payRecovery(ran, activeVessel(ran)!, sim).world;
+    const expected = keys.reduce((sum, key) => sum + subjectPayout(key, 0, catalog), 0);
+    expect(first.career!.science).toBeCloseTo(expected, 9);
+    // The same results again: the crew report is spent, the thermometer (base = cap) too.
+    const again = payRecovery({ ...ran, career: first.career }, activeVessel(ran)!, sim).world;
+    expect(again.career!.science).toBeCloseTo(first.career!.science, 9);
   });
 
-  it('standing on the home body is nowhere: the pad pays nothing', () => {
-    const world = fly(['thermometer'], 'cradle', 5000);
-    const vessel = activeVessel(world)!;
-    const landed = { ...world, vessels: [{ ...vessel, motion: { kind: 'landed' as const, longitudeRad: 0 } }] };
-    expect((refusal(run(landed, 'thermometer-1')) as { reason: string }).reason).toBe('wrongPlace');
-  });
-
-  it('a path that will not close is a flyby, which a thermometer and a magnetometer can read', () => {
-    const world = fly(['thermometer', 'magnetometer', 'barometer'], 'lumen', 20_000, 2000);
-    const done = run(world, 'magnetometer-1').events.find((event) => event.type === 'experimentDone') as { key: string };
-    expect(done.key.startsWith('magnetometer@lumen:flyby')).toBe(true);
-    expect((refusal(run(world, 'barometer-1')) as { reason: string }).reason).toBe('wrongPlace');
-  });
-});
-
-describe('pay by location', () => {
-  it('regions are arcs of longitude, and each has its own worth', () => {
-    const lumen = body('lumen');
-    const names = [0, 90, 180, 270].map((deg) => regionAt(lumen, (deg * Math.PI) / 180, catalog)!.id);
-    expect(new Set(names).size).toBe(4);
-    const [a = 0, b = 0] = [0, 270].map((deg) => regionAt(lumen, (deg * Math.PI) / 180, catalog)!.multiplier);
-    expect(b).toBeGreaterThan(a);
-  });
-
-  it('the same instrument pays more in a richer region, and more at Lumen than at Cradle', () => {
-    const value = (region: string, bodyId = 'lumen') => experimentValue(`seismometer@${bodyId}:landed#${region}`, catalog);
-    expect(value('rilles')).toBeGreaterThan(value('maria'));
-    expect(value('maria')).toBeGreaterThan(experimentValue('thermometer@cradle:lowAir#plains', catalog));
-  });
-
-  it('in low air the region the vessel is over decides the key', () => {
-    const plains = fly(['thermometer'], 'cradle', 5000, 0, 0);
-    const crags = fly(['thermometer'], 'cradle', 5000, 0, (270 * Math.PI) / 180);
-    const keyOf = (w: WorldState) => (run(w, 'thermometer-1').events.find((event) => event.type === 'experimentDone') as { key: string }).key;
-    expect(keyOf(plains)).toContain('#plains');
-    expect(keyOf(crags)).toContain('#crags');
-  });
-});
-
-describe('recovery', () => {
-  it('pays the returned 60% once, so the whole value is paid and never more', () => {
-    const world = fly(['thermometer'], 'cradle', 5000);
+  it('a Sandbox game runs experiments but pays nothing', () => {
+    const world = fly(['thermometer'], 'cradle', 5000, 0, emptyWorld());
     const ran = run(world, 'thermometer-1');
-    const key = (ran.events.find((event) => event.type === 'experimentDone') as { key: string }).key;
-    const vessel = activeVessel(ran.world)!;
-    const home = payRecovery(ran.world, vessel, sim);
-    const total = experimentValue(key, catalog);
-    // Capsule situations come on top of this, so look only at the instrument's key.
-    expect(home.world.career!.experimentsReturned).toEqual([key]);
-    const bonus = home.world.career!.science - ran.world.career!.science;
-    expect(bonus).toBeGreaterThanOrEqual(total * (1 - catalog.career.science.transmitFraction) - 1e-9);
-    // A second recovery of the same result pays none of it again.
-    const twice = payRecovery(home.world, vessel, sim);
-    expect(twice.world.career!.experimentsReturned).toEqual([key]);
+    expect(ran.events[0]?.type).toBe('experimentDone');
+    expect(ran.world.career).toBeNull();
   });
 });
 
-describe('staging a vessel that carries an instrument', () => {
-  it('a turned tank sends the stage press through the splitter, and the pieces keep the instrument and the mass', () => {
-    const base = fitted('thermometer');
-    const tank = base.parts.find((part) => catalog.parts[part.partId]?.tank)!;
-    const turnedDesign: Blueprint = { ...base, parts: base.parts.map((part) => (part.id === tank.id ? { ...part, place: { ...part.place!, rot: 2 as const } } : part)) };
-    const radius = body('cradle').radiusM + 5000;
-    const world = spawnInFlight({ ...emptyWorld(), career: newCareer(catalog) }, turnedDesign, 'cradle', { r: { x: 0, y: radius }, v: { x: -50, y: 0 } }, 0, sim).world;
-    let staged = world;
-    for (let press = 0; press < 4; press += 1) staged = applyCommand(staged, { type: 'stage' }, sim).world;
-    expect(staged.vessels.length).toBeGreaterThan(1);
-    const carried = staged.vessels.flatMap((vessel) => vessel.blueprint.parts.filter((part) => part.partId === 'thermometer'));
-    expect(carried).toHaveLength(1);
+describe('Science games (KSP’s Science mode)', () => {
+  it('milestones pay no science, and research needs no milestones', () => {
+    const career = newCareer(catalog);
+    const science = { ...emptyWorld().rules, scienceMode: true };
+    const paid = payMilestones(career, ['orbit'], 'v', 0, sim, science);
+    expect(paid.career.science).toBe(0);
+    expect(paid.career.milestones).toContain('orbit');
+    const rich = { ...career, science: 1000, researched: ['basics', 'sas'] };
+    expect(researchBlocker(rich, 'navigation', catalog)).not.toBeNull();
+    expect(researchBlocker(rich, 'navigation', catalog, true)).toBeNull();
+  });
+
+  it('the science on offer: Cradle buys the early tree, the whole game far more than the tree', () => {
+    const rows = scienceList({ scienceCollected: {} }, catalog);
+    const at = (bodyId: string) => rows.filter((row) => row.bodyId === bodyId).reduce((sum, row) => sum + row.cap, 0);
+    const tree = catalog.tech.reduce((sum, node) => sum + node.costScience, 0);
+    const crewAtCradle = rows.filter((row) => row.bodyId === 'cradle' && row.experimentId === 'crewReport').reduce((sum, row) => sum + row.cap, 0);
+    // Staging, Stability system and Basic instruments cost 15 + 15 + 20.
+    expect(crewAtCradle).toBeGreaterThan(30);
+    expect(at('cradle')).toBeGreaterThan(250);
+    expect(rows.reduce((sum, row) => sum + row.cap, 0)).toBeGreaterThan(tree * 5);
   });
 });

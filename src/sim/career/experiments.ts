@@ -1,36 +1,36 @@
 import { longitudeAt } from '../bodies/rotation';
 import { getBody, type Body } from '../bodies/system';
 import type { Catalog } from '../data/catalog';
+import type { SituationBand } from '../data/careerSchema';
 import type { PartDef } from '../data/partSchema';
-import { vlen } from '../math/vec2';
 import type { SimContext } from '../world/context';
 import { vesselKinematics } from '../world/kinematics';
 import { flightReadouts } from '../world/readouts';
 import type { ExperimentResult, VesselState, WorldState } from '../world/state';
-import { situationOf, situationValue } from './science';
 import { vesselAssembly } from '../vessel/merged';
 import { transmitStatus, type TransmitStatus } from '../world/comms';
 
 /**
- * Experiments (Milestone 8d). An instrument works in the bands its part data
- * lists, and pays by where it is: the body, the band, and for landed, low-air
- * and low-space the region (a named arc of the surface). Each (instrument,
- * situation, region) pays once per game: 40% when it is run, 60% when the
- * result is brought home. A result is the key `instrument@body:band[#region]`.
+ * Experiments, the way KSP's Science mode does them (Milestone KS, 2026-12-01). Science comes only from experiments. Each pays per
+ * *subject*: experiment × body × situation, and × biome (region) in the situations the experiment lists as biome-dependent. A
+ * subject's cap is the experiment's cap times the body's multiplier for that situation; each result handed in pays
+ * `(cap − collected) × base / cap`, times the experiment's transmit share when it is sent by radio instead of brought home. So a
+ * first return pays most of a subject, later ones less and less, and a crew report (base = cap) pays everything at once.
+ *
+ * A subject key is `experiment@body:band[#region]`, for example `thermometer@cradle:lowAir` or `crewReport@lumen:landed#craters`.
  */
 
-const REGIONAL_BANDS: readonly string[] = ['landed', 'lowAir', 'lowSpace'];
-
-/** Where a vessel is as far as instruments care, or null when it is nowhere they can run (standing on its home body, or off the table). */
+/** What a vessel's experiments care about where it is now: the body, the situation and the biome. Null: nowhere science is done. */
 export interface Place {
-  /** `body:band`, where band may also be `flyby`. */
+  /** `body:band`. */
   readonly situation: string;
-  readonly band: string;
+  readonly bodyId: string;
+  readonly band: SituationBand;
   readonly regionId: string | null;
 }
 
 /** The region of `body` that the body-fixed longitude `longitudeRad` lies in, if the body has regions. */
-export function regionAt(body: Body, longitudeRad: number, catalog: Catalog): { id: string; name: string; multiplier: number } | null {
+export function regionAt(body: Body, longitudeRad: number, catalog: Catalog): { id: string; name: string } | null {
   const regions = catalog.career.science.bodies[body.id]?.regions;
   if (!regions) return null;
   const deg = (longitudeRad * 180) / Math.PI;
@@ -42,56 +42,99 @@ export function regionAt(body: Body, longitudeRad: number, catalog: Catalog): { 
   return null;
 }
 
-/** The place of a vessel at the world's time. A flyby is space around a body on a path that is not closed (energy not below zero). */
+/**
+ * The situation of a vessel for science. Unlike the sponsorship records (`situationOf` in science.ts), standing on the home world
+ * counts: KSP lets you do science at home. Air bands only exist below the top of a body's air; space bands above it.
+ */
 export function placeOf(vessel: VesselState, world: WorldState, sim: SimContext): Place | null {
   const body = getBody(sim.bodies, vessel.bodyId);
+  const values = sim.catalog.career.science.bodies[body.id];
+  if (!values) return null;
   const readouts = flightReadouts(vessel, world.timeS, sim);
-  const base = situationOf(readouts, body, sim.bodies.homeId, sim.catalog);
-  if (!base) return null;
-  const band = base.split(':')[1]!;
+  const airTopM = body.atmosphere?.topAltitudeM ?? 0;
+  const heightM = readouts.seaLevelAltitudeM;
+  const band: SituationBand = readouts.landed
+    ? 'landed'
+    : heightM < airTopM
+      ? heightM < (values.lowAirBelowM ?? airTopM)
+        ? 'lowAir'
+        : 'highAir'
+      : heightM < values.lowSpaceBelowM
+        ? 'lowSpace'
+        : 'highSpace';
+  if (values.situations[band] === undefined) return null;
   const kin = vesselKinematics(vessel, world.timeS, sim);
-  const inSpace = band === 'lowSpace' || band === 'highSpace';
-  const open = inSpace && vlen(kin.v) ** 2 / 2 - body.mu / vlen(kin.r) >= 0;
-  if (open) return { situation: `${body.id}:flyby`, band: 'flyby', regionId: null };
-  const region = REGIONAL_BANDS.includes(band) ? regionAt(body, longitudeAt(body, kin.r, world.timeS), sim.catalog) : null;
-  return { situation: base, band, regionId: region?.id ?? null };
+  const region = regionAt(body, longitudeAt(body, kin.r, world.timeS), sim.catalog);
+  return { situation: `${body.id}:${band}`, bodyId: body.id, band, regionId: region?.id ?? null };
 }
 
-export const experimentKey = (partId: string, situation: string, regionId: string | null): string => `${partId}@${situation}${regionId ? `#${regionId}` : ''}`;
+export const subjectKey = (experimentId: string, situation: string, regionId: string | null): string => `${experimentId}@${situation}${regionId ? `#${regionId}` : ''}`;
 
-export function parseExperimentKey(key: string): { partId: string; situation: string; bodyId: string; band: string; regionId: string | null } {
-  const [partId = '', rest = ''] = key.split('@');
+export function parseSubjectKey(key: string): { experimentId: string; situation: string; bodyId: string; band: string; regionId: string | null } {
+  const [experimentId = '', rest = ''] = key.split('@');
   const [situation = '', regionId = null] = rest.split('#');
   const [bodyId = '', band = ''] = situation.split(':');
-  return { partId, situation, bodyId, band, regionId };
+  return { experimentId, situation, bodyId, band, regionId };
 }
 
-/** The full science value of an experiment result: the band's value, the body's multiplier, the region's, and the instrument's. */
-export function experimentValue(key: string, catalog: Catalog): number {
-  const { partId, bodyId, band, regionId } = parseExperimentKey(key);
-  const instrument = catalog.parts[partId]?.instrument;
-  const bodyScience = catalog.career.science.bodies[bodyId];
-  if (!instrument || !bodyScience) return 0;
-  const bandValue = band === 'flyby' ? catalog.career.science.flyby * bodyScience.multiplier : situationValue(`${bodyId}:${band}`, catalog);
-  const region = regionId ? bodyScience.regions?.find((candidate) => candidate.id === regionId) : undefined;
-  return bandValue * instrument.value * (region?.multiplier ?? 1);
+const defsCache = new WeakMap<Catalog, Map<string, NonNullable<PartDef['instrument']>>>();
+
+/** Every experiment the catalog offers, by id (worked out once per catalog). */
+export function experimentDefs(catalog: Catalog): ReadonlyMap<string, NonNullable<PartDef['instrument']>> {
+  const cached = defsCache.get(catalog);
+  if (cached) return cached;
+  const defs = new Map<string, NonNullable<PartDef['instrument']>>();
+  for (const part of catalog.partList) if (part.instrument && !defs.has(part.instrument.id)) defs.set(part.instrument.id, part.instrument);
+  defsCache.set(catalog, defs);
+  return defs;
 }
 
-/** The shares paid when an experiment is run, and when its result is brought home. */
-export function experimentShares(key: string, catalog: Catalog): { transmitted: number; returned: number } {
-  const value = experimentValue(key, catalog);
-  const transmitted = value * catalog.career.science.transmitFraction;
-  return { transmitted, returned: value - transmitted };
+/** A subject's cap and base value (unscaled by the game's reward rate), or zeros for a subject that pays nothing. */
+export function subjectValues(key: string, catalog: Catalog): { cap: number; base: number } {
+  const { experimentId, bodyId, band, regionId } = parseSubjectKey(key);
+  const experiment = experimentDefs(catalog).get(experimentId);
+  const science = catalog.career.science.bodies[bodyId];
+  const multiplier = science?.situations[band as SituationBand];
+  if (!experiment || multiplier === undefined) return { cap: 0, base: 0 };
+  // A subject that cannot be recorded is worth nothing: a biome-dependent band at a body with biomes needs one of its biomes,
+  // and any other band no biome at all (old or hand-made keys).
+  const regions = science?.regions ?? [];
+  const wantsRegion = experiment.biomeBands.includes(band as SituationBand) && regions.length > 0;
+  if (wantsRegion ? !regions.some((region) => region.id === regionId) : regionId !== null) return { cap: 0, base: 0 };
+  return { cap: experiment.cap * multiplier, base: experiment.base * multiplier };
 }
 
-export type ExperimentRefusal = 'notInstrument' | 'wrongPlace' | 'alreadyDone' | 'railsWarp' | 'noLink' | 'noPower';
+/**
+ * What handing in one result of a subject pays (unscaled), with `collected` already collected: `(cap − collected) × base / cap`,
+ * times `scalar` (1 brought home, the experiment's transmit share when sent). Never below zero.
+ */
+export function subjectPayout(key: string, collected: number, catalog: Catalog, scalar = 1): number {
+  const { cap, base } = subjectValues(key, catalog);
+  if (cap <= 0) return 0;
+  return Math.max(0, cap - collected) * (base / cap) * scalar;
+}
 
-/** Whether instrument part `def` can run here, and the key of the result. Pure: used by the command and by the HUD list. */
-export function experimentAt(def: PartDef, place: Place | null): { key: string } | { refusal: ExperimentRefusal } {
-  const instrument = def.instrument;
-  if (!instrument) return { refusal: 'notInstrument' };
-  if (!place || !instrument.bands.includes(place.band as never)) return { refusal: 'wrongPlace' };
-  return { key: experimentKey(def.id, place.situation, instrument.regional ? place.regionId : null) };
+/** The share of a result's value paid when it is sent: the experiment's transmit share. */
+export function transmitShare(key: string, catalog: Catalog): number {
+  return experimentDefs(catalog).get(parseSubjectKey(key).experimentId)?.transmit ?? 0;
+}
+
+export type ExperimentRefusal = 'notInstrument' | 'wrongPlace' | 'alreadyHeld' | 'railsWarp';
+
+/** Whether the experiment on part `def` can run at `place`, and the subject it would record. Pure: for the command and the panel. */
+export function experimentAt(def: PartDef, place: Place | null, catalog: Catalog): { key: string } | { refusal: ExperimentRefusal } {
+  const experiment = def.instrument;
+  if (!experiment) return { refusal: 'notInstrument' };
+  if (!place || !experiment.bands.includes(place.band)) return { refusal: 'wrongPlace' };
+  if (experiment.needsAir && !catalog.bodies[place.bodyId]?.atmosphere) return { refusal: 'wrongPlace' };
+  const regional = experiment.biomeBands.includes(place.band);
+  return { key: subjectKey(experiment.id, place.situation, regional ? place.regionId : null) };
+}
+
+/** The parts of a vessel that carry an experiment: instruments (overlay parts) and crewed capsules' crew reports. */
+export function experimentParts(vessel: VesselState, sim: SimContext): { instanceId: string; def: PartDef }[] {
+  const merged = vesselAssembly(vessel, sim.catalog);
+  return [...merged.allParts, ...(merged.overlays ?? [])].filter((part) => part.def.instrument);
 }
 
 /** The results a vessel carries, across its docked partners too (each partner's under its dock prefix). */
@@ -100,92 +143,141 @@ export const allResults = (vessel: Pick<VesselState, 'science' | 'docked'>): Exp
   ...vessel.docked.flatMap((dock) => allResults(dock.partner).map((result) => ({ ...result, partId: `${dock.dockId}/${result.partId}` }))),
 ];
 
-/** One instrument on the flown vessel, as the experiments panel lists it. */
+/** What a career has collected of a subject so far (0 when none, or in Sandbox). */
+export const collectedOf = (career: { readonly scienceCollected: Readonly<Record<string, number>> } | null, key: string): number => career?.scienceCollected[key] ?? 0;
+
+/** One experiment on the flown vessel, as the experiments panel lists it. */
 export interface InstrumentRow {
   readonly partId: string;
+  /** The experiment's name ("Crew report", "Thermometer"). */
   readonly name: string;
-  /** `ready`: run it now; `done`: this vessel already holds that result; the others say why not. */
-  readonly status: 'ready' | 'done' | 'wrongPlace' | 'railsWarp';
-  /** The science a run here is worth in full (0 when it has been counted before), for the list. */
+  /** `ready`: run it now; `held`: the vessel already holds this subject's result; the others say why not. */
+  readonly status: 'ready' | 'held' | 'wrongPlace' | 'railsWarp';
+  /** What a result from here would pay brought home now, at the game's reward rate (0 when the subject is used up). */
   readonly worth: number;
-  /** Where it would run, in words (region included), or null when nowhere. */
+  /** The same sent by radio. */
+  readonly sendWorth: number;
+  /** The subject it would record, or null when nowhere. */
   readonly key: string | null;
-  /** Whether a run now would be sent home (Milestone 9): `ok`, or what is missing (a link, charge). A career only; a Sandbox game sends freely. */
-  readonly sending: TransmitStatus;
-  /** The vessel already holds the result but it has not been sent: running it again sends it. */
-  readonly stored: boolean;
 }
 
+/** A result the flown vessel holds, as the panel lists it: what sending it pays now, and whether it can be sent. */
+export interface StoredRow {
+  readonly partId: string;
+  readonly key: string;
+  readonly name: string;
+  /** Where it was taken, in words. */
+  readonly where: string;
+  /** What sending it pays now, at the game's reward rate. */
+  readonly sendWorth: number;
+  /** What bringing it home pays now. */
+  readonly returnWorth: number;
+  /** Whether it can be sent now (Milestone 9: a link and charge); a Sandbox game always can. */
+  readonly sending: TransmitStatus;
+}
+
+/** The experiments on the flown vessel, where they would run and what that is worth. */
 export function instrumentRows(vessel: VesselState, world: WorldState, sim: SimContext, rails: boolean): InstrumentRow[] {
-  const merged = vesselAssembly(vessel, sim.catalog);
-  if (!merged.overlays) return [];
   const place = placeOf(vessel, world, sim);
   const held = allResults(vessel);
-  const sending: TransmitStatus = world.career ? transmitStatus(world, vessel, sim) : 'ok';
-  return merged.overlays
-    .filter((part) => part.def.instrument)
-    .map((part) => {
-      const found = experimentAt(part.def, place);
-      if ('refusal' in found) return { partId: part.instanceId, name: part.def.name, status: 'wrongPlace' as const, worth: 0, key: null, sending, stored: false };
-      const holds = held.some((result) => result.partId === part.instanceId && result.key === found.key);
-      const counted = world.career?.experiments.includes(found.key) ?? false;
-      // A result held but never sent can be run again to send it; one already sent is done.
-      const done = holds && (counted || !world.career);
-      return {
-        partId: part.instanceId,
-        name: part.def.name,
-        sending,
-        stored: holds && !done,
-        status: done ? ('done' as const) : rails ? ('railsWarp' as const) : ('ready' as const),
-        // What a run is still worth to the career: all of it, or just the part waiting to come home, at the game's reward rate.
-        worth: (counted ? (world.career!.experimentsReturned.includes(found.key) ? 0 : experimentShares(found.key, sim.catalog).returned) : experimentValue(found.key, sim.catalog)) * (world.career?.experiments ? world.rules.scienceRewardMult : 1),
-        key: found.key,
-      };
-    });
+  const mult = world.career ? world.rules.scienceRewardMult : 0;
+  return experimentParts(vessel, sim).map((part) => {
+    const found = experimentAt(part.def, place, sim.catalog);
+    const name = part.def.instrument!.name;
+    if ('refusal' in found) return { partId: part.instanceId, name, status: 'wrongPlace' as const, worth: 0, sendWorth: 0, key: null };
+    const collected = collectedOf(world.career, found.key);
+    const worth = subjectPayout(found.key, collected, sim.catalog) * mult;
+    const sendWorth = subjectPayout(found.key, collected, sim.catalog, transmitShare(found.key, sim.catalog)) * mult;
+    const status = held.some((result) => result.key === found.key) ? ('held' as const) : rails ? ('railsWarp' as const) : ('ready' as const);
+    return { partId: part.instanceId, name, status, worth, sendWorth, key: found.key };
+  });
 }
 
-/** Every experiment the game offers, with whether it is collected and what it is worth: the science list (Milestone 8e). */
+/** The results the flown vessel holds, with what sending or returning each pays now. */
+export function storedRows(vessel: VesselState, world: WorldState, sim: SimContext): StoredRow[] {
+  const sending: TransmitStatus = world.career ? transmitStatus(world, vessel, sim) : 'ok';
+  const mult = world.career ? world.rules.scienceRewardMult : 0;
+  const defs = experimentDefs(sim.catalog);
+  return allResults(vessel).map((result) => {
+    const collected = collectedOf(world.career, result.key);
+    return {
+      partId: result.partId,
+      key: result.key,
+      name: defs.get(parseSubjectKey(result.key).experimentId)?.name ?? result.key,
+      where: subjectWhere(result.key, sim.catalog),
+      sendWorth: subjectPayout(result.key, collected, sim.catalog, transmitShare(result.key, sim.catalog)) * mult,
+      returnWorth: subjectPayout(result.key, collected, sim.catalog) * mult,
+      sending,
+    };
+  });
+}
+
+/** Every subject the game offers, with what is collected of it: the science list (Milestone 8e, KSP-style since KS). */
 export interface ScienceListRow {
   readonly key: string;
-  readonly instrument: string;
+  readonly experimentId: string;
+  readonly experiment: string;
+  readonly bodyId: string;
+  /** Where, without the body: "Landed, Dune seas". */
   readonly where: string;
-  readonly worth: number;
-  readonly state: 'open' | 'run' | 'collected';
+  /** The subject's cap (unscaled) and what is collected of it. */
+  readonly cap: number;
+  readonly collected: number;
 }
 
-const BAND_WORDS: Readonly<Record<string, string>> = {
+export const BAND_WORDS: Readonly<Record<string, string>> = {
   landed: 'Landed',
-  lowAir: 'Low in the air',
-  highAir: 'High in the air',
-  lowSpace: 'Low space',
-  highSpace: 'High space',
-  flyby: 'Flyby',
+  lowAir: 'Flying low',
+  highAir: 'Flying high',
+  lowSpace: 'In space low',
+  highSpace: 'In space high',
 };
 
-export function scienceList(career: { readonly experiments: readonly string[]; readonly experimentsReturned: readonly string[] }, catalog: Catalog, homeBodyId: string): ScienceListRow[] {
+export function scienceList(career: { readonly scienceCollected: Readonly<Record<string, number>> }, catalog: Catalog): ScienceListRow[] {
   const rows: ScienceListRow[] = [];
-  for (const part of catalog.partList) {
-    const instrument = part.instrument;
-    if (!instrument) continue;
+  for (const experiment of experimentDefs(catalog).values()) {
     for (const [bodyId, science] of Object.entries(catalog.career.science.bodies)) {
       const body = catalog.bodies[bodyId];
       if (!body) continue;
-      for (const band of instrument.bands) {
-        if (band === 'landed' && (bodyId === homeBodyId || body.star)) continue;
+      for (const band of experiment.bands) {
+        if (science.situations[band] === undefined) continue;
         if ((band === 'lowAir' || band === 'highAir') && !body.atmosphere) continue;
-        const regions = instrument.regional && REGIONAL_BANDS.includes(band) ? (science.regions ?? []) : [];
+        if (experiment.needsAir && !body.atmosphere) continue;
+        const regions = experiment.biomeBands.includes(band) ? (science.regions ?? []) : [];
         for (const region of regions.length > 0 ? regions : [null]) {
-          const key = experimentKey(part.id, `${bodyId}:${band}`, region?.id ?? null);
+          const key = subjectKey(experiment.id, `${bodyId}:${band}`, region?.id ?? null);
           rows.push({
             key,
-            instrument: part.name,
-            where: `${BAND_WORDS[band] ?? band} ${body.name}${region ? `, ${region.name}` : ''}`,
-            worth: experimentValue(key, catalog),
-            state: career.experimentsReturned.includes(key) ? 'collected' : career.experiments.includes(key) ? 'run' : 'open',
+            experimentId: experiment.id,
+            experiment: experiment.name,
+            bodyId,
+            where: `${BAND_WORDS[band] ?? band}${region ? `, ${region.name}` : ''}`,
+            cap: subjectValues(key, catalog).cap,
+            collected: career.scienceCollected[key] ?? 0,
           });
         }
       }
     }
   }
   return rows;
+}
+
+/** Where a subject is, in words: "in space low over Lumen, Highlands". */
+export function subjectWhere(key: string, catalog: Catalog): string {
+  const { bodyId, band, regionId } = parseSubjectKey(key);
+  return placeWords({ bodyId, band: band as SituationBand, regionId }, catalog);
+}
+
+/** A place in words: "flying low over Cradle, Dune seas". */
+export function placeWords(place: Pick<Place, 'bodyId' | 'band' | 'regionId'>, catalog: Catalog): string {
+  const body = catalog.bodies[place.bodyId]?.name ?? place.bodyId;
+  const region = place.regionId ? catalog.career.science.bodies[place.bodyId]?.regions?.find((candidate) => candidate.id === place.regionId)?.name : undefined;
+  const where: Readonly<Record<string, string>> = { landed: 'landed on', lowAir: 'flying low over', highAir: 'flying high over', lowSpace: 'in space low over', highSpace: 'in space high over' };
+  return `${where[place.band] ?? place.band} ${body}${region ? `, ${region}` : ''}`;
+}
+
+/** A subject in words: "Thermometer, in space low over Lumen, Highlands". */
+export function subjectName(key: string, catalog: Catalog): string {
+  const name = experimentDefs(catalog).get(parseSubjectKey(key).experimentId)?.name ?? parseSubjectKey(key).experimentId;
+  return `${name}, ${subjectWhere(key, catalog)}`;
 }

@@ -98,7 +98,8 @@ describe('the flight record', () => {
     // Every science point the career gained came from this flight's records and firsts.
     const fromFirsts = record.firsts.reduce((sum, first) => sum + (first.science ?? 0), 0);
     expect(record.science! + fromFirsts).toBeCloseTo(after.science - before.science, 9);
-    expect(record.science!).toBeGreaterThan(0);
+    // Milestone KS: flying earns no science by itself; with no experiment run, the record's own science is none.
+    expect(record.science!).toBe(0);
     expect(record.landings).toEqual(['cradle']);
     expect(record.bodies).toEqual(['cradle']);
     expect(record.highestAltitudeM).toBeGreaterThan(10_000);

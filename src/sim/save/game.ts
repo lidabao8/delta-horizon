@@ -12,6 +12,7 @@ import { dockRefusal, vesselAssembly } from '../vessel/merged';
 import type { Tuning } from '../data/tuningSchema';
 import { DOCK_SEPARATOR, type VesselState, type WorldState } from '../world/state';
 import { WorldSchema } from './worldSchema';
+import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValues, transmitShare } from '../career/experiments';
 
 /**
  * The save format: the whole world, plus the two earlier worlds the revert
@@ -19,7 +20,7 @@ import { WorldSchema } from './worldSchema';
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 17;
+export const SAVE_FORMAT_VERSION = 18;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -287,7 +288,65 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   15: (file) => file,
   // Version 17 (2026-11-30): every part is 0.8 of its size, so each vessel's blueprint (and each docked partner's) is rewritten in format 5.
   16: (file) => eachWorld(file, (world) => ({ ...world, vessels: Array.isArray(world['vessels']) ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo17(vessel) : vessel)) : world['vessels'] })),
+  // Version 18 (Milestone KS, KSP-style science): the career's experiment lists and situation lists become science collected per
+  // subject; results on board are renamed to their subjects; flyby results, which no longer exist, are dropped.
+  17: (file, catalog) =>
+    eachWorld(file, (world) => ({
+      ...world,
+      career: isRecord(world['career']) ? migrateCareerTo18(world['career'], catalog) : (world['career'] ?? null),
+      vessels: Array.isArray(world['vessels']) ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? migrateVesselTo18(vessel, catalog) : vessel)) : world['vessels'],
+    })),
 };
+
+/**
+ * An old result key (`partId@body:band[#region]`, Milestone 8d) as a subject of the KSP-style science (Milestone KS), or null
+ * when it no longer pays (a flyby, a band the experiment no longer has there). The region stays only where the experiment is
+ * biome-dependent in that band.
+ */
+export function subjectFromOldKey(key: string, catalog: Catalog): string | null {
+  const { experimentId: oldId, bodyId, band, regionId } = parseSubjectKey(key);
+  // Old keys began with the instrument's part id; the subject is named by the experiment the part carries.
+  const experimentId = catalog.parts[oldId]?.instrument?.id ?? oldId;
+  const experiment = experimentDefs(catalog).get(experimentId);
+  if (!experiment || band === 'flyby' || !experiment.bands.includes(band as never)) return null;
+  const situation = `${bodyId}:${band}`;
+  const subject = subjectKey(experimentId, situation, experiment.biomeBands.includes(band as never) ? regionId : null);
+  return subjectValues(subject, catalog).cap > 0 ? subject : null;
+}
+
+/**
+ * The career at format 18: what the old lists said was paid becomes science collected, at today's values. A result brought home
+ * counts as one return; one only sent as one sending. The science in the bank is kept; the old automatic situation science is
+ * simply no longer tracked.
+ */
+function migrateCareerTo18(career: Raw, catalog: Catalog): Raw {
+  const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []);
+  const returned = new Set(strings(career['experimentsReturned']));
+  const collected: Record<string, number> = isRecord(career['scienceCollected']) ? { ...(career['scienceCollected'] as Record<string, number>) } : {};
+  for (const key of new Set([...strings(career['experiments']), ...returned])) {
+    const subject = subjectFromOldKey(key, catalog);
+    if (!subject) continue;
+    const scalar = returned.has(key) ? 1 : transmitShare(subject, catalog);
+    collected[subject] = (collected[subject] ?? 0) + subjectPayout(subject, collected[subject] ?? 0, catalog, scalar);
+  }
+  const { recorded: _a, returned: _b, experiments: _c, experimentsReturned: _d, flybys: _e, sampleBonus: _f, ...rest } = career;
+  return { ...rest, scienceCollected: collected };
+}
+
+/** A vessel (or docked partner) at format 18: its results renamed to their subjects; ones that no longer pay dropped. */
+function migrateVesselTo18(vessel: Raw, catalog: Catalog): Raw {
+  const science = Array.isArray(vessel['science'])
+    ? vessel['science'].flatMap((result: unknown) => {
+        if (!isRecord(result) || typeof result['key'] !== 'string') return [result];
+        const subject = subjectFromOldKey(result['key'], catalog);
+        return subject ? [{ ...result, key: subject }] : [];
+      })
+    : vessel['science'];
+  const docked = Array.isArray(vessel['docked'])
+    ? vessel['docked'].map((dock: unknown) => (isRecord(dock) && isRecord(dock['partner']) ? { ...dock, partner: migrateVesselTo18(dock['partner'], catalog) } : dock))
+    : vessel['docked'];
+  return { ...vessel, science, docked };
+}
 
 /** A vessel (or a docked partner's state) with its blueprint, and every docked partner's, in format 5. Safe to apply twice. */
 function migrateVesselTo17(vessel: Raw): Raw {

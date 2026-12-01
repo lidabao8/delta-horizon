@@ -77,7 +77,7 @@ export function sponsorshipFunds(records: readonly string[], catalog: Catalog): 
   for (const record of records) {
     const [bodyId = '', band = ''] = record.split(':');
     const value = catalog.career.sponsorship[band as keyof typeof catalog.career.sponsorship] ?? 0;
-    best = Math.max(best, value * (catalog.career.science.bodies[bodyId]?.multiplier ?? 0));
+    best = Math.max(best, value * (catalog.career.science.bodies[bodyId]?.sponsorshipMultiplier ?? 0));
   }
   return best;
 }

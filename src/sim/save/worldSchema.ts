@@ -130,12 +130,8 @@ const CareerSchema = z.strictObject({
   science: finite.nonnegative(),
   researched: z.array(z.string()),
   milestones: z.array(z.string()),
-  recorded: z.array(z.string()),
-  returned: z.array(z.string()),
-  experiments: z.array(z.string()),
-  experimentsReturned: z.array(z.string()),
-  flybys: z.array(z.string()),
-  sampleBonus: z.array(z.string()),
+  /** Science collected per subject (save format 18, Milestone KS). */
+  scienceCollected: z.record(z.string(), finite.nonnegative()),
   launchpadLevel: z.number().int().nonnegative(),
 });
 

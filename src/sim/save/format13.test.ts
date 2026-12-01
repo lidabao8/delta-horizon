@@ -29,9 +29,9 @@ describe('save format 13', () => {
     expect(JSON.stringify(serializeSave(deserializeSave(JSON.parse(JSON.stringify(saved)), catalog, 'again'), catalog))).toBe(JSON.stringify(saved));
   });
 
-  it('a career fixture gets the career experiment lists empty', () => {
+  it('a career fixture loads with nothing collected (format 18 turned its lists into science collected per subject)', () => {
     const career = deserializeSave(fixture('save-v12-career.json'), catalog, 'c').world.career!;
-    expect([career.experiments, career.experimentsReturned, career.flybys, career.sampleBonus]).toEqual([[], [], [], []]);
+    expect(career.scienceCollected).toEqual({});
   });
 });
 

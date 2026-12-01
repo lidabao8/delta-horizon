@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bodyStateAt, getBody } from '../bodies/system';
 import { newCareer } from '../career/state';
-import { experimentValue } from '../career/experiments';
+import { subjectPayout, transmitShare } from '../career/experiments';
 import { payRecovery } from '../career/update';
 import { starterRocket } from '../testing/catalog';
 import { probeDesign, probeInOrbit } from '../testing/probes';
@@ -79,54 +79,59 @@ describe('sending science', () => {
   };
   const career = () => ({ ...emptyWorld(), career: newCareer(sim.catalog) });
 
-  it('a linked probe sends it: 40% paid at once and the cost taken from its batteries', () => {
+  // Milestone KS: running stores the result; Send pays the experiment's transmit share and costs charge; recovery pays the rest.
+  const runAndKey = (world: WorldState) => {
+    const run = applyCommand(world, { type: 'runExperiment', partId: 'thermometer-1' }, sim);
+    const done = run.events.find((event) => event.type === 'experimentDone');
+    if (done?.type !== 'experimentDone') throw new Error(`not run: ${JSON.stringify(run.events)}`);
+    return { world: run.world, key: done.key };
+  };
+
+  it('a linked probe sends a stored result: the transmit share paid, the cost taken from its batteries, the result gone', () => {
     const made = probeInOrbit(sim, withThermometer(probeDesign(sim)), 'cradle', 2e5, 0, career());
     expect(transmitStatus(made.world, activeVessel(made.world)!, sim)).toBe('ok');
-    const run = applyCommand(made.world, { type: 'runExperiment', partId: 'thermometer-1' }, sim);
-    const done = run.events.find((event) => event.type === 'experimentDone') as { science: number; key: string; sent?: boolean };
-    expect(done.sent).toBeUndefined();
-    expect(done.science).toBeGreaterThan(0);
-    expect(run.world.career!.experiments).toContain(done.key);
-    const vessel = activeVessel(run.world)!;
+    const { world, key } = runAndKey(made.world);
+    expect(world.career!.science).toBe(0);
+    const sent = applyCommand(world, { type: 'transmitResult', partId: 'thermometer-1', key }, sim);
+    const event = sent.events.find((candidate) => candidate.type === 'resultSent');
+    expect(event?.type === 'resultSent' && event.science).toBeCloseTo(subjectPayout(key, 0, sim.catalog, transmitShare(key, sim.catalog)), 9);
+    expect(sent.world.career!.scienceCollected[key]).toBeCloseTo(subjectPayout(key, 0, sim.catalog, transmitShare(key, sim.catalog)), 9);
+    const vessel = activeVessel(sent.world)!;
+    expect(vessel.science).toHaveLength(0);
     expect(chargeOf(vessel, 100000)).toBeCloseTo(100000 - sim.catalog.tuning.power!.transmitJ, 6);
   });
 
-  it('with no link it is stored and nothing is paid; recovery then pays it in full', () => {
+  it('with no link it cannot be sent; recovery pays it in full', () => {
     const made = probeInOrbit(sim, withThermometer(probeDesign(sim)), 'rust', 1e5, 0, career());
-    const run = applyCommand(made.world, { type: 'runExperiment', partId: 'thermometer-1' }, sim);
-    const done = run.events.find((event) => event.type === 'experimentDone') as { science: number; key: string; sent?: boolean; unsentBecause?: string };
-    expect(done.sent).toBe(false);
-    expect(done.unsentBecause).toBe('noLink');
-    expect(run.world.career!.science).toBe(0);
-    expect(run.world.career!.experiments).not.toContain(done.key);
-    // Running it again with still no link changes nothing.
-    const again = applyCommand(run.world, { type: 'runExperiment', partId: 'thermometer-1' }, sim);
-    expect(again.events[0]).toMatchObject({ type: 'experimentRefused', reason: 'noLink' });
-    const home = payRecovery(run.world, activeVessel(run.world)!, sim);
-    expect(home.world.career!.science).toBeCloseTo(experimentValue(done.key, sim.catalog) * run.world.rules.scienceRewardMult, 9);
+    const { world, key } = runAndKey(made.world);
+    const refused = applyCommand(world, { type: 'transmitResult', partId: 'thermometer-1', key }, sim);
+    expect(refused.events[0]).toMatchObject({ type: 'experimentRefused', reason: 'noLink' });
+    // Running it again while holding it is refused too.
+    expect(applyCommand(world, { type: 'runExperiment', partId: 'thermometer-1' }, sim).events[0]).toMatchObject({ type: 'experimentRefused', reason: 'alreadyHeld' });
+    const home = payRecovery(world, activeVessel(world)!, sim);
+    expect(home.world.career!.science).toBeCloseTo(subjectPayout(key, 0, sim.catalog) * world.rules.scienceRewardMult, 9);
   });
 
-  it('a stored result can be sent later, once there is a link, and is then paid 40% and 60% as ever', () => {
+  it('a stored result can be sent later, once a relay brings a link', () => {
     const made = probeInOrbit(sim, withThermometer(probeDesign(sim)), 'rust', 1e5, 0, career());
-    const stored = applyCommand(made.world, { type: 'runExperiment', partId: 'thermometer-1' }, sim);
-    // A relay satellite arrives beside it: now there is a link.
-    const relay = probeInOrbit(sim, probeDesign(sim, ['relay-dish']), 'rust', 2e5, 0.4, stored.world);
+    const { world, key } = runAndKey(made.world);
+    const relay = probeInOrbit(sim, probeDesign(sim, ['relay-dish']), 'rust', 2e5, 0.4, world);
     const flownAgain = { ...relay.world, activeVesselId: made.vesselId };
-    const sent = applyCommand(flownAgain, { type: 'runExperiment', partId: 'thermometer-1' }, sim);
-    const done = sent.events.find((event) => event.type === 'experimentDone') as { science: number };
-    expect(done.science).toBeGreaterThan(0);
-    expect(sent.world.career!.science).toBeCloseTo(done.science, 9);
-    expect(sent.world.vessels.find((vessel) => vessel.id === made.vesselId)!.science).toHaveLength(1);
+    const sent = applyCommand(flownAgain, { type: 'transmitResult', partId: 'thermometer-1', key }, sim);
+    expect(sent.events[0]?.type).toBe('resultSent');
+    expect(sent.world.career!.science).toBeGreaterThan(0);
+    expect(sent.world.vessels.find((vessel) => vessel.id === made.vesselId)!.science).toHaveLength(0);
   });
 
-  it('a capsule at Cradle sends as ever and loses only a sliver of its built-in battery', () => {
+  it('a capsule at Cradle sends and loses only a sliver of its built-in battery', () => {
     const rocket = withStoredPlaces(starterRocket(), sim.catalog);
     const capsule = rocket.parts.find((part) => sim.catalog.parts[part.partId]?.command)!;
     const fitted: Blueprint = { ...rocket, parts: [...rocket.parts, { id: 'thermometer-1', partId: 'thermometer', attachedTo: { instanceId: capsule.id, node: 'overlay' as const }, place: { ...capsule.place! } }] };
     const world = spawnInFlight(career(), fitted, 'cradle', { r: { x: 0, y: getBody(sim.bodies, 'cradle').radiusM + 5003 }, v: { x: 0, y: 0 } }, 0, sim).world;
-    const run = applyCommand(world, { type: 'runExperiment', partId: 'thermometer-1' }, sim);
-    expect(run.events.find((event) => event.type === 'experimentDone')).toMatchObject({ science: expect.any(Number) });
-    expect(activeVessel(run.world)!.chargeJ).toBe(2000000 - sim.catalog.tuning.power!.transmitJ);
-    expect(vesselAssembly(activeVessel(run.world)!, sim.catalog)).toBeTruthy();
+    const { world: ran, key } = runAndKey(world);
+    const sent = applyCommand(ran, { type: 'transmitResult', partId: 'thermometer-1', key }, sim);
+    expect(sent.events[0]?.type).toBe('resultSent');
+    expect(activeVessel(sent.world)!.chargeJ).toBe(2000000 - sim.catalog.tuning.power!.transmitJ);
+    expect(vesselAssembly(activeVessel(sent.world)!, sim.catalog)).toBeTruthy();
   });
 });

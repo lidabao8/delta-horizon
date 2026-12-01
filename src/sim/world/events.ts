@@ -156,32 +156,33 @@ export type SimEvent =
       readonly collision?: { readonly closingSpeedMS: number; readonly otherVesselId: string; readonly at: { readonly x: number; readonly y: number } };
     }
   | {
-      /** The flown vessel recorded a situation nobody had recorded before; its transmitted share was paid. */
-      readonly type: 'scienceRecorded';
-      readonly timeS: number;
-      readonly vesselId: string;
-      readonly situation: string;
-      readonly science: number;
-    }
-  | {
-      /** An instrument was run (Milestone 8d); `science` is what was paid now (0 when this was done before, or in Sandbox). */
+      /** An experiment was run (Milestone KS): its result is stored on the vessel, to be sent or brought home. */
       readonly type: 'experimentDone';
       readonly timeS: number;
       readonly vesselId: string;
       readonly partId: string;
       readonly key: string;
+      /** True when the career has collected nothing of this subject yet: a first result. */
+      readonly fresh: boolean;
+      /** What it would pay brought home now (at the game's reward rate). */
+      readonly worth: number;
+    }
+  | {
+      /** A stored result was sent by radio (Milestone KS); `science` is what it paid. The result leaves the vessel. */
+      readonly type: 'resultSent';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly partId: string;
+      readonly key: string;
       readonly science: number;
-      /** Whether the result was sent home (Milestone 9). False: no link or no charge, so it is stored and pays in full when brought home. Absent: sent. */
-      readonly sent?: boolean;
-      /** Why it was not sent, when it was not. */
-      readonly unsentBecause?: 'noLink' | 'noPower';
     }
   | {
       readonly type: 'experimentRefused';
       readonly timeS: number;
       readonly vesselId: string;
       readonly partId: string;
-      readonly reason: 'notInstrument' | 'wrongPlace' | 'alreadyDone' | 'railsWarp' | 'noLink' | 'noPower';
+      /** Milestone KS: `alreadyHeld` the vessel already holds this subject's result; `notHeld` there is no such result to send. */
+      readonly reason: 'notInstrument' | 'wrongPlace' | 'alreadyHeld' | 'railsWarp' | 'noLink' | 'noPower' | 'notHeld';
     }
   | {
       readonly type: 'milestoneReached';
@@ -211,8 +212,6 @@ export interface RecoveryPayout {
   /** How far from the launch site it landed, along the ground (m), or null with no launch site. */
   readonly fromPadM: number | null;
   readonly sponsorshipFunds: number;
-  /** The returned share of the situations it carried. */
-  readonly situationScience: number;
   /** Instrument results brought home. */
   readonly experimentScience: number;
 }

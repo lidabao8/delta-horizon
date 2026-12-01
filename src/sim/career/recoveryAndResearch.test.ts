@@ -73,7 +73,7 @@ describe('recovery breakdown', () => {
       const { paid, world, before } = recover(standing(fromPadM));
       const b = paid.breakdown!;
       expect(b.partsFunds + b.propellantFunds + b.nearPadFunds + b.sponsorshipFunds).toBeCloseTo(paid.funds, 6);
-      expect(b.situationScience + b.experimentScience).toBeCloseTo(paid.science, 6);
+      expect(b.experimentScience).toBeCloseTo(paid.science, 6);
       expect(world.career!.funds - before.career!.funds).toBeCloseTo(paid.funds, 6);
       if (fromPadM >= catalog.career.recoveryNearPad!.withinM) expect(b.nearPadFunds).toBe(0);
       else expect(b.nearPadFunds).toBeGreaterThan(0);

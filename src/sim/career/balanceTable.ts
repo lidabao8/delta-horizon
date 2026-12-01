@@ -49,7 +49,7 @@ function role(def: PartDef): string {
   if (def.engine?.drawW) bits.push(`draws ${def.engine.drawW} W`);
   if (def.heatShield?.inflatedDiameterM) bits.push(`inflates to ${def.heatShield.inflatedDiameterM} m`);
   if (def.shape === 'taper') bits.push('adapter');
-  if (def.instrument) bits.push(`instrument ${def.instrument.value} sci × band (${def.instrument.bands.join(', ')})`);
+  if (def.instrument) bits.push(`${def.instrument.name}: base ${def.instrument.base}, cap ${def.instrument.cap}, sent ${Math.round(def.instrument.transmit * 100)}% (${def.instrument.bands.join(', ')}; biomes ${def.instrument.biomeBands.join(', ') || 'none'})`);
   return bits.join('; ');
 }
 
@@ -125,12 +125,14 @@ export function balanceTableMarkdown(catalog: Catalog): string {
   lines.push('## Science values');
   lines.push('');
   const science = catalog.career.science;
-  lines.push(`Bands: ${Object.entries(science.bands).map(([band, value]) => `${band} ${value}`).join(', ')}; flyby ${science.flyby}. ${science.transmitFraction * 100}% is paid at once, the rest on recovery.`);
+  lines.push('KSP-style (Milestone KS): a subject is experiment × body × situation (× biome where the experiment cares). Its cap is the experiment\'s cap times the multiplier below; each result handed in pays (cap − collected) × base / cap, times the transmit share when sent.');
   lines.push('');
-  lines.push('| Body | Multiplier | Regions (multipliers) |');
-  lines.push('|---|---:|---|');
+  lines.push('| Body | Landed | Flying low | Flying high | Space low | Space high | Biomes | Sponsorship × |');
+  lines.push('|---|---:|---:|---:|---:|---:|---|---:|');
   for (const [id, body] of Object.entries(science.bodies)) {
-    lines.push(`| ${id} | ${body.multiplier} | ${(body.regions ?? []).map((region) => `${region.name} ${region.multiplier}`).join(', ') || '—'} |`);
+    const m = body.situations;
+    const cell = (value: number | undefined): string => (value === undefined ? '—' : String(value));
+    lines.push(`| ${id} | ${cell(m.landed)} | ${cell(m.lowAir)} | ${cell(m.highAir)} | ${cell(m.lowSpace)} | ${cell(m.highSpace)} | ${(body.regions ?? []).map((region) => region.name).join(', ') || '—'} | ${body.sponsorshipMultiplier} |`);
   }
   lines.push('');
   return lines.join('\n');

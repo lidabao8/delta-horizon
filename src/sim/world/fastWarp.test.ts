@@ -177,7 +177,8 @@ describe('faster warp changes how long things take, not what happens', () => {
         const armChute = descending && activeVessel(world)!.parachute.status === 'stowed';
         world = tickWorld(world, armChute ? [{ type: 'stage' }, { type: 'setWarp', index: at(fastFactor) }] : [{ type: 'setWarp', index: at(fastFactor) }], sim).world;
       }
-      return world.career!.recorded;
+      // Milestone KS: the places visited are on the vessel (they no longer pay science).
+      return activeVessel(world)?.records ?? [];
     };
     const vesselBurning = (world: WorldState) => Object.values(activeVessel(world)!.propellant).some((kg) => kg > 0);
     const recordedSlow = flight(1);

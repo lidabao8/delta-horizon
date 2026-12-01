@@ -21,6 +21,24 @@
       },
       "antenna": {
         "rangeM": 50000000
+      },
+      "instrument": {
+        "id": "crewReport",
+        "name": "Crew report",
+        "base": 5,
+        "cap": 5,
+        "transmit": 1.0,
+        "bands": [
+          "landed",
+          "lowAir",
+          "highAir",
+          "lowSpace",
+          "highSpace"
+        ],
+        "biomeBands": [
+          "landed",
+          "lowAir"
+        ]
       }
     },
     {
@@ -569,16 +587,21 @@
       },
       "overlay": true,
       "instrument": {
+        "id": "thermometer",
+        "name": "Thermometer",
+        "base": 8,
+        "cap": 8,
+        "transmit": 0.5,
         "bands": [
           "landed",
           "lowAir",
           "highAir",
-          "lowSpace",
-          "highSpace",
-          "flyby"
+          "lowSpace"
         ],
-        "value": 0.1,
-        "regional": true
+        "biomeBands": [
+          "landed",
+          "lowSpace"
+        ]
       }
     },
     {
@@ -595,12 +618,21 @@
       },
       "overlay": true,
       "instrument": {
+        "id": "barometer",
+        "name": "Barometer",
+        "base": 12,
+        "cap": 12,
+        "transmit": 0.5,
         "bands": [
+          "landed",
           "lowAir",
           "highAir"
         ],
-        "value": 0.14,
-        "regional": true
+        "biomeBands": [
+          "landed",
+          "lowAir"
+        ],
+        "needsAir": true
       }
     },
     {
@@ -617,14 +649,19 @@
       },
       "overlay": true,
       "instrument": {
+        "id": "magnetometer",
+        "name": "Magnetometer",
+        "base": 20,
+        "cap": 22,
+        "transmit": 0.4,
         "bands": [
           "highAir",
           "lowSpace",
-          "highSpace",
-          "flyby"
+          "highSpace"
         ],
-        "value": 0.16,
-        "regional": true
+        "biomeBands": [
+          "lowSpace"
+        ]
       }
     },
     {
@@ -641,11 +678,17 @@
       },
       "overlay": true,
       "instrument": {
+        "id": "seismometer",
+        "name": "Seismometer",
+        "base": 20,
+        "cap": 22,
+        "transmit": 0.45,
         "bands": [
           "landed"
         ],
-        "value": 0.22,
-        "regional": true
+        "biomeBands": [
+          "landed"
+        ]
       }
     },
     {

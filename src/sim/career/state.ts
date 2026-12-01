@@ -11,18 +11,11 @@ export interface CareerState {
   readonly researched: readonly string[];
   /** Milestones reached, each paid once. */
   readonly milestones: readonly string[];
-  /** Situations recorded somewhere, whose transmitted share has been paid. */
-  readonly recorded: readonly string[];
-  /** Situations brought home on a recovered vessel, whose returned share has been paid. */
-  readonly returned: readonly string[];
-  /** Experiments (`experiment@body:band[#region]`) whose transmitted share has been paid (Milestone 8d). */
-  readonly experiments: readonly string[];
-  /** Experiments whose returned share has been paid on a recovery. */
-  readonly experimentsReturned: readonly string[];
-  /** Bodies a flyby has been made of (Milestone 8c). */
-  readonly flybys: readonly string[];
-  /** Bodies whose sample-return bonus has been paid (Milestone 8d). */
-  readonly sampleBonus: readonly string[];
+  /**
+   * Science collected per subject (`experiment@body:band[#region]`, Milestone KS), unscaled by the game's reward rate: what each
+   * subject has paid so far, sent and brought home together. A subject never pays more than its cap.
+   */
+  readonly scienceCollected: Readonly<Record<string, number>>;
   /** Index into the launchpad levels in `data/career.json`. */
   readonly launchpadLevel: number;
 }
@@ -35,12 +28,7 @@ export function newCareer(catalog: Catalog, startFundsMult = 1): CareerState {
     science: 0,
     researched: [start.id],
     milestones: [],
-    recorded: [],
-    returned: [],
-    experiments: [],
-    experimentsReturned: [],
-    flybys: [],
-    sampleBonus: [],
+    scienceCollected: {},
     launchpadLevel: 0,
   };
 }

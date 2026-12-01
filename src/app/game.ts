@@ -40,7 +40,7 @@ import { BuilderPanel } from '../ui/builderPanel';
 import type { DevMenu } from '../ui/devMenu';
 import { el } from '../ui/dom';
 import { GuideCard } from '../ui/guide';
-import { describeLoss, eventMessage, situationName, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
+import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
 import { flightReport } from '../ui/flightReport';
 import { NodePanel, approachText } from '../ui/nodePanel';
 import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
@@ -52,7 +52,7 @@ import { draggableByTitle } from '../ui/window';
 import { powerSummary } from '../sim/power/summary';
 import { powerReadout } from '../sim/world/charge';
 import { commNetwork, type CommNetwork } from '../sim/world/comms';
-import { instrumentRows, parseExperimentKey } from '../sim/career/experiments';
+import { instrumentRows, placeOf, placeWords, storedRows, subjectName } from '../sim/career/experiments';
 import { PartMenu, partMenuModel } from '../ui/partMenu';
 import { UpcomingPanel, type UpcomingRow } from '../ui/upcomingPanel';
 import { UpcomingList } from './upcomingList';
@@ -430,11 +430,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     );
   };
   /** An experiment result in words: "Thermometer, landed on Lumen, Highlands". */
-  const experimentName = (key: string): string => {
-    const { partId, situation, bodyId, regionId } = parseExperimentKey(key);
-    const region = regionId ? sim.catalog.career.science.bodies[bodyId]?.regions?.find((candidate) => candidate.id === regionId)?.name : undefined;
-    return `${sim.catalog.parts[partId]?.name ?? partId}, ${situationName(situation, bodyName)}${region ? `, ${region}` : ''}`;
-  };
+  const experimentName = (key: string): string => subjectName(key, sim.catalog);
 
   /** The flight summary: how the flight ended, its figures, and what to do next. */
   const showFlightEnded = (event: DestroyedEvent): void => {
@@ -487,7 +483,18 @@ export async function startGame(root: HTMLElement): Promise<void> {
     let landing: LandedEvent | null = null;
     for (const event of events) {
       const concernsActive = event.vesselId === activeVesselId;
-      const message = eventMessage(event, concernsActive, bodyName, (id, parentId) => getBody(sim.bodies, id).parentId === parentId, partOnBooster);
+      const plain = eventMessage(event, concernsActive, bodyName, (id, parentId) => getBody(sim.bodies, id).parentId === parentId, partOnBooster);
+      // Milestone KS: science messages name the subject as the Experiments panel does (biome names from the catalog).
+      const message =
+        plain && (event.type === 'experimentDone' || event.type === 'resultSent')
+          ? {
+              ...plain,
+              text:
+                event.type === 'experimentDone'
+                  ? `${subjectName(event.key, sim.catalog)}: stored (${event.worth > 0.05 ? `worth ${formatScience(event.worth)} brought home` : 'nothing left to learn there'})`
+                  : `${subjectName(event.key, sim.catalog)}: sent${event.science > 0 ? ` (+${formatScience(event.science)})` : ''}`,
+            }
+          : plain;
       if (message) messages.show(message.text, message.tone);
       // The report marks what the player was told about the flown vessel, except the warp's comings and goings.
       if (message && concernsActive && !NOT_IN_REPORT.has(event.type)) scene.flightLog.mark(event.timeS, message.text);
@@ -947,7 +954,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       science
         ? [
             'There is no money here: every part is free, every building is fully upgraded, and science pays for research. You start with a capsule, a parachute, small tanks and one engine.',
-            'Fly, run instruments, and bring capsules home: recovery pays the rest of what instruments found. Spend science in Research, and see the milestones and experiments in Mission control.',
+            'Science comes only from experiments, as in KSP: run the capsule\'s crew report (and instruments, once researched) in each situation and biome from the Experiments panel, then send the results or, for their full value, bring them home. Spend science in Research; see what is left to collect in Mission control.',
             'The space center shows your next goal at the top.',
           ]
         : [
@@ -1092,7 +1099,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const reward = sim.catalog.career.milestones[id];
     const rules = scene.state.rules;
     const science = formatScience(reward.science * rules.scienceRewardMult);
-    return { name: MILESTONE_LABELS[id], how: MILESTONE_HOW[id], reward: rules.scienceMode ? science : `${formatFunds(reward.funds * rules.fundsRewardMult)} · ${science}` };
+    // Science games (Milestone KS): milestones are achievements, paying nothing.
+    return { name: MILESTONE_LABELS[id], how: MILESTONE_HOW[id], reward: rules.scienceMode ? 'Achievement: science comes from experiments' : `${formatFunds(reward.funds * rules.fundsRewardMult)} · ${science}` };
   };
   /** Whether the starter rocket is on loan: the tutorial is running in a Career or Science game (2026-12-01). */
   const onLoan = (): boolean => tutorial !== null && scene.state.career !== null;
@@ -1188,10 +1196,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (!vessel || !settings.hints || (['target', 'rcs', 'pump', 'docked', 'probePower', 'noLink'] as const).every((id) => settings.hintsSeen.includes(id))) return {};
     const assembly = vesselAssembly(vessel, sim.catalog);
     const tanks = assembly.allParts.filter((part) => part.propellantCapacityKg > 0);
-    const rows = scene.state.career ? instrumentRows(vessel, scene.state, sim, false) : [];
     return {
       probe: powerSummary(assembly).probeOnly,
-      unsentScience: rows.some((row) => row.status === 'ready' && row.sending !== 'ok' && row.key !== null),
+      // Milestone KS: results on board that cannot be sent (no link or charge).
+      unsentScience: scene.state.career !== null && storedRows(vessel, scene.state, sim).some((row) => row.sending !== 'ok'),
       hasTarget: liveTarget(scene.state) !== null,
       hasRcs: assembly.sideParts.some((part) => part.def.rcs !== undefined),
       canPump: tanks.some((tank) => pumpableTanks(assembly, tank.instanceId).length > 1),
@@ -1392,12 +1400,25 @@ export async function startGame(root: HTMLElement): Promise<void> {
   );
   ui.append(pumpPanel.element);
   // The experiments panel (Milestone 8e): the flown vessel's instruments and their Run buttons.
-  const experimentPanel = new ExperimentPanel((partId) => scene.queue({ type: 'runExperiment', partId }));
+  const experimentPanel = new ExperimentPanel(
+    (partId) => scene.queue({ type: 'runExperiment', partId }),
+    (partId, key) => scene.queue({ type: 'transmitResult', partId, key }),
+  );
   ui.append(experimentPanel.element);
   draggableByTitle(experimentPanel.element, 'experiments');
   const updateExperimentPanel = (): void => {
     const vessel = mode === 'flight' && !overlay.open && !mapOpen ? activeVessel(scene.state) : undefined;
-    experimentPanel.update(vessel ? instrumentRows(vessel, scene.state, sim, isRailsWarp(scene.state, sim.catalog.tuning)) : null);
+    if (!vessel) {
+      experimentPanel.update(null);
+      return;
+    }
+    const place = placeOf(vessel, scene.state, sim);
+    experimentPanel.update({
+      here: place ? placeWords(place, sim.catalog) : null,
+      rows: instrumentRows(vessel, scene.state, sim, isRailsWarp(scene.state, sim.catalog.tuning)),
+      stored: storedRows(vessel, scene.state, sim),
+      sandbox: scene.state.career === null,
+    });
   };
   // The power and link panel (Milestone 9): charge, sun and shadow, and whether the radio reaches home. The network is worked out a few times a second.
   const powerPanel = new PowerPanel();

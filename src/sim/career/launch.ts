@@ -87,7 +87,7 @@ export function launchLoaned(world: WorldState, blueprint: Blueprint, bodyId: st
 /** Researches a node if it can be; the world is unchanged otherwise. */
 export function research(world: WorldState, nodeId: string, sim: SimContext): WorldState {
   const career = world.career;
-  if (!career || researchBlocker(career, nodeId, sim.catalog) !== null) return world;
+  if (!career || researchBlocker(career, nodeId, sim.catalog, world.rules.scienceMode) !== null) return world;
   const node = sim.catalog.tech.find((candidate) => candidate.id === nodeId)!;
   return {
     ...world,

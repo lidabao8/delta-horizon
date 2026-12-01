@@ -23,7 +23,7 @@ import { warpTargetTime } from './warpTarget';
 import { placeNode, withoutNode } from './nodes';
 import { research, upgradeLaunchpad } from '../career/launch';
 import { allowed } from '../career/tech';
-import { experimentAt, experimentShares, placeOf } from '../career/experiments';
+import { allResults, collectedOf, experimentAt, experimentParts, placeOf, subjectPayout, transmitShare } from '../career/experiments';
 import { credit } from '../career/state';
 import { chargeOf } from './charge';
 import { transmitStatus } from './comms';
@@ -113,6 +113,8 @@ export type Command =
   | { readonly type: 'toggleLegs' }
   /** Runs an instrument (Milestone 8d): it must be in a situation it works in, and not in rails warp. Pays the first time anyone does it here. */
   | { readonly type: 'runExperiment'; readonly partId: string }
+  /** Milestone KS: sends a stored result by radio (`partId` the part that ran it, as `allResults` names it, and its subject). */
+  | { readonly type: 'transmitResult'; readonly partId: string; readonly key: string }
   /** Milestone UX: act on the flown vessel's parts in an action group (1 to 9). */
   | { readonly type: 'actionGroup'; readonly group: number }
   /** Milestone UX: rename the flown vessel. */
@@ -213,37 +215,62 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
     }
 
     case 'runExperiment': {
-      const refuse = (reason: 'notInstrument' | 'wrongPlace' | 'alreadyDone' | 'railsWarp' | 'noLink' | 'noPower'): CommandResult => ({
+      // Milestone KS: running stores the result on the vessel; nothing is paid until it is sent or brought home.
+      const refuse = (reason: 'notInstrument' | 'wrongPlace' | 'alreadyHeld' | 'railsWarp'): CommandResult => ({
         world,
         events: [{ type: 'experimentRefused', timeS: world.timeS, vesselId: vessel.id, partId: command.partId, reason }],
       });
-      const part = vesselAssembly(vessel, sim.catalog).overlays?.find((candidate) => candidate.instanceId === command.partId);
+      const part = experimentParts(vessel, sim).find((candidate) => candidate.instanceId === command.partId);
       if (!part?.def.instrument) return refuse('notInstrument');
       // The situation is sampled now, so a vessel in rails warp (which can pass through a band unseen) cannot run one.
       if (isRailsWarp(world, sim.catalog.tuning)) return refuse('railsWarp');
-      const found = experimentAt(part.def, placeOf(vessel, world, sim));
+      const found = experimentAt(part.def, placeOf(vessel, world, sim), sim.catalog);
       if ('refusal' in found) return refuse(found.refusal);
-      const owned = (merged: string): { science: VesselState['science'] } => {
-        const at = merged.indexOf(DOCK_SEPARATOR);
-        return at < 0 ? vessel : vessel.docked.find((dock) => dock.dockId === merged.slice(0, at))!.partner;
+      // One result per subject on board: a second would only pay what the first leaves (as in KSP, where it is pointless).
+      if (allResults(vessel).some((result) => result.key === found.key)) return refuse('alreadyHeld');
+      const next = withOwner<Pick<VesselState, 'blueprint' | 'disabledEngines' | 'science'>>(vessel, command.partId, (owner, id) => ({ ...owner, science: [...owner.science, { partId: id, key: found.key }] }));
+      const collected = collectedOf(world.career, found.key);
+      const worth = world.career ? subjectPayout(found.key, collected, sim.catalog) * world.rules.scienceRewardMult : 0;
+      const done = updated(world, next);
+      return {
+        world: done.world,
+        events: [{ type: 'experimentDone', timeS: world.timeS, vesselId: vessel.id, partId: command.partId, key: found.key, fresh: collected <= 0, worth }],
       };
-      const localId = command.partId.includes(DOCK_SEPARATOR) ? command.partId.slice(command.partId.indexOf(DOCK_SEPARATOR) + 1) : command.partId;
-      const held = owned(command.partId).science.some((result) => result.partId === localId && result.key === found.key);
-      // Sending needs a link and charge (Milestone 9). Only a career pays for sending, so a Sandbox game asks for neither.
+    }
+
+    case 'transmitResult': {
+      // Milestone KS: sending pays the experiment's transmit share of what the subject has left, and the result leaves the vessel.
+      const refuse = (reason: 'notHeld' | 'noLink' | 'noPower'): CommandResult => ({
+        world,
+        events: [{ type: 'experimentRefused', timeS: world.timeS, vesselId: vessel.id, partId: command.partId, reason }],
+      });
+      if (!allResults(vessel).some((result) => result.partId === command.partId && result.key === command.key)) return refuse('notHeld');
+      // Sending needs a link and charge (Milestone 9); a Sandbox game, which pays nothing, asks for neither.
       const career = world.career;
-      const sentBefore = career ? career.experiments.includes(found.key) : true;
       const status = career ? transmitStatus(world, vessel, sim) : 'ok';
-      if (held && sentBefore) return refuse('alreadyDone');
-      // A result already stored, still waiting for a link, can be sent when there is one; otherwise there is nothing new to do.
-      if (held && status !== 'ok') return refuse(status);
-      let next = held
-        ? vessel
-        : withOwner<Pick<VesselState, 'blueprint' | 'disabledEngines' | 'science'>>(vessel, command.partId, (owner, id) => ({ ...owner, science: [...owner.science, { partId: id, key: found.key }] }));
-      let paid = 0;
+      if (status !== 'ok') return refuse(status);
+      // `allResults` names a docked partner's result `dockId/partId`; the stored one is under the owner without the prefix.
+      const slash = command.partId.indexOf('/');
+      const dockId = slash < 0 ? null : command.partId.slice(0, slash);
+      const localId = slash < 0 ? command.partId : command.partId.slice(slash + 1);
+      const drop = (science: VesselState['science']): VesselState['science'] => {
+        const at = science.findIndex((result) => result.partId === localId && result.key === command.key);
+        return at < 0 ? science : [...science.slice(0, at), ...science.slice(at + 1)];
+      };
+      const holder = dockId === null ? vessel.science : vessel.docked.find((dock) => dock.dockId === dockId)?.partner.science;
+      // Only a result this command can take off the vessel is sent (a result nested deeper, from an old save, is not).
+      if (!holder || drop(holder).length === holder.length) return refuse('notHeld');
+      let next: VesselState =
+        dockId === null
+          ? { ...vessel, science: drop(vessel.science) }
+          : { ...vessel, docked: vessel.docked.map((dock) => (dock.dockId === dockId ? { ...dock, partner: { ...dock.partner, science: drop(dock.partner.science) } } : dock)) };
       let nextCareer = career;
-      if (status === 'ok' && career && !sentBefore) {
-        paid = experimentShares(found.key, sim.catalog).transmitted * world.rules.scienceRewardMult;
-        nextCareer = { ...credit(career, 0, paid), experiments: [...career.experiments, found.key] };
+      let paid = 0;
+      if (career) {
+        const collected = collectedOf(career, command.key);
+        const raw = subjectPayout(command.key, collected, sim.catalog, transmitShare(command.key, sim.catalog));
+        paid = raw * world.rules.scienceRewardMult;
+        nextCareer = { ...credit(career, 0, paid), scienceCollected: { ...career.scienceCollected, [command.key]: collected + raw } };
         // Sending costs charge from the vessel's batteries.
         const costJ = sim.catalog.tuning.power?.transmitJ ?? 0;
         if (costJ > 0) {
@@ -252,10 +279,9 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
         }
       }
       const done = updated(world, next);
-      const sent = status === 'ok';
       return {
         world: { ...done.world, career: nextCareer },
-        events: [{ type: 'experimentDone', timeS: world.timeS, vesselId: vessel.id, partId: command.partId, key: found.key, science: paid, ...(sent ? {} : { sent: false, unsentBecause: status }) }],
+        events: [{ type: 'resultSent', timeS: world.timeS, vesselId: vessel.id, partId: command.partId, key: command.key, science: paid }],
       };
     }
 

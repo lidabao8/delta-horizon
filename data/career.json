@@ -16,17 +16,16 @@
     "highSpace": 4000
   },
   "science": {
-    "transmitFraction": 0.4,
-    "bands": {
-      "landed": 25,
-      "lowAir": 5,
-      "highAir": 10,
-      "lowSpace": 25,
-      "highSpace": 20
-    },
     "bodies": {
       "cradle": {
-        "multiplier": 1,
+        "sponsorshipMultiplier": 1,
+        "situations": {
+          "landed": 0.3,
+          "lowAir": 0.7,
+          "highAir": 0.9,
+          "lowSpace": 1,
+          "highSpace": 1.5
+        },
         "lowAirBelowM": 18000,
         "lowSpaceBelowM": 250000,
         "regions": [
@@ -34,106 +33,115 @@
             "id": "plains",
             "name": "Launch plains",
             "fromDeg": -45,
-            "toDeg": 45,
-            "multiplier": 1.0
+            "toDeg": 45
           },
           {
             "id": "dunes",
             "name": "Dune seas",
             "fromDeg": 45,
-            "toDeg": 135,
-            "multiplier": 1.25
+            "toDeg": 135
           },
           {
             "id": "badlands",
             "name": "Badlands",
             "fromDeg": 135,
-            "toDeg": 225,
-            "multiplier": 1.5
+            "toDeg": 225
           },
           {
             "id": "crags",
             "name": "Cold crags",
             "fromDeg": 225,
-            "toDeg": 315,
-            "multiplier": 1.75
+            "toDeg": 315
           }
         ]
       },
       "lumen": {
-        "multiplier": 4,
+        "sponsorshipMultiplier": 4,
+        "situations": {
+          "landed": 4,
+          "lowSpace": 3,
+          "highSpace": 2
+        },
         "lowSpaceBelowM": 50000,
         "regions": [
           {
             "id": "maria",
             "name": "Dark maria",
             "fromDeg": -45,
-            "toDeg": 45,
-            "multiplier": 1.0
+            "toDeg": 45
           },
           {
             "id": "highlands",
             "name": "Highlands",
             "fromDeg": 45,
-            "toDeg": 135,
-            "multiplier": 1.4
+            "toDeg": 135
           },
           {
             "id": "craters",
             "name": "Crater fields",
             "fromDeg": 135,
-            "toDeg": 225,
-            "multiplier": 1.7
+            "toDeg": 225
           },
           {
             "id": "rilles",
             "name": "Rille valleys",
             "fromDeg": 225,
-            "toDeg": 315,
-            "multiplier": 2.0
+            "toDeg": 315
           }
         ]
       },
       "halcyon": {
-        "multiplier": 2,
+        "sponsorshipMultiplier": 2,
+        "situations": {
+          "lowSpace": 11,
+          "highSpace": 2
+        },
         "lowSpaceBelowM": 70000000
       },
       "ember": {
-        "multiplier": 3,
+        "sponsorshipMultiplier": 3,
+        "situations": {
+          "landed": 10,
+          "lowSpace": 8,
+          "highSpace": 7
+        },
         "lowSpaceBelowM": 100000,
         "regions": [
           {
             "id": "noon",
             "name": "Noon plains",
             "fromDeg": -45,
-            "toDeg": 45,
-            "multiplier": 1.5
+            "toDeg": 45
           },
           {
             "id": "dusk",
             "name": "Dusk edge",
             "fromDeg": 45,
-            "toDeg": 135,
-            "multiplier": 1.0
+            "toDeg": 135
           },
           {
             "id": "night",
             "name": "Night side",
             "fromDeg": 135,
-            "toDeg": 225,
-            "multiplier": 1.2
+            "toDeg": 225
           },
           {
             "id": "dawn",
             "name": "Dawn edge",
             "fromDeg": 225,
-            "toDeg": 315,
-            "multiplier": 1.0
+            "toDeg": 315
           }
         ]
       },
       "vesper": {
-        "multiplier": 4,
+        "sponsorshipMultiplier": 4,
+        "situations": {
+          "landed": 8,
+          "lowAir": 6,
+          "highAir": 6,
+          "lowSpace": 7,
+          "highSpace": 5
+        },
         "lowAirBelowM": 50000,
         "lowSpaceBelowM": 300000,
         "regions": [
@@ -141,34 +149,37 @@
             "id": "lowlands",
             "name": "Lowlands",
             "fromDeg": -45,
-            "toDeg": 45,
-            "multiplier": 1.0
+            "toDeg": 45
           },
           {
             "id": "plateau",
             "name": "Plateaus",
             "fromDeg": 45,
-            "toDeg": 135,
-            "multiplier": 1.3
+            "toDeg": 135
           },
           {
             "id": "rift",
             "name": "Rift valleys",
             "fromDeg": 135,
-            "toDeg": 225,
-            "multiplier": 1.6
+            "toDeg": 225
           },
           {
             "id": "peaks",
             "name": "High peaks",
             "fromDeg": 225,
-            "toDeg": 315,
-            "multiplier": 1.8
+            "toDeg": 315
           }
         ]
       },
       "rust": {
-        "multiplier": 4.5,
+        "sponsorshipMultiplier": 4.5,
+        "situations": {
+          "landed": 8,
+          "lowAir": 5,
+          "highAir": 5,
+          "lowSpace": 7,
+          "highSpace": 5
+        },
         "lowAirBelowM": 20000,
         "lowSpaceBelowM": 150000,
         "regions": [
@@ -176,46 +187,134 @@
             "id": "dust",
             "name": "Dust plains",
             "fromDeg": -45,
-            "toDeg": 45,
-            "multiplier": 1.0
+            "toDeg": 45
           },
           {
             "id": "canyon",
             "name": "Canyons",
             "fromDeg": 45,
-            "toDeg": 135,
-            "multiplier": 1.4
+            "toDeg": 135
           },
           {
             "id": "poles",
             "name": "Polar caps",
             "fromDeg": 135,
-            "toDeg": 225,
-            "multiplier": 1.7
+            "toDeg": 225
           },
           {
             "id": "mounts",
             "name": "Old volcanoes",
             "fromDeg": 225,
-            "toDeg": 315,
-            "multiplier": 2.0
+            "toDeg": 315
           }
         ]
       },
       "pip": {
-        "multiplier": 3,
-        "lowSpaceBelowM": 30000
+        "sponsorshipMultiplier": 3,
+        "situations": {
+          "landed": 5,
+          "lowSpace": 4,
+          "highSpace": 2.5
+        },
+        "lowSpaceBelowM": 30000,
+        "regions": [
+          {
+            "id": "flats",
+            "name": "Salt flats",
+            "fromDeg": -45,
+            "toDeg": 45
+          },
+          {
+            "id": "ridges",
+            "name": "Ice ridges",
+            "fromDeg": 45,
+            "toDeg": 135
+          },
+          {
+            "id": "basin",
+            "name": "Great basin",
+            "fromDeg": 135,
+            "toDeg": 225
+          },
+          {
+            "id": "lowlands",
+            "name": "Frosted lowlands",
+            "fromDeg": 225,
+            "toDeg": 315
+          }
+        ]
       },
       "flint": {
-        "multiplier": 3,
-        "lowSpaceBelowM": 20000
+        "sponsorshipMultiplier": 3,
+        "situations": {
+          "landed": 8,
+          "lowSpace": 7,
+          "highSpace": 5
+        },
+        "lowSpaceBelowM": 20000,
+        "regions": [
+          {
+            "id": "scarps",
+            "name": "Scarps",
+            "fromDeg": -45,
+            "toDeg": 45
+          },
+          {
+            "id": "plains",
+            "name": "Gray plains",
+            "fromDeg": 45,
+            "toDeg": 135
+          },
+          {
+            "id": "crater",
+            "name": "Polar crater",
+            "fromDeg": 135,
+            "toDeg": 225
+          },
+          {
+            "id": "ridge",
+            "name": "Long ridge",
+            "fromDeg": 225,
+            "toDeg": 315
+          }
+        ]
       },
       "ash": {
-        "multiplier": 3.5,
-        "lowSpaceBelowM": 20000
+        "sponsorshipMultiplier": 3.5,
+        "situations": {
+          "landed": 8,
+          "lowSpace": 7,
+          "highSpace": 5
+        },
+        "lowSpaceBelowM": 20000,
+        "regions": [
+          {
+            "id": "cinder",
+            "name": "Cinder fields",
+            "fromDeg": -45,
+            "toDeg": 45
+          },
+          {
+            "id": "vents",
+            "name": "Old vents",
+            "fromDeg": 45,
+            "toDeg": 135
+          },
+          {
+            "id": "dunes",
+            "name": "Ash dunes",
+            "fromDeg": 135,
+            "toDeg": 225
+          },
+          {
+            "id": "highlands",
+            "name": "Highlands",
+            "fromDeg": 225,
+            "toDeg": 315
+          }
+        ]
       }
-    },
-    "flyby": 15
+    }
   },
   "milestoneAltitudeM": 10000,
   "orbitMinPeriapsisM": 10000,

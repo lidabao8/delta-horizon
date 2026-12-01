@@ -1,7 +1,6 @@
 import type { FlightMark, FlightRecord, FlightSample } from '../app/flightLog';
 import type { RecoveryPayout } from '../sim/world/events';
 import { el, svg } from './dom';
-import { situationName } from './eventMessages';
 import { formatClock, formatDistance, formatFunds, formatMass, formatScience, formatSpeed } from './format';
 
 /** What the report shows: the log's samples, marks and record. */
@@ -131,9 +130,8 @@ export function flightRecordTable(record: FlightRecord, flightTimeS: number | nu
  * What is new in the game after this flight (2026-12-01): situations and experiment results recorded for the first time,
  * and records beaten. Empty when nothing is new.
  */
-export function newThisFlight(data: Pick<FlightReportData, 'record' | 'recordsBroken' | 'experimentName'>, bodyName: (id: string) => string): HTMLElement | null {
+export function newThisFlight(data: Pick<FlightReportData, 'record' | 'recordsBroken' | 'experimentName'>): HTMLElement | null {
   const items: string[] = [
-    ...data.record.newSituations.map((situation) => `First record ${situationName(situation, bodyName)}`),
     ...data.record.newExperiments.map((key) => `First result: ${data.experimentName ? data.experimentName(key) : key}`),
     ...(data.recordsBroken ?? []),
   ];
@@ -164,8 +162,7 @@ export function recoveryTable(payout: RecoveryPayout, scienceMode: boolean): HTM
     row('Sponsorship', payout.sponsorshipFunds > 0.5 ? formatFunds(payout.sponsorshipFunds) : 'None');
     row('Total funds', formatFunds(payout.partsFunds + payout.propellantFunds + payout.nearPadFunds + payout.sponsorshipFunds));
   }
-  row('Science from the places it went', payout.situationScience > 0 ? formatScience(payout.situationScience) : 'None new');
-  row('Science from instruments', payout.experimentScience > 0 ? formatScience(payout.experimentScience) : 'None new');
+  row('Science from experiments', payout.experimentScience > 0 ? formatScience(payout.experimentScience) : 'None new');
   box.append(table);
   return box;
 }
@@ -211,7 +208,7 @@ export function flightReport(data: FlightReportData, bodyName: (id: string) => s
     report.append(el('p', 'report-note', 'Too short a flight for graphs.'));
   }
   report.append(flightRecordTable(data.record, data.flightTimeS, bodyName));
-  const news = newThisFlight(data, bodyName);
+  const news = newThisFlight(data);
   if (news) report.append(news);
   if (data.record.recovery) report.append(recoveryTable(data.record.recovery, data.scienceMode ?? false));
   return report;

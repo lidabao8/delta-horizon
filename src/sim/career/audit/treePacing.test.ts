@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MilestoneId } from '../../data/careerSchema';
 import { costWithPrerequisites, instrumentRows, milestoneScience, nodesOpenAfter, situationScience } from '../../testing/audit';
 import { testSim } from '../../testing/sim';
-import { situationValue } from '../science';
+import { subjectValues } from '../experiments';
 
 /**
  * Milestone 18 audit: the pace of the tree, by budget (no flying). What science a career can earn by each gate against what the
@@ -18,7 +18,8 @@ const instrumentScience = (bodies: readonly string[], parts?: readonly string[],
   rows
     .filter((row) => bodies.includes(row.bodyId) && (!parts || parts.includes(row.partId)) && (homeFlyby || !(row.bodyId === home && row.band === 'flyby')))
     .reduce((sum, row) => sum + row.worth, 0);
-const situations = (ids: readonly string[]): number => ids.reduce((sum, id) => sum + situationValue(id, catalog), 0);
+// Milestone KS: a situation's science is now its crew report's cap (no automatic situation science).
+const situations = (ids: readonly string[]): number => ids.reduce((sum, id) => sum + subjectValues(`crewReport@${id}`, catalog).cap, 0);
 const r1 = (n: number): number => Math.round(n * 10) / 10;
 
 const HOME_MILESTONES: MilestoneId[] = ['reach10km', 'reachSpace', 'orbit', 'returnFromSpace'];

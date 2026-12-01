@@ -2,7 +2,7 @@ import type { Catalog } from '../sim/data/catalog';
 import { MILESTONE_IDS, type TechNode } from '../sim/data/careerSchema';
 import type { CareerState } from '../sim/career/state';
 import { allowed, researchBlocker } from '../sim/career/tech';
-import { experimentShares, parseExperimentKey, scienceList, type ScienceListRow } from '../sim/career/experiments';
+import { parseSubjectKey, scienceList, type ScienceListRow } from '../sim/career/experiments';
 import { GOAL_ORDER, MILESTONE_HOW, nextGoal } from './milestoneGuide';
 import { el, svg } from './dom';
 import { icon } from './icons';
@@ -42,9 +42,11 @@ export interface ResearchHost {
 export type NodeState = 'done' | 'ready' | 'needsScience' | 'needsMilestone' | 'needsResearch';
 
 /** A node's state: researched, ready, short of science only, waiting for a milestone, or waiting for other research. */
-export function nodeState(career: CareerState, node: TechNode): NodeState {
+export function nodeState(career: CareerState, node: TechNode, scienceMode = false): NodeState {
   if (career.researched.includes(node.id)) return 'done';
   if (node.requires.some((id) => !career.researched.includes(id))) return 'needsResearch';
+  // Science games need no milestones for research (Milestone KS).
+  if (scienceMode) return career.science < node.costScience ? 'needsScience' : 'ready';
   const unreached = (node.requiresMilestones ?? []).some((id) => !career.milestones.includes(id));
   const anyOf = node.requiresAnyMilestone ?? [];
   if (unreached || (anyOf.length > 0 && !anyOf.some((id) => career.milestones.includes(id)))) return 'needsMilestone';
@@ -133,7 +135,7 @@ export function showResearch(overlay: Overlay, host: ResearchHost, chosenId: str
   };
   let chosen = chosenId;
   for (const node of host.catalog.tech) {
-    const state = nodeState(career, node);
+    const state = nodeState(career, node, host.scienceMode);
     if (chosen === null && state === 'ready') chosen = node.id;
     const at = box(node.id);
     const cell = el('button', `tech-node tech-${state}${state === 'needsResearch' || state === 'needsMilestone' ? ' tech-locked' : ''}${node.id === chosen ? ' tech-chosen' : ''}`);
@@ -150,7 +152,7 @@ export function showResearch(overlay: Overlay, host: ResearchHost, chosenId: str
     const cost = state === 'done' ? '✓' : formatScience(node.costScience);
     cell.append(el('span', 'tech-name', node.name), icons, el('span', 'tech-cost', cost));
     // Any node still waiting for a milestone names it, even while it also waits for other research.
-    const gates = state === 'done' ? [] : missingMilestones(career, node);
+    const gates = state === 'done' || host.scienceMode ? [] : missingMilestones(career, node);
     if (gates.length > 0) cell.append(el('span', 'tech-gate', `🔒 ${gates.join(', ')}`));
     cell.dataset.tip =
       state === 'needsMilestone'
@@ -247,6 +249,7 @@ export function showResearch(overlay: Overlay, host: ResearchHost, chosenId: str
     ['tech-needsResearch', 'Needs other research'],
     ['tech-done', 'Researched'],
   ] as const) {
+    if (cls === 'tech-needsMilestone' && host.scienceMode) continue;
     const item = el('span', 'tech-legend-item');
     item.append(el('span', `tech-swatch ${cls}`), document.createTextNode(text));
     legend.append(item);
@@ -254,8 +257,8 @@ export function showResearch(overlay: Overlay, host: ResearchHost, chosenId: str
   tools.append(legend);
 
   const node = host.catalog.tech.find((candidate) => candidate.id === chosen) ?? host.catalog.tech[0]!;
-  const state = nodeState(career, node);
-  const blocker = state === 'done' ? null : researchBlocker(career, node.id, host.catalog);
+  const state = nodeState(career, node, host.scienceMode);
+  const blocker = state === 'done' ? null : researchBlocker(career, node.id, host.catalog, host.scienceMode);
   const [what = node.description, opens] = node.description.split(' Opens: ');
   side.append(el('div', 'tech-side-title', node.name), el('div', 'career-item-text', what));
   if (opens) side.append(el('div', 'subheading', 'Opens up'), el('div', 'career-item-text', opens.charAt(0).toUpperCase() + opens.slice(1)));
@@ -322,7 +325,7 @@ export function showMissionControl(overlay: Overlay, host: MissionControlHost): 
     const head = el('div', 'career-item-head');
     head.append(
       el('span', 'career-item-name', `${reached ? '✓ ' : ''}${MILESTONE_NAMES[id] ?? id}${id === goal ? ' · next goal' : ''}`),
-      el('span', 'career-item-cost', reached ? 'Reached' : host.scienceMode ? formatScience(reward.science) : `${formatFunds(reward.funds)} · ${formatScience(reward.science)}`),
+      el('span', 'career-item-cost', reached ? 'Reached' : host.scienceMode ? 'Achievement' : `${formatFunds(reward.funds)} · ${formatScience(reward.science)}`),
     );
     row.append(head);
     if (!reached) row.append(el('div', 'career-item-text', MILESTONE_HOW[id]));
@@ -378,39 +381,38 @@ export function showMissionControl(overlay: Overlay, host: MissionControlHost): 
   );
 }
 
-/** Where a result was, without the body (the group says which): "Landed, Highlands". */
-const placeWithoutBody = (row: ScienceListRow, bodyName: string): string => row.where.replace(` ${bodyName}`, '');
-
-/** Remembered while the game runs: whether the science list shows only what is still open. */
+/** Remembered while the game runs: whether the science list shows only what is still to collect. */
 let openOnly = false;
 
+/** "3.5 / 10.8 science": what is collected of a cap. */
+const ofCap = (collected: number, cap: number): string => `${collected.toLocaleString('en-US', { maximumFractionDigits: 1 })} / ${formatScience(cap)}`;
+
+/** A subject counts as done when what is left of it would pay under a tenth of a point. */
+const SUBJECT_DONE = 0.1;
+
 /**
- * The science list (2026-12-01): every experiment of the instruments researched so far, grouped by body, each group with
- * its count and the science still open. Bodies already visited (and the home world) start open; the rest are folded.
- * Instruments not researched yet are left out, with a note.
+ * The science list (Milestone KS, KSP's "science archives"): every subject of the experiments researched so far, grouped by
+ * body, each with what is collected of its cap. Bodies already worked at (and the home world) start open; the rest are folded.
  */
 export function scienceSection(career: CareerState, catalog: Catalog, homeBodyId: string): HTMLElement {
   const box = el('div', 'career-item science-section');
   const usable = allowed(career, catalog).parts;
-  const allRows = scienceList(career, catalog, homeBodyId);
-  const instrumentOf = (row: ScienceListRow): string => parseExperimentKey(row.key).partId;
-  const rows = allRows.filter((row) => !usable || usable.has(instrumentOf(row)));
-  const hiddenInstruments = new Set(allRows.filter((row) => !rows.includes(row)).map((row) => row.instrument));
-  const worthOf = (list: readonly ScienceListRow[], state: ScienceListRow['state']) =>
-    list.filter((row) => row.state === state).reduce((sum, row) => sum + (state === 'run' ? experimentShares(row.key, catalog).returned : row.worth), 0);
-  const collected = rows.filter((row) => row.state === 'collected').length;
+  const usableExperiments = new Set(catalog.partList.filter((part) => part.instrument && (!usable || usable.has(part.id))).map((part) => part.instrument!.id));
+  const allRows = scienceList(career, catalog);
+  const rows = allRows.filter((row) => usableExperiments.has(row.experimentId));
+  const hidden = new Set(allRows.filter((row) => !usableExperiments.has(row.experimentId)).map((row) => row.experiment));
+  const left = (row: ScienceListRow): number => Math.max(0, row.cap - row.collected);
+  const done = (row: ScienceListRow): boolean => left(row) < SUBJECT_DONE;
+  const sum = (list: readonly ScienceListRow[], value: (row: ScienceListRow) => number): number => list.reduce((total, row) => total + value(row), 0);
   box.append(
-    el('div', 'career-item-name', `Experiments: ${collected} of ${rows.length} collected`),
+    el('div', 'career-item-name', `Science collected: ${ofCap(sum(rows, (row) => row.collected), sum(rows, (row) => row.cap))}`),
     el(
       'div',
       'career-item-text',
-      rows.length === 0
-        ? 'Research Basic instruments to start running experiments.'
-        : `Still open: ${formatScience(worthOf(rows, 'open'))}. Sent, waiting to come home: ${formatScience(worthOf(rows, 'run'))}. Each instrument pays once for each place and region: 40% when it is sent, the rest when it is brought home.`,
+      'Each experiment pays once per situation, and per biome where it cares: landed or flying low for a crew report, landed for a seismometer, and so on. A result brought home pays most of what is left; sent by radio, only part (all of it for a crew report). Repeating a subject pays less each time.',
     ),
   );
-  if (hiddenInstruments.size > 0) box.append(el('div', 'career-item-text', `Not researched yet: ${[...hiddenInstruments].join(', ')}.`));
-  if (rows.length === 0) return box;
+  if (hidden.size > 0) box.append(el('div', 'career-item-text', `Not researched yet: ${[...hidden].join(', ')}.`));
 
   const toggle = el('label', 'science-toggle');
   const check = el('input');
@@ -419,36 +421,30 @@ export function scienceSection(career: CareerState, catalog: Catalog, homeBodyId
   toggle.append(check, document.createTextNode(' Show only what is still to collect'));
   box.append(toggle);
 
-  // Visited: the home world, and any body a situation was recorded at or flown past.
-  const visited = new Set<string>([homeBodyId, ...career.recorded.map((id) => id.split(':')[0]!), ...career.flybys]);
+  // Worked at: the home world, and any body with something collected.
+  const visited = new Set<string>([homeBodyId, ...Object.keys(career.scienceCollected).map((key) => parseSubjectKey(key).bodyId)]);
   const groups = el('div', 'science-groups');
   const draw = (): void => {
     groups.replaceChildren();
-    const bodyIds = [...new Set(rows.map((row) => parseExperimentKey(row.key).bodyId))];
+    const bodyIds = [...new Set(rows.map((row) => row.bodyId))];
     bodyIds.sort((a, b) => Number(visited.has(b)) - Number(visited.has(a)));
     for (const bodyId of bodyIds) {
-      const bodyRows = rows.filter((row) => parseExperimentKey(row.key).bodyId === bodyId);
-      const shown = openOnly ? bodyRows.filter((row) => row.state !== 'collected') : bodyRows;
+      const bodyRows = rows.filter((row) => row.bodyId === bodyId);
+      const shown = openOnly ? bodyRows.filter((row) => !done(row)) : bodyRows;
       const name = catalog.bodies[bodyId]?.name ?? bodyId;
       const group = el('details', 'science-group');
       group.open = visited.has(bodyId);
       const summary = el('summary', 'science-group-head');
-      const done = bodyRows.filter((row) => row.state === 'collected').length;
       summary.append(
         el('span', 'science-group-name', `${name}${visited.has(bodyId) ? '' : ' · not visited'}`),
-        el('span', 'science-group-count', `${done} of ${bodyRows.length} · ${formatScience(worthOf(bodyRows, 'open'))} open`),
+        el('span', 'science-group-count', ofCap(sum(bodyRows, (row) => row.collected), sum(bodyRows, (row) => row.cap))),
       );
       group.append(summary);
       const list = el('div', 'science-list');
-      for (const row of [...shown].sort((a, b) => a.instrument.localeCompare(b.instrument) || b.worth - a.worth)) {
-        const line = el('div', `science-row${row.state === 'collected' ? ' science-collected' : ''}${row.state === 'run' ? ' science-sent' : ''}`);
-        const value =
-          row.state === 'collected'
-            ? `✓ ${formatScience(row.worth)}`
-            : row.state === 'run'
-              ? `Sent: bring home for ${formatScience(experimentShares(row.key, catalog).returned)}`
-              : formatScience(row.worth);
-        line.append(el('span', '', `${row.instrument}: ${placeWithoutBody(row, name)}`), el('span', '', value));
+      for (const row of [...shown].sort((a, b) => a.experiment.localeCompare(b.experiment) || b.cap - a.cap)) {
+        const line = el('div', `science-row${done(row) ? ' science-collected' : row.collected > 0 ? ' science-sent' : ''}`);
+        const value = done(row) ? `✓ ${formatScience(row.collected)}` : ofCap(row.collected, row.cap);
+        line.append(el('span', '', `${row.experiment}: ${row.where}`), el('span', '', value));
         list.append(line);
       }
       if (shown.length === 0) list.append(el('div', 'science-row science-collected', 'Everything here is collected.'));

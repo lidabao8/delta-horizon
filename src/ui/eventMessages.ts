@@ -10,11 +10,10 @@ export const MILESTONE_NAMES: Readonly<Record<string, string>> = MILESTONE_LABEL
 
 const BAND_NAMES: Readonly<Record<string, string>> = {
   landed: 'landed on',
-  lowAir: 'low in the air over',
-  highAir: 'high in the air over',
-  lowSpace: 'in space near',
+  lowAir: 'flying low over',
+  highAir: 'flying high over',
+  lowSpace: 'in space low over',
   highSpace: 'in space high over',
-  flyby: 'flying past',
 };
 
 /** A science situation in words: "high in the air over Cradle". */
@@ -162,25 +161,34 @@ export function eventMessage(
       return { text: `${event.vesselName}: flight ended`, tone: 'info' };
     case 'nodeCompleted':
       return concernsActive ? { text: 'Maneuver complete', tone: 'good' } : null;
-    case 'scienceRecorded':
-      return concernsActive ? { text: `Science recorded: ${situationName(event.situation, bodyName)} (+${formatScience(event.science)})`, tone: 'good' } : null;
     case 'experimentDone': {
-      const [instrument = '', where = ''] = event.key.split('@');
-      const [situation = '', region] = where.split('#');
-      const name = capitalise(instrument.replace(/-/g, ' '));
-      const place = `${situationName(situation, bodyName)}${region ? `, ${region}` : ''}`;
-      if (event.sent === false) {
-        const why = event.unsentBecause === 'noPower' ? 'not enough charge to send it' : 'no link to send it';
-        return concernsActive ? { text: `${name}: ${place} stored, ${why}. It pays in full when brought home, or run it again once you can send it`, tone: 'info' } : null;
-      }
-      return concernsActive ? { text: event.science > 0 ? `${name}: ${place} sent (+${formatScience(event.science)})` : `${name}: ${place} stored (already counted)`, tone: 'good' } : null;
+      // Milestone KS: a run stores the result; the panel offers Send, and recovery pays the rest.
+      const place = subjectPlace(event.key, bodyName);
+      const worth = event.worth > 0 ? `worth ${formatScience(event.worth)} brought home` : 'nothing left to learn there';
+      return concernsActive ? { text: `${place.name}: ${place.where} stored (${worth})`, tone: event.worth > 0 ? 'good' : 'info' } : null;
+    }
+    case 'resultSent': {
+      const place = subjectPlace(event.key, bodyName);
+      return concernsActive ? { text: `${place.name}: ${place.where} sent${event.science > 0 ? ` (+${formatScience(event.science)})` : ''}`, tone: 'good' } : null;
     }
     case 'experimentRefused': {
-      const why = { notInstrument: 'That is not an instrument', wrongPlace: 'That instrument does not work here', alreadyDone: 'Already done here', railsWarp: 'Not while time-warping fast', noLink: 'No link: the result stays stored until you can send it', noPower: 'Not enough charge to send it' }[event.reason];
-      return concernsActive ? { text: why, tone: 'bad' } : null;
+      const reasons: Readonly<Record<typeof event.reason, string>> = {
+        notInstrument: 'That is not an experiment',
+        wrongPlace: 'That experiment does not work here',
+        alreadyHeld: 'You already hold that result: send it, or bring it home',
+        railsWarp: 'Not while time-warping fast',
+        noLink: 'No link: keep the result and send it later, or bring it home',
+        noPower: 'Not enough charge to send it',
+        notHeld: 'There is no such result on board',
+      };
+      return concernsActive ? { text: reasons[event.reason], tone: 'bad' } : null;
     }
     case 'milestoneReached':
-      return { text: `Milestone: ${MILESTONE_NAMES[event.milestone] ?? event.milestone} (+${formatFunds(event.funds)}, +${formatScience(event.science)})`, tone: 'good' };
+      {
+        // Science games pay nothing for milestones (Milestone KS): no brackets then.
+        const rewards = [event.funds > 0 ? `+${formatFunds(event.funds)}` : '', event.science > 0 ? `+${formatScience(event.science)}` : ''].filter(Boolean);
+        return { text: `Milestone: ${MILESTONE_NAMES[event.milestone] ?? event.milestone}${rewards.length > 0 ? ` (${rewards.join(', ')})` : ''}`, tone: 'good' };
+      }
     case 'recoveryPaid': {
       // 2026-12-01: where the funds came from, in brackets, when there is more than one source.
       const b = event.breakdown;
@@ -269,4 +277,14 @@ export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKi
     case 'parachute':
       return `Timewarp slowed to ${toFactor}×: the parachute is open`;
   }
+}
+
+/** An experiment's name from its id ("crewReport" → "Crew report"). */
+export const experimentWords = (id: string): string => capitalise(id.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/-/g, ' ').toLowerCase());
+
+/** A subject key in words: the experiment's name and "landed on Lumen, craters". */
+function subjectPlace(key: string, bodyName: (bodyId: string) => string): { name: string; where: string } {
+  const [experiment = '', rest = ''] = key.split('@');
+  const [situation = '', region] = rest.split('#');
+  return { name: experimentWords(experiment), where: `${situationName(situation, bodyName)}${region ? `, ${region}` : ''}` };
 }

@@ -1,7 +1,6 @@
 import type { Catalog } from '../data/catalog';
 import type { MilestoneId } from '../data/careerSchema';
-import { parseExperimentKey, scienceList } from '../career/experiments';
-import { situationValue } from '../career/science';
+import { parseSubjectKey, scienceList } from '../career/experiments';
 
 /**
  * Test support for the Milestone 18 balance audit: sums over the catalog that several audit tests share.
@@ -24,19 +23,17 @@ export function nodesWithPrerequisites(catalog: Catalog, ...nodeIds: string[]): 
   return [...seen];
 }
 
-/** Every instrument result in the game, with its body and instrument. */
-export function instrumentRows(catalog: Catalog, homeBodyId: string): { bodyId: string; partId: string; band: string; worth: number }[] {
-  return scienceList({ experiments: [], experimentsReturned: [] }, catalog, homeBodyId).map((row) => {
-    const { bodyId, partId, band } = parseExperimentKey(row.key);
-    return { bodyId, partId, band, worth: row.worth };
+/** Every subject in the game (Milestone KS), with its body, experiment and cap: what it pays collected in full. */
+export function instrumentRows(catalog: Catalog, _homeBodyId: string): { bodyId: string; partId: string; band: string; worth: number }[] {
+  return scienceList({ scienceCollected: {} }, catalog).map((row) => {
+    const { bodyId, experimentId, band } = parseSubjectKey(row.key);
+    return { bodyId, partId: experimentId, band, worth: row.cap };
   });
 }
 
-/** The capsule's situation science of one body: every band (landed only away from home). */
-export function situationScience(catalog: Catalog, bodyId: string, homeBodyId: string): number {
-  return Object.keys(catalog.career.science.bands)
-    .filter((band) => !(band === 'landed' && bodyId === homeBodyId))
-    .reduce((sum, band) => sum + situationValue(`${bodyId}:${band}`, catalog), 0);
+/** Since Milestone KS there is no automatic situation science: the crew report stands in for it, so this is the crew report's caps at one body. */
+export function situationScience(catalog: Catalog, bodyId: string, _homeBodyId: string): number {
+  return instrumentRows(catalog, _homeBodyId).filter((row) => row.bodyId === bodyId && row.partId === 'crewReport').reduce((sum, row) => sum + row.worth, 0);
 }
 
 export const milestoneScience = (catalog: Catalog, ids: readonly MilestoneId[]): number => ids.reduce((sum, id) => sum + catalog.career.milestones[id].science, 0);
