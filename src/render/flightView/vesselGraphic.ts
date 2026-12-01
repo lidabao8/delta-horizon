@@ -6,7 +6,8 @@ import { drawSprite } from '../sprites';
 import { tankSkin } from '../tankSkins';
 import { drawEngine, drawRibs, drawShroud, swings } from './engineGraphic';
 import { shroudsOf } from './shrouds';
-import { OUTLINE_COLOR, OUTLINE_M, shadeProfile, shadeSolid } from './shading';
+import { drawBatteryCell, drawBatteryPack, drawDish, drawHeatShield, drawLongAntenna, drawReactionWheel, drawReactor, drawRtg, drawWhip } from './machinery';
+import { shadeProfile, shadeSolid } from './shading';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
 
 /**
@@ -109,20 +110,15 @@ export function drawOverlay(g: Graphics, part: StackPart): void {
         }
       }
     } else if (part.def.battery) {
-      // A battery cell: a green cylinder with a pale label band and a terminal.
-      g.rect(cx - w * 0.3, bottom, w * 0.6, h * 0.8).fill(PALETTE.batteryBody);
-      g.rect(cx - w * 0.3, bottom + h * 0.3, w * 0.6, h * 0.22).fill(0xd8e4dc);
-      g.rect(cx - w * 0.12, bottom + h * 0.8, w * 0.24, h * 0.2).fill(0xaeb4be);
+      drawBatteryCell(g, cx, bottom, w, h);
     } else if (part.def.fuelCell) {
       // A fuel cell: a copper-brown drum with a dark band and a vent on top.
       g.rect(cx - w * 0.32, bottom, w * 0.64, h * 0.82).fill(0xb0704a);
       g.rect(cx - w * 0.32, bottom + h * 0.4, w * 0.64, h * 0.14).fill(0x3a3f48);
       g.rect(cx - w * 0.1, bottom + h * 0.82, w * 0.2, h * 0.18).fill(0x8a8f98);
     } else if (part.def.antenna) {
-      // A whip antenna: a thin mast on a small foot, ending in a ball.
-      g.rect(cx - w * 0.5, bottom, w, h * 0.08).fill(0x6a717d);
-      g.rect(cx - w * 0.14, bottom + h * 0.08, w * 0.28, h * 0.86).fill(0xcfd4da);
-      g.circle(cx, bottom + h * 0.95, w * 0.26).fill(0xe0b23a);
+      if (part.def.id === 'long-antenna') drawLongAntenna(g, cx, bottom, w, h);
+      else drawWhip(g, cx, bottom, w, h);
     } else if (part.def.light) {
       // A lamp: a small grey housing with a warm lens.
       g.rect(cx - w * 0.3, bottom, w * 0.6, h * 0.45).fill(0x6a717d);
@@ -342,11 +338,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     // Lit from the left: the cylinder is rounded by shading.
     shadeSolid(g, cx, y, h, half);
   } else if (part.def.heatShield) {
-    // A heat shield: a shallow dished disc of dark ablator, wide at the face that meets the air (its bottom) and capped by a thin plate.
-    poly([-half, y, half, y, half * 0.82, y + h * 0.7, -half * 0.82, y + h * 0.7]).fill(PALETTE.ablator);
-    rect(-half * 0.82, y + h * 0.7, d * 0.82, h * 0.3).fill(PALETTE.engineBlock);
-    shadeSolid(g, cx, y, h * 0.7, half, half * 0.82);
-    rect(-half * 0.5, y + h * 0.1, d * 0.5, h * 0.12).fill({ color: 0x000000, alpha: 0.25 });
+    drawHeatShield(g, cx, y, h, d);
   } else if (part.def.decoupler || part.def.radialDecoupler) {
     const topHalf = part.def.decoupler && part.topFraction !== undefined ? half * part.topFraction : half;
     if (topHalf < half) {
@@ -397,33 +389,21 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     for (let i = 1; i < 6; i += 1) rect(-half, y + (h * i) / 6 - 0.01, d, 0.02).fill(PALETTE.decouplerStripe);
     if (fold > 0) drawFoldingWing(g, cx + (part.acrossM > 0 ? -half : half), y, h, part.acrossM > 0 ? -1 : 1, fold, 0xe8eaee, 0xc8643c, 'radiator');
   } else if (part.def.generator) {
-    // An RTG (Milestone 12t): a dark finned cylinder.
-    rect(-half * 0.6, y, d * 0.6, h).fill(PALETTE.engineBlock);
-    for (let i = 0; i < 4; i += 1) rect(-half, y + (h * (i + 0.5)) / 4 - 0.02, d, 0.04).fill(PALETTE.engineBell);
-    shadeSolid(g, cx, y, h, half);
+    drawRtg(g, cx, y, h, d);
   } else if (part.def.reactor) {
-    // A fission reactor (Milestone 12t): a heavy drum with a warning band.
-    rect(-half, y, d, h).fill(PALETTE.engineBlock);
-    rect(-half, y + h * 0.42, d, h * 0.16).fill(PALETTE.padLight);
-    shadeSolid(g, cx, y, h, half);
+    drawReactor(g, cx, y, h, d);
   } else if (part.def.reactionWheel) {
-    // A reaction wheel (Milestone 12t): a squat ring.
-    rect(-half, y, d, h).fill(PALETTE.probeBody);
-    rect(-half * 0.5, y + h * 0.2, d * 0.5, h * 0.6).fill(PALETTE.tankBand);
-    shadeSolid(g, cx, y, h, half);
+    drawReactionWheel(g, cx, y, h, d);
   } else if (part.def.solar) {
     // A solar array: a long blue panel with a grid.
     rect(-half, y, d, h).fill(PALETTE.solarPanel);
     for (let i = 1; i < 4; i += 1) rect(-half, y + (h * i) / 4 - 0.01, d, 0.02).fill(PALETTE.solarGrid);
     if (fold > 0) drawFoldingWing(g, cx + (part.acrossM > 0 ? -half : half), y, h, part.acrossM > 0 ? -1 : 1, fold, PALETTE.solarPanel, PALETTE.solarGrid, 'solar');
   } else if (part.def.antenna) {
-    // A dish: a bowl on a short mast.
-    rect(-d * 0.06, y, d * 0.12, h * 0.55).fill(PALETTE.decouplerStripe);
-    poly([-half, y + h, half, y + h, half * 0.5, y + h * 0.55, -half * 0.5, y + h * 0.55]).fill(PALETTE.dish).stroke({ width: OUTLINE_M, color: OUTLINE_COLOR });
+    // A dish on its mast: a deployable one unfolds as the player extends it; a relay is a larger, static disk. Its size follows its reach.
+    drawDish(g, cx, y, d * (part.def.antenna.relay ? 1.15 : 1.05), part.def.antenna.deploys ? fold : 1, part.acrossM > 0 ? -1 : 1);
   } else if (part.def.battery) {
-    rect(-half, y, d, h).fill(PALETTE.batteryBody);
-    rect(-half, y + h * 0.4, d, h * 0.2).fill(PALETTE.tankBand);
-    shadeSolid(g, cx, y, h, half);
+    drawBatteryPack(g, cx, y, h, d);
   } else if (part.def.parachute) {
     g.roundRect(cx - half, y, d, h, Math.min(half, h) * 0.6).fill(PALETTE.parachutePack);
     rect(-half, y, d, h * 0.25).fill(PALETTE.capsuleShade);

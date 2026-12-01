@@ -76,7 +76,8 @@ export function powerSummary(assembly: Assembly, extended?: ReadonlySet<string>)
         sasDrawW += def.command.sasDrawW ?? 0;
       }
     }
-    if (def.antenna) {
+    // A deployable dish reaches only while it is extended (like a solar array); with no vessel state given every dish counts.
+    if (def.antenna && (!def.antenna.deploys || !extended || extended.has(part.instanceId))) {
       if (def.antenna.rangeM > antennaRangeM) antennaRangeM = def.antenna.rangeM;
       if (def.antenna.relay) relay = true;
     }

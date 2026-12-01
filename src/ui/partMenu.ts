@@ -114,9 +114,9 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
   }
 
   // A solar array or radiator is folded until the player extends it (2026-11-30); it works only when out.
-  if ((def.solar?.deploys || def.radiator) && !partId.includes('/')) {
+  if ((def.solar?.deploys || def.radiator || def.antenna?.deploys) && !partId.includes('/')) {
     const out = vessel.panels?.[partId]?.out === true;
-    lines.push({ label: def.radiator ? 'Radiator' : 'Solar array', value: out ? 'Extended' : 'Folded' });
+    lines.push({ label: def.radiator ? 'Radiator' : def.antenna ? 'Dish' : 'Solar array', value: out ? 'Extended' : 'Folded' });
     actions.push({
       label: out ? 'Retract' : 'Extend',
       title: out ? 'Fold it back in' : 'Unfold it so it works',

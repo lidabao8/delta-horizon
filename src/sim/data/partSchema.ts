@@ -27,7 +27,7 @@ const SolarSchema = z.strictObject({ wattsAtHome: positive, deploys: z.boolean()
 const FuelCellSchema = z.strictObject({ watts: positive, propellantKgPerS: positive });
 
 /** A radio (Milestone 9): reaches another radio or the ground station within `rangeM` with a clear line of sight; only a relay passes a link on. */
-const AntennaSchema = z.strictObject({ rangeM: positive, relay: z.boolean().optional() });
+const AntennaSchema = z.strictObject({ rangeM: positive, relay: z.boolean().optional(), /** A dish that is folded until the player extends it (like a solar array), and only reaches while out. */ deploys: z.boolean().optional() });
 
 const TankSchema = z
   .strictObject({

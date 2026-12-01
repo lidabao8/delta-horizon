@@ -887,14 +887,15 @@
       },
       "sideMount": true,
       "antenna": {
-        "rangeM": 20000000000
+        "rangeM": 20000000000,
+        "deploys": true
       }
     },
     {
       "id": "relay-dish",
       "name": "Relay Dish",
       "dryMassKg": 45,
-      "diameterM": 0.5,
+      "diameterM": 0.75,
       "heightM": 0.75,
       "crashToleranceMS": 10,
       "costFunds": 4000,
@@ -912,7 +913,7 @@
       "id": "small-relay",
       "name": "Small Relay",
       "dryMassKg": 30,
-      "diameterM": 0.375,
+      "diameterM": 0.5,
       "heightM": 0.5,
       "crashToleranceMS": 10,
       "costFunds": 1800,

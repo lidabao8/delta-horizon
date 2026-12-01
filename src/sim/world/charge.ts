@@ -35,7 +35,7 @@ export function controlLost(vessel: VesselState, assembly: Assembly): boolean {
 
 /** Whether a vessel's radio works: it has charge (a vessel with a capsule always does). */
 export function radioWorks(vessel: VesselState, assembly: Assembly): boolean {
-  const summary = powerSummary(assembly);
+  const summary = powerSummary(assembly, extendedSet(vessel.panels));
   return summary.antennaRangeM > 0 && (!summary.probeOnly || chargeOf(vessel, summary.capacityJ) > 0);
 }
 

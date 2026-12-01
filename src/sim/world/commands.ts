@@ -334,7 +334,7 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
     case 'toggleExtend': {
       // Only a deployable solar array or a radiator moves; a vessel in air cannot open an array (it would be torn off).
       const part = vesselAssembly(vessel, sim.catalog).allParts.find((candidate) => candidate.instanceId === command.partId);
-      if (!part || !(part.def.solar?.deploys || part.def.radiator)) return unchanged(world);
+      if (!part || !(part.def.solar?.deploys || part.def.radiator || part.def.antenna?.deploys)) return unchanged(world);
       const out = !(vessel.panels?.[command.partId]?.out ?? false);
       return updated(world, { ...vessel, panels: { ...(vessel.panels ?? {}), [command.partId]: { out, atS: world.timeS } } });
     }

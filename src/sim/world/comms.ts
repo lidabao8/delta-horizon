@@ -1,6 +1,6 @@
 import { bodyRootStateAt } from '../bodies/system';
 import type { Vec2 } from '../math/vec2';
-import { powerSummary } from '../power/summary';
+import { extendedSet, powerSummary } from '../power/summary';
 import { segmentHitsSphere } from '../power/sunlight';
 import { vesselAssembly } from '../vessel/merged';
 import { chargeOf, radioWorks } from './charge';
@@ -71,7 +71,7 @@ export function commNetwork(world: WorldState, sim: SimContext): CommNetwork {
   for (const vessel of world.vessels) {
     if (vessel.isDebris) continue;
     const assembly = vesselAssembly(vessel, sim.catalog);
-    const summary = powerSummary(assembly);
+    const summary = powerSummary(assembly, extendedSet(vessel.panels));
     if (summary.antennaRangeM <= 0) {
       byVessel[vessel.id] = { state: 'noRadio', hops: 0, path: [] };
       continue;
