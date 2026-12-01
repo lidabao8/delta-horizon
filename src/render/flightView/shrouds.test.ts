@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Blueprint } from '../../sim/data/blueprintSchema';
 import { testSim } from '../../sim/testing/sim';
 import { assemble } from '../../sim/vessel/assemble';
-import { SHROUD_BAND_RATIO, SHROUD_CAGE_RATIO } from './engineGraphic';
 import { shroudsOf } from './shrouds';
 
 const { catalog } = testSim();
@@ -23,7 +22,7 @@ describe('decoupler shrouds', () => {
     const [shroud] = shroudsOf(assemble(rocket(false), catalog), false);
     expect(shroud).toBeDefined();
     expect(shroud!.engineIds).toEqual(['engine']);
-    expect(shroud!.heightM).toBeCloseTo((SHROUD_CAGE_RATIO + SHROUD_BAND_RATIO) * 1.5, 9);
+    expect(shroud!.heightM).toBe(catalog.parts['engine-a']!.heightM);
     expect(shroud!.diameterM).toBe(1.5);
     expect(shroud!.topDiameterM).toBe(1.5);
   });

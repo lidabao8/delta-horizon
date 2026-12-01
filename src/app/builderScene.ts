@@ -70,6 +70,8 @@ interface Carry {
   orphans?: readonly LoosePiece[];
   /** The lifted part's mirror twin (still on the rocket), which goes with it in mirror mode when it is deleted. */
   twinId?: string;
+  /** The twin that came off with it in mirror mode: put back loose if the piece is not set down on the rocket. */
+  twinPiece?: Blueprint;
   moved: boolean;
   /** Picked up by a click: it follows the pointer until the next click. */
   sticky: boolean;
@@ -77,6 +79,7 @@ interface Carry {
 
 type Gesture =
   | { readonly kind: 'pan'; lastX: number; lastY: number }
+  | { readonly kind: 'marquee'; readonly x0: number; readonly y0: number; x: number; y: number }
   | { readonly kind: 'resize'; readonly handle: BuilderHandle; readonly partId: string }
   | { readonly kind: 'pressPart'; readonly partId: string; readonly startX: number; readonly startY: number; readonly copy: boolean; readonly single: boolean }
   | { readonly kind: 'moveRocket'; lastX: number; lastY: number }
@@ -328,6 +331,10 @@ export class BuilderScene {
   }
 
   deleteSelected(): void {
+    if (this.multi && !this.carry) {
+      this.deleteMulti();
+      return;
+    }
     if (!this.selectedId || this.carry) return;
     // A rocket of one part: deleting it clears the rocket off the table.
     if (this.design.parts.length === 1 && this.design.parts[0]!.id === this.selectedId) {
@@ -345,6 +352,20 @@ export class BuilderScene {
     }
     this.selectedId = null;
     this.commitRocket(result);
+  }
+
+  /** A double click on a palette part: it is picked up and stays with the pointer, no button held, until the next click. */
+  carryPaletteSticky(partId: string): void {
+    if (!this.active || this.carry) return;
+    if (this.rules.parts && !this.rules.parts.has(partId)) return;
+    const catalog = this.sim.catalog;
+    this.startCarry('new', newPiece(catalog, partId, defaultParams(catalog, partId)), this.design, { x: 0, y: 0 }, null);
+    const carried = this.carry as Carry | null;
+    if (carried) {
+      carried.sticky = true;
+      carried.moved = true;
+    }
+    this.gesture = { kind: 'carry' };
   }
 
   /** A palette part was pressed: it is carried from now on, and a release without moving does nothing. */
@@ -610,18 +631,25 @@ export class BuilderScene {
       // It would overlap the rocket: it stays where it was let go, grayed out and loose (as in SFS), not snapped back.
       this.say(`Loose: it does not fit there (${spot.reason}), so it is not part of the rocket.`);
       const piece: LoosePiece = { blueprint: carry.piece, xM: centre.x, yM: centre.y };
-      this.commit({ ...present, design: carry.origin === 'placed' ? carry.rest : this.design, loose: [...withoutCarried, piece] });
+      this.commit({ ...present, design: carry.origin === 'placed' ? carry.rest : this.design, loose: [...withoutCarried, piece, ...this.looseTwin(carry, centre)] });
       return;
     }
     // Anywhere else it stays on the table where it is, grayed out, loose.
     const loose: LoosePiece = { blueprint: carry.piece, xM: centre.x, yM: centre.y };
     const rest = carry.origin === 'placed' ? carry.rest : this.design;
-    this.commit({ ...present, design: rest, loose: [...withoutCarried, loose] });
+    this.commit({ ...present, design: rest, loose: [...withoutCarried, loose, ...this.looseTwin(carry, centre)] });
     if (carry.origin === 'new') this.say('Loose: it touches nothing, so it is not part of the rocket.');
   }
 
   /** The mirror image of each carried piece, made once so its drawing is too. */
   private readonly twinPieces = new WeakMap<Blueprint, Blueprint>();
+
+  /** The twin that came off with a part in mirror mode, left loose on the other side of the rocket when the part is not set down on it. */
+  private looseTwin(carry: Carry, centre: Vec2): LoosePiece[] {
+    if (!carry.twinPiece) return [];
+    const axisX = this.rootTable(carry.rest).x;
+    return [{ blueprint: twinOf(carry.piece), xM: 2 * axisX - centre.x, yM: centre.y }];
+  }
 
   /** In mirror mode the other half of a part being placed: its mirror image on the other side of the rocket, shown as the preview too. */
   private twinGhost(carry: Carry | null, spot: { readonly local: Vec2; readonly joins: boolean } | null, rocketOffset: Vec2): { assembly: Assembly; offset: Vec2; snapped: boolean } | null {
@@ -672,6 +700,7 @@ export class BuilderScene {
         carry && centre && carry.moved
           ? { assembly: carry.assembly, offset: ghostOffset(carry, centre, spot, rocketOffset, this.anchorOf(carry.rest)), snapped: spot?.joins === true }
           : null,
+      multiBoxes: this.multiBoxes(rocketOffset),
       ghostTwin: this.twinGhost(carry, spot, rocketOffset),
       loose: loose.map((entry) => ({ assembly: entry.assembly, offset: entry.offset })),
       markers: carry ? null : this.markers(stats),
@@ -847,7 +876,7 @@ export class BuilderScene {
     const local = { x: point.x - offset.x, y: point.y - offset.y };
     const part = this.view.partAt(this.assemblyOf(this.design), local);
     if (part) {
-      this.liftPart(part.instanceId, event.clientX, event.clientY, false, false);
+      this.liftPart(part.instanceId, event.clientX, event.clientY, false, true);
     } else {
       for (const entry of [...this.looseDrawn()].reverse()) {
         if (this.view.partAt(entry.assembly, { x: point.x - entry.offset.x, y: point.y - entry.offset.y })) {
@@ -862,6 +891,12 @@ export class BuilderScene {
   }
 
   private onCanvasDown(event: PointerEvent): void {
+    if (this.active && event.button === 1 && !this.carry) {
+      // The middle button drags the table.
+      event.preventDefault();
+      this.gesture = { kind: 'pan', lastX: event.clientX, lastY: event.clientY };
+      return;
+    }
     if (!this.active || event.button !== 0) return;
     if (this.carry?.sticky) {
       // The second click sets the carried part down.
@@ -871,6 +906,7 @@ export class BuilderScene {
       return;
     }
     if (this.carry) return;
+    this.multi = null;
     this.cursor = { x: event.clientX, y: event.clientY };
     this.shiftDown = event.shiftKey;
     const assembly = this.assemblyOf(this.design);
@@ -889,7 +925,7 @@ export class BuilderScene {
     const part = this.view.partAt(assembly, local);
     if (part) {
       this.selectedId = part.instanceId;
-      this.gesture = { kind: 'pressPart', partId: part.instanceId, startX: event.clientX, startY: event.clientY, copy: event.altKey, single: event.ctrlKey || event.metaKey };
+      this.gesture = { kind: 'pressPart', partId: part.instanceId, startX: event.clientX, startY: event.clientY, copy: event.altKey, single: !(event.ctrlKey || event.metaKey) };
       return;
     }
     for (const entry of [...this.looseDrawn()].reverse()) {
@@ -900,7 +936,9 @@ export class BuilderScene {
       }
     }
     this.selectedId = null;
-    this.gesture = { kind: 'pan', lastX: event.clientX, lastY: event.clientY };
+    this.multi = null;
+    // A drag on empty table draws a rectangle that picks every part it touches, even a little (the wheel scrolls the table).
+    this.gesture = { kind: 'marquee', x0: event.clientX, y0: event.clientY, x: event.clientX, y: event.clientY };
   }
 
   private onMove(event: PointerEvent): void {
@@ -909,7 +947,11 @@ export class BuilderScene {
     const gesture = this.gesture;
     if (!this.active || !gesture) return;
 
-    if (gesture.kind === 'pan') {
+    if (gesture.kind === 'marquee') {
+      gesture.x = event.clientX;
+      gesture.y = event.clientY;
+      this.showMarquee(gesture);
+    } else if (gesture.kind === 'pan') {
       this.view.panBy(event.clientX - gesture.lastX, event.clientY - gesture.lastY);
       gesture.lastX = event.clientX;
       gesture.lastY = event.clientY;
@@ -1117,7 +1159,20 @@ export class BuilderScene {
       // What the lift cut loose stays on the table where it was.
       const origin = { x: offset.x + this.anchorOf(this.design).x, y: offset.y + this.anchorOf(this.design).y };
       const orphans = lifted.loose.map((entry) => ({ blueprint: entry.blueprint, xM: origin.x + entry.at.x, yM: origin.y + entry.at.y }));
-      this.startCarry('placed', lifted.piece, lifted.rest, grab, null);
+      // In mirror mode the twin comes off with it, so both leave the rocket together and both show as the preview.
+      let rest = lifted.rest;
+      let twinPiece: Blueprint | undefined;
+      const twinId = this.design.parts.find((candidate) => candidate.id === partId)?.mirror;
+      if (this.symmetric && twinId !== undefined && rest.parts.some((candidate) => candidate.id === twinId)) {
+        const second = lift(rest, this.sim.catalog, twinId, single);
+        if (second) {
+          rest = second.rest;
+          twinPiece = second.piece;
+          orphans.push(...second.loose.map((entry) => ({ blueprint: entry.blueprint, xM: origin.x + entry.at.x, yM: origin.y + entry.at.y })));
+        }
+      }
+      this.startCarry('placed', lifted.piece, rest, grab, null);
+      if (twinPiece) this.carry!.twinPiece = twinPiece;
       this.carry!.orphans = orphans;
       this.carry!.restore = { links: lifted.links, order: lifted.order };
       const twin = this.design.parts.find((candidate) => candidate.id === partId)?.mirror;
@@ -1145,9 +1200,9 @@ export class BuilderScene {
     this.shiftDown = event.shiftKey;
     this.continuousTag = null;
     if (gesture.kind === 'carry' && this.carry) {
-      // A click (no movement) picks up and the part follows the pointer until the next click.
+      // A click (no movement) does not pick a part up: only a double click does (it then stays with the pointer).
       if (!this.carry.moved && !this.carry.sticky) {
-        this.carry.sticky = true;
+        this.cancelCarry();
         return;
       }
       if (this.carry.sticky) return;
@@ -1155,21 +1210,101 @@ export class BuilderScene {
       return;
     }
     if (gesture.kind === 'pressPart') {
-      // A click on a placed part picks it up too (the capsule only selects: it is the whole rocket).
+      // A click on a placed part only selects it.
       this.gesture = null;
-      const root = this.design.parts.find((part) => part.attachedTo === null);
-      if (gesture.partId === root?.id) return;
-      this.liftPart(gesture.partId, gesture.startX, gesture.startY, gesture.copy, gesture.single);
-      if (this.carry) this.carry.sticky = true;
       return;
     }
     if (gesture.kind === 'pressLoose') {
       this.gesture = null;
-      this.liftLoose(gesture.index, gesture.startX, gesture.startY);
-      if (this.carry) this.carry.sticky = true;
+      return;
+    }
+    if (gesture.kind === 'marquee') {
+      this.gesture = null;
+      this.hideMarquee();
+      this.pickInRectangle(gesture.x0, gesture.y0, event.clientX, event.clientY);
       return;
     }
     this.gesture = null;
+  }
+
+  /** The parts picked by a drag rectangle: placed parts and loose ones, by their ids and indices. */
+  private multi: { parts: string[]; loose: number[] } | null = null;
+  private marqueeEl: HTMLDivElement | null = null;
+
+  private showMarquee(m: { x0: number; y0: number; x: number; y: number }): void {
+    if (!this.marqueeEl) {
+      this.marqueeEl = document.createElement('div');
+      this.marqueeEl.style.cssText = 'position:fixed;border:1px solid #7ff0ff;background:rgba(127,240,255,0.12);pointer-events:none;z-index:50';
+      document.body.append(this.marqueeEl);
+    }
+    const left = Math.min(m.x0, m.x);
+    const top = Math.min(m.y0, m.y);
+    Object.assign(this.marqueeEl.style, { left: `${left}px`, top: `${top}px`, width: `${Math.abs(m.x - m.x0)}px`, height: `${Math.abs(m.y - m.y0)}px`, display: 'block' });
+  }
+
+  private hideMarquee(): void {
+    if (this.marqueeEl) this.marqueeEl.style.display = 'none';
+  }
+
+  /** Picks every part the screen rectangle touches (a part counts if any of it is inside). */
+  private pickInRectangle(x0: number, y0: number, x1: number, y1: number): void {
+    const left = Math.min(x0, x1);
+    const right = Math.max(x0, x1);
+    const top = Math.min(y0, y1);
+    const bottom = Math.max(y0, y1);
+    if (right - left < 4 && bottom - top < 4) return;
+    const touches = (cx: number, cy: number, w: number, h: number): boolean => {
+      const a = this.view.toScreen(cx - w / 2, cy + h / 2);
+      const b = this.view.toScreen(cx + w / 2, cy - h / 2);
+      return b.x >= left && a.x <= right && b.y >= top && a.y <= bottom;
+    };
+    const offset = this.rocketOffset(this.design);
+    const placed = this.assemblyOf(this.design);
+    const parts = [...placed.allParts, ...(placed.overlays ?? [])].filter((part) => touches(drawnX(part) + offset.x, part.centreM + offset.y, part.diameterM, part.heightM)).map((part) => part.instanceId);
+    const loose: number[] = [];
+    this.looseDrawn().forEach((entry) => {
+      if (entry.assembly.allParts.some((part) => touches(drawnX(part) + entry.offset.x, part.centreM + entry.offset.y, part.diameterM, part.heightM))) loose.push(entry.index);
+    });
+    this.multi = parts.length + loose.length > 0 ? { parts, loose } : null;
+    this.selectedId = parts.length === 1 && loose.length === 0 ? parts[0]! : null;
+    if (this.multi) this.say(`${parts.length + loose.length} selected. Delete removes them.`);
+  }
+
+  /** The boxes of the multi-selection, in the rocket's own coordinates, for the outline. */
+  private multiBoxes(rocketOffset: Vec2): { x0: number; y0: number; x1: number; y1: number }[] {
+    if (!this.multi) return [];
+    const boxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    const placed = this.assemblyOf(this.design);
+    for (const part of [...placed.allParts, ...(placed.overlays ?? [])]) {
+      if (this.multi.parts.includes(part.instanceId)) boxes.push({ x0: drawnX(part) - part.diameterM / 2, y0: part.centreM - part.heightM / 2, x1: drawnX(part) + part.diameterM / 2, y1: part.centreM + part.heightM / 2 });
+    }
+    this.looseDrawn().forEach((entry) => {
+      if (!this.multi!.loose.includes(entry.index)) return;
+      for (const part of entry.assembly.allParts) {
+        boxes.push({ x0: drawnX(part) + entry.offset.x - rocketOffset.x - part.diameterM / 2, y0: part.centreM + entry.offset.y - rocketOffset.y - part.heightM / 2, x1: drawnX(part) + entry.offset.x - rocketOffset.x + part.diameterM / 2, y1: part.centreM + entry.offset.y - rocketOffset.y + part.heightM / 2 });
+      }
+    });
+    return boxes;
+  }
+
+  /** Deletes everything the drag rectangle picked: its placed parts (never the root) and its loose parts. */
+  private deleteMulti(): void {
+    const multi = this.multi;
+    if (!multi) return;
+    this.multi = null;
+    let rocket = this.design;
+    const root = rocket.parts.find((part) => part.attachedTo === null)?.id;
+    const loose: LoosePiece[] = [...this.history.present.loose];
+    for (const id of multi.parts) {
+      if (id === root) continue;
+      const result = deletePart(rocket, this.sim.catalog, id);
+      if (!result) continue;
+      rocket = result.rocket;
+      loose.push(...result.loose.map((entry) => ({ blueprint: entry.blueprint, xM: this.rootTable(this.design).x + entry.at.x, yM: this.rootTable(this.design).y + entry.at.y })));
+    }
+    const kept = loose.filter((_, index) => index >= this.history.present.loose.length || !multi.loose.includes(index));
+    this.selectedId = null;
+    this.commit({ ...this.history.present, design: restage(this.design, rocket, this.sim.catalog), loose: kept });
   }
 }
 

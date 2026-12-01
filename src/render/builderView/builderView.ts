@@ -41,6 +41,8 @@ export interface BuilderFrame {
    * in full), otherwise it would stay loose (drawn grayed out).
    */
   readonly ghost: { readonly assembly: Assembly; readonly offset: Vec2; readonly snapped: boolean } | null;
+  /** Parts picked by a drag rectangle, as boxes in the rocket's own coordinates (metres); they are outlined. */
+  readonly multiBoxes?: readonly { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }[];
   /** In mirror mode the other half of what is being placed, on the other side of the rocket. */
   readonly ghostTwin?: { readonly assembly: Assembly; readonly offset: Vec2; readonly snapped: boolean } | null;
   /** Loose sections left on the workbench, grayed out, each drawn with its drawing origin at `offset`. */
@@ -114,6 +116,11 @@ export class BuilderView {
 
   panBy(dxPx: number, dyPx: number): void {
     this.pan = { x: this.pan.x + dxPx, y: this.pan.y + dyPx };
+  }
+
+  /** Converts table metres to a screen position (the inverse of `toMetres`). */
+  toScreen(x: number, y: number): Vec2 {
+    return { x: this.origin.x + x * this.zoom, y: this.origin.y - y * this.zoom };
   }
 
   /** Converts a screen position to drawing metres: x across from the core's axis, y up from its base. */
@@ -202,6 +209,9 @@ export class BuilderView {
       const uy = dy / length;
       g.poly([arrow.to.x, arrow.to.y, arrow.to.x - ux * 12 * px + uy * 5 * px, arrow.to.y - uy * 12 * px - ux * 5 * px, arrow.to.x - ux * 12 * px - uy * 5 * px, arrow.to.y - uy * 12 * px + ux * 5 * px]).fill(color);
     });
+    for (const box of frame.multiBoxes ?? []) {
+      g.rect(box.x0 - 2 * px, box.y0 - 2 * px, box.x1 - box.x0 + 4 * px, box.y1 - box.y0 + 4 * px).fill({ color: SELECT_COLOR, alpha: 0.12 }).stroke({ width: 2 * px, color: SELECT_COLOR });
+    }
     for (const mark of frame.portMarks) {
       if (mark.kind === 'align') {
         g.rect(mark.at.x - 10 * px, mark.at.y - px, 20 * px, 2 * px).fill(0x6fd38a);

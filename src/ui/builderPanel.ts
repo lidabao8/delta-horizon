@@ -18,6 +18,7 @@ import { BuilderMenu, type BuilderMenuAction, type BuilderMenuModel } from './bu
 export interface BuilderPanelActions {
   /** A palette part was pressed; the scene decides whether it becomes a drag or a click. */
   beginPaletteDrag(partId: string, event: PointerEvent): void;
+  carryPalettePart(partId: string): void;
   rename(name: string): void;
   /** `done` is true when the slider is released, which ends the undo step. */
   setThrustLimit(fraction: number, done: boolean): void;
@@ -280,6 +281,9 @@ export class BuilderPanel {
         event.preventDefault();
         if (item.classList.contains('palette-locked')) return;
         actions.beginPaletteDrag(part.id, event);
+      });
+      item.addEventListener('dblclick', () => {
+        if (!item.classList.contains('palette-locked')) actions.carryPalettePart(part.id);
       });
       setRichTip(item, () => this.partCard(part, item.classList.contains('palette-locked')));
       this.paletteItems.set(part.id, item);

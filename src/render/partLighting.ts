@@ -76,7 +76,8 @@ const flat = (part: StackPart): boolean => Boolean(part.def.leg || part.def.sola
 /** The lit shapes of every part of an assembly, in drawing order (a later shape wins where two overlap). */
 export function litShapes(assembly: Assembly, inFlight = false): LitShape[] {
   const shapes: LitShape[] = [];
-  const parts = [...assembly.sideParts, ...[...assembly.columns].reverse().flatMap((column) => [...column].reverse()), ...(assembly.overlays ?? [])];
+  // Surface-mounted parts have no lit shape: they sit on their host, and a shape of their own would box them in a differently shaded rectangle.
+  const parts = [...assembly.sideParts, ...[...assembly.columns].reverse().flatMap((column) => [...column].reverse())];
   for (const part of parts) {
     if (flat(part)) continue;
     const cx = -part.acrossM;
@@ -101,7 +102,7 @@ export function litShapes(assembly: Assembly, inFlight = false): LitShape[] {
   // A decoupler's shroud is a round shell: lit as itself. In the builder it stands behind the engine (the engine's shape wins over it);
   // launched it is opaque over the engine (its shape wins).
   const shrouds = shroudsOf(assembly, inFlight).map((shroud): LitShape => ({ ox: shroud.cx, oy: shroud.bottomY, ax: 0, ay: 1, lengthM: shroud.heightM, rBaseM: shroud.diameterM / 2, rEndM: shroud.topDiameterM / 2 }));
-  return inFlight ? [...shapes, ...shrouds] : [...shrouds, ...shapes];
+  return [...shapes, ...shrouds];
 }
 
 /** Packs shapes for the shader: two vec4 each, (ox, oy, ax, ay) and (length, rBase, rEnd, 0). */

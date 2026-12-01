@@ -752,6 +752,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   };
   const builderPanel: BuilderPanel = new BuilderPanel(catalog.partList, {
     beginPaletteDrag: (partId, event) => builder.beginPaletteDrag(partId, event),
+    carryPalettePart: (partId) => builder.carryPaletteSticky(partId),
     rename: (name) => builder.rename(name),
     setThrustLimit: (fraction, done) => builder.setThrustLimit(fraction, done),
     undo: () => builder.undo(),

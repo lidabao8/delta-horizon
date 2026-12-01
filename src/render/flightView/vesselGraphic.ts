@@ -4,7 +4,7 @@ import { PALETTE, shade } from '../palette';
 import { portFacing } from '../../sim/vessel/ports';
 import { drawSprite } from '../sprites';
 import { tankSkin } from '../tankSkins';
-import { drawEngine, drawFacets, drawShroud, swings } from './engineGraphic';
+import { drawEngine, drawRibs, drawShroud, swings } from './engineGraphic';
 import { shroudsOf } from './shrouds';
 import { OUTLINE_COLOR, OUTLINE_M, shadeProfile, shadeSolid } from './shading';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
@@ -34,8 +34,6 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
     if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true));
     else drawPart(pen(part), part, assembly, animatedBells && swings(part.def) && !part.reversed, !part.reversed, panels[part.instanceId] ?? 0);
   }
-  // In the builder the shroud stands behind the engine, which shows in front of its panels (as in the reference).
-  if (!animatedBells) for (const shroud of shroudsOf(assembly, false)) drawShroud(g, shroud.cx, shroud.bottomY, shroud.heightM, shroud.diameterM, shroud.topDiameterM);
   for (const column of [...assembly.columns].reverse()) {
     for (let index = column.length - 1; index >= 0; index -= 1) {
       const part = column[index]!;
@@ -43,8 +41,8 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
       else drawPart(pen(part), part, assembly, animatedBells && swings(part.def) && !covered.has(part.instanceId), !part.reversed);
     }
   }
-  // Launched, the shroud is opaque over what it covers.
-  if (animatedBells) for (const shroud of shroudsOf(assembly, true)) drawShroud(g, shroud.cx, shroud.bottomY, shroud.heightM, shroud.diameterM, shroud.topDiameterM);
+  // The shroud: glass over the engine in the builder, opaque once launched.
+  for (const shroud of shroudsOf(assembly, animatedBells)) drawShroud(g, shroud.cx, shroud.bottomY, shroud.heightM, shroud.diameterM, shroud.topDiameterM, animatedBells);
   // Surface-mounted parts sit in front of their host.
   for (const part of assembly.overlays ?? []) drawOverlay(g, part);
 }
@@ -227,18 +225,20 @@ function quarterTurned(g: Graphics, cx: number, cy: number, turns: 1 | 3) {
  */
 function drawDecouplerCage(g: Graphics, cx: number, y: number, h: number, d: number): void {
   const half = d / 2;
-  const at = (_t: number, k: number): number => cx + half * k;
-  // The reference's decoupler: a light ring of eleven facets, each darker on its left and white on its right, between a darker
-  // lower lip and two bands at the top; the top edge, on the engine's side, is amber with a dark arrow so the way round is plain.
-  const lip = h * 0.1;
-  const upper = h * 0.34;
-  const ringH = h - lip - upper;
-  g.rect(cx - half, y, d, lip).fill(0xc2c2c2);
-  drawFacets(g, at, y + lip, ringH, (f) => shade(0xffffff, 0.6 + 0.4 * f));
-  g.rect(cx - half, y + lip + ringH, d, upper * 0.35).fill(0xc5c5c5);
-  g.rect(cx - half, y + lip + ringH + upper * 0.35, d, upper * 0.3).fill(0xe8e8e8);
-  g.rect(cx - half, y + h - upper * 0.35, d, upper * 0.35).fill(PALETTE.decouplerStripe);
-  g.poly([cx - half * 0.12, y + h - upper * 0.3, cx + half * 0.12, y + h - upper * 0.3, cx, y + h - upper * 0.05]).fill(0x2d3139);
+  const foot = h * 0.13;
+  const collar = h * 0.24;
+  const cageY = y + foot;
+  const cageH = h - foot - collar;
+  // The decoupler's own body is fully opaque: solid panels between the ribs.
+  g.rect(cx - half, cageY, d, cageH).fill(0x8ea3b9);
+  drawRibs(g, (_t, k) => cx + half * k, cageY, cageH, 6, 0xdce7f2);
+  // The foot ring with its studs.
+  g.rect(cx - half, y, d, foot).fill(0x59606b);
+  g.rect(cx - half, y + foot * 0.78, d, foot * 0.22).fill(0x8a93a0);
+  for (let i = 0; i < 15; i += 1) g.circle(cx - half + (d * (i + 0.5)) / 15, y + foot * 0.42, Math.min(0.03, d / 50)).fill(0xdfe4ea);
+  // The collar on the engine's side: amber, with a dark arrow pointing up toward the engine, so the way round is plain.
+  g.rect(cx - half, y + h - collar, d, collar).fill(PALETTE.decouplerStripe);
+  g.poly([cx - half * 0.2, y + h - collar * 0.85, cx + half * 0.2, y + h - collar * 0.85, cx, y + h - collar * 0.12]).fill(0x2d3139);
 }
 
 /** A landing leg: the hinge housing at the top of its mount, the strut, and the foot pad. */
@@ -297,11 +297,6 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     const topHalf = 0.3 * d;
     const halfAt = (t: number): number => half - (half - topHalf) * t;
     poly([-half, y, half, y, topHalf, y + h, -topHalf, y + h]).fill(PALETTE.capsule);
-    // Shadow down both sides of the cone, following its edges: the same on the left and the right.
-    for (const side of [-1, 1]) {
-      g.poly([cx + side * halfAt(0), y, cx + side * halfAt(0) * 0.8, y, cx + side * halfAt(1) * 0.8, y + h, cx + side * halfAt(1), y + h]).fill({ color: 0x000000, alpha: 0.18 });
-      g.poly([cx + side * halfAt(0) * 0.8, y, cx + side * halfAt(0) * 0.62, y, cx + side * halfAt(1) * 0.62, y + h, cx + side * halfAt(1) * 0.8, y + h]).fill({ color: 0x000000, alpha: 0.07 });
-    }
     const shield = 0.14;
     poly([-halfAt(0), y, halfAt(0), y, halfAt(shield), y + h * shield, -halfAt(shield), y + h * shield]).fill(0x4a4038);
     poly([-halfAt(shield), y + h * shield, halfAt(shield), y + h * shield, halfAt(shield + 0.025), y + h * (shield + 0.025), -halfAt(shield + 0.025), y + h * (shield + 0.025)]).fill(0x8a6a52);
