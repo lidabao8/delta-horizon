@@ -16,6 +16,12 @@ export interface Shroud {
 const TOUCH_M = 0.03;
 const drawnX = (part: { readonly acrossM: number }): number => -part.acrossM;
 
+/** A rigid heat shield standing on a decoupler's top face (at `topM`, centred within its width), if there is one. */
+const shieldOn = (assembly: Assembly, topM: number, cx: number, widthM: number): StackPart | undefined =>
+  assembly.allParts.find(
+    (part) => part.def.heatShield && !part.def.heatShield.inflatedDiameterM && !isSideways(part) && !part.reversed && Math.abs(part.bottomM - topM) < TOUCH_M && Math.abs(drawnX(part) - cx) <= widthM / 2 + TOUCH_M,
+  );
+
 /**
  * Every shroud of an assembly. A stack decoupler shrouds all the engines standing on its top face within its width (one engine
  * or a cluster), as soon as they are attached. In flight a decoupler with nothing left below it has dropped its stage: it
@@ -41,6 +47,11 @@ export function shroudsOf(assembly: Assembly, inFlight: boolean): Shroud[] {
           (part) => !part.def.engine && !isSideways(part) && Math.abs(part.bottomM - engineTopM) < TOUCH_M && Math.abs(drawnX(part) - cx) <= decoupler.diameterM / 2 + TOUCH_M,
         );
         shrouds.push({ cx, bottomY: topM, heightM, diameterM: width, topDiameterM: above ? above.diameterM : width, engineIds: engines.map((engine) => engine.instanceId) });
+      } else if (shieldOn(assembly, topM, cx, decoupler.diameterM)) {
+        // A heat shield standing on the decoupler (2026-12-01): the shroud wraps its dish, from the decoupler's width up to the shield's.
+        if (inFlight && !hasBelow) return;
+        const shield = shieldOn(assembly, topM, cx, decoupler.diameterM)!;
+        shrouds.push({ cx, bottomY: topM, heightM: shield.heightM, diameterM: width, topDiameterM: shield.diameterM, engineIds: [] });
       } else if (inFlight && index === 0) {
         shrouds.push({ cx, bottomY: topM, heightM: decoupler.diameterM * 0.45, diameterM: width, topDiameterM: width, engineIds: [] });
       }

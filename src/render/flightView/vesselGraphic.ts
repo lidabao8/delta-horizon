@@ -12,6 +12,7 @@ import { drawChutePack, drawDroguePack, drawHeatShield, drawInflatableShield, dr
 import { drawBarometer, drawMagnetometer, drawSeismometer, drawThermometer } from '../parts/science';
 import { drawDecouplerCage, drawRadialDecoupler, drawShroud, drawSidePort, drawStackPort, drawStrut, drawStrutSpan, drawTank, drawTaperedDecoupler } from '../parts/structure';
 import { shroudsOf } from './shrouds';
+import { leanGraphics, leanOf } from './lean';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
 
 /**
@@ -47,15 +48,20 @@ function drawVesselNow(graphics: Graphics, assembly: Assembly, legsOut: number, 
   // Engines under an opaque shroud keep their nozzle in the hull drawing (a shroud hides the swing).
   const covered = new Set(animatedBells ? shroudsOf(assembly, true).flatMap((shroud) => shroud.engineIds) : []);
   // Side parts behind, then each column bottom first, so each part overlaps the one below it cleanly.
+  // A part hung on a slanted wall leans against it (2026-12-01).
+  const placedPen = (part: StackPart): Graphics => {
+    const lean = leanOf(assembly, part);
+    return lean ? (smoothPen(leanGraphics(graphics, lean)) as unknown as Graphics) : pen(part);
+  };
   for (const part of assembly.sideParts) {
     if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true));
-    else drawPart(pen(part), part, assembly, animatedBells && swings(part.def) && !part.reversed, panels[part.instanceId] ?? 0);
+    else drawPart(placedPen(part), part, assembly, animatedBells && swings(part.def) && !part.reversed && !leanOf(assembly, part), panels[part.instanceId] ?? 0);
   }
   for (const column of [...assembly.columns].reverse()) {
     for (let index = column.length - 1; index >= 0; index -= 1) {
       const part = column[index]!;
       if (isSideways(part)) drawTurned(part);
-      else drawPart(pen(part), part, assembly, animatedBells && swings(part.def) && !covered.has(part.instanceId));
+      else drawPart(placedPen(part), part, assembly, animatedBells && swings(part.def) && !covered.has(part.instanceId) && !leanOf(assembly, part));
     }
   }
   // The shroud: glass over the engine in the builder, opaque once launched.
@@ -111,7 +117,7 @@ export function isShrouded(column: readonly StackPart[], index: number): boolean
  */
 export function swingingEngines(assembly: Assembly): StackPart[] {
   const covered = new Set(shroudsOf(assembly, true).flatMap((shroud) => shroud.engineIds));
-  return assembly.allParts.filter((part) => swings(part.def) && !isSideways(part) && !part.reversed && !covered.has(part.instanceId));
+  return assembly.allParts.filter((part) => swings(part.def) && !isSideways(part) && !part.reversed && !covered.has(part.instanceId) && !leanOf(assembly, part));
 }
 
 /** The drawing calls `drawPart` and `drawLeg` make, with every y mirrored about `centreY`. */

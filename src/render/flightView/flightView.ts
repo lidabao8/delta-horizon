@@ -67,6 +67,8 @@ export interface FrameVessel {
   readonly heatGlow?: number;
   /** How far a heat shield's ablator has worn, 0–1: the scorched look. Absent: none. */
   readonly scorch?: number;
+  /** Each part's heat against its limit, 0–1, by part id (2026-12-01): the heat bars. Absent: none shown. */
+  readonly partHeat?: Readonly<Record<string, number>>;
   /** True for a dropped stage or other debris: when it disappears from the frame, a burst marks where it was. */
   readonly debris?: boolean;
   /** How hard the vessel is being turned by its controls, −1 (clockwise) to 1 (counter-clockwise): the gimbal nozzles swing against it. */
@@ -205,7 +207,7 @@ export class FlightView {
   /** 2026-12-01: vapor cone, shock lines and speed streaks (aero.ts), softly blurred. */
   private readonly aeroLayer = new Graphics();
   private readonly plasmaLayer = new Graphics();
-  /** The crisp re-entry flame tongues over the blurred glow (Milestone LF). */
+  /** The bright skin of hot air on the leading face, lightly blurred, over the broad glow (Milestone LF; soft since 2026-12-01). */
   private readonly plasmaCore = new Graphics();
 
   constructor(private readonly catalog: Catalog) {
@@ -213,7 +215,9 @@ export class FlightView {
     this.plasmaCore.blendMode = 'add';
     this.plasmaLayer.blendMode = 'add';
     this.plasmaLayer.filters = [new BlurFilter({ strength: 9, quality: 3, resolution: 'inherit' })];
-    this.aeroLayer.filters = [new BlurFilter({ strength: 2.5, quality: 2, resolution: 'inherit' })];
+    this.aeroLayer.filters = [new BlurFilter({ strength: 3, quality: 3, resolution: 'inherit' })];
+    // 2026-12-01: the hot skin is softened too, so nothing of the plasma has a hard edge.
+    this.plasmaCore.filters = [new BlurFilter({ strength: 2.5, quality: 2, resolution: 'inherit' })];
     this.container.addChild(this.stars.container, this.world, this.labelLayer);
     // The dev build lets a check read how many particles are alive against the cap.
     if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __dhParticles?: ParticleLayer }).__dhParticles = this.particles;
@@ -285,6 +289,7 @@ export class FlightView {
     for (const vessel of frame.vessels) this.poses.set(vessel.id, vessel);
     this.updateVessels(frame);
     this.drawPlasma(frame);
+    this.drawHeatBars(frame);
 
     const rotation = frame.bodyRotationRad;
     const cos = Math.cos(rotation);
@@ -468,6 +473,43 @@ export class FlightView {
     const value = from + (target - from) * (1 - Math.exp(-dt / (target > from ? upS : downS)));
     this.aeroEase.set(key, { value, atMs: now });
     return value;
+  }
+
+  /** Heat bars (2026-12-01), in screen space beside each hot part of the flown vessel, as in KSP. */
+  private readonly heatBars = new Graphics();
+
+  /**
+   * A bar beside every part of the flown vessel that is past half its heat limit: amber, then orange, then red near the limit.
+   * Each fades in over a fraction of a second and out over about one as the part cools, so bars never flicker on and off.
+   */
+  private drawHeatBars(frame: FlightFrame): void {
+    const g = this.heatBars.clear();
+    if (!this.heatBars.parent) this.labelLayer.addChild(this.heatBars);
+    const WIDTH = 36;
+    const HEIGHT = 6;
+    for (const vessel of frame.vessels) {
+      const heat = vessel.partHeat;
+      if (!heat) continue;
+      for (const part of vessel.assembly.allParts) {
+        const fraction = heat[part.instanceId] ?? 0;
+        const key = `h:${vessel.id}:${part.instanceId}`;
+        const shown = this.eased(key, smoothstep(0.45, 0.55, fraction), 0.15, 0.8);
+        if (shown < 0.02) continue;
+        // The part's two side edges on screen: the bar goes past the one further right.
+        const x = -part.acrossM;
+        const [left, right] = placeOutline([{ x: x - part.diameterM / 2, y: part.centreM }, { x: x + part.diameterM / 2, y: part.centreM }], vessel.r, vessel.angleRad, vessel.comAcrossM, vessel.comM).map((point) => worldToScreen(frame.camera, point));
+        const edge = left!.x > right!.x ? left! : right!;
+        const bx = Math.round(edge.x + 10);
+        const by = Math.round(edge.y - HEIGHT / 2);
+        const level = Math.min(1, fraction);
+        const color = level > 0.85 ? 0xff3b2f : level > 0.7 ? 0xff8a1f : 0xffc23a;
+        g.roundRect(bx - 1, by - 1, WIDTH + 2, HEIGHT + 2, 2).fill({ color: 0x0b0e14, alpha: 0.75 * shown });
+        g.rect(bx, by, WIDTH * level, HEIGHT).fill({ color, alpha: shown });
+        // A tick at the limit's three quarters, and a pulse when almost gone.
+        g.rect(bx + WIDTH * 0.75, by, 1, HEIGHT).fill({ color: 0xffffff, alpha: 0.35 * shown });
+        if (level > 0.9 && this.flicker) g.roundRect(bx - 1, by - 1, WIDTH + 2, HEIGHT + 2, 2).stroke({ color: 0xff3b2f, width: 1, alpha: shown * (0.5 + 0.5 * Math.sin(performance.now() / 120)) });
+      }
+    }
   }
 
   /** Each vessel's re-entry strength as last drawn, and when (real milliseconds), for easing it. */

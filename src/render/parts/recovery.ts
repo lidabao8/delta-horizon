@@ -1,27 +1,44 @@
 import { PALETTE, shade } from '../palette';
-import { flange, hazard, lod, rivets, seam, stringers, sx, type Pen } from './kit';
+import { flange, hazard, lod, rivets, stringers, sx, type Pen } from './kit';
 
 /**
  * Recovery and landing (Milestone PA, family D): the main and drogue chute packs, the landing leg in any pose, the heat shield and
  * the inflatable heat shield folded or inflated.
  */
 
-/** The main parachute pack: a bolted base ring, an orange canvas drum under three straps and a belly strap, a dark cap and a red pull ring. */
+/**
+ * The main parachute pack (2026-12-01: low and flat, as in KSP and SFS): a bolted base ring and an orange canvas drum with a
+ * domed lid under crossing straps, and a small red pull tab on top. Drawn to fill any box; at 0.5 x 0.25 m it reads as a flat puck.
+ */
 export function drawChutePack(g: Pen, cx: number, y: number, h: number, d: number): void {
   const half = d / 2;
   const at = (t: number): number => y + h * t;
-  g.roundRect(cx - half, at(0.12), d, h * 0.7, Math.min(half, h) * 0.18).fill(PALETTE.packCanvas);
-  stringers(g, cx, at(0.16), at(0.8), half, half, 3, PALETTE.packStrap, d * 0.07);
-  g.rect(cx - half, at(0.44), d, h * 0.07).fill(PALETTE.packStrap);
-  if (lod(2)) {
-    for (const theta of [-Math.PI / 3, 0, Math.PI / 3]) g.rect(sx(cx, half, theta) - d * 0.03, at(0.43), d * 0.06, h * 0.09).fill(PALETTE.metalLight);
+  // The drum and its domed lid: a quarter-ellipse shoulder each side.
+  const steps = 10;
+  const shoulder = Math.min(half * 0.45, h * 0.55);
+  const pts: number[] = [cx - half, at(0.18), cx + half, at(0.18)];
+  for (let i = 0; i <= steps; i += 1) {
+    const a = (Math.PI / 2) * (i / steps);
+    pts.push(cx + half - shoulder + shoulder * Math.cos(a), at(0.62) + (h * 0.3) * Math.sin(a));
   }
-  // The cap, domed, and the pull ring.
-  g.roundRect(cx - half * 0.86, at(0.76), d * 0.86, h * 0.18, h * 0.08).fill(PALETTE.metalDark);
-  seam(g, cx, at(0.82), half * 0.86, PALETTE.metalMid);
-  g.roundRect(cx - half * 0.22, at(0.9), d * 0.22, h * 0.1, h * 0.04).fill(PALETTE.accentRed);
-  if (lod(1)) g.roundRect(cx - half * 0.12, at(0.925), d * 0.12, h * 0.05, h * 0.02).fill(PALETTE.metalDark);
-  flange(g, cx, y, half, h * 0.14, PALETTE.metalMid);
+  for (let i = steps; i >= 0; i -= 1) {
+    const a = (Math.PI / 2) * (i / steps);
+    pts.push(cx - half + shoulder - shoulder * Math.cos(a), at(0.62) + (h * 0.3) * Math.sin(a));
+  }
+  g.poly(pts).fill(PALETTE.packCanvas);
+  // Shade toward the edges so the drum reads round.
+  if (lod(1)) {
+    g.rect(cx - half, at(0.18), d * 0.12, h * 0.44).fill({ color: 0x000000, alpha: 0.16 });
+    g.rect(cx + half - d * 0.12, at(0.18), d * 0.12, h * 0.44).fill({ color: 0x000000, alpha: 0.22 });
+    g.rect(cx - half * 0.55, at(0.2), d * 0.14, h * 0.62).fill({ color: 0xffffff, alpha: 0.12 });
+  }
+  // A belly strap and two straps over the lid.
+  g.rect(cx - half, at(0.4), d, h * 0.08).fill(PALETTE.packStrap);
+  stringers(g, cx, at(0.18), at(0.9), half * 0.9, half * 0.55, 2, PALETTE.packStrap, d * 0.05);
+  if (lod(2)) for (const theta of [-Math.PI / 3, Math.PI / 3]) g.rect(sx(cx, half, theta) - d * 0.025, at(0.38), d * 0.05, h * 0.12).fill(PALETTE.metalLight);
+  // The pull tab.
+  g.roundRect(cx - half * 0.16, at(0.86), d * 0.16, h * 0.14, h * 0.05).fill(PALETTE.accentRed);
+  flange(g, cx, y, half, h * 0.2, PALETTE.metalMid);
 }
 
 /** The drogue pack: squat, white canvas with red chevrons, a dark cap with a small vent, on a bolted ring. */

@@ -129,7 +129,7 @@
       "name": "Parachute",
       "dryMassKg": 100,
       "diameterM": 0.5,
-      "heightM": 0.5,
+      "heightM": 0.25,
       "crashToleranceMS": 8,
       "costFunds": 500,
       "drag": {
@@ -391,11 +391,11 @@
         "topCd": 0.4688,
         "bottomCd": 1.5625
       },
-      "maxTempK": 1800,
+      "maxTempK": 2400,
       "maxQPa": 3000000,
       "heatShield": {
         "ablatorFraction": 0.5,
-        "ablationJPerKg": 80000000
+        "ablationJPerKg": 120000000
       },
       "resize": {
         "minDiameterM": 0.5,
@@ -417,11 +417,11 @@
         "topCd": 0.4688,
         "bottomCd": 1.5625
       },
-      "maxTempK": 1800,
+      "maxTempK": 2400,
       "maxQPa": 3000000,
       "heatShield": {
         "ablatorFraction": 0.5,
-        "ablationJPerKg": 80000000,
+        "ablationJPerKg": 120000000,
         "inflatedDiameterM": 3.25
       },
       "maxAmbientPressurePa": 3000000

@@ -68,7 +68,7 @@ describe('stepping heat', () => {
     }
     expect(heat!.ablatorKg['shield']).toBe(0);
     expect(failed).toBe('shield');
-    expect(maxTempK(shield, tuning)).toBe(1800);
+    expect(maxTempK(shield, tuning)).toBe(2400);
   });
 
   it('cooling in closed form is the same in one long step as in many short ones (a rails warp catch-up)', () => {

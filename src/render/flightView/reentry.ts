@@ -97,54 +97,87 @@ export function placeOutline(outline: readonly Vec2[], centre: Vec2, angleRad: n
   });
 }
 
+/** Mixes two colours, 0 gives `a` and 1 gives `b`. */
+function mix(a: number, b: number, t: number): number {
+  const k = Math.min(1, Math.max(0, t));
+  const ch = (shift: number) => Math.round(((a >> shift) & 255) * (1 - k) + ((b >> shift) & 255) * k);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
+/** The plasma's colour from the hot front (0) to the cool tail (1): white, yellow, orange, a deep red. */
+function plasmaColour(t: number): number {
+  if (t < 0.18) return mix(0xfff8e8, 0xffd27a, t / 0.18);
+  if (t < 0.45) return mix(0xffd27a, 0xff7a24, (t - 0.18) / 0.27);
+  return mix(0xff7a24, 0xa8200e, (t - 0.45) / 0.55);
+}
+
 /**
- * Draws the flames: `glow` takes the broad soft layer (meant to be blurred), `core` the crisp flame tongues and the
- * white-hot front. Both are meant to be added (blend mode `add`).
+ * Draws re-entry plasma (2026-12-01: soft, no flat flame polygons): `glow` takes the broad sheath and the long wake (meant to be
+ * heavily blurred), `core` the bright skin of hot air hugging the leading face (lightly blurred). Everything is built from
+ * overlapping round blobs, so after blurring and adding it reads as glowing gas, as in KSP and SFS: white where the air hits,
+ * streaming back yellow, orange and red, wavering, and wrapping the sides of the vessel.
  */
 export function drawReentry(glow: Graphics, core: Graphics, pose: ReentryPose): void {
   const { flow, timeS, sizeM, seed } = pose;
   if (pose.strength <= 0.003 || pose.outline.length < 3) return;
-  // 2026-12-01: sizes grow from nothing with the strength, and colours fade in on a soft curve, so the effect appears smoothly.
   const strength = pose.strength;
-  const fade = strength * strength * (3 - 2 * strength);
-  const points = resample(pose.outline, 40);
-  // How far each point lies along the flow: the most forward is 1, the most rearward 0.
+  const fade = Math.sqrt(strength * strength * (3 - 2 * strength));
+  const points = resample(pose.outline, 36);
   const along = points.map((p) => p.x * flow.x + p.y * flow.y);
   const front = Math.max(...along);
   const back = Math.min(...along);
   const depth = Math.max(1e-6, front - back);
   const side = { x: -flow.y, y: flow.x };
-  const wave = (i: number, rate: number) => (pose.flicker ? 0.5 + 0.5 * Math.sin(timeS * rate + i * 1.7 + seed) : 0.75);
+  const centre = { x: points.reduce((sum, p) => sum + p.x, 0) / points.length, y: points.reduce((sum, p) => sum + p.y, 0) / points.length };
+  const across = points.map((p) => (p.x - centre.x) * side.x + (p.y - centre.y) * side.y);
+  const halfWidth = Math.max(sizeM * 0.2, Math.max(...across.map(Math.abs)));
+  const wave = (rate: number, phase: number) => (pose.flicker ? Math.sin(timeS * rate + phase + seed) : 0);
 
-  // The white-hot shock ahead of the leading face: a bright band hugging it, a little in front.
-  const leading = points.map((p, i) => ({ p, f: (along[i]! - back) / depth })).filter((q) => q.f > 0.82);
-  for (const { p, f } of leading) {
-    const ahead = sizeM * 0.06 * strength;
-    const x = p.x + flow.x * ahead;
-    const y = p.y + flow.y * ahead;
-    const r = sizeM * (0.1 + 0.12 * f) * (0.25 + 0.75 * strength);
-    glow.circle(x, y, r * 2.2).fill({ color: 0xff7a26, alpha: 0.35 * fade });
-    core.circle(x, y, r).fill({ color: 0xfff6dc, alpha: 0.85 * fade * (0.8 + 0.2 * wave(0, 40)) });
-  }
-
-  // Flame tongues from every point that faces the flow, streaming back past the vessel.
+  // The hot skin: a bright band of overlapping blobs just ahead of every face turned into the flow.
   points.forEach((p, i) => {
     const f = (along[i]! - back) / depth; // 1 at the front
-    const facing = Math.max(0, f - 0.15) / 0.85;
-    if (facing <= 0) return;
-    const reach = sizeM * (0.2 + 8.4 * strength) * (0.5 + 0.5 * facing) * (0.7 + 0.5 * wave(i, 23 + (i % 5) * 3));
-    const width = sizeM * (0.09 + 0.12 * facing) * (0.35 + 1 * strength);
-    // Tongues fan out a little from the sides, as the flow wraps the body.
-    const out = (p.x - points.reduce((sx, q) => sx + q.x, 0) / points.length) * side.x + (p.y - points.reduce((sy, q) => sy + q.y, 0) / points.length) * side.y;
-    const spread = Math.sign(out) * Math.min(0.35, Math.abs(out) / sizeM) * reach * 0.25;
-    const tip = { x: p.x - flow.x * reach + side.x * spread, y: p.y - flow.y * reach + side.y * spread };
-    const tongue = (len: number, w: number, color: number, alpha: number, g: Graphics) => {
-      const end = { x: p.x + (tip.x - p.x) * len, y: p.y + (tip.y - p.y) * len };
-      g.poly([p.x + side.x * w, p.y + side.y * w, end.x, end.y, p.x - side.x * w, p.y - side.y * w]).fill({ color, alpha });
-    };
-    tongue(1, width * 1.6, 0xd2301a, 0.28 * fade, glow);
-    tongue(0.8, width * 1.1, 0xff6a1e, 0.5 * fade * facing, core);
-    tongue(0.5, width * 0.75, 0xffb43c, 0.6 * fade * facing, core);
-    tongue(0.22, width * 0.5, 0xfff0c0, 0.75 * fade * facing * facing, core);
+    if (f < 0.55) return;
+    const facing = (f - 0.55) / 0.45;
+    const r = sizeM * (0.05 + 0.08 * facing) * (0.4 + 0.6 * strength);
+    const ahead = sizeM * 0.05 * strength * facing;
+    const x = p.x + flow.x * ahead;
+    const y = p.y + flow.y * ahead;
+    core.circle(x, y, r).fill({ color: mix(0xffb050, 0xfffaf0, facing), alpha: 0.85 * fade * (0.5 + 0.5 * facing) });
+    glow.circle(x, y, r * 3).fill({ color: 0xff8a30, alpha: 0.32 * fade * facing });
   });
+
+  // The sheath: from each face turned into the flow, a stream of blobs swept back along the body, widening and cooling.
+  const streams = 14;
+  for (let k = 0; k < streams; k += 1) {
+    const i = Math.floor((k / streams) * points.length);
+    const p = points[i]!;
+    const f = (along[i]! - back) / depth;
+    if (f < 0.25) continue;
+    const facing = (f - 0.25) / 0.75;
+    const out = Math.sign(across[i]!) || 1;
+    const reach = sizeM * (0.6 + 5.5 * strength) * (0.55 + 0.45 * facing) * (1 + 0.12 * wave(9 + k, k * 1.3));
+    const steps = 9;
+    for (let s = 0; s <= steps; s += 1) {
+      const t = s / steps;
+      // Swept back, bowing out past the widest part and back in behind it, with a slow waver.
+      const bow = halfWidth * 0.35 * Math.sin(Math.PI * Math.min(1, t * 1.6)) * out + sizeM * 0.06 * wave(5 + k * 0.7, t * 4 + k) * t;
+      const x = p.x - flow.x * reach * t + side.x * bow;
+      const y = p.y - flow.y * reach * t + side.y * bow;
+      const r = sizeM * (0.07 + 0.22 * t) * (0.45 + 0.55 * strength);
+      glow.circle(x, y, r).fill({ color: plasmaColour(t * 0.85 + (1 - facing) * 0.15), alpha: 0.42 * fade * (1 - t) ** 1.3 * (0.5 + 0.5 * facing) });
+    }
+  }
+
+  // The wake: a long, soft, cooling trail closing in behind the vessel.
+  const tail = { x: centre.x - flow.x * depth * 0.5, y: centre.y - flow.y * depth * 0.5 };
+  const wakeLength = sizeM * (1 + 9 * strength);
+  const wakeSteps = 14;
+  for (let s = 1; s <= wakeSteps; s += 1) {
+    const t = s / wakeSteps;
+    const sway = sizeM * 0.12 * wave(3.1, t * 5) * t;
+    const x = tail.x - flow.x * wakeLength * t + side.x * sway;
+    const y = tail.y - flow.y * wakeLength * t + side.y * sway;
+    const r = (halfWidth * (1.1 - 0.55 * t) + sizeM * 0.1) * (0.5 + 0.5 * strength);
+    glow.circle(x, y, r).fill({ color: plasmaColour(0.35 + 0.65 * t), alpha: 0.3 * fade * (1 - t) ** 1.6 });
+  }
 }

@@ -262,6 +262,23 @@ function heatReadout(vessel: VesselState, assembly: Assembly, sim: SimContext, t
 }
 
 /**
+ * Each part's heat against its own limit (2026-12-01), 0 at the resting temperature and 1 at the point it is lost, for the heat
+ * bars. Only parts with a temperature of their own are listed; empty when nothing is warm.
+ */
+export function partHeatFractions(vessel: VesselState, assembly: Assembly, timeS: number, sim: SimContext): Record<string, number> {
+  const heat = sim.catalog.tuning.heat;
+  const out: Record<string, number> = {};
+  if (!heat || !vessel.heat) return out;
+  const temps = cooledTo(vessel.heat, timeS, heat);
+  for (const part of massParts(assembly)) {
+    const kelvin = temps[part.instanceId];
+    if (kelvin === undefined) continue;
+    out[part.instanceId] = Math.max(0, (kelvin - heat.equilibriumK) / (maxTempK(part, heat) - heat.equilibriumK));
+  }
+  return out;
+}
+
+/**
  * How the vessel looks after the air (Milestone 10), from the real temperatures: `glow` is the hottest part against its
  * limit (0 cold, 1 about to be lost), `scorch` is the most any heat shield's ablator has worn away (0 fresh, 1 gone).
  */

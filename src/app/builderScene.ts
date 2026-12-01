@@ -1,5 +1,5 @@
 import { withStoredPlaces } from '../sim/vessel/placement';
-import { type Lifted, growthOf, deletePart, flipped, lift, mergePiece, newPiece, placeStrut, pairTwins, reorient, resizePlaced, turned, twinOf, rectsOf, type Retreed } from '../sim/vessel/freeBuilder';
+import { type Lifted, growthOf, deletePart, flipped, lift, mergePiece, newPiece, placeStrut, pairTwins, reorient, resizePlaced, rootOf, turned, twinOf, rectsOf, type Retreed } from '../sim/vessel/freeBuilder';
 import type { BuilderHandle, BuilderMarkers, BuilderView } from '../render/builderView/builderView';
 /** The builder's grid (m): parts snap by their edges to it, and Shift doubles its resolution. */
 const GRID_M = 0.25;
@@ -631,7 +631,21 @@ export class BuilderScene {
       }
       return best;
     };
-    const at = { x: raw.x + nearest([x0, x1, (x0 + x1) / 2], 0), y: raw.y + nearest([y0, y1], originY) };
+    // A face of the rocket within half a grid step wins over the grid (2026-12-01): a part's faces need not be on the grid (a
+    // 1.25 m tank puts a radial decoupler's outer face at 0.875 m), and a carried part must still be able to meet them.
+    const faces = [...rectsOf(rest, catalog).values()];
+    const shared = (a0: number, a1: number, b0: number, b1: number): boolean => Math.min(a1, b1) - Math.max(a0, b0) > 0.05;
+    const faceMove = (axis: 'x' | 'y'): number | null => {
+      let best: number | null = null;
+      for (const face of faces) {
+        const beside = axis === 'x' ? shared(y0, y1, face.y0, face.y1) : shared(x0, x1, face.x0, face.x1);
+        if (!beside) continue;
+        const moves = axis === 'x' ? [face.x1 - x0, face.x0 - x1] : [face.y1 - y0, face.y0 - y1];
+        for (const move of moves) if (Math.abs(move) <= grid / 2 + 1e-9 && (best === null || Math.abs(move) < Math.abs(best))) best = move;
+      }
+      return best;
+    };
+    const at = { x: raw.x + (faceMove('x') ?? nearest([x0, x1, (x0 + x1) / 2], 0)), y: raw.y + (faceMove('y') ?? nearest([y0, y1], originY)) };
     const result = mergePiece(rest, carry.piece, catalog, at.x, at.y);
     return { local: at, joins: result.ok, reason: result.ok ? null : result.reason };
   }
@@ -669,11 +683,17 @@ export class BuilderScene {
     if (where === 'palette') {
       // Dropped on the parts list: a new part is dropped, a lifted one deleted.
       if (carry.origin === 'placed') {
-        // In mirror mode the part's twin goes with it.
-        let rest = carry.rest;
+        // Only the part itself is deleted (2026-12-01): what hung from it stays on the table, grayed out and loose where it was,
+        // as the Delete key leaves it. In mirror mode the part's twin goes with it.
+        const pickedId = rootOf(carry.piece).id;
+        let result: Retreed | null = deletePart(present.design, this.sim.catalog, pickedId);
         const twinId = carry.twinId;
-        if (this.symmetric && twinId !== undefined && rest.parts.some((part) => part.id === twinId)) rest = deletePart(rest, this.sim.catalog, twinId)?.rocket ?? rest;
-        this.commitRocket({ rocket: rest, loose: [] }, withoutCarried, origin);
+        if (result && this.symmetric && twinId !== undefined && result.rocket.parts.some((part) => part.id === twinId)) {
+          const second = deletePart(result.rocket, this.sim.catalog, twinId);
+          if (second) result = { rocket: second.rocket, loose: [...result.loose, ...second.loose] };
+        }
+        if (result) this.commitRocket(result, present.loose, this.rootTable(present.design));
+        else this.commitRocket({ rocket: carry.rest, loose: [] }, withoutCarried, origin);
       }
       else if (carry.origin === 'loose') this.commit({ ...present, loose: withoutCarried });
       return;

@@ -39,7 +39,7 @@ import { vesselsInRange } from '../sim/world/fleet';
 import type { SimContext } from '../sim/world/context';
 import type { SimEvent } from '../sim/world/events';
 import { vesselKinematics } from '../sim/world/kinematics';
-import { flightReadouts, heatLook } from '../sim/world/readouts';
+import { flightReadouts, heatLook, partHeatFractions } from '../sim/world/readouts';
 import { activeVessel, findVessel, type VesselState, type WorldState } from '../sim/world/state';
 import { tickWorld, warpLevels } from '../sim/world/warp';
 import type { FlightStats } from '../ui/flightSummary';
@@ -491,6 +491,8 @@ export class FlightScene {
         blueprint: vessel.blueprint,
         ...(lightRangeM > 0 ? { lightRangeM } : {}),
         heatGlow: look.glow,
+        // Heat bars (2026-12-01): only the flown vessel's parts.
+        ...(vessel.id === this.world.activeVesselId && vessel.heat ? { partHeat: partHeatFractions(vessel, assembly, timeS, this.sim) } : {}),
         scorch: look.scorch,
         assembly,
         r,

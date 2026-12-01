@@ -4,6 +4,7 @@ import { CAPSULE_TOP, noseHalf } from './parts/command';
 import { engineKind, engineProfile } from './parts/engines';
 import { SHIELD_RIM, shieldHalf } from './parts/recovery';
 import { shroudsOf } from './flightView/shrouds';
+import { leaned, leanOf } from './flightView/lean';
 
 /**
  * Dynamic part lighting (Milestone LF, the user's lighting requirement of 2026-11-29).
@@ -39,7 +40,7 @@ export interface LitShape {
 }
 
 /** The profile of a part along its own axis, as frusta from its base (t = 0) to its top (t = 1). */
-function profile(part: StackPart): { readonly t0: number; readonly t1: number; readonly r0: number; readonly r1: number }[] {
+export function profile(part: StackPart): { readonly t0: number; readonly t1: number; readonly r0: number; readonly r1: number }[] {
   const d = part.diameterM;
   const half = d / 2;
   const def = part.def;
@@ -93,7 +94,14 @@ export function litShapes(assembly: Assembly, inFlight = false): LitShape[] {
       ay = 0;
     } else if (part.reversed) ay = -1;
     // Every part is placed about its centre (upright, turned end for end, lying down, or an overlay).
-    const centre = { x: cx, y: part.centreM };
+    let centre = { x: cx, y: part.centreM };
+    // A part leaning on a slanted wall (2026-12-01) is lit where it is drawn.
+    const lean = leanOf(assembly, part);
+    if (lean) {
+      centre = leaned(lean, centre);
+      ax = -Math.sin(lean.angleRad);
+      ay = Math.cos(lean.angleRad);
+    }
     const ox = centre.x - (ax * part.heightM) / 2;
     const oy = centre.y - (ay * part.heightM) / 2;
     for (const piece of profile(part)) {

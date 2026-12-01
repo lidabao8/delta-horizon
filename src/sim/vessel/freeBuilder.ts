@@ -154,7 +154,8 @@ export function retree(blueprint: Blueprint, catalog: Catalog, rootId: string): 
   const overlays = blueprint.parts.filter((part) => isOverlay(catalog, part));
   if (overlays.length === 0) return retreeCore(blueprint, catalog, rootId);
   // Overlays take no part in the joins: the rest is worked out alone, then each overlay goes where its host went (loose if the host is gone).
-  const core = retreeCore({ ...blueprint, parts: blueprint.parts.filter((part) => !isOverlay(catalog, part)) }, catalog, rootId);
+  // A strut placed end to end ties together every part it touches (2026-12-01), so a part held only by a strut is part of the rocket.
+  const core = retreeCore({ ...blueprint, parts: blueprint.parts.filter((part) => !isOverlay(catalog, part)) }, catalog, rootId, strutJoins(blueprint, catalog));
   const placeOf = (id: string): Place => (blueprint.parts.find((part) => part.id === id) as Placed).place;
   const shifted = (part: PartInstance, by: { x: number; y: number }): PartInstance => ({ ...part, place: { ...placedParts({ ...blueprint, parts: [part] })[0]!.place, x: (part as Placed).place.x - by.x, y: (part as Placed).place.y - by.y } });
   const rootShift = placeOf(rootId);
@@ -179,12 +180,53 @@ export function retree(blueprint: Blueprint, catalog: Catalog, rootId: string): 
   return { rocket, loose: [...loose, ...orphans] };
 }
 
-function retreeCore(blueprint: Blueprint, catalog: Catalog, rootId: string): Retreed {
+/** Whether the segment from `a` to `b` passes within `slack` of a rectangle (Liang–Barsky clipping against the grown rectangle). */
+function segmentTouches(a: { x: number; y: number }, b: { x: number; y: number }, rect: Rect, slack: number): boolean {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const edges: [number, number][] = [
+    [-dx, a.x - (rect.x0 - slack)],
+    [dx, rect.x1 + slack - a.x],
+    [-dy, a.y - (rect.y0 - slack)],
+    [dy, rect.y1 + slack - a.y],
+  ];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return false;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+/** The joins struts placed end to end make: the parts each strut's line touches, chained together (a strut only near its ends counts). */
+export function strutJoins(blueprint: Blueprint, catalog: Catalog): [string, string][] {
+  const struts = blueprint.parts.filter((part) => part.place && catalog.parts[part.partId]?.strut && part.params?.strutDx !== undefined);
+  if (struts.length === 0) return [];
+  const rects = rectsOf({ ...blueprint, parts: blueprint.parts.filter((part) => !isOverlay(catalog, part)) }, catalog);
+  const joins: [string, string][] = [];
+  for (const strut of struts) {
+    const half = { x: (strut.params!.strutDx ?? 0) / 2, y: (strut.params!.strutDy ?? 0) / 2 };
+    const a = { x: strut.place!.x - half.x, y: strut.place!.y - half.y };
+    const b = { x: strut.place!.x + half.x, y: strut.place!.y + half.y };
+    const touched = [...rects].filter(([, rect]) => segmentTouches(a, b, rect, JOIN_GAP_M)).map(([id]) => id);
+    for (let i = 1; i < touched.length; i += 1) joins.push([touched[i - 1]!, touched[i]!]);
+  }
+  return joins;
+}
+
+function retreeCore(blueprint: Blueprint, catalog: Catalog, rootId: string, extraJoins: readonly [string, string][] = []): Retreed {
   const parts = placedParts(blueprint);
   const byId = new Map(parts.map((part) => [part.id, part]));
   const rects = rectsOf(blueprint, catalog);
   const joined = new Map<string, Set<string>>(parts.map((part) => [part.id, new Set()]));
-  for (const [a, b] of joinsOf(blueprint, catalog)) {
+  for (const [a, b] of [...joinsOf(blueprint, catalog), ...extraJoins.filter(([a, b]) => byId.has(a) && byId.has(b))]) {
     joined.get(a)!.add(b);
     joined.get(b)!.add(a);
   }

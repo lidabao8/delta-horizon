@@ -1,6 +1,7 @@
 import type { Blueprint, Place } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import { assembleStack } from './stackAssemble';
+import { sizePart } from './sizing';
 
 /**
  * Where every part of a blueprint sits (Milestone SFS). A blueprint whose
@@ -61,7 +62,7 @@ export function placesOf(blueprint: Blueprint, catalog: Catalog): ReadonlyMap<st
  * Applied when an old design or save is loaded (format 4), so everything that is stored carries its places.
  */
 export function withStoredPlaces(blueprint: Blueprint, catalog: Catalog): Blueprint {
-  if (blueprint.parts.every((part) => part.place)) return blueprint;
+  if (blueprint.parts.every((part) => part.place)) return closeChuteGaps(blueprint, catalog);
   const places = stackPlaces(blueprint, catalog);
   return { ...blueprint, parts: blueprint.parts.map((part) => ({ ...part, place: places.get(part.id)! })) };
 }
@@ -70,4 +71,33 @@ export function withStoredPlaces(blueprint: Blueprint, catalog: Catalog): Bluepr
 export function withoutPlaces(blueprint: Blueprint): Blueprint {
   if (blueprint.parts.every((part) => !part.place)) return blueprint;
   return { ...blueprint, parts: blueprint.parts.map(({ place: _place, ...rest }) => rest) };
+}
+
+/**
+ * The parachute was made shorter (2026-12-01: 0.5 m to 0.25 m tall). A stored design keeps the old centre, which would leave the
+ * chute floating clear of the part it sits on; such a chute (and anything on it) is moved back flush. Only an upright chute on an
+ * upright part's top or bottom face, with a gap of up to 0.3 m, is moved; anything else is returned as it is.
+ */
+export function closeChuteGaps(blueprint: Blueprint, catalog: Catalog): Blueprint {
+  const byId = new Map(blueprint.parts.map((part) => [part.id, part]));
+  const shifts = new Map<string, number>();
+  for (const part of blueprint.parts) {
+    const link = part.attachedTo;
+    if (!catalog.parts[part.partId]?.parachute || !link || (link.node !== 'top' && link.node !== 'bottom') || link.acrossM) continue;
+    const parent = byId.get(link.instanceId);
+    if (!part.place || !parent?.place || part.place.rot !== 0 || parent.place.rot !== 0) continue;
+    const sign = link.node === 'top' ? 1 : -1;
+    const wantY = parent.place.y + sign * (sizePart(parent, blueprint, catalog).heightM / 2 + sizePart(part, blueprint, catalog).heightM / 2);
+    const gap = (part.place.y - wantY) * sign;
+    if (gap <= 0.02 || gap > 0.3) continue;
+    // The chute and everything beyond it.
+    const moving = new Set([part.id]);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const other of blueprint.parts) if (!moving.has(other.id) && other.attachedTo && moving.has(other.attachedTo.instanceId)) (moving.add(other.id), (grew = true));
+    }
+    for (const id of moving) shifts.set(id, wantY - part.place.y);
+  }
+  if (shifts.size === 0) return blueprint;
+  return { ...blueprint, parts: blueprint.parts.map((part) => (shifts.has(part.id) && part.place ? { ...part, place: { ...part.place, y: part.place.y + shifts.get(part.id)! } } : part)) };
 }
