@@ -56,11 +56,6 @@ describe('a deployable dish', () => {
       { id: 'dish', partId: 'dish-antenna', attachedTo: { instanceId: 'tank', node: 'left', alongM: 0.75 } },
     ],
   };
-  const state = (world: ReturnType<typeof tickWorld>['world']): string => {
-    const vessel = activeVessel(world)!;
-    return commNetwork(world, sim).byVessel[vessel.id]!.state;
-  };
-
   it('reaches only as far as the probe core’s own antenna while folded, and far once extended; retracting takes the reach away', () => {
     const reach = (world: ReturnType<typeof tickWorld>['world']): number => {
       const vessel = activeVessel(world)!;

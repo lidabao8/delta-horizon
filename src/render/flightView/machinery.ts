@@ -1,5 +1,5 @@
 import type { Graphics } from 'pixi.js';
-import { shade } from '../palette';
+import { PALETTE, shade } from '../palette';
 
 /**
  * Industrial parts drawn in 2.5D: the art is flat, but every shape is the true projection of a solid of revolution seen from a camera
@@ -94,7 +94,7 @@ export function drawHeatShield(g: Pen, cx: number, y: number, h: number, d: numb
   // The same cross-section as ever: a dark ablator frustum, widest at the face that meets the air (the bottom), under a narrower metal collar.
   const ablatorH = h * 0.7;
   const topR = r * 0.82;
-  g.poly([cx - r, y, cx + r, y, cx + topR, y + ablatorH, cx - topR, y + ablatorH]).fill(0x4b3a31);
+  g.poly([cx - r, y, cx + r, y, cx + topR, y + ablatorH, cx - topR, y + ablatorH]).fill(PALETTE.ablator);
   // Its surface, projected round the solid: ring bands, and seams and lighter tiles at their true angles (narrow near the edges).
   const radiusAt = (t: number): number => r + (topR - r) * t;
   for (const t of [0.3, 0.62]) {
