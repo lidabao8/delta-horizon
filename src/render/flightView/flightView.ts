@@ -7,7 +7,7 @@ import type { Vec2 } from '../../sim/math/vec2';
 import type { Assembly, StackPart } from '../../sim/vessel/assemble';
 import { viewRadiusM, worldToScreen, type Camera } from '../camera';
 import { hexToNumber } from '../palette';
-import { visibleHalfAngle, type ArcView } from './arc';
+import type { ArcView } from './arc';
 import { GroundLayer, mixColor } from './ground';
 import { nightShade } from '../planetShape';
 import { CloudLayer } from './clouds';
@@ -357,12 +357,14 @@ export class FlightView {
     this.sky.mesh.alpha = 1 - 0.82 * dark;
     if (!atmosphere || dusk < 0.02) return;
     const radiusM = frame.body.radiusM;
-    const half = visibleHalfAngle(view, radiusM);
-    if (half === null) return;
-    const span = Math.min(half, Math.PI);
+    const heightM = Math.min(14_000, atmosphere.topAltitudeM * 0.18);
+    // The glow is a shell round the body, `heightM` thick. Its slices must span the whole view at every height of the shell (the old
+    // span was the visible stretch of the bare ground, a few metres wide near the surface, which left the glow as a narrow tall
+    // band with hard edges); the same span the sky uses.
+    if (view.focusDistanceM - view.viewRadiusM > radiusM + heightM) return;
+    const span = view.focusDistanceM > view.viewRadiusM ? Math.min(Math.PI, Math.asin(view.viewRadiusM / view.focusDistanceM) * 1.1 + 1e-6) : Math.PI;
     // Which way along the ground the star lies from here: the glow is strongest on that side.
     const toward = Math.sign(Math.sin(sunRad - view.focusAngleRad)) || 1;
-    const heightM = Math.min(14_000, atmosphere.topAltitudeM * 0.18);
     const bands = 8;
     const segments = 24;
     for (let k = 0; k < bands; k += 1) {

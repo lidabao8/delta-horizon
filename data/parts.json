@@ -491,7 +491,8 @@
         "bottomCd": 0.9375
       },
       "sideMount": true,
-      "launchClamp": true
+      "launchClamp": true,
+      "retired": true
     },
     {
       "id": "light",
@@ -508,7 +509,8 @@
       "overlay": true,
       "light": {
         "rangeM": 40
-      }
+      },
+      "retired": true
     },
     {
       "id": "rcs-block",
@@ -747,7 +749,8 @@
       "fuelCell": {
         "watts": 200,
         "propellantKgPerS": 4e-05
-      }
+      },
+      "retired": true
     },
     {
       "id": "whip-antenna",

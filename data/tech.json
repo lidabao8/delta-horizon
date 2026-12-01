@@ -11,8 +11,7 @@
           "capsule",
           "parachute",
           "tank",
-          "engine-a",
-          "light"
+          "engine-a"
         ],
         "tankMaxDiameterM": 1.0,
         "tankMaxLengthM": 9.5,
@@ -29,8 +28,7 @@
       ],
       "unlocks": {
         "parts": [
-          "decoupler",
-          "launch-clamp"
+          "decoupler"
         ]
       }
     },
@@ -347,8 +345,7 @@
       "unlocks": {
         "parts": [
           "small-relay",
-          "relay-dish",
-          "fuel-cell"
+          "relay-dish"
         ]
       }
     },
