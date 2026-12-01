@@ -97,7 +97,7 @@ describe('warp to a point, on rails', () => {
 });
 
 describe('earlier events and a "warp to"', () => {
-  it('the flown vessel entering the air, hitting the ground or changing sphere first stops warp and drops the target', () => {
+  it('the flown vessel entering the air or hitting the ground first stops warp and drops the target; a point past a change of sphere is reached', () => {
     // Periapsis inside the air: the atmosphere comes first.
     const intoAir = run(ellipse(0.985, 0.3), [{ type: 'setWarpTarget', kind: 'periapsis' }], stopped);
     expect(stopOf(intoAir.events)).toMatchObject({ reason: 'atmosphere' });
@@ -110,11 +110,12 @@ describe('earlier events and a "warp to"', () => {
     expect(stopOf(ground.events)).toMatchObject({ reason: 'impact' });
     expect(ground.world.warpTarget).toBeNull();
 
-    // On the way to the moon with a target beyond the change of sphere: the change stops warp.
+    // On the way to the moon with a point beyond the change of sphere (2026-12-01): a point is a moment, so warp carries on
+    // through the change into Lumen's sphere and stops there, not at the change.
     const transfer = findScenario('transfer').build(sim, starterRocket());
     const far = run(transfer, [{ type: 'setWarpTarget', kind: 'point', timeS: transfer.timeS + 40_000 }], stopped);
-    expect(stopOf(far.events)).toMatchObject({ reason: 'soiChanged', target: 'point' });
-    expect(far.world.warpTarget).toBeNull();
+    expect(far.events.some((event) => event.type === 'soiChanged')).toBe(true);
+    expect(stopOf(far.events)?.reason).not.toBe('soiChanged');
     expect(activeVessel(far.world)!.bodyId).toBe('lumen');
   });
 

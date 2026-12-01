@@ -206,7 +206,7 @@ export function drawAeroFx(g: Graphics, shape: FlowShape, fx: AeroFx): void {
     const pts: number[] = [];
     for (const t of [0, 0.25, 0.5, 0.75, 1]) pts.push(x0 + length * t, shape.midY + w0 + (w1 - w0) * Math.sqrt(t));
     for (const t of [1, 0.75, 0.5, 0.25, 0]) pts.push(x0 + length * t, shape.midY - w0 - (w1 - w0) * Math.sqrt(t));
-    g.poly(pts).fill({ fill: along('air-envelope', AIR_ENVELOPE), alpha: 0.85 * fx.vapor });
+    g.poly(pts).fill({ fill: along('air-envelope', AIR_ENVELOPE), alpha: Math.min(1, 1.1 * fx.vapor) });
   }
 
   if (fx.shock > 0.005) {
@@ -218,7 +218,7 @@ export function drawAeroFx(g: Graphics, shape: FlowShape, fx: AeroFx): void {
     const pts: number[] = [x0, nose.y];
     for (const t of [0.15, 0.4, 0.7, 1]) pts.push(x0 + length * t, nose.y + open * t);
     for (const t of [1, 0.7, 0.4, 0.15]) pts.push(x0 + length * t, nose.y - open * t);
-    g.poly(pts).fill({ fill: along('air-envelope', AIR_ENVELOPE), alpha: 0.45 * fx.shock });
+    g.poly(pts).fill({ fill: along('air-envelope', AIR_ENVELOPE), alpha: 0.75 * fx.shock });
   }
 
   if (fx.streaks > 0.005) {
@@ -230,7 +230,7 @@ export function drawAeroFx(g: Graphics, shape: FlowShape, fx: AeroFx): void {
       const out = Math.sign(at.y - shape.midY) || 1;
       if (Math.abs(at.y - shape.midY) < shape.halfWidth * 0.5) continue;
       const length = shape.sizeM * (0.8 + 1.8 * fx.streaks) * (0.7 + 0.4 * hash(k + fx.seed)) * (1 + 0.08 * wave(6 + k, k));
-      ray(g, at.x, at.y, length, shape.sizeM * 0.035, out * length * 0.05, along('air-ray', AIR_RAY), 0.7 * fx.streaks);
+      ray(g, at.x, at.y, length, shape.sizeM * 0.06, out * length * 0.05, along('air-ray', AIR_RAY), Math.min(1, 1.1 * fx.streaks));
     }
   }
 }

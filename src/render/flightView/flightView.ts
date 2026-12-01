@@ -217,10 +217,10 @@ export class FlightView {
     this.world.addChild(this.sky.mesh, this.nightLayer, this.ground.container, this.clouds.container, this.flagLayer, this.particles.container, this.vesselLayer, this.aeroLayer, this.plasmaLayer, this.plasmaCore, this.lightLayer, this.explosions.container);
     this.plasmaCore.blendMode = 'add';
     this.plasmaLayer.blendMode = 'add';
-    this.plasmaLayer.filters = [new BlurFilter({ strength: 9, quality: 3, resolution: 'inherit' })];
-    this.aeroLayer.filters = [new BlurFilter({ strength: 3, quality: 3, resolution: 'inherit' })];
+    this.plasmaLayer.filters = [new BlurFilter({ strength: 5, quality: 3, resolution: 'inherit' })];
+    this.aeroLayer.filters = [new BlurFilter({ strength: 8, quality: 4, resolution: 'inherit' })];
     // 2026-12-01: the hot skin is softened too, so nothing of the plasma has a hard edge.
-    this.plasmaCore.filters = [new BlurFilter({ strength: 2.5, quality: 2, resolution: 'inherit' })];
+    this.plasmaCore.filters = [new BlurFilter({ strength: 1, quality: 2, resolution: 'inherit' })];
     this.container.addChild(this.stars.container, this.world, this.labelLayer);
     // The dev build lets a check read how many particles are alive against the cap.
     if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __dhParticles?: ParticleLayer }).__dhParticles = this.particles;

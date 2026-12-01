@@ -230,8 +230,9 @@ function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResul
     const moved = changeBody(vessel, toBodyId, endS, sim);
     next = { ...next, vessels: next.vessels.map((other) => (other.id === vessel.id ? moved : other)) };
     // During a "warp to", the flown vessel's change of sphere ends the warp just after it is applied: the
-    // stop it was aiming for, or (for any other target) a time that belonged to the old orbit.
-    if (first.active && target) {
+    // stop it was aiming for, or (for any other target) a time that belonged to the old orbit. A point on the path is a moment,
+    // not a place on one orbit (2026-12-01: clicked on a later patch of the map), so warp carries on through the change to it.
+    if (first.active && target && target.kind !== 'point') {
       const dropped = setWarp(next, 0, sim);
       events.push(...dropped.events, {
         type: 'warpStopped',

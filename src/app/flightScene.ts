@@ -697,6 +697,7 @@ export class FlightScene {
     if (!chain) return { orbits: [], node: null, otherNodes: [] };
     const prediction = chain.prediction;
 
+    const timings: ((nu: number) => number | null)[] = [];
     const toOrbit = (patch: Patch, style: MapOrbit['style'], fromNow: boolean): MapOrbit | null => {
       const body = getBody(this.sim.bodies, patch.bodyId);
       const centre = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
@@ -704,6 +705,14 @@ export class FlightScene {
       const startState = fromNow ? state : patch.state;
       const startS = fromNow ? timeS : patch.startS;
       const elements = elementsFromState(startState, body.mu);
+      // When the vessel reaches a point of this patch (a click on the map warps there), or null if not within it.
+      const sinceP = (nu: number): number => timeSincePeriapsis(elements.semiLatusRectumM, elements.eccentricity, body.mu, wrapPi(nu));
+      timings.push((nu: number) => {
+        let waitS = sinceP(nu) - sinceP(elements.trueAnomalyRad);
+        if (Number.isFinite(elements.periodS)) while (waitS < 0) waitS += elements.periodS;
+        const atS = startS + waitS;
+        return waitS >= 0 && atS <= patch.endS && atS > this.world.timeS ? atS : null;
+      });
       const closed = Number.isFinite(elements.apoapsisRadiusM);
       const markers: MapMarker[] = [];
 
@@ -772,6 +781,7 @@ export class FlightScene {
 
     // Nothing is drawn after the path meets the ground: later patches of that leg, and the legs after it.
     const orbits: MapOrbit[] = [];
+    this.orbitTimings = [];
     let crashed = false;
     for (const [legIndex, leg] of prediction.legs.entries()) {
       if (crashed) break;
@@ -782,6 +792,7 @@ export class FlightScene {
           break;
         }
         orbits.push(orbit);
+        this.orbitTimings[orbits.length - 1] = timings[timings.length - 1]!;
         if (patch.end === 'impact' || orbit.markers.some((marker) => marker.kind === 'impact')) {
           crashed = true;
           break;
@@ -961,6 +972,14 @@ export class FlightScene {
   /** Whether a click on the orbit being flown can place or move a node: only the first node lies on it. */
   get canPlaceOnOrbit(): boolean {
     return this.editedNodes.length === 0 || this.selectedIndex === 0;
+  }
+
+  /** For each orbit of the last map frame, when the vessel reaches a point of it (2026-12-01: warp to a later patch). */
+  private orbitTimings: ((nu: number) => number | null)[] = [];
+
+  /** When the flown vessel reaches the point at true anomaly `nu` of the map's orbit `orbit`; null if it will not. */
+  timeOnMapOrbit(orbit: number, nu: number): number | null {
+    return this.orbitTimings[orbit]?.(nu) ?? null;
   }
 
   /** When the flown vessel next reaches a point of its orbit, given by its true anomaly; null if it will not. */

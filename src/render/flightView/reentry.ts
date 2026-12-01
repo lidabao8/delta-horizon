@@ -1,28 +1,75 @@
 import type { Vec2 } from '../../sim/math/vec2';
-import { isSideways, type Assembly } from '../../sim/vessel/assemble';
+import { isSideways, type Assembly, type StackPart } from '../../sim/vessel/assemble';
+import { profile } from '../partLighting';
 
 /**
- * A vessel's outline for the re-entry and aero effects (drawn in `flowFx.ts`): the convex hull of its parts, placed in the
- * world. Drawing only.
+ * A vessel's outline for the re-entry and aero effects (drawn in `flowFx.ts`), placed in the world. Drawing only.
+ *
+ * 2026-12-01: built from what each part looks like, not its box: every part's drawn profile (the capsule's cone, a nose cone's
+ * curve, an engine's bell, a heat shield's dish; the same profiles the part lighting uses), turned the way the part lies. Thin
+ * parts that would stick out as odd corners or lines (legs, antennas, struts, panels, radiators, RCS blocks) and surface-mounted
+ * parts are left out. The convex hull of those points is then resampled evenly, so the effects' edges follow it smoothly.
  */
 
-/** The outline of a vessel's parts in its drawing frame (x across, y along, metres from the core's base): a convex hull. */
+/** The outline of a vessel's parts in its drawing frame (x across, y along, metres from the core's base). */
 const hulls = new WeakMap<Assembly, Vec2[]>();
+
+/** Parts left out of the outline: thin or flat ones, which would give the effects stray corners and lines. */
+const leftOut = (part: StackPart): boolean => Boolean(part.def.overlay || part.def.leg || part.def.solar || part.def.antenna || part.def.strut || part.def.radiator || part.def.rcs || part.def.launchClamp);
 
 export function vesselOutline(assembly: Assembly): Vec2[] {
   const known = hulls.get(assembly);
   if (known) return known;
   const points: Vec2[] = [];
-  for (const part of [...assembly.allParts, ...assembly.sideParts]) {
-    const x = -part.acrossM;
-    const sideways = isSideways(part);
-    const halfAcross = (sideways ? part.heightM : part.diameterM) / 2;
-    const halfAlong = (sideways ? part.diameterM : part.heightM) / 2;
-    for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) points.push({ x: x + dx * halfAcross, y: part.centreM + dy * halfAlong });
+  const parts = [...assembly.allParts, ...assembly.sideParts].filter((part) => !leftOut(part));
+  for (const part of parts.length > 0 ? parts : [...assembly.allParts]) {
+    // The part's axis in the drawing: up, down (turned end for end) or a quarter turn either way, as the part lighting has it.
+    let ax = 0;
+    let ay = 1;
+    if (isSideways(part)) {
+      ax = part.turns === 1 ? -1 : 1;
+      ay = 0;
+    } else if (part.reversed) ay = -1;
+    const ox = -part.acrossM - (ax * part.heightM) / 2;
+    const oy = part.centreM - (ay * part.heightM) / 2;
+    const px = -ay;
+    const py = ax;
+    for (const piece of profile(part)) {
+      for (const [t, r] of [[piece.t0, piece.r0], [piece.t1, piece.r1]] as const) {
+        const along = t * part.heightM;
+        for (const side of [-1, 1]) points.push({ x: ox + ax * along + px * r * side, y: oy + ay * along + py * r * side });
+      }
+    }
   }
-  const hull = convexHull(points);
+  const hull = resampled(convexHull(points), 64);
   hulls.set(assembly, hull);
   return hull;
+}
+
+/** A closed outline with `count` points evenly spaced along it (the same shape, finer). */
+function resampled(outline: Vec2[], count: number): Vec2[] {
+  if (outline.length < 3) return outline;
+  let perimeter = 0;
+  for (let i = 0; i < outline.length; i += 1) {
+    const a = outline[i]!;
+    const b = outline[(i + 1) % outline.length]!;
+    perimeter += Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  const step = perimeter / count;
+  const out: Vec2[] = [];
+  let carry = 0;
+  for (let i = 0; i < outline.length; i += 1) {
+    const a = outline[i]!;
+    const b = outline[(i + 1) % outline.length]!;
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    let t = carry;
+    while (t < length) {
+      out.push({ x: a.x + ((b.x - a.x) * t) / length, y: a.y + ((b.y - a.y) * t) / length });
+      t += step;
+    }
+    carry = t - length;
+  }
+  return out;
 }
 
 function convexHull(points: Vec2[]): Vec2[] {

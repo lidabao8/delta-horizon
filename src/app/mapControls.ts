@@ -25,7 +25,7 @@ export class MapControls {
     /** Whether the map is on screen, and whether maneuver nodes may be edited. */
     private readonly state: () => { open: boolean; canEditNode: boolean },
     /** A click on the orbit being flown (not a drag): the app offers what can be done there. */
-    private readonly onOrbitClick: (nu: number, screenX: number, screenY: number) => void = (nu) => this.scene.placeNodeAt(nu),
+    private readonly onOrbitClick: (nu: number, screenX: number, screenY: number, orbit: number) => void = (nu) => this.scene.placeNodeAt(nu),
     /** A click on a body or vessel: the app centers on it, or offers to target it. */
     private readonly onPick: (picked: MapFocus, screenX: number, screenY: number) => void = (picked) => this.mapView.setFocus(picked),
   ) {
@@ -89,8 +89,8 @@ export class MapControls {
       gesture.x = event.clientX;
       gesture.y = event.clientY;
     } else {
-      const nu = this.mapView.pickOrbit(event.clientX, event.clientY);
-      if (nu !== null) this.scene.placeNodeAt(nu);
+      const picked = this.mapView.pickOrbit(event.clientX, event.clientY, true);
+      if (picked !== null) this.scene.placeNodeAt(picked.nu);
     }
   }
 
@@ -105,7 +105,7 @@ export class MapControls {
       this.onPick(picked, event.clientX, event.clientY);
       return;
     }
-    const nu = this.mapView.pickOrbit(event.clientX, event.clientY);
-    if (nu !== null) this.onOrbitClick(nu, event.clientX, event.clientY);
+    const point = this.mapView.pickOrbit(event.clientX, event.clientY);
+    if (point !== null) this.onOrbitClick(point.nu, event.clientX, event.clientY, point.orbit);
   }
 }

@@ -197,7 +197,8 @@ export class MapView {
   private size = { width: 1, height: 1 };
   private colors: (typeof MARKER_COLORS)['normal' | 'safe'] = MARKER_COLORS.normal;
   /** Screen points along the orbit being flown, with their true anomalies, for clicking on it. */
-  private pickable: { x: number; y: number; nu: number }[] = [];
+  /** Points of the clickable stretches of the path: the patch being flown and later patches past a change of sphere (`orbit`: index in the frame's orbits). */
+  private pickable: { x: number; y: number; nu: number; orbit: number; first: boolean }[] = [];
 
   /** Milestone LF: the stars behind the map, and its filters, hover point and pinned labels. */
   private readonly stars = new StarLayer();
@@ -403,9 +404,11 @@ export class MapView {
     if (frame.targetOrbit) this.drawConic(frame.targetOrbit.shape, frame.targetOrbit.centre, frame.targetOrbit.maxRadiusM, TARGET_COLOR, 1);
     this.pickable = [];
     const flown = frame.vessels.find((vessel) => vessel.active);
-    for (const orbit of frame.orbits) {
+    for (const [index, orbit] of frame.orbits.entries()) {
       const fadeFrom = orbit.style === 'current' && flown ? this.toScreen(flown.position) : null;
-      this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, STYLE_COLORS[orbit.style], 2, orbit.range, orbit.style === 'current', orbit.style === 'planned', fadeFrom);
+      // 2026-12-01: later patches (past a change of sphere) can be clicked too, to warp there.
+      const pick = orbit.style === 'current' || orbit.style === 'later' ? index : null;
+      this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, STYLE_COLORS[orbit.style], 2, orbit.range, pick, orbit.style === 'planned', fadeFrom);
     }
 
     this.planets.clear();
@@ -507,18 +510,23 @@ export class MapView {
     for (let i = this.usedLabels; i < this.labels.length; i += 1) this.labels[i]!.visible = false;
   }
 
-  /** The true anomaly of the point on the orbit being flown nearest a screen position, if one is close enough to click. */
-  pickOrbit(screenX: number, screenY: number): number | null {
-    let best: { nu: number; distance: number } | null = null;
+  /**
+   * The point of a clickable stretch of the path nearest a screen position, if one is close enough to click: its true anomaly and
+   * the index of its orbit in the frame. `onlyFlown` limits it to the patch being flown (orbit 0), as dragging a node does.
+   */
+  pickOrbit(screenX: number, screenY: number, onlyFlown = false): { nu: number; orbit: number } | null {
+    let best: { nu: number; orbit: number; distance: number } | null = null;
     for (let i = 1; i < this.pickable.length; i += 1) {
       const a = this.pickable[i - 1]!;
       const b = this.pickable[i]!;
+      // Two orbits' points are not joined.
+      if (b.first || a.orbit !== b.orbit || (onlyFlown && a.orbit !== 0)) continue;
       const lengthSq = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
       const t = lengthSq === 0 ? 0 : Math.min(1, Math.max(0, ((screenX - a.x) * (b.x - a.x) + (screenY - a.y) * (b.y - a.y)) / lengthSq));
       const distance = Math.hypot(a.x + t * (b.x - a.x) - screenX, a.y + t * (b.y - a.y) - screenY);
-      if (!best || distance < best.distance) best = { nu: a.nu + t * (b.nu - a.nu), distance };
+      if (!best || distance < best.distance) best = { nu: a.nu + t * (b.nu - a.nu), orbit: a.orbit, distance };
     }
-    return best && best.distance <= 12 ? best.nu : null;
+    return best && best.distance <= 12 ? { nu: best.nu, orbit: best.orbit } : null;
   }
 
   /** Which part of the maneuver node is under a screen position. */
@@ -598,7 +606,8 @@ export class MapView {
     color: number,
     width: number,
     range: { readonly fromNu: number; readonly toNu: number } | null = null,
-    pickable = false,
+    /** Index of the orbit in the frame when its points can be clicked; null when they cannot. */
+    pickable: number | null = null,
     dashed = false,
     /** Milestone LF: the flown vessel's screen point: a closed orbit fades out behind it, KSP-style. */
     fadeFrom: Vec2 | null = null,
@@ -631,7 +640,7 @@ export class MapView {
       return this.toScreen({ x: centre.x + local.x, y: centre.y + local.y });
     };
     const points = sampleConic(at, fromNu, toNu, this.size);
-    if (pickable) for (const point of points) this.pickable.push({ x: point.x, y: point.y, nu: point.nu });
+    if (pickable !== null) points.forEach((point, at) => this.pickable.push({ x: point.x, y: point.y, nu: point.nu, orbit: pickable, first: at === 0 }));
 
     if (fadeFrom && !range && shape.eccentricity < 1) {
       // Bright ahead of the vessel, fading to a quarter over the half-orbit behind it. Orbits run counter-clockwise (increasing nu).

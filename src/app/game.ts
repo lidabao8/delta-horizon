@@ -1304,11 +1304,12 @@ export async function startGame(root: HTMLElement): Promise<void> {
     ]);
   };
   /** A click on the orbit: place (or move) the node there, or warp there. Warp-to needs no research; nodes do. */
-  const onOrbitClick = (nu: number, screenX: number, screenY: number): void => {
+  const onOrbitClick = (nu: number, screenX: number, screenY: number, orbit = 0): void => {
     if (mode !== 'flight') return;
     const canEditNode = allowed(scene.state.career, sim.catalog).maneuverNodes;
     const choices: OrbitMenuChoice[] = [];
-    if (canEditNode && scene.canPlaceOnOrbit) {
+    // A later patch (past a change of sphere, 2026-12-01) can only be warped to: a node goes on the orbit being flown.
+    if (orbit === 0 && canEditNode && scene.canPlaceOnOrbit) {
       choices.push({
         label: scene.editedNode ? 'Move node here' : 'Place node here',
         onChoose: () => {
@@ -1320,7 +1321,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     choices.push({
       label: 'Warp to here',
       onChoose: () => {
-        const atS = scene.timeAtTrueAnomaly(nu);
+        const atS = orbit === 0 ? scene.timeAtTrueAnomaly(nu) : scene.timeOnMapOrbit(orbit, nu);
         if (atS === null) messages.show('The vessel will not reach that point.');
         else scene.queue({ type: 'setWarpTarget', kind: 'point', timeS: atS });
       },
