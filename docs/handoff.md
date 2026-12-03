@@ -20,12 +20,12 @@ Short on purpose. **Search this file for the area you're working on; don't read 
 - **KS:** science only from experiments, per subject (experiment × body × situation × biome), KSP's payouts and body multipliers, crew report, run then Send.
 - **After KS (2026-12-01):** careers start with a solid motor (`start` node); real propellant densities (save format 20); crashes break up part by part; SFS-style re-entry and aero effects; warp to points on later patches.
 
-**Not built:** the rest of Milestone 12 (transfer planner, aerocapture prediction), Milestones 13 and later (`docs/roadmap.md`). **Queued, not scheduled:** every engine gimbals, an RCS off switch.
+**Not built:** the rest of Milestone 12 (transfer planner, aerocapture prediction), Milestones 13 and later (`docs/roadmap.md`). Every liquid engine gimbals (2–6°; the solid motor, ion engine and resistojet don't), and RCS has an off switch (B key, HUD light, "No RCS" game option). Proposed next: the transfer planner (`docs/milestone-12p.md`).
 
 ## Waiting for the user
 
 - The balance-audit proposals P1–P8 and five open questions (`docs/balance-audit.md`).
-- The next milestone: the user's choice.
+- The transfer planner plan (`docs/milestone-12p.md`). The focus is Science and Sandbox; no career work for now.
 
 ## Flight checks
 

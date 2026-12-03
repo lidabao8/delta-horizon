@@ -124,7 +124,7 @@ Also count shared helpers in `src/sim/math/`, and refactors of the code above, e
 
 ## Current state
 
-All planned milestones through Milestone KS are built; the list and what each holds are in `docs/handoff.md`. Not built: the rest of Milestone 12 (transfer planner, aerocapture prediction), Milestones 13 and later (`docs/roadmap.md`). Waiting for the user: the balance-audit proposals (`docs/balance-audit.md`). Queued, not scheduled: every engine gimbals, an RCS off switch. **Next work is the user's choice;** ask, don't pick.
+All planned milestones through Milestone KS are built; the list and what each holds are in `docs/handoff.md`. Not built: the rest of Milestone 12 (transfer planner, aerocapture prediction), Milestones 13 and later (`docs/roadmap.md`). **Focus (2026-12-03): Science and Sandbox modes. No career work for now** (the balance-audit proposals in `docs/balance-audit.md` and the failing career checks wait). Proposed next: the transfer planner, `docs/milestone-12p.md`, waiting for the user's OK. Every liquid engine already gimbals (solid, ion and resistojet do not), and RCS has an off switch (B, the HUD light, and a "No RCS" game option). **Next work is the user's choice;** ask, don't pick.
 
 ## Design decisions in brief
 
