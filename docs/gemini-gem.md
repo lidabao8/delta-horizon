@@ -212,6 +212,10 @@ Gemini can't see the game, but it reads screenshots well. This recipe is the mai
 
 The game itself (flight, parts, orbits) is drawn with PixiJS in `src/render/`, not with CSS. For how rockets and planets look, bring the screenshot to Claude instead, unless it's clearly only colors.
 
+### Order: batch the switches
+
+Run the recipes back to back in one Gemini block, after a Claude block, not in between Claude tasks. Write down whatever Gemini can't fix and bring the whole list to Claude in one session.
+
 ### What not to send Gemini
 
 Physics, orbits, warp, the save format, career balance, and the math in the transfer planner. Those go to Claude, which reports a Flight impact for them (`CLAUDE.md`).

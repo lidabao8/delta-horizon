@@ -24,8 +24,18 @@ Two buttons: **Warp to window** and **Place node**. The node it places gives a r
 | 1 | **Any moon, not only Lumen:** `transferWindow` gets its target from the map's target; the panel and marker name it. | Claude | small |
 | 2 | **Planet to planet:** from a parking orbit around Cradle (or any planet), a window to another planet of the same star. A Hohmann transfer between the two planets' orbits around Halcyon, found against their real positions over time (orbits are elliptical, so the phase is searched, not taken from a formula). Then the hyperbolic excess speed, the departure burn from the parking orbit (`√(v∞² + 2μ/r) − v_circular`) and the point in the parking orbit where to burn, so the escape heads the right way. Pure functions in `src/sim/orbit/`, with tests. | Claude | medium |
 | 3 | **Refine against the real prediction:** a small search on the node's time and Δv that minimizes the closest approach in the predicted patches (the same event finder rails warp uses), so "Place node" gives an encounter, not just a good guess. | Claude | medium |
-| 4 | **The panel:** target, wait, date, Δv, flight time, capture estimate, the two buttons, refusals in plain words ("orbit Cradle first", "your orbit is too eccentric"). Built on the API from steps 1 to 3. | Gemini (recipe in `docs/gemini-gem.md`), or Claude | small |
+| 4 | **The panel:** target, wait, date, Δv, flight time, capture estimate, the two buttons, refusals in plain words ("orbit Cradle first", "your orbit is too eccentric"). Built on the API from steps 1 to 3. | Claude | small |
 | 5 | **Later, optional:** a porkchop plot (departure date against flight time, colored by Δv; click a cell to place the node), needing a Lambert solver. Only if steps 1 to 4 feel too limited. | Claude | large |
+
+## Who does what: one switch
+
+Steps 1 to 4 are all Claude, in one session: the panel is small and depends on the API from steps 1 to 3, so handing it to Gemini would add two switches for little saving. Then one block of Gemini work:
+
+1. **Claude block:** steps 1 to 4, then a look in the browser. Commit.
+2. **Gemini block** (`docs/gemini-gem.md`, job recipes), all in a row with no Claude in between: screenshot polish (recipe 6), which now includes the planner panel; then text, CSS, tooltips, tutorial and hints. Commit after each recipe.
+3. Back to Claude only for what Gemini could not fix, collected into one list and brought in one session.
+
+Step 5 (porkchop) is a later Claude block, if wanted.
 
 ## Flight impact
 
