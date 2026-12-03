@@ -27,6 +27,7 @@ A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflig
 - `npm run build`: type-check, then make the production build in `dist/`
 - `npm run preview`: serve the production build locally
 - `npm run golden:update`: re-record the golden regression files (only when a change to flight is meant). It does not cover the Milestone 4 warp records (`goldenWarp.test.ts`), which are re-recorded on their own: `UPDATE_GOLDEN=1 npx vitest run src/sim/world/goldenWarp.test.ts`
+- `npm run bundle`: pack the code into Markdown files in `gemini-bundle/` for a Gemini chat (`npm run bundle -- src/ui data` for chosen folders); how the user works with Gemini is in `docs/gemini-gem.md`
 - `npm run sprites`: regenerate the part PNGs in `public/sprites/` from `scripts/generate-sprites.mjs` (re-run after changing the size of a part that has a `sprite`; `src/render/spriteData.test.ts` fails until you do)
 - `UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts`: regenerate `docs/balance-table.md` after a data change (the test fails while it is stale)
 - `npm run bench:warp`: time a warp tick at 1, 4, 8 and 16 steps per tick on busy scenes (not part of `npm test`)
