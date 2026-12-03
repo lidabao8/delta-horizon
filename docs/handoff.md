@@ -25,8 +25,11 @@ Short on purpose. **Search this file for the area you're working on; don't read 
 ## Waiting for the user
 
 - The balance-audit proposals P1–P8 and five open questions (`docs/balance-audit.md`).
-- Whether to re-record the golden records. 75 of the 107 flight checks fail as of 2026-12-03, because records stopped being re-recorded on 2026-11-30. See `scripts/flight-baseline.json` and "Flight impact" in `CLAUDE.md`.
 - The next milestone: the user's choice.
+
+## Flight checks
+
+75 of the 107 flight checks fail as of 2026-12-03 (records stopped being re-recorded on 2026-11-30). The user chose not to re-record them, so `npm run flight-check` can show a change only in the other 32. Say so in a Flight impact line when a change touches what only the failing checks cover.
 
 ## Known limits worth remembering
 
