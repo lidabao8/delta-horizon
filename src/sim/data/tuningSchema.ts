@@ -6,7 +6,7 @@ const positive = z.number().positive();
 const ascending = (levels: readonly number[]): boolean =>
   levels.every((level, index) => index === 0 || level > levels[index - 1]!);
 
-/** Gameplay constants. Starting values and their meaning are in docs/milestone-1.md. */
+/** Gameplay constants. Starting values and their meaning are in docs/archive/milestone-1.md. */
 export const TuningSchema = z
   .strictObject({
     /** Drag coefficient for air meeting a vessel side-on, applied to its side area. */

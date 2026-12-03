@@ -95,7 +95,7 @@ describe('the whole mission', () => {
 
 /**
  * Milestone 3b: boosted, crossfed and legged flights, flown by the same pilot.
- * The figures are in `docs/milestone-3b.md` (step 2's table).
+ * The figures are in `docs/archive/milestone-3b.md` (step 2's table).
  */
 describe('rockets with side parts', () => {
   const { catalog } = sim;
@@ -156,7 +156,7 @@ describe('rockets with side parts', () => {
     console.log(`30 t comparison at ${(launchKg / 1000).toFixed(2)} t: stack ${stackResult.text}; boosted ${boostedResult.text}; asparagus ${asparagus.text}`);
     expect(boostedResult.deltaVLeftMS).toBeGreaterThan(0);
     expect(boostedResult.deltaVLeftMS).toBeLessThan(stackResult.deltaVLeftMS);
-    // Crossfeed does not carry far more than either (docs/milestone-3b.md asks to report that if it did).
+    // Crossfeed does not carry far more than either (docs/archive/milestone-3b.md asks to report that if it did).
     expect(asparagus.deltaVLeftMS).toBeLessThan(1.1 * Math.max(stackResult.deltaVLeftMS, boostedResult.deltaVLeftMS));
   }, 240_000);
 

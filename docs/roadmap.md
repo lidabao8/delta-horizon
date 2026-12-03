@@ -1,5 +1,7 @@
 # Roadmap
 
+> **Read this only when choosing the next milestone** (2026-12-03). It is long; for the current state see `docs/handoff.md`.
+
 > **Partly approved on 2026-11-14.** This file was written as a proposal in a planning session that read the documents only (no source code was inspected and no tests or builds were run). The user then approved the parts listed in "Decisions taken" below. Everything else in parts 1–9 is still a proposal.
 >
 > The order approved earlier the same day, and the `DESIGN.md` review, are kept unchanged in part 10 as history. The order in part 1 replaces that earlier order.
@@ -9,7 +11,7 @@
 Where parts 1–9 below still say "needs approval" or "proposed" about one of these, this list wins.
 
 1. **The milestone order in part 1 is approved**, as written (Visual effects before docking; Reusability after the Era 4 milestones). Every milestone still needs its own detailed plan and approval before it is built.
-2. **Milestone 3b is approved** (`docs/milestone-3b.md`) and is built next.
+2. **Milestone 3b is approved** (`docs/archive/milestone-3b.md`) and is built next.
 3. **Part sprites are approved** ("do sprites anyway"). The "no asset files" rule in `CLAUDE.md` now covers audio only. Milestone S is no longer optional and sits after Visual effects (Milestone 6). Open: where the images come from and under what licence.
 4. **"2.5D" is approved** as defined in part 4.
 5. **Rules per save are approved, with Hardcore as a preset.** Failures are off unless a game's rules switch them on.
@@ -39,7 +41,7 @@ Built: Milestone 1 (first flight to Lumen and the game shell), Milestone 2 (care
 How to read this file:
 
 - **Documented** means a project document says so. **Assumed** means it follows from the documents but was not checked against the code. **Recommended** is this session's proposal.
-- A milestone number is always given with its name, because this proposal renumbers the old plan (see the table in part 1). References to "Milestone 4" (docking) and "Milestone 5" (heat) in `CLAUDE.md` and `docs/milestone-3.md` use the old numbers and are left as they are.
+- A milestone number is always given with its name, because this proposal renumbers the old plan (see the table in part 1). References to "Milestone 4" (docking) and "Milestone 5" (heat) in `CLAUDE.md` and `docs/archive/milestone-3.md` use the old numbers and are left as they are.
 
 Contents: 1 the order · 2 finishing Milestone 3 · 3 the milestones · 4 the user's proposals A–E · 5 comparison with KSP and Spaceflight Simulator · 6 balance · 7 completeness tables · 8 hand checks · 9 decisions needed and documentation issues · 10 history.
 
@@ -94,7 +96,7 @@ Choices that are judgement, not dependency:
 
 ## 2. Finishing Milestone 3
 
-**Documented state** (`docs/milestone-3.md`, `docs/handoff.md`): steps 0–7 are built. Not built:
+**Documented state** (`docs/archive/milestone-3.md`, `docs/handoff.md`): steps 0–7 are built. Not built:
 
 - **Step 8:** flight drawing of the new parts (legs are plain rectangles, only the core engine has a plume), the HUD's legs indicator and retracted-legs warning.
 - **Step 9:** career costs, two tech nodes ("Side boosters", "Landing legs") and the balance checks. Until then the new parts are Sandbox only.
@@ -102,7 +104,7 @@ Choices that are judgement, not dependency:
 - **Left over from step 7:** the centre-of-thrust marker shows the first stage only, not a chosen stage.
 - **Hand check 13:** the builder's Undo button seemed not to respond to two quick clicks in an automated check.
 
-**Approved on 2026-11-14: finish it as its own small milestone, 3b, before anything else.** Planned in `docs/milestone-3b.md`.
+**Approved on 2026-11-14: finish it as its own small milestone, 3b, before anything else.** Planned in `docs/archive/milestone-3b.md`.
 
 - **Keep steps 8–10 together.** Each is small, they share one goal ("Milestone 3 is done"), and Milestone 3's own "before calling it done" list cannot be met without all three.
 - **Change their order: career first, scripted flights second, drawing last.** The first two are checked by tests alone. Drawing needs the browser, and the scripted flights give it something to show.
@@ -118,7 +120,7 @@ Each entry gives the objective, the main additions, what it depends on, whether 
 
 ### 3b. Finish rocket design depth
 
-See part 2 and `docs/milestone-3b.md`. Depends on nothing. Size small–medium. No flight change. One balance check may report a finding rather than pass: whether side boosters let the 9 t launchpad reach a Lumen flyby (`docs/milestone-3.md`, step 9). Hand checks: about 3 new (how legs and boosters look in flight, the legs warning, researching the two nodes in a career). Risk: the documents disagree a little on how much of step 8 already exists (the "Next stage" line was built in step 4), so its first task is to look.
+See part 2 and `docs/archive/milestone-3b.md`. Depends on nothing. Size small–medium. No flight change. One balance check may report a finding rather than pass: whether side boosters let the 9 t launchpad reach a Lumen flyby (`docs/archive/milestone-3.md`, step 9). Hand checks: about 3 new (how legs and boosters look in flight, the legs warning, researching the two nodes in a career). Risk: the documents disagree a little on how much of step 8 already exists (the "Next stage" line was built in step 4), so its first task is to look.
 
 ### 4. Flight interface, map and time warp
 
@@ -155,7 +157,7 @@ Step outline (to be turned into a full plan once 3b is done):
 - **Additions:** the interaction above for every part type, core and side; removing by Delete or by clicking a bin while holding a part; copying a section (Alt-click); snapping to attachment nodes, side parts to the existing 0.1 m step, tank length and diameter to steps with a key held for free sizing; clearer refusals ("overlaps the engine"); the fuel flow drawn on the rocket (the one engineer's-panel item `docs/design-status.md` lists as not built that belongs here); hover and selection feedback throughout; **a mission Δv budget** for Cradle and Lumen (approved addition): pick a destination and the panel lists each leg's Δv against each stage's, with the margin.
 - **Depends on:** 3b. Uses Milestone 3's tree operations, so the design format should not change.
 - **Changes flight or balance:** no. Designs already saved must load and fly exactly as before; size snapping applies only when the player resizes.
-- **Size:** medium, **uncertain**. The documents disagree on what exists today: `docs/milestone-1.md` step 8 says "drag to stack with snapping", hand check 8 says "click parts to add them at the bottom", hand check 9 says side parts are dragged. The plan's first step is to find out.
+- **Size:** medium, **uncertain**. The documents disagree on what exists today: `docs/archive/milestone-1.md` step 8 says "drag to stack with snapping", hand check 8 says "click parts to add them at the bottom", hand check 9 says side parts are dragged. The plan's first step is to find out.
 - **Hand checks (about 4):** build the starter rocket from nothing; rearrange a boosted rocket; resize with and without snapping; read the Δv budget for a Lumen landing and see whether the flight agrees.
 - **Risks and questions:** a part held on the cursor is not part of the design, so nothing loose is ever saved and the format and `designIssues` stay as they are. Undo must cover every pick-up and placement. The Δv budget's leg figures (ascent, transfer, capture, landing) must come from the same body data and formulas the sim uses, and say what they assume (the ascent figure depends on how the rocket is flown).
 
@@ -321,7 +323,7 @@ Step outline (to be turned into a full plan once 3b is done):
 - **Size:** medium.
 - **Hand checks:** a whole career, by hand, from the first sounding rocket to Rust.
 - **Risks and questions:** a tuning pass this late can undo values the user has already played and liked, so each change is reported against the scripted career before and after; trimming the tree means some built parts lose their node and must be re-homed.
-- **First pass done (2026-11-24, `docs/milestone-18.md`):** an audit of what exists (Milestones 1 to 11, S, 6, 6b). Covered: the balance table (generated), every part checked against the others (engines by budget, power and radio parts), reference missions for Milestones 9 to 11 (relay satellite flown; planets by budget), tree pacing, the economy and the exploit list, the tutorial and hints, the packaging decision (written, not built). **No value changed:** findings and proposals are in `docs/balance-audit.md` for the user. **Waits for 12 to 17:** the tree at 30 to 45 nodes, breakthrough nodes, re-pricing rewards against the finished career, the reference vehicles of the later rows (ion probe, nuclear tug, crew, reusability, ISRU), and the hand-played career.
+- **First pass done (2026-11-24, `docs/archive/milestone-18.md`):** an audit of what exists (Milestones 1 to 11, S, 6, 6b). Covered: the balance table (generated), every part checked against the others (engines by budget, power and radio parts), reference missions for Milestones 9 to 11 (relay satellite flown; planets by budget), tree pacing, the economy and the exploit list, the tutorial and hints, the packaging decision (written, not built). **No value changed:** findings and proposals are in `docs/balance-audit.md` for the user. **Waits for 12 to 17:** the tree at 30 to 45 nodes, breakthrough nodes, re-pricing rewards against the finished career, the reference vehicles of the later rows (ion probe, nuclear tug, crew, reusability, ISRU), and the hand-played career.
 
 ### S. Part sprites (graphics stage 2)
 
@@ -351,7 +353,7 @@ Every item has a disposition. **Placed** means it is in the proposed roadmap and
 | Re-entry glow | Placed, as cosmetic | 6, then 10 | Driven by speed and air density until the heat model exists, then by real temperatures. |
 | Planet shading and atmospheric halo | Placed | 6 | Reused for every planet in Milestone 11. |
 | Improved star field | Placed | 6 | |
-| Smooth sky darkening | Placed | 6 | Documented design is "sky colour that fades with air density" (`docs/milestone-1.md`); the visible layers the user reports were not checked in code. |
+| Smooth sky darkening | Placed | 6 | Documented design is "sky colour that fades with air density" (`docs/archive/milestone-1.md`); the visible layers the user reports were not checked in code. |
 | Sky colours consistent with the map's atmosphere | Placed | 6 | One colour source per body for both views. |
 | Decouplers shroud engines | Placed, as a drawing | 6 | Must not change drag or mass (goldens). A real interstage part is in Milestone 10. |
 | Short delay before the landed screen | Placed | 4 | It is screen flow, not drawing. The sim's event is unchanged. |
@@ -394,8 +396,8 @@ Every item has a disposition. **Placed** means it is in the proposed roadmap and
 
 Documented facts:
 
-- Physics warp runs that many fixed 60 Hz steps per frame (1–4), and `stepWorld` is always exactly one step (`docs/milestone-1.md`, `CLAUDE.md`). Rails warp is refused in an atmosphere and while thrusting.
-- A descent under the parachute takes 2–3 minutes at 1× and under a minute at 4× (`docs/milestone-1.md`).
+- Physics warp runs that many fixed 60 Hz steps per frame (1–4), and `stepWorld` is always exactly one step (`docs/archive/milestone-1.md`, `CLAUDE.md`). Rails warp is refused in an atmosphere and while thrusting.
+- A descent under the parachute takes 2–3 minutes at 1× and under a minute at 4× (`docs/archive/milestone-1.md`).
 - KSP makes the same split: only physical warp, up to 4×, inside an atmosphere ([KSP wiki, Time warp](https://wiki.kerbalspaceprogram.com/wiki/Time_Warp)), and its wiki warns that physical warp with high thrust can damage a craft ([Physics warp](https://wiki.kerbalspaceprogram.com/wiki/Physics_warp)). Spaceflight Simulator's wiki says a rocket in warp meets no drag or heating ([SFS wiki, Time warp](https://spaceflight-simulator.fandom.com/wiki/Time_warp)).
 
 **Recommended approach: more fixed steps per frame, never a bigger step.** Rails propagation through air would have to ignore drag (the Spaceflight Simulator behaviour), which breaks "the numbers are the gameplay". A bigger timestep changes the physics and the results. Running more of the same steps changes neither: drag, ground contact, parachutes and (later) heating are computed exactly as at 1×, step by step. This is **assumed from the documents, not verified in code**, and it is not free:
@@ -514,7 +516,7 @@ These are the session's own proposals. No source was found saying either game ha
 
 ## 6. Balance
 
-Balance is part of every milestone's plan, not a last pass. Milestone 18 exists to check the whole, not to start the work. **No numbers are proposed here**: each row says what to measure. Known values and risks are quoted from `docs/milestone-2.md` and `docs/handoff.md`.
+Balance is part of every milestone's plan, not a last pass. Milestone 18 exists to check the whole, not to start the work. **No numbers are proposed here**: each row says what to measure. Known values and risks are quoted from `docs/archive/milestone-2.md` and `docs/handoff.md`.
 
 ### System by system
 
@@ -559,7 +561,7 @@ The agreed target is 30–45 nodes. Counting what each milestone above says it a
 
 **2. Reference missions, one or more per era:** reach space and return; orbit and return; Lumen flyby, landing and return (all exist); rendezvous and dock; a relay network; a shielded re-entry from Lumen; Rust landing and return; a crewed mission beyond Lumen; five flights of one booster; a mission refuelled away from Cradle.
 
-**3. Expected costs, rewards and rates.** Each milestone plan carries a table like the one in `docs/milestone-2.md` (flight, result, funds and science after it), produced by the scripted career, extended to its new content. A change in any existing row is a balance change and is reported, not absorbed.
+**3. Expected costs, rewards and rates.** Each milestone plan carries a table like the one in `docs/archive/milestone-2.md` (flight, result, funds and science after it), produced by the scripted career, extended to its new content. A change in any existing row is a balance change and is reported, not absorbed.
 
 **4. Underpowered and overpowered parts.** Two automatic checks per part class: the "wins somewhere, not everywhere" comparison above for engines; and a "remove it" test, in which the reference missions are attempted without the part, to show whether it is needed, helpful or pointless.
 
@@ -569,7 +571,7 @@ The agreed target is 30–45 nodes. Counting what each milestone above says it a
 - Each launchpad's best rocket cannot reach the next gate early (tests exist for 2.7 t and 4.5 t; 3b adds 9 t with boosters).
 - Recovery never refunds more than was paid.
 - Sponsorship income per minute stays below a first-time milestone's.
-- Crossfeed flows inward only, so boosters cannot drain the core (a rule; a test exists per `docs/milestone-3.md`).
+- Crossfeed flows inward only, so boosters cannot drain the core (a rule; a test exists per `docs/archive/milestone-3.md`).
 - Rails warp cannot be used to skip drag or heat (refused in air today; keep it so).
 - Production and life support advance correctly over one very large warp step.
 - Instruments alone cannot buy out the tree (8).
@@ -712,7 +714,7 @@ Each with a recommendation. **Decided on 2026-11-14: 1, 3, 4, 5, 6, 12, 13 and 1
 
 1. **The order in part 1.** Recommended as written. The one open slot is Visual effects (Milestone 6): before docking as proposed, or after it.
 2. **Which hand checks have been done?** So the list in `docs/handoff.md` can be made true and the risks in part 8 re-judged.
-3. **Milestone 3b** (`docs/milestone-3b.md`). Recommended: approve and build first.
+3. **Milestone 3b** (`docs/archive/milestone-3b.md`). Recommended: approve and build first.
 4. **Faster physics warp (proposal C).** Recommended: more fixed steps per frame, the top level set by measurement, engines off above 4×, automatic drop near the ground.
 5. **Sprites and the "no asset files" rule.** Recommended: keep the rule for now; generate richer part textures in code in Milestone 6; decide on image files after seeing that.
 6. **Rules per save, and failures outside Hardcore (proposal D).** Recommended: Hardcore becomes a preset; failures are off in other presets but available under Custom; "no physics toggles" is reworded to "rules are chosen at creation". Sandbox aids limited to endless propellant, no crash damage, no heat damage.
@@ -733,7 +735,7 @@ Each with a recommendation. **Decided on 2026-11-14: 1, 3, 4, 5, 6, 12, 13 and 1
 Reported, not silently resolved. Only the first was fixed, because `docs/handoff.md` was to be updated anyway.
 
 1. **Save format version.** `CLAUDE.md` and the state section of `docs/handoff.md` say 6. The conventions section of `docs/handoff.md` said "now 5" (**fixed**). `docs/design-status.md` §13 still says "now version 5" (**not changed**).
-2. **How the builder places parts.** `docs/milestone-1.md` step 8: "drag to stack with snapping". `docs/handoff.md` hand check 8: "click parts to add them at the bottom". Hand check 9: side parts are dragged. Proposal B describes click-to-stack. Not checked in code; Milestone 5's size is uncertain because of it.
+2. **How the builder places parts.** `docs/archive/milestone-1.md` step 8: "drag to stack with snapping". `docs/handoff.md` hand check 8: "click parts to add them at the bottom". Hand check 9: side parts are dragged. Proposal B describes click-to-stack. Not checked in code; Milestone 5's size is uncertain because of it.
 3. **`CLAUDE.md`'s "Current milestone"** told the next session to review the code, following `docs/next-session-prompt.md`. This session was told not to. **The code review has not been done**; the pointer was updated to say so.
 4. **`DESIGN.md` §9, Era 3** still lists "Propulsive landing (suicide burn autopilot)" and "autonomous landing", while §3 says autopilots are deferred.
 5. **`DESIGN.md` §11** lists boil-off under warp catch-up, while §8 says nothing boils off.
@@ -742,8 +744,8 @@ Reported, not silently resolved. Only the first was fixed, because `docs/handoff
 8. **`docs/design-status.md` has no line for electricity** (batteries to reactors), probes, solid motors, the drogue, instruments, rovers, radiation or the flyby situation, all of which are in `DESIGN.md`. The second table in part 7 lists them.
 9. **`DESIGN.md` §6 radiation dose** has no source in the planned system: the radiation belts are at Titanus, which is not planned.
 10. **`DESIGN.md` Era 4 "rovers"** has no supporting system anywhere (no terrain, no wheels).
-11. **The fuel flow view.** `docs/milestone-3.md` step 7 says a fuel flow for a selected engine was built; `docs/design-status.md` says a fuel flow *map drawn on the rocket* is not. Read together they agree (a list exists, a drawing does not), but the wording invites confusion.
-12. **Milestone numbers.** `CLAUDE.md` and `docs/milestone-3.md` call docking "Milestone 4" and heat "Milestone 5". Under this proposal those become 7 and 10. The old references were left alone; the table in part 1 maps them.
+11. **The fuel flow view.** `docs/archive/milestone-3.md` step 7 says a fuel flow for a selected engine was built; `docs/design-status.md` says a fuel flow *map drawn on the rocket* is not. Read together they agree (a list exists, a drawing does not), but the wording invites confusion.
+12. **Milestone numbers.** `CLAUDE.md` and `docs/archive/milestone-3.md` call docking "Milestone 4" and heat "Milestone 5". Under this proposal those become 7 and 10. The old references were left alone; the table in part 1 maps them.
 
 ### What this session could not verify
 
@@ -759,7 +761,7 @@ Reported, not silently resolved. Only the first was fixed, because `docs/handoff
 
 Kept as it was written. **This is the order in force until the proposal above is approved.** `CLAUDE.md` refers to the review below.
 
-> **Approved by the user on 2026-11-14:** the order, the Milestone 3 plan (with deployable legs) and every recommendation in the DESIGN.md review. The agreed cuts are recorded in `CLAUDE.md` and `DESIGN.md`. Detailed plans are written one milestone at a time: only Milestone 3 has one (`docs/milestone-3.md`).
+> **Approved by the user on 2026-11-14:** the order, the Milestone 3 plan (with deployable legs) and every recommendation in the DESIGN.md review. The agreed cuts are recorded in `CLAUDE.md` and `DESIGN.md`. Detailed plans are written one milestone at a time: only Milestone 3 has one (`docs/archive/milestone-3.md`).
 
 ### Order
 
@@ -783,7 +785,7 @@ Risk across all four: **hand-check debt.** Every milestone adds checks only a pe
 
 ### Milestone 3: Rocket design depth
 
-Planned in detail in `docs/milestone-3.md` (approved). In short: side attachment at any height on tanks and the capsule, mirror symmetry on by default (one-sided parts allowed with it off), a radial decoupler with an inward-only crossfeed switch, several engines with thrust torque when off-centre, feed pools with an automatic drain order (tanks dropped soonest drain first), staging stored in the design and editable, landing legs that deploy and retract (G), touch first and widen the tilt limit, a nose cone, and an engineer's panel with burn-segment Δv, TWR on a chosen body, CoM/CoT markers, an off-centre warning and a fuel flow view. Two career tech nodes, gated so nothing before a first orbit changes.
+Planned in detail in `docs/archive/milestone-3.md` (approved). In short: side attachment at any height on tanks and the capsule, mirror symmetry on by default (one-sided parts allowed with it off), a radial decoupler with an inward-only crossfeed switch, several engines with thrust torque when off-centre, feed pools with an automatic drain order (tanks dropped soonest drain first), staging stored in the design and editable, landing legs that deploy and retract (G), touch first and widen the tilt limit, a nose cone, and an engineer's panel with burn-segment Δv, TWR on a chosen body, CoM/CoT markers, an off-centre warning and a fuel flow view. Two career tech nodes, gated so nothing before a first orbit changes.
 
 ### Milestone 4: Rendezvous and docking
 

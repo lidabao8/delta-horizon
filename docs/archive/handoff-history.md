@@ -10,7 +10,7 @@ Moved out of `docs/handoff.md` to keep that file short. These sections describe 
 
 ## Milestone 7b: collision and docking (built 2026-11-16)
 
-**Where it stands.** Steps **B0 to B8 are built, ticked and committed** (B2 was split into B2a and B2b; B6b was added at the user's request); `docs/milestone-7.md` has a "Built" note under each. `npm test` and `npm run build` pass; no golden record or old-format fixture has changed. Nothing is pushed. **Save format is at 10.** Milestone 7 is done; next is Milestone 5 once the user approves its plan (`docs/milestone-5.md`, a proposal).
+**Where it stands.** Steps **B0 to B8 are built, ticked and committed** (B2 was split into B2a and B2b; B6b was added at the user's request); `docs/archive/milestone-7.md` has a "Built" note under each. `npm test` and `npm run build` pass; no golden record or old-format fixture has changed. Nothing is pushed. **Save format is at 10.** Milestone 7 is done; next is Milestone 5 once the user approves its plan (`docs/archive/milestone-5.md`, a proposal).
 
 - **Built:** records of every design kind's assembly and a version 8 save (B0); save format 9, docked partners and the control part (B1); docked vessels as one vessel with every part working, turned partners included (B2a); one splitter for decouplers anywhere and for undocking, and merged staging (B2b); collisions between vessels, part by part, breaking above a part's tolerance (B3); capture and save format 10 (B4); undocking (B5); control from here (B6); the right-click part menu in flight and switching engines off (B6b); refuelling across a dock, the Docking node and First docking (B7); starting values, a hint, documents (B8).
 - **The user's decisions during 7b (2026-11-15):** docked vessels are one vessel and everything works; an engine off switch in a right-click part menu (in place of a throttle rule); gimbal not built (it would change every record; the user is asked where it goes); the builder requests for Milestone 5 (below).
@@ -60,7 +60,7 @@ Also asked for (2026-11-15, during 7b), outside the builder: **engines that gimb
 
 ## Milestone 7a: rendezvous and the parts (built 2026-11-15)
 
-**Where it stands.** Steps **A0 to A10 are built, ticked and committed**; `docs/milestone-7.md` has a "Built" note under each. The same session goes on to 7b. `npm test` and `npm run build` pass; no golden record or old-format fixture has changed. Nothing is pushed.
+**Where it stands.** Steps **A0 to A10 are built, ticked and committed**; `docs/archive/milestone-7.md` has a "Built" note under each. The same session goes on to 7b. `npm test` and `npm run build` pass; no golden record or old-format fixture has changed. Nothing is pushed.
 
 - **Built:** warp levels (physics 1–16×, rails from 100×) and save format 8 (A1); targets and their readouts (A2); chained maneuver nodes (A3); the closest approach to a target vessel on the map and in the node panel (A4); SAS radial out, radial in, target and anti-target (A5); RCS blocks for translation and hand turning (A6); pumping propellant (A7); the list of upcoming events with warp to each, including another vessel's event from the tracking station (A8); the Docking Port and Side Docking Port parts (A9); hints for targets, RCS and pumping, documents (A10).
 - **Save format 8 is unchanged since A1.** 7b defines format 9 (B1).
@@ -92,9 +92,9 @@ Also asked for (2026-11-15, during 7b), outside the builder: **engines that gimb
 
 ### What the code contradicted, or what changed from the plan (7a)
 
-- **`docs/milestone-7.md` says it was approved on 2026-11-14;** `CLAUDE.md` and this file say 2026-11-15. The answers are the same; the later date is the one in the decisions log.
+- **`docs/archive/milestone-7.md` says it was approved on 2026-11-14;** `CLAUDE.md` and this file say 2026-11-15. The answers are the same; the later date is the one in the decisions log.
 - **The plan's rule text is numbered as the draft was** (its sections "Save format 8 (A1)", "Targets (A1, A2)" and so on); the steps were renumbered A0–A10. The step list and "What the answers change" are what was built.
-- **A maneuver node is deleted at every change of sphere** (`changeBody`), which the plan's chained nodes ("nodes past a change of sphere apply in the new sphere") did not allow for. See A3 in `docs/milestone-7.md`.
+- **A maneuver node is deleted at every change of sphere** (`changeBody`), which the plan's chained nodes ("nodes past a change of sphere apply in the new sphere") did not allow for. See A3 in `docs/archive/milestone-7.md`.
 - **Control torque is clamped to 0.1–1.0 rad/s²,** so "RCS adds to the control torque" needs a rule for how it combines with the clamp. See A6.
 - **Switching vessels stops every vessel's turn** (all go on rails for a moment). A target left with SAS off is still after any switch.
 - **A1 defines save format 8 whole** (the plan allowed either A1 or A2 to). The target names the vessel it belongs to, and each maneuver node carries `bodyId` and `spheresAhead`: both were the advisor's additions to the plan's format.
@@ -103,13 +103,13 @@ Also asked for (2026-11-15, during 7b), outside the builder: **engines that gimb
 
 ## Milestone 4b: map, nodes and time warp (built 2026-11-14)
 
-- **Built** (`docs/milestone-4.md`, steps B0–B8): records of rails warp and a version 6 save mid-warp; a time-warp indicator in the clock panel (arrows, delivered speed, refusals, Ap / Pe / SOI buttons); a node panel and mouse-wheel editing; warp to the node, a clicked point, the next apoapsis (J), periapsis (K) or change of sphere (L); save format 7; physics warp at 8× and 16× with engines off above 4× and drops to 4× near the ground and under a parachute; the Lumen transfer helper; hints, controls and tutorial text.
+- **Built** (`docs/archive/milestone-4.md`, steps B0–B8): records of rails warp and a version 6 save mid-warp; a time-warp indicator in the clock panel (arrows, delivered speed, refusals, Ap / Pe / SOI buttons); a node panel and mouse-wheel editing; warp to the node, a clicked point, the next apoapsis (J), periapsis (K) or change of sphere (L); save format 7; physics warp at 8× and 16× with engines off above 4× and drops to 4× near the ground and under a parachute; the Lumen transfer helper; hints, controls and tutorial text.
 - **Measured (B4, on an Apple M5, model Mac17,3):** the worst warp tick at 16× is 0.5 ms with every check, under 3% of a frame. Whether it is the user's MacBook Air is not known.
 - **Checked by the session:** 797 tests, the build, and the browser pane (the indicator and a refused level, the node panel setting up a Lumen encounter, warp to a change of sphere and to a clicked point, a refusal message, a descent at 16× slowing to 4×, the Lumen helper's one click). Not checked: real-time speed at 16× (the pane was hidden, so it ran slowly), the frame rate on the MacBook Air, and how control feels at 8× and 16×. Hand checks 22–25 below.
 
 ## Milestone 4a: the flight screen (built 2026-11-14)
 
-- **Built** (`docs/milestone-4.md`, steps A0–A8): American spelling in everything the player reads; a clickable SAS menu beside the attitude dial; an atmosphere bar; Δv left (stage and total), time to impact and the latest braking start on the HUD; a flight report (graphs and a record) after a landing, a loss, a recovery and from the pause menu; a 1.5 s pause before the landed summary.
+- **Built** (`docs/archive/milestone-4.md`, steps A0–A8): American spelling in everything the player reads; a clickable SAS menu beside the attitude dial; an atmosphere bar; Δv left (stage and total), time to impact and the latest braking start on the HUD; a flight report (graphs and a record) after a landing, a loss, a recovery and from the pause menu; a 1.5 s pause before the landed summary.
 - **Order changed by the user (2026-11-14):** Milestone 7 (Rendezvous and docking) comes straight after Milestone 4, before Milestone 5.
 - **Checked by the session:** tests (720 at the end of 4a), the build, and the browser pane (SAS clicks, a locked mode in a career, the bar climbing and gone at Lumen, the braking line followed to a stop 14 m above Lumen, the report after a crash, a landing and a recovery, no overflow at 75% or 200%). Not checked: how any of it feels, the touchdown pause's timing by eye (the pane was hidden, so its clock ran slowly), and the MacBook's screen. Hand checks 17–21 below.
 
@@ -140,9 +140,9 @@ Also asked for (2026-11-15, during 7b), outside the builder: **engines that gimb
 
 ## Where things stand (after Milestone 3b, 2026-11-14)
 
-- **Milestone 3b is built** (`docs/milestone-3b.md`, steps 0–6), which finishes Milestone 3: the new parts can be researched in a career, scripted tests fly boosted, crossfed and legged rockets, legs swing out and in when drawn, every burning engine has a plume, and the HUD has a legs line with a warning.
+- **Milestone 3b is built** (`docs/archive/milestone-3b.md`, steps 0–6), which finishes Milestone 3: the new parts can be researched in a career, scripted tests fly boosted, crossfed and legged rockets, legs swing out and in when drawn, every burning engine has a plume, and the HUD has a legs line with a warning.
 - **The two balance findings are decided** (below): the vacuum engine now also needs the Stability system, and boosters carrying less than a stack is accepted.
-- **Next: build Milestone 4** (`docs/milestone-4.md`, approved 2026-11-14 with the user's answers): 4a, the flight screen, then 4b, map, nodes and time warp. `docs/next-session-prompt.md` is the prompt for that session.
+- **Next: build Milestone 4** (`docs/archive/milestone-4.md`, approved 2026-11-14 with the user's answers): 4a, the flight screen, then 4b, map, nodes and time warp. `docs/next-session-prompt.md` is the prompt for that session.
 - **Still waiting for the user:** the open decisions in `CLAUDE.md` under "Proposed, not decided" (reasons in `docs/roadmap.md` part 9). None blocks Milestone 4.
 - **Not done:** a full code review. The list under "What the code contradicted" below is the nearest thing to one.
 - **Hand checks to do before particular milestones** (`docs/roadmap.md` part 8): the frame rate (check 2) before Visual effects; the boosters and legs by hand (checks 11, 12, 14) before docking is tuned; a career by hand (checks 8, 16) before science rewards change; everything before heat. Checks 1 and 2 are done.
@@ -150,7 +150,7 @@ Also asked for (2026-11-15, during 7b), outside the builder: **engines that gimb
 
 ### Findings from Milestone 3b, and what the user decided (2026-11-14)
 
-- **A 9 t stack rocket already reaches a Lumen flyby** (step 1, `docs/milestone-3b.md`). Found by the check 3b added, not caused by 3b: boosters do no better. Cradle offers 105 science before any Lumen flight. A player who skips the Stability system can collect all of it: the first orbit can be flown by hand on SAS Hold, and the scripted pilot did so. That pays for staging, wider tanks and the vacuum engine (95). A two-stage stack (Engine A, then Vacuum Engine) then flies from the 9 t launchpad into Lumen's sphere, skipping the 30 t launchpad for the flyby. The vacuum engine is what makes it possible: the best Engine-A-only 9 t stack runs dry in the transfer burn. **Options:** (a) accept it as a shortcut for players who skip Stability; (b) price the vacuum engine above 70 science (it is 60; staging and wider tanks leave at most 70 of Cradle's 105); (c) make the vacuum engine also need the Stability system (15 + 20 + 15 + 60 = 110, more than 105); (d) lower the 9 t launchpad's limit. Making it need the First orbit milestone would **not** close it: the shortcut already has its orbit. **Decided (user): option (c).** The vacuum engine node now also requires the Stability system, so with what it needs it costs 110 science. `progression.test.ts` checks that this is more than Cradle gives, and that a 9 t stack without the vacuum engine runs dry on the way.
+- **A 9 t stack rocket already reaches a Lumen flyby** (step 1, `docs/archive/milestone-3b.md`). Found by the check 3b added, not caused by 3b: boosters do no better. Cradle offers 105 science before any Lumen flight. A player who skips the Stability system can collect all of it: the first orbit can be flown by hand on SAS Hold, and the scripted pilot did so. That pays for staging, wider tanks and the vacuum engine (95). A two-stage stack (Engine A, then Vacuum Engine) then flies from the 9 t launchpad into Lumen's sphere, skipping the 30 t launchpad for the flyby. The vacuum engine is what makes it possible: the best Engine-A-only 9 t stack runs dry in the transfer burn. **Options:** (a) accept it as a shortcut for players who skip Stability; (b) price the vacuum engine above 70 science (it is 60; staging and wider tanks leave at most 70 of Cradle's 105); (c) make the vacuum engine also need the Stability system (15 + 20 + 15 + 60 = 110, more than 105); (d) lower the 9 t launchpad's limit. Making it need the First orbit milestone would **not** close it: the shortcut already has its orbit. **Decided (user): option (c).** The vacuum engine node now also requires the Stability system, so with what it needs it costs 110 science. `progression.test.ts` checks that this is more than Cradle gives, and that a 9 t stack without the vacuum engine runs dry on the way.
 
 - **Boosters carry less to orbit than a stack of the same launch mass** (step 2). At 27.9 t, by Δv left in orbit: stack 4,609 m/s, boosters without crossfeed 3,955, with crossfeed 4,563. The rocket equation gives the same order before any flying (vacuum Δv: stack 8,078, crossfeed 7,939, boosters 7,456 m/s), so this is a property of the parts, not of the scripted piloting. It was checked for three booster sizes, not for every design. Each booster's Engine A (700 kg) is weight a stack does not carry, and on the 30 t launchpad one Engine A still lifts a stack. Boosters' use today is thrust above about 36 t (the 100 t launchpad). **Decided (user): accepted.** Boosters are for rockets heavier than one Engine A can lift; solid motors (Milestone 10) may change this. `mission.test.ts` pins it as accepted.
 
@@ -163,14 +163,14 @@ The planning documents were written without reading the code. Where the code say
 - **The engine sound already followed total thrust** of every burning engine.
 - **Side columns were already drawn in flight**, on the correct side; only the legs (a plain rectangle) and the plumes (one, the core engine's) were simple. A vessel whose core engine was not burning showed no plume at all, even with boosters burning.
 - **The HUD's stage propellant** read the tanks the core engine reaches, not the stage's pools.
-- **"A Lumen rocket needs the 30 t launchpad"** (`docs/milestone-2.md`, `progression.test.ts`) holds only for the one rocket the test refuses: a 9 t stack reaches a Lumen flyby (finding above).
-- **`docs/milestone-3.md` expected boosters to carry more than a stack;** at the same launch mass they carry less (finding above).
+- **"A Lumen rocket needs the 30 t launchpad"** (`docs/archive/milestone-2.md`, `progression.test.ts`) holds only for the one rocket the test refuses: a 9 t stack reaches a Lumen flyby (finding above).
+- **`docs/archive/milestone-3.md` expected boosters to carry more than a stack;** at the same launch mass they carry less (finding above).
 - **There is no Δv readout in flight** (the roadmap's Milestone 4 entry asked; the code answers: none).
 - **Hints were shown in flight only.** The off-centre thrust hint is the first shown in the builder.
 - **The builder's Undo button** worked with quick real clicks (hand check 13's report was not reproduced).
 - **The maneuver node's warp stop is not in the shared event finder.** `CLAUDE.md` lists the node among `findNextEvent`'s events; the code computes the node's stop in `railsTick` (`world/warp.ts`), beside the finder's events. Warp still never passes it. Milestone 4's step B3 keeps it there and corrects the wording.
 - **Saves store the warp level as an index** into the list of levels (`warpIndex`). Adding physics levels (Milestone 4, B5) would shift every rails index, so the Milestone 4 plan saves kind and factor instead (format 7, in B3).
-- **`docs/milestone-3b.md` step 4's test list** says the legs warning is "on above the height, off below it"; the rule ("descending toward a surface below 2,000 m") was built, and the tests follow the rule.
+- **`docs/archive/milestone-3b.md` step 4's test list** says the legs warning is "on above the height, off below it"; the rule ("descending toward a surface below 2,000 m") was built, and the tests follow the rule.
 - **The stack-only golden snapshots** recorded only the core column's parts, and neither the stage counter nor the legs. The new records use a fuller snapshot; the old ones are unchanged.
 
 ## State

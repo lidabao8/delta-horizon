@@ -145,7 +145,7 @@ describe('a career, played from the first flight', () => {
     console.log(log.join('\n'));
     expect(crashed(landed), log.join('\n')).toBe(false);
     expect(world.career!.milestones, log.join('\n')).toContain('lumenLanding');
-    // Row for row, the table in docs/milestone-2.md: funds to the nearest ₣100 and science after each flight.
+    // Row for row, the table in docs/archive/milestone-2.md: funds to the nearest ₣100 and science after each flight.
     const rows = log
       .filter((line) => /^(Sounder|Space hopper|Orbiter|Lumen flyby|Lumen lander) /.test(line))
       .map((line) => {

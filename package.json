@@ -11,10 +11,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "golden:update": "UPDATE_GOLDEN=1 vitest run src/sim/world/golden.test.ts src/sim/world/goldenSideParts.test.ts",
+    "golden:update": "DH_FLIGHT_CHECKS=1 UPDATE_GOLDEN=1 vitest run src/sim/world/golden",
     "bench:warp": "vitest run --config bench/vitest.config.ts --reporter=verbose",
     "sprites": "node scripts/generate-sprites.mjs",
-    "bundle": "node scripts/bundle-for-gemini.mjs"
+    "bundle": "node scripts/bundle-for-gemini.mjs",
+    "test:golden": "DH_FLIGHT_CHECKS=1 vitest run",
+    "flight-check": "node scripts/flight-check.mjs"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.3.0",

@@ -7,7 +7,7 @@ import { testCatalog } from '../testing/catalog';
 import { bodyRootStateAt, bodyStateAt, buildBodySystem, getBody } from './system';
 import { longitudeAt } from './rotation';
 
-/** Milestone 11b: the inner system's figures (docs/milestone-11.md), and that the elliptical orbits behave. */
+/** Milestone 11b: the inner system's figures (docs/archive/milestone-11.md), and that the elliptical orbits behave. */
 const system = buildBodySystem(testCatalog().bodyList);
 const body = (id: string) => getBody(system, id);
 const DAY = 86_400;

@@ -13,7 +13,7 @@
 
 ## How to pick this up
 
-1. Read `CLAUDE.md` (the rules), `docs/handoff.md` (state, findings, hand checks), then this file. `docs/milestone-3.md` and `docs/milestone-3b.md` hold the rules for the parts and systems this milestone shows; they are not repeated.
+1. Read `CLAUDE.md` (the rules), `docs/handoff.md` (state, findings, hand checks), then this file. `docs/archive/milestone-3.md` and `docs/archive/milestone-3b.md` hold the rules for the parts and systems this milestone shows; they are not repeated.
 2. Look at the status lists below and at `git log`. Continue from the first unticked step.
 3. Once approved, work through the steps in order without asking again. Ask the user only to depart from the plan, where a step says "stop and report", or when a decision here turns out to be wrong.
 4. Finish each step completely: code and tests, `npm test` and `npm run build` passing, a look at the game in the browser for anything visible, then tick the step, log any decision in `CLAUDE.md`, and commit.

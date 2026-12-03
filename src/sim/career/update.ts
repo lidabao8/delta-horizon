@@ -53,7 +53,7 @@ export function payMilestones(
  * is in (its transmitted share is paid the first time anyone records it), and
  * milestones reached by flying are paid. Runs after the tick, on the world it
  * produced; it is sampled once per tick (see the warp note in
- * docs/milestone-2.md).
+ * docs/archive/milestone-2.md).
  */
 export function updateCareer(world: WorldState, sim: SimContext): { world: WorldState; events: SimEvent[] } {
   const career = world.career;

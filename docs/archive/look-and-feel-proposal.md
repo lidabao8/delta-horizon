@@ -1,6 +1,6 @@
 # Look and feel: SFS-style world, KSP + ZTheme-style interface
 
-> **PROPOSAL, waiting for the user.** First written 2026-11-29. **Revised the same day** from the user's two ZTheme screenshots (flight and assembly building), and on the user's instruction to ignore the project's own limits in favor of the best look. See "Project limits this proposal ignores" below. Nothing here is built or approved. Once you pick the phases, each becomes its own `docs/milestone-*.md` plan.
+> **PROPOSAL, waiting for the user.** First written 2026-11-29. **Revised the same day** from the user's two ZTheme screenshots (flight and assembly building), and on the user's instruction to ignore the project's own limits in favor of the best look. See "Project limits this proposal ignores" below. Nothing here is built or approved. Once you pick the phases, each becomes its own `docs/archive/milestone-*.md` plan.
 
 **The request:** the game should *look* as close to Spaceflight Simulator 1 (SFS 1.x, the released game, not SFS 2) as possible, and its *interface* should be as close to Kerbal Space Program with the ZTheme UI mod as possible.
 

@@ -4,7 +4,7 @@ import { PALETTE, shade } from '../palette';
 /**
  * The part-art kit (Milestone PA): the small surface details every part is built from, so the whole set shares one look.
  *
- * Rules (docs/milestone-pa.md): a pure side view (a part keeps its side-view cross-section; features on its round surface sit at
+ * Rules (docs/archive/milestone-pa.md): a pure side view (a part keeps its side-view cross-section; features on its round surface sit at
  * their true angle, `x = r·sin θ`, so they bunch toward the edges); flat colours only (the part lighting shades them); no black
  * outlines. Every size is in metres. Details have a level (`tier`): 0 always, 1 when a metre is at least 8 px on screen, 2 when
  * it is at least 30 px. A detail whose tier is above the current one is left out, so a far-off rocket is not a smear of noise.

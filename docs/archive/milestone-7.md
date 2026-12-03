@@ -11,7 +11,7 @@
 
 ## How to pick this up
 
-1. Read `CLAUDE.md`, `docs/handoff.md`, then this file. `docs/milestone-4.md` holds the map, node and warp tools this milestone builds on; `docs/milestone-3.md` the attachment tree, feed and separation rules it extends.
+1. Read `CLAUDE.md`, `docs/handoff.md`, then this file. `docs/archive/milestone-4.md` holds the map, node and warp tools this milestone builds on; `docs/archive/milestone-3.md` the attachment tree, feed and separation rules it extends.
 2. Once approved, work through the steps in order without asking again. Ask only to depart from the plan, where a step says "stop and report", or when a decision here turns out to be wrong.
 3. Finish each step completely: code and tests, `npm test` and `npm run build` passing, a look at the game in the browser for anything visible, then tick the step, log any decision in `CLAUDE.md`, and commit.
 4. **Consult the advisor** before every step marked **physics core**, **orbit code** or **save format** below, and before declaring either half done.
