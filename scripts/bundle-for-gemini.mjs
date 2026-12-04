@@ -71,7 +71,7 @@ function writeBundle(name, title, intro, files) {
 }
 
 const allKept = tracked.filter(keep);
-const docs = ['CLAUDE.md', 'docs/design-status.md', 'docs/handoff.md', 'docs/decisions.md'];
+const docs = ['CLAUDE.md', 'docs/design-status.md', 'docs/handoff.md', 'docs/decisions.md', 'docs/milestone-fusion.md', 'docs/fusion-gemini-jobs.md'];
 
 mkdirSync(outDir, { recursive: true });
 const results = [];
