@@ -20,22 +20,51 @@ const args = process.argv.slice(2);
 // that job touches, tests included. A Gem cannot take the whole-project bundles (too large), so each job gets its own file.
 const jobIndex = args.indexOf('--job');
 const job = jobIndex >= 0 ? args[jobIndex + 1] : null;
-const JOB_DOCS = ['CLAUDE.md', 'docs/milestone-fusion.md', 'docs/fusion-gemini-jobs.md'];
-// A Gemini chat cuts an attached file off somewhere past 60 KB, so a job's bundle is split into parts no bigger than this.
-const PART_CHARS = 40_000;
+// The project rules are in the Gem's instructions, so a job file holds only the job list and the code that job touches.
+const JOB_DOCS = ['docs/fusion-gemini-jobs.md'];
+// A Gemini message reads only about 80 KB of attachments in all (one file or several: the rest comes through cut off or
+// empty), so a job file is kept under this, and the script warns when one is not.
+const JOB_LIMIT_CHARS = 60_000;
 const JOBS = {
-  1: ['src/render/parts', 'src/render/flightView/plume.ts', 'src/render/flightView/vesselGraphic.ts', 'src/render/flightView/partDrawing.test.ts', 'data/parts.json', 'src/sim/data/partSchema.ts'],
-  2: ['src/render/planetShape.ts', 'src/render/sceneBackdrop.ts', 'src/render/cloudField.ts', 'src/render/flightView/ground.ts', 'src/render/flightView/sky.ts', 'src/render/flightView/clouds.ts', 'src/render/mapView/mapView.ts', 'data/bodies.json', 'src/sim/data/bodySchema.ts', 'src/sim/bodies/system.ts'],
-  3: ['src/ui/hud', 'src/ui/hud.css', 'src/app/hudExtras.ts', 'src/app/warpMeter.ts', 'src/sim/world/fuelUpkeep.ts', 'src/sim/world/burnWarp.ts', 'src/sim/vessel/assemble.ts', 'src/ui/format.ts'],
-  4: ['src/sim/world/burnWarp.ts', 'src/sim/world/warp.ts', 'src/sim/world/state.ts', 'src/sim/world/burnWarp.test.ts', 'src/render/mapView', 'src/sim/testing/sim.ts'],
-  5: ['src/sim/world/advanceVessel.ts', 'src/sim/power/summary.ts', 'src/sim/vessel/assemble.ts', 'src/sim/vessel/engine.ts', 'src/sim/data/partSchema.ts', 'data/parts.json'],
-  6: ['src/sim/world/commands.ts', 'src/sim/vessel/sizing.ts', 'src/sim/vessel/overlap.ts', 'src/sim/vessel/builderWarnings.ts', 'src/ui/builderPanel.ts', 'src/sim/data/partSchema.ts', 'src/sim/data/blueprintSchema.ts', 'src/sim/bodies/atmosphere.ts'],
-  7: ['src/sim/world/spawn.ts', 'src/sim/world/records.ts', 'src/sim/career/rules.ts', 'src/ui/mainMenu.ts', 'src/ui/recordsScreen.ts', 'src/ui/settingsScreen.ts'],
-  8: ['src/audio', 'src/app/hints.ts', 'src/ui/eventMessages.ts', 'src/ui/messages.ts', 'src/sim/world/events.ts', 'src/ui/partMenu.ts'],
-  9: ['data', 'docs/balance-table.md', 'src/sim/career/scienceExport.ts'],
+  1: ['src/render/parts/engines.ts', 'src/render/parts/parts.test.ts', 'src/render/flightView/plume.ts', 'data/parts.json'],
+  '1b': ['src/render/parts/structure.ts', 'src/render/flightView/vesselGraphic.ts', 'data/parts.json'],
+  2: ['src/render/planetShape.ts', 'src/render/flightView/ground.ts', 'src/render/flightView/sky.ts', 'data/bodies.json'],
+  '2b': ['src/render/mapView/mapView.ts', 'data/bodies.json'],
+  3: ['src/app/hudExtras.ts', 'src/ui/hud/flightHud.ts', 'src/ui/hud/flightHud.test.ts', 'src/sim/world/fuelUpkeep.ts'],
+  '3b': ['src/ui/hud/warpIndicator.ts', 'src/ui/hud/warpIndicator.test.ts', 'src/sim/world/burnWarp.ts'],
+  4: ['src/sim/world/burnWarp.ts', 'src/sim/world/burnWarp.test.ts', 'src/sim/world/state.ts'],
+  5: ['src/sim/vessel/engine.ts', 'src/sim/vessel/assemble.ts', 'src/sim/data/partSchema.ts', 'data/parts.json'],
+  6: ['src/sim/world/commands.ts', 'src/sim/vessel/sizing.ts', 'src/sim/vessel/overlap.ts', 'src/sim/bodies/atmosphere.ts'],
+  7: ['src/sim/world/spawn.ts', 'src/sim/world/records.ts', 'src/ui/settingsScreen.ts', 'src/ui/recordsScreen.ts'],
+  8: ['src/app/hints.ts', 'src/ui/eventMessages.ts', 'src/sim/world/events.ts', 'data/parts.json'],
+  9: ['data/parts.json', 'data/bodies.json', 'data/tuning.json', 'data/tech.json'],
 };
+// In a job file the data files are cut to the fusion milestone's entries (with one ordinary part or body kept as an example).
+const FUSION_BODIES = ['tempest', 'titanus', 'aster', 'cradle'];
+function jobText(f, text) {
+  if (job === null) return text;
+  if (f === 'data/parts.json') {
+    const tech = JSON.parse(readFileSync(join(root, 'data/tech.json'), 'utf8'));
+    const fusionNode = tech.nodes.find((n) => n.id === 'fusion');
+    const ids = new Set([...(fusionNode?.unlocks.parts ?? []), 'engine-ion', 'tank']);
+    const data = JSON.parse(text);
+    return `// Cut to the fusion parts, the ion engine and one ordinary tank (the full file has ${data.parts.length} parts).\n` + JSON.stringify({ ...data, parts: data.parts.filter((p) => ids.has(p.id)) }, null, 2);
+  }
+  if (f === 'data/bodies.json') {
+    const data = JSON.parse(text);
+    const key = Object.keys(data).find((k) => Array.isArray(data[k]));
+    return `// Cut to the three giants and Cradle (the full file has every body).\n` + JSON.stringify({ ...data, [key]: data[key].filter((b) => FUSION_BODIES.includes(b.id)) }, null, 2);
+  }
+  if (f === 'data/tuning.json') return `// Cut to the fusion block.\n` + JSON.stringify({ fusion: JSON.parse(text).fusion }, null, 2);
+  if (f === 'data/tech.json') {
+    const data = JSON.parse(text);
+    const key = Object.keys(data).find((k) => Array.isArray(data[k]));
+    return `// Cut to the fusion node and the nodes it requires.\n` + JSON.stringify({ [key]: data[key].filter((n) => ['fusion', 'nuclear', 'fission'].includes(n.id)) }, null, 2);
+  }
+  return text;
+}
 if (job !== null && !JOBS[job]) {
-  console.error(`No job "${job}". Jobs are 1 to 9 (docs/fusion-gemini-jobs.md).`);
+  console.error(`No job "${job}". Jobs are 1, 1b, 2, 2b, 3, 3b and 4 to 9 (docs/fusion-gemini-jobs.md).`);
   process.exit(1);
 }
 const withTests = args.includes('--tests') || job !== null;
@@ -66,7 +95,7 @@ const fence = (f) => {
 };
 
 function fileBlock(f) {
-  const text = readFileSync(join(root, f), 'utf8');
+  const text = jobText(f, readFileSync(join(root, f), 'utf8'));
   // Four backticks, so Markdown files with their own code blocks stay intact.
   return `\n## File: ${f}\n\n\`\`\`\`${fence(f)}\n${text.replace(/\s+$/, '')}\n\`\`\`\`\n`;
 }
@@ -107,33 +136,10 @@ if (customPaths.length > 0) {
     process.exit(1);
   }
   if (job !== null) {
-    // Old parts of this job go first, then the files are packed in order into parts of at most PART_CHARS (a file larger than
-    // that gets a part of its own).
     for (const name of readdirSync(outDir)) if (name.startsWith(`job-${job}-`) || name === `job-${job}.md`) rmSync(join(outDir, name));
-    const parts = [];
-    let current = [];
-    let size = 0;
-    for (const f of files) {
-      const length = fileBlock(f).length;
-      if (current.length > 0 && size + length > PART_CHARS) {
-        parts.push(current);
-        current = [];
-        size = 0;
-      }
-      current.push(f);
-      size += length;
-    }
-    if (current.length > 0) parts.push(current);
-    parts.forEach((partFiles, index) => {
-      results.push(
-        writeBundle(
-          `job-${job}-part${index + 1}.md`,
-          `fusion job ${job}, part ${index + 1} of ${parts.length}`,
-          `Part ${index + 1} of ${parts.length} of the files for fusion job ${job} (docs/fusion-gemini-jobs.md). Read every part before answering.`,
-          partFiles,
-        ),
-      );
-    });
+    results.push(writeBundle(`job-${job}.md`, `fusion job ${job}`, `The job list and the files for fusion job ${job} (docs/fusion-gemini-jobs.md).`, files));
+    const chars = readFileSync(join(outDir, `job-${job}.md`), 'utf8').length;
+    if (chars > JOB_LIMIT_CHARS) console.warn(`job-${job}.md is ${Math.round(chars / 1000)} KB, over the ${JOB_LIMIT_CHARS / 1000} KB Gemini reads whole.`);
   } else results.push(
     writeBundle(
       'custom.md',

@@ -17,8 +17,8 @@ Claude built the simplest working version of every step in `docs/milestone-fusio
 - **Test scenario:** Dev panel → "Fusion ship at Tempest".
 
 ## How to run each job
-1. Run `npm run bundle -- --job N` (N is the job number). It writes `gemini-bundle/job-N-part1.md`, `job-N-part2.md` and so on: the rules, these two fusion docs and only the code that job touches, cut into parts of about 40 KB, because Gemini cuts off a single attachment past about 60 KB. (Leave the Gem's knowledge empty.)
-2. Start a new chat in the Gem, attach **every** `gemini-bundle/job-N-partK.md` file for that job to one message (the + or paperclip button; you can select them all at once), and paste: "Do job N from docs/fusion-gemini-jobs.md in the attached files. Read every part first. Answer with one unified diff (git format, paths starting with a/ and b/), all files in a single code block. New files must appear in the diff too. Then a "Wiring for Claude" section."
+1. Run `npm run bundle -- --job N` (N is the job number, such as 1 or 1b). It writes one file, `gemini-bundle/job-N.md`: this job list and only the code that job touches, with the data files cut to the fusion entries. A Gemini message reads only about 80 KB of attachments in all, split into several files or not, so every job file is kept under 60 KB (the script warns if one is not). The rules are in the Gem's instructions. Leave the Gem's knowledge empty.
+2. Start a new chat in the Gem, attach `gemini-bundle/job-N.md` (the + or paperclip button), and paste: "Do job N from docs/fusion-gemini-jobs.md in the attached file. Answer with one unified diff (git format, paths starting with a/ and b/), all files in a single code block. New files must appear in the diff too. Then a "Wiring for Claude" section."
 3. **Before the first job only:** run `git add -A` once (a checkpoint; it commits nothing).
 4. Copy Gemini's diff (the copy button on its code block), then run `pbpaste | git apply --3way` in Terminal, in the project folder.
 5. Run the job's test command, then `npm run typecheck`. If either fails, paste the output to Gemini, ask for a corrected diff, undo (`git restore .` then `git clean -fd src data docs`), and apply the new diff.
@@ -26,17 +26,17 @@ Claude built the simplest working version of every step in `docs/milestone-fusio
 
 ## Jobs (in this order)
 
-**Job 1: engine and part art** (recipe 6, polish from screenshots)
+**Job 1: engine and part art** (recipe 6, polish from screenshots). Two chats: **job 1** is the two engines (first bullet), **job 1b** the tanks and other parts (the rest).
 - Give the Fusion Drive and the Fusion Torch an engine form of their own in `src/render/parts/engines.ts`, with a blue-white plume.
 - Draw the Sphere Tank and the inflated Inflatable Sphere as circles, not boxes, and the packed Inflatable Sphere as a folded bundle.
 - Frost the Cryo Tank. Draw the scoop as an intake, the Magnetic Scoop as a ring, and the Cryo-Cooler as a finned box.
 - Test: `npx vitest run src/render` must pass. The test "every engine in the game has a form of its own" fails until this is done.
 
-**Job 2: gas giant looks** (recipe 6)
-- Cloud bands for the three giants in the flight view and on the map. Rings for Titanus. No ground drawn at the floor.
+**Job 2: gas giant looks** (recipe 6). Two chats: **job 2** is the flight view, **job 2b** the map.
+- Cloud bands for the three giants in the flight view (job 2) and on the map (job 2b). Rings for Titanus. No ground drawn at the floor.
 - Test: `npx vitest run src/render`
 
-**Job 3: panels and readouts** (recipe 2 and recipe 1)
+**Job 3: panels and readouts** (recipe 2 and recipe 1). Two chats: **job 3** is the Resources panel lines, **job 3b** the BURN WARP tag.
 - In the Resources panel, show chemical propellant, deuterium and helium-3 on separate lines. Today they are added together, which is wrong.
 - Add a harvest line while collecting: kg per hour, using `collectionKgS` from `world/fuelUpkeep.ts`.
 - Add a boil-off line: kg per day lost, using `boilOffRates`.
@@ -47,7 +47,7 @@ Claude built the simplest working version of every step in `docs/milestone-fusio
 - A new file, `src/sim/world/thrustPath.ts`, with `thrustPath(world, sim, aheadS)`. It returns points that copy the flown vessel forward with `burnAdvanceFlown` (`world/burnWarp.ts`), in slices of one tick at the current warp, up to `tuning.fusion.burnWarp.pathAheadS`, or until the burn stops. Return the vessel's positions relative to its body, as `{ x, y, bodyId }[]`.
 - A new file, `src/render/mapView/thrustPathLayer.ts`, draws it as a dashed orange line.
 - Include `thrustPath.test.ts`: the path's last point must match where `tickWorld` takes the vessel over the same number of ticks.
-- End with a "Wiring for Claude" section saying where it should be called.
+- End with a "Wiring for Claude" section saying where it should be called (the map view is not attached; Claude connects the layer).
 
 **Job 5: fusion engine ignition and standby** (recipe 7)
 - A new file, `src/sim/world/fusionEngine.ts`, using the `engine.fusion` data already in `parts.json`: `ignitionKg`, `ignitionJ`, `spoolS`, `standbyFraction`, `powerW`, `wasteW`.
