@@ -125,14 +125,14 @@ Also count shared helpers in `src/sim/math/`, and refactors of the code above, e
 
 ## Current state
 
-All planned milestones through Milestone KS are built; the list and what each holds are in `docs/handoff.md`. The transfer planner (Milestone 12p, `docs/milestone-12p.md`) is built. Not built: the rest of Milestone 12 (porkchop plot, aerocapture prediction), Milestones 13 and later (`docs/roadmap.md`). **Focus (2026-12-03): Science and Sandbox modes. No career work for now** (the balance-audit proposals in `docs/balance-audit.md` and the failing career checks wait). Every liquid engine already gimbals (solid, ion and resistojet do not), and RCS has an off switch (B, the HUD light, and a "No RCS" game option). **Next work is the user's choice;** ask, don't pick.
+All planned milestones through Milestone KS are built; the list and what each holds are in `docs/handoff.md`. The transfer planner (Milestone 12p, `docs/milestone-12p.md`) is built. Not built: the rest of Milestone 12 (porkchop plot, aerocapture prediction), Milestones 13 and later (`docs/roadmap.md`). **Focus (2026-12-03): Science and Sandbox modes. No career work for now** (the balance-audit proposals in `docs/balance-audit.md` and the failing career checks wait). Every liquid engine already gimbals (solid, ion and resistojet do not), and RCS has an off switch (B, the HUD light, and a "No RCS" game option). **Designed, not built: the fusion milestone** (`docs/milestone-fusion.md`: fusion fuels, burn warp, three gas giants); it waits on the user's answers to its questions. **Next work is the user's choice;** ask, don't pick.
 
 ## Design decisions in brief
 
 The full list, with dates and reasons, is in `docs/decisions.md`.
 
-- **Scope:** Eras 0–4 only; inner system only (Halcyon the star; Ember, Vesper, Cradle with Lumen and Pip, Rust with Flint and Ash). The user declined the Shards and Hearth.
-- **Removed:** N-body, wings, fins and lift (no spaceplanes, jets or runway), ullage, joints and flex, signal delay, dust storms, boil-off, oceans. One generic propellant; engines differ by Isp and thrust.
+- **Scope:** Eras 0–4 only; inner system only (Halcyon the star; Ember, Vesper, Cradle with Lumen and Pip, Rust with Flint and Ash). The user declined the Shards and Hearth. Exception (2026-12-04): the fusion milestone adds the gas giants Tempest, Titanus and Aster.
+- **Removed:** N-body, wings, fins and lift (no spaceplanes, jets or runway), ullage, joints and flex, signal delay, dust storms, oceans. One chemical propellant; engines differ by Isp and thrust. The fusion milestone adds fusion fuels (D, He-3) as a separate family, with boil-off.
 - **Changed:** fun before realism; ~1/10 scale with real gravity; bodies rotate; Isp vs pressure is core. Reliability failures are off unless a game's rules switch them on. Sandbox is everything unlocked with no money.
 - **Saves:** save format 20; designs and blueprints format 5 (workbench 3). Every bump adds a migration and an old-version fixture. The design library is shared by all saves. History of the formats: search `docs/decisions.md` for "save format".
 - **Text:** user-facing text uses American spelling; identifiers and saved names do not change.
