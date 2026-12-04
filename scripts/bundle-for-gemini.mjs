@@ -32,7 +32,7 @@ const JOBS = {
   '2b': ['src/render/mapView/mapView.ts', 'data/bodies.json'],
   3: ['src/app/hudExtras.ts', 'src/ui/hud/flightHud.ts', 'src/ui/hud/flightHud.test.ts', 'src/sim/world/fuelUpkeep.ts'],
   '3b': ['src/ui/hud/warpIndicator.ts', 'src/ui/hud/warpIndicator.test.ts', 'src/sim/world/burnWarp.ts'],
-  4: ['src/sim/world/burnWarp.ts', 'src/sim/world/burnWarp.test.ts', 'src/sim/world/state.ts'],
+  4: ['src/sim/world/burnWarp.ts', 'src/sim/world/burnWarp.test.ts', 'src/sim/world/warp.ts', 'src/sim/world/context.ts', 'src/render/mapView/conicPath.ts', 'data/tuning.json'],
   5: ['src/sim/vessel/engine.ts', 'src/sim/vessel/assemble.ts', 'src/sim/data/partSchema.ts', 'data/parts.json'],
   6: ['src/sim/world/commands.ts', 'src/sim/vessel/sizing.ts', 'src/sim/vessel/overlap.ts', 'src/sim/bodies/atmosphere.ts'],
   7: ['src/sim/world/spawn.ts', 'src/sim/world/records.ts', 'src/ui/settingsScreen.ts', 'src/ui/recordsScreen.ts'],
