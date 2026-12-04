@@ -56,7 +56,10 @@ export function massProps(assembly: Assembly, propellant: PropellantState): Mass
     const radiusM = part.diameterM / 2;
     const offsetM = part.centreM - comM;
     const acrossOffsetM = part.acrossM - comAcrossM;
-    inertiaKgM2 += (partMass * (3 * radiusM ** 2 + part.heightM ** 2)) / 12 + partMass * (offsetM ** 2 + acrossOffsetM ** 2);
+    // A sphere tank (Milestone F) is a solid sphere, 2mr²/5; every other part the cylinder it always was.
+    const sphere = (part.def.tank?.sphere || part.def.tank?.inflatable) && part.heightM === part.diameterM;
+    const ownKgM2 = sphere ? (2 * partMass * radiusM ** 2) / 5 : (partMass * (3 * radiusM ** 2 + part.heightM ** 2)) / 12;
+    inertiaKgM2 += ownKgM2 + partMass * (offsetM ** 2 + acrossOffsetM ** 2);
   }
 
   return { massKg, propellantKg, comM, comAcrossM, inertiaKgM2 };

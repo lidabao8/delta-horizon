@@ -3,7 +3,7 @@ import type { Blueprint } from '../data/blueprintSchema';
 import { landedPose } from '../flight/contact';
 import { STOWED } from '../flight/parachute';
 import type { StateVector } from '../orbit/kepler';
-import { assemble, fullPropellant } from '../vessel/assemble';
+import { assemble, fullPropellant, type Assembly } from '../vessel/assemble';
 import { massProps, standingHeightM } from '../vessel/massProps';
 import { activeEngine, withStages } from '../vessel/staging';
 import type { SimContext } from './context';
@@ -39,7 +39,8 @@ function addVessel(
     id: `vessel-${world.nextVesselNumber}`,
     name: blueprint.name,
     blueprint,
-    propellant: fullPropellant(assemble(blueprint, sim.catalog)),
+    // In Science and Career (Milestone F) fusion tanks launch empty: their fuel is skimmed from the gas giants. Sandbox fills them.
+    propellant: world.career ? withoutFusionFuel(assemble(blueprint, sim.catalog)) : fullPropellant(assemble(blueprint, sim.catalog)),
     bodyId,
     motion,
     angleRad,
@@ -132,4 +133,11 @@ export function spawnInFlight(
   getBody(sim.bodies, bodyId);
   const motion: Motion = { kind: 'physics', r: state.r, v: state.v };
   return addVessel(world, blueprint, bodyId, motion, angleRad, 0, engineIgnited, sim);
+}
+
+/** Every chemical tank full and every fusion tank empty (Milestone F). */
+function withoutFusionFuel(assembly: Assembly): Record<string, number> {
+  const propellant = fullPropellant(assembly);
+  for (const part of assembly.allParts) if (part.fuel !== undefined && part.def.tank) propellant[part.instanceId] = 0;
+  return propellant;
 }

@@ -37,6 +37,8 @@ const OrbitSchema = z.strictObject({
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a color like "#3fa9f5"');
 
 /** How the body is drawn. The sim never reads this. */
+const nonNegativeNumber = z.number().nonnegative();
+
 const AppearanceSchema = z.strictObject({
   /** The surface layer. */
   groundColor: hexColor,
@@ -92,6 +94,18 @@ export const BodySchema = z
      * a few kilometres of a launch site. Absent: a smooth sphere.
      */
     terrain: z.strictObject({ amplitudeM: positive, wavelengthM: positive, seed: z.number().int() }).optional(),
+    /**
+     * A gas giant (Milestone F): no surface at its radius (the 1-bar cloud tops). The air keeps thickening below it, and the
+     * only "ground" is a floor `floorDepthM` below the radius that nothing survives. `harvest` is the fusion fuel its air
+     * yields: `dipYield` kg per kg of air an atmospheric scoop takes in, and `passiveKgPerDay` per magnetic scoop at the cloud
+     * tops (falling with the square of the distance, out to `passiveReachRadii` radii).
+     */
+    gasGiant: z
+      .strictObject({
+        floorDepthM: positive,
+        harvest: z.strictObject({ fuel: z.enum(['deuterium', 'helium3']), dipYield: positive, passiveKgPerDay: nonNegativeNumber, passiveReachRadii: positive }),
+      })
+      .optional(),
     appearance: AppearanceSchema,
   })
   .superRefine((body, ctx) => {

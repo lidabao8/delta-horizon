@@ -14,9 +14,9 @@ const DAY = 86_400;
 
 describe('the inner system', () => {
   it('has Halcyon, Ember, Vesper, Cradle (Lumen, Pip), Rust (Flint and Ash), with the parents the plan says', () => {
-    expect(system.list.map((b) => b.id)).toEqual(['halcyon', 'ember', 'vesper', 'cradle', 'lumen', 'pip', 'rust', 'flint', 'ash']);
+    expect(system.list.map((b) => b.id)).toEqual(['halcyon', 'ember', 'vesper', 'cradle', 'lumen', 'pip', 'rust', 'flint', 'ash', 'tempest', 'titanus', 'aster']);
     expect(body('rust').childIds).toEqual(['flint', 'ash']);
-    expect(body('halcyon').childIds).toEqual(['ember', 'vesper', 'cradle', 'rust']);
+    expect(body('halcyon').childIds).toEqual(['ember', 'vesper', 'cradle', 'rust', 'tempest', 'titanus', 'aster']);
   });
 
   it('years: Ember 28 days, Vesper 71, Cradle 116, Rust 217', () => {

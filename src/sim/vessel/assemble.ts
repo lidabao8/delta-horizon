@@ -27,6 +27,8 @@ export interface StackPart {
   readonly stage: number | null;
   /** Radial decouplers: whether propellant flows inward through it. False for every other part. */
   readonly crossfeed: boolean;
+  /** Milestone F: the fusion fuel a fusion tank holds or a fusion engine burns. Absent on every other part (chemical propellant). */
+  readonly fuel?: FusionFuel;
   /** Milestone LF: a tank's colour scheme, for drawing only (the sim never reads it). */
   readonly skin?: string;
   /** A tapering stack decoupler's top width as a fraction of its bottom one, for drawing only (absent: a cylinder). */
@@ -138,6 +140,15 @@ export function assemble(blueprint: Blueprint, catalog: Catalog): Assembly {
   }
   return assembly;
 }
+
+/** The two fusion fuels (Milestone F). */
+export type FusionFuel = 'deuterium' | 'helium3';
+
+/** What a tank holds or an engine (or RCS block, or fuel cell) burns: chemical propellant unless it is a fusion part (Milestone F). */
+export type FuelKind = 'propellant' | FusionFuel;
+export const fuelOf = (part: Pick<StackPart, 'fuel'>): FuelKind => part.fuel ?? 'propellant';
+/** Each fuel's name for the player. */
+export const FUEL_NAMES: Readonly<Record<FuelKind, string>> = { propellant: 'Propellant', deuterium: 'Deuterium', helium3: 'Helium-3' };
 
 /** Propellant per tank instance, in kilograms. Part of a vessel's saved state. */
 export type PropellantState = Readonly<Record<string, number>>;

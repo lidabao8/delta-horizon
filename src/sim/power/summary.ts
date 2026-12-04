@@ -102,4 +102,5 @@ export const extendedSet = (panels: Readonly<Record<string, { readonly out: bool
   new Set(Object.entries(panels ?? {}).filter(([, state]) => state.out).map(([id]) => id));
 
 /** The tanks a fuel cell can burn from, in the vessel's part order. */
-export const tankParts = (assembly: Assembly): readonly StackPart[] => assembly.allParts.filter((part) => part.propellantCapacityKg > 0);
+/** The chemical propellant tanks a fuel cell draws on (fusion tanks, Milestone F, never feed one). */
+export const tankParts = (assembly: Assembly): readonly StackPart[] => assembly.allParts.filter((part) => part.propellantCapacityKg > 0 && part.fuel === undefined);

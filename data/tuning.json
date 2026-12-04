@@ -42,5 +42,23 @@
   "camera": {
     "alignToVerticalBelowM": 30000,
     "alignBlendOutByM": 60000
+  },
+  "fusion": {
+    "fuels": {
+      "deuterium": { "densityKgM3": 160, "boilOffPerDay": 0.005 },
+      "helium3": { "densityKgM3": 60, "boilOffPerDay": 0.01 }
+    },
+    "boilOffSunFloor": 0.25,
+    "burnWarp": {
+      "stepOrbitFraction": 0.005,
+      "maxStepS": 3600,
+      "airStepS": 0.25,
+      "soiApproachFraction": 0.2,
+      "maxStepsPerTick": 4000,
+      "airMaxFactor": 100,
+      "airMaxQPa": 2000,
+      "maxFactor": 100000,
+      "pathAheadS": 5184000
+    }
   }
 }

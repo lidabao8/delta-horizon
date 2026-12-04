@@ -37,6 +37,32 @@ const rootBody = (sim: SimContext) => getBody(sim.bodies, sim.bodies.homeId);
 export const lowOrbitAltitudeM = (radiusM: number, airTopM: number): number => Math.max(airTopM > 0 ? airTopM + 20_000 : 0, 0.2 * radiusM);
 
 /** Two scenarios for each world beyond Cradle's moon Lumen (Milestone 11b): a low orbit round it, and the rocket standing on its ground. */
+/** Milestone F: a fusion ship in a high orbit round Tempest, with scoops and a cryo-cooler, for burn warp and harvesting. */
+function fusionScenarios(): Scenario[] {
+  return [
+    {
+      id: 'fusion-tempest',
+      name: 'Fusion ship at Tempest',
+      description: 'A Fusion Drive ship with an atmospheric scoop, a deuterium sphere (half full) and a helium-3 tank, in orbit 600 km above Tempest.',
+      build: (sim) => {
+        const body = getBody(sim.bodies, 'tempest');
+        const radiusM = body.radiusM + 600_000;
+        const speedMS = Math.sqrt(body.mu / radiusM);
+        const blueprint = blueprintFromStack('Torch Skimmer', [
+          { id: 'scoop', partId: 'atmo-scoop' },
+          { id: 'capsule', partId: 'capsule' },
+          { id: 'sphere', partId: 'sphere-tank', params: { diameterM: 4 } },
+          { id: 'he3', partId: 'cryo-tank', params: { diameterM: 2, lengthM: 3, fuel: 'helium3' } },
+          { id: 'engine', partId: 'fusion-drive' },
+        ]);
+        const world = spawnInFlight(emptyWorld(), blueprint, 'tempest', { r: { x: 0, y: radiusM }, v: { x: speedMS, y: 0 } }, 0, sim, true).world;
+        const vessel = world.vessels[0]!;
+        return { ...world, vessels: [{ ...vessel, propellant: { ...vessel.propellant, sphere: (vessel.propellant['sphere'] ?? 0) / 2 } }] };
+      },
+    },
+  ];
+}
+
 function otherWorldScenarios(): Scenario[] {
   return ['ember', 'vesper', 'rust', 'pip', 'flint', 'ash'].flatMap((id): Scenario[] => [
     {
@@ -454,6 +480,7 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   ...otherWorldScenarios(),
+  ...fusionScenarios(),
   {
     id: 'transfer-rust',
     name: 'On the way to Rust',

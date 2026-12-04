@@ -318,7 +318,8 @@
         "thrustVacN": 1500,
         "ispVacS": 4000,
         "ispSlS": 150,
-        "drawW": 1000
+        "drawW": 1000,
+        "burnWarp": true
       }
     },
     {
@@ -958,6 +959,202 @@
       "antenna": {
         "rangeM": 12000000000,
         "relay": true
+      }
+    },
+    {
+      "id": "cryo-tank",
+      "name": "Cryo Tank",
+      "dryMassKg": 0,
+      "diameterM": 2.0,
+      "heightM": 3.0,
+      "crashToleranceMS": 8,
+      "costFunds": 0,
+      "drag": {
+        "topCd": 0.9375,
+        "bottomCd": 1.25
+      },
+      "tank": {
+        "minDiameterM": 0.5,
+        "maxDiameterM": 4.0,
+        "minLengthM": 0.375,
+        "maxLengthM": 9.5,
+        "propellantDensityKgM3": 160,
+        "dryMassFraction": 0.12,
+        "fusion": true
+      },
+      "maxAmbientPressurePa": 400000
+    },
+    {
+      "id": "sphere-tank",
+      "name": "Sphere Tank",
+      "dryMassKg": 0,
+      "diameterM": 3.0,
+      "heightM": 3.0,
+      "crashToleranceMS": 8,
+      "costFunds": 0,
+      "drag": {
+        "topCd": 0.5,
+        "bottomCd": 0.5
+      },
+      "tank": {
+        "minDiameterM": 1.0,
+        "maxDiameterM": 6.0,
+        "minLengthM": 1.0,
+        "maxLengthM": 6.0,
+        "propellantDensityKgM3": 160,
+        "dryMassFraction": 0.07,
+        "fusion": true,
+        "sphere": true
+      },
+      "maxAmbientPressurePa": 400000
+    },
+    {
+      "id": "inflatable-tank",
+      "name": "Inflatable Sphere",
+      "dryMassKg": 50,
+      "diameterM": 1.25,
+      "heightM": 1.0,
+      "crashToleranceMS": 6,
+      "costFunds": 6000,
+      "drag": {
+        "topCd": 0.5,
+        "bottomCd": 0.5
+      },
+      "tank": {
+        "minDiameterM": 1.25,
+        "maxDiameterM": 1.25,
+        "minLengthM": 1.0,
+        "maxLengthM": 1.0,
+        "propellantDensityKgM3": 160,
+        "dryMassFraction": 0.025,
+        "fusion": true,
+        "boilOffFactor": 3,
+        "inflatable": {
+          "minDiameterM": 4,
+          "maxDiameterM": 14,
+          "defaultDiameterM": 8,
+          "maxQPa": 300,
+          "crashToleranceMS": 3
+        }
+      },
+      "maxAmbientPressurePa": 200000
+    },
+    {
+      "id": "fusion-drive",
+      "name": "Fusion Drive",
+      "dryMassKg": 8000,
+      "diameterM": 2.0,
+      "heightM": 3.0,
+      "crashToleranceMS": 8,
+      "costFunds": 60000,
+      "drag": {
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
+      },
+      "engine": {
+        "thrustVacN": 6000,
+        "ispVacS": 20000,
+        "ispSlS": 1000,
+        "gimbalDeg": 1,
+        "fusion": {
+          "helium3": {
+            "thrustVacN": 4000,
+            "ispVacS": 50000,
+            "ispSlS": 2500
+          },
+          "ignitionKg": 25,
+          "ignitionJ": 1000000,
+          "spoolS": 30,
+          "standbyFraction": 0.04,
+          "powerW": 30000,
+          "wasteW": 6000000
+        },
+        "heatFraction": 0.00001,
+        "burnWarp": true
+      }
+    },
+    {
+      "id": "fusion-torch",
+      "name": "Fusion Torch",
+      "dryMassKg": 25000,
+      "diameterM": 3.5,
+      "heightM": 5.0,
+      "crashToleranceMS": 8,
+      "costFunds": 150000,
+      "drag": {
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
+      },
+      "engine": {
+        "thrustVacN": 60000,
+        "ispVacS": 12000,
+        "ispSlS": 600,
+        "gimbalDeg": 1,
+        "fusion": {
+          "helium3": {
+            "thrustVacN": 45000,
+            "ispVacS": 30000,
+            "ispSlS": 1500
+          },
+          "ignitionKg": 100,
+          "ignitionJ": 4000000,
+          "spoolS": 45,
+          "standbyFraction": 0.04,
+          "powerW": 100000,
+          "wasteW": 30000000
+        },
+        "heatFraction": 0.00001,
+        "burnWarp": true
+      }
+    },
+    {
+      "id": "atmo-scoop",
+      "name": "Atmospheric Scoop",
+      "dryMassKg": 1200,
+      "diameterM": 2.0,
+      "heightM": 1.5,
+      "crashToleranceMS": 8,
+      "costFunds": 20000,
+      "drag": {
+        "topCd": 1.0,
+        "bottomCd": 1.25
+      },
+      "maxTempK": 2000,
+      "scoop": {
+        "intakeAreaM2": 3,
+        "maxKgS": 0.03
+      }
+    },
+    {
+      "id": "mag-scoop",
+      "name": "Magnetic Scoop",
+      "dryMassKg": 600,
+      "diameterM": 0.5,
+      "heightM": 1.5,
+      "crashToleranceMS": 8,
+      "costFunds": 15000,
+      "drag": {
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
+      },
+      "sideMount": true,
+      "magneticScoop": true
+    },
+    {
+      "id": "cryo-cooler",
+      "name": "Cryo-Cooler",
+      "dryMassKg": 300,
+      "diameterM": 0.5,
+      "heightM": 1.0,
+      "crashToleranceMS": 8,
+      "costFunds": 8000,
+      "drag": {
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
+      },
+      "sideMount": true,
+      "cryoCooler": {
+        "volumeM3": 300
       }
     }
   ]

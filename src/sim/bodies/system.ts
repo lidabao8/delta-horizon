@@ -40,6 +40,11 @@ export interface Body {
   readonly surfaceHeat: { readonly fluxWm2: number; readonly reachM: number } | null;
   /** Milestone LF: the body's terrain (`bodies/terrain.ts`), or null for a smooth sphere. */
   readonly terrain: { readonly amplitudeM: number; readonly wavelengthM: number; readonly seed: number } | null;
+  /** A gas giant (Milestone F), or null: its floor depth below the radius and the fuel its air yields. */
+  readonly gasGiant: {
+    readonly floorDepthM: number;
+    readonly harvest: { readonly fuel: 'deuterium' | 'helium3'; readonly dipYield: number; readonly passiveKgPerDay: number; readonly passiveReachRadii: number };
+  } | null;
 }
 
 export interface BodySystem {
@@ -115,6 +120,7 @@ export function buildBodySystem(defs: readonly BodyDef[]): BodySystem {
       isStar: def.star === true,
       surfaceHeat: def.surfaceHeat ?? null,
       terrain: def.terrain ?? null,
+      gasGiant: def.gasGiant ?? null,
     };
     bodies[body.id] = body;
     list.push(body);

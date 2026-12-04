@@ -1,0 +1,132 @@
+import { getBody, bodyStateAt } from '../bodies/system';
+import { FIXED_DT_S } from '../constants';
+import { sasTarget } from '../flight/sas';
+import { vesselAssembly } from '../vessel/merged';
+import { advanceVessel, electricDrawW, engineStatus, rcsFiring } from './advanceVessel';
+import { advanceCharge } from './charge';
+import { upkeepFuel } from './fuelUpkeep';
+import type { SimContext } from './context';
+import type { SimEvent } from './events';
+import { railsBlocker } from './rails';
+import { changeBody, soiChangedEvent, soiTarget } from './soi';
+import { NO_TRANSLATE, type VesselState, type WorldState } from './state';
+
+/**
+ * Burn warp (Milestone F): the flown vessel keeps thrusting while time runs faster than the engines' 4× limit, as long as
+ * every engine burning is marked `burnWarp` (fusion drives, the ion engine). At the physics levels above 4× (8×, 16×) it is
+ * ordinary physics, every fixed step taken. At the rails levels it is stepped here: the same `advanceVessel` as a physics
+ * step, with a longer step chosen from the vessel's state (a small share of its local orbital time scale, shorter near a
+ * sphere-of-influence edge or the top of an atmosphere), and its attitude held where SAS points (no turning in between).
+ * Every other vessel stays on rails. Burn warp needs vacuum: it ends at the top of an atmosphere, and with the burn.
+ */
+
+/** True when the vessel is burning, and only engines that may burn in burn warp, with no RCS firing. */
+export function burnWarpOnly(vessel: VesselState, sim: SimContext): boolean {
+  if (vessel.motion.kind !== 'physics' || vessel.isDebris) return false;
+  const assembly = vesselAssembly(vessel, sim.catalog);
+  const status = engineStatus(vessel, assembly);
+  if (!status.burning || rcsFiring(vessel, assembly, sim.catalog.tuning)) return false;
+  return status.burningEngines.every((burning) => burning.engine.part.def.engine?.burnWarp === true);
+}
+
+/** Why the flown vessel cannot be in rails-level burn warp now, or null when it can. */
+export function burnWarpBlocker(vessel: VesselState, sim: SimContext): 'engines' | 'atmosphere' | 'parachute' | null {
+  if (!sim.catalog.tuning.fusion || !burnWarpOnly(vessel, sim)) return 'engines';
+  if (vessel.parachute.status === 'deployed') return 'parachute';
+  // The air (and the day-side heat zone) is judged as for rails warp, with the engines left out.
+  if (railsBlocker({ ...vessel, throttle: 0, translate: NO_TRANSLATE }, sim) === 'atmosphere') return 'atmosphere';
+  return null;
+}
+
+/** The step burn warp takes from this state (s): never past what keeps the path and the boundaries ahead accurate. */
+export function burnStepS(vessel: VesselState, sim: SimContext): number {
+  const tuning = sim.catalog.tuning.fusion!.burnWarp;
+  if (vessel.motion.kind !== 'physics') return FIXED_DT_S;
+  const { r, v } = vessel.motion;
+  const body = getBody(sim.bodies, vessel.bodyId);
+  const distanceM = Math.hypot(r.x, r.y);
+  const speedMS = Math.max(Math.hypot(v.x, v.y), 1);
+  let stepS = Math.min(tuning.maxStepS, tuning.stepOrbitFraction * Math.sqrt(distanceM ** 3 / body.mu));
+  // Close to leaving the sphere of influence: no more than a share of the way to its edge per step.
+  if (body.parentId !== null) stepS = Math.min(stepS, (tuning.soiApproachFraction * Math.max(body.soiRadiusM - distanceM, 0)) / speedMS);
+  return Math.max(FIXED_DT_S, stepS);
+}
+
+/** The step, with the children's spheres and the top of the atmosphere taken into account at `timeS`. */
+export function burnStepAtS(vessel: VesselState, timeS: number, sim: SimContext): number {
+  const tuning = sim.catalog.tuning.fusion!.burnWarp;
+  let stepS = burnStepS(vessel, sim);
+  if (vessel.motion.kind !== 'physics') return stepS;
+  const { r, v } = vessel.motion;
+  const body = getBody(sim.bodies, vessel.bodyId);
+  for (const childId of body.childIds) {
+    const child = getBody(sim.bodies, childId);
+    const state = bodyStateAt(child, timeS);
+    const gapM = Math.hypot(r.x - state.r.x, r.y - state.r.y) - child.soiRadiusM;
+    const closingMS = Math.max(Math.hypot(v.x - state.v.x, v.y - state.v.y), 1);
+    stepS = Math.min(stepS, (tuning.soiApproachFraction * Math.max(gapM, 0)) / closingMS);
+  }
+  if (body.atmosphere) {
+    const gapM = Math.hypot(r.x, r.y) - body.radiusM - body.atmosphere.topAltitudeM;
+    stepS = Math.min(stepS, (tuning.soiApproachFraction * Math.max(gapM, 0)) / Math.max(Math.hypot(v.x, v.y), 1));
+  }
+  return Math.max(FIXED_DT_S, stepS);
+}
+
+/** The vessel with its nose held where SAS points (or where it points now, with SAS off), not turning. */
+function heldAttitude(vessel: VesselState): VesselState {
+  if (vessel.motion.kind !== 'physics') return vessel;
+  const { r, v } = vessel.motion;
+  const aim = sasTarget({ mode: vessel.sasMode, holdAngleRad: vessel.sasHoldAngleRad, velocity: v, angleRad: vessel.angleRad, position: r, burnDirectionRad: null, targetDirectionRad: null });
+  return { ...vessel, angleRad: aim ?? vessel.angleRad, angularRateRadS: 0, steer: 0 };
+}
+
+export interface BurnAdvance {
+  readonly world: WorldState;
+  readonly events: readonly SimEvent[];
+  /** Why burn warp ended during the advance (the world is then at that moment), or null if it ran to the end. */
+  readonly ended: 'engines' | 'atmosphere' | 'parachute' | 'destroyed' | null;
+}
+
+/**
+ * Moves the flown vessel from the world's time to `toS` by burn-warp steps (the rest of the world is not touched, and its
+ * clock is set to where the flown vessel got to). Stops early when burn warp may not go on.
+ */
+export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext): BurnAdvance {
+  const events: SimEvent[] = [];
+  let vessel = world.vessels.find((candidate) => candidate.id === world.activeVesselId);
+  if (!vessel) return { world: { ...world, timeS: toS }, events, ended: null };
+  let timeS = world.timeS;
+  let ended: BurnAdvance['ended'] = null;
+  while (timeS < toS) {
+    const blocker = burnWarpBlocker(vessel, sim);
+    if (blocker) {
+      ended = blocker;
+      break;
+    }
+    const dtS = Math.min(toS - timeS, burnStepAtS(vessel, timeS, sim));
+    const stepped = advanceVessel(heldAttitude(vessel), timeS, dtS, sim, null, world.rules);
+    events.push(...stepped.events);
+    if (!stepped.vessel) {
+      ended = 'destroyed';
+      vessel = undefined;
+      timeS += dtS;
+      break;
+    }
+    const assembly = vesselAssembly(stepped.vessel, sim.catalog);
+    vessel = advanceCharge(stepped.vessel, assembly, timeS, timeS + dtS, sim, electricDrawW(stepped.vessel, assembly));
+    vessel = upkeepFuel(vessel, timeS, timeS + dtS, sim);
+    timeS += dtS;
+    const target = soiTarget(vessel, timeS, sim);
+    if (target !== null) {
+      events.push(soiChangedEvent(vessel, target, timeS));
+      vessel = changeBody(vessel, target, timeS, sim);
+    }
+  }
+  const vessels = vessel ? world.vessels.map((candidate) => (candidate.id === vessel!.id ? vessel! : candidate)) : world.vessels.filter((candidate) => candidate.id !== world.activeVesselId);
+  return { world: { ...world, timeS, vessels, activeVesselId: vessel ? world.activeVesselId : null }, events, ended };
+}
+
+/** How long a span (s) the flown vessel can be burn-warped through in one tick, at most `spanS`. */
+export const burnSpanS = (vessel: VesselState, timeS: number, spanS: number, sim: SimContext): number =>
+  Math.min(spanS, sim.catalog.tuning.fusion!.burnWarp.maxStepsPerTick * burnStepAtS(vessel, timeS, sim));

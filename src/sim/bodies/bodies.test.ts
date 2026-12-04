@@ -41,7 +41,7 @@ describe('the body figures in the Milestone 1 plan', () => {
     const halcyon = getBody(system, 'halcyon');
     expect(halcyon.soiRadiusM).toBe(Infinity);
     expect(halcyon.orbit).toBeNull();
-    expect(halcyon.childIds).toEqual(['ember', 'vesper', 'cradle', 'rust']);
+    expect(halcyon.childIds).toEqual(['ember', 'vesper', 'cradle', 'rust', 'tempest', 'titanus', 'aster']);
     expect(system.rootId).toBe('halcyon');
     expect(system.homeId).toBe('cradle');
     expect(cradle.childIds).toEqual(['lumen', 'pip']);

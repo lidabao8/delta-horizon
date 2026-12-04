@@ -1,6 +1,6 @@
 import type { Blueprint, PartInstance } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
-import type { StackPart } from './assemble';
+import type { FusionFuel, StackPart } from './assemble';
 
 export type Sized = Omit<StackPart, 'bottomM' | 'centreM' | 'acrossM' | 'column'>;
 
@@ -15,7 +15,34 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
   let propellantCapacityKg = 0;
   // The definition this instance uses: the catalog's own, except for a solid motor resized away from its catalog size.
   let sizedDef = def;
-  if (def.tank) {
+  let fuel: FusionFuel | undefined;
+  if (def.tank?.fusion) {
+    const tank = def.tank;
+    fuel = params.fuel ?? 'deuterium';
+    const fuelDensityKgM3 = catalog.tuning.fusion?.fuels[fuel].densityKgM3 ?? tank.propellantDensityKgM3;
+    let volumeM3: number;
+    let holds = true;
+    if (tank.inflatable) {
+      // Packed at the catalog size until inflated; its mass is always the inflated sphere's.
+      const inflatedM = Math.min(tank.inflatable.maxDiameterM, Math.max(tank.inflatable.minDiameterM, params.inflatedDiameterM ?? tank.inflatable.defaultDiameterM));
+      volumeM3 = (Math.PI * inflatedM ** 3) / 6;
+      if (params.inflated) {
+        diameterM = inflatedM;
+        heightM = inflatedM;
+        sizedDef = { ...def, maxQPa: tank.inflatable.maxQPa, crashToleranceMS: tank.inflatable.crashToleranceMS };
+      } else holds = false;
+    } else if (tank.sphere) {
+      diameterM = params.diameterM ?? def.diameterM;
+      heightM = diameterM;
+      volumeM3 = (Math.PI * diameterM ** 3) / 6;
+    } else {
+      diameterM = params.diameterM ?? def.diameterM;
+      heightM = params.lengthM ?? def.heightM;
+      volumeM3 = Math.PI * (diameterM / 2) ** 2 * heightM;
+    }
+    dryMassKg += volumeM3 * tank.propellantDensityKgM3 * tank.dryMassFraction;
+    propellantCapacityKg = holds ? volumeM3 * fuelDensityKgM3 : 0;
+  } else if (def.tank) {
     diameterM = params.diameterM ?? def.diameterM;
     heightM = params.lengthM ?? def.heightM;
     const volumeM3 = Math.PI * (diameterM / 2) ** 2 * heightM;
@@ -28,6 +55,12 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
       dryMassKg = def.dryMassKg * scale;
     }
     dryMassKg += propellantCapacityKg * def.tank.dryMassFraction;
+  }
+
+  // A fusion engine (Milestone F) burns the fuel its params name: on helium-3 its thrust and Isp are the helium-3 figures.
+  if (def.engine?.fusion) {
+    fuel = params.fuel ?? 'deuterium';
+    if (fuel === 'helium3') sizedDef = { ...def, engine: { ...def.engine, ...def.engine.fusion.helium3 } };
   }
 
   // A resizable part (the nose cone) keeps the catalog's figures exactly at its catalog size, and scales its mass with its volume away from it.
@@ -55,6 +88,7 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
     parentId: instance.attachedTo?.instanceId ?? null,
     stage: instance.stage ?? null,
     crossfeed: Boolean(def.radialDecoupler && params.crossfeed),
+    ...(fuel ? { fuel } : {}),
     ...(def.tank && params.skin ? { skin: params.skin } : {}),
     ...(strutSpan ? { strutSpan } : {}),
     ...(def.decoupler && def.resize && params.topFraction !== undefined && params.topFraction < 1 ? { topFraction: params.topFraction } : {}),

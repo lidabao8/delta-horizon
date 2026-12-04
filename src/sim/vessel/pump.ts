@@ -1,4 +1,4 @@
-import type { Assembly, PropellantState, StackPart } from './assemble';
+import { fuelOf, type Assembly, type PropellantState, type StackPart } from './assemble';
 
 /**
  * Pumping propellant by hand between the tanks of one vessel (Milestone 7
@@ -7,7 +7,7 @@ import type { Assembly, PropellantState, StackPart } from './assemble';
  */
 
 /** Why two tanks cannot be pumped between, or null when they can. */
-export type PumpBlocker = 'sameTank' | 'notATank' | 'walled' | null;
+export type PumpBlocker = 'sameTank' | 'notATank' | 'otherFuel' | 'walled' | null;
 
 /**
  * Whether a part stops propellant moving through it: a stack decoupler, a
@@ -64,6 +64,8 @@ export function pumpBlocker(assembly: Assembly, fromId: string, toId: string): P
   const to = assembly.allParts.find((part) => part.instanceId === toId);
   // A solid motor's propellant is its own and cannot be pumped into or out of it (Milestone 10).
   if (!from || !to || from.propellantCapacityKg <= 0 || to.propellantCapacityKg <= 0 || from.def.engine?.solid || to.def.engine?.solid) return 'notATank';
+  // Fuels never mix (Milestone F): chemical propellant, deuterium and helium-3 move only between tanks that hold the same.
+  if (fuelOf(from) !== fuelOf(to)) return 'otherFuel';
   return pumpableTanks(assembly, fromId).some((tank) => tank.instanceId === toId) ? null : 'walled';
 }
 

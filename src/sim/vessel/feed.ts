@@ -1,4 +1,4 @@
-import { acrossSpanM, alongSpanM, partUp, type Assembly, type PropellantState, type StackPart } from './assemble';
+import { acrossSpanM, alongSpanM, fuelOf, partUp, type Assembly, type PropellantState, type StackPart } from './assemble';
 
 /**
  * Which tanks feed which engines, and in what order.
@@ -89,7 +89,8 @@ function topology(assembly: Assembly): Topology {
     while (queue.length > 0) {
       const { part, from } = queue.shift()!;
       // A solid motor's propellant is its own: no other engine draws on it, and it draws on no other tank.
-      if (part.propellantCapacityKg > 0 && (!part.def.engine?.solid || part === engine)) reach.push(part);
+      // An engine reaches only tanks of the fuel it burns (Milestone F): chemical engines and RCS chemical tanks, a fusion engine its own fuel's.
+      if (part.propellantCapacityKg > 0 && (!part.def.engine?.solid || part === engine) && fuelOf(part) === fuelOf(engine)) reach.push(part);
       if (engine.def.engine?.solid && part === engine) continue;
       let next: StackPart[];
       // A stack decoupler and a docking port are walls (engines never draw across a dock).

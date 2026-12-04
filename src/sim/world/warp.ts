@@ -15,6 +15,8 @@ import { updateCareer } from '../career/update';
 import { stopsAtItsTime } from './warpTarget';
 import { fastWarpBlocker, isFastPhysicsWarp, physicsIndexAtMost } from './fastWarp';
 import { withLiveWorldTarget } from './target';
+import { catchUpFuel } from './fuelUpkeep';
+import { burnAdvanceFlown, burnSpanS, burnWarpBlocker } from './burnWarp';
 import { catchUpCharge } from './charge';
 import { catchUpLanded, landedHeatFailureInS } from './surfaceHeat';
 
@@ -52,6 +54,11 @@ export function setWarp(given: WorldState, index: number, sim: SimContext): Step
 
   if (willBeRails && !wasRails) {
     const blocker = active ? railsBlocker(active, sim) : null;
+    // Burn warp (Milestone F): a vessel burning only burn-warp engines in vacuum stays in physics, stepped by burn warp;
+    // everything else goes on rails as usual.
+    if (active && blocker === 'thrusting' && burnWarpBlocker(active, sim) === null) {
+      return { world: { ...world, warpIndex: target, vessels: world.vessels.map((vessel) => (vessel.id === active.id ? vessel : toRails(vessel, world.timeS))) }, events: refusal };
+    }
     if (active && blocker) {
       // Go as fast as physics warp allows instead: 4× while the engines burn or near the ground, the top level otherwise.
       const fallback = fastWarpBlocker(active, world.timeS, sim) ? enginesIndex : tuning.physicsWarpLevels.length - 1;
@@ -296,6 +303,34 @@ function physicsTargetStop(world: WorldState, stepEvents: readonly SimEvent[]): 
 }
 
 /**
+ * One tick of burn warp (Milestone F): the rails vessels move as in a rails tick, stopping at their events, over no more
+ * time than the flown vessel's burn can be stepped through in one tick; then the flown vessel is burned up to the same moment.
+ * If its burn warp has to end (the burn stops, the air begins), warp drops to normal speed there.
+ */
+function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepResult {
+  const tuning = sim.catalog.tuning;
+  const flown = activeVessel(world)!;
+  const factor = Math.min(warpFactor(world, tuning), tuning.fusion!.burnWarp.maxFactor);
+  const spanS = burnSpanS(flown, world.timeS, factor * FIXED_DT_S, sim);
+  const rails = railsTick(world, spanS, sim);
+  const burned = burnAdvanceFlown({ ...rails.world, timeS: world.timeS }, rails.world.timeS, sim);
+  let next = burned.world;
+  const out = [...events, ...rails.events, ...burned.events];
+  if (burned.ended && burned.ended !== 'destroyed' && isRailsWarp(next, tuning)) {
+    const dropped = setWarp(next, 0, sim);
+    next = dropped.world;
+    const reason = burned.ended === 'atmosphere' ? 'atmosphere' : burned.ended === 'parachute' ? 'parachute' : 'engines';
+    out.push(...dropped.events, { type: 'warpStopped', timeS: next.timeS, vesselId: flown.id, reason });
+  }
+  // If the burn stopped short, the clock stays where it stopped: the rails vessels are functions of time and simply read
+  // there (a change of sphere railsTick applied a moment later is still exact, Kepler runs both ways).
+  const charged = catchUpCharge(world, next, sim);
+  const fuelled = { ...charged, vessels: catchUpFuel(world, charged, sim, flown.id) };
+  const career = updateCareer(fuelled, sim);
+  return { world: career.world, events: [...out, ...career.events] };
+}
+
+/**
  * Advances the world by one tick of the main loop (1/60 s of real time).
  * Commands apply first. Then, in physics warp, that many fixed steps run; in
  * rails warp, the clock jumps ahead by the warp factor, stopping at events.
@@ -317,13 +352,28 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     events.push(...dropped.events);
   }
 
+  // Burn warp (Milestone F): the flown vessel is still in physics at a rails level.
+  const burner = isRailsWarp(current, tuning) ? activeVessel(current) : undefined;
+  if (burner && burner.motion.kind === 'physics') {
+    if (burnWarpBlocker(burner, sim) === null) return burnTick(current, events, sim);
+    // The burn is over (throttle shut, fuel out): back on rails if it can go, otherwise out of warp.
+    if (railsBlocker(burner, sim) === null) current = { ...current, vessels: current.vessels.map((vessel) => (vessel === burner ? toRails(vessel, current.timeS) : vessel)) };
+    else {
+      const dropped = setWarp(current, 0, sim);
+      const reason = railsBlocker(burner, sim) === 'atmosphere' ? 'atmosphere' : 'engines';
+      return { world: dropped.world, events: [...events, ...dropped.events, { type: 'warpStopped', timeS: current.timeS, vesselId: burner.id, reason }] };
+    }
+  }
+
   if (isRailsWarp(current, tuning)) {
     const result = railsTick(current, warpFactor(current, tuning) * FIXED_DT_S, sim);
     // Heat and crush of a standing vessel's ground are caught up across the whole tick (Milestone 11d).
     const ground = catchUpLanded(result.world, current.timeS, sim);
     // Charge is caught up across the whole tick too (Milestone 9), along each vessel's path at the start of the tick.
     const charged = catchUpCharge(current, ground.world, sim);
-    const career = updateCareer(charged, sim);
+    // Fusion fuel boils off and scoops collect across the tick too (Milestone F).
+    const fuelled = { ...charged, vessels: catchUpFuel(current, charged, sim) };
+    const career = updateCareer(fuelled, sim);
     return { world: career.world, events: [...events, ...result.events, ...ground.events, ...career.events] };
   }
 

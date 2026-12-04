@@ -44,8 +44,15 @@ const PartParamsSchema = z.strictObject({
   thrustLimit: z.number().min(0.01).max(1).optional(),
   /** Radial decouplers only: let propellant flow inward through it, from the side column to the part it is mounted on. */
   crossfeed: z.boolean().optional(),
-  /** Inflatable heat shields only (Milestone 12t): set when the stage key has inflated it. */
+  /** Inflatable heat shields and inflatable tanks (Milestones 12t and F): set when it has been inflated. */
   inflated: z.literal(true).optional(),
+  /**
+   * Fusion tanks and engines only (Milestone F): the fusion fuel it holds or burns (absent: deuterium). A widening of blueprint
+   * format 5 with no version bump (no older file has it).
+   */
+  fuel: z.enum(['deuterium', 'helium3']).optional(),
+  /** Inflatable tanks only (Milestone F): the diameter it inflates to (m). A widening of format 5 with no version bump. */
+  inflatedDiameterM: z.number().positive().optional(),
   /**
    * Tanks only (Milestone LF): the colour scheme it is painted in, by name (see `render/tankSkins.ts`). Drawing only:
    * nothing in the sim reads it. A widening of blueprint format 4 with no version bump; absent means the plain white.

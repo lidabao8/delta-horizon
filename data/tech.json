@@ -511,6 +511,28 @@
       }
     },
     {
+      "id": "fusion",
+      "name": "Fusion propulsion",
+      "description": "Fusion drives and cryogenic fuel tanks: deuterium and helium-3 skimmed from the gas giants, burned at tens of thousands of seconds of Isp. Opens: thrusting the whole way to the outer planets.",
+      "costScience": 1500,
+      "requires": [
+        "nuclear",
+        "fission"
+      ],
+      "unlocks": {
+        "parts": [
+          "cryo-tank",
+          "sphere-tank",
+          "inflatable-tank",
+          "fusion-drive",
+          "fusion-torch",
+          "atmo-scoop",
+          "mag-scoop",
+          "cryo-cooler"
+        ]
+      }
+    },
+    {
       "id": "launchpad2",
       "name": "Bigger launchpad",
       "description": "A reinforced pad and a taller service tower: rockets up to 80 t. Opens: first orbits with room to spare, and early trips to Lumen.",

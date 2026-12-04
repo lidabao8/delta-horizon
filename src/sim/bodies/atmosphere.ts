@@ -19,8 +19,10 @@ export const altitudeOf = (body: Body, r: Vec2): number => vlen(r) - body.radius
 export function airAt(body: Body, altitudeM: number): AirState {
   const atmosphere = body.atmosphere;
   if (!atmosphere || altitudeM >= atmosphere.topAltitudeM) return VACUUM;
-  // Below the surface (which a vessel should never be) the air stays at sea-level values.
-  const falloff = Math.exp(-Math.max(altitudeM, 0) / atmosphere.scaleHeightM);
+  // Below the surface (which a vessel should never be) the air stays at sea-level values. A gas giant (Milestone F) has no
+  // surface there: its air keeps thickening down to its floor.
+  const lowestM = body.gasGiant ? -body.gasGiant.floorDepthM : 0;
+  const falloff = Math.exp(-Math.max(altitudeM, lowestM) / atmosphere.scaleHeightM);
   return {
     densityKgM3: atmosphere.seaLevelDensityKgM3 * falloff,
     pressurePa: atmosphere.seaLevelPressurePa * falloff,

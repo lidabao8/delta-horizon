@@ -2,6 +2,7 @@ import { getBody } from '../bodies/system';
 import { surfaceRadiusM } from '../bodies/terrain';
 import type { Tuning } from '../data/tuningSchema';
 import { thrusting } from './advanceVessel';
+import { burnWarpOnly } from './burnWarp';
 import type { SimContext } from './context';
 import { timeToImpact } from './flightPlanning';
 import { vesselKinematics } from './kinematics';
@@ -41,7 +42,8 @@ export const enginesBurning = (vessel: VesselState, sim: SimContext): boolean =>
  */
 export function fastWarpBlocker(vessel: VesselState, timeS: number, sim: SimContext): FastWarpBlocker | null {
   if (vessel.isDebris) return null;
-  if (enginesBurning(vessel, sim)) return 'thrusting';
+  // Engines marked for burn warp (Milestone F) may burn at every physics level; any other engine burning still blocks it.
+  if (enginesBurning(vessel, sim) && !burnWarpOnly(vessel, sim)) return 'thrusting';
   if (vessel.motion.kind === 'landed') return null;
   // Under an open parachute every physics level is allowed, all the way down (the user's choice, 2026-11-30): the descent is slow and
   // the sim still takes every fixed step, so the touchdown is flown exactly as at 1×.

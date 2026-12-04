@@ -38,6 +38,24 @@ const TankSchema = z
     propellantDensityKgM3: positive,
     /** Dry mass of the tank as a fraction of the propellant it holds. */
     dryMassFraction: nonNegative,
+    /**
+     * A fusion fuel tank (Milestone F): it holds deuterium or helium-3 (the blueprint's `fuel` param, default deuterium), never
+     * chemical propellant, and only fusion engines draw on it. Its dry mass is figured against `propellantDensityKgM3`
+     * (deuterium's), what it holds against the fuel's own density (the tuning file's `fusion.fuels`). Absent: chemical propellant.
+     */
+    fusion: z.literal(true).optional(),
+    /** A sphere (Milestone F): one size, its diameter (between the diameter limits); its height is its diameter and it holds πd³/6. */
+    sphere: z.literal(true).optional(),
+    /** How much faster than a plain fusion tank it boils off (Milestone F; absent: 1). */
+    boilOffFactor: positive.optional(),
+    /**
+     * An inflatable sphere (Milestone F): packed at the part's own `diameterM` × `heightM` until inflated (the blueprint's
+     * `inflated`), then a sphere of the blueprint's `inflatedDiameterM` (between these limits; absent: `defaultDiameterM`).
+     * It holds fuel only while inflated, and its mass is always the inflated size's.
+     */
+    inflatable: z
+      .strictObject({ minDiameterM: positive, maxDiameterM: positive, defaultDiameterM: positive, maxQPa: positive, crashToleranceMS: positive })
+      .optional(),
   })
   .superRefine((tank, ctx) => {
     if (tank.minDiameterM > tank.maxDiameterM) {
@@ -78,6 +96,25 @@ const EngineSchema = z
     drawW: positive.optional(),
     /** Its own share of jet power that heats its part (Milestone 12t: the nuclear engine), instead of the tuning file's `engineHeatFraction`. */
     heatFraction: z.number().gt(0).lt(1).optional(),
+    /**
+     * A fusion engine (Milestone F): it burns deuterium or helium-3 (the blueprint's `fuel` param, default deuterium) from fusion
+     * tanks only. `thrustVacN`/`ispVacS`/`ispSlS` above are its figures on deuterium; `helium3` gives them on helium-3. It must be
+     * lit (`ignitionKg` of its fuel and `ignitionJ` of charge, then `spoolS` to full thrust); while lit it burns `standbyFraction`
+     * of its full flow even at zero throttle, makes `powerW`, and gives off `wasteW` of heat its radiators must reject.
+     */
+    fusion: z
+      .strictObject({
+        helium3: z.strictObject({ thrustVacN: positive, ispVacS: positive, ispSlS: positive }),
+        ignitionKg: nonNegative,
+        ignitionJ: nonNegative,
+        spoolS: positive,
+        standbyFraction: z.number().min(0).max(1),
+        powerW: nonNegative,
+        wasteW: positive,
+      })
+      .optional(),
+    /** It may keep burning in burn warp (Milestone F): warp above the engines' limit while only such engines burn. */
+    burnWarp: z.literal(true).optional(),
   })
   .superRefine((engine, ctx) => {
     if (engine.ispSlS > engine.ispVacS) {
@@ -249,6 +286,14 @@ export const PartSchema = z
     launchClamp: z.literal(true).optional(),
     /** A light (Milestone UX): switched on and off for the whole vessel; it shines `rangeM` and draws no charge. */
     light: z.strictObject({ rangeM: positive }).optional(),
+    /**
+     * Fusion fuel upkeep (Milestone F). An atmospheric scoop takes in `intakeAreaM2` of a gas giant's air at the vessel's air
+     * speed and keeps the giant's fuel from it, at most `maxKgS`; a magnetic scoop collects the giant's passive yield with no
+     * drag; a cryo-cooler stops boil-off in up to `volumeM3` of fusion tanks.
+     */
+    scoop: z.strictObject({ intakeAreaM2: positive, maxKgS: positive }).optional(),
+    magneticScoop: z.literal(true).optional(),
+    cryoCooler: z.strictObject({ volumeM3: positive }).optional(),
     /** A part no longer offered (Milestone 12t: the Gimbal Engine): hidden from the builder's parts list, unlocked by no node, but old designs still fly it. */
     retired: z.boolean().optional(),
     /**
@@ -327,7 +372,7 @@ export type RcsDef = z.infer<typeof RcsSchema>;
 
 /** Parts the stage key fires: engines light, decouplers separate, parachutes arm, fairings drop, inflatable shields inflate. */
 export const isStageable = (part: PartDef): boolean =>
-  Boolean(part.engine || part.decoupler || part.radialDecoupler || part.parachute || part.fairing || part.heatShield?.inflatedDiameterM || part.launchClamp);
+  Boolean(part.engine || part.decoupler || part.radialDecoupler || part.parachute || part.fairing || part.heatShield?.inflatedDiameterM || part.tank?.inflatable || part.launchClamp);
 
 /** Main parts that offer left and right side nodes for side parts. */
 /** Any main part has sides that other parts can attach to (Milestone 5: parts attach to whatever they touch). Side parts (legs, RCS blocks, side ports) do not. */

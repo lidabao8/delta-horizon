@@ -3,7 +3,7 @@ import { getBody } from '../sim/bodies/system';
 import { allowed } from '../sim/career/tech';
 import { ispAt } from '../sim/vessel/engine';
 import { vesselAssembly } from '../sim/vessel/merged';
-import { massParts } from '../sim/vessel/assemble';
+import { FUEL_NAMES, fuelOf, massParts } from '../sim/vessel/assemble';
 import { portFacing } from '../sim/vessel/ports';
 import { engineLit, engineStatus, engineSwitchedOff, thrusting } from '../sim/world/advanceVessel';
 import type { Command } from '../sim/world/commands';
@@ -58,12 +58,18 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
 
   if (part.propellantCapacityKg > 0) {
     lines.push({
-      label: 'Propellant',
+      label: FUEL_NAMES[fuelOf(part)],
       value: `${formatMass(vessel.propellant[partId] ?? 0)} / ${formatMass(part.propellantCapacityKg)}`,
       fraction: (vessel.propellant[partId] ?? 0) / part.propellantCapacityKg,
     });
     actions.push({ label: 'Pump from here', title: 'Open the pump with this tank as the source', pump: { from: partId } });
     actions.push({ label: 'Pump into here', title: 'Open the pump with this tank as the destination', pump: { to: partId } });
+  }
+
+  // Milestone F: a fusion engine, or an empty fusion tank, switches between deuterium and helium-3.
+  if (part.fuel !== undefined && (def.engine || (vessel.propellant[partId] ?? 0) <= 0)) {
+    const other = part.fuel === 'deuterium' ? 'helium3' : 'deuterium';
+    actions.push({ label: `Switch to ${FUEL_NAMES[other]}`, title: def.engine ? 'Burn the other fusion fuel' : 'Hold the other fusion fuel (the tank is empty)', command: { type: 'toggleFusionFuel', partId } });
   }
 
   if (def.engine) {

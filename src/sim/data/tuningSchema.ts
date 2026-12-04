@@ -104,6 +104,37 @@ export const TuningSchema = z
         stationRangeM: positive,
       })
       .optional(),
+    /** Milestone F: fusion fuels, burn warp, harvesting and boil-off. Absent: none of it (old tuning files). */
+    fusion: z
+      .strictObject({
+        /** Each fusion fuel: its density (kg/m³) and the share that boils off a day at the home world's distance from the star. */
+        fuels: z.strictObject({
+          deuterium: z.strictObject({ densityKgM3: positive, boilOffPerDay: nonNegative }),
+          helium3: z.strictObject({ densityKgM3: positive, boilOffPerDay: nonNegative }),
+        }),
+        /** Boil-off never falls below this share of its home-distance rate, however far from the star (internal heat). */
+        boilOffSunFloor: z.number().min(0).max(1),
+        burnWarp: z.strictObject({
+          /** Steps per local orbital time scale √(r³/μ): the step is `stepOrbitFraction` × √(r³/μ) at most. */
+          stepOrbitFraction: positive,
+          /** The longest step anywhere (s). */
+          maxStepS: positive,
+          /** The longest step inside an atmosphere (s). */
+          airStepS: positive,
+          /** A step crosses at most this share of the distance to the nearest child body's sphere of influence. */
+          soiApproachFraction: positive,
+          /** The most steps one tick may take; beyond it the warp runs slower than asked. */
+          maxStepsPerTick: z.number().int().positive(),
+          /** The fastest burn warp inside an atmosphere (×), and the dynamic pressure (Pa) above which it is refused there. */
+          airMaxFactor: positive,
+          airMaxQPa: positive,
+          /** The fastest burn warp anywhere (×): the top rails level is held to it while thrusting. */
+          maxFactor: positive,
+          /** How far ahead the map's thrust path runs (s). */
+          pathAheadS: positive,
+        }),
+      })
+      .optional(),
     parachuteOpeningTimeS: positive,
     /** An armed parachute opens by itself once the vessel is descending below this height above the ground (and slow enough). */
     parachuteOpenBelowM: positive,

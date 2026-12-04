@@ -126,7 +126,9 @@ export type Command =
   /** Switches the vessel's RCS off or on (it only matters to a vessel with RCS blocks). */
   | { readonly type: 'toggleRcs' }
   /** Extends or retracts a solar array or radiator (a part of the vessel's own, by id). */
-  | { readonly type: 'toggleExtend'; readonly partId: string };
+  | { readonly type: 'toggleExtend'; readonly partId: string }
+  /** Milestone F: switch a fusion engine, or an empty fusion tank, between deuterium and helium-3. */
+  | { readonly type: 'toggleFusionFuel'; readonly partId: string };
 
 export interface CommandResult {
   readonly world: WorldState;
@@ -365,6 +367,18 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
       return updated(world, { ...vessel, panels: { ...(vessel.panels ?? {}), [command.partId]: { out, atS: world.timeS } } });
     }
 
+    case 'toggleFusionFuel': {
+      // Only the vessel's own parts (not a docked partner's), a fusion engine at any time, a fusion tank only when it is empty.
+      const part = vesselAssembly(vessel, sim.catalog).allParts.find((candidate) => candidate.instanceId === command.partId);
+      const own = vessel.blueprint.parts.find((candidate) => candidate.id === command.partId);
+      if (!part || !own || part.fuel === undefined) return unchanged(world);
+      if (part.def.tank && (vessel.propellant[part.instanceId] ?? 0) > 0) return unchanged(world);
+      const fuel: 'deuterium' | 'helium3' = part.fuel === 'deuterium' ? 'helium3' : 'deuterium';
+      const parts = vessel.blueprint.parts.map((candidate) => (candidate === own ? { ...candidate, params: { ...(candidate.params ?? {}), fuel } } : candidate));
+      const { [part.instanceId]: _gone, ...propellant } = vessel.propellant;
+      return updated(world, { ...vessel, blueprint: { ...vessel.blueprint, parts }, ...(part.def.tank ? { propellant } : {}) });
+    }
+
     case 'toggleRcs': {
       if (world.rules.rcsDisabled) return unchanged(world);
       const { rcsOff: _off, ...rest } = vessel;
@@ -444,7 +458,8 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
   }
 
   // Inflatable heat shields of this stage inflate (Milestone 12t): their part's size follows `params.inflated`.
-  const shields = inStage((def) => def.heatShield?.inflatedDiameterM).map((part) => part.id);
+  // Inflatable tanks (Milestone F) inflate the same way.
+  const shields = inStage((def) => def.heatShield?.inflatedDiameterM || def.tank?.inflatable).map((part) => part.id);
   if (shields.length > 0) {
     kept = { ...kept, blueprint: { ...kept.blueprint, parts: kept.blueprint.parts.map((part) => (shields.includes(part.id) ? inflatedPart(part) : part)) } };
     current = withVessel(current, kept);
@@ -548,7 +563,7 @@ function actionGroup(world: WorldState, vessel: VesselState, group: number, sim:
   }
   if (members.some((part) => defOf(part).leg)) apply({ type: 'toggleLegs' });
   if (members.some((part) => defOf(part).light)) apply({ type: 'toggleLights' });
-  const shields = members.filter((part) => defOf(part).heatShield?.inflatedDiameterM).map((part) => part.id);
+  const shields = members.filter((part) => defOf(part).heatShield?.inflatedDiameterM || defOf(part).tank?.inflatable).map((part) => part.id);
   let flown = findVessel(current, vessel.id)!;
   if (shields.length > 0) {
     flown = { ...flown, blueprint: { ...flown.blueprint, parts: flown.blueprint.parts.map((part) => (shields.includes(part.id) ? inflatedPart(part) : part)) } };

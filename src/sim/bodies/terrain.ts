@@ -60,13 +60,15 @@ export function terrainHeightM(body: Body, longitudeRad: number): number {
 }
 
 /** The highest the terrain can reach (m above the radius): what rails warp and prediction treat as "could touch". */
-export const maxTerrainM = (body: Body): number => (body.terrain ? body.terrain.amplitudeM : 0);
+/** The highest the ground reaches above the radius; for a gas giant (Milestone F), its floor, far below the radius (negative). */
+export const maxTerrainM = (body: Body): number => (body.gasGiant ? -body.gasGiant.floorDepthM : body.terrain ? body.terrain.amplitudeM : 0);
 
 /** Body-fixed longitude of a point (relative to the body's centre) at a moment. */
 export const longitudeOf = (body: Body, r: Vec2, timeS: number): number => Math.atan2(r.y, r.x) - bodyRotationAt(body, timeS);
 
 /** Distance from the body's centre to the ground below a point at a moment: its radius, plus the terrain there. */
 export function surfaceRadiusM(body: Body, r: Vec2, timeS: number): number {
+  if (body.gasGiant) return body.radiusM - body.gasGiant.floorDepthM;
   if (!body.terrain) return body.radiusM;
   return body.radiusM + terrainHeightM(body, longitudeOf(body, r, timeS));
 }

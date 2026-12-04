@@ -5,6 +5,7 @@ import { FIXED_DT_S } from '../constants';
 import { isTargetMode } from '../flight/sas';
 import { advanceVessel, electricDrawW } from './advanceVessel';
 import { advanceCharge, controlLost } from './charge';
+import { upkeepFuel } from './fuelUpkeep';
 import { vesselAssembly } from '../vessel/merged';
 import { massProps } from '../vessel/massProps';
 import { bodyRotationAt, longitudeAt } from '../bodies/rotation';
@@ -58,7 +59,9 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
     const aim = vessel.id === activeVesselId && isTargetMode(vessel.sasMode) ? (targetReadouts(current, sim)?.bearingRad ?? null) : null;
     // No RCS in this game (a rule chosen at creation): every vessel has it switched off.
     const given = current.rules.rcsDisabled && !vessel.rcsOff ? { ...vessel, rcsOff: true as const } : vessel;
-    const stepped = advanceVessel(given, current.timeS, FIXED_DT_S, sim, aim, current.rules);
+    const moved = advanceVessel(given, current.timeS, FIXED_DT_S, sim, aim, current.rules);
+    // Fusion fuel boils off and scoops collect (Milestone F); a vessel without fusion tanks comes back the same object.
+    const stepped = moved.vessel ? { ...moved, vessel: upkeepFuel(moved.vessel, current.timeS, current.timeS + FIXED_DT_S, sim) } : moved;
     // Charge (Milestone 9): every vessel with power parts brings its pool up to the end of the step; others come back untouched.
     const steppedAssembly = stepped.vessel ? vesselAssembly(stepped.vessel, sim.catalog) : null;
     const powered = stepped.vessel ? advanceCharge(stepped.vessel, steppedAssembly!, current.timeS, current.timeS + FIXED_DT_S, sim, electricDrawW(stepped.vessel, steppedAssembly!)) : null;

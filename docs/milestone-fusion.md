@@ -1,6 +1,6 @@
 # Milestone F: fusion drives, the outer giants and burn warp
 
-**Status:** design, written 2026-12-04. Not built. Claude builds the skeleton (steps F1–F7), then Gemini fills in the content (the "Gemini jobs" section), then Claude connects it all.
+**Status:** design, written 2026-12-04. **The simplest working version of every step is built (2026-12-04); what is left is in `docs/fusion-gemini-jobs.md`.** Not built yet: engine ignition and standby, the thrust path, the Inflatable Sphere's rules, records, the Sandbox option, art, panels and text. Claude builds the skeleton (steps F1–F7), then Gemini fills in the content (the "Gemini jobs" section), then Claude connects it all.
 
 **What it adds:**
 - low-thrust fusion engines that keep thrusting during fast time warp ("burn warp")

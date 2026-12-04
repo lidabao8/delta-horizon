@@ -45,6 +45,7 @@ export function pumpRefusalText(assembly: Assembly, propellant: PropellantState,
   if (blocker === 'sameTank') return 'Choose two different tanks';
   if (blocker === 'walled') return 'A decoupler or a free docking port is between them';
   if (blocker === 'notATank') return 'Choose two tanks';
+  if (blocker === 'otherFuel') return 'Those tanks hold different fuels';
   const to = assembly.allParts.find((part) => part.instanceId === toId)!;
   if ((propellant[fromId] ?? 0) <= 0) return 'That tank is empty';
   if ((propellant[toId] ?? 0) >= to.propellantCapacityKg) return 'That tank is full';
