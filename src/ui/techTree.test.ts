@@ -21,7 +21,9 @@ describe('the tech tree layout', () => {
     const nodes = testCatalog().tech;
     const places = layoutTree(nodes);
     const at = new Map(places.map((p) => [p.id, p]));
-    expect(at.get('basics')!.parent).toBeNull();
+    // The free Sounding rockets node is the root since 2026-12-01.
+    expect(at.get('start')!.parent).toBeNull();
+    expect(at.get('basics')!.parent).toBe('start');
     expect(at.get('launchpad3')!.parent).toBe('launchpad2');
     expect(at.get('launchpad2')!.branch).toBe('launchpad2');
     for (const place of places) {

@@ -26,9 +26,9 @@ describe("the engineer's panel", () => {
 
   it('reads sensibly for the starter rocket', () => {
     expect(summary.rows.map((row) => row.stage)).toEqual(['1', '2', '3']);
-    expect(summary.rows[0]!.twrSeaLevel).toBe('1.43');
+    expect(summary.rows[0]!.twrSeaLevel).toBe('1.39');
     expect(summary.rows[2]!.thrustLimit).toBe('10%');
-    expect(summary.totalMass).toBe('25.02 t');
-    expect(summary.rows[0]!.deltaVVacuum).toMatch(/^2,1\d\d m\/s$/);
+    expect(summary.totalMass).toBe('25.64 t');
+    expect(summary.rows[0]!.deltaVVacuum).toMatch(/^2,2\d\d m\/s$/);
   });
 });

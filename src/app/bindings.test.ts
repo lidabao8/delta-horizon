@@ -38,6 +38,7 @@ describe('default bindings', () => {
       previousVessel: '[',
       nextVessel: ']',
       cycleTarget: 'Y',
+      toggleRcs: 'B',
       rcsForward: '↑',
       rcsBack: '↓',
       rcsLeft: '←',

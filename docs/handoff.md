@@ -28,7 +28,6 @@ Short on purpose. **Search this file for the area you're working on; don't read 
 
 - The balance-audit proposals P1–P8 and five open questions (`docs/balance-audit.md`).
 - The focus is Science and Sandbox; no career work for now.
-- Four UI tests fail since the 2026-12-01 changes (`bindings.test.ts`: RCS key B; `engineerPanel`, `researchAndGoals`, `techTree`). Not fixed yet.
 
 ## Flight checks
 

@@ -28,11 +28,12 @@ describe('goals', () => {
 describe('research node states', () => {
   const career = newCareer(catalog);
   it('tells apart researched, short of science, waiting for a milestone and waiting for research', () => {
-    expect(nodeState(career, node('basics'))).toBe('done');
-    expect(nodeState(career, node('staging'))).toBe('needsScience');
-    expect(nodeState({ ...career, science: 100 }, node('staging'))).toBe('ready');
-    expect(nodeState({ ...career, science: 1000, researched: ['basics', 'sas'] }, node('navigation'))).toBe('needsMilestone');
-    expect(nodeState({ ...career, science: 1000, researched: ['basics', 'sas'], milestones: ['orbit'] }, node('navigation'))).toBe('ready');
+    // A new career starts with the free Sounding rockets node (2026-12-01); Liquid engines is the first to buy.
+    expect(nodeState(career, node('start'))).toBe('done');
+    expect(nodeState(career, node('basics'))).toBe('needsScience');
+    expect(nodeState({ ...career, science: 100 }, node('basics'))).toBe('ready');
+    expect(nodeState({ ...career, science: 1000, researched: ['start', 'basics', 'sas'] }, node('navigation'))).toBe('needsMilestone');
+    expect(nodeState({ ...career, science: 1000, researched: ['start', 'basics', 'sas'], milestones: ['orbit'] }, node('navigation'))).toBe('ready');
     expect(nodeState(career, node('heavyTankage'))).toBe('needsResearch');
   });
 });
