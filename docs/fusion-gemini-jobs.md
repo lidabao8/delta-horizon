@@ -18,7 +18,7 @@ Claude built the simplest working version of every step in `docs/milestone-fusio
 
 ## How to run each job
 1. Run `npm run bundle -- --job N` (N is the job number, such as 1 or 1b). It writes one file, `gemini-bundle/job-N.md`: this job list and only the code that job touches, with the data files cut to the fusion entries. A Gemini message reads only about 80 KB of attachments in all, split into several files or not, so every job file is kept under 60 KB (the script warns if one is not). The rules are in the Gem's instructions. Leave the Gem's knowledge empty.
-2. Start a new chat in the Gem, attach `gemini-bundle/job-N.md` (the + or paperclip button), and paste: "Do job N from docs/fusion-gemini-jobs.md in the attached file. Answer with one unified diff (git format, paths starting with a/ and b/), all files in a single code block. New files must appear in the diff too. Then a "Wiring for Claude" section."
+2. Start a new chat in the Gem, attach `gemini-bundle/job-N.md` (the + or paperclip button), and paste: "Do job N from docs/fusion-gemini-jobs.md in the attached file. Answer with one unified diff (git format, paths starting with a/ and b/), all files in a single code block. New files must appear in the diff too. Then a "Wiring for Claude" section." Gemini sees an attached file only in the message it came with, so each job is one message: the file and this prompt together. If a test fails, redo the job in a new chat with the error added to the prompt.
 3. **Before the first job only:** run `git add -A` once (a checkpoint; it commits nothing).
 4. Copy Gemini's diff (the copy button on its code block), then run `pbpaste | git apply --3way` in Terminal, in the project folder.
 5. Run the job's test command, then `npm run typecheck`. If either fails, paste the output to Gemini, ask for a corrected diff, undo (`git restore .` then `git clean -fd src data docs`), and apply the new diff.
@@ -59,7 +59,7 @@ Claude built the simplest working version of every step in `docs/milestone-fusio
   - `radiatorThrottleLimit(assembly)`: the share of the engines' `wasteW` the radiators can reject
 - Include tests for each. **Don't edit `advanceVessel.ts`.** List under "Wiring for Claude" what needs to change there, and what the vessel must save (a save format change).
 
-**Job 6: Inflatable Sphere rules** (recipe 7)
+**Job 6: Inflatable Sphere rules** (recipe 7). Two chats: **job 6** is refusing to inflate (first bullet), **job 6b** the builder (the rest).
 - Refuse to inflate inside an atmosphere, or above 50 Pa dynamic pressure, with a message.
 - In the builder, check the inflated outline for overlaps.
 - In the builder, add a slider for the inflated size (`inflatedDiameterM`, 4–14 m).
@@ -71,8 +71,7 @@ Claude built the simplest working version of every step in `docs/milestone-fusio
 - Fastest-trip records in `world/records.ts`: time from launch to entering each giant's sphere of influence.
 - Tests for both.
 
-**Job 8: text and sounds** (recipes 1, 3, 4 and 5)
-- Part descriptions and tooltips.
+**Job 8: hints and sounds** (recipes 1, 3, 4 and 5). Two chats: **job 8** is the hints, **job 8b** the sounds.
 - A hint the first time the player reaches a gas giant ("Dip into the air with a scoop, or orbit with a magnetic scoop").
 - A hint when fusion fuel boils off.
 - Sounds: the fusion hum, the scoop rumble, the inflation.

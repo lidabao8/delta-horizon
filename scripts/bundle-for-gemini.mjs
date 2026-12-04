@@ -32,17 +32,25 @@ const JOBS = {
   '2b': ['src/render/mapView/mapView.ts', 'data/bodies.json'],
   3: ['src/app/hudExtras.ts', 'src/ui/hud/flightHud.ts', 'src/ui/hud/flightHud.test.ts', 'src/sim/world/fuelUpkeep.ts'],
   '3b': ['src/ui/hud/warpIndicator.ts', 'src/ui/hud/warpIndicator.test.ts', 'src/sim/world/burnWarp.ts'],
-  4: ['src/sim/world/burnWarp.ts', 'src/sim/world/burnWarp.test.ts', 'src/sim/world/warp.ts', 'src/sim/world/context.ts', 'src/render/mapView/conicPath.ts', 'data/tuning.json'],
+  4: ['src/sim/world/burnWarp.ts', 'src/sim/world/burnWarp.test.ts', 'src/sim/world/warp.ts', 'src/sim/world/context.ts', 'src/sim/world/state.ts', 'src/render/mapView/conicPath.ts', 'data/tuning.json'],
   5: ['src/sim/vessel/engine.ts', 'src/sim/vessel/assemble.ts', 'src/sim/data/partSchema.ts', 'data/parts.json'],
-  6: ['src/sim/world/commands.ts', 'src/sim/vessel/sizing.ts', 'src/sim/vessel/overlap.ts', 'src/sim/bodies/atmosphere.ts'],
+  6: ['src/sim/world/commands.ts', 'src/sim/world/events.ts', 'src/sim/bodies/atmosphere.ts'],
+  '6b': ['src/ui/builderPanel.ts', 'src/sim/vessel/overlap.ts', 'src/sim/vessel/sizing.ts', 'src/sim/vessel/placement.ts', 'src/sim/vessel/builderWarnings.ts', 'data/parts.json'],
   7: ['src/sim/world/spawn.ts', 'src/sim/world/records.ts', 'src/ui/settingsScreen.ts', 'src/ui/recordsScreen.ts'],
-  8: ['src/app/hints.ts', 'src/ui/eventMessages.ts', 'src/sim/world/events.ts', 'data/parts.json'],
+  8: ['src/app/hints.ts', 'src/app/hints.test.ts', 'src/sim/world/events.ts', 'data/bodies.json'],
+  '8b': ['src/audio/eventSounds.ts', 'src/audio/audioEngine.ts', 'src/audio/synth.ts', 'src/audio/mix.ts', 'src/audio/audio.test.ts', 'src/sim/world/events.ts'],
   9: ['data/parts.json', 'data/bodies.json', 'data/tuning.json', 'data/tech.json'],
 };
 // In a job file the data files are cut to the fusion milestone's entries (with one ordinary part or body kept as an example).
 const FUSION_BODIES = ['tempest', 'titanus', 'aster', 'cradle'];
 function jobText(f, text) {
   if (job === null) return text;
+  // The job list is cut to what already works and this job's own section.
+  if (f === 'docs/fusion-gemini-jobs.md') {
+    const own = text.match(new RegExp(`\\*\\*Job ${parseInt(job, 10)}:[\\s\\S]*?(?=\\n\\*\\*Job |\\n## )`));
+    const works = text.match(/## What already works[\s\S]*?(?=\n## )/);
+    return `# Fusion milestone: Gemini job ${job}\n\n${works ? works[0] : ''}\n## Your job (job ${job})\n${own ? own[0] : ''}\nDon't ask for more files: where something is not attached, work from what you can see and list any guesses under "Wiring for Claude".\n`;
+  }
   if (f === 'data/parts.json') {
     const tech = JSON.parse(readFileSync(join(root, 'data/tech.json'), 'utf8'));
     const fusionNode = tech.nodes.find((n) => n.id === 'fusion');
@@ -64,7 +72,7 @@ function jobText(f, text) {
   return text;
 }
 if (job !== null && !JOBS[job]) {
-  console.error(`No job "${job}". Jobs are 1, 1b, 2, 2b, 3, 3b and 4 to 9 (docs/fusion-gemini-jobs.md).`);
+  console.error(`No job "${job}". Jobs are 1, 1b, 2, 2b, 3, 3b, 4, 5, 6, 6b, 7, 8, 8b and 9 (docs/fusion-gemini-jobs.md).`);
   process.exit(1);
 }
 const withTests = args.includes('--tests') || job !== null;
