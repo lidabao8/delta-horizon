@@ -19,10 +19,10 @@ Claude built the simplest working version of every step in `docs/milestone-fusio
 ## How to run each job
 1. Run `npm run bundle` once before you start, and re-upload the bundle files to the Gem.
 2. Start a new chat in the Gem. Paste: "Read docs/milestone-fusion.md and docs/fusion-gemini-jobs.md in the knowledge files. Do job N." Then add the job's text below.
-3. Apply Gemini's answer: copy the diff, then run `pbpaste | git apply --3way`.
-4. Run the test command named in the job. If anything fails, paste the output back to Gemini and ask for a fix. Repeat until it passes.
-5. Then run `npm run typecheck`. It must print no errors.
-6. Move on to the next job. **Don't commit.** Bring everything to Claude at the end (see the last section).
+3. **Before the first job only:** run `git add -A` once (a checkpoint; it commits nothing).
+4. Copy Gemini's diff (the copy button on its code block), then run `pbpaste | git apply --3way` in Terminal, in the project folder.
+5. Run the job's test command, then `npm run typecheck`. If either fails, paste the output to Gemini, ask for a corrected diff, undo (`git restore .` then `git clean -fd src data docs`), and apply the new diff.
+6. When both pass, run `git add -A` (the next checkpoint) and go on to the next job. Don't commit: Claude commits after reviewing.
 
 ## Jobs (in this order)
 
