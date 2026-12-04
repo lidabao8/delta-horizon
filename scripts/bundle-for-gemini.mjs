@@ -16,8 +16,28 @@ const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: '
 const outDir = join(root, 'gemini-bundle');
 
 const args = process.argv.slice(2);
-const withTests = args.includes('--tests');
-const customPaths = args.filter((a) => !a.startsWith('--'));
+// `--job N` (the fusion jobs in docs/fusion-gemini-jobs.md): one small file with the rules, the fusion docs and only the code
+// that job touches, tests included. A Gem cannot take the whole-project bundles (too large), so each job gets its own file.
+const jobIndex = args.indexOf('--job');
+const job = jobIndex >= 0 ? args[jobIndex + 1] : null;
+const JOB_DOCS = ['CLAUDE.md', 'docs/gemini-gem.md', 'docs/milestone-fusion.md', 'docs/fusion-gemini-jobs.md'];
+const JOBS = {
+  1: ['src/render/parts', 'src/render/flightView/plume.ts', 'src/render/flightView/vesselGraphic.ts', 'src/render/flightView/partDrawing.test.ts', 'data/parts.json', 'src/sim/data/partSchema.ts'],
+  2: ['src/render/planetShape.ts', 'src/render/sceneBackdrop.ts', 'src/render/cloudField.ts', 'src/render/flightView/ground.ts', 'src/render/flightView/sky.ts', 'src/render/flightView/clouds.ts', 'src/render/mapView/mapView.ts', 'data/bodies.json', 'src/sim/data/bodySchema.ts', 'src/sim/bodies/system.ts'],
+  3: ['src/ui/hud', 'src/ui/hud.css', 'src/app/hudExtras.ts', 'src/app/warpMeter.ts', 'src/sim/world/fuelUpkeep.ts', 'src/sim/world/burnWarp.ts', 'src/sim/vessel/assemble.ts', 'src/ui/format.ts'],
+  4: ['src/sim/world/burnWarp.ts', 'src/sim/world/warp.ts', 'src/sim/world/state.ts', 'src/sim/world/burnWarp.test.ts', 'src/render/mapView', 'src/sim/testing/sim.ts'],
+  5: ['src/sim/world/advanceVessel.ts', 'src/sim/power/summary.ts', 'src/sim/vessel/assemble.ts', 'src/sim/vessel/engine.ts', 'src/sim/data/partSchema.ts', 'data/parts.json'],
+  6: ['src/sim/world/commands.ts', 'src/sim/vessel/sizing.ts', 'src/sim/vessel/overlap.ts', 'src/sim/vessel/builderWarnings.ts', 'src/ui/builderPanel.ts', 'src/sim/data/partSchema.ts', 'src/sim/data/blueprintSchema.ts', 'src/sim/bodies/atmosphere.ts'],
+  7: ['src/sim/world/spawn.ts', 'src/sim/world/records.ts', 'src/sim/career/rules.ts', 'src/ui/mainMenu.ts', 'src/ui/recordsScreen.ts', 'src/ui/settingsScreen.ts'],
+  8: ['src/audio', 'src/app/hints.ts', 'src/ui/eventMessages.ts', 'src/ui/messages.ts', 'src/sim/world/events.ts', 'src/ui/partMenu.ts'],
+  9: ['data', 'docs/balance-table.md', 'src/sim/career/scienceExport.ts'],
+};
+if (job !== null && !JOBS[job]) {
+  console.error(`No job "${job}". Jobs are 1 to 9 (docs/fusion-gemini-jobs.md).`);
+  process.exit(1);
+}
+const withTests = args.includes('--tests') || job !== null;
+const customPaths = job !== null ? [...JOB_DOCS, ...JOBS[job]] : args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--job');
 
 const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' })
   .split('\n')
@@ -86,8 +106,8 @@ if (customPaths.length > 0) {
   }
   results.push(
     writeBundle(
-      'custom.md',
-      'selected files',
+      job !== null ? `job-${job}.md` : 'custom.md',
+      job !== null ? `fusion job ${job}` : 'selected files',
       'The files picked for this task. The project rules are in CLAUDE.md (in project.md or the Gem).',
       files,
     ),
