@@ -3,13 +3,13 @@
 > Generated from `data/*.json` by `src/sim/career/balanceTable.ts`. Do not edit by hand: run
 > `UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts` after a data change. The test fails while this file is stale.
 
-**47 parts, 34 tech nodes (8408 science in all), 17 milestones.**
+**55 parts, 35 tech nodes (7643 science in all), 17 milestones.**
 
 ## Parts
 
 | Part | Mass (kg) | Cost | Size (m) | What it does | Unlocked by |
 |---|---:|---:|---|---|---|
-| Capsule | 800 | ₣4,000 | 1 × 1 | crewed command; battery 2 MJ; radio 50 Mm; Crew report: base 5, cap 5, sent 100% (landed, lowAir, highAir, lowSpace, highSpace; biomes landed, lowAir) | Sounding rockets |
+| Capsule | 800 | ₣4,000 | 1 × 1 | crewed command; battery 2 MJ; radio 50 Mm; Crew report: base 8, cap 8, sent 100% (landed, lowAir, highAir, lowSpace, highSpace; biomes landed, lowAir) | Sounding rockets |
 | Propellant Tank | — | ₣150/m³ | 1 × 1.5 | dry 10% of propellant; 0.5–4 m wide | Liquid engines |
 | Engine A | 700 | ₣3,000 | 1 × 1.25 | 400 kN, Isp 320/280 s; gimbal 3° | Liquid engines |
 | Gimbal Engine | 850 | ₣4,500 | 1 × 1.25 | 400 kN, Isp 320/280 s; gimbal 6° | — |
@@ -39,8 +39,8 @@
 | Side Docking Port | 50 | ₣800 | 0.375 × 0.75 | docking port | Docking |
 | Thermometer | 10 | ₣300 | 0.25 × 0.125 | Thermometer: base 8, cap 8, sent 50% (landed, lowAir, highAir, lowSpace; biomes landed, lowSpace) | Basic instruments |
 | Barometer | 10 | ₣400 | 0.25 × 0.125 | Barometer: base 12, cap 12, sent 50% (landed, lowAir, highAir; biomes landed, lowAir) | Basic instruments |
-| Magnetometer | 15 | ₣900 | 0.25 × 0.125 | Magnetometer: base 20, cap 22, sent 40% (highAir, lowSpace, highSpace; biomes lowSpace) | Magnetic fields |
-| Seismometer | 30 | ₣1,200 | 0.25 × 0.125 | Seismometer: base 20, cap 22, sent 45% (landed; biomes landed) | Surface science |
+| Magnetometer | 15 | ₣900 | 0.25 × 0.125 | Magnetometer: base 16, cap 20, sent 50% (highAir, lowSpace, highSpace; biomes none) | Magnetic fields |
+| Seismometer | 30 | ₣1,200 | 0.25 × 0.125 | Seismometer: base 24, cap 30, sent 50% (landed; biomes landed) | Surface science |
 | Probe Core | 60 | ₣1,500 | 1 × 0.5 | probe, 25 W (+30 W SAS); battery 100 kJ; radio 30 Mm | Probes |
 | Battery Pack | 90 | ₣1,200 | 1 × 0.5 | battery 1.5 MJ | Solar power |
 | Battery Cell | 12 | ₣300 | 0.25 × 0.125 | battery 100 kJ | Probes |
@@ -56,6 +56,14 @@
 | Dish Antenna | 20 | ₣1,500 | 0.375 × 0.375 | radio 20 Gm | Dish antennas |
 | Relay Dish | 45 | ₣4,000 | 0.75 × 0.75 | radio 80 Gm, relay | Relays and fuel cells |
 | Small Relay | 30 | ₣1,800 | 0.5 × 0.5 | radio 12 Gm, relay | Relays and fuel cells |
+| Cryo Tank | — | ₣150/m³ | 2 × 3 | dry 12% of propellant; 0.5–4 m wide | Fusion propulsion |
+| Sphere Tank | — | ₣150/m³ | 3 × 3 | dry 7.000000000000001% of propellant; 1–6 m wide | Fusion propulsion |
+| Inflatable Sphere | — | ₣150/m³ | 1.25 × 1 | dry 2.5% of propellant; 1.25–1.25 m wide | Fusion propulsion |
+| Fusion Drive | 8000 | ₣60,000 | 2 × 3 | 6 kN, Isp 20000/1000 s; gimbal 1° | Fusion propulsion |
+| Fusion Torch | 25000 | ₣150,000 | 3.5 × 5 | 60 kN, Isp 12000/600 s; gimbal 1° | Fusion propulsion |
+| Atmospheric Scoop | 1200 | ₣20,000 | 2 × 1.5 |  | Fusion propulsion |
+| Magnetic Scoop | 600 | ₣15,000 | 0.5 × 1.5 |  | Fusion propulsion |
+| Cryo-Cooler | 300 | ₣8,000 | 0.5 × 1 |  | Fusion propulsion |
 
 Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propellant left (of the share the career paid itself).
 
@@ -79,24 +87,25 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Landing legs | 90 | Lander engine | — | Landing Leg |
 | Docking | 160 | Orbital navigation | orbit | Docking Port, Side Docking Port, RCS Block, SAS target, SAS antiTarget |
 | Basic instruments | 5 | Sounding rockets | — | Thermometer, Barometer |
-| Magnetic fields | 90 | Basic instruments, Stability system | — | Magnetometer |
-| Surface science | 160 | Lander engine | — | Seismometer |
+| Magnetic fields | 45 | Basic instruments, Stability system | — | Magnetometer |
+| Surface science | 90 | Basic instruments, Deep throttling | — | Seismometer |
 | Probes | 45 | Stability system | reachSpace | Probe Core, Battery Cell, Solar Cells, Whip Antenna |
 | Solar power | 90 | Probes | — | Battery Pack, Solar Array |
 | Dish antennas | 160 | Probes | orbit | Long Antenna, Dish Antenna |
 | Relays and fuel cells | 300 | Dish antennas, Solar power | — | Small Relay, Relay Dish |
 | Attitude control | 45 | Stability system | reachSpace | Reaction Wheel |
 | Heavy lifters | 300 | Heavy tanks | returnFromLumen | Heavy Engine, Adapter, tanks ≤ 4 m wide |
-| Electric propulsion | 1000 | Relays and fuel cells | halcyonOrbit | Ion Engine, Resistojet |
-| Advanced solar | 550 | Solar power | halcyonOrbit | Large Solar Array |
-| Radioisotope power | 1000 | Advanced solar | one of emberLanding / vesperLanding / rustLanding | RTG |
-| Nuclear propulsion | 1000 | Vacuum engine, Heavy lifters | halcyonOrbit | Nuclear Engine, Radiator |
-| Fission power | 1000 | Radioisotope power | rustLanding | Fission Reactor, Radiator |
-| Aerobraking | 550 | Re-entry | halcyonOrbit | Inflatable Heat Shield |
+| Electric propulsion | 650 | Relays and fuel cells | halcyonOrbit | Ion Engine, Resistojet |
+| Advanced solar | 300 | Solar power | halcyonOrbit | Large Solar Array |
+| Radioisotope power | 550 | Advanced solar | one of emberLanding / vesperLanding / rustLanding | RTG |
+| Nuclear propulsion | 650 | Vacuum engine, Heavy lifters | halcyonOrbit | Nuclear Engine, Radiator |
+| Fission power | 750 | Radioisotope power | rustLanding | Fission Reactor, Radiator |
+| Aerobraking | 300 | Re-entry | halcyonOrbit | Inflatable Heat Shield |
+| Fusion propulsion | 1500 | Nuclear propulsion, Fission power | — | Cryo Tank, Sphere Tank, Inflatable Sphere, Fusion Drive, Fusion Torch, Atmospheric Scoop, Magnetic Scoop, Cryo-Cooler |
 | Bigger launchpad | 20 | Sounding rockets | — |  |
 | Heavy launchpad | 90 | Bigger launchpad | — |  |
 | Super-heavy launchpad | 300 | Heavy launchpad | — |  |
-| Unlimited launch complex | 1000 | Super-heavy launchpad | — |  |
+| Unlimited launch complex | 750 | Super-heavy launchpad | — |  |
 
 ## Milestones
 
@@ -141,12 +150,12 @@ KSP-style (Milestone KS): a subject is experiment × body × situation (× biome
 
 | Body | Landed | Flying low | Flying high | Space low | Space high | Biomes | Sponsorship × |
 |---|---:|---:|---:|---:|---:|---|---:|
-| cradle | 0.3 | 0.7 | 0.9 | 1 | 1.5 | Launch plains, Dune seas, Badlands, Cold crags | 1 |
+| cradle | 0.6 | 0.8 | 1 | 1.2 | 1.5 | Launch plains, Dune seas, Badlands, Cold crags | 1 |
 | lumen | 4 | — | — | 3 | 2 | Dark maria, Highlands, Crater fields, Rille valleys | 4 |
-| halcyon | — | — | — | 11 | 2 | — | 2 |
-| ember | 10 | — | — | 8 | 7 | Noon plains, Dusk edge, Night side, Dawn edge | 3 |
-| vesper | 8 | 6 | 6 | 7 | 5 | Lowlands, Plateaus, Rift valleys, High peaks | 4 |
-| rust | 8 | 5 | 5 | 7 | 5 | Dust plains, Canyons, Polar caps, Old volcanoes | 4.5 |
-| pip | 5 | — | — | 4 | 2.5 | Salt flats, Ice ridges, Great basin, Frosted lowlands | 3 |
-| flint | 8 | — | — | 7 | 5 | Scarps, Gray plains, Polar crater, Long ridge | 3 |
-| ash | 8 | — | — | 7 | 5 | Cinder fields, Old vents, Ash dunes, Highlands | 3.5 |
+| halcyon | — | — | — | 25 | 2 | — | 2 |
+| ember | 13 | — | — | 10 | 8 | Noon plains, Dusk edge, Night side, Dawn edge | 3 |
+| vesper | 6 | 4.5 | 4.5 | 5 | 4 | Lowlands, Plateaus, Rift valleys, High peaks | 4 |
+| rust | 7 | 4.5 | 4.5 | 5.5 | 4 | Dust plains, Canyons, Polar caps, Old volcanoes | 4.5 |
+| pip | 3.5 | — | — | 2.5 | 2 | Salt flats, Ice ridges, Great basin, Frosted lowlands | 3 |
+| flint | 5 | — | — | 4 | 3 | Scarps, Gray plains, Polar crater, Long ridge | 3 |
+| ash | 5.5 | — | — | 4.5 | 3.5 | Cinder fields, Old vents, Ash dunes, Highlands | 3.5 |

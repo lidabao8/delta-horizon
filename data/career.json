@@ -20,10 +20,10 @@
       "cradle": {
         "sponsorshipMultiplier": 1,
         "situations": {
-          "landed": 0.3,
-          "lowAir": 0.7,
-          "highAir": 0.9,
-          "lowSpace": 1,
+          "landed": 0.6,
+          "lowAir": 0.8,
+          "highAir": 1.0,
+          "lowSpace": 1.2,
           "highSpace": 1.5
         },
         "lowAirBelowM": 18000,
@@ -93,7 +93,7 @@
       "halcyon": {
         "sponsorshipMultiplier": 2,
         "situations": {
-          "lowSpace": 11,
+          "lowSpace": 25,
           "highSpace": 2
         },
         "lowSpaceBelowM": 70000000
@@ -101,9 +101,9 @@
       "ember": {
         "sponsorshipMultiplier": 3,
         "situations": {
-          "landed": 10,
-          "lowSpace": 8,
-          "highSpace": 7
+          "landed": 13,
+          "lowSpace": 10,
+          "highSpace": 8
         },
         "lowSpaceBelowM": 100000,
         "regions": [
@@ -136,11 +136,11 @@
       "vesper": {
         "sponsorshipMultiplier": 4,
         "situations": {
-          "landed": 8,
-          "lowAir": 6,
-          "highAir": 6,
-          "lowSpace": 7,
-          "highSpace": 5
+          "landed": 6,
+          "lowAir": 4.5,
+          "highAir": 4.5,
+          "lowSpace": 5,
+          "highSpace": 4
         },
         "lowAirBelowM": 50000,
         "lowSpaceBelowM": 300000,
@@ -174,11 +174,11 @@
       "rust": {
         "sponsorshipMultiplier": 4.5,
         "situations": {
-          "landed": 8,
-          "lowAir": 5,
-          "highAir": 5,
-          "lowSpace": 7,
-          "highSpace": 5
+          "landed": 7,
+          "lowAir": 4.5,
+          "highAir": 4.5,
+          "lowSpace": 5.5,
+          "highSpace": 4
         },
         "lowAirBelowM": 20000,
         "lowSpaceBelowM": 150000,
@@ -212,9 +212,9 @@
       "pip": {
         "sponsorshipMultiplier": 3,
         "situations": {
-          "landed": 5,
-          "lowSpace": 4,
-          "highSpace": 2.5
+          "landed": 3.5,
+          "lowSpace": 2.5,
+          "highSpace": 2
         },
         "lowSpaceBelowM": 30000,
         "regions": [
@@ -247,9 +247,9 @@
       "flint": {
         "sponsorshipMultiplier": 3,
         "situations": {
-          "landed": 8,
-          "lowSpace": 7,
-          "highSpace": 5
+          "landed": 5,
+          "lowSpace": 4,
+          "highSpace": 3
         },
         "lowSpaceBelowM": 20000,
         "regions": [
@@ -282,9 +282,9 @@
       "ash": {
         "sponsorshipMultiplier": 3.5,
         "situations": {
-          "landed": 8,
-          "lowSpace": 7,
-          "highSpace": 5
+          "landed": 5.5,
+          "lowSpace": 4.5,
+          "highSpace": 3.5
         },
         "lowSpaceBelowM": 20000,
         "regions": [

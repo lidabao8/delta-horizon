@@ -437,10 +437,12 @@ describe('the new parts in a career (Milestone 3b)', () => {
    * flyby on the 9 t launchpad needs the vacuum engine: a stack with Engine A
    * upper stage runs dry in the transfer burn.
    */
-  it('the 9 t launchpad cannot reach Lumen first: the vacuum engine and what it needs cost more than Cradle gives', () => {
-    expect(bestStack().deltaVMS).toBeGreaterThan(FLYBY_NEED_MS); // with the vacuum engine, the Δv would be there
+  // Changed 2026-12-04 (the science-balance proposal): Cradle pays more (about 119 science), so the vacuum engine and what it needs
+  // (103) are now affordable from Cradle alone. This is meant: it removes the early stall.
+  it('the 9 t launchpad can now afford the vacuum engine from Cradle science alone', () => {
+    expect(bestStack().deltaVMS).toBeGreaterThan(FLYBY_NEED_MS); // with the vacuum engine, the Δv is there
     expect(catalog.tech.find((node) => node.id === 'vacuumEngine')!.requires).toContain('sas');
-    expect(costWithPrerequisites('vacuumEngine')).toBeGreaterThan(cradleScience());
+    expect(costWithPrerequisites('vacuumEngine')).toBeLessThanOrEqual(cradleScience());
   });
 
   it('the 9 t launchpad cannot reach Lumen first: without the vacuum engine, the best Engine A stack runs dry on the way', () => {

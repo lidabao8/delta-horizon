@@ -272,7 +272,7 @@
       "id": "fields",
       "name": "Magnetic fields",
       "description": "A magnetometer for high air and space, and for flying past a world. Opens: science from space and from flybys of other worlds.",
-      "costScience": 90,
+      "costScience": 45,
       "requires": [
         "instruments",
         "sas"
@@ -287,9 +287,10 @@
       "id": "surfaceScience",
       "name": "Surface science",
       "description": "A seismometer for the ground of another world: where you land decides what it is worth. Opens: the richest science, from landings on other worlds.",
-      "costScience": 160,
+      "costScience": 90,
       "requires": [
-        "landerEngine"
+        "instruments",
+        "deepThrottle"
       ],
       "unlocks": {
         "parts": [
@@ -406,7 +407,7 @@
       "id": "electric",
       "name": "Electric propulsion",
       "description": "Ion engines and resistojets: tiny thrust, enormous efficiency, paid for in charge. Opens: slow but very efficient probes to the far planets.",
-      "costScience": 1000,
+      "costScience": 650,
       "requires": [
         "relays"
       ],
@@ -424,7 +425,7 @@
       "id": "advancedSolar",
       "name": "Advanced solar",
       "description": "The Large Solar Array: a kilowatt and more near Cradle, enough for an ion engine. Opens: power for ion engines near Cradle.",
-      "costScience": 550,
+      "costScience": 300,
       "requires": [
         "solarPower"
       ],
@@ -441,7 +442,7 @@
       "id": "rtgPower",
       "name": "Radioisotope power",
       "description": "The RTG: a steady hundred watts in shadow or far from Halcyon. Opens: power in long shadows and far from Halcyon.",
-      "costScience": 1000,
+      "costScience": 550,
       "requires": [
         "advancedSolar"
       ],
@@ -460,7 +461,7 @@
       "id": "nuclear",
       "name": "Nuclear propulsion",
       "description": "The Nuclear Engine: twice the efficiency of any chemical engine, weak thrust, and heat to get rid of with radiators. Opens: big transfer stages with half the propellant.",
-      "costScience": 1000,
+      "costScience": 650,
       "requires": [
         "vacuumEngine",
         "heavyLift"
@@ -479,7 +480,7 @@
       "id": "fission",
       "name": "Fission power",
       "description": "The Fission Reactor: kilowatts anywhere, as long as radiators carry its waste heat away. Opens: heavy electric ships anywhere in the system.",
-      "costScience": 1000,
+      "costScience": 750,
       "requires": [
         "rtgPower"
       ],
@@ -497,7 +498,7 @@
       "id": "aerobraking",
       "name": "Aerobraking",
       "description": "The Inflatable Heat Shield: stowed small, inflated wide by the stage key to brake hard in a planet's air. Opens: braking into orbit with a planet’s air instead of propellant.",
-      "costScience": 550,
+      "costScience": 300,
       "requires": [
         "heatShields"
       ],
@@ -572,7 +573,7 @@
       "id": "launchpad5",
       "name": "Unlimited launch complex",
       "description": "The finished launch complex: no weight limit at all. Opens: whatever you can build.",
-      "costScience": 1000,
+      "costScience": 750,
       "requires": [
         "launchpad4"
       ],

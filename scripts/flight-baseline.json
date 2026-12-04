@@ -1,5 +1,5 @@
 {
-  "savedAt": "2026-12-03",
+  "savedAt": "2026-12-04",
   "total": 107,
   "failing": [
     "src/sim/career/audit/economy.test.ts > Milestone 18 audit: the economy a hop to high space paid by the floor alone earns its sponsorship from nothing (flown)",

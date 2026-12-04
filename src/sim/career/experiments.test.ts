@@ -48,15 +48,15 @@ const doneKey = (result: { events: readonly SimEvent[] }): string => {
 
 describe('subjects and the payout formula', () => {
   it('a subject is worth the experiment times the body’s situation multiplier', () => {
-    expect(subjectValues('crewReport@lumen:landed#craters', catalog)).toEqual({ cap: 5 * 4, base: 5 * 4 });
-    expect(subjectValues('seismometer@rust:landed#dust', catalog)).toEqual({ cap: 22 * 8, base: 20 * 8 });
+    expect(subjectValues('crewReport@lumen:landed#craters', catalog)).toEqual({ cap: 8 * 4, base: 8 * 4 });
+    expect(subjectValues('seismometer@rust:landed#dust', catalog)).toEqual({ cap: 30 * 7, base: 24 * 7 });
     // No such situation at that body: nothing.
     expect(subjectValues('crewReport@lumen:lowAir', catalog).cap).toBe(0);
   });
 
   it('pays (cap − collected) × base / cap: a crew report all at once, a seismometer less each time', () => {
-    expect(subjectPayout('crewReport@cradle:highAir', 0, catalog)).toBeCloseTo(5 * 0.9, 9);
-    expect(subjectPayout('crewReport@cradle:highAir', 5 * 0.9, catalog)).toBe(0);
+    expect(subjectPayout('crewReport@cradle:highAir', 0, catalog)).toBeCloseTo(8 * 1.0, 9);
+    expect(subjectPayout('crewReport@cradle:highAir', 8 * 1.0, catalog)).toBe(0);
     const key = 'seismometer@lumen:landed#maria';
     let collected = 0;
     const paid: number[] = [];
@@ -65,10 +65,10 @@ describe('subjects and the payout formula', () => {
       paid.push(raw);
       collected += raw;
     }
-    expect(paid[0]).toBeCloseTo(80, 9);
-    expect(paid[1]).toBeCloseTo((88 - 80) * (20 / 22), 9);
+    expect(paid[0]).toBeCloseTo(96, 9);
+    expect(paid[1]).toBeCloseTo((120 - 96) * (24 / 30), 9);
     expect(paid[2]!).toBeLessThan(paid[1]!);
-    expect(collected).toBeLessThan(88);
+    expect(collected).toBeLessThan(120);
   });
 
   it('sending pays the transmit share; what is left can still come home, never past the cap', () => {

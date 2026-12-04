@@ -25,8 +25,8 @@
       "instrument": {
         "id": "crewReport",
         "name": "Crew report",
-        "base": 5,
-        "cap": 5,
+        "base": 8,
+        "cap": 8,
         "transmit": 1.0,
         "bands": [
           "landed",
@@ -652,17 +652,15 @@
       "instrument": {
         "id": "magnetometer",
         "name": "Magnetometer",
-        "base": 20,
-        "cap": 22,
-        "transmit": 0.4,
+        "base": 16,
+        "cap": 20,
+        "transmit": 0.5,
         "bands": [
           "highAir",
           "lowSpace",
           "highSpace"
         ],
-        "biomeBands": [
-          "lowSpace"
-        ]
+        "biomeBands": []
       }
     },
     {
@@ -681,9 +679,9 @@
       "instrument": {
         "id": "seismometer",
         "name": "Seismometer",
-        "base": 20,
-        "cap": 22,
-        "transmit": 0.45,
+        "base": 24,
+        "cap": 30,
+        "transmit": 0.5,
         "bands": [
           "landed"
         ],
