@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { transferRefusalText, transferText } from './transferPanel';
+import { arrivalText, transferRefusalText, windowText } from './transferPanel';
 
-describe('the Lumen helper’s words', () => {
-  it('say when the window is and what it costs, or why there is none', () => {
-    expect(transferText({ kind: 'window', burnAtS: 1750, progradeMS: 865.24, transferS: 20_000 }, 1000)).toBe('Window in 00:12:30 · 865.2 m/s');
-    expect(transferRefusalText('eccentric')).toBe('Only from a roughly circular orbit');
-    expect(transferText({ kind: 'refused', reason: 'notAroundParent' }, 0)).toBe('Only from an orbit around Cradle');
+describe('the transfer planner’s words', () => {
+  const plan = { kind: 'window', route: 'moon', plannedId: 'lumen', burnAtS: 1750, progradeMS: 865.24, arriveAtS: 21_750, captureMS: 612 } as const;
+
+  it('say when the window is, what it costs and when it arrives', () => {
+    expect(windowText(plan, 1000)).toBe('Window in 00:12:30 · 865.2 m/s');
+    expect(arrivalText(plan)).toBe('Arrives 05:33:20 after the burn · capture ≈ 612.0 m/s');
+  });
+
+  it('say why there is no window, naming the bodies', () => {
+    expect(transferRefusalText('eccentric', 'Lumen', 'Cradle')).toBe('Only from a roughly circular orbit: circularize first');
+    expect(transferRefusalText('notAroundParent', 'Lumen', 'Cradle')).toBe('Orbit Cradle first');
+    expect(transferRefusalText('sameBody', 'Rust', 'Halcyon')).toBe('You are already orbiting Rust');
   });
 });

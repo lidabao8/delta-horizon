@@ -49,7 +49,9 @@ import { flightCommands, warpCommands } from './flightControls';
 import { allowed, sasModeUnlocks } from '../sim/career/tech';
 import type { AtmosphereBarInput } from '../ui/hud/atmosphereBar';
 import { planningReadouts } from '../sim/world/flightPlanning';
-import { transferWindow, type TransferWindow } from '../sim/orbit/transfer';
+import { groundClearanceM } from '../sim/world/rails';
+import { refineTransfer, type AimResult } from '../sim/orbit/refine';
+import { planTransfer, type TransferPlan } from '../sim/orbit/transferPlan';
 import { logFor, logForWorld, logTick, type FlightLog } from './flightLog';
 import type { EditedNode } from './nodeEditing';
 import { liveTarget, nextTargetInRange, targetReadouts } from '../sim/world/target';
@@ -178,6 +180,7 @@ export class FlightScene {
   /** The closest approach to the target on the path the map shows, worked out with the prediction (Milestone 7 step A4). */
   private approach: { key: string; chain: VesselChain | null; value: TargetApproach | null } = { key: '', chain: null, value: null };
   private flown: { key: string; chain: VesselChain | null; value: TargetApproach | null } = { key: '', chain: null, value: null };
+  private plan: { key: string; atMs: number; value: TransferPlan | null } = { key: '', atMs: -Infinity, value: null };
   private patchesAtMs = 0;
   private patchesFor: object | null = null;
   /** Flight time when the vessel was last seen, kept for the summary after it is destroyed. */
@@ -630,12 +633,12 @@ export class FlightScene {
       }
       if (!active || vessel.motion.kind === 'landed') continue;
       const predicted = this.predictedOrbits(vessel, { r, v }, timeS);
-      // The next transfer window to Lumen, marked on the orbit being flown.
-      const transfer = this.lumenTransfer();
+      // The planner's next window (Milestone 12p), marked on the orbit being flown.
+      const transfer = this.transferPlan();
       const [first, ...rest] = predicted.orbits;
       if (first && transfer?.kind === 'window') {
         const at = propagateKepler({ r, v }, body.mu, transfer.burnAtS - timeS).r;
-        orbits.push({ ...first, markers: [...first.markers, { kind: 'transfer', local: at, label: `Lumen window ${formatSpeed(transfer.progradeMS)}` }] }, ...rest);
+        orbits.push({ ...first, markers: [...first.markers, { kind: 'transfer', local: at, label: `${getBody(this.sim.bodies, transfer.plannedId).name} window ${formatSpeed(transfer.progradeMS)}` }] }, ...rest);
       } else {
         orbits.push(...predicted.orbits);
       }
@@ -923,14 +926,62 @@ export class FlightScene {
   }
 
   /**
-   * The next transfer window from the flown vessel's orbit to Lumen (the
-   * Lumen helper), or why there is none; null with no vessel in flight.
+   * The body the transfer planner aims at: the targeted body, or with none Lumen while orbiting its planet (Milestone 4's
+   * helper, which this grew from). Null: nothing to plan for.
    */
-  lumenTransfer(): TransferWindow | null {
+  plannerTargetId(): string | null {
     const vessel = activeVessel(this.world);
-    if (!vessel || vessel.motion.kind === 'landed') return null;
+    if (!vessel) return null;
+    const target = liveTarget(this.world);
+    if (target?.kind === 'body') return target.id;
+    if (target?.kind === 'vessel') return null;
+    return getBody(this.sim.bodies, vessel.bodyId).childIds.includes('lumen') ? 'lumen' : null;
+  }
+
+  /**
+   * The transfer planner's answer (Milestone 12p) for the flown vessel and the planner's target, or why there is none; null with
+   * no vessel in flight or nothing to aim at. Worked out again when the vessel, its body or the target changes, and otherwise at
+   * most every quarter of a second of real time (a planet's window search is too slow for every frame).
+   */
+  /**
+   * The planner's window aimed at its body against the real prediction (Milestone 12p step 3), for "Place node". Null when there is
+   * no window. Takes up to a few tenths of a second, so only on a click.
+   */
+  aimTransfer(): (AimResult & { readonly plannedId: string }) | null {
+    const vessel = activeVessel(this.world);
+    const plan = this.transferPlan();
+    if (!vessel || plan?.kind !== 'window') return null;
+    const body = getBody(this.sim.bodies, vessel.bodyId);
     const { r, v } = vesselKinematics(vessel, this.world.timeS, this.sim);
-    return transferWindow({ r, v }, vessel.bodyId, 'lumen', this.world.timeS, this.sim.bodies, this.sim.catalog.tuning.transferHelperMaxEccentricity);
+    const periodS = elementsFromState({ r, v }, body.mu).periodS;
+    const tuning = this.sim.catalog.tuning;
+    const aim = refineTransfer(
+      { r, v },
+      vessel.bodyId,
+      this.world.timeS,
+      plan.plannedId,
+      { timeS: plan.burnAtS, progradeMS: plan.progradeMS },
+      this.sim.bodies,
+      { clearanceM: groundClearanceM(vessel, this.sim), searchOrbits: tuning.encounterSearchOrbits, maxPatches: tuning.maxPredictedPatches },
+      Number.isFinite(periodS) ? periodS / 16 : 60,
+      2 * (plan.arriveAtS - plan.burnAtS),
+    );
+    return { ...aim, plannedId: plan.plannedId };
+  }
+
+  transferPlan(): TransferPlan | null {
+    const vessel = activeVessel(this.world);
+    const targetId = this.plannerTargetId();
+    if (!vessel || vessel.motion.kind === 'landed' || targetId === null) return null;
+    const key = `${vessel.id}/${vessel.bodyId}/${targetId}`;
+    const nowMs = performance.now();
+    if (this.plan.key === key && nowMs - this.plan.atMs < 250) return this.plan.value;
+    const { r, v } = vesselKinematics(vessel, this.world.timeS, this.sim);
+    const value = planTransfer({ r, v }, vessel.bodyId, targetId, this.world.timeS, this.sim.bodies, {
+      maxEccentricity: this.sim.catalog.tuning.transferHelperMaxEccentricity,
+    });
+    this.plan = { key, atMs: nowMs, value };
+    return value;
   }
 
   /** The chain of nodes as the player is editing it, which may be a step ahead of the sim. */

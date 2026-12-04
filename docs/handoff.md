@@ -20,12 +20,15 @@ Short on purpose. **Search this file for the area you're working on; don't read 
 - **KS:** science only from experiments, per subject (experiment × body × situation × biome), KSP's payouts and body multipliers, crew report, run then Send.
 - **After KS (2026-12-01):** careers start with a solid motor (`start` node); real propellant densities (save format 20); crashes break up part by part; SFS-style re-entry and aero effects; warp to points on later patches.
 
-**Not built:** the rest of Milestone 12 (transfer planner, aerocapture prediction), Milestones 13 and later (`docs/roadmap.md`). Every liquid engine gimbals (2–6°; the solid motor, ion engine and resistojet don't), and RCS has an off switch (B key, HUD light, "No RCS" game option). Proposed next: the transfer planner (`docs/milestone-12p.md`).
+**12p (2026-12-03):** the transfer planner: target any moon or planet on the map; the panel shows the window, Δv, flight time and a capture estimate; Place node aims the node against the real prediction; Warp to window (`docs/milestone-12p.md`).
+
+**Not built:** the rest of Milestone 12 (porkchop plot, aerocapture prediction), Milestones 13 and later (`docs/roadmap.md`). Every liquid engine gimbals (2–6°; the solid motor, ion engine and resistojet don't), and RCS has an off switch (B key, HUD light, "No RCS" game option). Proposed next: the transfer planner (`docs/milestone-12p.md`).
 
 ## Waiting for the user
 
 - The balance-audit proposals P1–P8 and five open questions (`docs/balance-audit.md`).
-- The transfer planner plan (`docs/milestone-12p.md`). The focus is Science and Sandbox; no career work for now.
+- The focus is Science and Sandbox; no career work for now.
+- Four UI tests fail since the 2026-12-01 changes (`bindings.test.ts`: RCS key B; `engineerPanel`, `researchAndGoals`, `techTree`). Not fixed yet.
 
 ## Flight checks
 

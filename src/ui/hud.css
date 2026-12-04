@@ -521,6 +521,17 @@
 
 .transfer-place {
   padding: 0.3rem;
+  flex: 1;
+}
+
+.transfer-note {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.transfer-buttons {
+  display: flex;
+  gap: 0.4rem;
 }
 
 /* The maneuver node's panel. */

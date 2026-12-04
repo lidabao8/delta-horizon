@@ -44,7 +44,7 @@ import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } fro
 import { flightReport } from '../ui/flightReport';
 import { NodePanel, approachText } from '../ui/nodePanel';
 import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
-import { TransferPanel } from '../ui/transferPanel';
+import { TransferPanel, type TransferView } from '../ui/transferPanel';
 import { PumpPanel } from '../ui/pumpPanel';
 import { ExperimentPanel } from '../ui/experimentPanel';
 import { PowerPanel } from '../ui/powerPanel';
@@ -1387,12 +1387,42 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (!scene.addNodeAfter()) messages.show('The path does not reach this node, so nothing can be planned after it.');
     },
   });
-  const transferPanel = new TransferPanel(() => {
-    const transfer = scene.lumenTransfer();
-    if (transfer?.kind !== 'window') return;
-    scene.editNode({ timeS: transfer.burnAtS, progradeMS: transfer.progradeMS, radialMS: 0 });
-    mapControls.nodeSelected = true;
-  });
+  const transferPanel = new TransferPanel(
+    () => {
+      const aim = scene.aimTransfer();
+      if (!aim) return;
+      scene.editNode({ timeS: aim.node.timeS, progradeMS: aim.node.progradeMS, radialMS: 0 });
+      mapControls.nodeSelected = true;
+      const body = getBody(sim.bodies, aim.plannedId);
+      messages.show(
+        aim.encounter && aim.periapsisM !== null && aim.captureMS !== null
+          ? `Node placed: encounter with ${body.name}, closest pass ${formatDistance(Math.max(0, aim.periapsisM - body.radiusM))} up. Capture there ≈ ${formatSpeed(aim.captureMS)}`
+          : `Node placed, but no encounter with ${body.name} was found: adjust the node by hand`,
+      );
+    },
+    () => {
+      const transfer = scene.transferPlan();
+      if (transfer?.kind !== 'window') return;
+      // Stop a minute before the burn's middle, or now if that has passed.
+      scene.queue({ type: 'setWarpTarget', kind: 'point', timeS: Math.max(scene.state.timeS + 1, transfer.burnAtS - 60) });
+    },
+  );
+  /** What the transfer planner shows: the plan for the planner's target, a hint to pick one while in orbit, or nothing. */
+  const transferView = (): TransferView | null => {
+    const vessel = activeVessel(scene.state);
+    if (!vessel || vessel.motion.kind === 'landed') return null;
+    const targetId = scene.plannerTargetId();
+    const plan = scene.transferPlan();
+    if (targetId === null || !plan) return liveTarget(scene.state)?.kind === 'vessel' ? null : { kind: 'noTarget' };
+    const target = getBody(sim.bodies, targetId);
+    return {
+      kind: 'plan',
+      plan,
+      targetName: target.name,
+      plannedName: plan.kind === 'window' ? getBody(sim.bodies, plan.plannedId).name : target.name,
+      parentName: target.parentId ? getBody(sim.bodies, target.parentId).name : target.name,
+    };
+  };
   // The map's left column: the Lumen helper above the node panel.
   // The pump (Milestone 7): P opens it in flight; the sim moves the propellant at once.
   const pumpPanel = new PumpPanel(
@@ -1565,7 +1595,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     }, show ? approachText(scene.targetApproach, scene.state.timeS) : null);
     // The Lumen helper shows on the map while a vessel is flown; it says why when it cannot help.
     const helping = mapOpen && mode === 'flight' && !overlay.open;
-    transferPanel.update(helping ? scene.lumenTransfer() : null, scene.state.timeS, allowed(scene.state.career, sim.catalog).maneuverNodes ? null : 'Orbital navigation');
+    transferPanel.update(helping ? transferView() : null, scene.state.timeS, allowed(scene.state.career, sim.catalog).maneuverNodes ? null : 'Orbital navigation');
     mapUpcoming.update(helping ? upcomingRows() : null, scene.state.timeS, bodyName);
     const focusedBodyId = mapOpen && !overlay.open ? mapView.focusedBodyId : null;
     bodyPanel.update(focusedBodyId ? getBody(sim.bodies, focusedBodyId) : null, budgetLegs);

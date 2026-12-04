@@ -1,4 +1,4 @@
-# Milestone 12p: transfer planner (proposal, waiting for the user's OK)
+# Milestone 12p: transfer planner (steps 1 to 4 built 2026-12-03)
 
 The part of Milestone 12 that makes the planets reachable without guessing. Written 2026-12-03. Focus: science and sandbox games. The career's gating stays as it is (no career work for now).
 
@@ -50,8 +50,18 @@ Step 5 (porkchop) is a later Claude block, if wanted.
 
 ## Status
 
-- [ ] 1 Any moon
-- [ ] 2 Planet to planet
-- [ ] 3 Refine against prediction
-- [ ] 4 Panel
+- [x] 1 Any moon
+- [x] 2 Planet to planet
+- [x] 3 Refine against prediction
+- [x] 4 Panel
 - [ ] 5 Porkchop (optional, later)
+
+## What was built and what differs
+
+- Code: `src/sim/orbit/transferPlan.ts` (routes, capture estimate), `interplanetary.ts` (planet windows), `refine.ts` (aiming), `src/ui/transferPanel.ts`, wiring in `src/app/flightScene.ts` (`plannerTargetId`, `transferPlan`, `aimTransfer`) and `src/app/game.ts`. Tests: `transferPlan.test.ts`, `refine.test.ts`, `transferPanel.test.ts`.
+- Advisor review before step 2: planets go clockwise, so every direction comes from each orbit's own sense; the refinement scores with `closestApproach` to the target, not the patch's `closest` (which names the planet just left); the burn is timed so the vessel leaves the sphere near the departure.
+- From low Cradle orbit the aimed node gives an encounter with Lumen, Pip, Ember, Vesper and Rust (closest pass 1 to 207 km up), in under 0.1 s each. Pip's unaimed guess meets Lumen first; aiming moves it past.
+- With no target, the planner aims at Lumen while orbiting Cradle (the old helper's behavior); with a vessel targeted it hides; otherwise it asks for a target.
+- The panel's capture figure is a Hohmann estimate (Ember: about 2.8 km/s); the message after "Place node" gives the figure from the aimed path (Ember: about 3.6 km/s). Not unified.
+- Not built: departures from a moon's orbit, or from around a moon to a planet ("unsupported"); a burn's finite length is not allowed for (long low-thrust burns will miss more).
+- Looked at in the browser: the panel for Lumen and Ember, Place node (Ember encounter, 24.6 km), Warp to window (stops 54 s before). Not looked at: flying the burn to Ember by hand, the planner in a narrow window.
