@@ -17,8 +17,8 @@ Claude built the simplest working version of every step in `docs/milestone-fusio
 - **Test scenario:** Dev panel → "Fusion ship at Tempest".
 
 ## How to run each job
-1. Run `npm run bundle -- --job N` (N is the job number). It writes `gemini-bundle/job-N.md`: the rules, these two fusion docs and only the code that job touches, small enough for Gemini to read whole. (The whole-project bundles are too big for a Gem's knowledge; leave the Gem's knowledge empty.)
-2. Start a new chat in the Gem, attach `gemini-bundle/job-N.md` to the message (the + or paperclip button), and paste: "Do job N from docs/fusion-gemini-jobs.md in the attached file. Answer with one unified diff (git format, paths starting with a/ and b/), all files in a single code block. New files must appear in the diff too. Then a "Wiring for Claude" section."
+1. Run `npm run bundle -- --job N` (N is the job number). It writes `gemini-bundle/job-N-part1.md`, `job-N-part2.md` and so on: the rules, these two fusion docs and only the code that job touches, cut into parts of about 40 KB, because Gemini cuts off a single attachment past about 60 KB. (Leave the Gem's knowledge empty.)
+2. Start a new chat in the Gem, attach **every** `gemini-bundle/job-N-partK.md` file for that job to one message (the + or paperclip button; you can select them all at once), and paste: "Do job N from docs/fusion-gemini-jobs.md in the attached files. Read every part first. Answer with one unified diff (git format, paths starting with a/ and b/), all files in a single code block. New files must appear in the diff too. Then a "Wiring for Claude" section."
 3. **Before the first job only:** run `git add -A` once (a checkpoint; it commits nothing).
 4. Copy Gemini's diff (the copy button on its code block), then run `pbpaste | git apply --3way` in Terminal, in the project folder.
 5. Run the job's test command, then `npm run typecheck`. If either fails, paste the output to Gemini, ask for a corrected diff, undo (`git restore .` then `git clean -fd src data docs`), and apply the new diff.

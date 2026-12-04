@@ -9,7 +9,7 @@
 // rarely needs them. See docs/gemini-gem.md for how the files are used.
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
@@ -20,7 +20,9 @@ const args = process.argv.slice(2);
 // that job touches, tests included. A Gem cannot take the whole-project bundles (too large), so each job gets its own file.
 const jobIndex = args.indexOf('--job');
 const job = jobIndex >= 0 ? args[jobIndex + 1] : null;
-const JOB_DOCS = ['CLAUDE.md', 'docs/gemini-gem.md', 'docs/milestone-fusion.md', 'docs/fusion-gemini-jobs.md'];
+const JOB_DOCS = ['CLAUDE.md', 'docs/milestone-fusion.md', 'docs/fusion-gemini-jobs.md'];
+// A Gemini chat cuts an attached file off somewhere past 60 KB, so a job's bundle is split into parts no bigger than this.
+const PART_CHARS = 40_000;
 const JOBS = {
   1: ['src/render/parts', 'src/render/flightView/plume.ts', 'src/render/flightView/vesselGraphic.ts', 'src/render/flightView/partDrawing.test.ts', 'data/parts.json', 'src/sim/data/partSchema.ts'],
   2: ['src/render/planetShape.ts', 'src/render/sceneBackdrop.ts', 'src/render/cloudField.ts', 'src/render/flightView/ground.ts', 'src/render/flightView/sky.ts', 'src/render/flightView/clouds.ts', 'src/render/mapView/mapView.ts', 'data/bodies.json', 'src/sim/data/bodySchema.ts', 'src/sim/bodies/system.ts'],
@@ -104,10 +106,38 @@ if (customPaths.length > 0) {
     console.error('No files matched. Give paths relative to the project folder, such as src/ui or data.');
     process.exit(1);
   }
-  results.push(
+  if (job !== null) {
+    // Old parts of this job go first, then the files are packed in order into parts of at most PART_CHARS (a file larger than
+    // that gets a part of its own).
+    for (const name of readdirSync(outDir)) if (name.startsWith(`job-${job}-`) || name === `job-${job}.md`) rmSync(join(outDir, name));
+    const parts = [];
+    let current = [];
+    let size = 0;
+    for (const f of files) {
+      const length = fileBlock(f).length;
+      if (current.length > 0 && size + length > PART_CHARS) {
+        parts.push(current);
+        current = [];
+        size = 0;
+      }
+      current.push(f);
+      size += length;
+    }
+    if (current.length > 0) parts.push(current);
+    parts.forEach((partFiles, index) => {
+      results.push(
+        writeBundle(
+          `job-${job}-part${index + 1}.md`,
+          `fusion job ${job}, part ${index + 1} of ${parts.length}`,
+          `Part ${index + 1} of ${parts.length} of the files for fusion job ${job} (docs/fusion-gemini-jobs.md). Read every part before answering.`,
+          partFiles,
+        ),
+      );
+    });
+  } else results.push(
     writeBundle(
-      job !== null ? `job-${job}.md` : 'custom.md',
-      job !== null ? `fusion job ${job}` : 'selected files',
+      'custom.md',
+      'selected files',
       'The files picked for this task. The project rules are in CLAUDE.md (in project.md or the Gem).',
       files,
     ),
