@@ -8,3 +8,4 @@ coverage/
 .claude/settings.local.json
 .playwright-mcp/
 gemini-bundle/
+science-table/

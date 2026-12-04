@@ -212,6 +212,60 @@ Gemini can't see the game, but it reads screenshots well. This recipe is the mai
 
 The game itself (flight, parts, orbits) is drawn with PixiJS in `src/render/`, not with CSS. For how rockets and planets look, bring the screenshot to Claude instead, unless it's clearly only colors.
 
+### Recipe 7: a large addition (Gemini writes it, Claude wires it in)
+
+For a whole new feature, such as a new sandbox tool, a new screen, a set of new parts or new experiments. Gemini writes it as **new files**, which are pasted whole, so there's no diff to fail. Claude then connects it in one session.
+
+1. Bundle everything Gemini needs to see:
+   ```bash
+   npm run bundle
+   ```
+2. New chat from the Gem. Attach `project.md` and the area files the feature lives in (for example `ui-audio.md` and `app.md` for a new screen).
+3. Paste, describing the feature:
+   > I want to add: [the feature, in a few sentences: what the player sees and does]. Write it as NEW files only, each one whole, with its path, plus Vitest tests for its logic. Do not edit existing files. Instead, end with a section "Wiring for Claude" that lists exactly which existing files need which small hooks (an import, a button, a call). Plan first and wait for my OK.
+4. Read the plan, adjust it, then say OK.
+5. For each new file Gemini gives: create it in the project with the path it names, and paste the code in. In Finder, or ask Claude to save a whole reply for you.
+6. Check what you can:
+   ```bash
+   npm run typecheck
+   ```
+   Paste errors back to Gemini until the new files type-check.
+7. Commit the new files:
+   ```bash
+   git add -A && git commit -m "New files for [feature], not wired in yet"
+   ```
+8. **Switch to Claude, once.** Paste Gemini's "Wiring for Claude" section and say: "wire this in, check it in the browser, and report the Flight impact".
+
+### Recipe 8: Gemini reviews a recording of you playing
+
+Gemini can't run the game, but it can watch a video of you playing and critique it like a playtester.
+
+1. Open the game (`npm run dev`, then http://localhost:5173).
+2. Press **Cmd+Shift+5**, choose **Record Selected Portion**, drag around the browser window and click **Record**. Stop it with the stop button in the menu bar. The video lands on your desktop.
+3. Play one thing per recording, 5 to 10 minutes: for example "build a rocket and reach orbit in sandbox", "do science around Lumen in Science mode" or "use the transfer planner to reach Ember". Saying out loud what you're thinking helps. Turn the mic on in Options if you want Gemini to hear you.
+4. New chat from the Gem. Upload the video and paste:
+   > This is a recording of me playing the game. Act as an experienced playtester of KSP and Spaceflight Simulator. List, with timestamps: where I hesitated or seemed lost, anything confusing on screen, anything that looked broken, anything tedious or too slow, and anything that felt good. Then rank the 5 problems that would most hurt a new player. Don't write code.
+5. Save the ranked list into a note. Interface problems go to recipes 1 to 6. Problems with flight, orbits, the planner or how things are drawn go to Claude as one list.
+
+### Recipe 9: Science-mode balance
+
+1. Make the spreadsheets from the game's own code:
+   ```bash
+   npm run science-table
+   ```
+   This writes 4 files into the `science-table` folder in the project: `subjects.csv` (every experiment × body × situation × biome, with what it pays), `experiments.csv`, `tech.csv` (every node, its price and unlocks) and `bodies.csv` (multipliers per situation, and the Δv from the pad where the game's Δv map has it).
+2. New chat from the Gem. Upload the 4 CSV files and `docs/balance-table.md`.
+3. Paste:
+   > These spreadsheets come from the game's own code: they are exactly what Science mode pays. Use Python to analyze them. Payouts: each result pays (cap − collected) × base / cap, times transmit_share if sent instead of brought home; the game's "Science rewards" slider (default 1) multiplies everything. Answer:
+   > 1. Total science available per body, and in all, against the whole tech tree's cost.
+   > 2. Science per Δv for each destination: is there one farm that beats everything, or a body not worth visiting?
+   > 3. Simulate a sensible player who visits Cradle (every situation and biome), then Lumen, Pip, then the planets. Which nodes can they afford at each step? Where does progress stall, and where does it come too fast?
+   > 4. Which experiments or parts are never worth carrying?
+   > Then propose changes as a table: file, value, old, new, why. Change only data (`data/career.json`, `data/tech.json`, `data/parts.json` instrument values). Don't write code.
+4. Read the proposals and cross out what you don't want.
+5. **Switch to Claude, once:** paste the approved table and say "apply these, regenerate the balance table, and report the Flight impact". The tech tree is shared with Career, so Claude will note what changes there too.
+6. Play a Science game, ideally recorded for recipe 8, to check the pacing feels right.
+
 ### Order: batch the switches
 
 Run the recipes back to back in one Gemini block, after a Claude block, not in between Claude tasks. Write down whatever Gemini can't fix and bring the whole list to Claude in one session.

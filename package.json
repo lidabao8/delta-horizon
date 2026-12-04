@@ -16,7 +16,8 @@
     "sprites": "node scripts/generate-sprites.mjs",
     "bundle": "node scripts/bundle-for-gemini.mjs",
     "test:golden": "DH_FLIGHT_CHECKS=1 vitest run",
-    "flight-check": "node scripts/flight-check.mjs"
+    "flight-check": "node scripts/flight-check.mjs",
+    "science-table": "node scripts/science-table.mjs"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.3.0",
