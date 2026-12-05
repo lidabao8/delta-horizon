@@ -198,6 +198,24 @@
       }
     },
     {
+      "id": "radial-mount",
+      "name": "Radial Mount",
+      "dryMassKg": 40,
+      "diameterM": 0.25,
+      "heightM": 0.75,
+      "crashToleranceMS": 8,
+      "costFunds": 200,
+      "drag": {
+        "topCd": 0.9375,
+        "bottomCd": 1.25
+      },
+      "sideMount": true,
+      "radialDecoupler": {
+        "ejectImpulseNs": 0,
+        "fixed": true
+      }
+    },
+    {
       "id": "landing-leg",
       "name": "Landing Leg",
       "dryMassKg": 90,

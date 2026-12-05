@@ -1,5 +1,6 @@
 import type { Blueprint, PartInstance } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
+import type { PartDef } from '../data/partSchema';
 import type { FusionFuel, StackPart } from './assemble';
 
 export type Sized = Omit<StackPart, 'bottomM' | 'centreM' | 'acrossM' | 'column'>;
@@ -89,7 +90,7 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
     thrustLimit: def.engine ? (params.thrustLimit ?? 1) : 1,
     parentId: instance.attachedTo?.instanceId ?? null,
     stage: instance.stage ?? null,
-    crossfeed: Boolean(def.radialDecoupler && params.crossfeed),
+    crossfeed: crossfeedOf(def, params),
     ...(fuel ? { fuel } : {}),
     ...(def.tank && params.skin ? { skin: params.skin } : {}),
     ...(strutSpan ? { strutSpan } : {}),
@@ -97,3 +98,7 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
     ...(inflatedDiameterM !== undefined ? { inflatedDiameterM } : {}),
   };
 }
+
+/** Whether a radial decoupler or mount lets fuel through: its `crossfeed` param, which a radial mount (2026-12-04) defaults on. */
+export const crossfeedOf = (def: PartDef, params: { readonly crossfeed?: boolean } | undefined): boolean =>
+  def.radialDecoupler ? (params?.crossfeed ?? def.radialDecoupler.fixed === true) : false;

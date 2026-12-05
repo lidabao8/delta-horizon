@@ -653,7 +653,7 @@ export class BuilderPanel {
       box.type = 'checkbox';
       box.checked = info?.crossfeed ?? false;
       box.addEventListener('change', () => this.actions.setCrossfeed(box.checked));
-      row.append(box, el('span', undefined, 'Crossfeed: the booster feeds the core first'));
+      row.append(box, el('span', undefined, part.def.radialDecoupler.fixed ? 'Crossfeed: fuel flows through the mount' : 'Crossfeed: the booster feeds the core first'));
       this.selection.append(row);
     }
     if (part.def.engine && info) {

@@ -140,6 +140,11 @@ const DecouplerSchema = z.strictObject({
 const RadialDecouplerSchema = z.strictObject({
   /** Impulse shared between the side column and the rest at separation, pushing outward (N·s). */
   ejectImpulseNs: nonNegative,
+  /**
+   * A radial mount (2026-12-04): it holds a part out from a side, upright or lying, like a radial decoupler, but never
+   * separates. It has no stage and is not a booster's.
+   */
+  fixed: z.boolean().optional(),
 });
 
 /** A landing leg, mounted on the side of a part. */
@@ -371,7 +376,7 @@ export type RcsDef = z.infer<typeof RcsSchema>;
 
 /** Parts the stage key fires: engines light, decouplers separate, parachutes arm, fairings drop, inflatable shields inflate. */
 export const isStageable = (part: PartDef): boolean =>
-  Boolean(part.engine || part.decoupler || part.radialDecoupler || part.parachute || part.fairing || part.heatShield?.inflatedDiameterM || part.tank?.inflatable || part.launchClamp);
+  Boolean(part.engine || part.decoupler || (part.radialDecoupler && !part.radialDecoupler.fixed) || part.parachute || part.fairing || part.heatShield?.inflatedDiameterM || part.tank?.inflatable || part.launchClamp);
 
 /** Main parts that offer left and right side nodes for side parts. */
 /** Any main part has sides that other parts can attach to (Milestone 5: parts attach to whatever they touch). Side parts (legs, RCS blocks, side ports) do not. */

@@ -5,6 +5,7 @@ import { isStageable } from '../data/partSchema';
 import { clamp } from '../math/angles';
 import { blueprintFromStack } from './blueprint';
 import { autoStage, hasManualStaging } from './staging';
+import { crossfeedOf } from './sizing';
 
 export { hasManualStaging };
 import { columnThrough, coreColumn, sideChildren } from './tree';
@@ -422,7 +423,8 @@ export function setThrustLimit(blueprint: Blueprint, catalog: Catalog, id: strin
 /** Turns a radial decoupler's crossfeed (and its twin's) on or off. Other parts are left alone. */
 export function setCrossfeed(blueprint: Blueprint, catalog: Catalog, id: string, crossfeed: boolean): Blueprint {
   const part = byId(blueprint, id);
-  if (!part || !catalog.parts[part.partId]?.radialDecoupler || Boolean(part.params?.crossfeed) === crossfeed) return blueprint;
+  const def = catalog.parts[part?.partId ?? ''];
+  if (!part || !def?.radialDecoupler || crossfeedOf(def, part.params) === crossfeed) return blueprint;
   return withParams(blueprint, id, (params) => ({ ...params, crossfeed }));
 }
 

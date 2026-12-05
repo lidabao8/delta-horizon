@@ -37,7 +37,7 @@ function role(def: PartDef): string {
   if (def.leg) bits.push('landing leg');
   if (def.dockingPort) bits.push('docking port');
   if (def.decoupler) bits.push('stack decoupler');
-  if (def.radialDecoupler) bits.push('radial decoupler');
+  if (def.radialDecoupler) bits.push(def.radialDecoupler.fixed ? 'radial mount (never separates)' : 'radial decoupler');
   if (def.strut) bits.push('strut');
   if (def.fairing) bits.push('fairing');
   if (def.launchClamp) bits.push('launch clamp: holds the rocket until staged');

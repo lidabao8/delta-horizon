@@ -11,7 +11,7 @@ import { smoothPen, withTier, type Tier } from '../parts/kit';
 import { drawBatteryCell, drawBatteryPack, drawFoldingWing, drawReactor, drawRtg, drawSolarCells, drawWingHousing } from '../parts/power';
 import { drawChutePack, drawDroguePack, drawHeatShield, drawInflatableShield, drawLegShape } from '../parts/recovery';
 import { drawBarometer, drawMagnetometer, drawSeismometer, drawThermometer } from '../parts/science';
-import { drawDecouplerCage, drawRadialDecoupler, drawShroud, drawSidePort, drawStackPort, drawStrut, drawStrutSpan, drawTank, drawTaperedDecoupler } from '../parts/structure';
+import { drawDecouplerCage, drawRadialDecoupler, drawRadialMount, drawShroud, drawSidePort, drawStackPort, drawStrut, drawStrutSpan, drawTank, drawTaperedDecoupler } from '../parts/structure';
 import { shroudsOf } from './shrouds';
 import { leanGraphics, leanOf } from './lean';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
@@ -198,7 +198,8 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   else if (def.decoupler) {
     if (part.topFraction !== undefined && part.topFraction < 1) drawTaperedDecoupler(g, cx, y, h, half, half * part.topFraction);
     else drawDecouplerCage(g, cx, y, h, d);
-  } else if (def.radialDecoupler) drawRadialDecoupler(g, cx, y, h, d);
+  } else if (def.radialDecoupler?.fixed) drawRadialMount(g, cx, y, h, d);
+  else if (def.radialDecoupler) drawRadialDecoupler(g, cx, y, h, d);
   else if (def.dockingPort) {
     // Drawn in the part's own frame: a turned stack port's open face is its own top or bottom.
     const merged = portFacing(assembly, part);

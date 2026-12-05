@@ -41,12 +41,13 @@ export const sideChildren = (blueprint: Blueprint, parentId: string): PartInstan
 
 /**
  * Whether a part is a booster's: a radial decoupler, or attached (however
- * far out) through one. False for a part that is not in the blueprint.
+ * far out) through one. A radial mount, which never separates, does not count. False for a part that is not in the blueprint.
  */
 export function onBooster(blueprint: Blueprint, catalog: Catalog, partId: string): boolean {
   const byId = new Map(blueprint.parts.map((part) => [part.id, part]));
   for (let part = byId.get(partId); part; part = part.attachedTo ? byId.get(part.attachedTo.instanceId) : undefined) {
-    if (catalog.parts[part.partId]?.radialDecoupler) return true;
+    const radial = catalog.parts[part.partId]?.radialDecoupler;
+    if (radial && !radial.fixed) return true;
   }
   return false;
 }

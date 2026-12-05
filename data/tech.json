@@ -198,7 +198,7 @@
     {
       "id": "sideBoosters",
       "name": "Side boosters",
-      "description": "Radial decouplers and nose cones for boosters on the side, with struts to brace them and fairings to cover a payload. Opens: much heavier payloads from the same launchpad.",
+      "description": "Radial decouplers and nose cones for boosters on the side, radial mounts to hold a tank or other part out from a side (upright or lying), with struts to brace them and fairings to cover a payload. Opens: much heavier payloads from the same launchpad.",
       "costScience": 45,
       "requires": [
         "staging",
@@ -210,6 +210,7 @@
       "unlocks": {
         "parts": [
           "radial-decoupler",
+          "radial-mount",
           "nose-cone",
           "strut",
           "fairing"

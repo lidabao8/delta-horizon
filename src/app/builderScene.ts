@@ -31,6 +31,7 @@ import {
 import { nextSkin, TANK_SKIN_ORDER, tankSkin } from '../render/tankSkins';
 import { staged, vesselStats, type VesselStats } from '../sim/vessel/deltaV';
 import { drainOrder } from '../sim/vessel/feed';
+import { crossfeedOf } from '../sim/vessel/sizing';
 import { amend, canRedo, canUndo, record, redo, startHistory, undo, type History } from '../sim/vessel/history';
 import type { SimContext } from '../sim/world/context';
 import type { BuilderPanel, BuilderSelectionInfo, StagingRow } from '../ui/builderPanel';
@@ -879,7 +880,7 @@ export class BuilderScene {
     return {
       stage: instance?.stage ?? null,
       drainOrder: drainOrder(assembly, id).map((tier) => tier.map((tankId) => names.get(tankId) ?? tankId)),
-      crossfeed: instance?.params?.crossfeed ?? false,
+      crossfeed: instance ? crossfeedOf(this.sim.catalog.parts[instance.partId]!, instance.params) : false,
       mirrored: instance?.mirror !== undefined,
     };
   }

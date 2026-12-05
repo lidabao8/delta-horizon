@@ -102,7 +102,11 @@ export function stageList(assembly: Assembly): StageAction[] {
  */
 export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
   const byId = new Map(blueprint.parts.map((part) => [part.id, part]));
-  const isRadial = (id: string) => Boolean(catalog.parts[byId.get(id)?.partId ?? '']?.radialDecoupler);
+  // A radial mount (`fixed`) never separates: what it holds is staged with the core, not as a ring.
+  const isRadial = (id: string) => {
+    const radial = catalog.parts[byId.get(id)?.partId ?? '']?.radialDecoupler;
+    return Boolean(radial && !radial.fixed);
+  };
   /** How many radial decouplers lie between a part and the root, the part itself included: its ring. */
   const ringOf = (id: string): number => {
     let ring = 0;

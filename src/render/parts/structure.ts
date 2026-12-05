@@ -85,6 +85,20 @@ export function drawRadialDecoupler(g: Pen, cx: number, y: number, h: number, d:
   }
 }
 
+/** A radial mount (2026-12-04): a plain bolted bracket with a cross brace, no hazard stripes (it never separates). */
+export function drawRadialMount(g: Pen, cx: number, y: number, h: number, d: number): void {
+  const half = d / 2;
+  const c = Math.min(half * 0.5, h * 0.08);
+  g.poly([cx - half, y + c, cx - half + c, y, cx + half - c, y, cx + half, y + c, cx + half, y + h - c, cx + half - c, y + h, cx - half + c, y + h, cx - half, y + h - c]).fill(PALETTE.metalDark);
+  g.rect(cx - half * 0.7, y + h * 0.08, d * 0.7, h * 0.84).fill(PALETTE.metalLight);
+  if (lod(1)) {
+    const w = Math.max(0.01, d * 0.08);
+    g.moveTo(cx - half * 0.6, y + h * 0.14).lineTo(cx + half * 0.6, y + h * 0.86).stroke({ color: PALETTE.metalMid, width: w });
+    g.moveTo(cx + half * 0.6, y + h * 0.14).lineTo(cx - half * 0.6, y + h * 0.86).stroke({ color: PALETTE.metalMid, width: w });
+  }
+  for (const t of [0.15, 0.85]) if (lod(1)) g.circle(cx, y + h * t, half * 0.22).fill(PALETTE.bolt);
+}
+
 /** A strut: a light tube between dark end clamps, with a turnbuckle in the middle. */
 export function drawStrut(g: Pen, cx: number, y: number, h: number, d: number): void {
   const half = d / 2;
