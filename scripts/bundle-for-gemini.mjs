@@ -42,7 +42,7 @@ const JOBS = {
   '8b': ['src/audio/eventSounds.ts', 'src/audio/audioEngine.ts', 'src/audio/synth.ts', 'src/audio/mix.ts', 'src/audio/audio.test.ts', 'src/sim/world/events.ts'],
   9: ['data/parts.json', 'data/bodies.json', 'data/tuning.json', 'data/tech.json'],
   // The polish jobs (docs/polish-gemini-jobs.md).
-  p1: ['src/render/flightView/reentry.ts', 'src/render/flightView/flowFx.ts', 'src/render/flightView/aero.ts', 'src/render/flightView/explosions.ts', 'src/render/effects/particles.ts', 'src/render/effects/emitters.ts'],
+  p1: ['src/render/flightView/flowFx.ts', 'src/render/flightView/reentry.ts', 'src/render/flightView/aero.ts'],
   p2: ['src/ui/pauseMenu.ts', 'src/ui/components.css', 'src/ui/overlay.css', 'src/ui/base.css'],
   p3: ['src/render/camera.ts', 'src/render/camera.test.ts'],
   p4: ['src/render/parts/fusion.ts', 'src/render/flightView/vesselGraphic.ts'],
