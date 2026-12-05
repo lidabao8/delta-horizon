@@ -1,5 +1,6 @@
 import { withStoredPlaces } from '../sim/vessel/placement';
-import { type Lifted, growthOf, deletePart, flipped, lift, mergePiece, newPiece, placeStrut, pairTwins, reorient, resizePlaced, rootOf, turned, twinOf, rectsOf, type Retreed } from '../sim/vessel/freeBuilder';
+import { isSurfaceMounted } from '../sim/vessel/surfaceMount';
+import { type Lifted, beyond, growthOf, deletePart, flipped, lift, mergePiece, moveParts, newPiece, placedParts, placeStrut, pairTwins, removeParts, reorient, resizePlaced, rootOf, turned, twinOf, rectsOf, type Retreed } from '../sim/vessel/freeBuilder';
 import type { BuilderHandle, BuilderMarkers, BuilderView } from '../render/builderView/builderView';
 /** The builder's grid (m): parts snap by their edges to it, and Shift doubles its resolution. */
 const GRID_M = 0.25;
@@ -11,7 +12,7 @@ import type { Vec2 } from '../sim/math/vec2';
 import { blankWorkbench, emptyWorkbench, type LoosePiece, type Workbench } from '../sim/save/workbench';
 import { structureNote, structurePreview } from '../sim/vessel/structurePreview';
 import { getBody } from '../sim/bodies/system';
-import { assemble, massParts, type Assembly } from '../sim/vessel/assemble';
+import { acrossSpanM, alongSpanM, assemble, massParts, type Assembly, type StackPart } from '../sim/vessel/assemble';
 import { designIssues } from '../sim/vessel/blueprint';
 import {
   defaultParams,
@@ -34,6 +35,7 @@ import { drainOrder } from '../sim/vessel/feed';
 import { crossfeedOf } from '../sim/vessel/sizing';
 import { amend, canRedo, canUndo, record, redo, startHistory, undo, type History } from '../sim/vessel/history';
 import type { SimContext } from '../sim/world/context';
+import type { Catalog } from '../sim/data/catalog';
 import type { BuilderPanel, BuilderSelectionInfo, StagingRow } from '../ui/builderPanel';
 import { builderMenuModel, type BuilderMenuAction } from '../ui/builderMenu';
 import type { Action } from './bindings';
@@ -66,6 +68,8 @@ interface Carry {
   readonly looseIndex: number | null;
   /** The table height the rocket's anchor had before the carry, so the rest does not drop. */
   readonly anchorY: number;
+  /** When the root itself was lifted, the table place of the rest's new root (so nothing left behind moves). */
+  readonly restAt?: Vec2;
   /** Mirror pairs the lift cut apart (see `Lifted.links`). */
   restore?: Pick<Lifted, 'links' | 'order'>;
   /** What lifting cut loose from the rocket besides the piece: it stays on the table. */
@@ -85,6 +89,7 @@ type Gesture =
   | { readonly kind: 'resize'; readonly handle: BuilderHandle; readonly partId: string }
   | { readonly kind: 'pressPart'; readonly partId: string; readonly startX: number; readonly startY: number; readonly copy: boolean; readonly single: boolean }
   | { readonly kind: 'moveRocket'; lastX: number; lastY: number }
+  | { readonly kind: 'moveMulti'; readonly start: Vec2; readonly base: Workbench; readonly parts: readonly string[]; readonly loose: readonly number[]; moved: boolean }
   | { readonly kind: 'pressLoose'; readonly index: number; readonly startX: number; readonly startY: number }
   | { readonly kind: 'carry' }
   | { readonly kind: 'strut'; readonly startX: number; readonly startY: number; dragging: boolean };
@@ -352,22 +357,21 @@ export class BuilderScene {
       return;
     }
     if (!this.selectedId || this.carry) return;
-    // A rocket of one part: deleting it clears the rocket off the table.
-    if (this.design.parts.length === 1 && this.design.parts[0]!.id === this.selectedId) {
-      this.selectedId = null;
-      this.commit({ ...blankWorkbench(this.design), loose: this.history.present.loose });
+    // A twin goes with it (the menu says so). The root is deleted like any part: the biggest group left becomes the rocket.
+    const twinId = this.design.parts.find((part) => part.id === this.selectedId)?.mirror;
+    this.removeFromRocket(new Set([this.selectedId, ...(twinId !== undefined ? [twinId] : [])]));
+  }
+
+  /** Deletes parts of the rocket (the root too): what they held is left loose, and nothing left on the table moves. */
+  private removeFromRocket(ids: ReadonlySet<string>, keep: readonly LoosePiece[] = this.history.present.loose): void {
+    const result = removeParts(this.design, this.sim.catalog, ids);
+    this.selectedId = null;
+    if (!result) {
+      const leftover = this.design.parts.filter((part) => !ids.has(part.id) && !(part.attachedTo && ids.has(part.attachedTo.instanceId)));
+      this.clearRocket(keep, leftover.length > 0 ? { ...this.design, parts: leftover } : null);
       return;
     }
-    let result = deletePart(this.design, this.sim.catalog, this.selectedId);
-    if (!result) return;
-    // A twin goes with it (the menu says so).
-    const twinId = this.design.parts.find((part) => part.id === this.selectedId)?.mirror;
-    if (twinId !== undefined && result.rocket.parts.some((part) => part.id === twinId)) {
-      const second = deletePart(result.rocket, this.sim.catalog, twinId);
-      if (second) result = { rocket: second.rocket, loose: [...result.loose, ...second.loose] };
-    }
-    this.selectedId = null;
-    this.commitRocket(result);
+    this.commitRocket(result, keep);
   }
 
   /** A double click on a palette part: it is picked up and stays with the pointer, no button held, until the next click. */
@@ -514,6 +518,10 @@ export class BuilderScene {
   /** Where the rocket is drawn from the default place: the player's own offset, and during a carry a lift that keeps the anchor still. */
   private rocketOffset(blueprint: Blueprint): Vec2 {
     const rocket = this.history.present.rocket;
+    if (this.carry?.restAt && blueprint === this.carry.rest) {
+      const anchor = this.anchorOf(blueprint);
+      return { x: this.carry.restAt.x - anchor.x, y: this.carry.restAt.y - anchor.y };
+    }
     const lift = this.carry ? this.carry.anchorY - (this.anchorOf(blueprint).y + rocket.yM) : 0;
     return { x: rocket.xM, y: rocket.yM + lift };
   }
@@ -538,7 +546,7 @@ export class BuilderScene {
 
   // ---- Carrying -------------------------------------------------------------------------------
 
-  private startCarry(origin: Carry['origin'], piece: Blueprint, rest: Blueprint, grab: Vec2, looseIndex: number | null): void {
+  private startCarry(origin: Carry['origin'], piece: Blueprint, rest: Blueprint, grab: Vec2, looseIndex: number | null, restAt?: Vec2): void {
     const { assembly, rootCentre } = this.pieceOf(piece);
     const rootDef = this.sim.catalog.parts[piece.parts.find((part) => part.attachedTo === null)!.partId]!;
     this.carry = {
@@ -551,6 +559,7 @@ export class BuilderScene {
       grab,
       looseIndex,
       anchorY: this.anchorOf(this.design).y + this.history.present.rocket.yM,
+      ...(restAt ? { restAt } : {}),
       moved: false,
       sticky: false,
     };
@@ -591,7 +600,14 @@ export class BuilderScene {
       return;
     }
     if (!this.selectedId) return;
-    const result = reorient(this.design, this.sim.catalog, this.selectedId, how);
+    let result = reorient(this.design, this.sim.catalog, this.selectedId, how);
+    // A mirrored part's twin turns the mirror way (2026-12-05).
+    const twinId = this.design.parts.find((part) => part.id === this.selectedId)?.mirror;
+    if (result.ok && twinId !== undefined && result.rocket.parts.some((part) => part.id === twinId)) {
+      const mirrored = how === 'turn' ? 'turnBack' : how === 'turnBack' ? 'turn' : 'flip';
+      const twin = reorient(result.rocket, this.sim.catalog, twinId, mirrored);
+      result = twin.ok ? { ...twin, ids: result.ids } : twin;
+    }
     if (!result.ok) {
       this.say(`Cannot ${how === 'flip' ? 'flip' : 'turn'} it there: ${result.reason}.`);
       return;
@@ -601,10 +617,12 @@ export class BuilderScene {
   }
 
   /**
-   * The nearest place a carried piece snaps to, on a grid (0.25 m; 0.125 m with Shift) and nothing else: no pull toward other
-   * parts. Each axis moves the piece the least that puts one of its edges on a grid line (across, its middle line too), so
-   * parts whose sizes are on the grid always meet face to face. The grid is measured from the rocket's centre line, and up
-   * from the root part's base. `joins` when letting go there would attach it.
+   * The nearest place a carried piece snaps to (2026-12-05). The grid is 0.25 m (0.125 m with Shift), measured from the rocket's
+   * centre line and up from the root part's base, and a part may go on any grid line (free placement). Across the rocket a part
+   * snaps by its centre, never by an edge, so a part on the axis is exactly on it; a part on top of or under another snaps to that
+   * part's centre when it is within half a step of it. A face of the rocket within one grid step wins over the grid, both ways,
+   * so parts meet face to face with no small gap or offset even when the faces are not on the grid. `joins` when letting go
+   * there would attach it.
    */
   private snapFor(carry: Carry, centre: Vec2): { local: Vec2; joins: boolean; reason: string | null } {
     const rest = carry.rest;
@@ -617,40 +635,17 @@ export class BuilderScene {
     const rootPart = rest.parts.find((part) => part.attachedTo === null);
     const rootRect = rootPart ? rectsOf(rest, catalog).get(rootPart.id) : undefined;
     const originY = rootRect ? rootRect.y0 : 0;
-    const x0 = Math.min(...mine.map((rect) => rect.x0)) + raw.x;
-    const x1 = Math.max(...mine.map((rect) => rect.x1)) + raw.x;
-    const y0 = Math.min(...mine.map((rect) => rect.y0)) + raw.y;
-    const y1 = Math.max(...mine.map((rect) => rect.y1)) + raw.y;
-    // The smallest move that puts one of `keys` on a grid line measured from `origin`.
-    const nearest = (keys: readonly number[], origin: number): number => {
-      let best = 0;
-      let bestSize = Infinity;
-      for (const key of keys) {
-        const delta = origin + snap(key - origin, grid) - key;
-        if (Math.abs(delta) < bestSize - 1e-9) {
-          best = delta;
-          bestSize = Math.abs(delta);
-        }
-      }
-      return best;
+    const box = {
+      x0: Math.min(...mine.map((rect) => rect.x0)) + raw.x,
+      x1: Math.max(...mine.map((rect) => rect.x1)) + raw.x,
+      y0: Math.min(...mine.map((rect) => rect.y0)) + raw.y,
+      y1: Math.max(...mine.map((rect) => rect.y1)) + raw.y,
     };
-    // A face of the rocket within half a grid step wins over the grid (2026-12-01): a part's faces need not be on the grid (a
-    // 1.25 m tank puts a radial decoupler's outer face at 0.875 m), and a carried part must still be able to meet them.
     const faces = [...rectsOf(rest, catalog).values()];
-    const shared = (a0: number, a1: number, b0: number, b1: number): boolean => Math.min(a1, b1) - Math.max(a0, b0) > 0.05;
-    const faceMove = (axis: 'x' | 'y'): number | null => {
-      let best: number | null = null;
-      for (const face of faces) {
-        const beside = axis === 'x' ? shared(y0, y1, face.y0, face.y1) : shared(x0, x1, face.x0, face.x1);
-        if (!beside) continue;
-        const moves = axis === 'x' ? [face.x1 - x0, face.x0 - x1] : [face.y1 - y0, face.y0 - y1];
-        for (const move of moves) if (Math.abs(move) <= grid / 2 + 1e-9 && (best === null || Math.abs(move) < Math.abs(best))) best = move;
-      }
-      return best;
-    };
-    const at = { x: raw.x + (faceMove('x') ?? nearest([x0, x1, (x0 + x1) / 2], 0)), y: raw.y + (faceMove('y') ?? nearest([y0, y1], originY)) };
-    const result = mergePiece(rest, carry.piece, catalog, at.x, at.y);
-    return { local: at, joins: result.ok, reason: result.ok ? null : result.reason };
+    const at = snapPlace(box, faces, grid, originY);
+    const placeAt = { x: raw.x + at.x, y: raw.y + at.y };
+    const result = mergePiece(rest, carry.piece, catalog, placeAt.x, placeAt.y);
+    return { local: placeAt, joins: result.ok, reason: result.ok ? null : result.reason };
   }
 
   /** The table position of a rocket's root centre. */
@@ -703,7 +698,7 @@ export class BuilderScene {
     }
     if (spot?.joins) {
       let merged = mergePiece(carry.rest, carry.piece, this.sim.catalog, spot.local.x, spot.local.y, carry.restore);
-      if (merged.ok && this.symmetric && carry.origin !== 'loose' && Math.abs(spot.local.x) > 0.05) {
+      if (merged.ok && this.symmetric && carry.origin !== 'loose' && wantsTwin(merged.rocket, merged.ids, this.sim.catalog)) {
         const twin = mergePiece(merged.rocket, twinOf(carry.piece), this.sim.catalog, -spot.local.x, spot.local.y);
         if (twin.ok) merged = { ...twin, rocket: pairTwins(twin.rocket, merged.ids, twin.ids), loose: [...merged.loose, ...twin.loose] };
       }
@@ -744,7 +739,10 @@ export class BuilderScene {
     // Where the carried part is, from the rocket's root: its snap spot, or (where it fits nowhere, overlapping) where it is held.
     const centre = this.carriedCentre();
     const local = spot?.local ?? (centre ? { x: centre.x - (rocketOffset.x + root.x), y: centre.y - (rocketOffset.y + root.y) } : null);
-    if (!local || Math.abs(local.x) <= 0.05) return null;
+    if (!local) return null;
+    // As `wantsTwin`: no twin for a piece on or touching the centre line.
+    const mine = [...rectsOf(carry.piece, this.sim.catalog).values()];
+    if (mine.length === 0 || !(Math.min(...mine.map((r) => r.x0)) + local.x > 0.01 || Math.max(...mine.map((r) => r.x1)) + local.x < -0.01)) return null;
     let mirrored = this.twinPieces.get(carry.piece);
     if (!mirrored) {
       mirrored = twinOf(carry.piece);
@@ -756,10 +754,23 @@ export class BuilderScene {
   }
 
   /** Records a changed rocket, with what came apart from it left on the table where it was, and keeps staging in step. `origin` is where the rocket's root centre was. */
-  private commitRocket(result: Pick<Retreed, 'loose'> & { readonly rocket: Blueprint }, keep: readonly LoosePiece[] = this.history.present.loose, origin: Vec2 = this.rootTable(this.design)): void {
+  private commitRocket(result: Pick<Retreed, 'loose'> & { readonly rocket: Blueprint; readonly shift?: Vec2 }, keep: readonly LoosePiece[] = this.history.present.loose, origin: Vec2 = this.rootTable(this.design)): void {
     const next = restage(this.design, result.rocket, this.sim.catalog);
     const coming = result.loose.map((entry) => ({ blueprint: entry.blueprint, xM: origin.x + entry.at.x, yM: origin.y + entry.at.y }));
-    this.commit({ ...this.history.present, design: next, loose: [...keep, ...coming] });
+    // The rocket's root lands where it was (or, when the root changed or moved, where the new one was): nothing left on it moves.
+    const anchor = this.anchorOf(next);
+    const at = { x: origin.x + (result.shift?.x ?? 0), y: origin.y + (result.shift?.y ?? 0) };
+    this.commit({ ...this.history.present, design: next, loose: [...keep, ...coming], rocket: { xM: at.x - anchor.x, yM: at.y - anchor.y } });
+  }
+
+  /** Clears the rocket off the table (nothing with a body is left), keeping `keep` and any instruments left over as loose parts. */
+  private clearRocket(keep: readonly LoosePiece[], leftover: Blueprint | null): void {
+    const origin = this.rootTable(this.design);
+    const extra: LoosePiece[] = leftover
+      ? placedParts(leftover).map((part) => ({ blueprint: { ...leftover, name: 'Piece', parts: [{ ...part, attachedTo: null, place: { ...part.place, x: 0, y: 0 } }] }, xM: origin.x + part.place.x, yM: origin.y + part.place.y }))
+      : [];
+    this.selectedId = null;
+    this.commit({ ...blankWorkbench(this.design), loose: [...keep, ...extra] });
   }
 
   frame(screenWidth: number, screenHeight: number): void {
@@ -784,8 +795,7 @@ export class BuilderScene {
     this.view.update({
       assembly: shown,
       selectedId: carry ? null : this.selectedId,
-      selectedIsTank: !carry && Boolean(selected?.def.tank || selected?.def.resize) && selected?.turns === undefined,
-      handleAtBottom: selected !== null && this.growsDown(full, selected),
+      selectedIsTank: !carry && Boolean(selected?.def.tank || selected?.def.resize),
       ghost:
         carry && centre && carry.moved
           ? { assembly: carry.assembly, offset: ghostOffset(carry, centre, spot, rocketOffset, this.anchorOf(carry.rest)), snapped: spot?.joins === true }
@@ -818,7 +828,7 @@ export class BuilderScene {
       name: this.design.name,
       selected,
       selectedInfo: selected ? this.selectionInfo(selected.instanceId) : null,
-      canDeleteSelected: selected !== null && (selected.parentId !== null || this.design.parts.length === 1),
+      canDeleteSelected: selected !== null,
       canUndo: canUndo(this.history),
       canRedo: canRedo(this.history),
       issues: this.issues,
@@ -1009,16 +1019,21 @@ export class BuilderScene {
       } else this.finishStrut(point);
       return;
     }
-    this.multi = null;
     this.cursor = { x: event.clientX, y: event.clientY };
     this.shiftDown = event.shiftKey;
     const assembly = this.assemblyOf(this.design);
     const point = this.view.toMetres(event.clientX, event.clientY);
     const offset = this.rocketOffset(this.design);
     const local = { x: point.x - offset.x, y: point.y - offset.y };
+    // A press on a part of a box selection drags the whole selection (2026-12-05).
+    if (this.multi && this.pressInMulti(point, local)) {
+      this.gesture = { kind: 'moveMulti', start: point, base: this.history.present, parts: this.multi.parts, loose: this.multi.loose, moved: false };
+      return;
+    }
+    this.multi = null;
 
     const selected = massParts(assembly).find((part) => part.instanceId === this.selectedId);
-    const handle = (selected?.def.tank || selected?.def.resize) && selected.turns === undefined ? this.view.handleAt(selected, local, this.growsDown(assembly, selected)) : null;
+    const handle = selected?.def.tank || selected?.def.resize ? this.view.handleAt(selected, local) : null;
     if (selected && handle) {
       this.gesture = { kind: 'resize', handle, partId: selected.instanceId };
       this.continuousTag = null;
@@ -1064,12 +1079,14 @@ export class BuilderScene {
       if (!part) return;
       const offset = this.rocketOffset(this.design);
       const raw = this.view.toMetres(event.clientX, event.clientY);
-      const point = { x: raw.x - offset.x, y: raw.y - offset.y };
-      const size =
-        gesture.handle === 'length'
-          ? { lengthM: Math.min(snap(this.growsDown(assembly, part) ? part.bottomM + part.heightM - point.y : point.y - part.bottomM, this.snapTankSizes() ? this.gridStepM() : FREE_SIZE_STEP_M), part.def.resize ? part.def.resize.maxLengthM : this.rules.tankMaxLengthM) }
-          : { diameterM: Math.min(snap(2 * Math.abs(point.x - drawnX(part)), this.snapTankSizes() ? this.gridStepM() : FREE_SIZE_STEP_M), part.def.resize ? Math.max(this.rules.tankMaxDiameterM, part.def.diameterM) : this.rules.tankMaxDiameterM) };
-      this.resize(gesture.partId, size, `resize-${gesture.partId}`);
+      this.dragHandle(part, gesture.handle, { x: raw.x - offset.x, y: raw.y - offset.y }, `resize-${gesture.partId}`);
+    } else if (gesture.kind === 'moveMulti') {
+      const point = this.view.toMetres(event.clientX, event.clientY);
+      const step = this.gridStepM();
+      const dx = snap(point.x - gesture.start.x, step);
+      const dy = snap(point.y - gesture.start.y, step);
+      if (!gesture.moved && dx === 0 && dy === 0) return;
+      this.moveSelection(gesture, dx, dy);
     } else if (gesture.kind === 'moveRocket') {
       // The whole rocket (and the loose sections measured from it) slides on the table.
       const zoomed = this.view.toMetres(event.clientX, event.clientY);
@@ -1091,14 +1108,66 @@ export class BuilderScene {
     }
   }
 
-  /** Whether a standing part grows toward the tail when it is lengthened (the part it hangs from is above it). */
-  private growsDown(_assembly: Assembly, part: { readonly instanceId: string }): boolean {
-    return growthOf(this.design, part.instanceId).y < 0;
+  /**
+   * A resize handle dragged to `point` (rocket drawing metres), 2026-12-05: the side dragged follows the pointer, snapped to the
+   * grid, and the opposite side stays where it is. Length handles (the ends) change the length; side handles change the width,
+   * evenly about the axis. When the part grows at its other end (the end it hangs from is the one dragged), a part hung beside
+   * its parent slides along it, and otherwise the rest of the rocket moves; a mirror twin takes the same size.
+   */
+  private dragHandle(part: StackPart, handle: BuilderHandle, point: Vec2, tag: string): void {
+    const sideways = part.turns === 1 || part.turns === 3;
+    const vertical = handle === 'top' || handle === 'bottom';
+    const lengthHandle = vertical !== sideways;
+    const step = this.snapTankSizes() ? this.gridStepM() : FREE_SIZE_STEP_M;
+    const cx = drawnX(part);
+    const halfAcross = acrossSpanM(part) / 2;
+    const top = part.bottomM + alongSpanM(part);
+    const range = part.def.resize ?? part.def.tank;
+    let size: { lengthM?: number; diameterM?: number };
+    if (lengthHandle) {
+      const fixed = handle === 'top' ? part.bottomM : handle === 'bottom' ? top : handle === 'left' ? cx + halfAcross : cx - halfAcross;
+      const span = Math.abs((vertical ? point.y : point.x) - fixed);
+      size = { lengthM: Math.min(snap(span, step), part.def.resize ? part.def.resize.maxLengthM : this.rules.tankMaxLengthM) };
+    } else {
+      const span = 2 * Math.abs(vertical ? point.y - (part.bottomM + top) / 2 : point.x - cx);
+      size = { diameterM: Math.min(snap(span, step), part.def.resize ? Math.max(this.rules.tankMaxDiameterM, part.def.diameterM) : this.rules.tankMaxDiameterM) };
+    }
+    if (range && size.lengthM !== undefined) size.lengthM = Math.max(range.minLengthM, size.lengthM);
+    if (range && size.diameterM !== undefined) size.diameterM = Math.max(range.minDiameterM, size.diameterM);
+    const dir = { x: handle === 'left' ? -1 : handle === 'right' ? 1 : 0, y: handle === 'top' ? 1 : handle === 'bottom' ? -1 : 0 };
+    const first = resizeToward(this.design, this.sim.catalog, part.instanceId, size, dir);
+    if (!first.ok) {
+      this.say(`It does not fit: ${first.reason}.`);
+      return;
+    }
+    let rocket = first.rocket;
+    const twinId = this.design.parts.find((candidate) => candidate.id === part.instanceId)?.mirror;
+    if (twinId !== undefined && rocket.parts.some((candidate) => candidate.id === twinId)) {
+      const twin = resizeToward(rocket, this.sim.catalog, twinId, size, { x: -dir.x, y: dir.y }, false);
+      if (!twin.ok) {
+        this.say(`It does not fit: ${twin.reason}.`);
+        return;
+      }
+      rocket = twin.rocket;
+    }
+    const next = restage(this.design, rocket, this.sim.catalog);
+    if (next === this.design) return;
+    const pinned = this.pinned(this.history.present, { ...this.history.present, design: next });
+    const workbench = first.shift.x === 0 && first.shift.y === 0 ? pinned : { ...pinned, rocket: { xM: pinned.rocket.xM + first.shift.x, yM: pinned.rocket.yM + first.shift.y } };
+    this.history = tag === this.continuousTag ? amend(this.history, workbench) : record(this.history, workbench);
+    this.continuousTag = tag;
+    this.onChange(workbench);
   }
 
   /** Resizes a tank on the rocket; what hangs past it moves, and a size that would overlap is refused with a note. */
   private resize(partId: string, size: { lengthM?: number; diameterM?: number }, tag: string | null = null): void {
-    const result = resizePlaced(this.design, this.sim.catalog, partId, size);
+    let result = resizePlaced(this.design, this.sim.catalog, partId, size);
+    // A mirrored part's twin takes the same size (2026-12-05).
+    const twinId = this.design.parts.find((part) => part.id === partId)?.mirror;
+    if (result.ok && twinId !== undefined && result.rocket.parts.some((part) => part.id === twinId)) {
+      const twin = resizePlaced(result.rocket, this.sim.catalog, twinId, size);
+      result = twin.ok ? { ...twin, ids: result.ids } : twin;
+    }
     if (!result.ok) {
       this.say(`It does not fit: ${result.reason}.`);
       return;
@@ -1146,8 +1215,8 @@ export class BuilderScene {
           : {}),
         stageNumber: instance?.stage !== undefined ? instance.stage + 1 : null,
         stageCount: this.stagingRows().length,
-        canDelete: part.parentId !== null,
-        canTurn: part.parentId !== null && !staysUpright(part.def),
+        canDelete: true,
+        canTurn: !staysUpright(part.def),
         mirrored: instance?.mirror !== undefined,
         minThrustLimit: this.rules.minThrustLimit,
         // Parts an action group can do something with (Milestone UX).
@@ -1187,6 +1256,10 @@ export class BuilderScene {
         break;
       case 'delete':
         this.deleteSelected();
+        break;
+      case 'unmirror':
+        this.edit(withoutSymmetry(this.design, id));
+        this.say('Symmetry removed: each part now changes on its own.');
         break;
       case 'legLaunch':
         this.edit(setLegDeployedAtLaunch(this.design, this.sim.catalog, id, action.deployed));
@@ -1263,10 +1336,24 @@ export class BuilderScene {
     this.gesture = null;
     if (!part) return;
     const root = this.design.parts.find((candidate) => candidate.attachedTo === null);
-    if (partId === root?.id) {
-      // The rocket's root: the whole rocket slides on the table.
-      if (copy) this.say('Option-drag copies a part; the root part is the whole rocket.');
-      else this.gesture = { kind: 'moveRocket', lastX: startX, lastY: startY };
+    if (partId === root?.id && !single && !copy) {
+      // The root with what hangs beyond it is the whole rocket: it slides on the table.
+      this.gesture = { kind: 'moveRocket', lastX: startX, lastY: startY };
+      return;
+    }
+    // Alt on the root with everything beyond it copies the whole rocket.
+    if (partId === root?.id && !single && copy) {
+      const offset = this.rocketOffset(this.design);
+      const pressed = this.view.toMetres(startX, startY);
+      const grab = { x: drawnX(part) + offset.x - pressed.x, y: part.centreM + offset.y - pressed.y };
+      this.startCarry('new', { ...this.design, name: 'Piece' }, this.design, grab, null);
+      this.carry!.moved = true;
+      this.selectedId = null;
+      return;
+    }
+    if (partId === root?.id && this.design.parts.filter((candidate) => !isSurfaceMounted(this.sim.catalog.parts[candidate.partId], candidate)).length === 1 && !copy) {
+      // A one-part rocket: the part is the rocket.
+      this.gesture = { kind: 'moveRocket', lastX: startX, lastY: startY };
       return;
     }
     const lifted = lift(this.design, this.sim.catalog, partId, single);
@@ -1292,7 +1379,9 @@ export class BuilderScene {
           orphans.push(...second.loose.map((entry) => ({ blueprint: entry.blueprint, xM: origin.x + entry.at.x, yM: origin.y + entry.at.y })));
         }
       }
-      this.startCarry('placed', lifted.piece, rest, grab, null);
+      // When the root came off, the rest has a new root: it stays where it was on the table.
+      const restAt = rootOf(rest).id !== rootOf(this.design).id ? { x: origin.x + lifted.shift.x, y: origin.y + lifted.shift.y } : undefined;
+      this.startCarry('placed', lifted.piece, rest, grab, null, restAt);
       if (twinPiece) this.carry!.twinPiece = twinPiece;
       this.carry!.orphans = orphans;
       this.carry!.restore = { links: lifted.links, order: lifted.order };
@@ -1339,6 +1428,21 @@ export class BuilderScene {
     if (gesture.kind === 'pressPart') {
       // A click on a placed part only selects it.
       this.gesture = null;
+      return;
+    }
+    if (gesture.kind === 'moveMulti') {
+      this.gesture = null;
+      // A click without a move on a picked part picks just that part.
+      if (!gesture.moved) {
+        const point = this.view.toMetres(event.clientX, event.clientY);
+        const offset = this.rocketOffset(this.design);
+        const part = this.view.partAt(this.assemblyOf(this.design), { x: point.x - offset.x, y: point.y - offset.y });
+        this.multi = null;
+        this.selectedId = part?.instanceId ?? null;
+      } else if (this.multi) {
+        // Parts that came loose leave the selection (the loose ones moved keep their places in the list).
+        this.multi = { parts: this.multi.parts.filter((id) => this.design.parts.some((part) => part.id === id)), loose: this.multi.loose };
+      }
       return;
     }
     if (gesture.kind === 'pressLoose') {
@@ -1423,25 +1527,139 @@ export class BuilderScene {
     return boxes;
   }
 
-  /** Deletes everything the drag rectangle picked: its placed parts (never the root) and its loose parts. */
+  /** Whether a press (table metres, and rocket-local) lands on a part of the box selection. */
+  private pressInMulti(point: Vec2, local: Vec2): boolean {
+    const multi = this.multi!;
+    const part = this.view.partAt(this.assemblyOf(this.design), local);
+    if (part) return multi.parts.includes(part.instanceId);
+    return this.looseDrawn().some((entry) => multi.loose.includes(entry.index) && this.view.partAt(entry.assembly, { x: point.x - entry.offset.x, y: point.y - entry.offset.y }) !== null);
+  }
+
+  /** The box selection moved by (dx, dy) from where the drag began, as one undo step; refused moves leave it where it last fitted. */
+  private moveSelection(gesture: Extract<Gesture, { kind: 'moveMulti' }>, dx: number, dy: number): void {
+    const base = gesture.base;
+    const movedLoose = base.loose.map((piece, index) => (gesture.loose.includes(index) ? { ...piece, xM: piece.xM + dx, yM: piece.yM + dy } : piece));
+    let next: Workbench = { ...base, loose: movedLoose };
+    if (gesture.parts.length > 0) {
+      const result = moveParts(base.design, this.sim.catalog, new Set(gesture.parts), dx, dy);
+      if (!result.ok) {
+        this.say(`It does not fit there: ${result.reason}.`);
+        return;
+      }
+      const design = restage(base.design, result.rocket, this.sim.catalog);
+      const origin = { x: base.rocket.xM + this.anchorOf(base.design).x, y: base.rocket.yM + this.anchorOf(base.design).y };
+      const at = { x: origin.x + result.shift.x, y: origin.y + result.shift.y };
+      const anchor = this.anchorOf(design);
+      const coming = result.loose.flatMap((entry) => explodeLoose({ blueprint: entry.blueprint, xM: origin.x + entry.at.x, yM: origin.y + entry.at.y }));
+      next = { ...next, design, loose: [...movedLoose, ...coming], rocket: { xM: at.x - anchor.x, yM: at.y - anchor.y } };
+    }
+    this.history = gesture.moved ? amend(this.history, next) : record(this.history, next);
+    gesture.moved = true;
+    this.continuousTag = null;
+    this.onChange(next);
+  }
+
+  /** Deletes everything the drag rectangle picked: its placed parts (the root too) and its loose parts. */
   private deleteMulti(): void {
     const multi = this.multi;
     if (!multi) return;
     this.multi = null;
-    let rocket = this.design;
-    const root = rocket.parts.find((part) => part.attachedTo === null)?.id;
-    const loose: LoosePiece[] = [...this.history.present.loose];
-    for (const id of multi.parts) {
-      if (id === root) continue;
-      const result = deletePart(rocket, this.sim.catalog, id);
-      if (!result) continue;
-      rocket = result.rocket;
-      loose.push(...result.loose.map((entry) => ({ blueprint: entry.blueprint, xM: this.rootTable(this.design).x + entry.at.x, yM: this.rootTable(this.design).y + entry.at.y })));
+    // Every picked part goes, the root among them (2026-12-05); what they held stays loose where it was.
+    const kept = this.history.present.loose.filter((_, index) => !multi.loose.includes(index));
+    if (multi.parts.length === 0) {
+      this.selectedId = null;
+      this.commit({ ...this.history.present, loose: kept });
+      return;
     }
-    const kept = loose.filter((_, index) => index >= this.history.present.loose.length || !multi.loose.includes(index));
-    this.selectedId = null;
-    this.commit({ ...this.history.present, design: restage(this.design, rocket, this.sim.catalog), loose: kept });
+    this.removeFromRocket(new Set(multi.parts), kept);
   }
+}
+
+/** A rectangle in table metres. */
+interface Box {
+  readonly x0: number;
+  readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
+}
+
+/**
+ * The move that snaps a carried piece's bounding box (see `BuilderScene.snapFor`): across, a stacked neighbour's centre within half
+ * a step, else a side face within a step, else the box's centre on the grid; along, a face within a step, else an edge on the grid
+ * measured from `originY`. Faces are the rocket's part rectangles, in the same frame as the box (the rocket's centre line at x = 0).
+ */
+export function snapPlace(box: Box, faces: readonly Box[], grid: number, originY: number): { x: number; y: number } {
+  const EPS = 1e-9;
+  const shared = (a0: number, a1: number, b0: number, b1: number): boolean => Math.min(a1, b1) - Math.max(a0, b0) > 0.05;
+  const smallest = (moves: readonly number[], limit: number): number | null => {
+    let best: number | null = null;
+    for (const move of moves) if (Math.abs(move) <= limit + EPS && (best === null || Math.abs(move) < Math.abs(best) - EPS)) best = move;
+    return best;
+  };
+  // Along first: a face above or below that the box shares some width with, else the grid by either end.
+  const alongFace = smallest(faces.filter((face) => shared(box.x0, box.x1, face.x0, face.x1)).flatMap((face) => [face.y1 - box.y0, face.y0 - box.y1]), grid);
+  const alongGrid = smallest([box.y0, box.y1].map((key) => originY + snap(key - originY, grid) - key), Infinity) ?? 0;
+  const y = alongFace ?? alongGrid;
+  const placed = { y0: box.y0 + y, y1: box.y1 + y };
+  const mid = (box.x0 + box.x1) / 2;
+  // Across: centred on a part it stands on or hangs under...
+  const stackedOn = faces.filter((face) => shared(box.x0, box.x1, face.x0, face.x1) && (Math.abs(face.y1 - placed.y0) < 0.02 || Math.abs(face.y0 - placed.y1) < 0.02));
+  const centred = smallest(stackedOn.map((face) => (face.x0 + face.x1) / 2 - mid), grid / 2);
+  // ...else flush against a face beside it...
+  const beside = faces.filter((face) => shared(placed.y0, placed.y1, face.y0, face.y1));
+  const flush = smallest(beside.flatMap((face) => [face.x1 - box.x0, face.x0 - box.x1]), grid);
+  // ...else its centre on a grid line.
+  const x = centred ?? flush ?? snap(mid, grid) - mid;
+  return { x: x + 0, y: y + 0 };
+}
+
+/**
+ * Resizes a part as a handle on side `dir` (table direction) asks (2026-12-05). `resizePlaced` grows a part away from the part it
+ * hangs from; when the dragged side is the other one, a part hung beside its parent slides along it so the dragged side moves,
+ * and otherwise the whole rocket must move by `shift` (only when `mayShift`; a twin never moves the rocket).
+ */
+export function resizeToward(design: Blueprint, catalog: Catalog, id: string, size: { lengthM?: number; diameterM?: number }, dir: Vec2, mayShift = true): { ok: true; rocket: Blueprint; shift: Vec2 } | { ok: false; reason: string } {
+  const before = design.parts.find((part) => part.id === id);
+  const oldLength = before ? (rectsOf(design, catalog).get(id) ?? null) : null;
+  const result = resizePlaced(design, catalog, id, size);
+  if (!result.ok) return result;
+  const none = { x: 0, y: 0 };
+  if (size.lengthM === undefined || !oldLength) return { ok: true, rocket: result.rocket, shift: none };
+  const after = rectsOf(result.rocket, catalog).get(id)!;
+  const lying = (before?.place?.rot ?? 0) % 2 === 1;
+  const span = (rect: { x0: number; x1: number; y0: number; y1: number }): number => (lying ? rect.x1 - rect.x0 : rect.y1 - rect.y0);
+  const dL = span(after) - span(oldLength);
+  if (Math.abs(dL) < 1e-9) return { ok: true, rocket: result.rocket, shift: none };
+  const grow = growthOf(design, id);
+  if (grow.x * dir.x + grow.y * dir.y > 0.5) return { ok: true, rocket: result.rocket, shift: none };
+  const move = { x: dir.x * dL, y: dir.y * dL };
+  const node = before?.attachedTo?.node;
+  if (node === 'left' || node === 'right') {
+    const slid = moveParts(result.rocket, catalog, beyond(result.rocket, id), move.x, move.y);
+    if (slid.ok && slid.loose.length === 0) return { ok: true, rocket: slid.rocket, shift: none };
+  }
+  return { ok: true, rocket: result.rocket, shift: mayShift ? move : none };
+}
+
+/** The part and its twin no longer mirror each other (2026-12-05). */
+export function withoutSymmetry(design: Blueprint, id: string): Blueprint {
+  const twin = design.parts.find((part) => part.id === id)?.mirror;
+  if (twin === undefined) return design;
+  const ids = new Set([id, twin]);
+  return { ...design, parts: design.parts.map((part) => (ids.has(part.id) && part.mirror !== undefined ? (({ mirror: _m, ...rest }) => rest)(part) : part)) };
+}
+
+/**
+ * Whether a piece just set down gets a mirror twin (2026-12-05): only when all of it lies clear of the rocket's centre line. A
+ * part on the axis, or touching it, has no other side, so it gets none (a twin there doubled it side by side).
+ */
+export function wantsTwin(rocket: Blueprint, ids: readonly string[], catalog: Catalog): boolean {
+  const rects = rectsOf(rocket, catalog);
+  const mine = ids.map((id) => rects.get(id)).filter((rect): rect is NonNullable<typeof rect> => rect !== undefined);
+  if (mine.length === 0) return false;
+  const x0 = Math.min(...mine.map((rect) => rect.x0));
+  const x1 = Math.max(...mine.map((rect) => rect.x1));
+  return x0 > 0.01 || x1 < -0.01;
 }
 
 /** Where a carried piece's drawing origin goes: on the snapped place when there is one, else under the pointer. */

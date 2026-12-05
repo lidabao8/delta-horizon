@@ -23,7 +23,8 @@ const HANDLE_PX = 7;
 /** Carried ghost preview opacity. */
 const GHOST_ALPHA = 0.8;
 
-export type BuilderHandle = 'length' | 'diameter';
+/** A resize handle, by the side of the part's drawn box it sits on (2026-12-05: one on each side). */
+export type BuilderHandle = 'top' | 'bottom' | 'left' | 'right';
 
 /** Centre of mass full and empty, and the first stage's centre of thrust, in drawing metres. */
 export interface BuilderMarkers {
@@ -39,7 +40,6 @@ export interface BuilderFrame {
   /** Whether the selected part can be resized, so handles are shown. */
   readonly selectedIsTank: boolean;
   /** Whether the length handle is at the bottom of the selected part (it grows toward the tail). */
-  readonly handleAtBottom?: boolean;
   /**
    * A part or section being carried, drawn with its drawing origin at `offset`
    * (metres); `snapped` when letting go now would join it to the rocket,
@@ -168,13 +168,10 @@ export class BuilderView {
     return null;
   }
 
-  /** The resize handle of `part` under a point, if any: the length handle is at the end that grows (the bottom when `atBottom`). */
-  handleAt(part: StackPart, point: Vec2, atBottom = false): BuilderHandle | null {
+  /** The resize handle of `part` under a point, if any: one in the middle of each side of its drawn box. */
+  handleAt(part: StackPart, point: Vec2): BuilderHandle | null {
     const reach = (HANDLE_PX + 5) / this.zoom;
-    const x = point.x - drawnX(part);
-    const end = atBottom ? part.bottomM : part.bottomM + part.heightM;
-    if (Math.abs(x) <= reach && Math.abs(point.y - end) <= reach) return 'length';
-    if (Math.abs(x - part.diameterM / 2) <= reach && Math.abs(point.y - part.centreM) <= reach) return 'diameter';
+    for (const [handle, at] of handlePoints(part)) if (Math.abs(point.x - at.x) <= reach && Math.abs(point.y - at.y) <= reach) return handle;
     return null;
   }
 
@@ -207,7 +204,6 @@ export class BuilderView {
 
     const selected = frame.assembly.allParts.find((part) => part.instanceId === frame.selectedId);
     if (selected) {
-      const half = selected.diameterM / 2;
       const cx = drawnX(selected);
       g.rect(cx - acrossSpanM(selected) / 2 - 2 * px, selected.bottomM - 2 * px, acrossSpanM(selected) + 4 * px, alongSpanM(selected) + 4 * px).stroke({
         width: 2 * px,
@@ -215,10 +211,7 @@ export class BuilderView {
       });
       if (frame.selectedIsTank) {
         const size = HANDLE_PX * px;
-        for (const [x, y] of [
-          [cx, frame.handleAtBottom ? selected.bottomM : selected.bottomM + selected.heightM],
-          [cx + half, selected.centreM],
-        ] as const) {
+        for (const [, { x, y }] of handlePoints(selected)) {
           g.rect(x - size, y - size, 2 * size, 2 * size).fill(SELECT_COLOR).stroke({ width: 1.5 * px, color: 0x0b0f17 });
         }
       }
@@ -427,4 +420,18 @@ export class BuilderView {
     g.rect(0, floorY, width, height - floorY).fill({ color: 0x163252, alpha: 0.85 });
     g.rect(0, floorY, width, 3).fill(0x9fc3ea);
   }
+}
+
+/** The four resize handles of a part, in the middle of each side of its drawn box (drawing metres). */
+export function handlePoints(part: StackPart): [BuilderHandle, Vec2][] {
+  const cx = drawnX(part);
+  const halfAcross = acrossSpanM(part) / 2;
+  const top = part.bottomM + alongSpanM(part);
+  const cy = (part.bottomM + top) / 2;
+  return [
+    ['top', { x: cx, y: top }],
+    ['bottom', { x: cx, y: part.bottomM }],
+    ['left', { x: cx - halfAcross, y: cy }],
+    ['right', { x: cx + halfAcross, y: cy }],
+  ];
 }

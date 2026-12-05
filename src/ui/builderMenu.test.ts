@@ -23,6 +23,6 @@ describe('the builder part menu', () => {
     expect(staged[1]!.action).toEqual({ kind: 'stage', stage: 1 });
   });
   it('says when a twin goes too', () => {
-    expect(labels({ mirrored: true })).toEqual(['Save as subassembly', 'Delete (and its twin)']);
+    expect(labels({ mirrored: true })).toEqual(['Save as subassembly', 'Remove symmetry', 'Delete (and its twin)']);
   });
 });

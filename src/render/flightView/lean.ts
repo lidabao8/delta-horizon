@@ -47,6 +47,8 @@ export function leanOf(assembly: Assembly, part: StackPart): Lean | null {
 
 function work(assembly: Assembly, part: StackPart): Lean | null {
   if (part.def.leg || part.def.overlay || isSideways(part) || part.reversed || part.parentId === null) return null;
+  // A sphere touches a wall at one point: leaning would only tilt its collar off the face it joins (2026-12-05).
+  if (part.def.tank?.sphere || part.def.tank?.inflatable) return null;
   const host = assembly.allParts.find((candidate) => candidate.instanceId === part.parentId);
   if (!host || isSideways(host) || host.reversed) return null;
   // Nothing hangs from it (a radial decoupler carrying a booster stays put).

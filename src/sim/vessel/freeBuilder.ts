@@ -28,8 +28,8 @@ export interface Rect {
   readonly y1: number;
 }
 
-type Placed = PartInstance & { readonly place: Place };
-const placedParts = (blueprint: Blueprint): Placed[] =>
+export type Placed = PartInstance & { readonly place: Place };
+export const placedParts = (blueprint: Blueprint): Placed[] =>
   blueprint.parts.map((part) => {
     if (!part.place) throw new Error(`Part "${part.id}" of "${blueprint.name}" has no place.`);
     return part as Placed;
@@ -400,6 +400,14 @@ export function flipped(piece: Blueprint): Blueprint {
   };
 }
 
+/** Drops one-sided mirror links (2026-12-05): a part moved away from its twin no longer mirrors it, and its twin no longer it. */
+export function pairedOnly(blueprint: Blueprint): Blueprint {
+  const byId = new Map(blueprint.parts.map((part) => [part.id, part]));
+  const oneSided = (part: PartInstance): boolean => part.mirror !== undefined && byId.get(part.mirror)?.mirror !== part.id;
+  if (!blueprint.parts.some(oneSided)) return blueprint;
+  return { ...blueprint, parts: blueprint.parts.map((part) => (oneSided(part) ? (({ mirror: _m, ...rest }) => rest)(part) : part)) };
+}
+
 /** A piece moved by (dx, dy). */
 export const moved = (piece: Blueprint, dx: number, dy: number): Blueprint => ({
   ...piece,
@@ -504,7 +512,7 @@ export function mergePiece(rocket: Blueprint, piece: Blueprint, catalog: Catalog
   };
   const clash = overlapsOf(combined, catalog);
   if (clash.length > 0) return { ok: false, reason: `${clash[0]} (parts cannot overlap)` };
-  const result = retree(combined, catalog, rootId);
+  const result = retree(pairedOnly(combined), catalog, rootId);
   const newIds = new Set(added.parts.map((part) => part.id));
   if (!result.rocket.parts.some((part) => newIds.has(part.id))) return { ok: false, reason: 'it would join nothing' };
   // Parts go back in the order they had (feed and staging read that order); new ones come last.
@@ -525,17 +533,25 @@ export interface Lifted {
   readonly links: readonly { readonly piece: string; readonly rest: string }[];
   /** The ids of the whole rocket in their order before the lift. */
   readonly order: readonly string[];
+  /** When the root itself was lifted, where the new root of `rest` was in the rocket's frame (else 0, 0). */
+  readonly shift: { readonly x: number; readonly y: number };
 }
 
-/** Takes a part off the rocket (with what hangs beyond it unless `single`). Null for the rocket's own root. */
+/**
+ * Takes a part off the rocket (with what hangs beyond it unless `single`). The root comes off alone with `single` (the rest is
+ * rooted again, see `rerooted`); null for the root without `single` (that is the whole rocket) or when nothing would be left.
+ */
 export function lift(rocket: Blueprint, catalog: Catalog, id: string, single = false): Lifted | null {
   const part = rocket.parts.find((candidate) => candidate.id === id);
-  if (!part || part.attachedTo === null) return null;
+  if (!part || (part.attachedTo === null && !single)) return null;
   const taking = single ? new Set([id]) : beyond(rocket, id);
+  // Instruments inside the part go with it.
+  for (const candidate of rocket.parts) if (isOverlay(catalog, candidate) && candidate.attachedTo && taking.has(candidate.attachedTo.instanceId)) taking.add(candidate.id);
   const placed = placedParts(rocket);
   const at = { x: placed.find((candidate) => candidate.id === id)!.place.x, y: placed.find((candidate) => candidate.id === id)!.place.y };
   const stays: Blueprint = { ...rocket, parts: rocket.parts.filter((candidate) => !taking.has(candidate.id)) };
-  const out = retree(stays, catalog, rootOf(rocket).id);
+  const out = rerooted(stays, catalog, rootOf(rocket).id);
+  if (!out) return null;
   const pieceParts = rocket.parts.filter((candidate) => taking.has(candidate.id)).map((candidate) => (candidate.id === id ? { ...candidate, attachedTo: null } : candidate));
   const ids = new Set(pieceParts.map((candidate) => candidate.id));
   const pieceBlueprint: Blueprint = {
@@ -544,7 +560,7 @@ export function lift(rocket: Blueprint, catalog: Catalog, id: string, single = f
     parts: pieceParts.map((candidate) => (candidate.mirror !== undefined && !ids.has(candidate.mirror) ? (({ mirror: _m, ...rest }) => rest)(candidate) : candidate)),
   };
   const links = pieceParts.flatMap((candidate) => (candidate.mirror !== undefined && !ids.has(candidate.mirror) ? [{ piece: candidate.id, rest: candidate.mirror }] : []));
-  return { rest: out.rocket, loose: out.loose, piece: normalised(pieceBlueprint), at, links, order: rocket.parts.map((candidate) => candidate.id) };
+  return { rest: out.rocket, loose: out.loose, piece: normalised(pieceBlueprint), at, links, order: rocket.parts.map((candidate) => candidate.id), shift: out.shift };
 }
 
 /** Deletes a part, leaving what it held as loose pieces (nothing else moves). Null for the root. */
@@ -553,6 +569,60 @@ export function deletePart(rocket: Blueprint, catalog: Catalog, id: string): Ret
   if (!part || part.attachedTo === null) return null;
   // Instruments inside a deleted part go with it.
   return retree({ ...rocket, parts: rocket.parts.filter((candidate) => candidate.id !== id && !(isOverlay(catalog, candidate) && candidate.attachedTo?.instanceId === id)) }, catalog, rootOf(rocket).id);
+}
+
+/** A retree that may have chosen a new root: `shift` is where that root was in the frame the parts came in (0, 0 when it stayed). */
+export type Rerooted = Retreed & { readonly shift: { readonly x: number; readonly y: number } };
+
+/**
+ * Works out the tree of what is left of a rocket whose root may be gone (2026-12-05: the root is no longer special in the
+ * builder). The old root keeps the rocket when it is still there; otherwise the biggest group that is left becomes the rocket
+ * (a group with a command part wins a tie), rooted at its command part if it has one. Null when no part with a body is left.
+ */
+export function rerooted(rest: Blueprint, catalog: Catalog, oldRootId: string): Rerooted | null {
+  const solid = rest.parts.filter((part) => !isOverlay(catalog, part));
+  if (solid.length === 0) return null;
+  if (solid.some((part) => part.id === oldRootId)) {
+    const place = placedParts(rest).find((part) => part.id === oldRootId)!.place;
+    return { ...retree(rest, catalog, oldRootId), shift: { x: place.x, y: place.y } };
+  }
+  const command = (part: PartInstance): boolean => catalog.parts[part.partId]?.command !== undefined;
+  const candidates = [...solid.filter(command), ...solid.filter((part) => !command(part))];
+  const covered = new Set<string>();
+  let best: { result: Retreed; id: string } | null = null;
+  for (const candidate of candidates) {
+    if (covered.has(candidate.id)) continue;
+    const result = retree(rest, catalog, candidate.id);
+    for (const part of result.rocket.parts) covered.add(part.id);
+    if (!best || result.rocket.parts.length > best.result.rocket.parts.length) best = { result, id: candidate.id };
+  }
+  const place = placedParts(rest).find((part) => part.id === best!.id)!.place;
+  return { ...best!.result, shift: { x: place.x, y: place.y } };
+}
+
+/** Deletes parts, the root among them if asked (instruments inside them go too). Null when nothing with a body is left. */
+export function removeParts(rocket: Blueprint, catalog: Catalog, ids: ReadonlySet<string>): Rerooted | null {
+  const gone = new Set(ids);
+  for (const part of rocket.parts) if (isOverlay(catalog, part) && part.attachedTo && gone.has(part.attachedTo.instanceId)) gone.add(part.id);
+  return rerooted({ ...rocket, parts: rocket.parts.filter((part) => !gone.has(part.id)) }, catalog, rootOf(rocket).id);
+}
+
+/**
+ * Moves parts of the rocket by (dx, dy) in one go (a drag of a box selection). Refused when they would overlap something; parts
+ * that no longer reach the root are cut loose, and when every part moves the rocket simply moves (`shift` says by how much).
+ */
+export function moveParts(rocket: Blueprint, catalog: Catalog, ids: ReadonlySet<string>, dx: number, dy: number): ({ ok: true } & Rerooted) | { ok: false; reason: string } {
+  const moving = new Set(ids);
+  for (const part of rocket.parts) if (isOverlay(catalog, part) && part.attachedTo && moving.has(part.attachedTo.instanceId)) moving.add(part.id);
+  if (rocket.parts.every((part) => moving.has(part.id))) return { ok: true, rocket, loose: [], shift: { x: dx, y: dy } };
+  const shiftedRocket: Blueprint = {
+    ...rocket,
+    parts: placedParts(rocket).map((part) => (moving.has(part.id) ? { ...part, place: { ...part.place, x: part.place.x + dx, y: part.place.y + dy } } : part)),
+  };
+  const clash = overlapsOf(shiftedRocket, catalog);
+  if (clash.length > 0) return { ok: false, reason: `${clash[0]} (parts cannot overlap)` };
+  const result = rerooted(shiftedRocket, catalog, rootOf(rocket).id)!;
+  return { ok: true, ...result };
 }
 
 /** The mirror image of a piece about the rocket's axis (root at x = 0), to place on the other side. */
@@ -574,8 +644,15 @@ export function pairTwins(rocket: Blueprint, first: readonly string[], second: r
  * again (along the side it was on, else along the other axis).
  */
 export function reorient(rocket: Blueprint, catalog: Catalog, id: string, how: 'turn' | 'turnBack' | 'flip'): Merged {
+  // The root turns the whole rocket about its centre (what hangs from it turns with it, as for any part).
+  if (rootOf(rocket).id === id) {
+    const whole = how === 'flip' ? flipped(rocket) : turned(rocket, how === 'turnBack');
+    const turnedSide = whole.parts.find((part) => part.place && part.place.rot !== 0 && staysUpright(catalog.parts[part.partId]!));
+    if (turnedSide) return { ok: false, reason: `"${catalog.parts[turnedSide.partId]!.name}" stays upright` };
+    return { ok: true, rocket: whole, loose: [], ids: [id] };
+  }
   const taken = lift(rocket, catalog, id);
-  if (!taken) return { ok: false, reason: 'the root part stays as it is' };
+  if (!taken) return { ok: false, reason: 'that part is not on the rocket' };
   if (taken.loose.length > 0) return { ok: false, reason: 'taking it off would cut other parts loose' };
   const piece = how === 'flip' ? flipped(taken.piece) : turned(taken.piece, how === 'turnBack');
   const first = mergePiece(taken.rest, piece, catalog, taken.at.x, taken.at.y, taken);

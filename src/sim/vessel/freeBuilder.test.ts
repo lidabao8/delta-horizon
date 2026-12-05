@@ -6,8 +6,9 @@ import { defaultParams } from './builder';
 import { deserializeDesign, serializeDesign } from '../save/design';
 import { boosterRocket } from '../testing/designs';
 import { designIssues } from './blueprint';
+import { drainOrder } from './feed';
 import { withStoredPlaces } from './placement';
-import { growthOf, rectsOf, resizePlaced, deletePart, flipped, joinsOf, lift, mergePiece, newPiece, overlapsOf, pairTwins, reorient, rootOf, turned, twinOf } from './freeBuilder';
+import { growthOf, rectsOf, resizePlaced, deletePart, flipped, joinsOf, lift, mergePiece, moveParts, newPiece, overlapsOf, pairedOnly, pairTwins, removeParts, reorient, rootOf, turned, twinOf } from './freeBuilder';
 
 const catalog = testCatalog();
 const capsuleDef = catalog.parts['capsule']!;
@@ -93,8 +94,13 @@ describe('the free builder', () => {
     // A 1 m tank hung on the capsule's side turned a quarter is still 1 x 1: room.
     const turnedOk = reorient(rocket, catalog, 'tank-1', 'turn');
     expect(turnedOk.ok).toBe(true);
-    // The capsule's own part stays as it is.
-    expect(reorient(rocket, catalog, 'capsule-1', 'turn')).toMatchObject({ ok: false });
+    // The root turns the whole rocket about its centre (2026-12-05): the side tank goes round with it.
+    const whole = reorient(rocket, catalog, 'capsule-1', 'turn');
+    expect(whole.ok).toBe(true);
+    if (whole.ok) {
+      expect(whole.rocket.parts.find((part) => part.id === 'capsule-1')!.place!.rot).toBe(1);
+      expect(overlapsOf(whole.rocket, catalog)).toEqual([]);
+    }
     // A long tank hung on the side turns about its centre, and slides back against the capsule so it still joins.
     const tall = put(root(), 'tank', capsuleDef.diameterM / 2 + 0.5, -0.4, { diameterM: 1, lengthM: 3 });
     const lying = reorient(tall, catalog, 'tank-1', 'turn');
@@ -171,5 +177,84 @@ describe('the free builder: sizes, side parts, overlap and saving', () => {
     const back = deserializeDesign(JSON.parse(JSON.stringify(serializeDesign(rocket))), catalog, 'free');
     expect(back).toEqual(rocket);
     expect(designIssues(rocket, catalog)).toEqual([]);
+  });
+});
+
+describe('the free builder without a special root (2026-12-05)', () => {
+  // Capsule (root) on a tank on an engine, with a side tank on the capsule.
+  const stack = (): Blueprint => {
+    let rocket = root();
+    rocket = put(rocket, 'tank', 0, -(capsuleDef.heightM / 2 + TANK.lengthM / 2), TANK);
+    rocket = put(rocket, 'engine-a', 0, -(capsuleDef.heightM / 2 + TANK.lengthM + catalog.parts['engine-a']!.heightM / 2));
+    return rocket;
+  };
+
+  it('deletes everything a box picked, the root included', () => {
+    const rocket = stack();
+    expect(removeParts(rocket, catalog, new Set(rocket.parts.map((part) => part.id)))).toBeNull();
+  });
+
+  it('deletes the root and roots the rest at the biggest group, keeping its place', () => {
+    const rocket = stack();
+    const result = removeParts(rocket, catalog, new Set(['capsule-1']))!;
+    expect(result.rocket.parts.map((part) => part.id)).toEqual(['tank-1', 'engine-a-1']);
+    expect(rootOf(result.rocket).id).toBe('tank-1');
+    expect(result.loose).toEqual([]);
+    // The tank was below the capsule's centre: that is where the new root is.
+    expect(result.shift.x).toBeCloseTo(0, 9);
+    expect(result.shift.y).toBeCloseTo(-(capsuleDef.heightM / 2 + TANK.lengthM / 2), 9);
+  });
+
+  it('a command part becomes the new root when it is in the biggest group', () => {
+    let rocket = put(root(), 'tank', 0, -(capsuleDef.heightM / 2 + TANK.lengthM / 2), TANK);
+    rocket = put(rocket, 'probe-core', 0, -(capsuleDef.heightM / 2 + TANK.lengthM + catalog.parts['probe-core']!.heightM / 2));
+    const result = removeParts(rocket, catalog, new Set(['capsule-1']))!;
+    expect(rootOf(result.rocket).id).toBe('probe-core-1');
+  });
+
+  it('lifts the root alone, leaving the rest where it was', () => {
+    const rocket = stack();
+    expect(lift(rocket, catalog, 'capsule-1')).toBeNull();
+    const lifted = lift(rocket, catalog, 'capsule-1', true)!;
+    expect(lifted.piece.parts.map((part) => part.id)).toEqual(['capsule-1']);
+    expect(rootOf(lifted.rest).id).toBe('tank-1');
+    expect(lifted.shift.y).toBeLessThan(0);
+  });
+
+  it('moves picked parts together, refusing an overlap and cutting loose what no longer joins', () => {
+    const rocket = stack();
+    // Everything: the rocket just moves.
+    const all = moveParts(rocket, catalog, new Set(rocket.parts.map((part) => part.id)), 1, 2);
+    expect(all).toMatchObject({ ok: true, shift: { x: 1, y: 2 }, loose: [] });
+    // The engine into the tank: refused.
+    expect(moveParts(rocket, catalog, new Set(['engine-a-1']), 0, 0.5).ok).toBe(false);
+    // The engine moved well away: it comes loose.
+    const away = moveParts(rocket, catalog, new Set(['engine-a-1']), 0, -5);
+    expect(away.ok && away.loose.length).toBe(1);
+  });
+
+  it('drops a mirror link whose partner no longer points back', () => {
+    const bp: Blueprint = { ...root(), parts: [{ ...root().parts[0]!, mirror: 'gone-1' }] };
+    expect(pairedOnly(bp).parts[0]!.mirror).toBeUndefined();
+  });
+});
+
+describe('tanks join at right angles without a mount (2026-12-05)', () => {
+  it('lies a tank against a standing tank\'s side, stands one on top of it, and the side tank feeds the engine', () => {
+    let rocket = root();
+    rocket = put(rocket, 'tank', 0, -(capsuleDef.heightM / 2 + TANK.lengthM / 2), TANK);
+    const engineH = catalog.parts['engine-a']!.heightM;
+    rocket = put(rocket, 'engine-a', 0, -(capsuleDef.heightM / 2 + TANK.lengthM + engineH / 2));
+    // A 1 x 2 m tank lying on its side (2 m across, 1 m tall) against the core tank's right face.
+    const sideX = TANK.diameterM / 2 + 1;
+    const sideY = -(capsuleDef.heightM / 2 + TANK.lengthM / 2);
+    rocket = put(rocket, 'tank', sideX, sideY, { diameterM: 1, lengthM: 2 }, 1);
+    // A 1 x 1 m tank standing on top of the lying one.
+    rocket = put(rocket, 'tank', sideX, sideY + 0.5 + 0.5, { diameterM: 1, lengthM: 1 });
+    expect(rocket.parts.map((part) => part.attachedTo?.instanceId ?? null)).toEqual([null, 'capsule-1', 'tank-1', 'tank-1', 'tank-2']);
+    const assembly = assemble(rocket, catalog);
+    const order = drainOrder(assembly, 'engine-a-1').flat();
+    expect(order).toContain('tank-2');
+    expect(order).toContain('tank-3');
   });
 });

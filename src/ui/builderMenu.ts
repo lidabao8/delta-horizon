@@ -23,7 +23,7 @@ export interface BuilderMenuFacts {
   readonly stageNumber: number | null;
   readonly stageCount: number;
   readonly canDelete: boolean;
-  /** Whether the part can be turned and flipped: not the root, not a side part (they stay upright for now). */
+  /** Whether the part can be turned and flipped (legs, clamps and side ports stay upright). */
   readonly canTurn?: boolean;
   readonly mirrored: boolean;
   /** The lowest thrust limit research allows (0 in Sandbox). */
@@ -43,6 +43,7 @@ export type BuilderMenuAction =
   | { readonly kind: 'turnBack' }
   | { readonly kind: 'flip' }
   | { readonly kind: 'delete' }
+  | { readonly kind: 'unmirror' }
   | { readonly kind: 'skin'; readonly skin: string | null }
   | { readonly kind: 'taper'; readonly topFraction: number }
   | { readonly kind: 'legLaunch'; readonly deployed: boolean }
@@ -125,6 +126,7 @@ export function builderMenuModel(facts: BuilderMenuFacts): BuilderMenuModel {
   if (facts.taper) items.push({ label: `Taper: ${facts.taper.percent}% at the top (click for ${facts.taper.nextPercent}%)`, action: { kind: 'taper', topFraction: facts.taper.next } });
   if (facts.legAtLaunch) items.push({ label: `At launch: ${facts.legAtLaunch.deployed ? 'deployed' : 'retracted'} (click for ${facts.legAtLaunch.deployed ? 'retracted' : 'deployed'})`, action: { kind: 'legLaunch', deployed: !facts.legAtLaunch.deployed } });
   items.push({ label: 'Save as subassembly', action: { kind: 'subassembly' } });
+  if (facts.mirrored) items.push({ label: 'Remove symmetry', action: { kind: 'unmirror' } });
   items.push({ label: facts.mirrored ? 'Delete (and its twin)' : 'Delete', action: { kind: 'delete' }, disabled: !facts.canDelete });
   return { title: facts.name, items };
 }

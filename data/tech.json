@@ -52,7 +52,7 @@
     {
       "id": "tankage",
       "name": "Wider tanks",
-      "description": "Tanks up to 1.5 m across, wider than the capsule, and the Radial Mount, which holds a tank or other part out from a side. Opens: more propellant in a shorter rocket, for a first orbit.",
+      "description": "Tanks up to 1.5 m across, wider than the capsule. Opens: more propellant in a shorter rocket, for a first orbit.",
       "costScience": 20,
       "requires": [
         "basics"

@@ -213,7 +213,8 @@
       "radialDecoupler": {
         "ejectImpulseNs": 0,
         "fixed": true
-      }
+      },
+      "retired": true
     },
     {
       "id": "landing-leg",

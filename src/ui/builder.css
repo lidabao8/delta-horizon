@@ -671,6 +671,13 @@
 .bp-staging > * {
   pointer-events: auto;
 }
+/* The stack fills the column but only its rows take the pointer: the empty space above them is the table (2026-12-05). */
+.bp-staging > .bp-stack {
+  pointer-events: none;
+}
+.bp-stack > * {
+  pointer-events: auto;
+}
 .bp-stack {
   flex: 1;
   min-height: 0;
