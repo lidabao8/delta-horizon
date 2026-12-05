@@ -1576,6 +1576,19 @@
 .experiment-panel {
   top: 7rem;
 }
+/* 2026-12-05: on a narrow screen they would cover the right-hand windows; they go down the left side under the warp block. */
+@media (max-width: 62rem) {
+  .power-panel,
+  .experiment-panel {
+    left: 0.4rem;
+  }
+  .power-panel {
+    top: 9.6rem;
+  }
+  .experiment-panel {
+    top: 14rem;
+  }
+}
 .pump-panel {
   top: 0.4rem;
   right: 21.5rem;

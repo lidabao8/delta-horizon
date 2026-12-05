@@ -833,6 +833,7 @@ export class BuilderScene {
       rocketOffset,
       screenWidth,
       screenHeight,
+      freeSpan: this.panel.freeSpan(screenWidth),
     });
 
     if (this.notice && this.notice.untilMs < performance.now()) this.notice = null;
@@ -1578,6 +1579,8 @@ export class BuilderScene {
     const multi = this.multi;
     if (!multi) return;
     this.multi = null;
+    // The "N selected" notice goes with the selection.
+    if (this.notice?.text.endsWith('Delete removes them.')) this.notice = null;
     // Every picked part goes, the root among them (2026-12-05); what they held stays loose where it was.
     const kept = this.history.present.loose.filter((_, index) => !multi.loose.includes(index));
     if (multi.parts.length === 0) {

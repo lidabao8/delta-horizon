@@ -185,6 +185,9 @@ export class BuilderPanel {
   private readonly notice = el('div', 'builder-notice');
   private readonly symmetry: HTMLButtonElement;
   private readonly staging = el('div', 'builder-staging bp-stack');
+  private partsColumn: HTMLElement | null = null;
+  private stagingPanel: HTMLElement | null = null;
+  private span: { left: number; right: number; atMs: number; width: number } | null = null;
   private readonly resetStaging: HTMLButtonElement;
   private stagingKey = '';
   private warningsKey = '';
@@ -336,9 +339,11 @@ export class BuilderPanel {
     partsPanel.append(this.tabs, main);
     const partsColumn = el('div', 'bp-parts-column');
     partsColumn.append(partsPanel, funds);
+    this.partsColumn = partsColumn;
 
     // ---- Staging (right)
     const stagingPanel = el('div', 'bp-staging');
+    this.stagingPanel = stagingPanel;
     this.resetStaging = button('RESET', actions.resetStaging, 'bp-reset');
     this.resetStaging.dataset.tip = 'Put the staging back to the automatic sequence';
     const total = el('div', 'hazard bp-total');
@@ -450,6 +455,20 @@ export class BuilderPanel {
         this.thumbnails[id] = urls[id];
       }
     }
+  }
+
+  /**
+   * The screen strip between the parts list and the staging column (2026-12-05), where the rocket stands: on a narrow screen a fixed
+   * share of the width put it behind the parts list. Measured at most twice a second, or when the width changes.
+   */
+  freeSpan(screenWidth: number): { readonly left: number; readonly right: number } | null {
+    const now = performance.now();
+    if (!this.span || this.span.width !== screenWidth || now - this.span.atMs >= 500) {
+      const left = this.partsColumn?.getBoundingClientRect().right ?? 0;
+      const right = this.stagingPanel?.getBoundingClientRect().left ?? screenWidth;
+      this.span = { left, right, atMs: now, width: screenWidth };
+    }
+    return this.span.right - this.span.left > 80 ? this.span : null;
   }
 
   update(state: BuilderPanelState): void {

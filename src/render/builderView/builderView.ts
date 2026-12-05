@@ -68,6 +68,8 @@ export interface BuilderFrame {
   /** Where the rocket (its hull, selection and markers) is drawn, from the default place, in metres. */
   readonly rocketOffset: Vec2;
   readonly screenWidth: number;
+  /** The strip between the parts list and the staging column (screen px), where the rocket stands; null for 52% of the width. */
+  readonly freeSpan?: { readonly left: number; readonly right: number } | null;
   readonly screenHeight: number;
 }
 
@@ -182,7 +184,7 @@ export class BuilderView {
   update(frame: BuilderFrame): void {
     // Milestone LF: the rocket stands between the parts list (left) and the staging stack (right), a little right of centre.
     this.origin = {
-      x: frame.screenWidth * 0.52 + this.pan.x,
+      x: (frame.freeSpan ? (frame.freeSpan.left + frame.freeSpan.right) / 2 : frame.screenWidth * 0.52) + this.pan.x,
       y: frame.screenHeight * 0.86 + this.pan.y,
     };
     this.world.position.set(this.origin.x, this.origin.y);

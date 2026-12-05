@@ -224,6 +224,15 @@
   padding: 0.3rem;
   background: var(--panel);
 }
+/* 2026-12-05: on a narrow screen it would cover the last place button; it goes to the top bar's right end. */
+@media (max-width: 62rem) {
+  .space-center:not(.main-menu) .space-center-menu {
+    top: 0.15rem;
+    bottom: auto;
+    padding: 0.1rem;
+    background: none;
+  }
+}
 /* Hotspots over the buildings: invisible until hovered, then a label above. */
 .space-center-places {
   position: absolute;
