@@ -16,17 +16,16 @@ const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: '
 const outDir = join(root, 'gemini-bundle');
 
 const args = process.argv.slice(2);
-// `--job N` (the fusion jobs in docs/fusion-gemini-jobs.md): one small file with the rules, the fusion docs and only the code
-// that job touches, tests included. A Gem cannot take the whole-project bundles (too large), so each job gets its own file.
+// `--job W-N` (docs/gemini-waves.md): one small file with the job's own section and only the code that job touches, tests
+// included, in gemini-bundle/wave-W/. A Gem cannot take the whole-project bundles (too large), so each job gets its own file.
+// `--waves` writes every job's file.
 const jobIndex = args.indexOf('--job');
 const job = jobIndex >= 0 ? args[jobIndex + 1] : null;
-// The project rules are in the Gem's instructions, so a job file holds only the job list and the code that job touches.
-const JOB_DOC = job !== null && job.startsWith('p') ? 'docs/polish-gemini-jobs.md' : 'docs/fusion-gemini-jobs.md';
-const JOB_DOCS = [JOB_DOC];
 // A Gemini message reads only about 80 KB of attachments in all (one file or several: the rest comes through cut off or
 // empty), so a job file is kept under this, and the script warns when one is not.
 const JOB_LIMIT_CHARS = 60_000;
-const JOBS = {
+// Waves 1 and 2 under their first names (the sections of their job lists).
+const OLD_JOBS = {
   1: ['src/render/parts/engines.ts', 'src/render/parts/parts.test.ts', 'src/render/flightView/plume.ts', 'data/parts.json'],
   '1b': ['src/render/parts/structure.ts', 'src/render/flightView/vesselGraphic.ts', 'data/parts.json'],
   2: ['src/render/planetShape.ts', 'src/render/flightView/ground.ts', 'src/render/flightView/sky.ts', 'data/bodies.json'],
@@ -50,6 +49,20 @@ const JOBS = {
   p6: ['src/ui/mainMenu.ts', 'src/ui/shell.css', 'src/ui/components.css', 'src/ui/base.css'],
   p6b: ['src/ui/pauseMenu.ts', 'src/ui/overlay.css', 'src/ui/components.css', 'src/ui/base.css'],
 };
+const WAVE_DOCS = { 1: 'docs/fusion-gemini-jobs.md', 2: 'docs/polish-gemini-jobs.md', 3: 'docs/gemini-wave-3.md' };
+/** Every job by its wave name: its job list, the section in it, and the files. */
+const JOBS = {
+  ...Object.fromEntries(
+    [['1a', '1'], ['1b', '1b'], ['2a', '2'], ['2b', '2b'], ['3a', '3'], ['3b', '3b'], ['4', '4'], ['5', '5'], ['6a', '6'], ['6b', '6b'], ['7', '7'], ['8a', '8'], ['8b', '8b'], ['9', '9']].map(([n, old]) => [`1-${n}`, { section: old, paths: OLD_JOBS[old] }]),
+  ),
+  ...Object.fromEntries([['1', 'p1'], ['2', 'p2'], ['3', 'p3'], ['4', 'p4'], ['5', 'p5'], ['6a', 'p6'], ['6b', 'p6b']].map(([n, old]) => [`2-${n}`, { section: old, paths: OLD_JOBS[old] }])),
+  '3-1': { section: '3-1', paths: ['src/render/flightView/flowFx.ts', 'src/render/flightView/flowFx.test.ts', 'src/render/flightView/reentry.ts', 'src/render/flightView/aero.ts', 'src/render/flightView/inflation.ts'] },
+  '3-2': { section: '3-2', paths: ['src/render/parts/engines.ts', 'src/render/parts/fusion.ts', 'src/render/parts/fusion.test.ts'] },
+};
+const wave = job === null ? null : job.split('-')[0];
+const JOB_DOC = job === null ? null : WAVE_DOCS[wave];
+const JOB_DOCS = JOB_DOC ? [JOB_DOC] : [];
+const jobDir = wave === null ? null : `wave-${wave}`;
 // In a job file the data files are cut to the fusion milestone's entries (with one ordinary part or body kept as an example).
 const FUSION_BODIES = ['tempest', 'titanus', 'aster', 'cradle'];
 function jobText(f, text) {
@@ -58,7 +71,8 @@ function jobText(f, text) {
   if (f === JOB_DOC) {
     const section = (id) => text.match(new RegExp(`\\*\\*Job ${id}:[\\s\\S]*?(?=\\n\\*\\*Job |\\n## |$)`));
     // A "b" job has its own section in the polish list, and shares its number's section in the fusion list.
-    const own = section(job) ?? section(job.replace(/b$/, ''));
+    const id = JOBS[job].section;
+    const own = section(id) ?? section(id.replace(/b$/, ''));
     const works = text.match(/## What already works[\s\S]*?(?=\n## )/);
     return `# Gemini job ${job}\n\n${works ? works[0] : ''}\n## Your job (job ${job})\n${own ? own[0] : ''}\nDon't ask for more files: where something is not attached, work from what you can see and list any guesses under "Wiring for Claude".\n`;
   }
@@ -82,8 +96,12 @@ function jobText(f, text) {
   }
   return text;
 }
+if (args.includes('--waves')) {
+  for (const id of Object.keys(JOBS)) execFileSync(process.execPath, [process.argv[1], '--job', id], { stdio: 'inherit' });
+  process.exit(0);
+}
 if (job !== null && !JOBS[job]) {
-  console.error(`No job "${job}". Jobs: ${Object.keys(JOBS).join(', ')} (docs/fusion-gemini-jobs.md and docs/polish-gemini-jobs.md).`);
+  console.error(`No job "${job}". Jobs: ${Object.keys(JOBS).join(', ')} (docs/gemini-waves.md).`);
   process.exit(1);
 }
 const withTests = args.includes('--tests') || job !== null;
@@ -92,7 +110,7 @@ const withTests = args.includes('--tests') || job !== null;
 const fix = job !== null && args.includes('--fix');
 const gitLines = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
 const changed = fix ? [...gitLines('diff', '--name-only'), ...gitLines('ls-files', '--others', '--exclude-standard')] : [];
-const customPaths = job !== null ? [...new Set([...JOB_DOCS, ...JOBS[job], ...changed])] : args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--job');
+const customPaths = job !== null ? [...new Set([...JOB_DOCS, ...JOBS[job].paths, ...changed])] : args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--job');
 
 const tracked = [...gitLines('ls-files'), ...(fix ? gitLines('ls-files', '--others', '--exclude-standard') : [])];
 
@@ -158,8 +176,8 @@ if (customPaths.length > 0) {
     process.exit(1);
   }
   if (job !== null) {
-    if (!fix) for (const name of readdirSync(outDir)) if (name.startsWith(`job-${job}-`) || name === `job-${job}.md`) rmSync(join(outDir, name));
-    const out = fix ? `job-${job}-fix.md` : `job-${job}.md`;
+    mkdirSync(join(outDir, jobDir), { recursive: true });
+    const out = join(jobDir, fix ? `job-${job}-fix.md` : `job-${job}.md`);
     const intro = fix ? `Job ${job} (${JOB_DOC}) with your diff applied: the job's files and every file changed since the last checkpoint, as they are now.` : `The job and the files for job ${job} (${JOB_DOC}).`;
     results.push(writeBundle(out, `job ${job}${fix ? ', fix' : ''}`, intro, files));
     const chars = readFileSync(join(outDir, out), 'utf8').length;

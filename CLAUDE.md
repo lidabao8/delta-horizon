@@ -22,7 +22,7 @@ A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflig
 - `npm run sprites`: regenerate the part PNGs in `public/sprites/` (no part uses them now)
 - `DH_FLIGHT_CHECKS=1 UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts`: regenerate `docs/balance-table.md` after a data change
 - `npm run science-table`: write Science-mode balance spreadsheets (CSV) into `science-table/` from the game's own code
-- `npm run bundle`: pack the code into `gemini-bundle/` for a Gemini chat (`npm run bundle -- src/ui data` for chosen folders). The user's Gemini workflow is in `docs/gemini-gem.md`
+- `npm run bundle`: pack the code into `gemini-bundle/` for a Gemini chat (`npm run bundle -- src/ui data` for chosen folders). Gemini jobs come in waves, one file each: `npm run bundle -- --job 3-1` writes `gemini-bundle/wave-3/job-3-1.md` (`--waves` writes them all, `--fix` adds the files changed since the last checkpoint); the list is `docs/gemini-waves.md`. The user's Gemini workflow is in `docs/gemini-gem.md`
 - `npm run bench:warp`: time a warp tick (not part of `npm test`)
 
 ## Design rules
