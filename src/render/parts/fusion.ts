@@ -78,16 +78,41 @@ export function drawCryoTank(g: Pen, cx: number, y: number, h: number, d: number
  * A rigid spherical fusion tank: circular pressure vessel nestled between compact polar
  * mounting collars, with spherical shading, an equatorial girth belt, and meridian gore seams.
  */
-export function drawSphereTank(g: Pen, cx: number, y: number, h: number, d: number, skinId?: string): void {
+/** Which faces of a part have a neighbour joined to them, in the part's own drawing frame (left is the drawing's −x). */
+export interface JoinedFaces {
+  readonly top: boolean;
+  readonly bottom: boolean;
+  readonly left: boolean;
+  readonly right: boolean;
+}
+
+const NO_FACES: JoinedFaces = { top: false, bottom: false, left: false, right: false };
+
+/**
+ * A spherical tank. It has a connector collar only where a part is joined to it (2026-12-04): none on its own, top and
+ * bottom collars when stacked, and a side collar where it hangs from or holds a part on its side.
+ */
+export function drawSphereTank(g: Pen, cx: number, y: number, h: number, d: number, skinId?: string, joined: JoinedFaces = NO_FACES): void {
   const r = Math.min(d, h) / 2;
   const cy = y + h / 2;
   const skin = tankSkin(skinId);
   const collarHalf = r * 0.46;
   const collarH = r * 0.18;
-  band(g, cx, y, y + collarH, collarHalf, collarHalf * 0.84, skin.band);
-  band(g, cx, y, y + collarH * 0.28, collarHalf, collarHalf * 0.95, PALETTE.metalDark);
-  band(g, cx, y + h - collarH, y + h, collarHalf * 0.84, collarHalf, skin.band);
-  band(g, cx, y + h - collarH * 0.28, y + h, collarHalf * 0.95, collarHalf, PALETTE.metalDark);
+  if (joined.bottom) {
+    band(g, cx, y, y + collarH, collarHalf, collarHalf * 0.84, skin.band);
+    band(g, cx, y, y + collarH * 0.28, collarHalf, collarHalf * 0.95, PALETTE.metalDark);
+  }
+  if (joined.top) {
+    band(g, cx, y + h - collarH, y + h, collarHalf * 0.84, collarHalf, skin.band);
+    band(g, cx, y + h - collarH * 0.28, y + h, collarHalf * 0.95, collarHalf, PALETTE.metalDark);
+  }
+  for (const [on, side] of [[joined.left, -1], [joined.right, 1]] as const) {
+    if (!on) continue;
+    const outer = cx + side * r;
+    const inner = cx + side * (r - collarH);
+    g.rect(Math.min(outer, inner), cy - collarHalf, collarH, 2 * collarHalf).fill(skin.band);
+    g.rect(side > 0 ? outer - collarH * 0.28 : outer, cy - collarHalf, collarH * 0.28, 2 * collarHalf).fill(PALETTE.metalDark);
+  }
   g.circle(cx, cy, r).fill(shade(skin.body, 0.82));
   g.circle(cx, cy, r * 0.95).fill(skin.body);
   g.circle(cx, cy, r * 0.95).fill({ color: FROST_WASH, alpha: 0.22 });
@@ -98,8 +123,9 @@ export function drawSphereTank(g: Pen, cx: number, y: number, h: number, d: numb
     for (const k of [0.44, 0.78]) g.ellipse(cx, cy, r * k, r * 0.985).stroke({ color: seamColor, width: seamW });
     const bossHalf = r * 0.24;
     const bossH = Math.max(0.03, r * 0.045);
-    g.rect(cx - bossHalf, cy + r * 0.91, 2 * bossHalf, bossH).fill(PALETTE.metalMid);
-    g.rect(cx - bossHalf, cy - r * 0.91 - bossH, 2 * bossHalf, bossH).fill(PALETTE.metalMid);
+    // Polar plates only where a collar joins a part.
+    if (joined.top) g.rect(cx - bossHalf, cy + r * 0.91, 2 * bossHalf, bossH).fill(PALETTE.metalMid);
+    if (joined.bottom) g.rect(cx - bossHalf, cy - r * 0.91 - bossH, 2 * bossHalf, bossH).fill(PALETTE.metalMid);
   }
   const beltH = Math.max(0.06, r * 0.11);
   const beltHalf = sphereChord(r, beltH / 2);

@@ -13,7 +13,7 @@ export interface Bounds {
   readonly acrossMax: number;
 }
 
-type AttachFace = 'top' | 'bottom' | 'plusAcross' | 'minusAcross';
+export type AttachFace = 'top' | 'bottom' | 'plusAcross' | 'minusAcross';
 
 /** The part's current bounding rectangle. */
 export function partBounds(part: StackPart): Bounds {
@@ -36,7 +36,7 @@ export function inflatedDiameterM(part: StackPart): number | null {
 }
 
 /** Which face of `part` its attached neighbor `other` sits against. */
-function neighborFace(part: StackPart, other: StackPart): AttachFace {
+export function neighborFace(part: StackPart, other: StackPart): AttachFace {
   const a = partBounds(part);
   const b = partBounds(other);
   const above = b.alongMin >= a.alongMax - TOLERANCE_M;

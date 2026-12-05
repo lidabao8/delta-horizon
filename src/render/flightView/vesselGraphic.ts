@@ -6,7 +6,8 @@ import { drawAdapter, drawCapsule, drawFairing, drawNoseCone, drawProbeCore } fr
 import { drawLongAntenna, drawDish, drawRelayDish, drawSmallRelay, drawWhip } from '../parts/comms';
 import { drawRcsBlock, drawReactionWheel } from '../parts/control';
 import { drawEngine, nozzleExitWidthM, swings } from '../parts/engines';
-import { drawAtmoScoop, drawCryoCooler, drawCryoTank, drawInflatableTank, drawMagneticScoop, drawSphereTank } from '../parts/fusion';
+import { drawAtmoScoop, drawCryoCooler, drawCryoTank, drawInflatableTank, drawMagneticScoop, drawSphereTank, type JoinedFaces } from '../parts/fusion';
+import { neighborFace } from '../../sim/vessel/inflatableRules';
 import { smoothPen, withTier, type Tier } from '../parts/kit';
 import { drawBatteryCell, drawBatteryPack, drawFoldingWing, drawReactor, drawRtg, drawSolarCells, drawWingHousing } from '../parts/power';
 import { drawChutePack, drawDroguePack, drawHeatShield, drawInflatableShield, drawLegShape } from '../parts/recovery';
@@ -170,6 +171,30 @@ function drawLeg(g: Graphics, pose: LegPose): void {
   drawLegShape(g, { hinge: pose.hinge, foot: pose.foot, padWidthM: pose.padWidthM, strutM: pose.strutM, housingM: LEG_HOUSING_M, padM: LEG_PAD_M });
 }
 
+/**
+ * Which faces of `part` have a part joined to them (its parent or a child), in its own drawing frame: what the vessel sees
+ * as top or bottom is turned back through the part's own turns. A part drawn turned is looked up by id in the assembly.
+ */
+function joinedFaces(part: StackPart, assembly: Assembly): JoinedFaces {
+  const own = assembly.allParts.find((candidate) => candidate.instanceId === part.instanceId) ?? part;
+  const neighbours = assembly.allParts.filter((other) => other !== own && (other.instanceId === own.parentId || other.parentId === own.instanceId));
+  const up = partUp(own);
+  // The part's own left (positive across when upright), turned with it.
+  const left = { along: -up.across, across: up.along };
+  const faces = { top: false, bottom: false, left: false, right: false };
+  for (const other of neighbours) {
+    const face = neighborFace(own, other);
+    const toward = face === 'top' ? { along: 1, across: 0 } : face === 'bottom' ? { along: -1, across: 0 } : face === 'plusAcross' ? { along: 0, across: 1 } : { along: 0, across: -1 };
+    const alongUp = toward.along * up.along + toward.across * up.across;
+    const alongLeft = toward.along * left.along + toward.across * left.across;
+    if (alongUp > 0.5) faces.top = true;
+    else if (alongUp < -0.5) faces.bottom = true;
+    else if (alongLeft > 0.5) faces.left = true;
+    else faces.right = true;
+  }
+  return faces;
+}
+
 /** Where a part is drawn across: the sim's positive across is the drawing's −x. */
 export const drawnX = (part: { readonly acrossM: number }): number => -part.acrossM;
 
@@ -190,7 +215,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   else if (def.command) drawCapsule(g, cx, y, h, d);
   else if (def.engine) drawEngine(g, def, cx, y, h, d, 0, !bellApart);
   else if (def.tank?.inflatable) drawInflatableTank(g, cx, y, h, d, d > def.diameterM * 1.3);
-  else if (def.tank?.sphere) drawSphereTank(g, cx, y, h, d, part.skin);
+  else if (def.tank?.sphere) drawSphereTank(g, cx, y, h, d, part.skin, joinedFaces(part, assembly));
   else if (def.tank?.fusion) drawCryoTank(g, cx, y, h, d, part.skin);
   else if (def.tank) drawTank(g, cx, y, h, d, part.skin);
   else if (def.heatShield?.inflatedDiameterM) drawInflatableShield(g, cx, y, h, d, d > def.diameterM * 1.3);

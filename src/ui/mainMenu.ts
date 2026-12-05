@@ -1,6 +1,13 @@
 import type { GameRecord, SaveSummary } from '../app/storage/gameStore';
 import { TextCell, el } from './dom';
 import { formatGameDate } from './format';
+import {
+  attachMenuNavigation,
+  canClaimMenuFocus,
+  hasOpenDialogOutside,
+  isElementVisible,
+  visibleNavItems,
+} from './menuNav';
 import type { GameExtras } from '../sim/career/rules';
 import type { Overlay } from './overlay';
 
@@ -77,7 +84,11 @@ export async function savesList(
 export class MainMenu {
   readonly element = el('div', 'space-center main-menu');
   private readonly continueButton: HTMLButtonElement;
+  private readonly newGameButton: HTMLButtonElement;
+  private readonly primaryDivider: HTMLDivElement;
+  private readonly navButtons: readonly HTMLButtonElement[];
   private readonly continueNote: TextCell;
+  private readonly detachNav: () => void;
 
   constructor(
     private readonly overlay: Overlay,
@@ -85,35 +96,92 @@ export class MainMenu {
     private readonly actions: MainMenuActions,
   ) {
     const panel = el('div', 'main-menu-panel');
-    panel.append(el('h1', 'main-menu-title', 'Delta Horizon'), el('div', 'main-menu-tagline', 'Build a rocket. Reach orbit. Explore the worlds of Halcyon.'));
+    const bar = el('div', 'main-menu-bar');
+    bar.append(el('span', undefined, 'Main menu'));
 
-    const big = (label: string, onClick: () => void, primary = false): HTMLButtonElement => {
-      const button = el('button', primary ? 'button button-primary' : 'button', label);
+    const body = el('div', 'main-menu-body');
+    const header = el('header', 'main-menu-header');
+    header.append(
+      el('h1', 'main-menu-title', 'Delta Horizon'),
+      el('div', 'main-menu-tagline', 'Build a rocket. Reach orbit. Explore the worlds of Halcyon.'),
+    );
+
+    const makeButton = (label: string, onClick: () => void, extraClass = ''): HTMLButtonElement => {
+      const button = el('button', extraClass ? `button ${extraClass}` : 'button', label);
       button.type = 'button';
       button.addEventListener('click', onClick);
       return button;
     };
-    this.continueButton = big('Continue', actions.continueGame, true);
+    this.continueButton = makeButton('Continue', actions.continueGame, 'button-primary');
+    this.newGameButton = makeButton('New game', () => this.showNewGame());
+    const loadGameButton = makeButton('Load game', () => void this.showGames());
+    const settingsButton = makeButton('Settings', actions.openSettings, 'main-menu-btn-utility');
+    const filesButton = makeButton('Import and export', () => this.showFiles(), 'main-menu-btn-utility');
+    this.navButtons = [this.continueButton, this.newGameButton, loadGameButton, settingsButton, filesButton];
+
     const note = el('div', 'main-menu-note');
     this.continueNote = new TextCell(note);
-    const column = el('div', 'main-menu-buttons');
+    this.primaryDivider = el('div', 'main-menu-divider');
+    const utilityDivider = el('div', 'main-menu-divider');
+
+    const column = el('nav', 'main-menu-buttons');
+    column.setAttribute('aria-label', 'Main menu');
     column.append(
       this.continueButton,
       note,
-      big('New game', () => this.showNewGame()),
-      big('Load game', () => void this.showGames()),
-      big('Settings', actions.openSettings),
-      big('Import and export', () => this.showFiles()),
+      this.primaryDivider,
+      this.newGameButton,
+      loadGameButton,
+      utilityDivider,
+      settingsButton,
+      filesButton,
     );
-    panel.append(column);
+    body.append(header, column);
+
+    const footer = el('footer', 'main-menu-footer');
+    const hint = (keyText: string, label: string): HTMLSpanElement => {
+      const item = el('span', 'main-menu-hint');
+      item.append(el('span', 'main-menu-key', keyText), el('span', undefined, label));
+      return item;
+    };
+    footer.append(hint('↑↓', 'Navigate'), hint('Enter', 'Select'));
+
+    panel.append(bar, body, footer);
     this.element.append(panel);
+    this.detachNav = attachMenuNavigation(this.element, () => this.navButtons);
   }
 
-  /** Refreshes the Continue button for the most recently played game. */
+  /** Refreshes the Continue button and primary hierarchy for the most recently played game. */
   async refresh(): Promise<void> {
     const latest = (await this.actions.listGames())[0];
-    this.continueButton.hidden = !latest;
+    const hasSave = Boolean(latest);
+    this.continueButton.hidden = !hasSave;
+    this.primaryDivider.hidden = !hasSave;
+    this.setPrimaryButton(hasSave ? this.continueButton : this.newGameButton);
     this.continueNote.set(latest ? `${latest.name} · last played ${when(latest.lastPlayedAt)}` : 'No saved games yet.');
+    this.focusPrimary();
+  }
+
+  /** Moves focus to the primary visible menu action when the menu is active and nothing else holds focus. */
+  focusPrimary(): void {
+    if (!isElementVisible(this.element) || hasOpenDialogOutside(this.element) || !canClaimMenuFocus(this.element)) {
+      return;
+    }
+    const visible = visibleNavItems(this.navButtons);
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    if (active && visible.some((button) => button === active)) return;
+    visible[0]?.focus();
+  }
+
+  /** Releases the keyboard listener when the main menu is torn down. */
+  destroy(): void {
+    this.detachNav();
+  }
+
+  private setPrimaryButton(primary: HTMLButtonElement): void {
+    for (const button of this.navButtons) {
+      button.classList.toggle('button-primary', button === primary);
+    }
   }
 
   private close = (): void => {
