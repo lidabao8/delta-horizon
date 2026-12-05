@@ -87,11 +87,14 @@ if (job !== null && !JOBS[job]) {
   process.exit(1);
 }
 const withTests = args.includes('--tests') || job !== null;
-const customPaths = job !== null ? [...JOB_DOCS, ...JOBS[job]] : args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--job');
+// `--job N --fix`: the same job file, plus every file changed since the last checkpoint (`git add -A`; new files too), so Gemini sees the code its
+// diff made and can fix the tests that fail. Written as job-N-fix.md.
+const fix = job !== null && args.includes('--fix');
+const gitLines = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+const changed = fix ? [...gitLines('diff', '--name-only'), ...gitLines('ls-files', '--others', '--exclude-standard')] : [];
+const customPaths = job !== null ? [...new Set([...JOB_DOCS, ...JOBS[job], ...changed])] : args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--job');
 
-const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' })
-  .split('\n')
-  .filter(Boolean);
+const tracked = [...gitLines('ls-files'), ...(fix ? gitLines('ls-files', '--others', '--exclude-standard') : [])];
 
 const isTest = (f) => /\.test\.ts$/.test(f);
 const isBigData = (f) => f.startsWith('src/') && f.endsWith('.json');
@@ -155,10 +158,12 @@ if (customPaths.length > 0) {
     process.exit(1);
   }
   if (job !== null) {
-    for (const name of readdirSync(outDir)) if (name.startsWith(`job-${job}-`) || name === `job-${job}.md`) rmSync(join(outDir, name));
-    results.push(writeBundle(`job-${job}.md`, `job ${job}`, `The job and the files for job ${job} (${JOB_DOC}).`, files));
-    const chars = readFileSync(join(outDir, `job-${job}.md`), 'utf8').length;
-    if (chars > JOB_LIMIT_CHARS) console.warn(`job-${job}.md is ${Math.round(chars / 1000)} KB, over the ${JOB_LIMIT_CHARS / 1000} KB Gemini reads whole.`);
+    if (!fix) for (const name of readdirSync(outDir)) if (name.startsWith(`job-${job}-`) || name === `job-${job}.md`) rmSync(join(outDir, name));
+    const out = fix ? `job-${job}-fix.md` : `job-${job}.md`;
+    const intro = fix ? `Job ${job} (${JOB_DOC}) with your diff applied: the job's files and every file changed since the last checkpoint, as they are now.` : `The job and the files for job ${job} (${JOB_DOC}).`;
+    results.push(writeBundle(out, `job ${job}${fix ? ', fix' : ''}`, intro, files));
+    const chars = readFileSync(join(outDir, out), 'utf8').length;
+    if (chars > JOB_LIMIT_CHARS) console.warn(`${out} is ${Math.round(chars / 1000)} KB, over the ${JOB_LIMIT_CHARS / 1000} KB Gemini reads whole.`);
   } else results.push(
     writeBundle(
       'custom.md',

@@ -15,6 +15,11 @@ attachment, revert timing) are for Claude.
 1. Run `npm run bundle -- --job pN` (for example `--job p1`, or `--job p6b`). It writes `gemini-bundle/job-pN.md`.
 2. Start a new chat in the Gem, attach that one file, and paste: "Do job pN from docs/polish-gemini-jobs.md in the attached file. Answer with one unified diff (git format, paths starting with a/ and b/), all files in a single code block. New files must appear in the diff too. Then a "Wiring for Claude" section."
 3. Paste Gemini's answer to the Claude session that applies diffs (Sonnet), with the job name above it.
+4. **If its tests fail**, have Gemini fix them, keeping the diff applied:
+   - Run `npm run bundle -- --job pN --fix`. It writes `gemini-bundle/job-pN-fix.md`: the job and every file changed since the last checkpoint, so Gemini sees the code its diff made.
+   - Run the job's failing test with `2>&1 | tail -80 | pbcopy` on the end, to copy the failures.
+   - New chat: attach `job-pN-fix.md` and paste: "Your diff for job pN from docs/polish-gemini-jobs.md is applied: the attached files are the code as it is now. These tests fail (output below). Fix the code, or the test where the test is wrong, so they pass. Answer with one unified diff against the attached files, in a single code block." Then paste the failures under it.
+   - Apply that diff on top, without undoing the first.
 
 ## Jobs (any order; all can run at once)
 
