@@ -478,6 +478,19 @@
   white-space: nowrap;
 }
 
+/* Burn warp (Milestone F): the engines keep burning at a rails level. */
+.warp-burn-tag {
+  margin-left: 0.4rem;
+  padding: 0 0.3rem;
+  border-radius: 3px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: #1a1206;
+  background: #ffb347;
+  white-space: nowrap;
+}
+
 .warp-refusal {
   margin-top: 0.25rem;
   font-size: 0.8rem;

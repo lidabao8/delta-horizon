@@ -13,6 +13,10 @@ import { drawnX } from '../render/flightView/vesselGraphic';
 import { legsOutFraction } from '../render/flightView/legs';
 import { commNetwork, STATION_ID } from '../sim/world/comms';
 import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapVessel } from '../render/mapView/mapView';
+import { TITANUS_RINGS } from '../render/mapView/gasGiantMap';
+import { burnWarpOnly } from '../sim/world/burnWarp';
+import { thrustPath, type ThrustPathPoint } from '../sim/world/thrustPath';
+
 import { hexToNumber } from '../render/palette';
 import { elementsFromState, positionAtTrueAnomaly } from '../sim/orbit/elements';
 import { surfaceCrossingNu } from '../render/mapView/conicPath';
@@ -60,6 +64,11 @@ import type { BodyAppearance } from '../sim/data/bodySchema';
 import { vesselAssembly } from '../sim/vessel/merged';
 import { screenToWorld } from '../render/camera';
 import { partBoxes } from '../sim/world/collision';
+
+/** How often the map's thrust path is flown again while it is shown (ms of real time). */
+const THRUST_PATH_REFRESH_MS = 1000;
+/** How many warp ticks ahead the map's thrust path is flown: each is a full burn-warp tick, so this keeps a refresh to a few ms. */
+const THRUST_PATH_MAX_SLICES = 240;
 
 /** A step's events, with the vessel that was being flown when they happened. */
 export type EventListener = (events: readonly SimEvent[], activeVesselId: string | null) => void;
@@ -605,6 +614,9 @@ export class FlightScene {
         ...(body.terrain ? { heightAt: (lon: number) => terrainHeightM(body, lon) } : {}),
         padLongitudeRad: body.launchSite?.longitudeRad ?? null,
         cloudTurnRad: bodyRotationAt(body, timeS) + cloudDriftRad(timeS, body.radiusM),
+        // Gas giants (Milestone F): cloud bands instead of a surface, and Titanus's rings.
+        ...(body.gasGiant ? { gasGiant: true } : {}),
+        ...(body.id === 'titanus' ? { rings: TITANUS_RINGS } : {}),
       };
     });
 
@@ -669,7 +681,27 @@ export class FlightScene {
       const centre = bodyRootStateAt(this.sim.bodies, flag.bodyId, timeS).r;
       return { position: { x: centre.x + at.x, y: centre.y + at.y }, label: flag.name };
     });
-    return { screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes, approach, targetOrbit, commLinks, ...(flags.length > 0 ? { flags } : {}) };
+    const thrust = this.thrustPathNow();
+    return { screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes, approach, targetOrbit, commLinks, ...(flags.length > 0 ? { flags } : {}), ...(thrust.length > 1 ? { thrustPath: thrust } : {}) };
+  }
+
+  /** Milestone F: the burn-warp thrust path, worked out again at most every `THRUST_PATH_REFRESH_MS` of real time (it flies the burn ahead). */
+  private thrustPathCache: { atMs: number; key: string; points: readonly ThrustPathPoint[] } | null = null;
+
+  private thrustPathNow(): readonly ThrustPathPoint[] {
+    const vessel = activeVessel(this.world);
+    if (!vessel || vessel.motion.kind !== 'physics' || !burnWarpOnly(vessel, this.sim)) {
+      this.thrustPathCache = null;
+      return [];
+    }
+    const nowMs = performance.now();
+    // Recomputed at once when the warp level, throttle or SAS mode changes.
+    const key = `${vessel.id}|${this.world.warpIndex}|${vessel.throttle}|${vessel.sasMode}`;
+    const cached = this.thrustPathCache;
+    if (cached && cached.key === key && nowMs - cached.atMs < THRUST_PATH_REFRESH_MS) return cached.points;
+    const points = thrustPath(this.world, this.sim, undefined, THRUST_PATH_MAX_SLICES);
+    this.thrustPathCache = { atMs: nowMs, key, points };
+    return points;
   }
 
   /**
@@ -1189,6 +1221,8 @@ export class FlightScene {
         physicsCount: this.sim.catalog.tuning.physicsWarpLevels.length,
         index: this.world.warpIndex,
         target: this.world.warpTarget ? { kind: this.world.warpTarget.kind, inS: this.world.warpTarget.timeS - this.world.timeS } : null,
+        // "BURN WARP" at a rails level (Milestone F): only worked out when warping that fast.
+        burnWarpOnly: vessel !== null && vessel !== undefined && this.world.warpIndex >= this.sim.catalog.tuning.physicsWarpLevels.length && burnWarpOnly(vessel, this.sim),
       },
     };
   }

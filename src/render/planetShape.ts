@@ -1,6 +1,7 @@
 import type { Graphics } from 'pixi.js';
 import { shade } from './palette';
 import { PAD_BLEND_M, PAD_FLAT_M } from '../sim/bodies/terrain';
+import { drawGasGiantArc, drawGasGiantDisc, drawGasGiantRings, isGasGiantLook, type RingLook } from './gasGiant';
 
 /**
  * One drawing of a world for every zoom (Milestone LF, SFS style): a flat-colored cross-section whose outline is a polygon
@@ -50,6 +51,18 @@ export interface PlanetLook {
   readonly seaColor?: number | undefined;
   /** Body-fixed longitude of the launch site: no sea near it. */
   readonly padLongitudeRad?: number | null | undefined;
+  /** True for a gas giant: draw cloud bands and no solid rocky crust. */
+  readonly gasGiant?: boolean | undefined;
+  /** Bright cloud highlight colour, for gas giant bands. */
+  readonly cloudColor?: number | undefined;
+  /** Sky/haze colour near the cloud tops, for gas giant bands. */
+  readonly hazeColor?: number | undefined;
+  /** World id, used to pick each giant's band and ring preset. */
+  readonly planetId?: string | undefined;
+  /** Planetary rings (e.g. Titanus); defaults from `planetId` when omitted. */
+  readonly rings?: RingLook | undefined;
+  /** Crush-floor depth below cloud tops (m), for gas giant close-up strata. */
+  readonly floorDepthM?: number | undefined;
 }
 
 const TWO_PI = 2 * Math.PI;
@@ -224,6 +237,16 @@ export function layerColors(look: PlanetLook): { top: number; ground: number; di
  * at `arc.deepRadiusM` (the flight view close to the ground). Seas on the facets that are sea.
  */
 export function drawPlanet(g: Graphics, frame: PlanetFrame, look: PlanetLook, pxPerM: number, arc: { fromRad: number; toRad: number; deepRadiusM: number } | null): void {
+  if (isGasGiantLook(look)) {
+    if (arc) {
+      drawGasGiantArc(g, frame, look, arc);
+      return;
+    }
+    drawGasGiantRings(g, frame, look, 'back');
+    drawGasGiantDisc(g, frame, look);
+    drawGasGiantRings(g, frame, look, 'front');
+    return;
+  }
   const depths = layerDepths(frame.radiusM, pxPerM);
   const colors = layerColors(look);
   const layers: [number, number][] = [

@@ -9,6 +9,7 @@ import { hasSideNodes, isStageable } from '../data/partSchema';
 import { DataError } from '../data/errors';
 import { assemble } from './assemble';
 import { overlapIssues } from './overlap';
+import { inflatablePlacementIssues } from './inflatableRules';
 import { withStoredPlaces } from './placement';
 
 /** One entry of a stack being turned into a blueprint. */
@@ -197,7 +198,12 @@ export function designIssues(blueprint: Blueprint, catalog: Catalog, piece = fal
   const root = blueprint.parts.find((part) => part.attachedTo === null);
   if (root && catalog.parts[root.partId]?.sideMount) issues.push(`parts (${root.id}).attachedTo: a side part cannot be the root of a design`);
   // Overlaps need the parts placed, which needs a sound blueprint.
-  if (issues.length === 0) issues.push(...overlapIssues(assemble(blueprint, catalog)));
+  if (issues.length === 0) {
+    const assembly = assemble(blueprint, catalog);
+    issues.push(...overlapIssues(assembly));
+    // Milestone F: an Inflatable Sphere only at the end of a stack or on a side.
+    issues.push(...inflatablePlacementIssues(assembly));
+  }
   const capsules = blueprint.parts.filter((part) => catalog.parts[part.partId]?.command).length;
   // A subassembly (Milestone UX, `piece`) is a section to add to a rocket, not a rocket: it may have no capsule, but never two.
   if (piece ? capsules > 1 : capsules !== 1) {

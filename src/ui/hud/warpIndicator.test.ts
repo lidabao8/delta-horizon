@@ -33,4 +33,18 @@ describe('the warp indicator', () => {
     expect(warpIndicatorState({ levels, physicsCount: 4, index: 8, target: { kind: 'apoapsis', inS: 750 } }).targetText).toBe('To apoapsis · 00:12:30');
     expect(warpIndicatorState({ levels, physicsCount: 4, index: 0 }).targetText).toBeNull();
   });
+
+  it('shows a BURN WARP tag only while burning burn-warp engines at a rails level', () => {
+    expect(warpIndicatorState({ levels, physicsCount: 4, index: 6 }).burnWarpTag).toBeNull();
+    expect(warpIndicatorState({ levels, physicsCount: 4, index: 6, burnWarpOnly: false }).burnWarpTag).toBeNull();
+    expect(warpIndicatorState({ levels, physicsCount: 4, index: 3, burnWarpOnly: true }).burnWarpTag).toBeNull();
+
+    const active = warpIndicatorState({ levels, physicsCount: 4, index: 6, burnWarpOnly: true });
+    expect(active.burnWarpTag).toBe('BURN WARP');
+    expect(active.label).toBe('1,000×');
+
+    const capped = warpIndicatorState({ levels, physicsCount: 4, index: 6, burnWarpOnly: true, deliveredFactor: 250 });
+    expect(capped.burnWarpTag).toBe('BURN WARP');
+    expect(capped.label).toBe('1,000× → 250×');
+  });
 });

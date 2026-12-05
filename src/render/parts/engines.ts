@@ -14,12 +14,14 @@ import { band, box, crinkle, flange, hazard, led, lod, pipe, pipeRun, rivets, se
  * - **ion**: no bell; a gold electronics box on a narrow neck over a wide, flat-faced discharge chamber with a gridded face.
  * - **resisto** (Resistojet): a tiny copper heater coil under a white insulation cap, with a silver needle nozzle and a cable.
  * - **solid** (Solid Rocket Motor): a cream segmented casing with bolted joints, a flared aft skirt and a nozzle below it.
+ * - **fusion** (Fusion Drive): a sleek white magnetic-confinement chamber ringed by copper coils over a slim magnetic nozzle.
+ * - **torch** (Fusion Torch): a wide armored reaction drum with twin shoulder injector pods over a huge cyan-ringed bell.
  *
  * The form is in the part's own frame: `cx` its centre line, `y` its exit plane (base), `h` tall, `d` wide. The nozzle ("bell") of a
  * gimbal engine is drawn apart in flight so it can swing about its joint (`drawBell`); everything else is the body.
  */
 
-export type EngineKind = 'standard' | 'vacuum' | 'lander' | 'heavy' | 'nuclear' | 'ion' | 'resisto' | 'solid';
+export type EngineKind = 'standard' | 'vacuum' | 'lander' | 'heavy' | 'nuclear' | 'ion' | 'resisto' | 'solid' | 'fusion' | 'torch';
 
 /** Whether the engine's nozzle swings (a gimbal range, and not a solid motor): it is drawn apart from the hull in flight. */
 export const swings = (def: PartDef): boolean => Boolean(def.engine?.gimbalDeg) && !def.engine?.solid;
@@ -33,6 +35,9 @@ export function engineKind(def: PartDef): EngineKind {
   if (def.id === 'engine-n') return 'nuclear';
   if (def.id === 'engine-ion') return 'ion';
   if (def.id === 'engine-rj') return 'resisto';
+  if (def.id === 'fusion-drive') return 'fusion';
+  if (def.id === 'fusion-torch') return 'torch';
+  if (engine.fusion) return engine.thrustVacN >= 30000 ? 'torch' : 'fusion';
   if (engine.ispVacS / engine.ispSlS > 1.8) return 'vacuum';
   if (engine.thrustVacN <= 60000) return 'lander';
   return 'standard';
@@ -56,6 +61,8 @@ export const BELLS: Readonly<Record<EngineKind, BellGeometry>> = {
   ion: { joint: 0.14, topHalf: 0.47, exitHalf: 0.47, flare: 1 },
   resisto: { joint: 0.4, topHalf: 0.09, exitHalf: 0.25, flare: 1.3 },
   solid: { joint: 0.12, topHalf: 0.17, exitHalf: 0.3, flare: 1.2 },
+  fusion: { joint: 0.44, topHalf: 0.14, exitHalf: 0.38, flare: 1.35 },
+  torch: { joint: 0.52, topHalf: 0.19, exitHalf: 0.48, flare: 1.9 },
 };
 
 /** The half-width of the nozzle `t` of the way from its exit (0) to its joint (1), in metres, for a part of diameter `d`. */
@@ -113,6 +120,18 @@ export const ENGINE_BODIES: Readonly<Record<EngineKind, readonly ProfilePiece[]>
     { t0: 0.12, t1: 0.3, r0: 0.5, r1: 0.46 },
     { t0: 0.3, t1: 0.95, r0: 0.46, r1: 0.46 },
     { t0: 0.95, t1: 1, r0: 0.44, r1: 0.44 },
+  ],
+  fusion: [
+    { t0: 0.44, t1: 0.5, r0: 0.18, r1: 0.24 },
+    { t0: 0.5, t1: 0.84, r0: 0.34, r1: 0.34 },
+    { t0: 0.84, t1: 0.94, r0: 0.34, r1: 0.44 },
+    { t0: 0.94, t1: 1, r0: 0.46, r1: 0.46 },
+  ],
+  torch: [
+    { t0: 0.52, t1: 0.58, r0: 0.24, r1: 0.28 },
+    { t0: 0.58, t1: 0.86, r0: 0.42, r1: 0.42 },
+    { t0: 0.86, t1: 0.94, r0: 0.42, r1: 0.48 },
+    { t0: 0.94, t1: 1, r0: 0.49, r1: 0.49 },
   ],
 };
 
@@ -315,6 +334,68 @@ export function drawEngine(g: Pen, def: PartDef, cx: number, y: number, h: numbe
       flange(g, cx, at(ringBottom), W(0.44), h * (1 - ringBottom), PALETTE.metalDark, true);
       break;
     }
+    case 'fusion': {
+      // Linear magnetic-confinement drive: narrow plasma pinch, white ceramic chamber ringed by copper coils, cryo feed lines.
+      piece(0.44, 0.5, 0.18, 0.24, PALETTE.metalBlack);
+      g.rect(cx - W(0.19), at(0.465), W(0.38), h * 0.016).fill(PALETTE.accentCyan);
+      piece(0.5, 0.84, 0.34, 0.34, PALETTE.hullWhite);
+      stringers(g, cx, at(0.5), at(0.84), W(0.34), W(0.34), 6, PALETTE.hullSeam, W(0.01), 1);
+      // Three copper superconducting confinement coils with dark collars.
+      for (const t of [0.55, 0.66, 0.77]) {
+        g.rect(cx - W(0.39), at(t - 0.022), W(0.78), h * 0.044).fill(PALETTE.metalDark);
+        g.rect(cx - W(0.38), at(t - 0.012), W(0.76), h * 0.024).fill(PALETTE.copper);
+      }
+      // Glowing plasma view slots between the coils.
+      for (const t of [0.605, 0.715]) {
+        g.rect(cx - W(0.12), at(t - 0.008), W(0.24), h * 0.016).fill(PALETTE.metalBlack);
+        g.rect(cx - W(0.09), at(t - 0.005), W(0.18), h * 0.01).fill(PALETTE.accentCyan);
+      }
+      // Side cryogenic feed lines and compact capacitor housings.
+      for (const k of [-1, 1]) {
+        pipe(g, cx + k * W(0.43), at(0.52), at(0.86), W(0.022), PALETTE.metalMid, 1);
+        pipeRun(g, cx + k * W(0.43), at(0.52), cx + k * W(0.22), at(0.47), W(0.02), PALETTE.metalDark, 1);
+        box(g, cx + k * W(0.43) - W(0.03), at(0.64), W(0.06), h * 0.08, PALETTE.metalDark, 2);
+      }
+      piece(0.84, 0.94, 0.34, 0.44, PALETTE.metalDark);
+      stringers(g, cx, at(0.84), at(0.94), W(0.34), W(0.44), 6, PALETTE.metalMid, W(0.012));
+      g.rect(cx - W(0.38), at(0.88), W(0.76), h * 0.018).fill(PALETTE.accentCyan);
+      led(g, cx - W(0.16), at(0.915), W(0.012), PALETTE.accentCyan);
+      led(g, cx - W(0.1), at(0.915), W(0.012), PALETTE.accentGreen);
+      flange(g, cx, at(0.94), W(0.46), h * 0.06, PALETTE.metalMid, true);
+      break;
+    }
+    case 'torch': {
+      // Heavy fusion torch: dark armored reaction chamber, twin shoulder injector/capacitor pods, glowing core slit, thrust truss.
+      piece(0.52, 0.58, 0.24, 0.28, PALETTE.metalBlack);
+      g.rect(cx - W(0.26), at(0.542), W(0.52), h * 0.018).fill(PALETTE.copper);
+      piece(0.58, 0.86, 0.42, 0.42, PALETTE.metalDark);
+      stringers(g, cx, at(0.58), at(0.86), W(0.42), W(0.42), 8, shade(PALETTE.metalDark, 1.35), W(0.012));
+      for (const t of [0.64, 0.8]) flange(g, cx, at(t), W(0.43), h * 0.026, PALETTE.metalMid);
+      // Central magnetic pinch window and warning band.
+      g.rect(cx - W(0.22), at(0.705), W(0.44), h * 0.042).fill(PALETTE.metalBlack);
+      g.rect(cx - W(0.18), at(0.716), W(0.36), h * 0.02).fill(PALETTE.accentCyan);
+      if (lod(1)) hazard(g, cx - W(0.18), at(0.602), W(0.36), h * 0.026);
+      // Twin armored injector/capacitor pods standing out at the shoulders.
+      for (const k of [-1, 1]) {
+        const px = cx + k * W(0.41);
+        pipeRun(g, px - k * W(0.04), at(0.58), cx + k * W(0.22), at(0.53), W(0.026), PALETTE.copper, 0);
+        g.roundRect(px - W(0.08), at(0.57), W(0.16), h * 0.29, W(0.025)).fill(PALETTE.metalMid);
+        g.rect(px - W(0.08), at(0.62), W(0.16), h * 0.08).fill(PALETTE.foilGold);
+        crinkle(g, px - W(0.08), at(0.62), W(0.16), h * 0.08, k > 0 ? 5 : 9);
+        g.rect(px - W(0.08), at(0.76), W(0.16), h * 0.025).fill(PALETTE.accentCyan);
+        g.rect(px - W(0.08), at(0.57), W(0.16), h * 0.03).fill(PALETTE.metalBlack);
+        rivets(g, px, at(0.83), W(0.08), W(0.007), PALETTE.metalDark, W(0.04));
+      }
+      piece(0.86, 0.94, 0.42, 0.48, PALETTE.metalMid);
+      for (const k of [-1, 1]) {
+        pipeRun(g, cx + k * W(0.45), at(0.935), cx + k * W(0.26), at(0.86), W(0.02), PALETTE.metalDark, 1);
+        pipeRun(g, cx + k * W(0.16), at(0.935), cx + k * W(0.26), at(0.86), W(0.02), PALETTE.metalDark, 1);
+      }
+      led(g, cx - W(0.08), at(0.9), W(0.012), PALETTE.accentCyan);
+      led(g, cx + W(0.08), at(0.9), W(0.012), PALETTE.accentAmber);
+      flange(g, cx, at(0.94), W(0.49), h * 0.06, PALETTE.metalDark, true);
+      break;
+    }
   }
   if (bell) drawBell(g, kind, cx, y, h, d, swingRad);
 }
@@ -469,6 +550,31 @@ export function drawBell(g: Pen, kind: EngineKind, cx: number, y: number, h: num
       ring(0.5, 0.06, PALETTE.bellRing);
       // The ablative liner shows as a pale lip.
       lip(PALETTE.nozzleCeramic, 0.12);
+      break;
+    case 'fusion':
+      // Open magnetic nozzle: charcoal flux shroud, structural tie-bars, copper field coils and a cyan plasma lip.
+      section(0, 1, PALETTE.metalDark);
+      tubes(9, PALETTE.metalMid, 0.01);
+      for (const t of [0.24, 0.56, 0.84]) {
+        ring(t, 0.08, PALETTE.metalBlack, 0.014);
+        ring(t, 0.038, PALETTE.copper, 0.016);
+      }
+      ring(0.4, 0.022, PALETTE.accentCyan, 0.004);
+      ring(0.96, 0.08, PALETTE.metalMid);
+      lip(PALETTE.accentCyan, 0.055);
+      break;
+    case 'torch':
+      // Massive heavy magnetic torch bell: dark upper choke, silver-ribbed lower shroud, wide field rings with cyan glow.
+      section(0.62, 1, PALETTE.metalBlack);
+      section(0, 0.62, PALETTE.bellDark);
+      tubes(15, PALETTE.nozzleSilver, 0.008);
+      for (const t of [0.22, 0.52, 0.8]) {
+        ring(t, 0.09, PALETTE.metalDark, 0.018);
+        ring(t, 0.032, PALETTE.accentCyan, 0.02);
+      }
+      ring(0.62, 0.05, PALETTE.copper, 0.012);
+      ring(0.96, 0.08, PALETTE.metalMid);
+      lip(PALETTE.lipLight, 0.045);
       break;
   }
 }

@@ -5,6 +5,7 @@ import { acrossSpanM, alongSpanM, type Assembly, type StackPart } from '../../si
 import { drawVessel, drawnX } from '../flightView/vesselGraphic';
 import { tierFor, type Tier } from '../parts/kit';
 import { drawStrutSpan } from '../parts/structure';
+import { inflatedBounds, inflatedDiameterM } from '../../sim/vessel/inflatableRules';
 
 /** Where a dragged part would snap, for the old drop marks (unused by the free builder, which shows the ghost instead). */
 export type DropTarget = never;
@@ -16,6 +17,8 @@ const BACKDROP_COLOR = 0x1f4470;
 const GRID_COLOR = 0x2b5585;
 const GRID_MAJOR_COLOR = 0x4677ad;
 const SELECT_COLOR = 0x7ff0ff;
+/** The dashed outline of an Inflatable Sphere's inflated size (Milestone F). */
+const INFLATED_OUTLINE_COLOR = 0xbfe6ff;
 const HANDLE_PX = 7;
 /** Loose and not-yet-snapped sections are drawn this faint. */
 const LOOSE_ALPHA = 0.75;
@@ -214,6 +217,22 @@ export class BuilderView {
           g.rect(x - size, y - size, 2 * size, 2 * size).fill(SELECT_COLOR).stroke({ width: 1.5 * px, color: 0x0b0f17 });
         }
       }
+    }
+
+    // Milestone F: each packed Inflatable Sphere shows the sphere it will become, dashed, where the overlap check puts it.
+    for (const part of frame.assembly.allParts) {
+      if (!part.def.tank?.inflatable || part.diameterM >= (inflatedDiameterM(part) ?? 0)) continue;
+      const bounds = inflatedBounds(part, frame.assembly);
+      const radiusM = (bounds.alongMax - bounds.alongMin) / 2;
+      const cx = -(bounds.acrossMin + bounds.acrossMax) / 2;
+      const cy = (bounds.alongMin + bounds.alongMax) / 2;
+      const dashes = Math.max(12, Math.round((2 * Math.PI * radiusM) / (14 * px)));
+      for (let i = 0; i < dashes; i += 2) {
+        const a0 = (i / dashes) * 2 * Math.PI;
+        const a1 = ((i + 1) / dashes) * 2 * Math.PI;
+        g.moveTo(cx + radiusM * Math.cos(a0), cy + radiusM * Math.sin(a0)).arc(cx, cy, radiusM, a0, a1);
+      }
+      g.stroke({ width: 1.5 * px, color: INFLATED_OUTLINE_COLOR, alpha: 0.8 });
     }
 
     if (frame.markers) this.drawMarkers(g, frame.markers, px);

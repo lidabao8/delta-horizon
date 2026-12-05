@@ -16,6 +16,7 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
   // The definition this instance uses: the catalog's own, except for a solid motor resized away from its catalog size.
   let sizedDef = def;
   let fuel: FusionFuel | undefined;
+  let inflatedDiameterM: number | undefined;
   if (def.tank?.fusion) {
     const tank = def.tank;
     fuel = params.fuel ?? 'deuterium';
@@ -25,6 +26,7 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
     if (tank.inflatable) {
       // Packed at the catalog size until inflated; its mass is always the inflated sphere's.
       const inflatedM = Math.min(tank.inflatable.maxDiameterM, Math.max(tank.inflatable.minDiameterM, params.inflatedDiameterM ?? tank.inflatable.defaultDiameterM));
+      inflatedDiameterM = inflatedM;
       volumeM3 = (Math.PI * inflatedM ** 3) / 6;
       if (params.inflated) {
         diameterM = inflatedM;
@@ -92,5 +94,6 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
     ...(def.tank && params.skin ? { skin: params.skin } : {}),
     ...(strutSpan ? { strutSpan } : {}),
     ...(def.decoupler && def.resize && params.topFraction !== undefined && params.topFraction < 1 ? { topFraction: params.topFraction } : {}),
+    ...(inflatedDiameterM !== undefined ? { inflatedDiameterM } : {}),
   };
 }

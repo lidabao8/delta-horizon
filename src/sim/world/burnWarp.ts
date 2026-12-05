@@ -2,7 +2,10 @@ import { getBody, bodyStateAt } from '../bodies/system';
 import { FIXED_DT_S } from '../constants';
 import { sasTarget } from '../flight/sas';
 import { vesselAssembly } from '../vessel/merged';
-import { advanceVessel, electricDrawW, engineStatus, rcsFiring } from './advanceVessel';
+import { advanceVessel, engineStatus, rcsFiring } from './advanceVessel';
+import { engineChargeDrawW, stepFusionEngines } from './fusionIgnition';
+import { fusionShare, hotFusionEngines, radiatorThrottleLimit } from './fusionEngine';
+import { extendedSet } from '../power/summary';
 import { advanceCharge } from './charge';
 import { upkeepFuel } from './fuelUpkeep';
 import type { SimContext } from './context';
@@ -20,13 +23,19 @@ import { NO_TRANSLATE, type VesselState, type WorldState } from './state';
  * Every other vessel stays on rails. Burn warp needs vacuum: it ends at the top of an atmosphere, and with the burn.
  */
 
-/** True when the vessel is burning, and only engines that may burn in burn warp, with no RCS firing. */
+/**
+ * True when the vessel is burning, and only engines that may burn in burn warp, with no RCS firing. A fusion engine still spooling
+ * up, or held back by its radiators, keeps the warp at 4× (Milestone F): the ramp is flown in physics.
+ */
 export function burnWarpOnly(vessel: VesselState, sim: SimContext): boolean {
   if (vessel.motion.kind !== 'physics' || vessel.isDebris) return false;
   const assembly = vesselAssembly(vessel, sim.catalog);
   const status = engineStatus(vessel, assembly);
   if (!status.burning || rcsFiring(vessel, assembly, sim.catalog.tuning)) return false;
-  return status.burningEngines.every((burning) => burning.engine.part.def.engine?.burnWarp === true);
+  if (!status.burningEngines.every((burning) => burning.engine.part.def.engine?.burnWarp === true)) return false;
+  if (!status.burningEngines.some((burning) => burning.engine.part.def.engine?.fusion)) return true;
+  if (status.burningEngines.some((burning) => burning.engine.part.def.engine?.fusion && fusionShare(vessel.fusion, burning.engine.part.instanceId) < 1)) return false;
+  return radiatorThrottleLimit(assembly, hotFusionEngines(vessel.fusion), extendedSet(vessel.panels)) >= 1;
 }
 
 /** Why the flown vessel cannot be in rails-level burn warp now, or null when it can. */
@@ -105,7 +114,9 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
       break;
     }
     const dtS = Math.min(toS - timeS, burnStepAtS(vessel, timeS, sim));
-    const stepped = advanceVessel(heldAttitude(vessel), timeS, dtS, sim, null, world.rules);
+    const lit = stepFusionEngines(vessel, vesselAssembly(vessel, sim.catalog), timeS, world.rules.infinitePropellant === true);
+    events.push(...lit.events);
+    const stepped = advanceVessel(heldAttitude(lit.vessel), timeS, dtS, sim, null, world.rules);
     events.push(...stepped.events);
     if (!stepped.vessel) {
       ended = 'destroyed';
@@ -114,7 +125,7 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
       break;
     }
     const assembly = vesselAssembly(stepped.vessel, sim.catalog);
-    vessel = advanceCharge(stepped.vessel, assembly, timeS, timeS + dtS, sim, electricDrawW(stepped.vessel, assembly));
+    vessel = advanceCharge(stepped.vessel, assembly, timeS, timeS + dtS, sim, engineChargeDrawW(stepped.vessel, assembly));
     vessel = upkeepFuel(vessel, timeS, timeS + dtS, sim);
     timeS += dtS;
     const target = soiTarget(vessel, timeS, sim);

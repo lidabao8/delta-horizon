@@ -192,6 +192,20 @@ export class MainMenu {
     const ignition = slider('Engines can fail to light', 0, 30, 1, 0, (v) => (v === 0 ? 'never' : `${v}% of lightings`));
     const shutdown = slider('Engines can shut down by themselves', 0, 20, 1, 0, (v) => (v === 0 ? 'never' : `${v} a burn-hour per engine`));
     const noRcs = checkbox('No RCS: thrusters never fire');
+    // Milestone F: fusion fuel at launch.
+    const fusionSelect = el('select', 'builder-name');
+    for (const [value, text] of [
+      ['default', 'Mode default: full in Sandbox, empty in Science and Career'],
+      ['full', 'Full'],
+      ['empty', 'Empty: harvest the first fuel at a gas giant'],
+    ] as const) {
+      const option = el('option', '', text);
+      option.value = value;
+      fusionSelect.append(option);
+    }
+    fusionSelect.value = 'default';
+    const fusionLabel = el('label', 'overlay-field');
+    fusionLabel.append(el('span', 'readout-label', 'Fusion tanks start'), fusionSelect);
     const infinite = checkbox('Sandbox only: infinite propellant (tanks never drain)');
     const noCrash = checkbox('Sandbox only: no crash damage (any touchdown is survived)');
     const start = (kind: 'career' | 'sandbox' | 'science'): void => {
@@ -204,6 +218,7 @@ export class MainMenu {
         ignitionFailureChance: Number(ignition.input.value) / 100,
         engineShutdownPerHour: Number(shutdown.input.value),
         noRcs: noRcs.box.checked,
+        fusionTanks: fusionSelect.value as 'default' | 'full' | 'empty',
       });
     };
     input.addEventListener('keydown', (event) => {
@@ -222,6 +237,7 @@ export class MainMenu {
       ignition.label,
       shutdown.label,
       noRcs.label,
+      fusionLabel,
       infinite.label,
       noCrash.label,
       'Career (incomplete): earn funds and science by flying, and research new parts on the way to the other worlds. It can be played, but money, contracts and facilities are still being worked on and will change. Science: the same tree with no money, and every building fully upgraded. Sandbox: every part unlocked and nothing costs anything.',

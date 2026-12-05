@@ -6,7 +6,11 @@ import { atmosphereRings } from '../skyColour';
 import { StarLayer } from '../flightView/stars';
 import { asymptoteTrueAnomaly } from '../../sim/orbit/anomaly';
 import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements';
+import { drawGasGiantDisc, drawPlanetRings, type MapRings } from './gasGiantMap';
+export { TITANUS_RINGS, type MapRingBand, type MapRings } from './gasGiantMap';
 import { sampleConic } from './conicPath';
+import { createThrustPathLayer } from './thrustPathLayer';
+import type { ThrustPathPoint } from '../../sim/world/thrustPath';
 
 const TWO_PI_MAP = 2 * Math.PI;
 
@@ -52,6 +56,10 @@ export interface MapBody {
   readonly padLongitudeRad?: number | null;
   /** How far the clouds have turned (the world's turn plus their drift), for the same clouds as the flight view. */
   readonly cloudTurnRad?: number;
+  /** Gas giants are drawn with latitude cloud bands instead of a solid surface. */
+  readonly gasGiant?: boolean;
+  /** Concentric planetary rings (Titanus), in multiples of `radiusM`. */
+  readonly rings?: MapRings;
 }
 
 export interface MapVessel {
@@ -118,6 +126,8 @@ export interface MapFrame {
   readonly commLinks?: readonly { readonly a: Vec2; readonly b: Vec2 }[];
   /** Flags planted on other worlds (Milestone UX), relative to the root body. */
   readonly flags?: readonly { readonly position: Vec2; readonly label: string }[];
+  /** Milestone F: where burn warp takes the flown vessel, each point relative to its body (drawn dashed orange). */
+  readonly thrustPath?: readonly ThrustPathPoint[];
 }
 
 const HANDLE_DISTANCE_PX = 40;
@@ -214,8 +224,11 @@ export class MapView {
   private readonly cloudLayer = new Container();
   private readonly cloudRings = new Map<string, Container>();
 
+  /** Milestone F: the thrust path, over the orbit lines. */
+  private readonly thrustPathLayer = createThrustPathLayer();
+
   constructor() {
-    this.container.addChild(this.stars.container, this.lines, this.planets, this.cloudLayer, this.icons, this.labelLayer);
+    this.container.addChild(this.stars.container, this.lines, this.thrustPathLayer.graphics, this.planets, this.cloudLayer, this.icons, this.labelLayer);
   }
 
   /** Where the pointer is (for showing an event's label on hover, KSP-style). */
@@ -416,10 +429,11 @@ export class MapView {
     for (const body of frame.bodies) {
       const at = this.toScreen(body.position);
       const radiusPx = Math.max(3, body.radiusM * this.zoom);
-      if (this.farOff(at, radiusPx)) continue;
+      const outerPx = body.rings ? radiusPx * body.rings.outerRatio : radiusPx;
+      if (this.farOff(at, outerPx)) continue;
       if (body.id === this.overlayHides) {
         if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
-        this.label(body.name, at.x, at.y + radiusPx + 6, 0.5, false, `body:${body.id}`);
+        this.label(body.name, at.x, at.y + outerPx + 6, 0.5, false, `body:${body.id}`);
         continue;
       }
       const k = radiusPx / body.radiusM;
@@ -434,12 +448,25 @@ export class MapView {
         heightAt: body.heightAt,
       };
       if (body.atmosphereM > 0) drawAtmosphereBands(this.planets, shape, atmosphereRings(body.atmosphereM, body.scaleHeightM, body.skyColor, body.skyHighColor));
-      if (body.surface || body.orbit) {
+      if (body.gasGiant) {
+        drawGasGiantDisc(this.planets, body.id, at.x, at.y, radiusPx, {
+          baseColor: body.color,
+          beltColor: body.soilColor ?? body.color,
+          zoneColor: body.cloudColor ?? body.skyColor,
+          hazeColor: body.skyColor,
+        });
+        const lit = body.position.x !== 0 || body.position.y !== 0;
+        const sunRad = Math.atan2(-body.position.y, -body.position.x);
+        if (radiusPx >= 4 && lit) drawNight(this.planets, shape, sunRad);
+        if (body.rings) drawPlanetRings(this.planets, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
+      } else if (body.surface || body.orbit) {
         drawPlanet(this.planets, shape, { groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null }, k, null);
         // The night side, away from the root star (at the origin).
+        const lit = body.position.x !== 0 || body.position.y !== 0;
         const sunRad = Math.atan2(-body.position.y, -body.position.x);
-        if (radiusPx >= 4 && (body.position.x !== 0 || body.position.y !== 0)) drawNight(this.planets, shape, sunRad);
+        if (radiusPx >= 4 && lit) drawNight(this.planets, shape, sunRad);
         if (body.cloudColor !== undefined && body.atmosphereM > 0 && radiusPx >= 12) this.showClouds(body, at, k, sunRad);
+        if (body.rings) drawPlanetRings(this.planets, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
       } else {
         // The star: a bright polygon with a soft faceted corona.
         for (const [scale, alpha] of [[1.6, 0.08], [1.3, 0.14]] as const) {
@@ -452,7 +479,21 @@ export class MapView {
         this.planets.poly(disc).fill(0xfff4d6);
       }
       if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
-      this.label(body.name, at.x, at.y + radiusPx + 6, 0.5, false, `body:${body.id}`);
+      this.label(body.name, at.x, at.y + outerPx + 6, 0.5, false, `body:${body.id}`);
+    }
+
+    if (frame.thrustPath && frame.thrustPath.length > 1) {
+      const bodyAt = new Map(frame.bodies.map((body) => [body.id, body.position]));
+      this.thrustPathLayer.update(
+        frame.thrustPath,
+        (bodyId, x, y) => {
+          const centre = bodyAt.get(bodyId) ?? { x: 0, y: 0 };
+          return this.toScreen({ x: centre.x + x, y: centre.y + y });
+        },
+        { width: frame.screenWidth, height: frame.screenHeight },
+      );
+    } else {
+      this.thrustPathLayer.clear();
     }
 
     frame.orbits.forEach((orbit, index) => {

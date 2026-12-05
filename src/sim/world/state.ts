@@ -34,6 +34,7 @@ export const LEGS_OUT: LegsState = { deployed: true, changedAtS: null };
 
 /** One vessel or piece of debris. Plain data: everything here is saved. */
 import type { HeatState } from '../flight/heat';
+import type { FusionEngineState } from './fusionEngine';
 
 export interface VesselState {
   readonly id: string;
@@ -108,6 +109,8 @@ export interface VesselState {
    * going and `atS` when the move began (the drawing unfolds over `tuning.panelsDeployTimeS`). A part not listed is folded.
    */
   readonly panels?: Readonly<Record<string, { readonly out: boolean; readonly atS: number }>>;
+  /** Fusion engines that are lit, or whose ignition was refused (Milestone F, format 21), by engine id. Absent or unlisted: cold. */
+  readonly fusion?: Readonly<Record<string, FusionEngineState>>;
 }
 
 /** One experiment's result: which part ran it, and the key `experiment@body:band[#region]`. */

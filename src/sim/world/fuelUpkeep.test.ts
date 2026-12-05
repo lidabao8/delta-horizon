@@ -45,9 +45,16 @@ describe('fusion fuel upkeep (Milestone F)', () => {
   });
 
   it('an atmospheric scoop dipping in Tempest air collects up to its cap', () => {
-    const base = inOrbit('tempest', 150_000, [{ id: 'scoop', partId: 'atmo-scoop' }, { id: 'tank', partId: 'cryo-tank', params: { diameterM: 2, lengthM: 4 } }]);
-    const ship: VesselState = { ...base, propellant: { ...base.propellant, tank: 0 } };
-    const after = upkeepFuel(ship, 0, 100, sim);
-    expect(after.propellant['tank']).toBeCloseTo(3, 6);
+    const capKgS = sim.catalog.parts['atmo-scoop']!.scoop!.maxKgS;
+    const parts = [{ id: 'scoop', partId: 'atmo-scoop' }, { id: 'tank', partId: 'cryo-tank', params: { diameterM: 2, lengthM: 4 } }];
+    const dip = (altitudeM: number): number => {
+      const base = inOrbit('tempest', altitudeM, parts);
+      const ship: VesselState = { ...base, propellant: { ...base.propellant, tank: 0 } };
+      return upkeepFuel(ship, 0, 100, sim).propellant['tank']!;
+    };
+    // Deep in the air the intake is limited by the scoop's cap; higher up the thinner air limits it first.
+    expect(dip(100_000)).toBeCloseTo(capKgS * 100, 6);
+    expect(dip(150_000)).toBeGreaterThan(0);
+    expect(dip(150_000)).toBeLessThan(capKgS * 100);
   });
 });

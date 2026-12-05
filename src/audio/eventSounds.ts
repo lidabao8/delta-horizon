@@ -6,6 +6,7 @@ export type SoundId =
   | 'stage'
   | 'parachute'
   | 'parachuteTorn'
+  | 'inflate'
   | 'touchdown'
   | 'explosion'
   | 'distantExplosion'
@@ -39,11 +40,19 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
       return active ? cue('touchdown', 0.5) : null;
     case 'undocked':
       return active ? cue('stage', 0.5) : null;
+    case 'fusionIgnited':
+      return active ? cue('stage', 0.6) : null;
+    case 'fusionShutDown':
+      return active ? cue('click') : null;
     case 'legsMoving':
       return active ? cue('click') : null;
     case 'legsRefused':
+    case 'inflateRefused':
+    case 'fusionIgnitionRefused':
     case 'experimentRefused':
       return active ? cue('denied') : null;
+    case 'tankInflated':
+      return active ? cue('inflate') : null;
     case 'parachuteDeployed':
       return active ? cue('parachute') : null;
     case 'parachuteDestroyed':

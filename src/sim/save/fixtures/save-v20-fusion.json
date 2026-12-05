@@ -1,0 +1,162 @@
+{
+  "kind": "delta-horizon-save",
+  "formatVersion": 20,
+  "world": {
+    "timeS": 0,
+    "vessels": [
+      {
+        "id": "vessel-1",
+        "name": "Torch Skimmer",
+        "blueprint": {
+          "formatVersion": 5,
+          "name": "Torch Skimmer",
+          "parts": [
+            {
+              "id": "scoop",
+              "partId": "atmo-scoop",
+              "attachedTo": null
+            },
+            {
+              "id": "capsule",
+              "partId": "capsule",
+              "attachedTo": {
+                "instanceId": "scoop",
+                "node": "bottom"
+              }
+            },
+            {
+              "id": "sphere",
+              "partId": "sphere-tank",
+              "params": {
+                "diameterM": 4
+              },
+              "attachedTo": {
+                "instanceId": "capsule",
+                "node": "bottom"
+              }
+            },
+            {
+              "id": "he3",
+              "partId": "cryo-tank",
+              "params": {
+                "diameterM": 2,
+                "lengthM": 3,
+                "fuel": "helium3"
+              },
+              "attachedTo": {
+                "instanceId": "sphere",
+                "node": "bottom"
+              }
+            },
+            {
+              "id": "engine",
+              "partId": "fusion-drive",
+              "attachedTo": {
+                "instanceId": "he3",
+                "node": "bottom"
+              },
+              "stage": 0
+            },
+            {
+              "id": "radiator-l",
+              "partId": "radiator",
+              "attachedTo": {
+                "instanceId": "he3",
+                "node": "left",
+                "alongM": 1.5
+              }
+            },
+            {
+              "id": "radiator-r",
+              "partId": "radiator",
+              "attachedTo": {
+                "instanceId": "he3",
+                "node": "right",
+                "alongM": 1.5
+              }
+            }
+          ]
+        },
+        "propellant": {
+          "sphere": 2680.82573106329,
+          "he3": 565.4866776461628
+        },
+        "bodyId": "tempest",
+        "motion": {
+          "kind": "physics",
+          "r": {
+            "x": 0,
+            "y": 5600000
+          },
+          "v": {
+            "x": 8964.214570007953,
+            "y": 0
+          }
+        },
+        "angleRad": 0,
+        "angularRateRadS": 0,
+        "throttle": 0,
+        "steer": 0,
+        "translate": {
+          "along": 0,
+          "across": 0
+        },
+        "nextStage": 1,
+        "legs": {
+          "deployed": true,
+          "changedAtS": null
+        },
+        "launchedAtS": 0,
+        "isDebris": false,
+        "sasMode": "hold",
+        "sasHoldAngleRad": 0,
+        "velocityReference": "orbit",
+        "parachute": {
+          "status": "stowed"
+        },
+        "nodes": [],
+        "records": [],
+        "science": [],
+        "fundedShare": 1,
+        "docked": [],
+        "controlPartId": null,
+        "disabledEngines": [],
+        "panels": {
+          "radiator-l": {
+            "out": true,
+            "atS": -1000
+          },
+          "radiator-r": {
+            "out": true,
+            "atS": -1000
+          }
+        }
+      }
+    ],
+    "activeVesselId": "vessel-1",
+    "nextVesselNumber": 2,
+    "warpTarget": null,
+    "target": null,
+    "landedOn": [],
+    "career": null,
+    "rules": {
+      "preset": "standard",
+      "fundsRewardMult": 1,
+      "scienceRewardMult": 1,
+      "partCostMult": 1,
+      "startFundsMult": 1,
+      "revertAllowed": true,
+      "quickloadAllowed": true,
+      "heatMultiplier": 1,
+      "structureFailure": true,
+      "engineHeat": true,
+      "scienceMode": false
+    },
+    "warp": {
+      "kind": "physics",
+      "factor": 1
+    }
+  },
+  "revertToLaunch": null,
+  "revertToBuilder": null
+}

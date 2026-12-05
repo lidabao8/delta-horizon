@@ -515,7 +515,7 @@
       "id": "fusion",
       "name": "Fusion propulsion",
       "description": "Fusion drives and cryogenic fuel tanks: deuterium and helium-3 skimmed from the gas giants, burned at tens of thousands of seconds of Isp. Opens: thrusting the whole way to the outer planets.",
-      "costScience": 1500,
+      "costScience": 1200,
       "requires": [
         "nuclear",
         "fission"

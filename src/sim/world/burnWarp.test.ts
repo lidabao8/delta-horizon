@@ -38,9 +38,19 @@ function fusionShip(engine = 'fusion-drive'): WorldState {
     ]),
     sim.catalog,
   );
+  // Radiators enough for the engine's waste heat, extended (Milestone F step F3): two for the Drive, ten for the Torch.
+  const wasteW = sim.catalog.parts[engine]?.engine?.fusion?.wasteW ?? 0;
+  const count = Math.ceil(wasteW / sim.catalog.parts['radiator']!.radiator!.rejectW);
+  const radiators = Array.from({ length: count }, (_, index) => ({ id: `radiator-${index}`, node: index % 2 === 0 ? ('left' as const) : ('right' as const), alongM: 0.4 + Math.floor(index / 2) * 0.8 }));
+  const withRadiators = { ...blueprint, parts: [...blueprint.parts, ...radiators.map(({ id, node, alongM }) => ({ id, partId: 'radiator', attachedTo: { instanceId: 'tank', node, alongM } }))] };
   const radiusM = cradle.radiusM + 1_000_000;
   const speedMS = Math.sqrt(cradle.mu / radiusM);
-  return spawnInFlight(emptyWorld(), blueprint, 'cradle', { r: { x: radiusM, y: 0 }, v: { x: 0, y: speedMS } }, Math.PI / 2, sim).world;
+  const world = spawnInFlight(emptyWorld(), withRadiators, 'cradle', { r: { x: radiusM, y: 0 }, v: { x: 0, y: speedMS } }, Math.PI / 2, sim).world;
+  // The engine is already lit and spooled up: these tests are about burn warp, not ignition (see fusionIgnition.test.ts).
+  const vessel = world.vessels[0]!;
+  const fusion = sim.catalog.parts[engine]?.engine?.fusion ? { fusion: { engine: { status: 'hot' as const, litAtS: -1000, share: 1 } } } : {};
+  const panels = Object.fromEntries(radiators.map(({ id }) => [id, { out: true, atS: -1000 }]));
+  return { ...world, vessels: [{ ...vessel, panels, ...fusion }] };
 }
 
 const lit = (tick: number): Command[] => (tick === 0 ? [{ type: 'stage' }, { type: 'setThrottle', value: 1 }, { type: 'setSasMode', mode: 'prograde' } as Command] : tick === 1 ? [{ type: 'setWarp', index: RAILS_1000 }] : []);

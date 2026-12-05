@@ -1,6 +1,16 @@
 import { Container, Graphics } from 'pixi.js';
 import { drawNight, drawPlanet, facetCount, facetHeightM, isSea, layerDepths, mixColor, pushSurface, type PlanetFrame, type PlanetLook } from '../planetShape';
 import { PALETTE, shade } from '../palette';
+import {
+  defaultFloorDepthM,
+  drawGasGiantCloseUp,
+  drawGasGiantDisc,
+  drawGasGiantRings,
+  isGasGiantLook,
+  resolveRings,
+  visibleRingIntervals,
+  type RingLook,
+} from '../gasGiant';
 import { pushArc, visibleHalfAngle, type ArcView } from './arc';
 import { PAD_BLEND_M, PAD_FLAT_M } from '../../sim/bodies/terrain';
 
@@ -30,6 +40,12 @@ export interface GroundStyle {
   readonly heightAt?: (longitudeRad: number) => number;
   /** The highest the terrain reaches above the radius (m). */
   readonly terrainMaxM?: number;
+  /** True for a gas giant: draw cloud bands and no solid ground or crush floor. */
+  readonly gasGiant?: boolean;
+  /** Depth of the crush floor below the cloud tops (m), for gas giant cloud strata. */
+  readonly floorDepthM?: number;
+  /** Optional ring override (defaults from `planetId`, e.g. Titanus). */
+  readonly rings?: RingLook;
 }
 
 export interface PadPlacement {
@@ -70,6 +86,7 @@ const PAD_CLEAR_M = PAD_FLAT_M + PAD_BLEND_M;
  */
 export class GroundLayer {
   readonly container = new Container();
+  private readonly ringsBack = new Graphics();
   private readonly hills = new Graphics();
   private readonly soil = new Graphics();
   private readonly surface = new Graphics();
@@ -77,12 +94,13 @@ export class GroundLayer {
   private readonly pad = new Graphics();
   /** The night side's darkness, over everything on the ground (Milestone LF: the same gradient at every zoom). */
   private readonly shadeLayer = new Graphics();
+  private readonly ringsFront = new Graphics();
   private padLongitudeRad: number | null = null;
   private radiusM = 1;
   private frame: PlanetFrame | null = null;
 
   constructor() {
-    this.container.addChild(this.hills, this.soil, this.surface, this.detail, this.pad, this.shadeLayer);
+    this.container.addChild(this.ringsBack, this.hills, this.soil, this.surface, this.detail, this.pad, this.shadeLayer, this.ringsFront);
   }
 
   update(
@@ -92,12 +110,14 @@ export class GroundLayer {
     style: GroundStyle,
     pad: PadPlacement | null,
   ): void {
+    this.ringsBack.clear();
     this.hills.clear();
     this.soil.clear();
     this.surface.clear();
     this.detail.clear();
     this.pad.clear();
     this.shadeLayer.clear();
+    this.ringsFront.clear();
     this.padLongitudeRad = pad?.longitudeRad ?? null;
     this.radiusM = bodyRadiusM;
     // What of the ground can be on screen: the ground lies anywhere between the radius and the highest hills, so test the
@@ -122,7 +142,43 @@ export class GroundLayer {
       heightAt: style.heightAt,
     };
     this.frame = frame;
-    const look: PlanetLook = { groundColor: style.groundColor, soilColor: style.soilColor, surface: style.surface, seaColor: style.seaColor, padLongitudeRad: this.padLongitudeRad };
+    const look: PlanetLook = {
+      groundColor: style.groundColor,
+      soilColor: style.soilColor,
+      surface: style.surface,
+      seaColor: style.seaColor,
+      padLongitudeRad: this.padLongitudeRad,
+      gasGiant: style.gasGiant,
+      cloudColor: style.cloudColor,
+      hazeColor: style.hazeColor,
+      planetId: style.planetId,
+      rings: style.rings,
+      floorDepthM: style.floorDepthM,
+    };
+
+    // Gas giants: cloud bands and rings, with no solid ground drawn at the cloud tops or crush floor.
+    if (isGasGiantLook(look)) {
+      const rings = resolveRings(look);
+      if (whole) {
+        if (rings) drawGasGiantRings(this.ringsBack, frame, look, 'back');
+        drawGasGiantDisc(this.soil, frame, look);
+        if (style.sunRad !== undefined) drawNight(this.shadeLayer, frame, style.sunRad);
+        if (rings) drawGasGiantRings(this.ringsFront, frame, look, 'front');
+        return;
+      }
+      if (rings) {
+        const back = visibleRingIntervals(view, bodyRadiusM, rings, 'back');
+        if (back.length > 0) drawGasGiantRings(this.ringsBack, frame, look, 'back', back);
+      }
+      const floorDepthM = style.floorDepthM ?? defaultFloorDepthM(style.planetId, bodyRadiusM);
+      const piece = drawGasGiantCloseUp(this.soil, this.surface, view, bodyRadiusM, bodyRotationRad, look, floorDepthM);
+      if (piece && style.sunRad !== undefined) drawNight(this.shadeLayer, frame, style.sunRad, piece);
+      if (rings) {
+        const front = visibleRingIntervals(view, bodyRadiusM, rings, 'front');
+        if (front.length > 0) drawGasGiantRings(this.ringsFront, frame, look, 'front', front);
+      }
+      return;
+    }
 
     // The decorative haze hills only on a world without real terrain: where the ground has hills of its own, they would read
     // as solid ground the rocket passes in front of or sinks into.

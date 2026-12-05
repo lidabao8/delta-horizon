@@ -116,6 +116,22 @@ export function playSound(kit: Kit, id: SoundId, intensity: number): void {
       noiseBurst(kit, at, 0.45, filter(kit, 'highpass', 1500), rip);
       return;
     }
+    case 'inflate': {
+      // Pressurized gas hiss settling as the sphere fills, a soft membrane swell, then a taut thump.
+      const hiss = envelope(kit, at, 0.28 * k, 0.04, 1.0);
+      const hissBand = filter(kit, 'bandpass', 2400, 1.4);
+      hissBand.frequency.setValueAtTime(2400, at);
+      hissBand.frequency.exponentialRampToValueAtTime(650, at + 0.95);
+      noiseBurst(kit, at, 1.05, hissBand, hiss);
+      const swell = envelope(kit, at + 0.08, 0.22 * k, 0.35, 0.65);
+      const swellBand = filter(kit, 'bandpass', 180, 1.1);
+      swellBand.frequency.setValueAtTime(180, at + 0.08);
+      swellBand.frequency.exponentialRampToValueAtTime(420, at + 0.95);
+      noiseBurst(kit, at + 0.08, 1.0, swellBand, swell);
+      const seat = envelope(kit, at + 0.95, 0.35 * k, 0.008, 0.22);
+      sweep(kit, at + 0.95, 95, 45, 0.22, seat);
+      return;
+    }
     case 'touchdown': {
       const thud = envelope(kit, at, 0.7 * k, 0.005, 0.4);
       sweep(kit, at, 80, 32, 0.4, thud);

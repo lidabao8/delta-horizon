@@ -32,6 +32,7 @@ import { vesselAssembly } from '../vessel/merged';
 import { advanceOwner, nextStageOwner, ownedBy, prefixOfOwner } from './mergedStaging';
 import { decouplerPushes, splitVessel } from './split';
 import { faceCentre, portFacing } from '../vessel/ports';
+import { inflateBlocker } from './inflate';
 
 /**
  * Everything the player can tell the sim to do. Commands are the only way
@@ -430,6 +431,17 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
   const inStage = (partOf: (def: PartDef) => unknown) =>
     vessel.blueprint.parts.filter((part) => part.stage === firing && partOf(sim.catalog.parts[part.partId]!));
 
+  const inflatableTanks = inStage((def) => def.tank?.inflatable).filter((part) => !isInflated(part));
+  const otherStageParts = inStage(
+    (def) => def.decoupler || def.radialDecoupler || def.launchClamp || def.fairing || def.heatShield?.inflatedDiameterM || def.engine || def.parachute,
+  );
+  if (inflatableTanks.length > 0 && otherStageParts.length === 0) {
+    const refusal = inflateBlocker(vessel, world.timeS, sim);
+    if (refusal) {
+      return { world, events: [{ type: 'inflateRefused', timeS: world.timeS, vesselId: vessel.id, partId: inflatableTanks[0]!.id, ...refusal }] };
+    }
+  }
+
   let current = world;
   let kept: VesselState = { ...vessel, nextStage: firing + 1 };
   current = withVessel(current, kept);
@@ -458,10 +470,18 @@ function stage(world: WorldState, vessel: VesselState, sim: SimContext): Command
   }
 
   // Inflatable heat shields of this stage inflate (Milestone 12t): their part's size follows `params.inflated`.
-  // Inflatable tanks (Milestone F) inflate the same way.
-  const shields = inStage((def) => def.heatShield?.inflatedDiameterM || def.tank?.inflatable).map((part) => part.id);
-  if (shields.length > 0) {
-    kept = { ...kept, blueprint: { ...kept.blueprint, parts: kept.blueprint.parts.map((part) => (shields.includes(part.id) ? inflatedPart(part) : part)) } };
+  const shields = inStage((def) => def.heatShield?.inflatedDiameterM).map((part) => part.id);
+  // Inflatable tanks (Milestone F) inflate only in vacuum and at or below the dynamic pressure limit.
+  const keptTanks = inflatableTanks.filter((tank) => kept.blueprint.parts.some((part) => part.id === tank.id));
+  const tankRefusal = keptTanks.length > 0 ? inflateBlocker(kept, current.timeS, sim) : null;
+  if (tankRefusal) {
+    events.push({ type: 'inflateRefused', timeS: current.timeS, vesselId: vessel.id, partId: keptTanks[0]!.id, ...tankRefusal });
+  } else if (keptTanks.length > 0) {
+    events.push({ type: 'tankInflated', timeS: current.timeS, vesselId: vessel.id, partId: keptTanks[0]!.id });
+  }
+  const toInflate = tankRefusal ? shields : [...shields, ...keptTanks.map((part) => part.id)];
+  if (toInflate.length > 0) {
+    kept = { ...kept, blueprint: { ...kept.blueprint, parts: kept.blueprint.parts.map((part) => (toInflate.includes(part.id) ? inflatedPart(part) : part)) } };
     current = withVessel(current, kept);
   }
 
@@ -563,10 +583,18 @@ function actionGroup(world: WorldState, vessel: VesselState, group: number, sim:
   }
   if (members.some((part) => defOf(part).leg)) apply({ type: 'toggleLegs' });
   if (members.some((part) => defOf(part).light)) apply({ type: 'toggleLights' });
-  const shields = members.filter((part) => defOf(part).heatShield?.inflatedDiameterM || defOf(part).tank?.inflatable).map((part) => part.id);
+  const shields = members.filter((part) => defOf(part).heatShield?.inflatedDiameterM).map((part) => part.id);
+  const inflatableTanks = members.filter((part) => defOf(part).tank?.inflatable && !isInflated(part));
   let flown = findVessel(current, vessel.id)!;
-  if (shields.length > 0) {
-    flown = { ...flown, blueprint: { ...flown.blueprint, parts: flown.blueprint.parts.map((part) => (shields.includes(part.id) ? inflatedPart(part) : part)) } };
+  const tankRefusal = inflatableTanks.length > 0 ? inflateBlocker(flown, current.timeS, sim) : null;
+  if (tankRefusal) {
+    events.push({ type: 'inflateRefused', timeS: current.timeS, vesselId: vessel.id, partId: inflatableTanks[0]!.id, ...tankRefusal });
+  } else if (inflatableTanks.length > 0) {
+    events.push({ type: 'tankInflated', timeS: current.timeS, vesselId: vessel.id, partId: inflatableTanks[0]!.id });
+  }
+  const toInflate = tankRefusal ? shields : [...shields, ...inflatableTanks.map((part) => part.id)];
+  if (toInflate.length > 0) {
+    flown = { ...flown, blueprint: { ...flown.blueprint, parts: flown.blueprint.parts.map((part) => (toInflate.includes(part.id) ? inflatedPart(part) : part)) } };
     current = withVessel(current, flown);
   }
   if (members.some((part) => defOf(part).parachute) && flown.parachute.status === 'stowed') {
@@ -578,12 +606,25 @@ function actionGroup(world: WorldState, vessel: VesselState, group: number, sim:
 
 /** A blueprint part with an inflatable shield inflated (Milestone 12t). */
 const inflatedPart = <T extends { readonly params?: Record<string, unknown> }>(part: T): T => ({ ...part, params: { ...(part.params ?? {}), inflated: true } });
+const isInflated = (part: { readonly params?: Record<string, unknown> }): boolean => part.params?.inflated === true;
 
 function stageMerged(world: WorldState, vessel: VesselState, sim: SimContext): CommandResult {
   const owner = nextStageOwner(vessel);
   if (!owner) return unchanged(world);
   const parts = (partOf: (def: PartDef) => unknown) =>
     owner.holder.blueprint.parts.filter((part) => part.stage === owner.stage && partOf(sim.catalog.parts[part.partId]!)).map((part) => owner.prefix + part.id);
+  const inflatableTanks = owner.holder.blueprint.parts
+    .filter((part) => part.stage === owner.stage && sim.catalog.parts[part.partId]?.tank?.inflatable && !isInflated(part))
+    .map((part) => owner.prefix + part.id);
+  const otherStageParts = parts(
+    (def) => def.decoupler || def.radialDecoupler || def.launchClamp || def.fairing || def.heatShield?.inflatedDiameterM || def.engine || def.parachute,
+  );
+  if (inflatableTanks.length > 0 && otherStageParts.length === 0) {
+    const refusal = inflateBlocker(vessel, world.timeS, sim);
+    if (refusal) {
+      return { world, events: [{ type: 'inflateRefused', timeS: world.timeS, vesselId: vessel.id, partId: inflatableTanks[0]!, ...refusal }] };
+    }
+  }
   let kept = advanceOwner(vessel, owner);
   let current = withVessel(world, kept);
   const events: SimEvent[] = [];
@@ -605,6 +646,21 @@ function stageMerged(world: WorldState, vessel: VesselState, sim: SimContext): C
   for (const shieldId of parts((def) => def.heatShield?.inflatedDiameterM)) {
     kept = withOwner(kept, shieldId, (holder, id) => ({ ...holder, blueprint: { ...holder.blueprint, parts: holder.blueprint.parts.map((part) => (part.id === id ? inflatedPart(part) : part)) } }));
     current = withVessel(current, kept);
+  }
+
+  const keptTanks = inflatableTanks.filter((tankId) => {
+    const found = partOwner(kept, tankId);
+    return found != null && found.holder.blueprint.parts.some((part) => part.id === found.id);
+  });
+  const tankRefusal = keptTanks.length > 0 ? inflateBlocker(kept, current.timeS, sim) : null;
+  if (tankRefusal) {
+    events.push({ type: 'inflateRefused', timeS: current.timeS, vesselId: vessel.id, partId: keptTanks[0]!, ...tankRefusal });
+  } else {
+    if (keptTanks.length > 0) events.push({ type: 'tankInflated', timeS: current.timeS, vesselId: vessel.id, partId: keptTanks[0]! });
+    for (const tankId of keptTanks) {
+      kept = withOwner(kept, tankId, (holder, id) => ({ ...holder, blueprint: { ...holder.blueprint, parts: holder.blueprint.parts.map((part) => (part.id === id ? inflatedPart(part) : part)) } }));
+      current = withVessel(current, kept);
+    }
   }
 
   // The owner's engines of this stage that can fire, by their ids in the vessel as it is now.

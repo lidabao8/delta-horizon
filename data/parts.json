@@ -1050,17 +1050,17 @@
         "bottomCd": 1.5625
       },
       "engine": {
-        "thrustVacN": 6000,
+        "thrustVacN": 10000,
         "ispVacS": 20000,
         "ispSlS": 1000,
         "gimbalDeg": 1,
         "fusion": {
           "helium3": {
-            "thrustVacN": 4000,
+            "thrustVacN": 7000,
             "ispVacS": 50000,
             "ispSlS": 2500
           },
-          "ignitionKg": 25,
+          "ignitionKg": 10,
           "ignitionJ": 1000000,
           "spoolS": 30,
           "standbyFraction": 0.04,
@@ -1094,7 +1094,7 @@
             "ispVacS": 30000,
             "ispSlS": 1500
           },
-          "ignitionKg": 100,
+          "ignitionKg": 40,
           "ignitionJ": 4000000,
           "spoolS": 45,
           "standbyFraction": 0.04,
@@ -1120,7 +1120,7 @@
       "maxTempK": 2000,
       "scoop": {
         "intakeAreaM2": 3,
-        "maxKgS": 0.03
+        "maxKgS": 2
       }
     },
     {
@@ -1152,7 +1152,7 @@
       },
       "sideMount": true,
       "cryoCooler": {
-        "volumeM3": 300
+        "volumeM3": 150
       }
     }
   ]

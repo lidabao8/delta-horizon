@@ -13,9 +13,11 @@ export interface GameRecords {
   readonly longestFlightS: number;
   /** Landings on each body, by body id. */
   readonly landings: Readonly<Record<string, number>>;
+  /** Shortest time from launch to entering each gas giant's sphere of influence (s), by body id. */
+  readonly fastestTripS?: Readonly<Record<string, number>>;
 }
 
-export const emptyRecords = (): GameRecords => ({ highestM: {}, fastestMS: {}, farthestFromHomeM: 0, longestFlightS: 0, landings: {} });
+export const emptyRecords = (): GameRecords => ({ highestM: {}, fastestMS: {}, farthestFromHomeM: 0, longestFlightS: 0, landings: {}, fastestTripS: {} });
 
 /** What the flown vessel is doing now, for the records. */
 export interface RecordSample {
@@ -45,6 +47,35 @@ export function withSample(records: GameRecords, sample: RecordSample): GameReco
 export const withLanding = (records: GameRecords, bodyId: string): GameRecords => ({ ...records, landings: { ...records.landings, [bodyId]: (records.landings[bodyId] ?? 0) + 1 } });
 
 /**
+ * Records a trip time from launch to entering `bodyId`'s sphere of influence.
+ * Keeps the shortest positive time; returns the same object when the trip is invalid or does not beat the standing record.
+ */
+export function withFastestTrip(records: GameRecords, bodyId: string, missionTimeS: number | null): GameRecords {
+  if (missionTimeS === null || !Number.isFinite(missionTimeS) || missionTimeS <= 0) return records;
+  const best = records.fastestTripS?.[bodyId];
+  if (best !== undefined && missionTimeS >= best) return records;
+  return {
+    ...records,
+    fastestTripS: { ...(records.fastestTripS ?? {}), [bodyId]: missionTimeS },
+  };
+}
+
+/**
+ * Updates fastest-trip records when a flown vessel crosses from another body's SOI into a gas giant's SOI.
+ * Ignores vessels spawned inside the giant's SOI (`prevBodyId === null` or `prevBodyId === bodyId`) and non-giants.
+ */
+export function withGiantArrival(
+  records: GameRecords,
+  prevBodyId: string | null,
+  bodyId: string,
+  isGasGiant: boolean,
+  missionTimeS: number | null,
+): GameRecords {
+  if (!isGasGiant || prevBodyId === null || prevBodyId === bodyId) return records;
+  return withFastestTrip(records, bodyId, missionTimeS);
+}
+
+/**
  * The records `after` beats in `before`, in words (2026-12-01), for the flight report. Only records that already stood
  * count (a first altitude above a new body is a first, not a record). Distances in km, speeds in m/s.
  */
@@ -53,6 +84,11 @@ export function recordsBeaten(before: GameRecords | null, after: GameRecords, bo
   const out: string[] = [];
   const km = (m: number): string => `${(m / 1000).toLocaleString('en-US', { maximumFractionDigits: m < 100_000 ? 1 : 0 })} km`;
   const ms = (v: number): string => `${Math.round(v).toLocaleString('en-US')} m/s`;
+  const duration = (s: number): string => {
+    if (s >= 86_400) return `${(s / 86_400).toFixed(1)} d`;
+    if (s >= 3600) return `${(s / 3600).toFixed(1)} h`;
+    return `${Math.round(s / 60)} min`;
+  };
   for (const [bodyId, value] of Object.entries(after.highestM)) {
     const old = before.highestM[bodyId] ?? 0;
     if (old > 0 && value > old * 1.001) out.push(`Record: highest above ${bodyName(bodyId)}, ${km(value)} (was ${km(old)})`);
@@ -65,6 +101,12 @@ export function recordsBeaten(before: GameRecords | null, after: GameRecords, bo
   if (before.longestFlightS > 0 && after.longestFlightS > before.longestFlightS + 1) {
     const hours = after.longestFlightS / 3600;
     out.push(`Record: longest flight, ${hours >= 1 ? `${hours.toFixed(1)} h` : `${Math.round(after.longestFlightS / 60)} min`}`);
+  }
+  for (const [bodyId, value] of Object.entries(after.fastestTripS ?? {})) {
+    const old = before.fastestTripS?.[bodyId];
+    if (old !== undefined && old > 0 && value < old - 1) {
+      out.push(`Record: fastest trip to ${bodyName(bodyId)}, ${duration(value)} (was ${duration(old)})`);
+    }
   }
   return out;
 }

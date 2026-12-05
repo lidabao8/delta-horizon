@@ -17,6 +17,21 @@ export interface PlumeState {
   readonly flicker: boolean;
   /** Bright shock diamonds in a strong plume in thick air (high quality only). */
   readonly diamonds?: boolean;
+  /** Fusion exhaust: draws a blue-white plasma plume instead of a chemical flame. */
+  readonly fusion?: boolean;
+}
+
+export interface PlumeColors {
+  readonly outer: number;
+  readonly core: number;
+  readonly throat: number;
+}
+
+/** Exhaust palette for chemical (orange-yellow) vs. fusion (blue-white) engines. */
+export function plumeColors(fusion = false): PlumeColors {
+  return fusion
+    ? { outer: 0x4da6ff, core: 0xd8f3ff, throat: 0xffffff }
+    : { outer: PALETTE.plumeOuter, core: PALETTE.plumeCore, throat: 0xffffff };
 }
 
 /**
@@ -55,21 +70,23 @@ export function drawPlume(g: Graphics, plume: PlumeState): void {
     0,
   ];
 
-  g.poly(flame(lengthM, w, bulgeM)).fill({ color: PALETTE.plumeOuter, alpha: shape.outerAlpha });
-  g.poly(flame(lengthM * 0.62, w * 0.7, bulgeM * 0.55)).fill({ color: PALETTE.plumeOuter, alpha: 0.75 });
-  g.poly(flame(lengthM * 0.34, w * 0.45, bulgeM * 0.3)).fill({ color: PALETTE.plumeCore, alpha: 0.95 });
+  const colors = plumeColors(plume.fusion);
+
+  g.poly(flame(lengthM, w, bulgeM)).fill({ color: colors.outer, alpha: shape.outerAlpha });
+  g.poly(flame(lengthM * 0.62, w * 0.7, bulgeM * 0.55)).fill({ color: colors.outer, alpha: 0.75 });
+  g.poly(flame(lengthM * 0.34, w * 0.45, bulgeM * 0.3)).fill({ color: colors.core, alpha: 0.95 });
   // Milestone LF: a white-hot throat just below the nozzle.
-  g.poly(flame(lengthM * 0.14, w * 0.6, bulgeM * 0.22)).fill({ color: 0xffffff, alpha: 0.9 });
+  g.poly(flame(lengthM * 0.14, w * 0.6, bulgeM * 0.22)).fill({ color: colors.throat, alpha: 0.9 });
 
   if (plume.diamonds && blocked === 0) {
     for (const diamond of shockDiamonds(plume.output, plume.vacuum, w, lengthM)) {
-      g.poly([0, -diamond.y + w * 0.3, diamond.widthM, -diamond.y, 0, -diamond.y - w * 0.3, -diamond.widthM, -diamond.y]).fill({ color: PALETTE.plumeCore, alpha: 0.55 });
+      g.poly([0, -diamond.y + w * 0.3, diamond.widthM, -diamond.y, 0, -diamond.y - w * 0.3, -diamond.widthM, -diamond.y]).fill({ color: colors.core, alpha: 0.55 });
     }
   }
 
   if (blocked > 0) {
     const spreadM = w * (1.2 + 5 * blocked) * flicker;
-    g.ellipse(0, -lengthM, spreadM, w * 0.3).fill({ color: PALETTE.plumeOuter, alpha: 0.45 });
-    g.ellipse(0, -lengthM, spreadM * 0.5, w * 0.16).fill({ color: PALETTE.plumeCore, alpha: 0.7 });
+    g.ellipse(0, -lengthM, spreadM, w * 0.3).fill({ color: colors.outer, alpha: 0.45 });
+    g.ellipse(0, -lengthM, spreadM * 0.5, w * 0.16).fill({ color: colors.core, alpha: 0.7 });
   }
 }

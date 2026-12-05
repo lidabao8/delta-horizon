@@ -70,6 +70,7 @@ export class SkyLayer {
     atmosphere: AtmosphereDef | null,
     lowColor: number,
     highColor: number,
+    floorDepthM = 0,
   ): void {
     if (!atmosphere) {
       this.mesh.visible = false;
@@ -95,14 +96,22 @@ export class SkyLayer {
         ? Math.min(Math.PI, Math.asin(view.viewRadiusM / view.focusDistanceM) * 1.1 + 1e-6)
         : Math.PI;
     const columns = arcSegments(2 * span, topRadiusM, view.zoom, 128) + 1;
-    const rings = RING_FRACTIONS.length;
+    const hasFloor = floorDepthM > 0;
+    const rings = RING_FRACTIONS.length + (hasFloor ? 1 : 0);
 
     const positions = new Float32Array(rings * columns * 2);
     const uvs = new Float32Array(rings * columns * 2);
     for (let ring = 0; ring < rings; ring += 1) {
-      const fraction = RING_FRACTIONS[ring]!;
-      const radiusM = bodyRadiusM + fraction * atmosphere.topAltitudeM;
-      const v = (0.5 + fraction * (TEXTURE_ROWS - 1)) / TEXTURE_ROWS;
+      let radiusM: number;
+      let v: number;
+      if (hasFloor && ring === 0) {
+        radiusM = Math.max(0, bodyRadiusM - floorDepthM);
+        v = 0.5 / TEXTURE_ROWS;
+      } else {
+        const fraction = RING_FRACTIONS[hasFloor ? ring - 1 : ring]!;
+        radiusM = bodyRadiusM + fraction * atmosphere.topAltitudeM;
+        v = (0.5 + fraction * (TEXTURE_ROWS - 1)) / TEXTURE_ROWS;
+      }
       for (let column = 0; column < columns; column += 1) {
         const angle = view.focusAngleRad - span + (2 * span * column) / (columns - 1);
         const index = (ring * columns + column) * 2;

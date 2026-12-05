@@ -21,6 +21,7 @@ import { nodeInfo, type NodeInfo } from './maneuverInfo';
 import type { VesselState } from './state';
 import { controlOffsetRad, vesselAssembly } from '../vessel/merged';
 import { nextStageOwner, ownedBy } from './mergedStaging';
+import { collectionKgS } from './fuelUpkeep';
 
 /** Below this speed a velocity has no useful direction, so no marker is shown for it. */
 const MIN_MARKER_SPEED_MS = 0.5;
@@ -54,6 +55,10 @@ export interface FlightReadouts {
   readonly throttle: number;
   readonly thrusting: boolean;
   readonly thrustN: number;
+  /** The part of `thrustN` from fusion engines (Milestone F), for the fusion hum. */
+  readonly fusionThrustN: number;
+  /** What the atmospheric scoops take in now (kg/s) while in air (Milestone F), for the scoop rumble; 0 otherwise. */
+  readonly scoopIntakeKgS: number;
   readonly massKg: number;
   /** Where the landing legs are, or null for a vessel without legs. */
   readonly legs: 'out' | 'moving' | 'stowed' | null;
@@ -200,6 +205,8 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     throttle: vessel.throttle,
     thrusting: status.burning,
     thrustN: status.burning ? netThrustN(status.burningEngines, air.pressurePa) : 0,
+    fusionThrustN: status.burning && status.burningEngines.some((burning) => burning.engine.part.def.engine?.fusion) ? netThrustN(status.burningEngines.filter((burning) => burning.engine.part.def.engine?.fusion), air.pressurePa) : 0,
+    scoopIntakeKgS: air.densityKgM3 > 0 && assembly.allParts.some((part) => part.def.scoop) ? (collectionKgS(vessel, assembly, timeS, sim)?.kgS ?? 0) : 0,
     nextStage: nextStage === null ? null : stageContents(owner ? owner.holder.blueprint : vessel.blueprint, sim.catalog, nextStage),
     legs: !withLegs ? null : legsMoving(vessel.legs, timeS, tuning) ? 'moving' : legsAreOut ? 'out' : 'stowed',
     massKg: props.massKg,

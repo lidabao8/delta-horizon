@@ -3,7 +3,7 @@
 > Generated from `data/*.json` by `src/sim/career/balanceTable.ts`. Do not edit by hand: run
 > `UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts` after a data change. The test fails while this file is stale.
 
-**55 parts, 35 tech nodes (7643 science in all), 17 milestones.**
+**55 parts, 35 tech nodes (7343 science in all), 17 milestones.**
 
 ## Parts
 
@@ -59,7 +59,7 @@
 | Cryo Tank | — | ₣150/m³ | 2 × 3 | dry 12% of propellant; 0.5–4 m wide | Fusion propulsion |
 | Sphere Tank | — | ₣150/m³ | 3 × 3 | dry 7.000000000000001% of propellant; 1–6 m wide | Fusion propulsion |
 | Inflatable Sphere | — | ₣150/m³ | 1.25 × 1 | dry 2.5% of propellant; 1.25–1.25 m wide | Fusion propulsion |
-| Fusion Drive | 8000 | ₣60,000 | 2 × 3 | 6 kN, Isp 20000/1000 s; gimbal 1° | Fusion propulsion |
+| Fusion Drive | 8000 | ₣60,000 | 2 × 3 | 10 kN, Isp 20000/1000 s; gimbal 1° | Fusion propulsion |
 | Fusion Torch | 25000 | ₣150,000 | 3.5 × 5 | 60 kN, Isp 12000/600 s; gimbal 1° | Fusion propulsion |
 | Atmospheric Scoop | 1200 | ₣20,000 | 2 × 1.5 |  | Fusion propulsion |
 | Magnetic Scoop | 600 | ₣15,000 | 0.5 × 1.5 |  | Fusion propulsion |
@@ -101,7 +101,7 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Nuclear propulsion | 650 | Vacuum engine, Heavy lifters | halcyonOrbit | Nuclear Engine, Radiator |
 | Fission power | 750 | Radioisotope power | rustLanding | Fission Reactor, Radiator |
 | Aerobraking | 300 | Re-entry | halcyonOrbit | Inflatable Heat Shield |
-| Fusion propulsion | 1500 | Nuclear propulsion, Fission power | — | Cryo Tank, Sphere Tank, Inflatable Sphere, Fusion Drive, Fusion Torch, Atmospheric Scoop, Magnetic Scoop, Cryo-Cooler |
+| Fusion propulsion | 1200 | Nuclear propulsion, Fission power | — | Cryo Tank, Sphere Tank, Inflatable Sphere, Fusion Drive, Fusion Torch, Atmospheric Scoop, Magnetic Scoop, Cryo-Cooler |
 | Bigger launchpad | 20 | Sounding rockets | — |  |
 | Heavy launchpad | 90 | Bigger launchpad | — |  |
 | Super-heavy launchpad | 300 | Heavy launchpad | — |  |

@@ -28,6 +28,8 @@ export interface BuilderMenuFacts {
   readonly mirrored: boolean;
   /** The lowest thrust limit research allows (0 in Sandbox). */
   readonly minThrustLimit: number;
+  /** An Inflatable Sphere's inflated size (Milestone F): now, and the range it may be set within (m). */
+  readonly inflatedSize?: { readonly diameterM: number; readonly minM: number; readonly maxM: number };
   /** The part's action group (Milestone UX), 1 to 9, or null; undefined where groups do not apply. */
   readonly group?: number | null;
 }
@@ -43,6 +45,8 @@ export type BuilderMenuAction =
   | { readonly kind: 'skin'; readonly skin: string | null }
   | { readonly kind: 'taper'; readonly topFraction: number }
   | { readonly kind: 'legLaunch'; readonly deployed: boolean }
+  /** An Inflatable Sphere's inflated diameter (Milestone F). */
+  | { readonly kind: 'inflatedSize'; readonly diameterM: number }
   /** Save the part and everything hanging from it to the library as a subassembly (Milestone UX). */
   | { readonly kind: 'subassembly' }
   /** Put the part in an action group, 1 to 9, or none (Milestone UX). */
@@ -78,7 +82,13 @@ export function builderMenuModel(facts: BuilderMenuFacts): BuilderMenuModel {
   if (facts.isRadialDecoupler) {
     items.push({ label: facts.crossfeed ? 'Crossfeed: on (turn off)' : 'Crossfeed: off (turn on)', action: { kind: 'crossfeed', on: !facts.crossfeed } });
   }
-  if (facts.isTank) {
+  if (facts.inflatedSize) {
+    const { diameterM, minM, maxM } = facts.inflatedSize;
+    items.push(
+      { label: `Inflated size ${diameterM} m: larger (+1 m)`, action: { kind: 'inflatedSize', diameterM: diameterM + 1 }, disabled: diameterM >= maxM },
+      { label: `Inflated size ${diameterM} m: smaller (−1 m)`, action: { kind: 'inflatedSize', diameterM: diameterM - 1 }, disabled: diameterM <= minM },
+    );
+  } else if (facts.isTank) {
     items.push(
       { label: 'Longer (+0.5 m)', action: { kind: 'resize', lengthDeltaM: 0.5 } },
       { label: 'Shorter (−0.5 m)', action: { kind: 'resize', lengthDeltaM: -0.5 } },

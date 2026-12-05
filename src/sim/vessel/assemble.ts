@@ -35,6 +35,8 @@ export interface StackPart {
   readonly topFraction?: number;
   /** A strut placed end to end (2026-11-30): the vector from its first end to its second, in table metres (x right, y up); its centre is the part's centre. */
   readonly strutSpan?: { readonly x: number; readonly y: number };
+  /** An inflatable tank's inflated diameter in metres (Milestone F), for the builder's overlap check. Absent on every other part. */
+  readonly inflatedDiameterM?: number;
   /** Height of the part's lower face above the base of the core column (negative below it). */
   readonly bottomM: number;
   /** Height of the part's centre above the base of the core column. */

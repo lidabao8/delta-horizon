@@ -252,6 +252,8 @@ export class FlightView {
       body.atmosphere,
       hexToNumber(appearance.skyLowColor ?? appearance.groundColor),
       hexToNumber(appearance.skyHighColor ?? appearance.skyLowColor ?? appearance.groundColor),
+      // A gas giant's air goes on down to its crush floor (Milestone F).
+      body.gasGiant?.floorDepthM ?? 0,
     );
     this.ground.update(
       view,
@@ -262,6 +264,7 @@ export class FlightView {
         soilColor: hexToNumber(appearance.soilColor),
         ...(appearance.surface ? { surface: appearance.surface } : {}),
         planetId: body.id,
+        ...(body.gasGiant ? { gasGiant: true, floorDepthM: body.gasGiant.floorDepthM } : {}),
         ...(appearance.seaColor ? { seaColor: hexToNumber(appearance.seaColor) } : {}),
         ...(body.atmosphere && appearance.skyLowColor ? { hazeColor: hexToNumber(appearance.skyLowColor) } : {}),
         ...(appearance.clouds ? { cloudColor: hexToNumber(appearance.clouds) } : {}),
@@ -592,6 +595,7 @@ export class FlightView {
         clearanceM: source.up ? Infinity : nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y),
         flicker: this.flicker,
         diamonds: this.quality === 'high',
+        fusion: source.fusion,
       });
       // An engine fired against the ground leaves a scorch mark there (Milestone LF).
       if (!source.up && source.output > 0.3 && nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y) < source.nozzleWidthM * 3) {
@@ -606,6 +610,7 @@ export class FlightView {
           timeS: frame.timeS + index * 0.37,
           clearanceM: source.up ? Infinity : nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y),
           flicker: this.flicker,
+          fusion: source.fusion,
         });
       }
     });

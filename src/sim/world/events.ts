@@ -46,6 +46,14 @@ export type SimEvent =
   | { readonly type: 'legsMoving'; readonly timeS: number; readonly vesselId: string; readonly deploying: boolean }
   /** The legs key was pressed while landed: legs do not move while the vessel stands on the ground. */
   | { readonly type: 'legsRefused'; readonly timeS: number; readonly vesselId: string }
+  /** A fusion engine was lit (Milestone F): its ignition was paid and its thrust starts to spool up. */
+  | { readonly type: 'fusionIgnited'; readonly timeS: number; readonly vesselId: string; readonly partId: string }
+  /** A fusion engine could not be lit: too little of its fuel, or too little charge, for the ignition (Milestone F). */
+  | { readonly type: 'fusionIgnitionRefused'; readonly timeS: number; readonly vesselId: string; readonly partId: string; readonly reason: 'fuel' | 'charge' }
+  /** A hot fusion engine went cold: switched off or dropped (`off`), or out of fuel (Milestone F). */
+  | { readonly type: 'fusionShutDown'; readonly timeS: number; readonly vesselId: string; readonly partId: string; readonly reason: 'off' | 'fuel' }
+  /** An inflatable fusion tank was inflated by its stage. */
+  | { readonly type: 'tankInflated'; readonly timeS: number; readonly vesselId: string; readonly partId: string }
   | { readonly type: 'parachuteDeployed'; readonly timeS: number; readonly vesselId: string }
   | {
       readonly type: 'parachuteDestroyed';
@@ -202,6 +210,16 @@ export type SimEvent =
       readonly science: number;
       /** Where the funds and science came from (2026-12-01), each already at the game's reward rates. Absent in old records. */
       readonly breakdown?: RecoveryPayout;
+    }
+  | {
+      /** One or more inflatable tanks could not inflate: inside an atmosphere or above the dynamic pressure limit (Milestone F). */
+      readonly type: 'inflateRefused';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly partId: string;
+      readonly reason: InflateRefusedReason;
+      /** Dynamic pressure at the vessel (Pa) when refused. */
+      readonly dynamicPressurePa: number;
     };
 
 /** A recovery's payout piece by piece, for the message and the flight report. */
@@ -250,3 +268,6 @@ export type WarpRefusedReason =
  * parachute open.
  */
 export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged' | 'engines' | 'ground' | 'parachute' | 'heat';
+
+/** Why an inflatable tank could not be inflated (Milestone F). */
+export type InflateRefusedReason = 'atmosphere' | 'dynamicPressure';

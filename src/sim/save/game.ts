@@ -22,7 +22,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 20;
+export const SAVE_FORMAT_VERSION = 21;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -121,6 +121,8 @@ const ContentsSchema = z.strictObject({
       farthestFromHomeM: z.number().finite(),
       longestFlightS: z.number().finite(),
       landings: z.record(z.string(), z.number().int().nonnegative()),
+      /** Fastest trip from launch into each gas giant's sphere of influence (s) (Milestone F, format 21); absent in older saves. */
+      fastestTripS: z.record(z.string(), z.number().finite().positive()).optional(),
     })
     .optional(),
 });
@@ -316,6 +318,9 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
       ...world,
       vessels: Array.isArray(world['vessels']) ? world['vessels'].map((vessel: unknown) => (isRecord(vessel) ? clampPropellant(vessel, catalog) : vessel)) : world['vessels'],
     })),
+  // Version 21 (Milestone F): a vessel's fusion engine states, the fastest trips to the gas giants among the records, and the
+  // "fusion tanks start" rule. All optional, and absent in older saves, which mean cold engines, no trips and the mode's default.
+  20: (file) => file,
 };
 
 /** Each tank's capacity (kg) of a raw vessel and its docked partners, by the key its propellant is stored under. */

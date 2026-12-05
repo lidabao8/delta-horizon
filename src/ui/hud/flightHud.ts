@@ -165,13 +165,17 @@ export function closingText(closingRateMS: number): string {
   return `${closingRateMS > 0 ? 'Closing' : 'Parting'} ${formatSpeed(Math.abs(closingRateMS))}`;
 }
 
-/** One stored quantity for the Resources window: propellant, charge, ablator. */
+/** One row in the Resources window: a stored quantity (fill bar) or a rate (harvest, boil-off). */
 export interface ResourceLine {
   readonly name: string;
   readonly now: number;
   readonly max: number;
-  /** Already formatted, e.g. "1.24 t / 4.91 t". */
+  /** Already formatted, e.g. "1.24 t / 4.91 t" or "+12.4 kg/h Deuterium". */
   readonly text: string;
+  /** 'rate' draws a label/value row without a fill bar; defaults to 'bar'. */
+  readonly kind?: 'bar' | 'rate';
+  /** Highlights a rate row as a warning (e.g. active boil-off). */
+  readonly warning?: boolean;
 }
 
 /** The windows the app toolbar opens that live outside the HUD. */
@@ -263,7 +267,7 @@ export class FlightHud {
   private readonly rcsLight = el('span', 'hud-round hud-rcs-light', 'RCS');
   private readonly dataWindow: GameWindow;
   private readonly resourceWindow: GameWindow;
-  private readonly resourceBars = new Map<string, ValueBar>();
+  private readonly resourceEntries = new Map<string, { kind: 'bar'; bar: ValueBar; element: HTMLElement } | { kind: 'rate'; readout: Readout; element: HTMLElement }>();
   private readonly toolbarButtons = new Map<string, HTMLButtonElement>();
   private readonly crewPanel = new CrewPanel();
   private lastSas: SasMode = 'off';
@@ -615,19 +619,38 @@ export class FlightHud {
 
   private updateResources(lines: readonly ResourceLine[]): void {
     const seen = new Set<string>();
+    let prev: HTMLElement | null = null;
     for (const line of lines) {
-      seen.add(line.name);
-      let bar = this.resourceBars.get(line.name);
-      if (!bar) {
-        bar = new ValueBar(line.name, 'hud-resource');
-        this.resourceBars.set(line.name, bar);
-        this.resourceWindow.body.append(bar.element);
+      const kind = line.kind ?? 'bar';
+      const key = `${kind}:${line.name}`;
+      seen.add(key);
+      let entry = this.resourceEntries.get(key);
+      if (!entry) {
+        if (kind === 'rate') {
+          const row = readout(line.name);
+          entry = { kind: 'rate', readout: row, element: row.row };
+        } else {
+          const bar = new ValueBar(line.name, 'hud-resource');
+          entry = { kind: 'bar', bar, element: bar.element };
+        }
+        this.resourceEntries.set(key, entry);
       }
-      bar.element.hidden = false;
-      bar.set(line.max > 0 ? line.now / line.max : 0, line.text);
-      bar.setTone(line.max > 0 && line.now / line.max < 0.1 ? 'danger' : 'good');
+      entry.element.hidden = false;
+      const inPlace = prev ? prev.nextElementSibling === entry.element : this.resourceWindow.body.firstElementChild === entry.element;
+      if (!inPlace) {
+        if (prev) prev.after(entry.element);
+        else this.resourceWindow.body.prepend(entry.element);
+      }
+      prev = entry.element;
+      if (entry.kind === 'rate') {
+        entry.readout.value.set(line.text);
+        entry.readout.row.classList.toggle('readout-warning', Boolean(line.warning));
+      } else {
+        entry.bar.set(line.max > 0 ? line.now / line.max : 0, line.text);
+        entry.bar.setTone(line.max > 0 && line.now / line.max < 0.1 ? 'danger' : 'good');
+      }
     }
-    for (const [name, bar] of this.resourceBars) if (!seen.has(name)) bar.element.hidden = true;
+    for (const [key, entry] of this.resourceEntries) if (!seen.has(key)) entry.element.hidden = true;
   }
 
   /** Δv left, and on the way down the time to impact and the latest braking start. */

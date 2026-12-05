@@ -8,11 +8,12 @@ import { fullPropellant } from '../sim/vessel/assemble';
 import { cooledTo, fullAblatorKg, maxTempK } from '../sim/flight/heat';
 import { powerReadout } from '../sim/world/charge';
 import { airAt } from '../sim/bodies/atmosphere';
-import { getBody } from '../sim/bodies/system';
+import { bodyRootStateAt, getBody } from '../sim/bodies/system';
+import { boilOffRates, collectionKgS } from '../sim/world/fuelUpkeep';
 import { vesselKinematics } from '../sim/world/kinematics';
 import { stackGroups, type StackGroup } from '../ui/hud/stagingStack';
 import type { ResourceLine } from '../ui/hud/flightHud';
-import { formatMass } from '../ui/format';
+import { buildResourceLines, totalBoilOffKgPerDay, type FuelStore } from '../ui/hud/resourceLines';
 import { crewName, hashString, type CrewCard } from '../ui/hud/crewPanel';
 
 /**
@@ -76,20 +77,30 @@ export class HudExtrasSource {
             heat,
           });
 
-    const resources: ResourceLine[] = [];
     const full = fullPropellant(assembly);
-    const maxKg = Object.values(full).reduce((sum, kg) => sum + kg, 0);
-    if (maxKg > 0) {
-      const nowKg = Object.values(vessel.propellant).reduce((sum, kg) => sum + kg, 0);
-      resources.push({ name: 'Propellant', now: nowKg, max: maxKg, text: `${formatMass(nowKg)} / ${formatMass(maxKg)}` });
-      if (capacity > 0 && capacity < maxKg - 1e-6)
-        resources.push({ name: 'Stage', now: readouts.stagePropellantKg, max: capacity, text: `${formatMass(readouts.stagePropellantKg)} / ${formatMass(capacity)}` });
+    const fuelByPart = new Map<string, string>();
+    let hasFusionTanks = false;
+    for (const part of assembly.allParts) {
+      if (part.fuel !== undefined) {
+        fuelByPart.set(part.instanceId, part.fuel);
+        if (part.def.tank) hasFusionTanks = true;
+      }
+    }
+    const tanks: FuelStore[] = Object.entries(full).map(([id, maxKg]) => {
+      const fuel = fuelByPart.get(id);
+      return { id, ...(fuel !== undefined ? { fuel } : {}), nowKg: vessel.propellant[id] ?? 0, maxKg };
+    });
+    let harvest: { readonly fuel: string; readonly kgS: number } | null = null;
+    let boilOffKgPerDay = 0;
+    if (sim.catalog.tuning.fusion) {
+      harvest = collectionKgS(vessel, assembly, timeS, sim);
+      if (hasFusionTanks) {
+        const bodyAt = bodyRootStateAt(sim.bodies, vessel.bodyId, timeS).r;
+        const rates = boilOffRates(assembly, Math.hypot(bodyAt.x + r.x, bodyAt.y + r.y), sim);
+        boilOffKgPerDay = totalBoilOffKgPerDay(vessel.propellant, rates);
+      }
     }
     const power = powerReadout(vessel, timeS, sim);
-    if (power && power.capacityJ > 0) {
-      const kj = (j: number) => (j / 1000).toFixed(j >= 100_000 ? 0 : 1);
-      resources.push({ name: 'Charge', now: power.chargeJ, max: power.capacityJ, text: `${kj(power.chargeJ)} / ${kj(power.capacityJ)} kJ` });
-    }
     let ablatorMax = 0;
     let ablatorNow = 0;
     for (const part of assembly.allParts) {
@@ -98,7 +109,17 @@ export class HudExtrasSource {
       ablatorMax += kg;
       ablatorNow += vessel.heat?.ablatorKg[part.instanceId] ?? kg;
     }
-    if (ablatorMax > 0) resources.push({ name: 'Ablator', now: ablatorNow, max: ablatorMax, text: `${formatMass(ablatorNow)} / ${formatMass(ablatorMax)}` });
+    const resources = buildResourceLines({
+      tanks,
+      stagePropellantKg: readouts.stagePropellantKg,
+      stagePropellantCapacityKg: capacity,
+      harvest,
+      boilOffKgPerDay,
+      hasFusionTanks,
+      power,
+      ablatorNowKg: ablatorNow,
+      ablatorMaxKg: ablatorMax,
+    });
 
     return {
       stack,

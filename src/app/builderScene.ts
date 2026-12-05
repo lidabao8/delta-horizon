@@ -23,6 +23,7 @@ import {
   setCrossfeed,
   setSkin,
   setTaper,
+  setInflatedDiameter,
   setLegDeployedAtLaunch,
   setStage,
   setThrustLimit,
@@ -1137,6 +1138,9 @@ export class BuilderScene {
         ...(part.def.tank ? { skin: { name: tankSkin(part.skin).name, next: nextSkin(part.skin), nextName: tankSkin(nextSkin(part.skin) ?? undefined).name, current: part.skin ?? null, swatches: TANK_SKIN_ORDER.map((id) => ({ id: id === 'white' ? null : id, name: tankSkin(id).name, color: tankSkin(id).body, band: tankSkin(id).band })) } } : {}),
         ...(part.def.leg ? { legAtLaunch: { deployed: instance?.params?.deployedAtLaunch === true } } : {}),
         ...(part.def.decoupler && part.def.resize ? { taper: nextTaper(part.topFraction ?? 1) } : {}),
+        ...(part.def.tank?.inflatable
+          ? { inflatedSize: { diameterM: part.inflatedDiameterM ?? part.def.tank.inflatable.defaultDiameterM, minM: part.def.tank.inflatable.minDiameterM, maxM: part.def.tank.inflatable.maxDiameterM } }
+          : {}),
         stageNumber: instance?.stage !== undefined ? instance.stage + 1 : null,
         stageCount: this.stagingRows().length,
         canDelete: part.parentId !== null,
@@ -1144,7 +1148,7 @@ export class BuilderScene {
         mirrored: instance?.mirror !== undefined,
         minThrustLimit: this.rules.minThrustLimit,
         // Parts an action group can do something with (Milestone UX).
-        ...(part.def.engine || part.def.leg || part.def.parachute || part.def.light || part.def.heatShield?.inflatedDiameterM ? { group: instance?.group ?? null } : {}),
+        ...(part.def.engine || part.def.leg || part.def.parachute || part.def.light || part.def.heatShield?.inflatedDiameterM || part.def.tank?.inflatable ? { group: instance?.group ?? null } : {}),
       }),
       x,
       y,
@@ -1185,6 +1189,9 @@ export class BuilderScene {
         break;
       case 'taper':
         this.edit(setTaper(this.design, this.sim.catalog, id, action.topFraction));
+        break;
+      case 'inflatedSize':
+        this.edit(setInflatedDiameter(this.design, this.sim.catalog, id, action.diameterM));
         break;
       case 'skin':
         this.edit(setSkin(this.design, this.sim.catalog, id, action.skin));

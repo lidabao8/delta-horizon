@@ -98,6 +98,16 @@ export const VesselSchema = z.strictObject({
   lightsOn: z.literal(true).optional(),
   rcsOff: z.literal(true).optional(),
   panels: z.record(z.string(), z.strictObject({ out: z.boolean(), atS: finite })).optional(),
+  /** Fusion engines lit or refused (Milestone F, format 21), by engine id; absent: all cold. */
+  fusion: z
+    .record(
+      z.string(),
+      z.discriminatedUnion('status', [
+        z.strictObject({ status: z.literal('hot'), litAtS: finite, share: finite.min(0).max(1) }),
+        z.strictObject({ status: z.literal('refused'), reason: z.enum(['fuel', 'charge']) }),
+      ]),
+    )
+    .optional(),
   /** How hot its parts are and how much ablator is left (Milestone 10); absent while everything is cold. */
   heat: z
     .strictObject({ timeS: finite, tempsK: z.record(z.string(), finite.positive()), ablatorKg: z.record(z.string(), finite.nonnegative()) })
@@ -123,6 +133,8 @@ const RulesSchema = z.strictObject({
   ignitionFailureChance: finite.min(0).max(0.5).optional(),
   engineShutdownPerHour: finite.min(0).max(20).optional(),
   rcsDisabled: z.literal(true).optional(),
+  /** Fusion tanks full or empty at launch (Milestone F, format 21); absent: the mode's default. */
+  fusionTanksFull: z.boolean().optional(),
 });
 
 const CareerSchema = z.strictObject({

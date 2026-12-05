@@ -116,6 +116,18 @@ export function eventMessage(
       return concernsActive ? { text: event.deploying ? 'Legs deploying' : 'Legs stowing', tone: 'info' } : null;
     case 'legsRefused':
       return concernsActive ? { text: 'Legs cannot move while landed', tone: 'info' } : null;
+    case 'fusionIgnited':
+      return concernsActive ? { text: 'Fusion engine lit: spooling up', tone: 'good' } : null;
+    case 'fusionIgnitionRefused':
+      return concernsActive ? { text: event.reason === 'fuel' ? 'Fusion engine cannot light: not enough fusion fuel' : 'Fusion engine cannot light: not enough charge (it needs a full ignition charge)', tone: 'info' } : null;
+    case 'fusionShutDown':
+      return concernsActive ? { text: event.reason === 'fuel' ? 'Fusion engine out of fuel: shut down' : 'Fusion engine shut down', tone: 'info' } : null;
+    case 'tankInflated':
+      return concernsActive ? { text: 'Tank inflated', tone: 'good' } : null;
+    case 'inflateRefused':
+      return concernsActive
+        ? { text: event.reason === 'atmosphere' ? 'Cannot inflate inside an atmosphere' : 'Cannot inflate: too much air pressure', tone: 'info' }
+        : null;
     case 'parachuteDeployed':
       return concernsActive ? { text: 'Parachute deployed', tone: 'good' } : null;
     case 'parachuteDestroyed':

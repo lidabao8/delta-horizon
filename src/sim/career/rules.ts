@@ -20,6 +20,11 @@ export interface GameRules extends RulesValues {
   readonly engineShutdownPerHour?: number;
   /** RCS is not available in this game: no thruster fires. */
   readonly rcsDisabled?: true;
+  /**
+   * Fusion tanks at launch (Milestone F, format 21), chosen at creation: true full, false empty. Absent: the mode's default,
+   * full in Sandbox and empty in Science and Career.
+   */
+  readonly fusionTanksFull?: boolean;
 }
 
 /** Creation choices beyond the preset (the New game dialog's extras). */
@@ -29,6 +34,8 @@ export interface GameExtras {
   readonly ignitionFailureChance?: number;
   readonly engineShutdownPerHour?: number;
   readonly noRcs?: boolean;
+  /** Fusion tanks at launch (Milestone F): the mode's default, or always full or empty. */
+  readonly fusionTanks?: 'default' | 'full' | 'empty';
   /** Sandbox cheats, ignored by a career or a science game. */
   readonly infinitePropellant?: boolean;
   readonly noCrashDamage?: boolean;

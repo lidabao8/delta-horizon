@@ -8,7 +8,7 @@ import type { Action } from './bindings';
  * without a browser. The player's settings remember which have been shown.
  */
 
-export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust', 'target', 'rcs', 'pump', 'docked', 'looseParts', 'leftCradle', 'emberHeat', 'vesperAir', 'rustAir', 'probePower', 'noLink', 'heating', 'partMenu'] as const;
+export const HINT_IDS = ['aboveAtmosphere', 'stableOrbit', 'mapOpened', 'firstNode', 'encounter', 'approach', 'offCentreThrust', 'target', 'rcs', 'pump', 'docked', 'looseParts', 'leftCradle', 'emberHeat', 'vesperAir', 'rustAir', 'probePower', 'noLink', 'heating', 'partMenu', 'gasGiant', 'fusionBoilOff'] as const;
 export type HintId = (typeof HINT_IDS)[number];
 
 /** Below this height over another body's surface, the landing hint is due. */
@@ -51,6 +51,12 @@ export interface HintContext {
   readonly probe?: boolean;
   /** The flown vessel carries an instrument that could not be sent: it has no link or no charge (Milestone 9). */
   readonly unsentScience?: boolean;
+  /** The body being flown around is a gas giant (Fusion milestone). */
+  readonly gasGiant?: boolean;
+  /** The fusion fuel harvested from this gas giant, if known (Fusion milestone). */
+  readonly gasGiantFuel?: 'deuterium' | 'helium3';
+  /** The flown vessel is currently losing fusion fuel to boil-off (Fusion milestone). */
+  readonly fusionBoilOff?: boolean;
 }
 
 function isDue(id: HintId, context: HintContext): boolean {
@@ -84,7 +90,7 @@ function isDue(id: HintId, context: HintContext): boolean {
         )
       );
     case 'approach':
-      return flying && awayFromHome && flight.altitudeM < APPROACH_ALTITUDE_M && flight.verticalSpeedMS < 0;
+      return flying && awayFromHome && context.gasGiant !== true && flight.altitudeM < APPROACH_ALTITUDE_M && flight.verticalSpeedMS < 0;
     case 'target':
       return context.hasTarget === true;
     case 'rcs':
@@ -112,6 +118,11 @@ function isDue(id: HintId, context: HintContext): boolean {
       return flying && (flight.heatFraction ?? 0) > HEAT_HINT_FRACTION;
     case 'partMenu':
       return flying && context.events.some((event) => event.type === 'stageSeparated' && event.vesselId === context.activeVesselId);
+    // Gas giants and fusion boil-off (Fusion milestone).
+    case 'gasGiant':
+      return context.gasGiant === true;
+    case 'fusionBoilOff':
+      return context.fusionBoilOff === true;
   }
 }
 
@@ -297,6 +308,29 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
           "One of this rocket's stages pushes along a line that misses its center of mass (the yellow circles; the triangle marks the thrust), " +
           'so it will turn the rocket when it fires, and SAS may not be able to hold it straight. The warning under the parts list names the stage. ' +
           `Put the same parts on both sides (turn mirror symmetry on with ${key('toggleSymmetry')}) and their pushes cancel.`,
+      };
+    case 'gasGiant': {
+      const name = context.readouts?.bodyName ?? 'This world';
+      const fuel =
+        context.gasGiantFuel === 'helium3'
+          ? 'helium-3'
+          : context.gasGiantFuel === 'deuterium'
+            ? 'deuterium'
+            : 'fusion fuel';
+      return {
+        title: `${name}: gas giant`,
+        body:
+          `${name} has no solid surface: its air thickens below the cloud tops and crushes a vessel that sinks too deep, so do not try to land. ` +
+          `Instead, harvest ${fuel} here into fusion tanks. Dip into the upper air with an Atmospheric Scoop for fast collection, ` +
+          'or stay in orbit with a Magnetic Scoop to gather it slowly from space, even during timewarp.',
+      };
+    }
+    case 'fusionBoilOff':
+      return {
+        title: 'Fusion fuel boiling off',
+        body:
+          'Deuterium and helium-3 are stored cold and slowly boil away from fusion tanks, including during timewarp. ' +
+          'A Cryo-Cooler stops boil-off while it runs. Without one, keep long coasts short, or plan to top up at a gas giant with a scoop.',
       };
   }
 }

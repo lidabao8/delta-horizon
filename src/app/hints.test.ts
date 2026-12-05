@@ -190,3 +190,48 @@ describe('the inner system’s hints (Milestone 11d)', () => {
     expect(hintText('heating', key, (id) => id, context()).body).toMatch(/Heat Shield/);
   });
 });
+
+describe('the Fusion milestone hints', () => {
+  const key = () => '[K]';
+  const name = (id: string) => id;
+
+  it('fire once when reaching a gas giant, and do not fire the landing approach hint there', () => {
+    const atTempest = context({
+      readouts: readouts({ bodyId: 'tempest', bodyName: 'Tempest', altitudeM: 10_000, verticalSpeedMS: -50 }),
+      atmosphereTopM: 350_000,
+      gasGiant: true,
+      gasGiantFuel: 'deuterium',
+    });
+    expect(dueHints(atTempest, [], true)).toContain('gasGiant');
+    expect(dueHints(atTempest, [], true)).not.toContain('approach');
+    expect(dueHints(atTempest, ['gasGiant'], true)).not.toContain('gasGiant');
+    expect(dueHints(context({ readouts: null, gasGiant: true }), [], true)).toEqual([]);
+    expect(dueHints(context(), [], true)).not.toContain('gasGiant');
+
+    const tempestText = hintText('gasGiant', key, name, atTempest);
+    expect(tempestText.title).toContain('Tempest');
+    expect(tempestText.body).toMatch(/Atmospheric Scoop/);
+    expect(tempestText.body).toMatch(/Magnetic Scoop/);
+    expect(tempestText.body).toContain('deuterium');
+
+    const atAster = context({
+      readouts: readouts({ bodyId: 'aster', bodyName: 'Aster' }),
+      atmosphereTopM: 450_000,
+      gasGiant: true,
+      gasGiantFuel: 'helium3',
+    });
+    expect(hintText('gasGiant', key, name, atAster).body).toContain('helium-3');
+  });
+
+  it('fire once when fusion fuel boils off', () => {
+    const boiling = context({ fusionBoilOff: true });
+    expect(dueHints(boiling, [], true)).toContain('fusionBoilOff');
+    expect(dueHints(boiling, ['fusionBoilOff'], true)).not.toContain('fusionBoilOff');
+    expect(dueHints(context({ fusionBoilOff: false }), [], true)).not.toContain('fusionBoilOff');
+    expect(dueHints(context({ readouts: null, fusionBoilOff: true }), [], true)).toEqual([]);
+
+    const text = hintText('fusionBoilOff', key, name, boiling);
+    expect(text.title).toMatch(/boil/i);
+    expect(text.body).toMatch(/Cryo-Cooler/);
+  });
+});

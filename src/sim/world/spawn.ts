@@ -14,6 +14,47 @@ export interface Spawned {
   readonly vesselId: string;
 }
 
+export interface SpawnOptions {
+  /**
+   * Whether fusion tanks start full on launch.
+   * When omitted, Sandbox fills them and Science/Career leave them empty.
+   */
+  readonly fusionTanksStartFull?: boolean;
+}
+
+/** Minimal part shape needed to strip fusion fuel from a propellant map. */
+export interface FuelTankPart {
+  readonly instanceId: string;
+  readonly fuel?: unknown;
+  readonly def: { readonly tank?: unknown };
+}
+
+/**
+ * Resolves whether a newly spawned vessel's fusion tanks start full.
+ * An explicit option overrides the mode default (full in Sandbox, empty in Science and Career).
+ */
+export function shouldFillFusionTanks(world: { readonly career?: unknown; readonly rules?: { readonly fusionTanksFull?: boolean } }, option?: boolean): boolean {
+  return option ?? world.rules?.fusionTanksFull ?? !world.career;
+}
+
+/**
+ * Returns a vessel's starting propellant map: all chemical tanks full, and fusion tanks
+ * either full (`fillFusion = true`) or empty (`fillFusion = false`).
+ */
+export function startingPropellant(
+  full: Readonly<Record<string, number>>,
+  parts: Iterable<FuelTankPart>,
+  fillFusion: boolean,
+): Record<string, number> {
+  const propellant: Record<string, number> = { ...full };
+  if (!fillFusion) {
+    for (const part of parts) {
+      if (part.fuel !== undefined && part.def.tank) propellant[part.instanceId] = 0;
+    }
+  }
+  return propellant;
+}
+
 /**
  * Makes a new vessel. It keeps the design's own stage numbers if the player
  * set them, and otherwise gets the automatic sequence (`withStages`): the
@@ -31,16 +72,19 @@ function addVessel(
   engineIgnited: boolean,
   sim: SimContext,
   legs: LegsState = LEGS_OUT,
+  options?: SpawnOptions,
 ): Spawned {
   const blueprint = withStages(design, sim.catalog);
-  const engine = activeEngine(assemble(blueprint, sim.catalog));
+  const assembly = assemble(blueprint, sim.catalog);
+  const engine = activeEngine(assembly);
   const engineStage = engine ? blueprint.parts.find((part) => part.id === engine.instanceId)?.stage : undefined;
+  const fillFusion = shouldFillFusionTanks(world, options?.fusionTanksStartFull);
   const vessel: VesselState = {
     id: `vessel-${world.nextVesselNumber}`,
     name: blueprint.name,
     blueprint,
-    // In Science and Career (Milestone F) fusion tanks launch empty: their fuel is skimmed from the gas giants. Sandbox fills them.
-    propellant: world.career ? withoutFusionFuel(assemble(blueprint, sim.catalog)) : fullPropellant(assemble(blueprint, sim.catalog)),
+    // Fusion tanks launch full when the option is on (Sandbox default) and empty otherwise (Science/Career default).
+    propellant: fillFusion ? fullPropellant(assembly) : withoutFusionFuel(assembly),
     bodyId,
     motion,
     angleRad,
@@ -91,18 +135,19 @@ export function legsAtLaunch(blueprint: Blueprint, sim: SimContext): LegsState {
 }
 
 /** Puts a fully fuelled vessel on a body's launch site and makes it the active vessel. */
-export function spawnOnPad(world: WorldState, blueprint: Blueprint, bodyId: string, sim: SimContext): Spawned {
+export function spawnOnPad(world: WorldState, blueprint: Blueprint, bodyId: string, sim: SimContext, options?: SpawnOptions): Spawned {
   const body = getBody(sim.bodies, bodyId);
   if (!body.launchSite) throw new Error(`${body.name} has no launch site.`);
-  return spawnLanded(world, blueprint, bodyId, body.launchSite.longitudeRad, sim, legsAtLaunch(blueprint, sim));
+  return spawnLanded(world, blueprint, bodyId, body.launchSite.longitudeRad, sim, legsAtLaunch(blueprint, sim), options);
 }
 
 /** Puts a fully fuelled vessel standing on a body's surface at a longitude (any body with ground) and makes it the active vessel. */
-export function spawnLanded(world: WorldState, blueprint: Blueprint, bodyId: string, longitudeRad: number, sim: SimContext, legs: LegsState = LEGS_OUT): Spawned {
+export function spawnLanded(world: WorldState, blueprint: Blueprint, bodyId: string, longitudeRad: number, sim: SimContext, legs: LegsState = LEGS_OUT, options?: SpawnOptions): Spawned {
   const body = getBody(sim.bodies, bodyId);
   if (body.isStar) throw new Error(`${body.name} has no surface to stand on.`);
   const assembly = assemble(blueprint, sim.catalog);
-  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, fullPropellant(assembly)), legs.deployed), world.timeS);
+  const propellant = shouldFillFusionTanks(world, options?.fusionTanksStartFull) ? fullPropellant(assembly) : withoutFusionFuel(assembly);
+  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legs.deployed), world.timeS);
   return addVessel(
     world,
     blueprint,
@@ -113,6 +158,7 @@ export function spawnLanded(world: WorldState, blueprint: Blueprint, bodyId: str
     false,
     sim,
     legs,
+    options,
   );
 }
 
@@ -129,15 +175,14 @@ export function spawnInFlight(
   angleRad: number,
   sim: SimContext,
   engineIgnited = false,
+  options?: SpawnOptions,
 ): Spawned {
   getBody(sim.bodies, bodyId);
   const motion: Motion = { kind: 'physics', r: state.r, v: state.v };
-  return addVessel(world, blueprint, bodyId, motion, angleRad, 0, engineIgnited, sim);
+  return addVessel(world, blueprint, bodyId, motion, angleRad, 0, engineIgnited, sim, LEGS_OUT, options);
 }
 
 /** Every chemical tank full and every fusion tank empty (Milestone F). */
-function withoutFusionFuel(assembly: Assembly): Record<string, number> {
-  const propellant = fullPropellant(assembly);
-  for (const part of assembly.allParts) if (part.fuel !== undefined && part.def.tank) propellant[part.instanceId] = 0;
-  return propellant;
+export function withoutFusionFuel(assembly: Assembly): Record<string, number> {
+  return startingPropellant(fullPropellant(assembly), assembly.allParts, false);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { testSim } from '../../sim/testing/sim';
-import { BELLS, ENGINE_BODIES, engineKind, engineProfile, solidHeights } from './engines';
+import { BELLS, ENGINE_BODIES, engineKind, engineProfile, nozzleExitWidthM, solidHeights, swings } from './engines';
 import { lod, tierFor, withTier } from './kit';
 
 const { catalog } = testSim();
@@ -52,5 +52,17 @@ describe('engine forms', () => {
   it('the silhouettes differ: no two forms share both nozzle exit width and joint height', () => {
     const keys = (Object.keys(BELLS) as (keyof typeof BELLS)[]).map((kind) => `${BELLS[kind].exitHalf}/${BELLS[kind].joint}`);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('assigns distinct gimbaling fusion forms to Fusion Drive and Fusion Torch', () => {
+    const drive = catalog.partList.find((part) => part.id === 'fusion-drive');
+    const torch = catalog.partList.find((part) => part.id === 'fusion-torch');
+    expect(drive).toBeDefined();
+    expect(torch).toBeDefined();
+    expect(engineKind(drive!)).toBe('fusion');
+    expect(engineKind(torch!)).toBe('torch');
+    expect(swings(drive!)).toBe(true);
+    expect(swings(torch!)).toBe(true);
+    expect(nozzleExitWidthM(torch!, 1)).toBeGreaterThan(nozzleExitWidthM(drive!, 1));
   });
 });

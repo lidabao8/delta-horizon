@@ -10,6 +10,7 @@ export function recordRows(records: GameRecords, bodyName: (id: string) => strin
   for (const [id, metres] of Object.entries(records.highestM)) rows.push({ label: `Highest above ${bodyName(id)}`, value: formatDistance(metres) });
   for (const [id, speed] of Object.entries(records.fastestMS)) rows.push({ label: `Fastest around ${bodyName(id)}`, value: formatSpeed(speed) });
   for (const [id, count] of Object.entries(records.landings)) rows.push({ label: `Landings on ${bodyName(id)}`, value: String(count) });
+  for (const [id, seconds] of Object.entries(records.fastestTripS ?? {})) rows.push({ label: `Fastest trip to ${bodyName(id)}`, value: formatClock(seconds) });
   return rows;
 }
 

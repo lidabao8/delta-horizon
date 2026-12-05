@@ -35,8 +35,14 @@ interface Graph {
   readonly musicGate: GainNode;
   readonly engineGain: GainNode;
   readonly engineFilter: BiquadFilterNode;
+  readonly fusionGain: GainNode;
+  readonly fusionSub: OscillatorNode;
+  readonly fusionBase: OscillatorNode;
+  readonly fusionHarmonic: OscillatorNode;
   readonly windGain: GainNode;
   readonly windFilter: BiquadFilterNode;
+  readonly scoopGain: GainNode;
+  readonly scoopFilter: BiquadFilterNode;
   readonly effectsMeter: AnalyserNode;
   readonly musicMeter: AnalyserNode;
   readonly player: MusicPlayer;
@@ -44,8 +50,11 @@ interface Graph {
 
 /** How quickly continuous sounds follow their targets (time constants, seconds). */
 const ENGINE_FOLLOW_S = 0.05;
+const FUSION_FOLLOW_S = 0.08;
+const FUSION_PITCH_FOLLOW_S = 0.14;
 const FILTER_FOLLOW_S = 0.15;
 const WIND_FOLLOW_S = 0.25;
+const SCOOP_FOLLOW_S = 0.18;
 const GATE_FOLLOW_S = 0.08;
 const VOLUME_FOLLOW_S = 0.03;
 /** Interface clicks closer together than this play once. */
@@ -132,8 +141,14 @@ export class AudioEngine {
     graph.musicGate.gain.setTargetAtTime(open, now, GATE_FOLLOW_S * 4);
     graph.engineGain.gain.setTargetAtTime(this.targets.engineGain, now, ENGINE_FOLLOW_S);
     graph.engineFilter.frequency.setTargetAtTime(this.targets.engineCutoffHz, now, FILTER_FOLLOW_S);
+    graph.fusionGain.gain.setTargetAtTime(this.targets.fusionGain, now, FUSION_FOLLOW_S);
+    graph.fusionSub.frequency.setTargetAtTime(this.targets.fusionFreqHz * 0.5, now, FUSION_PITCH_FOLLOW_S);
+    graph.fusionBase.frequency.setTargetAtTime(this.targets.fusionFreqHz, now, FUSION_PITCH_FOLLOW_S);
+    graph.fusionHarmonic.frequency.setTargetAtTime(this.targets.fusionFreqHz * 2 + 1.5, now, FUSION_PITCH_FOLLOW_S);
     graph.windGain.gain.setTargetAtTime(this.targets.windGain, now, WIND_FOLLOW_S);
     graph.windFilter.frequency.setTargetAtTime(this.targets.windCutoffHz, now, FILTER_FOLLOW_S);
+    graph.scoopGain.gain.setTargetAtTime(this.targets.scoopGain, now, SCOOP_FOLLOW_S);
+    graph.scoopFilter.frequency.setTargetAtTime(this.targets.scoopCutoffHz, now, FILTER_FOLLOW_S);
     graph.player.update(!frame.paused);
   }
 
@@ -188,7 +203,7 @@ export class AudioEngine {
   }
 
   /**
-   * master ← effects bus ← { one-shots, flight gate ← { engine, wind } }
+   * master ← effects bus ← { one-shots, flight gate ← { engine, fusion, wind, scoop } }
    * master ← music bus ← music gate ← { music, its echo }
    * Each bus passes through a meter on the way to the master.
    */
@@ -243,10 +258,42 @@ export class AudioEngine {
     rumble.connect(biquad('lowpass', 140, 0.7, gain(0.5, engineGain)));
     rumble.start();
 
+    // Fusion hum: magnetic confinement coils and plasma resonance through the hull.
+    const fusionGain = gain(0, flightGate);
+    const fusionTone = biquad('lowpass', 480, 1.2, fusionGain);
+    const fusionSub = ctx.createOscillator();
+    fusionSub.type = 'sine';
+    fusionSub.frequency.value = SILENT.fusionFreqHz * 0.5;
+    fusionSub.connect(gain(0.5, fusionGain));
+    fusionSub.start();
+    const fusionBase = ctx.createOscillator();
+    fusionBase.type = 'triangle';
+    fusionBase.frequency.value = SILENT.fusionFreqHz;
+    fusionBase.connect(gain(0.7, fusionTone));
+    fusionBase.start();
+    const fusionHarmonic = ctx.createOscillator();
+    fusionHarmonic.type = 'sawtooth';
+    fusionHarmonic.frequency.value = SILENT.fusionFreqHz * 2 + 1.5;
+    fusionHarmonic.connect(gain(0.28, fusionTone));
+    fusionHarmonic.start();
+
     // Wind: band-passed noise whose band rises with the airflow.
     const windGain = gain(0, flightGate);
     const windFilter = biquad('bandpass', 300, 0.8, windGain);
     loopNoise(ctx, noise, windFilter, 0.9);
+
+    // Scoop rumble: deep duct intake resonance and compressor churn while harvesting in air.
+    const scoopGain = gain(0, flightGate);
+    const scoopFilter = biquad('bandpass', SILENT.scoopCutoffHz, 1.4, scoopGain);
+    loopNoise(ctx, noise, scoopFilter, 1.4);
+    const scoopLow = biquad('lowpass', 120, 0.8, gain(0.35, scoopGain));
+    for (const hz of [52, 55]) {
+      const churn = ctx.createOscillator();
+      churn.type = 'triangle';
+      churn.frequency.value = hz;
+      churn.connect(scoopLow);
+      churn.start();
+    }
 
     return {
       ctx,
@@ -258,8 +305,14 @@ export class AudioEngine {
       musicGate,
       engineGain,
       engineFilter,
+      fusionGain,
+      fusionSub,
+      fusionBase,
+      fusionHarmonic,
       windGain,
       windFilter,
+      scoopGain,
+      scoopFilter,
       effectsMeter,
       musicMeter,
       player: new MusicPlayer(ctx, musicIn),

@@ -6,6 +6,7 @@ import { drawAdapter, drawCapsule, drawFairing, drawNoseCone, drawProbeCore } fr
 import { drawLongAntenna, drawDish, drawRelayDish, drawSmallRelay, drawWhip } from '../parts/comms';
 import { drawRcsBlock, drawReactionWheel } from '../parts/control';
 import { drawEngine, nozzleExitWidthM, swings } from '../parts/engines';
+import { drawAtmoScoop, drawCryoCooler, drawCryoTank, drawInflatableTank, drawMagneticScoop, drawSphereTank } from '../parts/fusion';
 import { smoothPen, withTier, type Tier } from '../parts/kit';
 import { drawBatteryCell, drawBatteryPack, drawFoldingWing, drawReactor, drawRtg, drawSolarCells, drawWingHousing } from '../parts/power';
 import { drawChutePack, drawDroguePack, drawHeatShield, drawInflatableShield, drawLegShape } from '../parts/recovery';
@@ -188,6 +189,9 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   else if (def.command?.uncrewed) drawProbeCore(g, cx, y, h, d);
   else if (def.command) drawCapsule(g, cx, y, h, d);
   else if (def.engine) drawEngine(g, def, cx, y, h, d, 0, !bellApart);
+  else if (def.tank?.inflatable) drawInflatableTank(g, cx, y, h, d, d > def.diameterM * 1.3);
+  else if (def.tank?.sphere) drawSphereTank(g, cx, y, h, d, part.skin);
+  else if (def.tank?.fusion) drawCryoTank(g, cx, y, h, d, part.skin);
   else if (def.tank) drawTank(g, cx, y, h, d, part.skin);
   else if (def.heatShield?.inflatedDiameterM) drawInflatableShield(g, cx, y, h, d, d > def.diameterM * 1.3);
   else if (def.heatShield) drawHeatShield(g, cx, y, h, d);
@@ -208,6 +212,9 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     if (fold > 0) drawFoldingWing(g, cx + outward * half, y, h, outward, fold, kind);
   } else if (def.generator) drawRtg(g, cx, y, h, d);
   else if (def.reactor) drawReactor(g, cx, y, h, d);
+  else if (def.scoop) drawAtmoScoop(g, cx, y, h, d);
+  else if (def.magneticScoop) drawMagneticScoop(g, cx, y, h, d, outward);
+  else if (def.cryoCooler) drawCryoCooler(g, cx, y, h, d, outward);
   else if (def.reactionWheel) drawReactionWheel(g, cx, y, h, d);
   else if (def.antenna?.relay) {
     if (d >= 0.7) drawRelayDish(g, cx, y, h, d);
@@ -246,6 +253,8 @@ export interface PlumeSource {
   readonly x: number;
   readonly y: number;
   readonly nozzleWidthM: number;
+  /** A fusion engine: its plume is drawn blue-white (Milestone F). */
+  readonly fusion?: boolean;
   readonly output: number;
 }
 
@@ -264,9 +273,9 @@ export function plumeSources(assembly: Assembly, burning: readonly BurningEngine
       // Lying on its side: the nozzle is on the side its top is not, and the flame leaves that way.
       const dir = { x: partUp(engine).across, y: -partUp(engine).along };
       const reach = engine.heightM / 2;
-      sources.push({ id, up: true, turnRad: Math.atan2(dir.x, -dir.y), x: drawnX(engine) + dir.x * reach, y: engine.centreM + dir.y * reach, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output });
-    } else if (engine.reversed) sources.push({ id, up: true, x: drawnX(engine), y: engine.bottomM + engine.heightM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output });
-    else sources.push({ id, x: drawnX(engine), y: engine.bottomM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output });
+      sources.push({ id, up: true, turnRad: Math.atan2(dir.x, -dir.y), x: drawnX(engine) + dir.x * reach, y: engine.centreM + dir.y * reach, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true } : {}) });
+    } else if (engine.reversed) sources.push({ id, up: true, x: drawnX(engine), y: engine.bottomM + engine.heightM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true } : {}) });
+    else sources.push({ id, x: drawnX(engine), y: engine.bottomM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true } : {}) });
   }
   return sources;
 }

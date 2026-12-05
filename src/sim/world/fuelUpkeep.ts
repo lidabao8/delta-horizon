@@ -5,6 +5,8 @@ import { massParts, type Assembly, type FusionFuel, type PropellantState } from 
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
 import type { VesselState } from './state';
+import { feedPlan } from '../vessel/feed';
+import { hotFusionEngines, standbyFlowKgS } from './fusionEngine';
 
 /**
  * Fusion fuel over time (Milestone F): boil-off from fusion tanks, and what scoops collect at a gas giant. Applied over an
@@ -104,7 +106,29 @@ export function upkeepFuel(vessel: VesselState, fromS: number, toS: number, sim:
   if (changed) propellant = next;
   const collecting = collectionKgS(vessel, assembly, fromS, sim);
   if (collecting) propellant = stored(assembly, propellant, collecting.fuel, collecting.kgS * dtS);
+  propellant = standby(vessel, assembly, propellant, dtS);
   return propellant === vessel.propellant ? vessel : { ...vessel, propellant };
+}
+
+/**
+ * Hot fusion engines at zero throttle keep their plasma lit (Milestone F): each burns `standbyFlowKgS` of its own fuel from the
+ * tanks it draws on, by the same fraction in each, until they are empty (the engine then goes cold at its next step).
+ */
+function standby(vessel: VesselState, assembly: Assembly, propellant: PropellantState, dtS: number): PropellantState {
+  if (vessel.throttle > 0 || hotFusionEngines(vessel.fusion).length === 0) return propellant;
+  let next = propellant;
+  for (const id of hotFusionEngines(vessel.fusion)) {
+    const part = assembly.allParts.find((candidate) => candidate.instanceId === id);
+    if (!part?.def.engine?.fusion || part.fuel === undefined) continue;
+    const tier = feedPlan(assembly, next).engines.find((planned) => planned.part === part)?.tier ?? [];
+    const heldKg = tier.reduce((sum, tank) => sum + (next[tank.instanceId] ?? 0), 0);
+    if (heldKg <= 0) continue;
+    const fraction = Math.max(0, heldKg - standbyFlowKgS(part.def, undefined, part.fuel) * dtS) / heldKg;
+    const drained: Record<string, number> = { ...next };
+    for (const tank of tier) drained[tank.instanceId] = (next[tank.instanceId] ?? 0) * fraction;
+    next = drained;
+  }
+  return next;
 }
 
 /** Upkeep across a warp tick (rails, or the rails vessels of a burn-warp tick): every vessel but `skipId`, from the tick's start. */

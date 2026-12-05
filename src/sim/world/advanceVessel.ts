@@ -31,6 +31,7 @@ import { DOCK_SEPARATOR, type VesselState } from './state';
 import { controlOffsetRad, vesselAssembly } from '../vessel/merged';
 import { controlLost } from './charge';
 import { extendedSet, powerSummary } from '../power/summary';
+import { fusionShare, hotFusionEngines, radiatorThrottleLimit } from './fusionEngine';
 
 /** Thrust within this long of the suggested start time begins the node's burn. */
 const NODE_BURN_WINDOW_S = 60;
@@ -131,13 +132,20 @@ export function engineSwitchedOff(vessel: VesselState, engine: StackPart): boole
 }
 
 /** The engines of `plan` that burn: lit, switched on, with the throttle up and a pool to draw on. */
-function burningIn(vessel: VesselState, plan: FeedPlan): EngineStatus['burningEngines'] {
+function burningIn(vessel: VesselState, plan: FeedPlan, assembly: Assembly): EngineStatus['burningEngines'] {
   // A solid motor (Milestone 10) has no throttle and no shutdown: once lit it burns at its set thrust limit (fixed when built) until its propellant is spent.
   const solid = (engine: PlannedEngine): boolean => engine.part.def.engine?.solid === true;
   if (vessel.throttle <= 0 && !plan.engines.some(solid)) return [];
-  return plan.engines
+  const burning = plan.engines
     .filter((engine) => engine.pool !== null && engineLit(vessel, engine.part) && (solid(engine) || (vessel.throttle > 0 && !engineSwitchedOff(vessel, engine.part))) && (!engine.part.def.engine?.drawW || hasCharge(vessel)))
     .map((engine) => ({ engine, output: solid(engine) ? engine.part.thrustLimit : vessel.throttle * engine.part.thrustLimit }));
+  // Milestone F: a fusion engine burns only once lit (`fusionIgnition.ts`), at its spool-up share, held to what the radiators can reject.
+  // Every other engine is left exactly as it was.
+  if (!burning.some(({ engine }) => engine.part.def.engine?.fusion)) return burning;
+  const limit = radiatorThrottleLimit(assembly, hotFusionEngines(vessel.fusion), extendedSet(vessel.panels));
+  return burning
+    .filter(({ engine }) => !engine.part.def.engine?.fusion || (fusionShare(vessel.fusion, engine.part.instanceId) > 0 && limit > 0))
+    .map((burn) => (burn.engine.part.def.engine?.fusion ? { engine: burn.engine, output: burn.output * fusionShare(vessel.fusion, burn.engine.part.instanceId) * limit } : burn));
 }
 
 /**
@@ -154,7 +162,7 @@ export function electricDrawW(vessel: VesselState, assembly: Assembly): number {
 
 export function engineStatus(vessel: VesselState, assembly: Assembly): EngineStatus {
   const plan = feedPlan(assembly, vessel.propellant);
-  const burningEngines = burningIn(vessel, plan);
+  const burningEngines = burningIn(vessel, plan, assembly);
   const engine = activeEngine(assembly);
   const tanks = engine ? (fireableEngines(assembly).find((candidate) => candidate.part === engine)?.reach ?? []) : [];
   const feedPropellantKg = tanks.reduce((sum, tank) => sum + (vessel.propellant[tank.instanceId] ?? 0), 0);
@@ -498,7 +506,7 @@ function advanceFlying(
   const startPressurePa = airAt(body, startAltitudeM).pressurePa;
   // With RCS firing the plan includes the blocks, and the engines draw on its pools.
   let plan = rcs ? rcs.plan : status.plan;
-  let burning = rcs ? burningIn(vessel, plan) : status.burningEngines;
+  let burning = rcs ? burningIn(vessel, plan, assembly) : status.burningEngines;
   let thrusters = rcs ? rcs.thrusters : [];
   const rcsTurn = rcs?.thrusters[0]?.turn ?? 0;
   let propellant = vessel.propellant;
@@ -536,7 +544,7 @@ function advanceFlying(
     if (segment.emptied.length === 0) break;
     plan = feedPlan(assembly, propellant, rcs !== null);
     if (rcs) thrusters = firingThrusters(plan, rcs.thrusters[0]?.along ?? 0, rcs.thrusters[0]?.across ?? 0, rcsTurn);
-    const after = burningIn(vessel, plan);
+    const after = burningIn(vessel, plan, assembly);
     events.push(...burnouts(vessel, burning, after, timeS + elapsedS));
     burning = after;
     next = { ...next, pools: poolAmounts(plan) };
@@ -873,7 +881,7 @@ function advanceLanded(
     if (firstS > restS) break;
     elapsedS += firstS;
     plan = feedPlan(assembly, propellant);
-    const after = burningIn(vessel, plan);
+    const after = burningIn(vessel, plan, assembly);
     events.push(...burnouts(vessel, burning, after, timeS + elapsedS));
     burning = after;
   }

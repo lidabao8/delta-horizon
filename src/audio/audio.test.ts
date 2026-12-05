@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SimEvent } from '../sim/world/events';
 import { cuesForEvents } from './eventSounds';
-import { airFraction, busGains, continuousLevels, windFraction, type FlightSoundInput } from './mix';
+import { airFraction, busGains, continuousLevels, scoopFraction, windFraction, type FlightSoundInput } from './mix';
 import { MOODS, composePhrase, midiToHz, scaleNotes, seededRandom, type MusicMood } from './music';
 
 const SEA_LEVEL = 1.225;
@@ -80,6 +80,52 @@ describe('wind sound', () => {
     const gale = continuousLevels(flight({ dynamicPressurePa: 30_000 }));
     expect(gale.windGain).toBeGreaterThan(calm.windGain);
     expect(gale.windCutoffHz).toBeGreaterThan(calm.windCutoffHz);
+  });
+});
+
+describe('fusion hum', () => {
+  it('is silent when no fusion engine is running, or when nothing is flown', () => {
+    expect(continuousLevels(flight()).fusionGain).toBe(0);
+    expect(continuousLevels(flight({ thrusting: false, thrustN: 100_000, fusionThrustN: 100_000 })).fusionGain).toBe(0);
+    expect(continuousLevels(null).fusionGain).toBe(0);
+  });
+
+  it('replaces the chemical roar when only fusion engines are burning', () => {
+    const pureFusion = continuousLevels(flight({ thrustN: 120_000, fusionThrustN: 120_000, airDensityKgM3: 0 }));
+    expect(pureFusion.engineGain).toBe(0);
+    expect(pureFusion.fusionGain).toBeGreaterThan(0);
+  });
+
+  it('mixes with chemical engines when both burn together', () => {
+    const mixed = continuousLevels(flight({ thrustN: 400_000, fusionThrustN: 100_000 }));
+    expect(mixed.engineGain).toBeGreaterThan(0);
+    expect(mixed.fusionGain).toBeGreaterThan(0);
+  });
+
+  it('rises in loudness and pitch with fusion thrust, and stays clear in vacuum', () => {
+    const low = continuousLevels(flight({ thrustN: 20_000, fusionThrustN: 20_000, airDensityKgM3: 0 }));
+    const high = continuousLevels(flight({ thrustN: 200_000, fusionThrustN: 200_000, airDensityKgM3: 0 }));
+    const inAir = continuousLevels(flight({ thrustN: 200_000, fusionThrustN: 200_000, airDensityKgM3: SEA_LEVEL }));
+    expect(low.fusionGain).toBeGreaterThan(0.25 * high.fusionGain);
+    expect(high.fusionGain).toBeGreaterThan(low.fusionGain);
+    expect(high.fusionFreqHz).toBeGreaterThan(low.fusionFreqHz);
+    expect(high.fusionGain).toBe(inAir.fusionGain);
+  });
+});
+
+describe('scoop rumble', () => {
+  it('is silent when not scooping, and grows louder and brighter with intake', () => {
+    expect(scoopFraction(0)).toBe(0);
+    expect(scoopFraction(-2)).toBe(0);
+    expect(scoopFraction(0.5)).toBeGreaterThan(0.2);
+    expect(scoopFraction(100)).toBeLessThan(1);
+    expect(scoopFraction(20)).toBeGreaterThan(scoopFraction(2));
+    expect(continuousLevels(null).scoopGain).toBe(0);
+    expect(continuousLevels(flight()).scoopGain).toBe(0);
+    const skim = continuousLevels(flight({ scoopIntakeKgS: 0.5 }));
+    const deep = continuousLevels(flight({ scoopIntakeKgS: 20 }));
+    expect(deep.scoopGain).toBeGreaterThan(skim.scoopGain);
+    expect(deep.scoopCutoffHz).toBeGreaterThan(skim.scoopCutoffHz);
   });
 });
 
@@ -164,6 +210,23 @@ describe('event sounds', () => {
 
   it('ignores another vessel’s staging and parachute', () => {
     expect(ids([{ ...base, vesselId: 'b', type: 'parachuteDeployed' }])).toEqual([]);
+  });
+
+  it('plays the inflation sound once per step for the flown vessel, and ignores others', () => {
+    expect(ids([{ ...base, type: 'tankInflated', partId: 'inf-1' }])).toEqual(['inflate']);
+    expect(
+      ids([
+        { ...base, type: 'tankInflated', partId: 'inf-1' },
+        { ...base, type: 'tankInflated', partId: 'inf-2' },
+      ]),
+    ).toEqual(['inflate']);
+    expect(
+      ids([
+        { ...base, type: 'stageSeparated', debrisId: 'b', decouplerId: 'd', debrisIds: ['b'], decouplerIds: ['d'] },
+        { ...base, type: 'tankInflated', partId: 'inf-1' },
+      ]),
+    ).toEqual(['stage', 'inflate']);
+    expect(ids([{ ...base, vesselId: 'b', type: 'tankInflated', partId: 'inf-1' }])).toEqual([]);
   });
 });
 

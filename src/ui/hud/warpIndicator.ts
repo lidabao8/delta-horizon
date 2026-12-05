@@ -22,6 +22,8 @@ export interface WarpIndicatorInput {
   readonly target?: { readonly kind: WarpTargetKind; readonly inS: number } | null;
   /** The keys of the "warp to" buttons, for their tooltips. */
   readonly warpToKeys?: Readonly<Record<'apoapsis' | 'periapsis' | 'soi', string>>;
+  /** True when the flown vessel is burning with burn-warp-only engines (`burnWarpOnly` from `sim/world/burnWarp`). */
+  readonly burnWarpOnly?: boolean;
 }
 
 export interface WarpArrow {
@@ -39,6 +41,8 @@ export interface WarpIndicatorState {
   readonly arrows: readonly WarpArrow[];
   /** "1×", "4×", "1,000× rails"; the delivered factor when short of the level ("16× → 11×"). */
   readonly label: string;
+  /** "BURN WARP" while the flown vessel is burning at a rails level, or null. */
+  readonly burnWarpTag: string | null;
   readonly refusalText: string | null;
   /** "Warping to apoapsis · 00:12:30", or null. */
   readonly targetText: string | null;
@@ -106,13 +110,16 @@ export function warpIndicatorState(input: WarpIndicatorInput): WarpIndicatorStat
     };
   });
   const factor = input.levels[input.index] ?? 1;
-  const kind = input.index < input.physicsCount ? '' : ' rails';
+  const isRails = input.index >= input.physicsCount;
+  const isBurnWarp = isRails && input.burnWarpOnly === true;
+  const kind = isRails && !isBurnWarp ? ' rails' : '';
   const label =
     delivered !== null && delivered < factor ? `${factorText(factor)} → ${factorText(Math.round(delivered * 10) / 10)}` : `${factorText(factor)}${kind}`;
   const target = input.target ?? null;
   return {
     arrows,
     label,
+    burnWarpTag: isBurnWarp ? 'BURN WARP' : null,
     refusalText: input.refusal ? warpRefusalText(input.refusal) : null,
     targetText: target ? `To ${TARGET_WORDS[target.kind]} · ${formatClock(Math.max(0, target.inS))}` : null,
   };
@@ -126,6 +133,7 @@ export class WarpIndicator {
   readonly element = el('div', 'warp-indicator');
   private readonly row = el('div', 'warp-arrows');
   private readonly label = el('span', 'warp-label');
+  private readonly burnTag = el('span', 'warp-burn-tag');
   private readonly refusal = el('div', 'warp-refusal');
   private readonly targetLine = el('div', 'warp-target');
   private readonly warpTo = el('div', 'warp-to');
@@ -136,7 +144,8 @@ export class WarpIndicator {
 
   constructor(private readonly onCommand: (command: Command) => void) {
     const head = el('div', 'warp-head');
-    head.append(this.row, this.label);
+    head.append(this.row, this.label, this.burnTag);
+    this.burnTag.hidden = true;
     for (const [kind, label, what] of [
       ['apoapsis', 'Ap', 'Warp to the next apoapsis'],
       ['periapsis', 'Pe', 'Warp to the next periapsis'],
@@ -190,7 +199,7 @@ export class WarpIndicator {
   update(input: WarpIndicatorInput): void {
     const state = warpIndicatorState(input);
     this.state = state;
-    const key = `${state.label}|${state.refusalText}|${state.targetText}|${JSON.stringify(input.warpToKeys ?? null)}|${state.arrows.map((arrow) => `${arrow.lit ? 1 : 0}${arrow.notReached ? 1 : 0}`).join('')}`;
+    const key = `${state.label}|${state.burnWarpTag}|${state.refusalText}|${state.targetText}|${JSON.stringify(input.warpToKeys ?? null)}|${state.arrows.map((arrow) => `${arrow.lit ? 1 : 0}${arrow.notReached ? 1 : 0}`).join('')}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
     if (this.buttons.length !== state.arrows.length) this.build(state.arrows.length);
@@ -202,6 +211,9 @@ export class WarpIndicator {
       button.setAttribute('aria-pressed', String(arrow.index === input.index));
     });
     this.label.textContent = state.label;
+    this.burnTag.hidden = state.burnWarpTag === null;
+    this.burnTag.textContent = state.burnWarpTag ?? '';
+    this.element.classList.toggle('warp-burn-warp', state.burnWarpTag !== null);
     this.refusal.hidden = state.refusalText === null;
     this.refusal.textContent = state.refusalText ?? '';
     this.targetLine.hidden = state.targetText === null;

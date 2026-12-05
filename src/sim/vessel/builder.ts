@@ -450,6 +450,16 @@ export function setTaper(blueprint: Blueprint, catalog: Catalog, id: string, top
   return withParams(blueprint, id, ({ topFraction: _old, ...params }) => (fraction >= 1 ? params : { ...params, topFraction: fraction }));
 }
 
+/** Sets an Inflatable Sphere's inflated diameter (Milestone F), clamped to the part's range; the default size keeps no param. */
+export function setInflatedDiameter(blueprint: Blueprint, catalog: Catalog, id: string, diameterM: number): Blueprint {
+  const part = byId(blueprint, id);
+  const range = part ? catalog.parts[part.partId]?.tank?.inflatable : undefined;
+  if (!part || !range || part.params?.inflated === true) return blueprint;
+  const size = clamp(diameterM, range.minDiameterM, range.maxDiameterM);
+  if ((part.params?.inflatedDiameterM ?? range.defaultDiameterM) === size) return blueprint;
+  return withParams(blueprint, id, ({ inflatedDiameterM: _old, ...params }) => (size === range.defaultDiameterM ? params : { ...params, inflatedDiameterM: size }));
+}
+
 /**
  * Moves a part the stage key fires (and its twin) into stage `stage`; one past
  * the last stage makes a new last stage. The design keeps its stage numbers

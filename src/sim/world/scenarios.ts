@@ -48,16 +48,26 @@ function fusionScenarios(): Scenario[] {
         const body = getBody(sim.bodies, 'tempest');
         const radiusM = body.radiusM + 600_000;
         const speedMS = Math.sqrt(body.mu / radiusM);
-        const blueprint = blueprintFromStack('Torch Skimmer', [
+        const stack = blueprintFromStack('Torch Skimmer', [
           { id: 'scoop', partId: 'atmo-scoop' },
           { id: 'capsule', partId: 'capsule' },
           { id: 'sphere', partId: 'sphere-tank', params: { diameterM: 4 } },
           { id: 'he3', partId: 'cryo-tank', params: { diameterM: 2, lengthM: 3, fuel: 'helium3' } },
           { id: 'engine', partId: 'fusion-drive' },
         ]);
+        // Two radiators on the helium-3 tank carry the drive's 6 MW of waste heat (Milestone F step F3); they start extended.
+        const blueprint = {
+          ...stack,
+          parts: [
+            ...stack.parts,
+            { id: 'radiator-l', partId: 'radiator', attachedTo: { instanceId: 'he3', node: 'left' as const, alongM: 1.5 } },
+            { id: 'radiator-r', partId: 'radiator', attachedTo: { instanceId: 'he3', node: 'right' as const, alongM: 1.5 } },
+          ],
+        };
         const world = spawnInFlight(emptyWorld(), blueprint, 'tempest', { r: { x: 0, y: radiusM }, v: { x: speedMS, y: 0 } }, 0, sim, true).world;
         const vessel = world.vessels[0]!;
-        return { ...world, vessels: [{ ...vessel, propellant: { ...vessel.propellant, sphere: (vessel.propellant['sphere'] ?? 0) / 2 } }] };
+        const panels = { 'radiator-l': { out: true, atS: -1000 }, 'radiator-r': { out: true, atS: -1000 } };
+        return { ...world, vessels: [{ ...vessel, panels, propellant: { ...vessel.propellant, sphere: (vessel.propellant['sphere'] ?? 0) / 2 } }] };
       },
     },
   ];

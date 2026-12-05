@@ -23,6 +23,7 @@ import { FlightView } from '../render/flightView/flightView';
 import { MapView } from '../render/mapView/mapView';
 import { createPixiApp } from '../render/pixiApp';
 import { bodyRootStateAt, getBody } from '../sim/bodies/system';
+import { boilOffRates } from '../sim/world/fuelUpkeep';
 import { vesselKinematics } from '../sim/world/kinematics';
 import type { Blueprint } from '../sim/data/blueprintSchema';
 import { loadCatalog } from '../sim/data/catalog';
@@ -70,7 +71,7 @@ import { showLibrary } from '../ui/libraryDialog';
 import { designOutlineSvg } from '../ui/designCard';
 import { BodyPanel } from '../ui/bodyPanel';
 import { recordsElement } from '../ui/recordsScreen';
-import { emptyRecords, recordsBeaten, withLanding, withSample, type GameRecords } from '../sim/world/records';
+import { emptyRecords, recordsBeaten, withGiantArrival, withLanding, withSample, type GameRecords } from '../sim/world/records';
 import { distanceTravelledM } from './flightLog';
 import { deltaVBudget } from '../sim/vessel/budget';
 import { deltaVMapElement } from '../ui/deltaVMap';
@@ -510,6 +511,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
         pendingCrash = { event, waitedS: 0 };
       }
       // A landing after a real flight gets a summary; settling back onto the pad does not.
+      // Milestone F: the fastest trip from launch into each gas giant's sphere of influence.
+      if (event.type === 'soiChanged' && concernsActive) {
+        const launchedAtS = scene.state.vessels.find((vessel) => vessel.id === event.vesselId)?.launchedAtS ?? null;
+        records = withGiantArrival(records, event.fromBodyId, event.toBodyId, getBody(sim.bodies, event.toBodyId).gasGiant !== null, launchedAtS === null ? null : event.timeS - launchedAtS);
+      }
       if (event.type === 'landed' && (scene.flightStats().flightTimeS ?? 0) > MIN_FLIGHT_FOR_SUMMARY_S) {
         landing = event;
         records = withLanding(records, event.bodyId);
@@ -932,6 +938,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
           ...(extras?.ignitionFailureChance ? { ignitionFailureChance: extras.ignitionFailureChance } : {}),
           ...(extras?.engineShutdownPerHour ? { engineShutdownPerHour: extras.engineShutdownPerHour } : {}),
           ...(extras?.noRcs ? { rcsDisabled: true as const } : {}),
+          ...(extras?.fusionTanks === 'full' ? { fusionTanksFull: true } : extras?.fusionTanks === 'empty' ? { fusionTanksFull: false } : {}),
           ...(!career && extras?.infinitePropellant ? { infinitePropellant: true as const } : {}),
           ...(!career && extras?.noCrashDamage ? { noCrashDamage: true as const } : {}),
         };
@@ -1190,13 +1197,23 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   /** Shows the next hint that is due, if any, and remembers it so it is never shown again. */
   /** What the Milestone 7 hints look for on the flown vessel: a target, RCS blocks, tanks to pump between. */
-  const flownForHints = (inFlight: boolean): Pick<HintContext, 'hasTarget' | 'hasRcs' | 'canPump' | 'docked' | 'probe' | 'unsentScience'> => {
+  const flownForHints = (inFlight: boolean): Pick<HintContext, 'hasTarget' | 'hasRcs' | 'canPump' | 'docked' | 'probe' | 'unsentScience' | 'gasGiant' | 'gasGiantFuel' | 'fusionBoilOff'> => {
     const vessel = inFlight ? activeVessel(scene.state) : undefined;
     // Once all of them have been shown (or hints are off) there is nothing to look for.
-    if (!vessel || !settings.hints || (['target', 'rcs', 'pump', 'docked', 'probePower', 'noLink'] as const).every((id) => settings.hintsSeen.includes(id))) return {};
+    if (!vessel || !settings.hints || (['target', 'rcs', 'pump', 'docked', 'probePower', 'noLink', 'gasGiant', 'fusionBoilOff'] as const).every((id) => settings.hintsSeen.includes(id))) return {};
     const assembly = vesselAssembly(vessel, sim.catalog);
     const tanks = assembly.allParts.filter((part) => part.propellantCapacityKg > 0);
+    // Milestone F: at a gas giant, and fusion fuel boiling away (a fusion tank that holds fuel and is not cooled).
+    const giant = getBody(sim.bodies, vessel.bodyId).gasGiant;
+    const fusionHeld = sim.catalog.tuning.fusion !== undefined && assembly.allParts.some((part) => part.fuel !== undefined && part.def.tank && (vessel.propellant[part.instanceId] ?? 0) > 0);
+    const boiling =
+      fusionHeld &&
+      [...boilOffRates(assembly, Math.hypot(bodyRootStateAt(sim.bodies, vessel.bodyId, scene.state.timeS).r.x, bodyRootStateAt(sim.bodies, vessel.bodyId, scene.state.timeS).r.y), sim)].some(
+        ([id, rate]) => rate > 0 && (vessel.propellant[id] ?? 0) > 0,
+      );
     return {
+      ...(giant ? { gasGiant: true, gasGiantFuel: giant.harvest.fuel } : {}),
+      ...(boiling ? { fusionBoilOff: true } : {}),
       probe: powerSummary(assembly).probeOnly,
       // Milestone KS: results on board that cannot be sent (no link or charge).
       unsentScience: scene.state.career !== null && storedRows(vessel, scene.state, sim).some((row) => row.sending !== 'ok'),
