@@ -21,7 +21,8 @@ const args = process.argv.slice(2);
 const jobIndex = args.indexOf('--job');
 const job = jobIndex >= 0 ? args[jobIndex + 1] : null;
 // The project rules are in the Gem's instructions, so a job file holds only the job list and the code that job touches.
-const JOB_DOCS = ['docs/fusion-gemini-jobs.md'];
+const JOB_DOC = job !== null && job.startsWith('p') ? 'docs/polish-gemini-jobs.md' : 'docs/fusion-gemini-jobs.md';
+const JOB_DOCS = [JOB_DOC];
 // A Gemini message reads only about 80 KB of attachments in all (one file or several: the rest comes through cut off or
 // empty), so a job file is kept under this, and the script warns when one is not.
 const JOB_LIMIT_CHARS = 60_000;
@@ -40,16 +41,26 @@ const JOBS = {
   8: ['src/app/hints.ts', 'src/app/hints.test.ts', 'src/sim/world/events.ts', 'data/bodies.json'],
   '8b': ['src/audio/eventSounds.ts', 'src/audio/audioEngine.ts', 'src/audio/synth.ts', 'src/audio/mix.ts', 'src/audio/audio.test.ts', 'src/sim/world/events.ts'],
   9: ['data/parts.json', 'data/bodies.json', 'data/tuning.json', 'data/tech.json'],
+  // The polish jobs (docs/polish-gemini-jobs.md).
+  p1: ['src/render/flightView/reentry.ts', 'src/render/flightView/flowFx.ts', 'src/render/flightView/aero.ts', 'src/render/flightView/explosions.ts', 'src/render/effects/particles.ts', 'src/render/effects/emitters.ts'],
+  p2: ['src/ui/pauseMenu.ts', 'src/ui/components.css', 'src/ui/overlay.css', 'src/ui/base.css'],
+  p3: ['src/render/camera.ts', 'src/render/camera.test.ts'],
+  p4: ['src/render/parts/fusion.ts', 'src/render/flightView/vesselGraphic.ts'],
+  p5: ['src/render/builderView/builderView.ts', 'src/sim/vessel/launchChecklist.ts', 'src/sim/vessel/launchChecklist.test.ts'],
+  p6: ['src/ui/mainMenu.ts', 'src/ui/shell.css', 'src/ui/components.css', 'src/ui/base.css'],
+  p6b: ['src/ui/pauseMenu.ts', 'src/ui/overlay.css', 'src/ui/components.css', 'src/ui/base.css'],
 };
 // In a job file the data files are cut to the fusion milestone's entries (with one ordinary part or body kept as an example).
 const FUSION_BODIES = ['tempest', 'titanus', 'aster', 'cradle'];
 function jobText(f, text) {
   if (job === null) return text;
   // The job list is cut to what already works and this job's own section.
-  if (f === 'docs/fusion-gemini-jobs.md') {
-    const own = text.match(new RegExp(`\\*\\*Job ${parseInt(job, 10)}:[\\s\\S]*?(?=\\n\\*\\*Job |\\n## )`));
+  if (f === JOB_DOC) {
+    const section = (id) => text.match(new RegExp(`\\*\\*Job ${id}:[\\s\\S]*?(?=\\n\\*\\*Job |\\n## |$)`));
+    // A "b" job has its own section in the polish list, and shares its number's section in the fusion list.
+    const own = section(job) ?? section(job.replace(/b$/, ''));
     const works = text.match(/## What already works[\s\S]*?(?=\n## )/);
-    return `# Fusion milestone: Gemini job ${job}\n\n${works ? works[0] : ''}\n## Your job (job ${job})\n${own ? own[0] : ''}\nDon't ask for more files: where something is not attached, work from what you can see and list any guesses under "Wiring for Claude".\n`;
+    return `# Gemini job ${job}\n\n${works ? works[0] : ''}\n## Your job (job ${job})\n${own ? own[0] : ''}\nDon't ask for more files: where something is not attached, work from what you can see and list any guesses under "Wiring for Claude".\n`;
   }
   if (f === 'data/parts.json') {
     const tech = JSON.parse(readFileSync(join(root, 'data/tech.json'), 'utf8'));
@@ -72,7 +83,7 @@ function jobText(f, text) {
   return text;
 }
 if (job !== null && !JOBS[job]) {
-  console.error(`No job "${job}". Jobs are 1, 1b, 2, 2b, 3, 3b, 4, 5, 6, 6b, 7, 8, 8b and 9 (docs/fusion-gemini-jobs.md).`);
+  console.error(`No job "${job}". Jobs: ${Object.keys(JOBS).join(', ')} (docs/fusion-gemini-jobs.md and docs/polish-gemini-jobs.md).`);
   process.exit(1);
 }
 const withTests = args.includes('--tests') || job !== null;
@@ -145,7 +156,7 @@ if (customPaths.length > 0) {
   }
   if (job !== null) {
     for (const name of readdirSync(outDir)) if (name.startsWith(`job-${job}-`) || name === `job-${job}.md`) rmSync(join(outDir, name));
-    results.push(writeBundle(`job-${job}.md`, `fusion job ${job}`, `The job list and the files for fusion job ${job} (docs/fusion-gemini-jobs.md).`, files));
+    results.push(writeBundle(`job-${job}.md`, `job ${job}`, `The job and the files for job ${job} (${JOB_DOC}).`, files));
     const chars = readFileSync(join(outDir, `job-${job}.md`), 'utf8').length;
     if (chars > JOB_LIMIT_CHARS) console.warn(`job-${job}.md is ${Math.round(chars / 1000)} KB, over the ${JOB_LIMIT_CHARS / 1000} KB Gemini reads whole.`);
   } else results.push(
