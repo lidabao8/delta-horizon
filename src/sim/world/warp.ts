@@ -323,7 +323,7 @@ function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepR
   } else if (burned.ended && burned.ended !== 'destroyed' && isRailsWarp(next, tuning)) {
     const dropped = setWarp(next, 0, sim);
     next = dropped.world;
-    const reason = burned.ended === 'atmosphere' ? 'atmosphere' : burned.ended === 'parachute' ? 'parachute' : 'engines';
+    const reason = burned.ended === 'atmosphere' ? 'atmosphere' : burned.ended === 'parachute' ? 'parachute' : burned.ended === 'program' ? 'program' : 'engines';
     out.push(...dropped.events, { type: 'warpStopped', timeS: next.timeS, vesselId: flown.id, reason });
   }
   // If the burn stopped short, the clock stays where it stopped: the rails vessels are functions of time and simply read
@@ -396,6 +396,13 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
       const dropped = setWarp(current, 0, sim);
       current = dropped.world;
       events.push(...dropped.events, stop);
+      break;
+    }
+    // A burn program that ended (2026-12-05) brings warp back to normal speed.
+    if (current.warpIndex > 0 && result.events.some((event) => event.type === 'burnProgramEnded' && event.vesselId === current.activeVesselId)) {
+      const dropped = setWarp(current, 0, sim);
+      current = dropped.world;
+      events.push(...dropped.events, { type: 'warpStopped', timeS: current.timeS, vesselId: current.activeVesselId!, reason: 'program' });
       break;
     }
     // Above 4×, the engines, the ground and the parachute are checked after every step; a drop ends the tick's stepping.

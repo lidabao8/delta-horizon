@@ -24,6 +24,8 @@ export interface WarpIndicatorInput {
   readonly warpToKeys?: Readonly<Record<'apoapsis' | 'periapsis' | 'soi', string>>;
   /** True when the flown vessel is burning with burn-warp-only engines (`burnWarpOnly` from `sim/world/burnWarp`). */
   readonly burnWarpOnly?: boolean;
+  /** A running burn program's end in words (2026-12-05), shown when no "warp to" is set: warp stops there. */
+  readonly programText?: string | null;
 }
 
 export interface WarpArrow {
@@ -121,7 +123,7 @@ export function warpIndicatorState(input: WarpIndicatorInput): WarpIndicatorStat
     label,
     burnWarpTag: isBurnWarp ? 'BURN WARP' : null,
     refusalText: input.refusal ? warpRefusalText(input.refusal) : null,
-    targetText: target ? `To ${TARGET_WORDS[target.kind]} · ${formatClock(Math.max(0, target.inS))}` : null,
+    targetText: target ? `To ${TARGET_WORDS[target.kind]} · ${formatClock(Math.max(0, target.inS))}` : (input.programText ?? null),
   };
 }
 

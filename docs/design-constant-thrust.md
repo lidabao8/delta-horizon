@@ -1,6 +1,6 @@
 # Design: easy constant-thrust burns (fusion and ion) — draft, 2026-12-05
 
-Waiting for the user's OK. Nothing here is built.
+Built 2026-12-05 (all three parts); see `docs/decisions.md`. The save change became format 22.
 
 ## The problem today
 

@@ -22,7 +22,8 @@ import { separateStage } from './separation';
 import { isRailsWarp, setWarp, warpToIndex } from './warp';
 import { DOCK_SEPARATOR, activeVessel, findVessel, withVessel, type VesselState, type WarpTargetKind, type WorldState } from './state';
 import { warpTargetTime } from './warpTarget';
-import { placeNode, withoutNode } from './nodes';
+import { burnNode, placeNode, withoutNode } from './nodes';
+import { endProgram, type BurnProgram } from './burnProgram';
 import { research, upgradeLaunchpad } from '../career/launch';
 import { allowed } from '../career/tech';
 import { allResults, collectedOf, experimentAt, experimentParts, placeOf, subjectPayout, transmitShare } from '../career/experiments';
@@ -129,6 +130,13 @@ export type Command =
   /** Moves an unfired part (and its twin) to another unfired stage, or into a new one (2026-12-05: dragged in the staging list). */
   | { readonly type: 'setPartStage'; readonly partId: string; readonly move: StageMove }
   /**
+   * Starts a burn program on the flown vessel (2026-12-05), replacing any it runs. Refused while landed, for a node program with no
+   * node to burn, and for a target that is not a finite number. Any program but a waiting node's needs physics, so it ends rails warp.
+   */
+  | { readonly type: 'setBurnProgram'; readonly program: BurnProgram }
+  /** Stops the flown vessel's burn program, shutting the throttle. */
+  | { readonly type: 'clearBurnProgram' }
+  /**
    * Fires one unfired part now, out of the staging order (2026-12-05, the flight part menu): decouple, light an engine, arm a
    * parachute, inflate, jettison a fairing. The part gets a stage of its own at the vessel's next stage, then that stage fires.
    */
@@ -190,7 +198,8 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
   // Lighting an engine, staging or firing RCS needs physics, so each ends rails warp first.
   // Switching an engine on with the throttle open lights it too (advisor, 7b review).
   const engineOn = command.type === 'setEngineEnabled' && command.enabled && (activeVessel(given)?.throttle ?? 0) > 0;
-  const needsPhysics = command.type === 'stage' || command.type === 'undock' || (command.type === 'setThrottle' && command.value > 0) || translating || engineOn;
+  const startsBurn = command.type === 'setBurnProgram' && command.program.kind !== 'node';
+  const needsPhysics = startsBurn || command.type === 'stage' || command.type === 'undock' || (command.type === 'setThrottle' && command.value > 0) || translating || engineOn;
   if (needsPhysics && isRailsWarp(world, sim.catalog.tuning)) {
     const dropped = setWarp(world, 0, sim);
     const result = applyCommand(dropped.world, command, sim);
@@ -201,8 +210,22 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
   if (!vessel) return unchanged(world);
 
   switch (command.type) {
-    case 'setThrottle':
-      return updated(world, { ...vessel, throttle: clamp(command.value, 0, 1) });
+    case 'setThrottle': {
+      // The player taking the throttle ends a burn program (2026-12-05), which leaves the throttle where the player put it.
+      const taken = vessel.burnProgram ? endProgram(vessel, world.timeS, 'takenOver') : { vessel, events: [] };
+      return updated(world, { ...taken.vessel, throttle: clamp(command.value, 0, 1) }, taken.events);
+    }
+
+    case 'setBurnProgram': {
+      const program = command.program;
+      if (vessel.motion.kind === 'landed' || !validProgram(program) || (program.kind === 'node' && !burnNode(vessel))) return unchanged(world);
+      return updated(world, { ...vessel, burnProgram: program });
+    }
+
+    case 'clearBurnProgram': {
+      const ended = endProgram(vessel, world.timeS, 'takenOver');
+      return updated(world, ended.vessel, ended.events);
+    }
 
     case 'setSteer':
       return updated(world, { ...vessel, steer: clamp(command.value, -1, 1) });
@@ -324,6 +347,12 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
     case 'setSasMode': {
       // A career only has the modes it has researched.
       if (!allowed(world.career, sim.catalog).sasModes.includes(command.mode)) return unchanged(world);
+      // Choosing a SAS mode by hand ends a burn program (2026-12-05), which steers by SAS itself.
+      if (vessel.burnProgram) {
+        const taken = endProgram(vessel, world.timeS, 'takenOver');
+        const next = applyCommand(withVessel(world, taken.vessel), command, sim);
+        return { world: next.world, events: [...taken.events, ...next.events] };
+      }
       if (command.mode !== 'hold') return updated(world, { ...vessel, sasMode: command.mode });
       // Hold where the vessel will come to rest, not where it happens to point mid-turn.
       const assembly = vesselAssembly(vessel, sim.catalog);
@@ -751,4 +780,18 @@ function setWarpTarget(world: WorldState, kind: Exclude<WarpTargetKind, 'event'>
   if ('refused' in found) return { world, events: [{ type: 'warpRefused', timeS: world.timeS, vesselId: vessel.id, reason: found.refused }] };
   const aimed: WorldState = { ...world, warpTarget: { vesselId: vessel.id, kind, timeS: found.timeS } };
   return setWarp(aimed, warpToIndex(sim.catalog.tuning), sim);
+}
+
+/** Whether a burn program's numbers make sense (2026-12-05): finite targets, a positive Δv. */
+function validProgram(program: BurnProgram): boolean {
+  switch (program.kind) {
+    case 'node':
+    case 'circularize':
+      return true;
+    case 'apoapsis':
+    case 'periapsis':
+      return Number.isFinite(program.altitudeM);
+    case 'deltaV':
+      return Number.isFinite(program.leftMS) && program.leftMS > 0;
+  }
 }

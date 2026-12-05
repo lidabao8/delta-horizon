@@ -179,7 +179,7 @@ export interface ResourceLine {
 }
 
 /** The windows the app toolbar opens that live outside the HUD. */
-export type AppButton = 'map' | 'power' | 'science' | 'pump' | 'upcoming' | 'records' | 'settings';
+export type AppButton = 'map' | 'power' | 'science' | 'pump' | 'program' | 'upcoming' | 'records' | 'settings';
 
 /** Where the HUD's own windows (flight data, resources) start, right of the left stack. */
 const RIGHT_EDGE_GAP_PX = 64;
@@ -445,6 +445,7 @@ export class FlightHud {
     tool('power', 'Power and link', () => this.onApp('power'));
     tool('science', 'Experiments', () => this.onApp('science'));
     tool('pump', 'Move propellant between tanks', () => this.onApp('pump'), 'P');
+    tool('program', 'Burn program: let the ship fly a burn to a target', () => this.onApp('program'));
     tool('records', 'Records', () => this.onApp('records'));
     tool('settings', 'Pause menu and settings', () => this.onApp('settings'), 'Esc');
 

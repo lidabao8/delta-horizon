@@ -98,6 +98,16 @@ export const VesselSchema = z.strictObject({
   lightsOn: z.literal(true).optional(),
   rcsOff: z.literal(true).optional(),
   panels: z.record(z.string(), z.strictObject({ out: z.boolean(), atS: finite })).optional(),
+  /** The burn program the flown vessel runs (2026-12-05, format 22); absent: none. */
+  burnProgram: z
+    .discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('node') }),
+      z.strictObject({ kind: z.literal('apoapsis'), altitudeM: finite, escape: z.literal(true).optional() }),
+      z.strictObject({ kind: z.literal('periapsis'), altitudeM: finite }),
+      z.strictObject({ kind: z.literal('circularize') }),
+      z.strictObject({ kind: z.literal('deltaV'), side: z.enum(['prograde', 'retrograde']), leftMS: finite }),
+    ])
+    .optional(),
   /** Fusion engines lit or refused (Milestone F, format 21), by engine id; absent: all cold. */
   fusion: z
     .record(

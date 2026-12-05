@@ -726,6 +726,41 @@
   z-index: 5;
 }
 
+.burn-program-panel {
+  pointer-events: auto;
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+  z-index: 5;
+  width: 17rem;
+}
+
+.burn-program-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 0.3rem;
+}
+
+.burn-program-field,
+.burn-program-check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.burn-program-input {
+  width: 6rem;
+  margin-left: auto;
+  font: inherit;
+  color: inherit;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  padding: 0.1rem 0.3rem;
+  user-select: text;
+}
+
 .pump-list {
   display: flex;
   flex-direction: column;

@@ -12,8 +12,8 @@ const catalog = testSim().catalog;
 const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 
 describe('save format 21', () => {
-  it('is the current format', () => {
-    expect(SAVE_FORMAT_VERSION).toBe(21);
+  it('is at least the current format', () => {
+    expect(SAVE_FORMAT_VERSION).toBeGreaterThanOrEqual(21);
   });
 
   it('loads a version 20 fusion ship with its engines cold and nothing else changed', () => {
@@ -39,7 +39,7 @@ describe('save format 21', () => {
       records: withFastestTrip(emptyRecords(), 'tempest', 86_400 * 12.5),
     };
     const saved = serializeSave(contents, catalog);
-    expect(saved.formatVersion).toBe(21);
+    expect(saved.formatVersion).toBe(SAVE_FORMAT_VERSION);
     const loaded = deserializeSave(JSON.parse(JSON.stringify(saved)), catalog, 'again');
     expect(loaded.world.vessels[0]!.fusion).toEqual(contents.world.vessels[0]!.fusion);
     expect(loaded.world.rules.fusionTanksFull).toBe(false);

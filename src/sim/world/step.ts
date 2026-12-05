@@ -7,6 +7,7 @@ import { advanceVessel } from './advanceVessel';
 import { engineChargeDrawW, stepFusionEngines } from './fusionIgnition';
 import { advanceCharge, controlLost } from './charge';
 import { upkeepFuel } from './fuelUpkeep';
+import { countProgramStep, steerProgram, withoutProgram } from './burnProgram';
 import { vesselAssembly } from '../vessel/merged';
 import { massProps } from '../vessel/massProps';
 import { bodyRotationAt, longitudeAt } from '../bodies/rotation';
@@ -59,14 +60,19 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
     // Only the flown vessel has a target, and only its target modes look for it.
     const aim = vessel.id === activeVesselId && isTargetMode(vessel.sasMode) ? (targetReadouts(current, sim)?.bearingRad ?? null) : null;
     // No RCS in this game (a rule chosen at creation): every vessel has it switched off.
-    const unlit = current.rules.rcsDisabled && !vessel.rcsOff ? { ...vessel, rcsOff: true as const } : vessel;
+    const unlocked = current.rules.rcsDisabled && !vessel.rcsOff ? { ...vessel, rcsOff: true as const } : vessel;
+    // A burn program (2026-12-05) sets the flown vessel's nose and throttle for the step; any other vessel is the same object.
+    const programmed = vessel.id === activeVesselId && unlocked.burnProgram ? steerProgram(unlocked, current.timeS, FIXED_DT_S, sim, false) : null;
+    if (programmed) events.push(...programmed.events);
+    const unlit = programmed ? programmed.vessel : unlocked;
     // Fusion engines light, spool up and go cold (Milestone F) before the step burns them; a vessel without one is the same object.
     const lit = stepFusionEngines(unlit, vesselAssembly(unlit, sim.catalog), current.timeS, current.rules.infinitePropellant === true);
     events.push(...lit.events);
     const given = lit.vessel;
     const moved = advanceVessel(given, current.timeS, FIXED_DT_S, sim, aim, current.rules);
     // Fusion fuel boils off and scoops collect (Milestone F); a vessel without fusion tanks comes back the same object.
-    const stepped = moved.vessel ? { ...moved, vessel: upkeepFuel(moved.vessel, current.timeS, current.timeS + FIXED_DT_S, sim) } : moved;
+    const counted = moved.vessel && moved.vessel.burnProgram ? { ...moved, vessel: countProgramStep(given, moved.vessel, FIXED_DT_S, sim) } : moved;
+    const stepped = counted.vessel ? { ...counted, vessel: upkeepFuel(counted.vessel, current.timeS, current.timeS + FIXED_DT_S, sim) } : counted;
     // Charge (Milestone 9): every vessel with power parts brings its pool up to the end of the step; others come back untouched.
     const steppedAssembly = stepped.vessel ? vesselAssembly(stepped.vessel, sim.catalog) : null;
     const powered = stepped.vessel ? advanceCharge(stepped.vessel, steppedAssembly!, current.timeS, current.timeS + FIXED_DT_S, sim, engineChargeDrawW(stepped.vessel, steppedAssembly!)) : null;
@@ -322,8 +328,9 @@ function capsuleStays(pieces: readonly VesselState[], sim: SimContext): VesselSt
     fundedShare: kept.fundedShare,
     launchedAtS: kept.launchedAtS,
     nextStage: kept.nextStage,
+    ...(kept.burnProgram ? { burnProgram: kept.burnProgram } : {}),
   };
-  const debris: VesselState = { ...kept, id: piece.id, name: piece.name, isDebris: true, throttle: 0, sasMode: 'off', nodes: [], records: [] };
+  const debris: VesselState = withoutProgram({ ...kept, id: piece.id, name: piece.name, isDebris: true, throttle: 0, sasMode: 'off', nodes: [], records: [] });
   return pieces.map((candidate, index) => (index === 0 ? flown : index === at ? debris : candidate));
 }
 

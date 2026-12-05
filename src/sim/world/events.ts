@@ -1,3 +1,4 @@
+import type { BurnProgramEnd, BurnProgramKind } from './burnProgram';
 import type { WarpTargetKind } from './state';
 
 /**
@@ -84,6 +85,8 @@ export type SimEvent =
   | { readonly type: 'vesselRecovered'; readonly timeS: number; readonly vesselId: string; readonly vesselName: string }
   | { readonly type: 'flightEnded'; readonly timeS: number; readonly vesselId: string; readonly vesselName: string }
   | { readonly type: 'nodeCompleted'; readonly timeS: number; readonly vesselId: string }
+  /** A burn program ended (2026-12-05): its target reached, no engine to burn, taken over by the player, or out of reach. */
+  | { readonly type: 'burnProgramEnded'; readonly timeS: number; readonly vesselId: string; readonly kind: BurnProgramKind; readonly reason: BurnProgramEnd }
   | {
       /** The first landing on a body other than the one launched from. */
       readonly type: 'firstLanding';
@@ -267,7 +270,7 @@ export type WarpRefusedReason =
  * physics warp above 4× slowed to 4×: an engine lit, the ground close, the
  * parachute open.
  */
-export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged' | 'engines' | 'ground' | 'parachute' | 'heat';
+export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged' | 'engines' | 'ground' | 'parachute' | 'heat' | 'program';
 
 /** Why an inflatable tank could not be inflated (Milestone F). */
 export type InflateRefusedReason = 'atmosphere' | 'dynamicPressure';

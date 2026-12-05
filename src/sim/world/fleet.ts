@@ -1,4 +1,5 @@
 import { isTargetMode } from '../flight/sas';
+import { withoutProgram } from './burnProgram';
 import { inAtmosphere } from '../bodies/atmosphere';
 import { longitudeAt } from '../bodies/rotation';
 import { getBody } from '../bodies/system';
@@ -42,7 +43,8 @@ export interface FleetResult {
 function unattended(vessel: VesselState, timeS: number): VesselState {
   // Hold where it points now (a landed vessel never passes through `toPhysics`, which would set it).
   const held = isTargetMode(vessel.sasMode) ? { sasMode: 'hold' as const, sasHoldAngleRad: vessel.angleRad } : {};
-  return toRails({ ...vessel, throttle: 0, steer: 0, translate: NO_TRANSLATE, ...held }, timeS);
+  // A burn program runs only on the flown vessel (2026-12-05): it ends when the vessel is left.
+  return toRails(withoutProgram({ ...vessel, throttle: 0, steer: 0, translate: NO_TRANSLATE, ...held }), timeS);
 }
 
 /**

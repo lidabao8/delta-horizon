@@ -16,6 +16,9 @@ import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapVessel } from 
 import { TITANUS_RINGS } from '../render/mapView/gasGiantMap';
 import { burnSpanS, burnWarpOnly } from '../sim/world/burnWarp';
 import { thrustPath, type ThrustPathPoint } from '../sim/world/thrustPath';
+import { programPath, type ProgramPath } from '../sim/world/programPath';
+import { programReadout } from '../sim/world/burnProgram';
+import { programName } from '../ui/burnProgramPanel';
 
 import { hexToNumber } from '../render/palette';
 import { elementsFromState, positionAtTrueAnomaly } from '../sim/orbit/elements';
@@ -69,6 +72,8 @@ import { partBoxes } from '../sim/world/collision';
 const THRUST_PATH_REFRESH_MS = 1000;
 /** How many warp ticks ahead the map's thrust path is flown: each is a full burn-warp tick, so this keeps a refresh to a few ms. */
 const THRUST_PATH_MAX_SLICES = 240;
+/** Burn steps a burn program's drawn path may fly ahead (2026-12-05): a long spiral is drawn as far as this reaches. */
+const PROGRAM_PATH_MAX_STEPS = 800;
 
 /** A step's events, with the vessel that was being flown when they happened. */
 export type EventListener = (events: readonly SimEvent[], activeVesselId: string | null) => void;
@@ -708,8 +713,38 @@ export class FlightScene {
       const centre = bodyRootStateAt(this.sim.bodies, flag.bodyId, timeS).r;
       return { position: { x: centre.x + at.x, y: centre.y + at.y }, label: flag.name };
     });
-    const thrust = this.thrustPathNow();
-    return { screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes, approach, targetOrbit, commLinks, ...(flags.length > 0 ? { flags } : {}), ...(thrust.length > 1 ? { thrustPath: thrust } : {}) };
+    // A burn program's path (2026-12-05) when one runs or the node panel asks for it; otherwise burn warp's own path.
+    const planned = this.programPathNow();
+    const thrust = planned ? planned.burn : this.thrustPathNow();
+    const after = planned?.after ?? [];
+    return {
+      screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes, approach, targetOrbit, commLinks,
+      ...(flags.length > 0 ? { flags } : {}),
+      ...(thrust.length > 1 ? { thrustPath: thrust } : {}),
+      ...(after.length > 1 ? { thrustPathAfter: after } : {}),
+    };
+  }
+
+  /** The node panel's "Show real path" (2026-12-05): draw the path a "Burn the node" program would fly. */
+  showRealPath = false;
+  private programPathCache: { atMs: number; key: string; path: ProgramPath | null } | null = null;
+
+  /** The burn program's path, or the node's real path when asked for: worked out again at most every second (it flies the burn ahead). */
+  private programPathNow(): ProgramPath | null {
+    const vessel = activeVessel(this.world);
+    const program = vessel?.burnProgram ?? (vessel && this.showRealPath && burnNode(vessel) ? ({ kind: 'node' } as const) : null);
+    if (!vessel || !program || vessel.motion.kind === 'landed') {
+      this.programPathCache = null;
+      return null;
+    }
+    const nowMs = performance.now();
+    const node = burnNode(vessel);
+    const key = `${vessel.id}|${JSON.stringify(program)}|${node ? `${node.timeS}|${node.progradeMS}|${node.radialMS}` : ''}|${this.world.warpIndex}`;
+    const cached = this.programPathCache;
+    if (cached && cached.key === key && nowMs - cached.atMs < THRUST_PATH_REFRESH_MS) return cached.path;
+    const path = programPath(this.world, this.sim, program, PROGRAM_PATH_MAX_STEPS);
+    this.programPathCache = { atMs: nowMs, key, path };
+    return path;
   }
 
   /** Milestone F: the burn-warp thrust path, worked out again at most every `THRUST_PATH_REFRESH_MS` of real time (it flies the burn ahead). */
@@ -1253,6 +1288,7 @@ export class FlightScene {
         burnWarpOnly: burning,
         // What burn warp really delivers (2026-12-04): a hard burn's short steps hold it below the level asked for.
         deliveredFactor: burning && vessel ? this.burnWarpDelivered(vessel) : null,
+        programText: vessel?.burnProgram ? programWarpText(vessel, this.world.timeS, this.sim) : null,
       },
     };
   }
@@ -1307,4 +1343,13 @@ export class FlightScene {
     const metres = (this.shakeFrom.px * (1 - ageS / 0.6) ** 2) / this.zoom;
     return { x: focus.x + metres * Math.sin(ageS * 71), y: focus.y + metres * Math.cos(ageS * 53) };
   }
+}
+
+/** The warp bar's words for a running burn program (2026-12-05): what it does and how long until it stops the warp. */
+function programWarpText(vessel: VesselState, timeS: number, sim: SimContext): string {
+  const readout = programReadout(vessel, timeS, sim);
+  const name = programName(vessel.burnProgram!);
+  if (!readout) return name;
+  if (readout.waitS > 0) return `${name} · starts in ${formatClock(readout.waitS)}`;
+  return readout.burnTimeS === null ? name : `${name} · about ${formatClock(readout.burnTimeS)} left`;
 }

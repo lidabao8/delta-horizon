@@ -50,6 +50,7 @@ const G: Record<string, Glyph> = {
   resources: { fill: ['M4 5h16v3H4z', 'M4 11h12v3H4z', 'M4 17h8v3H4z'] },
   power: { fill: ['M13 2 5 13h6l-2 9 9-12h-6z'] },
   pump: { fill: ['M4 9h7v6H4zM13 9h7v6h-7z'], accent: ['M10 11h4v2h-4z'] },
+  program: { fill: ['M10 3h4v9h-4z', 'M7 12h10l-2 5H9z'], accent: ['M10 18h4l-2 4z'] },
   upcoming: { fill: ['M12 3a9 9 0 1 0 .01 0z'], accent: ['M11 6h2v6.6l4 2.3-1 1.7-5-2.9z'] },
   comms: { fill: ['M11 13h2v8h-2z'], stroke: ['M7 13a5 5 0 0 1 10 0', 'M4 13a8 8 0 0 1 16 0'] },
   actionGroups: { fill: ['M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z'] },

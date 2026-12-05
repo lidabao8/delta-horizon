@@ -128,6 +128,8 @@ export interface MapFrame {
   readonly flags?: readonly { readonly position: Vec2; readonly label: string }[];
   /** Milestone F: where burn warp takes the flown vessel, each point relative to its body (drawn dashed orange). */
   readonly thrustPath?: readonly ThrustPathPoint[];
+  /** The coast after a burn program's path (2026-12-05), drawn fainter. */
+  readonly thrustPathAfter?: readonly ThrustPathPoint[];
 }
 
 const HANDLE_DISTANCE_PX = 40;
@@ -226,9 +228,10 @@ export class MapView {
 
   /** Milestone F: the thrust path, over the orbit lines. */
   private readonly thrustPathLayer = createThrustPathLayer();
+  private readonly thrustAfterLayer = createThrustPathLayer({ alpha: 0.45, dashPx: 4, gapPx: 6, widthPx: 1.5 });
 
   constructor() {
-    this.container.addChild(this.stars.container, this.lines, this.thrustPathLayer.graphics, this.planets, this.cloudLayer, this.icons, this.labelLayer);
+    this.container.addChild(this.stars.container, this.lines, this.thrustAfterLayer.graphics, this.thrustPathLayer.graphics, this.planets, this.cloudLayer, this.icons, this.labelLayer);
   }
 
   /** Where the pointer is (for showing an event's label on hover, KSP-style). */
@@ -494,6 +497,19 @@ export class MapView {
       );
     } else {
       this.thrustPathLayer.clear();
+    }
+    if (frame.thrustPathAfter && frame.thrustPathAfter.length > 1) {
+      const bodyAt = new Map(frame.bodies.map((body) => [body.id, body.position]));
+      this.thrustAfterLayer.update(
+        frame.thrustPathAfter,
+        (bodyId, x, y) => {
+          const centre = bodyAt.get(bodyId) ?? { x: 0, y: 0 };
+          return this.toScreen({ x: centre.x + x, y: centre.y + y });
+        },
+        { width: frame.screenWidth, height: frame.screenHeight },
+      );
+    } else {
+      this.thrustAfterLayer.clear();
     }
 
     frame.orbits.forEach((orbit, index) => {

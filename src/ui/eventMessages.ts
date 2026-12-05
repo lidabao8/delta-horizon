@@ -1,3 +1,4 @@
+import type { BurnProgramEnd, BurnProgramKind } from '../sim/world/burnProgram';
 import type { WarpRefusedReason, WarpStoppedReason } from '../sim/world/events';
 import type { WarpTargetKind } from '../sim/world/state';
 import type { SimEvent } from '../sim/world/events';
@@ -173,6 +174,8 @@ export function eventMessage(
       return { text: `${event.vesselName}: flight ended`, tone: 'info' };
     case 'nodeCompleted':
       return concernsActive ? { text: 'Maneuver complete', tone: 'good' } : null;
+    case 'burnProgramEnded':
+      return concernsActive ? burnProgramEndedMessage(event.kind, event.reason) : null;
     case 'experimentDone': {
       // Milestone KS: a run stores the result; the panel offers Send, and recovery pays the rest.
       const place = subjectPlace(event.key, bodyName);
@@ -288,6 +291,32 @@ export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKi
       return `Timewarp slowed to ${toFactor}×: the ground is close`;
     case 'parachute':
       return `Timewarp slowed to ${toFactor}×: the parachute is open`;
+    case 'program':
+      return 'Timewarp stopped: the burn program is done';
+  }
+}
+
+/** What a burn program was called, for messages (2026-12-05). */
+export const BURN_PROGRAM_NAMES: Readonly<Record<BurnProgramKind, string>> = {
+  node: 'Burn the node',
+  apoapsis: 'Raise apoapsis',
+  periapsis: 'Lower periapsis',
+  circularize: 'Circularize',
+  deltaV: 'Burn for Δv',
+};
+
+/** The message when a burn program ends. */
+export function burnProgramEndedMessage(kind: BurnProgramKind, reason: BurnProgramEnd): EventMessage {
+  const name = BURN_PROGRAM_NAMES[kind];
+  switch (reason) {
+    case 'done':
+      return { text: `${name}: done, engines shut down`, tone: 'good' };
+    case 'noEngine':
+      return { text: `${name} stopped: no lit engine with propellant (stage an engine first)`, tone: 'bad' };
+    case 'takenOver':
+      return { text: `${name} stopped: you took the controls`, tone: 'info' };
+    case 'unreachable':
+      return { text: `${name} stopped: a solid motor cannot be throttled`, tone: 'bad' };
   }
 }
 

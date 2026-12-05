@@ -1,0 +1,250 @@
+import { airAt } from '../bodies/atmosphere';
+import { getBody } from '../bodies/system';
+import { angleDelta } from '../math/angles';
+import type { Vec2 } from '../math/vec2';
+import { burnTimeFor, enginesTogether } from '../vessel/deltaV';
+import { feedPlan } from '../vessel/feed';
+import { massProps } from '../vessel/massProps';
+import { vesselAssembly } from '../vessel/merged';
+import type { Assembly, StackPart } from '../vessel/assemble';
+import { NODE_DONE_BELOW_MS } from '../orbit/maneuver';
+import { burnTurnRad, engineLit, engineStatus, engineSwitchedOff, netThrustN } from './advanceVessel';
+import type { SimContext } from './context';
+import type { SimEvent } from './events';
+import { nodeInfo, nodeVector } from './maneuverInfo';
+import { burnNode } from './nodes';
+import type { VesselState } from './state';
+
+/**
+ * Burn programs (2026-12-05, `docs/design-constant-thrust.md` part 1): one simple instruction the sim carries out step by step for
+ * the flown vessel, in physics and in burn warp. Each step it points the nose (SAS hold, or maneuver mode for a node) and sets the
+ * throttle; the step that would pass the target is throttled back to land on it. The program ends, the throttle shut, when the
+ * target is reached, when no engine can burn, or when the player takes the throttle or SAS. Steering is worked out from the orbit
+ * at every step, so a long spiral works. Vessels without a program are never touched (the same object comes back).
+ */
+export type BurnProgram =
+  /** Burn the first node: wait for its start, then burn it out. */
+  | { readonly kind: 'node' }
+  /** Prograde until the apoapsis is at least this high above the surface; `escape` instead: until the path leaves the sphere. */
+  | { readonly kind: 'apoapsis'; readonly altitudeM: number; readonly escape?: true }
+  /** Retrograde until the periapsis is at most this high. */
+  | { readonly kind: 'periapsis'; readonly altitudeM: number }
+  /** Toward a circle at the present height, whichever way that is. */
+  | { readonly kind: 'circularize' }
+  /** This much Δv (`leftMS` counts down) prograde or retrograde. */
+  | { readonly kind: 'deltaV'; readonly side: 'prograde' | 'retrograde'; readonly leftMS: number };
+
+export type BurnProgramKind = BurnProgram['kind'];
+
+/** Why a program ended. */
+export type BurnProgramEnd = 'done' | 'noEngine' | 'takenOver' | 'unreachable';
+
+/** A program is done with less than this left (m/s). */
+export const PROGRAM_DONE_MS = 0.1;
+/** In physics, the throttle stays nearly shut until the nose is this close to the aim (rad). */
+const AIM_GATE_RAD = 0.1;
+/** The throttle while turning to the aim: shut, or barely open for a hot fusion engine (zero throttle would put it out). */
+const TURNING_FUSION_THROTTLE = 1e-3;
+
+/** The radius a program aims for (m), or null for none. */
+function targetRadiusM(program: BurnProgram, bodyRadiusM: number, soiRadiusM: number): number | null {
+  if (program.kind === 'apoapsis') return program.escape ? soiRadiusM : bodyRadiusM + program.altitudeM;
+  if (program.kind === 'periapsis') return Math.max(1, bodyRadiusM + program.altitudeM);
+  return null;
+}
+
+/**
+ * The speed along the present direction of flight that makes `R` an apsis (m/s), from energy and angular momentum:
+ * s² = 2μ(1/r − 1/R) / (1 − k²/R²), with k = |r × v̂|. Null when no speed does.
+ */
+export function speedForApsisMS(r: Vec2, v: Vec2, radiusM: number, mu: number): number | null {
+  const rr = Math.hypot(r.x, r.y);
+  const speed = Math.hypot(v.x, v.y);
+  if (speed <= 0) return null;
+  const k = Math.abs(r.x * v.y - r.y * v.x) / speed;
+  const denominator = 1 - (k / radiusM) ** 2;
+  const s2 = (2 * mu * (1 / rr - 1 / radiusM)) / denominator;
+  return Number.isFinite(s2) && s2 > 0 && denominator !== 0 ? Math.sqrt(s2) : null;
+}
+
+/** The velocity change that would make the orbit a circle at the present radius, in the present direction of travel. */
+function circularizeVector(r: Vec2, v: Vec2, mu: number): Vec2 {
+  const rr = Math.hypot(r.x, r.y);
+  const h = r.x * v.y - r.y * v.x;
+  const speed = Math.sqrt(mu / rr);
+  const t = h >= 0 ? { x: -r.y / rr, y: r.x / rr } : { x: r.y / rr, y: -r.x / rr };
+  return { x: t.x * speed - v.x, y: t.y * speed - v.y };
+}
+
+export interface ProgramAim {
+  /** Signed Δv still to burn (m/s): an instant burn's worth now; 0 or less means reached (or passed). */
+  readonly leftMS: number;
+  /** The direction to push, or null while waiting. */
+  readonly aimRad: number | null;
+  /** Seconds until the burn starts (a node's start); 0 once it is time. */
+  readonly waitS: number;
+  /** The target cannot be reached by burning this way. */
+  readonly unreachable?: true;
+}
+
+/** Where the program points and what it has left, for a vessel in physics at `timeS`. */
+export function programAim(vessel: VesselState, program: BurnProgram, timeS: number, sim: SimContext): ProgramAim {
+  if (vessel.motion.kind !== 'physics') return { leftMS: 0, aimRad: null, waitS: 0 };
+  const { r, v } = vessel.motion;
+  const body = getBody(sim.bodies, vessel.bodyId);
+  const prograde = Math.atan2(v.y, v.x);
+  switch (program.kind) {
+    case 'node': {
+      const node = burnNode(vessel);
+      if (!node) return { leftMS: 0, aimRad: null, waitS: 0 };
+      const info = nodeInfo(vessel, timeS, sim);
+      const dv = nodeVector(vessel, node, timeS, sim);
+      // The node is finished below 1 m/s: aim to leave about half of that.
+      const leftMS = Math.hypot(dv.x, dv.y) - NODE_DONE_BELOW_MS / 2;
+      const waitS = node.remaining ? 0 : Math.max(0, info?.startInS ?? info?.timeToNodeS ?? 0);
+      return { leftMS: Math.max(leftMS, PROGRAM_DONE_MS * 1.01), aimRad: Math.atan2(dv.y, dv.x), waitS };
+    }
+    case 'apoapsis': {
+      const radiusM = targetRadiusM(program, body.radiusM, body.soiRadiusM)!;
+      // The root body has no sphere to leave: escape is reaching escape speed.
+      const speedMS = Number.isFinite(radiusM) ? speedForApsisMS(r, v, radiusM, body.mu) : Math.sqrt((2 * body.mu) / Math.hypot(r.x, r.y)) + PROGRAM_DONE_MS;
+      const now = Math.hypot(v.x, v.y);
+      // No speed makes it an apsis: the target is below the present height (already past it).
+      if (speedMS === null) return { leftMS: 0, aimRad: prograde, waitS: 0 };
+      return { leftMS: speedMS - now, aimRad: prograde, waitS: 0 };
+    }
+    case 'periapsis': {
+      const radiusM = targetRadiusM(program, body.radiusM, body.soiRadiusM)!;
+      const speedMS = speedForApsisMS(r, v, radiusM, body.mu);
+      if (speedMS === null) return { leftMS: 0, aimRad: prograde + Math.PI, waitS: 0 };
+      return { leftMS: Math.hypot(v.x, v.y) - speedMS, aimRad: prograde + Math.PI, waitS: 0 };
+    }
+    case 'circularize': {
+      const dv = circularizeVector(r, v, body.mu);
+      return { leftMS: Math.hypot(dv.x, dv.y), aimRad: Math.atan2(dv.y, dv.x), waitS: 0 };
+    }
+    case 'deltaV':
+      return { leftMS: program.leftMS, aimRad: program.side === 'prograde' ? prograde : prograde + Math.PI, waitS: 0 };
+  }
+}
+
+/** The lit engines with propellant to draw on and not switched off: what a program can burn. */
+export function programEngines(vessel: VesselState, assembly: Assembly): StackPart[] {
+  if (vessel.isDebris) return [];
+  return feedPlan(assembly, vessel.propellant)
+    .engines.filter((engine) => engine.pool !== null && engineLit(vessel, engine.part) && !engineSwitchedOff(vessel, engine.part))
+    .map((engine) => engine.part);
+}
+
+/** The vessel with no program, the throttle shut and SAS holding where it points, and the event saying why. */
+export function endProgram(vessel: VesselState, timeS: number, reason: BurnProgramEnd): { vessel: VesselState; events: SimEvent[] } {
+  const program = vessel.burnProgram;
+  if (!program) return { vessel, events: [] };
+  const { burnProgram: _dropped, ...rest } = vessel;
+  const held = vessel.sasMode === 'off' ? {} : { sasMode: 'hold' as const, sasHoldAngleRad: vessel.angleRad };
+  return {
+    vessel: { ...rest, throttle: 0, ...held },
+    events: [{ type: 'burnProgramEnded', timeS, vesselId: vessel.id, kind: program.kind, reason }],
+  };
+}
+
+/** The vessel without its program and with nothing else changed: for debris, pieces and vessels no longer flown. */
+export function withoutProgram(vessel: VesselState): VesselState {
+  if (!vessel.burnProgram) return vessel;
+  const { burnProgram: _dropped, ...rest } = vessel;
+  return rest;
+}
+
+/**
+ * The flown vessel set up for a step of `dtS` under its program: nose aimed, throttle set; or with the program ended. `snap`
+ * says the attitude will be held exactly at the aim (burn warp), so the throttle need not wait for the nose to come round.
+ */
+export function steerProgram(vessel: VesselState, timeS: number, dtS: number, sim: SimContext, snap: boolean): { vessel: VesselState; events: SimEvent[] } {
+  const program = vessel.burnProgram;
+  if (!program || vessel.motion.kind !== 'physics') return { vessel, events: [] };
+  if (program.kind === 'node' && !burnNode(vessel)) return endProgram(vessel, timeS, 'done');
+  const aim = programAim(vessel, program, timeS, sim);
+  if (aim.leftMS <= PROGRAM_DONE_MS || aim.aimRad === null) return endProgram(vessel, timeS, 'done');
+  if (aim.waitS > 0) {
+    // Waiting for a node's start: point at it, engines shut.
+    return { vessel: { ...vessel, throttle: 0, sasMode: 'maneuver' }, events: [] };
+  }
+  const assembly = vesselAssembly(vessel, sim.catalog);
+  const engines = programEngines(vessel, assembly);
+  if (engines.length === 0) return endProgram(vessel, timeS, 'noEngine');
+  // A solid motor cannot be throttled or shut down: a program cannot steer a burn by it.
+  if (engines.some((engine) => engine.def.engine?.solid)) return endProgram(vessel, timeS, 'unreachable');
+
+  // The push is held on the aim (allowing for engines on their side), in physics by SAS hold and in burn warp exactly.
+  const turnRad = burnTurnRad(vessel, assembly);
+  const noseRad = aim.aimRad - turnRad;
+  const steered: VesselState = { ...vessel, sasMode: 'hold', sasHoldAngleRad: noseRad };
+
+  // Full thrust as the engines give it now (spool-up and radiators included), at the present air pressure.
+  const body = getBody(sim.bodies, vessel.bodyId);
+  const { r } = vessel.motion;
+  const pressurePa = airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa;
+  const fullN = netThrustN(engineStatus({ ...steered, throttle: 1 }, assembly).burningEngines, pressurePa);
+  const massKg = massProps(assembly, vessel.propellant).massKg;
+  // No thrust yet (a fusion engine igniting): full throttle until it comes.
+  let throttle = fullN > 0 ? Math.min(1, aim.leftMS / ((fullN / massKg) * dtS)) : 1;
+  if (!snap && Math.abs(angleDelta(vessel.angleRad, noseRad)) > AIM_GATE_RAD) {
+    const fusionHot = vessel.fusion !== undefined && Object.values(vessel.fusion).some((state) => state.status === 'hot');
+    throttle = fusionHot ? TURNING_FUSION_THROTTLE : 0;
+  }
+  return { vessel: { ...steered, throttle }, events: [] };
+}
+
+/** After a step under a Δv program: what the step burned is taken off what is left, from the thrust and the mass used. */
+export function countProgramStep(before: VesselState, after: VesselState, dtS: number, sim: SimContext): VesselState {
+  const program = after.burnProgram;
+  if (!program || program.kind !== 'deltaV' || before.throttle <= 0 || before.motion.kind !== 'physics') return after;
+  const assembly = vesselAssembly(before, sim.catalog);
+  const body = getBody(sim.bodies, before.bodyId);
+  const { r } = before.motion;
+  const thrustN = netThrustN(engineStatus(before, assembly).burningEngines, airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa);
+  if (thrustN <= 0) return after;
+  const m0 = massProps(assembly, before.propellant).massKg;
+  const m1 = massProps(vesselAssembly(after, sim.catalog), after.propellant).massKg;
+  // Rocket equation over the step at a steady flow; with nothing used (infinite propellant), thrust over mass.
+  const gainedMS = m1 < m0 ? ((thrustN * dtS) / (m0 - m1)) * Math.log(m0 / m1) : (thrustN * dtS) / m0;
+  return { ...after, burnProgram: { ...program, leftMS: program.leftMS - gainedMS } };
+}
+
+/** What the HUD shows for a running program. */
+export interface ProgramReadout {
+  readonly program: BurnProgram;
+  /** Δv to go (m/s), an instant burn's worth now. */
+  readonly leftMS: number;
+  /** Seconds until it starts burning (a node's start), 0 once burning. */
+  readonly waitS: number;
+  /** Seconds of burning left at full throttle, or null with no engine. */
+  readonly burnTimeS: number | null;
+}
+
+export function programReadout(vessel: VesselState, timeS: number, sim: SimContext): ProgramReadout | null {
+  const program = vessel.burnProgram;
+  if (!program || vessel.motion.kind !== 'physics') return program ? { program, leftMS: 0, waitS: 0, burnTimeS: null } : null;
+  const aim = programAim(vessel, program, timeS, sim);
+  const leftMS = Math.max(0, aim.leftMS);
+  const assembly = vesselAssembly(vessel, sim.catalog);
+  const engines = programEngines(vessel, assembly);
+  let burnTimeS: number | null = null;
+  if (engines.length > 0) {
+    const { flowKgS, ispS } = enginesTogether(engines, 0);
+    if (flowKgS > 0) burnTimeS = burnTimeFor(leftMS, massProps(assembly, vessel.propellant).massKg, ispS, flowKgS);
+  }
+  return { program, leftMS, waitS: aim.waitS, burnTimeS };
+}
+
+/** Whether a program is burning now (not waiting for a node): such a vessel stays in physics, as a thrusting one does. */
+export function programBurning(vessel: VesselState, timeS: number, sim: SimContext): boolean {
+  const program = vessel.burnProgram;
+  if (!program) return false;
+  if (program.kind !== 'node') return true;
+  const node = burnNode(vessel);
+  if (!node) return false;
+  if (node.remaining) return true;
+  const info = nodeInfo(vessel, timeS, sim);
+  return (info?.startInS ?? info?.timeToNodeS ?? 0) <= sim.catalog.tuning.warpStopBeforeBurnS;
+}

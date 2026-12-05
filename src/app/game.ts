@@ -47,6 +47,9 @@ import { NodePanel, approachText } from '../ui/nodePanel';
 import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
 import { TransferPanel, type TransferView } from '../ui/transferPanel';
 import { PumpPanel } from '../ui/pumpPanel';
+import { BurnProgramPanel } from '../ui/burnProgramPanel';
+import { programReadout } from '../sim/world/burnProgram';
+import { burnNode } from '../sim/world/nodes';
 import { ExperimentPanel } from '../ui/experimentPanel';
 import { PowerPanel } from '../ui/powerPanel';
 import { draggableByTitle } from '../ui/window';
@@ -190,6 +193,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
       else if (button === 'pump') {
         if (pumpPanel.open) pumpPanel.hide();
         else if (activeVessel(scene.state)) pumpPanel.show();
+      } else if (button === 'program') {
+        if (burnProgramPanel.open) burnProgramPanel.hide();
+        else if (activeVessel(scene.state)) burnProgramPanel.show();
       } else {
         const panel = button === 'power' ? powerPanel.element : experimentPanel.element;
         const closed = panel.classList.toggle('app-closed');
@@ -1422,6 +1428,17 @@ export async function startGame(root: HTMLElement): Promise<void> {
     addAfter: () => {
       if (!scene.addNodeAfter()) messages.show('The path does not reach this node, so nothing can be planned after it.');
     },
+    burnAutomatically: () => {
+      const flown = activeVessel(scene.state);
+      if (flown?.burnProgram?.kind === 'node') scene.queue({ type: 'clearBurnProgram' });
+      else {
+        scene.queue({ type: 'setBurnProgram', program: { kind: 'node' } });
+        messages.show('Burn the node: the ship will wait for the start, burn and stop by itself. Warp to the node to get there sooner.');
+      }
+    },
+    toggleRealPath: () => {
+      scene.showRealPath = !scene.showRealPath;
+    },
   });
   const transferPanel = new TransferPanel(
     () => {
@@ -1466,6 +1483,18 @@ export async function startGame(root: HTMLElement): Promise<void> {
     () => pumpPanel.hide(),
   );
   ui.append(pumpPanel.element);
+  // The burn program window (2026-12-05): the sim flies the program; the window chooses and shows it.
+  const burnProgramPanel = new BurnProgramPanel(
+    (program) => scene.queue({ type: 'setBurnProgram', program }),
+    () => scene.queue({ type: 'clearBurnProgram' }),
+    () => burnProgramPanel.hide(),
+  );
+  ui.append(burnProgramPanel.element);
+  draggableByTitle(burnProgramPanel.element, 'burn-program');
+  const updateBurnProgramPanel = (): void => {
+    const vessel = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
+    burnProgramPanel.update(vessel ? { readout: programReadout(vessel, scene.state.timeS, sim), hasNode: burnNode(vessel) !== null, landed: vessel.motion.kind === 'landed' } : null);
+  };
   // The experiments panel (Milestone 8e): the flown vessel's instruments and their Run buttons.
   const experimentPanel = new ExperimentPanel(
     (partId) => scene.queue({ type: 'runExperiment', partId }),
@@ -1509,6 +1538,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   // The part menu (Milestone 7b): a right click on a part of the flown vessel in the flight view.
   const partMenu = new PartMenu((action) => {
     if (action.pump) pumpPanel.show(action.pump);
+    if (action.program) burnProgramPanel.show();
     if (action.rename) {
       const flown = activeVessel(scene.state);
       if (flown) void askText('Vessel name', flown.name).then((name) => {
@@ -1629,7 +1659,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     nodePanel.update(figures, figures !== null && periodAtNode(prediction, prediction?.bodyId ?? vessel!.bodyId, sim) !== null, bodyName, {
       index: scene.selectedIndex,
       count: scene.editedNodes.length,
-    }, show ? approachText(scene.targetApproach, scene.state.timeS) : null);
+    }, show ? approachText(scene.targetApproach, scene.state.timeS) : null, { auto: vessel?.burnProgram?.kind === 'node', realPath: scene.showRealPath });
     // The Lumen helper shows on the map while a vessel is flown; it says why when it cannot help.
     const helping = mapOpen && mode === 'flight' && !overlay.open;
     transferPanel.update(helping ? transferView() : null, scene.state.timeS, allowed(scene.state.career, sim.catalog).maneuverNodes ? null : 'Orbital navigation');
@@ -1785,6 +1815,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       let flying: FlightReadouts | null = null;
       updateNodePanel();
       updatePumpPanel();
+      updateBurnProgramPanel();
       updateExperimentPanel();
       updatePowerPanel();
       updatePartMenu();

@@ -9,6 +9,7 @@ import { fusionShare, hotFusionEngines, radiatorThrottleLimit } from './fusionEn
 import { extendedSet } from '../power/summary';
 import { advanceCharge } from './charge';
 import { upkeepFuel } from './fuelUpkeep';
+import { countProgramStep, steerProgram, withoutProgram } from './burnProgram';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { railsBlocker } from './rails';
@@ -44,7 +45,7 @@ export function burnWarpBlocker(vessel: VesselState, sim: SimContext): 'engines'
   if (!sim.catalog.tuning.fusion || !burnWarpOnly(vessel, sim)) return 'engines';
   if (vessel.parachute.status === 'deployed') return 'parachute';
   // The air (and the day-side heat zone) is judged as for rails warp, with the engines left out.
-  if (railsBlocker({ ...vessel, throttle: 0, translate: NO_TRANSLATE }, sim) === 'atmosphere') return 'atmosphere';
+  if (railsBlocker(withoutProgram({ ...vessel, throttle: 0, translate: NO_TRANSLATE }), sim) === 'atmosphere') return 'atmosphere';
   return null;
 }
 
@@ -101,7 +102,7 @@ export function burnStepAtS(vessel: VesselState, timeS: number, sim: SimContext)
 }
 
 /** The vessel with its nose held where SAS points (or where it points now, with SAS off), not turning. */
-function heldAttitude(vessel: VesselState): VesselState {
+export function heldAttitude(vessel: VesselState): VesselState {
   if (vessel.motion.kind !== 'physics') return vessel;
   const { r, v } = vessel.motion;
   const aim = sasTarget({ mode: vessel.sasMode, holdAngleRad: vessel.sasHoldAngleRad, velocity: v, angleRad: vessel.angleRad, position: r, burnDirectionRad: null, targetDirectionRad: null });
@@ -112,7 +113,7 @@ export interface BurnAdvance {
   readonly world: WorldState;
   readonly events: readonly SimEvent[];
   /** Why burn warp ended during the advance (the world is then at that moment), or null if it ran to the end. */
-  readonly ended: 'engines' | 'atmosphere' | 'parachute' | 'destroyed' | null;
+  readonly ended: 'engines' | 'atmosphere' | 'parachute' | 'destroyed' | 'program' | null;
 }
 
 /**
@@ -126,15 +127,31 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
   let timeS = world.timeS;
   let ended: BurnAdvance['ended'] = null;
   while (timeS < toS) {
-    const blocker = burnWarpBlocker(vessel, sim);
+    // A burn program (2026-12-05) aims and opens the throttle first; it may end here, its target reached.
+    const program = vessel.burnProgram ? steerProgram(vessel, timeS, FIXED_DT_S, sim, true) : null;
+    if (program) {
+      events.push(...program.events);
+      if (!program.vessel.burnProgram) {
+        vessel = program.vessel;
+        ended = 'program';
+        break;
+      }
+    }
+    const aimed = program ? program.vessel : vessel;
+    const blocker = burnWarpBlocker(aimed, sim);
     if (blocker) {
+      if (program) vessel = program.vessel;
       ended = blocker;
       break;
     }
-    const dtS = Math.min(toS - timeS, burnStepAtS(vessel, timeS, sim));
-    const lit = stepFusionEngines(vessel, vesselAssembly(vessel, sim.catalog), timeS, world.rules.infinitePropellant === true);
+    // The step is chosen at full throttle, as for a burn without a program.
+    const dtS = Math.min(toS - timeS, burnStepAtS(program ? { ...aimed, throttle: 1 } : vessel, timeS, sim));
+    // The program's throttle for this step's length: the step that would pass the target is throttled back to land on it.
+    const given = program ? steerProgram(vessel, timeS, dtS, sim, true).vessel : vessel;
+    const lit = stepFusionEngines(given, vesselAssembly(given, sim.catalog), timeS, world.rules.infinitePropellant === true);
     events.push(...lit.events);
-    const stepped = advanceVessel(heldAttitude(lit.vessel), timeS, dtS, sim, null, world.rules);
+    const advanced = advanceVessel(heldAttitude(lit.vessel), timeS, dtS, sim, null, world.rules);
+    const stepped = advanced.vessel && advanced.vessel.burnProgram ? { ...advanced, vessel: countProgramStep(lit.vessel, advanced.vessel, dtS, sim) } : advanced;
     events.push(...stepped.events);
     if (!stepped.vessel) {
       ended = 'destroyed';

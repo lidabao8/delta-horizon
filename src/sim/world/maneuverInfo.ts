@@ -1,6 +1,7 @@
 import { getBody } from '../bodies/system';
 import type { Vec2 } from '../math/vec2';
 import { propagateKepler } from '../orbit/kepler';
+import { elementsFromState } from '../orbit/elements';
 import { nodeDeltaV, type ManeuverNode } from '../orbit/maneuver';
 import { burnTimeFor, enginesTogether } from '../vessel/deltaV';
 import { feedPlan } from '../vessel/feed';
@@ -27,7 +28,15 @@ export interface NodeInfo {
   readonly burnTimeS: number | null;
   /** When to start so the burn is centred on the node: half the burn time before it. */
   readonly startInS: number | null;
+  /**
+   * The burn lasts more than `LONG_BURN_PERIOD_SHARE` of the present orbit (2026-12-05): an instant burn is then a poor model of it,
+   * and the result will differ from the plan. False with no engine, or on an open path.
+   */
+  readonly longBurn: boolean;
 }
+
+/** A burn longer than this share of the orbital period is a long burn. */
+export const LONG_BURN_PERIOD_SHARE = 0.1;
 
 /** The burn's Δv vector as things stand: fixed once the burn has begun, otherwise worked out from where the vessel will be at the node. */
 export function nodeVector(vessel: VesselState, node: ManeuverNode, timeS: number, sim: SimContext): Vec2 {
@@ -75,7 +84,10 @@ export function nodeInfo(vessel: VesselState, timeS: number, sim: SimContext): N
     burnTimeS = burnTimeFor(deltaVMS, massProps(assembly, vessel.propellant).massKg, ispS, flowKgS);
   }
   const timeToNodeS = node.timeS - timeS;
+  const now = vesselKinematics(vessel, timeS, sim);
+  const periodS = burnTimeS === null ? Infinity : elementsFromState({ r: now.r, v: now.v }, getBody(sim.bodies, vessel.bodyId).mu).periodS;
   return {
+    longBurn: burnTimeS !== null && Number.isFinite(periodS) && burnTimeS > LONG_BURN_PERIOD_SHARE * periodS,
     deltaV,
     deltaVMS,
     timeToNodeS,

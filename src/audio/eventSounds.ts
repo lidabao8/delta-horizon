@@ -77,6 +77,7 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
       return cue('warning', 0.6);
     case 'soiChanged':
     case 'nodeCompleted':
+    case 'burnProgramEnded':
     case 'firstLanding':
     case 'milestoneReached':
       return active ? cue('chime') : null;
@@ -132,6 +133,7 @@ export function warpStoppedCue(reason: Extract<SimEvent, { type: 'warpStopped' }
     case 'soiChanged':
     case 'engines':
     case 'parachute':
+    case 'program':
       return cue('chime');
   }
 }

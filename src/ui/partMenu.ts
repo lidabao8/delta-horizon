@@ -35,6 +35,8 @@ export interface PartMenuAction {
   readonly pump?: { readonly from?: string; readonly to?: string };
   /** Asks for a new name for the vessel (Milestone UX). */
   readonly rename?: true;
+  /** Opens the burn program window (2026-12-05). */
+  readonly program?: true;
   /** Why it cannot be used now, or absent when it can. */
   readonly refused?: string;
 }
@@ -87,6 +89,7 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
     lines.push({ label: 'Thrust limit', value: percent(part.thrustLimit), fraction: part.thrustLimit });
     lines.push({ label: 'Gimbal', value: def.engine.gimbalDeg ? `${def.engine.gimbalDeg}° either way` : 'Fixed' });
     const floor = Math.max(0.01, allowed(world.career, sim.catalog).minThrustLimit);
+    if (engineLit(vessel, part) && !def.engine.solid) actions.push({ label: 'Burn program…', title: 'Let the ship fly a burn to a target: a node, an apoapsis, a periapsis, a circle or a Δv', program: true });
     if (engineLit(vessel, part) || off) {
       actions.push({
         label: off ? 'Activate engine' : 'Shut down engine',

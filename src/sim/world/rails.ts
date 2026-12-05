@@ -43,6 +43,9 @@ export function toPhysics(vessel: VesselState, timeS: number, sim: SimContext): 
 export function railsBlocker(vessel: VesselState, sim: SimContext, heatZone = true): 'thrusting' | 'atmosphere' | null {
   if (vessel.motion.kind !== 'physics') return null;
   if (thrusting(vessel, sim)) return 'thrusting';
+  // A burn program that is burning (any but a node not yet begun) keeps the vessel in physics, as thrust does (2026-12-05).
+  const program = vessel.burnProgram;
+  if (program && (program.kind !== 'node' || (vessel.nodes[0]?.remaining ?? null) !== null)) return 'thrusting';
   const body = getBody(sim.bodies, vessel.bodyId);
   const { r } = vessel.motion;
   const altitudeM = Math.hypot(r.x, r.y) - body.radiusM;

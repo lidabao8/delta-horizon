@@ -108,7 +108,7 @@ export function splitVessel(
       const id = `vessel-${nextVesselNumber}`;
       nextVesselNumber += 1;
       addSub({
-        state: { ...unit.state, id, name: piece.blueprint.name, blueprint: piece.blueprint, isDebris: true, nextStage: unit.state.nextStage, nodes: [], records: [], science: scienceOf(unit.state.science, ids), sasMode: 'off', disabledEngines: [] },
+        state: { ...noProgram(unit.state), id, name: piece.blueprint.name, blueprint: piece.blueprint, isDebris: true, nextStage: unit.state.nextStage, nodes: [], records: [], science: scienceOf(unit.state.science, ids), sasMode: 'off', disabledEngines: [] },
         propellant: tanksOf(ids),
         prefix: unit.prefix,
         lead: unit.lead,
@@ -329,4 +329,10 @@ function pieceParachute(piece: VesselState, merged: VesselState['parachute'], ca
   if (chutes.length === 0) return merged;
   if (!chutes.some((chute) => chute.fired)) return { status: 'stowed' };
   return merged.status === 'stowed' ? { status: 'armed' } : merged;
+}
+
+/** A piece's state without the burn program its parent ran (2026-12-05): a program belongs to the flown vessel alone. */
+function noProgram<T extends { readonly burnProgram?: unknown }>(state: T): Omit<T, 'burnProgram'> {
+  const { burnProgram: _dropped, ...rest } = state;
+  return rest;
 }

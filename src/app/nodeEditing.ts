@@ -69,6 +69,8 @@ export interface NodePanelFigures {
   readonly first: boolean;
   /** False when the predicted path no longer reaches the node. */
   readonly reached: boolean;
+  /** The burn lasts a large share of the orbit (2026-12-05): the plan's instant burn is a poor guide. */
+  readonly longBurn: boolean;
 }
 
 /**
@@ -96,6 +98,7 @@ export function nodePanelFigures(
       outcome: outcomeOf(prediction, sim),
       first,
       reached,
+      longBurn: false,
     };
   }
   const info = nodeInfo({ ...vessel, nodes: [{ ...node, remaining: firstNode(vessel)?.remaining ?? null, bodyId: vessel.bodyId, spheresAhead: 0 }] }, timeS, sim)!;
@@ -110,6 +113,7 @@ export function nodePanelFigures(
     burnTimeS: info.burnTimeS,
     startInS: info.startInS,
     outcome: outcomeOf(prediction, sim),
+    longBurn: info.longBurn,
   };
 }
 

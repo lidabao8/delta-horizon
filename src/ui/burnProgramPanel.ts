@@ -1,0 +1,218 @@
+import type { BurnProgram, BurnProgramKind, ProgramReadout } from '../sim/world/burnProgram';
+import { el, TextCell } from './dom';
+import { BURN_PROGRAM_NAMES } from './eventMessages';
+import { formatClock, formatDistance, formatSpeed } from './format';
+
+/**
+ * The burn program window (2026-12-05, `docs/design-constant-thrust.md` part 1): choose one of the five programs, give its target,
+ * start or stop it, and watch what it has left. The sim runs it (`setBurnProgram`); this window only asks and shows.
+ */
+
+/** What each program asks for, in the window's one field. */
+const FIELD: Readonly<Record<BurnProgramKind, { label: string; unit: string; initial: number } | null>> = {
+  node: null,
+  apoapsis: { label: 'Apoapsis height', unit: 'km', initial: 1000 },
+  periapsis: { label: 'Periapsis height', unit: 'km', initial: 50 },
+  circularize: null,
+  deltaV: { label: 'Δv to burn', unit: 'm/s', initial: 100 },
+};
+
+const HELP: Readonly<Record<BurnProgramKind, string>> = {
+  node: 'Waits for the node\'s start, then burns it out.',
+  apoapsis: 'Burns prograde until the apoapsis reaches the height (or the path escapes).',
+  periapsis: 'Burns retrograde until the periapsis falls to the height.',
+  circularize: 'Burns toward a circle at the present height.',
+  deltaV: 'Burns this much Δv, prograde or retrograde.',
+};
+
+const KINDS: readonly BurnProgramKind[] = ['node', 'apoapsis', 'periapsis', 'circularize', 'deltaV'];
+
+/** The program the window's choices describe, or why it cannot be started. */
+export function programFromChoice(kind: BurnProgramKind, value: number, escape: boolean, retrograde: boolean): BurnProgram | string {
+  if (kind === 'node' || kind === 'circularize') return { kind };
+  if (kind === 'apoapsis' && escape) return { kind, altitudeM: 0, escape: true };
+  if (!Number.isFinite(value)) return 'Enter a number';
+  if (kind === 'deltaV') return value > 0 ? { kind, side: retrograde ? 'retrograde' : 'prograde', leftMS: value } : 'Enter a Δv above 0';
+  return { kind, altitudeM: value * 1000 };
+}
+
+/** A button that keeps keyboard focus where it was, so Space still stages. */
+function button(label: string, title: string, onClick: () => void, className = 'node-button'): HTMLButtonElement {
+  const element = el('button', className, label);
+  element.type = 'button';
+  element.tabIndex = -1;
+  element.title = title;
+  element.addEventListener('mousedown', (event) => event.preventDefault());
+  element.addEventListener('click', onClick);
+  return element;
+}
+
+/** What the window shows each frame: null hides it (no vessel flown). */
+export interface BurnProgramPanelInput {
+  /** The running program's figures, or null with none. */
+  readonly readout: ProgramReadout | null;
+  /** Whether the vessel has a node to burn. */
+  readonly hasNode: boolean;
+  readonly landed: boolean;
+}
+
+export class BurnProgramPanel {
+  readonly element = el('div', 'node-panel burn-program-panel');
+  private kind: BurnProgramKind = 'apoapsis';
+  private readonly kindButtons = new Map<BurnProgramKind, HTMLButtonElement>();
+  private readonly help: TextCell;
+  private readonly fieldRow: HTMLElement;
+  private readonly fieldLabel: TextCell;
+  private readonly fieldUnit: TextCell;
+  private readonly field: HTMLInputElement;
+  private readonly escapeRow: HTMLElement;
+  private readonly escape: HTMLInputElement;
+  private readonly sideRow: HTMLElement;
+  private readonly retrograde: HTMLInputElement;
+  private readonly startButton: HTMLButtonElement;
+  private readonly stopButton: HTMLButtonElement;
+  private readonly running: TextCell;
+  private readonly left: TextCell;
+  private readonly time: TextCell;
+  private readonly status: TextCell;
+  private input: BurnProgramPanelInput | null = null;
+  private refusalShown = false;
+
+  constructor(onStart: (program: BurnProgram) => void, onStop: () => void, onClose: () => void) {
+    this.element.hidden = true;
+    const head = el('div', 'node-head');
+    head.append(el('span', 'node-title', 'Burn program'), button('×', 'Close (a running program goes on)', onClose, 'node-close'));
+    const kinds = el('div', 'burn-program-kinds');
+    for (const kind of KINDS) {
+      const b = button(BURN_PROGRAM_NAMES[kind], HELP[kind], () => this.choose(kind));
+      this.kindButtons.set(kind, b);
+      kinds.append(b);
+    }
+    const help = el('div', 'pump-hint', '');
+    this.help = new TextCell(help);
+
+    this.fieldRow = el('label', 'readout burn-program-field');
+    const fieldLabel = el('span', 'readout-label', '');
+    this.fieldLabel = new TextCell(fieldLabel);
+    this.field = el('input', 'burn-program-input');
+    this.field.type = 'number';
+    this.field.step = 'any';
+    const unit = el('span', 'readout-label', '');
+    this.fieldUnit = new TextCell(unit);
+    this.fieldRow.append(fieldLabel, this.field, unit);
+
+    this.escapeRow = el('label', 'readout burn-program-check');
+    this.escape = el('input');
+    this.escape.type = 'checkbox';
+    this.escapeRow.append(this.escape, el('span', 'readout-label', 'Escape (leave this sphere)'));
+    this.escape.addEventListener('change', () => this.refresh());
+
+    this.sideRow = el('label', 'readout burn-program-check');
+    this.retrograde = el('input');
+    this.retrograde.type = 'checkbox';
+    this.sideRow.append(this.retrograde, el('span', 'readout-label', 'Retrograde'));
+
+    const actions = el('div', 'node-time');
+    this.startButton = button('Start', 'Start the program: it sets the throttle and SAS until it is done', () => {
+      const program = programFromChoice(this.kind, Number(this.field.value), this.escape.checked, this.retrograde.checked);
+      if (typeof program === 'string') this.status.set(program);
+      else onStart(program);
+    }, 'node-delete node-warp');
+    this.stopButton = button('Stop', 'Stop the program and shut the throttle', onStop, 'node-delete');
+    actions.append(this.startButton, this.stopButton);
+
+    const line = (label: string): TextCell => {
+      const row = el('div', 'readout');
+      const value = el('span', 'readout-value', '—');
+      row.append(el('span', 'readout-label', label), value);
+      this.element.append(row);
+      return new TextCell(value);
+    };
+    this.element.append(head, kinds, help, this.fieldRow, this.escapeRow, this.sideRow, actions);
+    this.running = line('Running');
+    this.left = line('Δv to go');
+    this.time = line('Burn time left');
+    const status = el('div', 'pump-status', '');
+    this.status = new TextCell(status);
+    this.element.append(status);
+    // Typing a number must not fly the ship: keys stay in the field.
+    this.field.addEventListener('keydown', (event) => event.stopPropagation());
+    this.choose('apoapsis');
+  }
+
+  get open(): boolean {
+    return !this.element.hidden;
+  }
+
+  /** Opens the window, with a program kind chosen if given (the node panel's "Burn automatically" opens on Burn the node). */
+  show(kind?: BurnProgramKind): void {
+    this.element.hidden = false;
+    if (kind) this.choose(kind);
+  }
+
+  hide(): void {
+    this.element.hidden = true;
+  }
+
+  private choose(kind: BurnProgramKind): void {
+    this.kind = kind;
+    const field = FIELD[kind];
+    if (field) {
+      this.fieldLabel.set(field.label);
+      this.fieldUnit.set(field.unit);
+      this.field.value = String(field.initial);
+    }
+    this.help.set(HELP[kind]);
+    this.status.set('');
+    this.refresh();
+  }
+
+  private refresh(): void {
+    for (const [kind, b] of this.kindButtons) b.classList.toggle('pump-from', kind === this.kind);
+    this.fieldRow.hidden = FIELD[this.kind] === null || (this.kind === 'apoapsis' && this.escape.checked);
+    this.escapeRow.hidden = this.kind !== 'apoapsis';
+    this.sideRow.hidden = this.kind !== 'deltaV';
+    this.update(this.input);
+  }
+
+  /** Redraws from the flown vessel; null hides the window. */
+  update(input: BurnProgramPanelInput | null): void {
+    this.input = input;
+    if (!input) {
+      this.element.hidden = true;
+      return;
+    }
+    if (this.element.hidden) return;
+    const readout = input.readout;
+    const refusal = input.landed ? 'Not while landed' : this.kind === 'node' && !input.hasNode ? 'Place a maneuver node first' : null;
+    this.startButton.disabled = refusal !== null;
+    this.startButton.textContent = readout ? 'Replace' : 'Start';
+    this.stopButton.disabled = readout === null;
+    if (refusal) this.status.set(refusal);
+    else if (this.refusalShown) this.status.set('');
+    this.refusalShown = refusal !== null;
+    if (!readout) {
+      this.running.set('None');
+      this.left.set('—');
+      this.time.set('—');
+      return;
+    }
+    this.running.set(programName(readout.program));
+    this.left.set(formatSpeed(readout.leftMS));
+    this.time.set(readout.waitS > 0 ? `starts in ${formatClock(readout.waitS)}` : readout.burnTimeS === null ? 'No engine' : formatClock(readout.burnTimeS));
+  }
+}
+
+/** A running program in words: "Raise apoapsis to 1,000 km". */
+export function programName(program: BurnProgram): string {
+  switch (program.kind) {
+    case 'apoapsis':
+      return program.escape ? 'Escape' : `Apoapsis to ${formatDistance(program.altitudeM)}`;
+    case 'periapsis':
+      return `Periapsis to ${formatDistance(program.altitudeM)}`;
+    case 'deltaV':
+      return `Δv ${program.side}`;
+    default:
+      return BURN_PROGRAM_NAMES[program.kind];
+  }
+}

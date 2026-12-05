@@ -28,6 +28,10 @@ export interface NodePanelActions {
   addAfter(): void;
   /** The same burn one orbit later (Milestone UX). */
   copyAfter(): void;
+  /** Start (or stop) a "Burn the node" program (2026-12-05). */
+  burnAutomatically(): void;
+  /** Show or hide the path the burn really flies, on the map (2026-12-05). */
+  toggleRealPath(): void;
 }
 
 /** "in 00:12:30", or "00:00:05 ago" once passed. */
@@ -64,6 +68,9 @@ export class NodePanel {
   private readonly add: HTMLButtonElement;
   private readonly copy: HTMLButtonElement;
   private readonly warpButton: HTMLButtonElement;
+  private readonly autoButton: HTMLButtonElement;
+  private readonly realPathButton: HTMLButtonElement;
+  private readonly longWarning: HTMLElement;
   /** Extra controls added by later steps (warp to the node). */
   readonly extras = el('div', 'node-extras');
 
@@ -108,6 +115,9 @@ export class NodePanel {
     this.approach = line('Closest');
     this.approachRow = this.element.lastElementChild as HTMLElement;
     this.approachRow.hidden = true;
+    this.longWarning = el('div', 'pump-status node-long-burn', 'Long burn: the result will differ from the plan. Use "Burn automatically" and "Show real path".');
+    this.longWarning.hidden = true;
+    this.element.append(this.longWarning);
 
     const time = el('div', 'node-time');
     const orbit = (count: 1 | -1) => {
@@ -128,7 +138,9 @@ export class NodePanel {
     this.warpButton = button('Warp to node', 'Warp until it is time to start the burn', () => actions.warpToNode(), 'node-delete node-warp');
     this.add = button('Add node after', 'Plan another burn on the path this one leaves', () => actions.addAfter(), 'node-delete node-warp');
     this.copy = button('Copy node', 'The same burn again, one orbit later', () => actions.copyAfter(), 'node-delete node-warp');
-    this.extras.append(this.warpButton, this.add, this.copy);
+    this.autoButton = button('Burn automatically', 'Let the ship burn this node by itself: it waits for the start, steers and stops when done', () => actions.burnAutomatically(), 'node-delete node-warp');
+    this.realPathButton = button('Show real path', 'Draw on the map the path this burn really flies, thrusting all the way', () => actions.toggleRealPath(), 'node-delete node-warp');
+    this.extras.append(this.warpButton, this.add, this.copy, this.autoButton, this.realPathButton);
     time.title = 'Move the node earlier or later';
     this.element.append(time, this.extras);
     this.element.append(button('Delete node', 'Remove the node (Delete key)', () => actions.remove(), 'node-delete'));
@@ -145,6 +157,8 @@ export class NodePanel {
     place: { index: number; count: number } = { index: 0, count: 1 },
     /** The closest approach to the target vessel after this node: the text, or null with no target vessel. */
     approach: string | null = null,
+    /** Whether a "Burn the node" program runs, and whether the real path is shown (2026-12-05). */
+    burning: { readonly auto: boolean; readonly realPath: boolean } = { auto: false, realPath: false },
   ): void {
     this.element.hidden = figures === null;
     if (!figures) return;
@@ -163,7 +177,22 @@ export class NodePanel {
     this.total.set(formatSpeed(figures.totalMS));
     this.when.set(timeText(figures.timeToNodeS));
     this.burn.set(!figures.first ? '—' : figures.burnTimeS === null ? 'No engine' : formatClock(figures.burnTimeS));
-    this.start.set(figures.startInS === null ? '—' : figures.startInS > 0 ? formatClock(figures.startInS) : 'Now');
+    // A long burn starts well before the node and ends well after it: the panel shows the window.
+    const endInS = figures.startInS !== null && figures.burnTimeS !== null ? figures.startInS + figures.burnTimeS : null;
+    this.start.set(
+      figures.startInS === null
+        ? '—'
+        : figures.longBurn && endInS !== null
+          ? `${figures.startInS > 0 ? formatClock(figures.startInS) : 'Now'} → ends ${formatClock(Math.max(0, endInS))}`
+          : figures.startInS > 0
+            ? formatClock(figures.startInS)
+            : 'Now',
+    );
+    this.longWarning.hidden = !figures.longBurn;
+    this.autoButton.hidden = !figures.first;
+    this.autoButton.textContent = burning.auto ? 'Stop auto-burn' : 'Burn automatically';
+    this.realPathButton.hidden = !figures.first || !(figures.longBurn || burning.realPath);
+    this.realPathButton.textContent = burning.realPath ? 'Hide real path' : 'Show real path';
     const outcome = figures.outcome;
     this.outcome.set(
       !figures.reached
