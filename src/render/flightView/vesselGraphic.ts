@@ -43,9 +43,9 @@ function drawVesselNow(graphics: Graphics, assembly: Assembly, legsOut: number, 
   // its sides are already right where it sits, only its top and bottom swap.
   const pen = (part: StackPart): Graphics => (part.reversed ? (upsideDown(g, part.centreM) as unknown as Graphics) : g);
   // A part lying on its side (Milestone SFS) is drawn upright about its own centre, then every point is turned a quarter about it.
-  const drawTurned = (part: StackPart): void => {
+  const drawTurned = (part: StackPart, fold = 0): void => {
     const upright: StackPart = { ...part, turns: undefined, bottomM: part.centreM - part.heightM / 2 };
-    drawPart(quarterTurned(g, drawnX(part), part.centreM, part.turns === 1 ? 1 : 3) as unknown as Graphics, upright, assembly);
+    drawPart(quarterTurned(g, drawnX(part), part.centreM, part.turns === 1 ? 1 : 3) as unknown as Graphics, upright, assembly, false, fold);
   };
   // Engines under an opaque shroud keep their nozzle in the hull drawing (a shroud hides the swing).
   const covered = new Set(animatedBells ? shroudsOf(assembly, true).flatMap((shroud) => shroud.engineIds) : []);
@@ -57,6 +57,8 @@ function drawVesselNow(graphics: Graphics, assembly: Assembly, legsOut: number, 
   };
   for (const part of assembly.sideParts) {
     if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true));
+    // A side part turned a quarter (2026-12-04), like a Radial Mount on top of a lying tank.
+    else if (isSideways(part)) drawTurned(part, panels[part.instanceId] ?? 0);
     else drawPart(placedPen(part), part, assembly, animatedBells && swings(part.def) && !part.reversed && !leanOf(assembly, part), panels[part.instanceId] ?? 0);
   }
   for (const column of [...assembly.columns].reverse()) {
@@ -195,6 +197,23 @@ function joinedFaces(part: StackPart, assembly: Assembly): JoinedFaces {
   return faces;
 }
 
+/**
+ * The side of a part away from its parent, in the part's own drawing (−1 or +1 along x; the sim's positive across is the
+ * drawing's −x). A part turned a quarter (drawn upright, then turned) is looked up by id so its turn counts.
+ */
+function outwardOf(part: StackPart, assembly: Assembly): -1 | 1 {
+  const own = assembly.allParts.find((candidate) => candidate.instanceId === part.instanceId) ?? part;
+  const parent = own.parentId === null ? undefined : assembly.allParts.find((candidate) => candidate.instanceId === own.parentId);
+  const fallback = part.acrossM > 0 ? -1 : 1;
+  if (!parent) return fallback;
+  const toward = { along: own.centreM - parent.centreM, across: own.acrossM - parent.acrossM };
+  if (!isSideways(own)) return toward.across > 0 ? -1 : toward.across < 0 ? 1 : fallback;
+  // The part's own left (positive across when upright), turned with it.
+  const up = partUp(own);
+  const left = toward.along * -up.across + toward.across * up.along;
+  return left > 0 ? -1 : 1;
+}
+
 /** Where a part is drawn across: the sim's positive across is the drawing's −x. */
 export const drawnX = (part: { readonly acrossM: number }): number => -part.acrossM;
 
@@ -205,8 +224,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   const half = d / 2;
   const cx = drawnX(part);
   const def = part.def;
-  // The side away from the part's parent, in the drawing (the sim's positive across is the drawing's −x).
-  const outward = part.acrossM > 0 ? -1 : 1;
+  const outward = outwardOf(part, assembly);
   // A surface-mounted part on its own (loose, in the parts list, or being carried) is drawn as it is on a vessel.
   if (def.overlay) drawOverlay(g, part);
   // A landing leg that is the root of a loose piece (not a side part of anything) is still drawn as a leg, folded.

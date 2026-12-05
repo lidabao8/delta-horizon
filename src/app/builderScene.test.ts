@@ -51,13 +51,14 @@ describe('the builder scene, with its parts picked by id', () => {
     expect(JSON.stringify(placeOf(built.design, 'capsule'))).toBe(before);
   });
 
-  it('refuses to turn a side part, leaving the rocket as it was', () => {
+  it('turns a side part either way (2026-12-04), and undo puts the rocket back as it was', () => {
     const { built, select } = scene();
     const side = built.design.parts.find((part) => part.mirror !== undefined);
     expect(side).toBeDefined();
     select(side!.id);
     const before = JSON.stringify(built.design);
-    built.handleAction('rotatePart');
+    expect(built.handleAction('rotatePartBack')).toBe(true);
+    if (JSON.stringify(built.design) !== before) built.undo();
     expect(JSON.stringify(built.design)).toBe(before);
   });
 

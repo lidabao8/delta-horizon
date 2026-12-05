@@ -50,6 +50,7 @@ describe('default bindings', () => {
       deleteSelected: 'Delete / Backspace',
       toggleSymmetry: 'R',
       rotatePart: 'E',
+      rotatePartBack: 'Q',
       flipPart: 'F',
       undo: 'Cmd+Z',
       redo: 'Shift+Cmd+Z',
@@ -74,7 +75,7 @@ describe('actionsForKey', () => {
     expect(actionsForKey(DEFAULT_BINDINGS, key('KeyA'))).toEqual(['rotateLeft']);
     expect(actionsForKey(DEFAULT_BINDINGS, key('Space'))).toEqual(['stage']);
     expect(actionsForKey(DEFAULT_BINDINGS, key('ShiftRight', { shiftKey: true }))).toEqual(['throttleUp']);
-    expect(actionsForKey(DEFAULT_BINDINGS, key('KeyQ'))).toEqual([]);
+    expect(actionsForKey(DEFAULT_BINDINGS, key('KeyU'))).toEqual([]);
   });
 
   it('still steers while Shift is held for throttle', () => {

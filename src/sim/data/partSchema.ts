@@ -381,3 +381,9 @@ export const isStageable = (part: PartDef): boolean =>
 /** Main parts that offer left and right side nodes for side parts. */
 /** Any main part has sides that other parts can attach to (Milestone 5: parts attach to whatever they touch). Side parts (legs, RCS blocks, side ports) do not. */
 export const hasSideNodes = (part: PartDef): boolean => !part.sideMount;
+
+/**
+ * Side parts that must stay upright (2026-12-04): legs and launch clamps meet the ground sideways, and a side docking
+ * port docks only across the axis. Every other part, side parts included, may be turned a quarter either way.
+ */
+export const staysUpright = (part: PartDef): boolean => Boolean(part.sideMount && (part.leg || part.launchClamp || part.dockingPort));

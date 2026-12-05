@@ -157,11 +157,9 @@ describe('the free builder: sizes, side parts, overlap and saving', () => {
     }
   });
 
-  it('refuses to turn a side part', () => {
-    const design = boosters();
-    expect(reorient(design, catalog, 'rd-l', 'turn')).toMatchObject({ ok: false });
-    const decoupler = turned(piece('radial-decoupler'));
-    expect(mergePiece(root(), decoupler, catalog, 0, capsuleDef.heightM / 2 + 0.1)).toMatchObject({ ok: false });
+  it('refuses to turn a landing leg (other side parts turn since 2026-12-04)', () => {
+    const leg = turned(piece('landing-leg'));
+    expect(mergePiece(root(), leg, catalog, 0, capsuleDef.heightM / 2 + 0.1)).toMatchObject({ ok: false });
   });
 
   it('never accepts an overlap the launch check would refuse, and its designs save and reload', () => {

@@ -5,7 +5,7 @@ import {
   type PartParams,
 } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
-import { hasSideNodes, isStageable } from '../data/partSchema';
+import { hasSideNodes, isStageable, staysUpright } from '../data/partSchema';
 import { DataError } from '../data/errors';
 import { assemble } from './assemble';
 import { overlapIssues } from './overlap';
@@ -97,8 +97,8 @@ export function stackIssues(blueprint: Blueprint, catalog: Catalog): string[] {
     if (params.crossfeed !== undefined && !def.radialDecoupler) {
       issues.push(`${where}.params.crossfeed: only radial decouplers have crossfeed, and "${def.name}" is not one`);
     }
-    if (part.place && part.place.rot !== 0 && def.sideMount) {
-      issues.push(`${where}.place.rot: "${def.name}" is a side part and stays upright for now`);
+    if (part.place && part.place.rot !== 0 && staysUpright(def)) {
+      issues.push(`${where}.place.rot: "${def.name}" stays upright`);
     }
     if (part.stage !== undefined && !isStageable(def)) {
       issues.push(`${where}.stage: "${def.name}" is not fired by the stage key, so it has no stage`);

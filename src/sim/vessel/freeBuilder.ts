@@ -1,5 +1,6 @@
 import type { Blueprint, PartInstance, Place } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
+import { staysUpright } from '../data/partSchema';
 import { isSurfaceMounted } from './surfaceMount';
 import { sizePart } from './sizing';
 import { partUp } from './assemble';
@@ -373,11 +374,16 @@ export function renamed(piece: Blueprint, taken: ReadonlySet<string>): Blueprint
   };
 }
 
-/** A piece turned a quarter counter-clockwise about its root's centre. */
-export function turned(piece: Blueprint): Blueprint {
+/** A piece turned a quarter counter-clockwise about its root's centre, or clockwise with `clockwise`. */
+export function turned(piece: Blueprint, clockwise = false): Blueprint {
   return {
     ...piece,
-    parts: placedParts(piece).map((part) => ({ ...part, place: { ...part.place, x: -part.place.y + 0, y: part.place.x, rot: ((part.place.rot + 1) % 4) as 0 | 1 | 2 | 3 } })),
+    parts: placedParts(piece).map((part) => ({
+      ...part,
+      place: clockwise
+        ? { ...part.place, x: part.place.y + 0, y: -part.place.x + 0, rot: ((part.place.rot + 3) % 4) as 0 | 1 | 2 | 3 }
+        : { ...part.place, x: -part.place.y + 0, y: part.place.x, rot: ((part.place.rot + 1) % 4) as 0 | 1 | 2 | 3 },
+    })),
   };
 }
 
@@ -473,9 +479,9 @@ export function mergePiece(rocket: Blueprint, piece: Blueprint, catalog: Catalog
     const added: PartInstance = { ...instrument, id, attachedTo: { instanceId: hostId, node: 'overlay' }, place: { x, y, rot: 0, flip: false } };
     return { ok: true, rocket: { ...rocket, parts: [...rocket.parts, added] }, loose: [], ids: [id] };
   }
-  // Side parts stay upright for now.
-  const turnedSide = piece.parts.find((part) => part.place && part.place.rot !== 0 && catalog.parts[part.partId]?.sideMount);
-  if (turnedSide) return { ok: false, reason: `"${catalog.parts[turnedSide.partId]!.name}" is a side part and stays upright` };
+  // Legs, launch clamps and side docking ports stay upright (2026-12-04); other side parts may be turned.
+  const turnedSide = piece.parts.find((part) => part.place && part.place.rot !== 0 && staysUpright(catalog.parts[part.partId]!));
+  if (turnedSide) return { ok: false, reason: `"${catalog.parts[turnedSide.partId]!.name}" stays upright` };
   const taken = new Set(rocket.parts.map((part) => part.id));
   const added = moved(renamed(piece, taken), x, y);
   const rootId = rootOf(rocket).id;
@@ -567,11 +573,11 @@ export function pairTwins(rocket: Blueprint, first: readonly string[], second: r
  * that leaves it off the part it hung from, it is slid back so the faces meet
  * again (along the side it was on, else along the other axis).
  */
-export function reorient(rocket: Blueprint, catalog: Catalog, id: string, how: 'turn' | 'flip'): Merged {
+export function reorient(rocket: Blueprint, catalog: Catalog, id: string, how: 'turn' | 'turnBack' | 'flip'): Merged {
   const taken = lift(rocket, catalog, id);
   if (!taken) return { ok: false, reason: 'the root part stays as it is' };
   if (taken.loose.length > 0) return { ok: false, reason: 'taking it off would cut other parts loose' };
-  const piece = how === 'turn' ? turned(taken.piece) : flipped(taken.piece);
+  const piece = how === 'flip' ? flipped(taken.piece) : turned(taken.piece, how === 'turnBack');
   const first = mergePiece(taken.rest, piece, catalog, taken.at.x, taken.at.y, taken);
   if (first.ok) return first;
   const parentId = rocket.parts.find((part) => part.id === id)!.attachedTo!.instanceId;

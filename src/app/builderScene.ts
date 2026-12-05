@@ -6,7 +6,7 @@ const GRID_M = 0.25;
 const FINE_GRID_M = 0.125;
 import { drawnX } from '../render/flightView/vesselGraphic';
 import type { Blueprint } from '../sim/data/blueprintSchema';
-import type { PartDef } from '../sim/data/partSchema';
+import { staysUpright, type PartDef } from '../sim/data/partSchema';
 import type { Vec2 } from '../sim/math/vec2';
 import { blankWorkbench, emptyWorkbench, type LoosePiece, type Workbench } from '../sim/save/workbench';
 import { structureNote, structurePreview } from '../sim/vessel/structurePreview';
@@ -463,8 +463,9 @@ export class BuilderScene {
         this.toggleSymmetry();
         return true;
       case 'rotatePart':
+      case 'rotatePartBack':
       case 'flipPart':
-        this.reorientSelection(action === 'rotatePart' ? 'turn' : 'flip');
+        this.reorientSelection(action === 'rotatePart' ? 'turn' : action === 'rotatePartBack' ? 'turnBack' : 'flip');
         return true;
       case 'toggleEngineerPanel':
         this.toggleEngineerPanel();
@@ -571,20 +572,20 @@ export class BuilderScene {
   }
 
   /** Turns or flips the carried piece about its root (a new piece, the piece in hand). */
-  private reorientCarry(how: 'turn' | 'flip'): void {
+  private reorientCarry(how: 'turn' | 'turnBack' | 'flip'): void {
     const carry = this.carry!;
-    if (carry.piece.parts.some((part) => this.sim.catalog.parts[part.partId]?.sideMount)) {
-      this.say('Side parts (legs, RCS blocks, side ports, radial decouplers) stay upright.');
+    if (how !== 'flip' && carry.piece.parts.some((part) => staysUpright(this.sim.catalog.parts[part.partId]!))) {
+      this.say('Landing legs, launch clamps and side docking ports stay upright.');
       return;
     }
-    carry.piece = how === 'turn' ? turned(carry.piece) : flipped(carry.piece);
+    carry.piece = how === 'flip' ? flipped(carry.piece) : turned(carry.piece, how === 'turnBack');
     const { assembly, rootCentre } = this.pieceOf(carry.piece);
     carry.assembly = assembly;
     carry.rootCentre = rootCentre;
   }
 
   /** Turns or flips what is carried, or the selected part where it stands. */
-  private reorientSelection(how: 'turn' | 'flip'): void {
+  private reorientSelection(how: 'turn' | 'turnBack' | 'flip'): void {
     if (this.carry) {
       this.reorientCarry(how);
       return;
@@ -592,7 +593,7 @@ export class BuilderScene {
     if (!this.selectedId) return;
     const result = reorient(this.design, this.sim.catalog, this.selectedId, how);
     if (!result.ok) {
-      this.say(`Cannot ${how === 'turn' ? 'turn' : 'flip'} it there: ${result.reason}.`);
+      this.say(`Cannot ${how === 'flip' ? 'flip' : 'turn'} it there: ${result.reason}.`);
       return;
     }
     this.selectedId = result.ids[0] ?? null;
@@ -1145,7 +1146,7 @@ export class BuilderScene {
         stageNumber: instance?.stage !== undefined ? instance.stage + 1 : null,
         stageCount: this.stagingRows().length,
         canDelete: part.parentId !== null,
-        canTurn: part.parentId !== null && !part.def.sideMount,
+        canTurn: part.parentId !== null && !staysUpright(part.def),
         mirrored: instance?.mirror !== undefined,
         minThrustLimit: this.rules.minThrustLimit,
         // Parts an action group can do something with (Milestone UX).
@@ -1176,6 +1177,7 @@ export class BuilderScene {
         });
         break;
       case 'turn':
+      case 'turnBack':
       case 'flip':
         this.reorientSelection(action.kind);
         break;

@@ -40,6 +40,7 @@ export type BuilderMenuAction =
   | { readonly kind: 'resize'; readonly lengthDeltaM?: number; readonly diameterDeltaM?: number }
   | { readonly kind: 'stage'; readonly stage: number }
   | { readonly kind: 'turn' }
+  | { readonly kind: 'turnBack' }
   | { readonly kind: 'flip' }
   | { readonly kind: 'delete' }
   | { readonly kind: 'skin'; readonly skin: string | null }
@@ -103,7 +104,11 @@ export function builderMenuModel(facts: BuilderMenuFacts): BuilderMenuModel {
     );
   }
   if (facts.canTurn) {
-    items.push({ label: 'Turn a quarter (E)', action: { kind: 'turn' } }, { label: 'Flip (F)', action: { kind: 'flip' } });
+    items.push(
+      { label: 'Turn left a quarter (E)', action: { kind: 'turn' } },
+      { label: 'Turn right a quarter (Q)', action: { kind: 'turnBack' } },
+      { label: 'Flip (F)', action: { kind: 'flip' } },
+    );
   }
   if (facts.group !== undefined) {
     // One item that steps through none, 1 to 9: keys 1 to 9 act on a group in flight.

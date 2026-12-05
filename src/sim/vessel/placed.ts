@@ -125,7 +125,8 @@ export function assemblePlaced(blueprint: Blueprint, catalog: Catalog, places: R
         continue;
       }
       // Height first (highest first), then left before right, so mirrored twins come out in the same order on both sides.
-      const sideChildren = childrenOn(parent.id, isSideChild).sort(
+      // A side part turned a quarter (2026-12-04) can sit on a top or bottom face: it is still a side part, not a column.
+      const sideChildren = childrenOn(parent.id, (child) => isSideChild(child) || isSideMount(child)).sort(
         (a, b) => placeOf(b.id).y - placeOf(a.id).y || sideSign(b.attachedTo!.node) - sideSign(a.attachedTo!.node),
       );
       for (const child of sideChildren) {
@@ -139,7 +140,7 @@ export function assemblePlaced(blueprint: Blueprint, catalog: Catalog, places: R
       }
       for (const child of sideChildren) if (!isSideMount(child)) addColumn(child);
       // Top or bottom joins that are not this column's: off its axis, or a part lying on its side.
-      const offAxis = childrenOn(parent.id, (child) => !isSideChild(child) && !continuesColumn(parent, child)).sort(
+      const offAxis = childrenOn(parent.id, (child) => !isSideChild(child) && !isSideMount(child) && !continuesColumn(parent, child)).sort(
         (a, b) => (a.attachedTo!.node === b.attachedTo!.node ? 0 : a.attachedTo!.node === 'bottom' ? -1 : 1) || acrossOf(a.id) - acrossOf(b.id),
       );
       for (const child of offAxis) addColumn(child);

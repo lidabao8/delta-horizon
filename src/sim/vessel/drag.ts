@@ -101,6 +101,11 @@ export function dragProfile(assembly: Assembly): DragProfile {
     let legsNoseFirstM2 = 0;
     let legsTailFirstM2 = 0;
     for (const part of assembly.sideParts) {
+      // A side part turned a quarter (2026-12-04) shows its whole side to air along the axis, as a lying tank does.
+      if (isSideways(part) && !part.def.leg) {
+        lyingAreaM2 += part.diameterM * part.heightM;
+        continue;
+      }
       const nose = (part.reversed ? bottom(part) : top(part)) * faceArea(part.diameterM);
       const tail = (part.reversed ? top(part) : bottom(part)) * faceArea(part.diameterM);
       if (part.def.leg) {
