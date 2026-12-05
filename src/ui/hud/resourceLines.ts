@@ -4,7 +4,7 @@ import type { ResourceLine } from './flightHud';
 const HOUR_S = 3_600;
 const DAY_S = 86_400;
 
-/** One propellant tank's stored mass and capacity, optionally tagged with a fusion fuel key. */
+/** One tank's stored mass and capacity, optionally tagged with its fuel: 'solid' for a solid motor, or a fusion fuel key. */
 export interface FuelStore {
   readonly id: string;
   readonly fuel?: string;
@@ -74,6 +74,8 @@ export function buildResourceLines(input: ResourceLinesInput): ResourceLine[] {
   const lines: ResourceLine[] = [];
   let chemicalNowKg = 0;
   let chemicalMaxKg = 0;
+  let solidNowKg = 0;
+  let solidMaxKg = 0;
   const fusionTotals = new Map<string, { nowKg: number; maxKg: number }>();
 
   for (const tank of input.tanks) {
@@ -81,6 +83,11 @@ export function buildResourceLines(input: ResourceLinesInput): ResourceLine[] {
     if (tank.fuel === undefined) {
       chemicalNowKg += tank.nowKg;
       chemicalMaxKg += tank.maxKg;
+      continue;
+    }
+    if (tank.fuel === 'solid') {
+      solidNowKg += tank.nowKg;
+      solidMaxKg += tank.maxKg;
       continue;
     }
     const label = fusionFuelName(tank.fuel);
@@ -93,13 +100,22 @@ export function buildResourceLines(input: ResourceLinesInput): ResourceLine[] {
     }
   }
 
-  let totalPropellantMaxKg = chemicalMaxKg;
+  let totalPropellantMaxKg = chemicalMaxKg + solidMaxKg;
   if (chemicalMaxKg > 0) {
     lines.push({
       name: 'Propellant',
       now: chemicalNowKg,
       max: chemicalMaxKg,
       text: `${formatMass(chemicalNowKg)} / ${formatMass(chemicalMaxKg)}`,
+    });
+  }
+  // Solid motors' fuel is its own (2026-12-04): listed apart from the liquid propellant.
+  if (solidMaxKg > 0) {
+    lines.push({
+      name: 'Solid fuel',
+      now: solidNowKg,
+      max: solidMaxKg,
+      text: `${formatMass(solidNowKg)} / ${formatMass(solidMaxKg)}`,
     });
   }
 

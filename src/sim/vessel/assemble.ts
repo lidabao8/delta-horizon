@@ -147,10 +147,11 @@ export function assemble(blueprint: Blueprint, catalog: Catalog): Assembly {
 export type FusionFuel = 'deuterium' | 'helium3';
 
 /** What a tank holds or an engine (or RCS block, or fuel cell) burns: chemical propellant unless it is a fusion part (Milestone F). */
-export type FuelKind = 'propellant' | FusionFuel;
-export const fuelOf = (part: Pick<StackPart, 'fuel'>): FuelKind => part.fuel ?? 'propellant';
+/** The fuel a tank holds or an engine burns: liquid propellant, a solid motor's own solid fuel (2026-12-04), or a fusion fuel. */
+export type FuelKind = 'propellant' | 'solid' | FusionFuel;
+export const fuelOf = (part: Pick<StackPart, 'fuel' | 'def'>): FuelKind => part.fuel ?? (part.def.engine?.solid ? 'solid' : 'propellant');
 /** Each fuel's name for the player. */
-export const FUEL_NAMES: Readonly<Record<FuelKind, string>> = { propellant: 'Propellant', deuterium: 'Deuterium', helium3: 'Helium-3' };
+export const FUEL_NAMES: Readonly<Record<FuelKind, string>> = { propellant: 'Propellant', solid: 'Solid fuel', deuterium: 'Deuterium', helium3: 'Helium-3' };
 
 /** Propellant per tank instance, in kilograms. Part of a vessel's saved state. */
 export type PropellantState = Readonly<Record<string, number>>;

@@ -62,8 +62,11 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
       value: `${formatMass(vessel.propellant[partId] ?? 0)} / ${formatMass(part.propellantCapacityKg)}`,
       fraction: (vessel.propellant[partId] ?? 0) / part.propellantCapacityKg,
     });
-    actions.push({ label: 'Pump from here', title: 'Open the pump with this tank as the source', pump: { from: partId } });
-    actions.push({ label: 'Pump into here', title: 'Open the pump with this tank as the destination', pump: { to: partId } });
+    // A solid motor's fuel cannot be pumped (`pumpBlocker`), so it offers no pump.
+    if (fuelOf(part) !== 'solid') {
+      actions.push({ label: 'Pump from here', title: 'Open the pump with this tank as the source', pump: { from: partId } });
+      actions.push({ label: 'Pump into here', title: 'Open the pump with this tank as the destination', pump: { to: partId } });
+    }
   }
 
   // Milestone F: a fusion engine, or an empty fusion tank, switches between deuterium and helium-3.

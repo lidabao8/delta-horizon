@@ -1,4 +1,4 @@
-import { massParts, type Assembly, type StackPart } from '../vessel/assemble';
+import { fuelOf, massParts, type Assembly, type StackPart } from '../vessel/assemble';
 
 /**
  * What a vessel's parts do about electricity (Milestone 9), added up once per assembly. Every number is zero for a vessel with no
@@ -102,5 +102,5 @@ export const extendedSet = (panels: Readonly<Record<string, { readonly out: bool
   new Set(Object.entries(panels ?? {}).filter(([, state]) => state.out).map(([id]) => id));
 
 /** The tanks a fuel cell can burn from, in the vessel's part order. */
-/** The chemical propellant tanks a fuel cell draws on (fusion tanks, Milestone F, never feed one). */
-export const tankParts = (assembly: Assembly): readonly StackPart[] => assembly.allParts.filter((part) => part.propellantCapacityKg > 0 && part.fuel === undefined);
+/** The liquid propellant tanks a fuel cell draws on (never a solid motor's fuel or a fusion tank). */
+export const tankParts = (assembly: Assembly): readonly StackPart[] => assembly.allParts.filter((part) => part.propellantCapacityKg > 0 && fuelOf(part) === 'propellant');

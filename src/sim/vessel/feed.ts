@@ -88,8 +88,8 @@ function topology(assembly: Assembly): Topology {
     const queue: { part: StackPart; from: string | null }[] = [{ part: engine, from: null }];
     while (queue.length > 0) {
       const { part, from } = queue.shift()!;
-      // A solid motor's propellant is its own: no other engine draws on it, and it draws on no other tank.
-      // An engine reaches only tanks of the fuel it burns (Milestone F): chemical engines and RCS chemical tanks, a fusion engine its own fuel's.
+      // An engine reaches only tanks of the fuel it burns (`fuelOf`): liquid engines and RCS liquid tanks, a fusion engine its own
+      // fuel's, a solid motor solid fuel. A solid motor's fuel is its own: it draws on no other motor, nor they on it.
       if (part.propellantCapacityKg > 0 && (!part.def.engine?.solid || part === engine) && fuelOf(part) === fuelOf(engine)) reach.push(part);
       if (engine.def.engine?.solid && part === engine) continue;
       let next: StackPart[];

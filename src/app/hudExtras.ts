@@ -4,7 +4,7 @@ import type { FlightReadouts } from '../sim/world/readouts';
 import type { VesselStats } from '../sim/vessel/deltaV';
 import { remainingStats } from '../sim/world/flightPlanning';
 import { vesselAssembly } from '../sim/vessel/merged';
-import { fullPropellant } from '../sim/vessel/assemble';
+import { fuelOf, fullPropellant } from '../sim/vessel/assemble';
 import { cooledTo, fullAblatorKg, maxTempK } from '../sim/flight/heat';
 import { powerReadout } from '../sim/world/charge';
 import { airAt } from '../sim/bodies/atmosphere';
@@ -84,6 +84,8 @@ export class HudExtrasSource {
       if (part.fuel !== undefined) {
         fuelByPart.set(part.instanceId, part.fuel);
         if (part.def.tank) hasFusionTanks = true;
+      } else if (fuelOf(part) === 'solid') {
+        fuelByPart.set(part.instanceId, 'solid');
       }
     }
     const tanks: FuelStore[] = Object.entries(full).map(([id, maxKg]) => {
