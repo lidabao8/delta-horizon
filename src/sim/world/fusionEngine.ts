@@ -1,7 +1,6 @@
-import { G0_MS2 } from '../constants';
 import type { PartDef } from '../data/partSchema';
 import { clamp } from '../math/angles';
-import { massParts, type Assembly, type FusionFuel } from '../vessel/assemble';
+import { massParts, type Assembly } from '../vessel/assemble';
 
 /** Upfront fuel and electrical energy needed to light a fusion engine. */
 export interface IgnitionCost {
@@ -30,21 +29,6 @@ export function thrustShare(litAtS: number | null | undefined, nowS: number, def
   if (litAtS === null || litAtS === undefined) return 0;
   if (fusion.spoolS <= 0) return 1;
   return clamp((nowS - litAtS) / fusion.spoolS, 0, 1);
-}
-
-/**
- * Minimum propellant flow (kg/s) a lit fusion engine burns while idling at zero
- * throttle: `standbyFraction * thrustVacN / (ispS * g0)`. Defaults to vacuum Isp
- * for the selected `fuel` (default deuterium); returns 0 for non-fusion parts.
- */
-export function standbyFlowKgS(def: PartDef, ispS?: number, fuel: FusionFuel = 'deuterium'): number {
-  const engine = def.engine;
-  const fusion = engine?.fusion;
-  if (!engine || !fusion) return 0;
-  const stats = fuel === 'helium3' ? fusion.helium3 : engine;
-  const effectiveIspS = ispS ?? stats.ispVacS;
-  if (effectiveIspS <= 0) return 0;
-  return (fusion.standbyFraction * stats.thrustVacN) / (effectiveIspS * G0_MS2);
 }
 
 /**

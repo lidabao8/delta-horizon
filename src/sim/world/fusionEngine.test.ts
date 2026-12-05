@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { G0_MS2 } from '../constants';
 import { PartSchema, type PartDef } from '../data/partSchema';
 import type { Assembly, StackPart } from '../vessel/assemble';
 import {
   fusionPowerW,
   ignitionCost,
   radiatorThrottleLimit,
-  standbyFlowKgS,
   thrustShare,
 } from './fusionEngine';
 
@@ -29,7 +27,6 @@ const FUSION_DRIVE: PartDef = PartSchema.parse({
       ignitionKg: 25,
       ignitionJ: 1_000_000,
       spoolS: 30,
-      standbyFraction: 0.04,
       powerW: 30_000,
       wasteW: 6_000_000,
     },
@@ -57,7 +54,6 @@ const FUSION_TORCH: PartDef = PartSchema.parse({
       ignitionKg: 100,
       ignitionJ: 4_000_000,
       spoolS: 45,
-      standbyFraction: 0.04,
       powerW: 100_000,
       wasteW: 30_000_000,
     },
@@ -160,33 +156,6 @@ describe('thrustShare', () => {
   it('returns 1 immediately for non-fusion engines', () => {
     expect(thrustShare(100, 100, ION_ENGINE)).toBe(1);
     expect(thrustShare(null, 100, ION_ENGINE)).toBe(1);
-  });
-});
-
-describe('standbyFlowKgS', () => {
-  it('computes standbyFraction * thrustVacN / (ispS * g0)', () => {
-    const expectedDrive = (0.04 * 6000) / (20000 * G0_MS2);
-    expect(standbyFlowKgS(FUSION_DRIVE, 20000)).toBeCloseTo(expectedDrive);
-    expect(standbyFlowKgS(FUSION_DRIVE)).toBeCloseTo(expectedDrive);
-
-    const expectedTorch = (0.04 * 60000) / (12000 * G0_MS2);
-    expect(standbyFlowKgS(FUSION_TORCH, 12000)).toBeCloseTo(expectedTorch);
-  });
-
-  it('uses the supplied ispS and optional helium-3 engine stats', () => {
-    expect(standbyFlowKgS(FUSION_DRIVE, 10000)).toBeCloseTo((0.04 * 6000) / (10000 * G0_MS2));
-    expect(standbyFlowKgS(FUSION_DRIVE, undefined, 'helium3')).toBeCloseTo(
-      (0.04 * 4000) / (50000 * G0_MS2),
-    );
-    expect(standbyFlowKgS(FUSION_TORCH, 30000, 'helium3')).toBeCloseTo(
-      (0.04 * 45000) / (30000 * G0_MS2),
-    );
-  });
-
-  it('returns 0 for non-fusion parts or non-positive Isp', () => {
-    expect(standbyFlowKgS(ION_ENGINE, 4000)).toBe(0);
-    expect(standbyFlowKgS(FUSION_DRIVE, 0)).toBe(0);
-    expect(standbyFlowKgS(FUSION_DRIVE, -100)).toBe(0);
   });
 });
 

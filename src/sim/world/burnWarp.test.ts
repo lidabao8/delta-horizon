@@ -8,6 +8,7 @@ import type { Command } from './commands';
 import type { SimEvent } from './events';
 import { spawnInFlight } from './spawn';
 import { activeVessel, emptyWorld, type WorldState } from './state';
+import { burnStepS } from './burnWarp';
 import { tickWorld, warpFactor } from './warp';
 
 /** Milestone F: burn warp, thrusting at rails speeds with burn-warp engines. */
@@ -84,6 +85,21 @@ describe('burn warp (Milestone F)', () => {
     const b = activeVessel(flown.world)!.motion as { r: { x: number; y: number } };
     expect(Math.abs(flown.world.timeS - spanS)).toBeLessThan(0.02);
     expect(Math.hypot(a.r.x - b.r.x, a.r.y - b.r.y)).toBeLessThan(50);
+  });
+
+  it('a Torch burning at about 1 g (2026-12-04) takes short steps and still matches physics at 1× closely', () => {
+    const lit0 = run(fusionShip('fusion-torch'), 1, lit).world;
+    const vessel = activeVessel(lit0)!;
+    const burn = sim.catalog.tuning.fusion!.burnWarp;
+    expect(burnStepS(vessel, sim)).toBeLessThan(burn.maxStepDvMS * 2);
+    const warped = run(fusionShip('fusion-torch'), 9, lit).world;
+    const flown = run(fusionShip('fusion-torch'), Math.round(warped.timeS * 60), (tick) => (tick === 0 ? lit(0) : [])).world;
+    const a = activeVessel(warped)!.motion as { r: { x: number; y: number }; v: { x: number; y: number } };
+    const b = activeVessel(flown)!.motion as { r: { x: number; y: number }; v: { x: number; y: number } };
+    // About 6 km/s gained and 1,000 km flown in some 130 s; the rest of the gap is SAS turning in physics (burn warp holds the nose exactly).
+    expect(Math.hypot(b.v.x, b.v.y)).toBeGreaterThan(7000);
+    expect(Math.hypot(a.r.x - b.r.x, a.r.y - b.r.y)).toBeLessThan(1000);
+    expect(Math.hypot(a.v.x - b.v.x, a.v.y - b.v.y)).toBeLessThan(15);
   });
 
   it('a chemical engine is still refused warp past 4×', () => {

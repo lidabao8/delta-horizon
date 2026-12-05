@@ -13,8 +13,8 @@ import type { VesselState } from './state';
  * - a cold engine that is lit by its stage, switched on and given throttle ignites: it pays `ignitionKg` of its own fuel and
  *   `ignitionJ` of charge, then its thrust ramps from 0 to 1 over `spoolS` (`thrustShare`);
  * - if either cannot be paid it is refused (one event), and tried again each step while the throttle stays up;
- * - a hot engine goes cold when switched off, dropped or out of fuel, and must ignite again to restart;
- * - at zero throttle a hot engine keeps burning a standby flow (`fuelUpkeep.ts`) and makes power (`fusionChargeW`).
+ * - a hot engine goes cold when switched off, dropped, out of fuel or at zero throttle (2026-12-04: no idling, zero throttle is the
+ *   same as off), and must ignite again to restart; only a hot engine makes power (`fusionPowerOf`).
  * A vessel with no fusion engine comes back as the same object.
  */
 export function stepFusionEngines(
@@ -46,8 +46,8 @@ export function stepFusionEngines(
     const fuelKg = tier.reduce((sum, tank) => sum + (propellant[tank.instanceId] ?? 0), 0);
 
     if (state?.status === 'hot') {
-      if (!wanted || fuelKg <= 0) {
-        events.push({ type: 'fusionShutDown', timeS, vesselId: vessel.id, partId: id, reason: wanted ? 'fuel' : 'off' });
+      if (!wanted || fuelKg <= 0 || vessel.throttle <= 0) {
+        events.push({ type: 'fusionShutDown', timeS, vesselId: vessel.id, partId: id, reason: !wanted ? 'off' : fuelKg <= 0 ? 'fuel' : 'throttle' });
         continue;
       }
       next[id] = { status: 'hot', litAtS: state.litAtS, share: thrustShare(state.litAtS, timeS, part.def) };
@@ -90,7 +90,7 @@ export function stepFusionEngines(
   };
 }
 
-/** What hot fusion engines make (W), at any throttle. */
+/** What hot fusion engines make (W). An engine is hot only with the throttle up. */
 export const fusionPowerOf = (vessel: VesselState, assembly: Assembly): number =>
   vessel.fusion === undefined ? 0 : fusionPowerW(assembly, hotFusionEngines(vessel.fusion));
 

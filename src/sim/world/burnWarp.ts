@@ -2,7 +2,8 @@ import { getBody, bodyStateAt } from '../bodies/system';
 import { FIXED_DT_S } from '../constants';
 import { sasTarget } from '../flight/sas';
 import { vesselAssembly } from '../vessel/merged';
-import { advanceVessel, engineStatus, rcsFiring } from './advanceVessel';
+import { advanceVessel, engineStatus, netThrustN, rcsFiring } from './advanceVessel';
+import { massProps } from '../vessel/massProps';
 import { engineChargeDrawW, stepFusionEngines } from './fusionIgnition';
 import { fusionShare, hotFusionEngines, radiatorThrottleLimit } from './fusionEngine';
 import { extendedSet } from '../power/summary';
@@ -56,6 +57,13 @@ export function burnStepS(vessel: VesselState, sim: SimContext): number {
   const distanceM = Math.hypot(r.x, r.y);
   const speedMS = Math.max(Math.hypot(v.x, v.y), 1);
   let stepS = Math.min(tuning.maxStepS, tuning.stepOrbitFraction * Math.sqrt(distanceM ** 3 / body.mu));
+  // A hard burn (the fusion engines' Expanse-like thrust) adds only so much speed a step (vacuum thrust: the most it gives).
+  const assembly = vesselAssembly(vessel, sim.catalog);
+  const thrustN = netThrustN(engineStatus(vessel, assembly).burningEngines, 0);
+  if (thrustN > 0) {
+    const stepDvMS = Math.max(tuning.maxStepDvMS, tuning.stepDvSpeedFraction * speedMS);
+    stepS = Math.min(stepS, (stepDvMS * massProps(assembly, vessel.propellant).massKg) / thrustN);
+  }
   // Close to leaving the sphere of influence: no more than a share of the way to its edge per step.
   if (body.parentId !== null) stepS = Math.min(stepS, (tuning.soiApproachFraction * Math.max(body.soiRadiusM - distanceM, 0)) / speedMS);
   return Math.max(FIXED_DT_S, stepS);

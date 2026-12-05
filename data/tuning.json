@@ -52,6 +52,8 @@
     "burnWarp": {
       "stepOrbitFraction": 0.005,
       "maxStepS": 3600,
+      "maxStepDvMS": 5,
+      "stepDvSpeedFraction": 0.002,
       "airStepS": 0.25,
       "soiApproachFraction": 0.2,
       "maxStepsPerTick": 4000,

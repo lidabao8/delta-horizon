@@ -316,7 +316,11 @@ function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepR
   const burned = burnAdvanceFlown({ ...rails.world, timeS: world.timeS }, rails.world.timeS, sim);
   let next = burned.world;
   const out = [...events, ...rails.events, ...burned.events];
-  if (burned.ended && burned.ended !== 'destroyed' && isRailsWarp(next, tuning)) {
+  const stopped = activeVessel(next);
+  if (burned.ended === 'engines' && stopped && stopped.motion.kind === 'physics' && railsBlocker(stopped, sim) === null) {
+    // The burn ended mid-tick (fuel out, throttle shut) where the vessel may coast on rails: it goes on rails and warp carries on.
+    next = { ...next, vessels: next.vessels.map((vessel) => (vessel === stopped ? toRails(vessel, next.timeS) : vessel)) };
+  } else if (burned.ended && burned.ended !== 'destroyed' && isRailsWarp(next, tuning)) {
     const dropped = setWarp(next, 0, sim);
     next = dropped.world;
     const reason = burned.ended === 'atmosphere' ? 'atmosphere' : burned.ended === 'parachute' ? 'parachute' : 'engines';

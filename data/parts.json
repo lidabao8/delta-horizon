@@ -1050,20 +1050,19 @@
         "bottomCd": 1.5625
       },
       "engine": {
-        "thrustVacN": 10000,
+        "thrustVacN": 300000,
         "ispVacS": 20000,
         "ispSlS": 1000,
         "gimbalDeg": 1,
         "fusion": {
           "helium3": {
-            "thrustVacN": 7000,
+            "thrustVacN": 210000,
             "ispVacS": 50000,
             "ispSlS": 2500
           },
           "ignitionKg": 10,
           "ignitionJ": 1000000,
           "spoolS": 30,
-          "standbyFraction": 0.04,
           "powerW": 30000,
           "wasteW": 6000000
         },
@@ -1084,20 +1083,19 @@
         "bottomCd": 1.5625
       },
       "engine": {
-        "thrustVacN": 60000,
+        "thrustVacN": 1500000,
         "ispVacS": 12000,
         "ispSlS": 600,
         "gimbalDeg": 1,
         "fusion": {
           "helium3": {
-            "thrustVacN": 45000,
+            "thrustVacN": 1100000,
             "ispVacS": 30000,
             "ispSlS": 1500
           },
           "ignitionKg": 40,
           "ignitionJ": 4000000,
           "spoolS": 45,
-          "standbyFraction": 0.04,
           "powerW": 100000,
           "wasteW": 30000000
         },

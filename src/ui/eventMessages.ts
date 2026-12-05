@@ -121,7 +121,7 @@ export function eventMessage(
     case 'fusionIgnitionRefused':
       return concernsActive ? { text: event.reason === 'fuel' ? 'Fusion engine cannot light: not enough fusion fuel' : 'Fusion engine cannot light: not enough charge (it needs a full ignition charge)', tone: 'info' } : null;
     case 'fusionShutDown':
-      return concernsActive ? { text: event.reason === 'fuel' ? 'Fusion engine out of fuel: shut down' : 'Fusion engine shut down', tone: 'info' } : null;
+      return concernsActive ? { text: event.reason === 'fuel' ? 'Fusion engine out of fuel: shut down' : event.reason === 'throttle' ? 'Fusion engine off (throttle at zero)' : 'Fusion engine shut down', tone: 'info' } : null;
     case 'tankInflated':
       return concernsActive ? { text: 'Tank inflated', tone: 'good' } : null;
     case 'inflateRefused':

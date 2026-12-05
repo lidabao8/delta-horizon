@@ -99,8 +99,8 @@ const EngineSchema = z
     /**
      * A fusion engine (Milestone F): it burns deuterium or helium-3 (the blueprint's `fuel` param, default deuterium) from fusion
      * tanks only. `thrustVacN`/`ispVacS`/`ispSlS` above are its figures on deuterium; `helium3` gives them on helium-3. It must be
-     * lit (`ignitionKg` of its fuel and `ignitionJ` of charge, then `spoolS` to full thrust); while lit it burns `standbyFraction`
-     * of its full flow even at zero throttle, makes `powerW`, and gives off `wasteW` of heat its radiators must reject.
+     * lit (`ignitionKg` of its fuel and `ignitionJ` of charge, then `spoolS` to full thrust); while lit it makes `powerW` and gives
+     * off `wasteW` of heat its radiators must reject. At zero throttle it goes cold, as if switched off (no idling, 2026-12-04).
      */
     fusion: z
       .strictObject({
@@ -108,7 +108,6 @@ const EngineSchema = z
         ignitionKg: nonNegative,
         ignitionJ: nonNegative,
         spoolS: positive,
-        standbyFraction: z.number().min(0).max(1),
         powerW: nonNegative,
         wasteW: positive,
       })

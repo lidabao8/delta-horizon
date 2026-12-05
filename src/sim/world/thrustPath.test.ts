@@ -86,12 +86,14 @@ describe('thrustPath (Milestone F)', () => {
     const ticks = path.length - 1;
     const actual = run(start, ticks);
     const endVessel = activeVessel(actual)!;
-    expect(endVessel.motion.kind).toBe('physics');
-    if (endVessel.motion.kind !== 'physics') return;
+    // At burnout the ship goes back on rails where it stopped (2026-12-04), so its state there is the rails epoch.
+    expect(endVessel.motion.kind).toBe('rails');
+    if (endVessel.motion.kind !== 'rails') return;
+    expect(endVessel.motion.t0).toBe(actual.timeS);
 
     const last = path[path.length - 1]!;
     expect(last.bodyId).toBe(endVessel.bodyId);
-    expect(Math.hypot(last.x - endVessel.motion.r.x, last.y - endVessel.motion.r.y)).toBeLessThan(1e-3);
+    expect(Math.hypot(last.x - endVessel.motion.r0.x, last.y - endVessel.motion.r0.y)).toBeLessThan(1e-3);
     expect(actual.timeS - start.timeS).toBeLessThan(tuning.fusion!.burnWarp.pathAheadS);
   });
 

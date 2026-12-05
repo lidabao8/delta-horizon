@@ -51,7 +51,7 @@ export type SimEvent =
   /** A fusion engine could not be lit: too little of its fuel, or too little charge, for the ignition (Milestone F). */
   | { readonly type: 'fusionIgnitionRefused'; readonly timeS: number; readonly vesselId: string; readonly partId: string; readonly reason: 'fuel' | 'charge' }
   /** A hot fusion engine went cold: switched off or dropped (`off`), or out of fuel (Milestone F). */
-  | { readonly type: 'fusionShutDown'; readonly timeS: number; readonly vesselId: string; readonly partId: string; readonly reason: 'off' | 'fuel' }
+  | { readonly type: 'fusionShutDown'; readonly timeS: number; readonly vesselId: string; readonly partId: string; readonly reason: 'off' | 'fuel' | 'throttle' }
   /** An inflatable fusion tank was inflated by its stage. */
   | { readonly type: 'tankInflated'; readonly timeS: number; readonly vesselId: string; readonly partId: string }
   | { readonly type: 'parachuteDeployed'; readonly timeS: number; readonly vesselId: string }

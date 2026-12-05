@@ -124,6 +124,12 @@ export const TuningSchema = z
           stepOrbitFraction: positive,
           /** The longest step anywhere (s). */
           maxStepS: positive,
+          /**
+           * The most speed the engines may add in one step (2026-12-04, for the fusion engines' high thrust): `maxStepDvMS` (m/s), or
+           * `stepDvSpeedFraction` of the vessel's speed if that is more (a fast ship can take larger steps for the same accuracy).
+           */
+          maxStepDvMS: positive,
+          stepDvSpeedFraction: positive,
           /** The longest step inside an atmosphere (s). */
           airStepS: positive,
           /** A step crosses at most this share of the distance to the nearest child body's sphere of influence. */

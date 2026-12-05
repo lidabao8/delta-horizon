@@ -9,14 +9,13 @@ import { burnWarpOnly } from './burnWarp';
 import type { Command } from './commands';
 import type { SimEvent } from './events';
 import { engineStatus } from './advanceVessel';
-import { fusionShare, standbyFlowKgS } from './fusionEngine';
+import { fusionShare } from './fusionEngine';
 import { stepFusionEngines } from './fusionIgnition';
-import { upkeepFuel } from './fuelUpkeep';
 import { spawnInFlight } from './spawn';
 import { activeVessel, emptyWorld, type VesselState, type WorldState } from './state';
 import { tickWorld } from './warp';
 
-/** Milestone F step F3: fusion engines light, spool up, idle on standby, make power and go cold. */
+/** Milestone F step F3: fusion engines light, spool up, make power and go cold (at zero throttle too: no idling, 2026-12-04). */
 
 const sim = testSim();
 const cradle = getBody(sim.bodies, 'cradle');
@@ -111,28 +110,16 @@ describe('fusion engine ignition (Milestone F)', () => {
     expect(again.events.filter((event) => event.type === 'fusionIgnited')).toHaveLength(1);
   });
 
-  it('idles on standby at zero throttle, burning standbyFraction of its full flow', () => {
-    const vessel: VesselState = { ...ship().vessels[0]!, throttle: 0, fusion: { engine: { status: 'hot', litAtS: -100, share: 1 } } };
-    const dtS = 3600;
-    const after = upkeepFuel(vessel, 0, dtS, sim);
-    const expected = standbyFlowKgS(drive, undefined, 'deuterium') * dtS;
-    expect(expected).toBeCloseTo((fusion.standbyFraction * drive.engine!.thrustVacN) / (drive.engine!.ispVacS * 9.80665) * dtS, 9);
-    // Boil-off takes a little too; the standby burn is exactly the rest.
-    const { fusion: _cold, ...coldVessel } = vessel;
-    const cold = upkeepFuel(coldVessel, 0, dtS, sim);
-    expect(cold.propellant['tank']! - after.propellant['tank']!).toBeCloseTo(expected, 9);
-  });
-
-  it('makes power while hot', () => {
+  it('goes cold at zero throttle, as if switched off: no idling fuel and no power', () => {
     const start = ship(2, { chargeJ: 500_000 });
     const hot: WorldState = { ...start, vessels: [{ ...start.vessels[0]!, throttle: 0, fusion: { engine: { status: 'hot', litAtS: -100, share: 1 } } }] };
-    // Staged with the throttle at 0: the hot engine idles.
     const stage = (tick: number): Command[] => (tick === 0 ? [{ type: 'stage' }] : []);
-    const coldAfter = activeVessel(run(start, 60, stage).world)!.chargeJ ?? Infinity;
-    const hotAfter = activeVessel(run(hot, 60, stage).world)!.chargeJ ?? Infinity;
-    expect(activeVessel(run(hot, 60, stage).world)!.fusion?.['engine']?.status).toBe('hot');
-    // A second of the drive's 30 kW, give or take what the step does besides.
-    expect(hotAfter - coldAfter).toBeCloseTo(fusion.powerW * 1, -3);
+    const cold = run(start, 60, stage);
+    const idle = run(hot, 60, stage);
+    expect(idle.events.find((event) => event.type === 'fusionShutDown')).toMatchObject({ reason: 'throttle' });
+    expect(activeVessel(idle.world)!.fusion).toBeUndefined();
+    expect(activeVessel(idle.world)!.propellant).toEqual(activeVessel(cold.world)!.propellant);
+    expect(activeVessel(idle.world)!.chargeJ).toBeCloseTo(activeVessel(cold.world)!.chargeJ!, 6);
   });
 
   it('is held to the share of its waste heat the radiators can reject', () => {
