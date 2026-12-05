@@ -3,7 +3,7 @@
 > Generated from `data/*.json` by `src/sim/career/balanceTable.ts`. Do not edit by hand: run
 > `UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts` after a data change. The test fails while this file is stale.
 
-**55 parts, 35 tech nodes (7343 science in all), 17 milestones.**
+**56 parts, 35 tech nodes (7343 science in all), 17 milestones.**
 
 ## Parts
 
@@ -18,6 +18,7 @@
 | Vacuum Engine | 380 | ₣4,500 | 1.25 × 1.5 | 100 kN, Isp 375/90 s; gimbal 2° | Vacuum engine |
 | Lander Engine | 180 | ₣2,000 | 0.75 × 0.75 | 45 kN, Isp 315/270 s; gimbal 4° | Lander engine |
 | Radial Decoupler | 60 | ₣400 | 0.25 × 0.75 | radial decoupler | Side boosters |
+| Radial Mount | 40 | ₣200 | 0.25 × 0.75 | radial mount (never separates) | Side boosters |
 | Landing Leg | 90 | ₣700 | 0.375 × 1.5 | landing leg | Landing legs |
 | Drogue Chute | 25 | ₣250 | 0.5 × 0.25 | drogue 20 m² | Re-entry |
 | Solid Rocket Motor | 300 | ₣900 | 1 × 2 | 307.2 kN, Isp 250/225 s; solid, 2670 kg propellant | Sounding rockets |
@@ -83,7 +84,7 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Deep throttling | 45 | Stability system | orbit | thrust limit down to 10% |
 | Vacuum engine | 45 | Staging, Wider tanks, Stability system | reachSpace | Vacuum Engine |
 | Lander engine | 90 | Deep throttling | lumenFlyby | Lander Engine |
-| Side boosters | 45 | Staging, Heavy tanks | orbit | Radial Decoupler, Nose Cone, Strut, Fairing |
+| Side boosters | 45 | Staging, Heavy tanks | orbit | Radial Decoupler, Radial Mount, Nose Cone, Strut, Fairing |
 | Landing legs | 90 | Lander engine | — | Landing Leg |
 | Docking | 160 | Orbital navigation | orbit | Docking Port, Side Docking Port, RCS Block, SAS target, SAS antiTarget |
 | Basic instruments | 5 | Sounding rockets | — | Thermometer, Barometer |
