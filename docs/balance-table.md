@@ -59,8 +59,8 @@
 | Cryo Tank | — | ₣150/m³ | 2 × 3 | dry 12% of propellant; 0.5–4 m wide | Fusion propulsion |
 | Sphere Tank | — | ₣150/m³ | 3 × 3 | dry 7.000000000000001% of propellant; 1–6 m wide | Fusion propulsion |
 | Inflatable Sphere | — | ₣150/m³ | 1.25 × 1 | dry 2.5% of propellant; 1.25–1.25 m wide | Fusion propulsion |
-| Fusion Drive | 8000 | ₣60,000 | 2 × 3 | 10 kN, Isp 20000/1000 s; gimbal 1° | Fusion propulsion |
-| Fusion Torch | 25000 | ₣150,000 | 3.5 × 5 | 60 kN, Isp 12000/600 s; gimbal 1° | Fusion propulsion |
+| Fusion Drive | 8000 | ₣60,000 | 2 × 3 | 300 kN, Isp 20000/1000 s; gimbal 1° | Fusion propulsion |
+| Fusion Torch | 25000 | ₣150,000 | 3.5 × 5 | 1.5k kN, Isp 12000/600 s; gimbal 1° | Fusion propulsion |
 | Atmospheric Scoop | 1200 | ₣20,000 | 2 × 1.5 |  | Fusion propulsion |
 | Magnetic Scoop | 600 | ₣15,000 | 0.5 × 1.5 |  | Fusion propulsion |
 | Cryo-Cooler | 300 | ₣8,000 | 0.5 × 1 |  | Fusion propulsion |
