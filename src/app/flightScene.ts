@@ -127,6 +127,12 @@ function atmosphereBarInput(body: Body, appearance: BodyAppearance): AtmosphereB
   return { topAltitudeM: body.atmosphere.topAltitudeM, lowColor: low, highColor: appearance.skyHighColor ?? low };
 }
 
+/** A world kept for "revert 30 s / 3 min", with the real time it was kept at. */
+interface TrailEntry {
+  readonly world: WorldState;
+  readonly realS: number;
+}
+
 export class FlightScene {
   private world: WorldState;
   /** The world one step ago, for interpolating between steps. */
@@ -135,7 +141,10 @@ export class FlightScene {
   private revertPoint: WorldState;
   private liftedOff = false;
   /** Worlds kept as the flight goes (one every few seconds of flight time, the last few minutes), for "revert 30 s / 3 min". */
-  private trail: WorldState[] = [];
+  /** The revert history: kept worlds, each with the real (played) time it was kept at. */
+  private trail: TrailEntry[] = [];
+  /** Real seconds played in this flight scene: one fixed step per main-loop tick, whatever the warp; pauses don't count. */
+  private realS = 0;
   /** The world just before the most recent burn began (the throttle opening from nothing), for "revert to last burn". */
   private burnPoint: WorldState | null = null;
   private wreck: Wreck | null = null;
@@ -263,16 +272,17 @@ export class FlightScene {
     this.revertPoint = world;
   }
 
-  /** Whether there is somewhere to go back to: `burn` (before the last burn) or a number of seconds of flight time. */
+  /** Whether there is somewhere to go back to: `burn` (before the last burn) or a number of seconds of real (played) time. */
   canRevertBack(kind: 'burn' | number): boolean {
     return kind === 'burn' ? this.burnPoint !== null : this.trailPoint(kind) !== null;
   }
 
   /** The newest kept world at least `seconds` older than now, or the oldest kept one if the flight is younger than that. */
-  private trailPoint(seconds: number): WorldState | null {
+  private trailPoint(seconds: number): TrailEntry | null {
     if (this.trail.length === 0) return null;
-    const limit = this.world.timeS - seconds;
-    const older = this.trail.filter((entry) => entry.timeS <= limit);
+    // Real time, not game time (2026-12-04): "30 s ago" under 1000× warp is 30 s of play, not 30 s of flight.
+    const limit = this.realS - seconds;
+    const older = this.trail.filter((entry) => entry.realS <= limit);
     return older.length > 0 ? older[older.length - 1]! : this.trail[0]!;
   }
 
@@ -281,15 +291,19 @@ export class FlightScene {
    * happened since is undone; "revert to launch" still returns to lift-off.
    */
   revertBack(kind: 'burn' | number): void {
-    const target = kind === 'burn' ? this.burnPoint : this.trailPoint(kind);
+    const point = kind === 'burn' ? null : this.trailPoint(kind);
+    const target = kind === 'burn' ? this.burnPoint : point?.world;
     if (!target) return;
     const launchPoint = this.revertPoint;
     const lifted = this.liftedOff;
-    const kept = this.trail.filter((entry) => entry.timeS < target.timeS);
+    const kept = this.trail.filter((entry) => entry.world.timeS < target.timeS);
+    // Real time goes back with the flight, so the next "30 s ago" counts from the point returned to.
+    const realS = point ? point.realS : (kept.at(-1)?.realS ?? this.realS);
     this.load(target);
     this.revertPoint = launchPoint;
     this.liftedOff = lifted;
     this.trail = kept;
+    this.realS = realS;
   }
 
   /** The world and the point "revert to launch" returns to, for saving. */
@@ -305,14 +319,15 @@ export class FlightScene {
     this.liftedOff = activeVessel(world)?.launchedAtS != null;
   }
 
-  /** Keeps `before` in the revert history: one world every 5 s of flight time, the last 200 s; and the start of each burn. */
+  /** Keeps `before` in the revert history: one world every 5 s of real time, the last 200 s; and the start of each burn. */
   private keepTrail(before: WorldState): void {
     const flown = activeVessel(before);
     if (!flown) return;
+    const realS = this.realS;
     const last = this.trail[this.trail.length - 1];
-    if (!last || before.timeS - last.timeS >= 5) {
-      this.trail.push(before);
-      while (this.trail.length > 0 && before.timeS - this.trail[0]!.timeS > 200) this.trail.shift();
+    if (!last || realS - last.realS >= 5) {
+      this.trail.push({ world: before, realS });
+      while (this.trail.length > 0 && realS - this.trail[0]!.realS > 200) this.trail.shift();
     }
     const after = activeVessel(this.world);
     if (after && after.id === flown.id && flown.throttle === 0 && after.throttle > 0) this.burnPoint = before;
@@ -410,6 +425,7 @@ export class FlightScene {
     this.log = logForWorld(this.log, this.world);
     logTick(this.log, before, this.world, result.events, this.sim);
     this.keepTrail(before);
+    this.realS += FIXED_DT_S;
 
     // Once the sim has the node the player set (or has finished or dropped it), stop overriding it.
     if (this.plannedNodes && commands.length === 0) this.plannedNodes = null;
