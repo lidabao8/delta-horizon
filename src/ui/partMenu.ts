@@ -87,11 +87,13 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
     lines.push({ label: 'Thrust limit', value: percent(part.thrustLimit), fraction: part.thrustLimit });
     lines.push({ label: 'Gimbal', value: def.engine.gimbalDeg ? `${def.engine.gimbalDeg}° either way` : 'Fixed' });
     const floor = Math.max(0.01, allowed(world.career, sim.catalog).minThrustLimit);
-    actions.push({
-      label: off ? 'Switch on' : 'Switch off',
-      title: off ? 'Let this engine burn again' : 'Stop this engine burning, lit or not (to push one way with some engines only)',
-      command: { type: 'setEngineEnabled', partId, enabled: off },
-    });
+    if (engineLit(vessel, part) || off) {
+      actions.push({
+        label: off ? 'Activate engine' : 'Shut down engine',
+        title: off ? 'Let this engine burn again' : 'Stop this engine burning (to push one way with some engines only)',
+        command: { type: 'setEngineEnabled', partId, enabled: off },
+      });
+    }
     actions.push({
       label: '−10%',
       title: 'Lower the thrust limit',
@@ -120,6 +122,37 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
         ...(thrusting(vessel, sim) ? { refused: 'Not while an engine burns or RCS fires' } : {}),
       });
     }
+  }
+
+  // Firing one part now, out of the staging order (2026-12-05): what pressing its stage would do, for this part alone.
+  const own = vessel.blueprint.parts.find((candidate) => candidate.id === partId);
+  if (own?.stage !== undefined && own.stage >= vessel.nextStage) {
+    const fire = (label: string, title: string, refused?: string): void => {
+      actions.push({ label, title, command: { type: 'firePart', partId }, ...(refused ? { refused } : {}) });
+    };
+    if (def.decoupler || (def.radialDecoupler && !def.radialDecoupler.fixed)) fire('Decouple', 'Separate here now, whatever its stage');
+    else if (def.engine) fire('Activate engine', 'Light this engine now, whatever its stage');
+    else if (def.parachute) fire(vessel.parachute.status === 'stowed' ? 'Deploy parachute' : 'Parachute armed', 'Arm it now: it opens by itself once low and slow enough', vessel.parachute.status === 'stowed' ? undefined : 'Already armed');
+    else if (def.fairing) fire('Jettison fairing', 'Drop the fairing now');
+    else if (def.tank?.inflatable && own.params?.inflated !== true) fire('Inflate', 'Inflate it now (only in vacuum, at low dynamic pressure)');
+    else if (def.heatShield?.inflatedDiameterM && own.params?.inflated !== true) fire('Inflate heat shield', 'Inflate the shield now');
+    else if (def.launchClamp) fire('Release clamp', 'Let go of the pad now');
+  }
+
+  if (def.radialDecoupler && !def.radialDecoupler.fixed && own) {
+    const on = part.crossfeed;
+    lines.push({ label: 'Crossfeed', value: on ? 'On' : 'Off' });
+    actions.push({ label: on ? 'Crossfeed off' : 'Crossfeed on', title: on ? 'Stop this side feeding the core' : 'Let this side feed the core', command: { type: 'setCrossfeed', partId, on: !on } });
+  }
+
+  if (def.leg) {
+    lines.push({ label: 'Legs', value: vessel.legs.deployed ? 'Extended' : 'Retracted' });
+    actions.push({
+      label: vessel.legs.deployed ? 'Retract legs' : 'Extend legs',
+      title: 'Move every landing leg out or in (G)',
+      command: { type: 'toggleLegs' },
+      ...(vessel.motion.kind === 'landed' ? { refused: 'Not while standing on them' } : {}),
+    });
   }
 
   // A solar array or radiator is folded until the player extends it (2026-11-30); it works only when out.

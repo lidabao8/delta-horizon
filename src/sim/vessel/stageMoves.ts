@@ -10,13 +10,13 @@ import { autoStage, hasManualStaging } from './staging';
  */
 export type StageMove = { readonly kind: 'into'; readonly stage: number } | { readonly kind: 'insert'; readonly at: number };
 
-export function moveToStage(blueprint: Blueprint, id: string, move: StageMove, firstOpen = 0): Blueprint {
+export function moveToStage(blueprint: Blueprint, id: string, move: StageMove, firstOpen = 0, withTwin = true): Blueprint {
   const part = blueprint.parts.find((candidate) => candidate.id === id);
   if (!part || part.stage === undefined || part.stage < firstOpen) return blueprint;
   const target = move.kind === 'into' ? move.stage : move.at;
   if (target < firstOpen) return blueprint;
   if (move.kind === 'into' && !blueprint.parts.some((candidate) => candidate.stage === move.stage)) return blueprint;
-  const twin = part.mirror !== undefined ? blueprint.parts.find((candidate) => candidate.id === part.mirror && candidate.stage !== undefined && candidate.stage >= firstOpen) : undefined;
+  const twin = withTwin && part.mirror !== undefined ? blueprint.parts.find((candidate) => candidate.id === part.mirror && candidate.stage !== undefined && candidate.stage >= firstOpen) : undefined;
   const ids = new Set([id, ...(twin ? [twin.id] : [])]);
   const parts = blueprint.parts.map((candidate) => {
     if (ids.has(candidate.id)) return { ...candidate, stage: target };

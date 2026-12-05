@@ -1,3 +1,4 @@
+import { setCrossfeed } from '../vessel/builder';
 import { moveToStage, type StageMove } from '../vessel/stageMoves';
 import { sasRestAngle } from '../flight/attitude';
 import type { SasMode, VelocityReference } from '../flight/sas';
@@ -127,6 +128,13 @@ export type Command =
   | { readonly type: 'toggleLights' }
   /** Moves an unfired part (and its twin) to another unfired stage, or into a new one (2026-12-05: dragged in the staging list). */
   | { readonly type: 'setPartStage'; readonly partId: string; readonly move: StageMove }
+  /**
+   * Fires one unfired part now, out of the staging order (2026-12-05, the flight part menu): decouple, light an engine, arm a
+   * parachute, inflate, jettison a fairing. The part gets a stage of its own at the vessel's next stage, then that stage fires.
+   */
+  | { readonly type: 'firePart'; readonly partId: string }
+  /** Turns a radial decoupler's crossfeed (and its twin's) on or off in flight (2026-12-05). */
+  | { readonly type: 'setCrossfeed'; readonly partId: string; readonly on: boolean }
   /** Switches the vessel's RCS off or on (it only matters to a vessel with RCS blocks). */
   | { readonly type: 'toggleRcs' }
   /** Extends or retracts a solar array or radiator (a part of the vessel's own, by id). */
@@ -392,6 +400,20 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
     case 'setPartStage': {
       // Only the vessel's own parts (a docked partner keeps its staging), and only stages not yet fired.
       const blueprint = moveToStage(vessel.blueprint, command.partId, command.move, vessel.nextStage);
+      return blueprint === vessel.blueprint ? unchanged(world) : updated(world, { ...vessel, blueprint });
+    }
+
+    case 'firePart': {
+      const own = vessel.blueprint.parts.find((part) => part.id === command.partId);
+      if (!own || own.stage === undefined || own.stage < vessel.nextStage) return unchanged(world);
+      const blueprint = moveToStage(vessel.blueprint, command.partId, { kind: 'insert', at: vessel.nextStage }, vessel.nextStage, false);
+      const alone = { ...vessel, blueprint };
+      return stage(withVessel(world, alone), alone, sim);
+    }
+
+    case 'setCrossfeed': {
+      if (!vessel.blueprint.parts.some((part) => part.id === command.partId)) return unchanged(world);
+      const blueprint = setCrossfeed(vessel.blueprint, sim.catalog, command.partId, command.on);
       return blueprint === vessel.blueprint ? unchanged(world) : updated(world, { ...vessel, blueprint });
     }
 
