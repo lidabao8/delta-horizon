@@ -249,11 +249,47 @@ export function drawAtmoScoop(g: Pen, cx: number, y: number, h: number, d: numbe
   rivets(g, cx, y + h * 0.05, half * 0.9, Math.min(0.025, d * 0.015), PALETTE.bolt, 0.18, 2);
 }
 
+/** Interpolated geometry for a magnetic scoop between stowed (`unfold = 0`) and deployed (`unfold = 1`). */
+export interface MagScoopLayout {
+  readonly unfold: number;
+  readonly ease: number;
+  readonly ringCx: number;
+  readonly ringRx: number;
+  readonly ringRy: number;
+  readonly ringThick: number;
+  readonly netRings: readonly number[];
+  readonly spokes: number;
+  readonly glowAlpha: number;
+}
+
+/** Pure layout helper for `drawMagneticScoop` at any `unfold` in `[0, 1]`. */
+export function magScoopLayout(cx: number, h: number, d: number, outward: number, unfold = 0): MagScoopLayout {
+  const u = Math.max(0, Math.min(1, unfold));
+  const ease = u * u * (3 - 2 * u);
+  const span = Math.max(h, d * 3);
+  const stowedRx = d * 0.34;
+  const stowedRy = h * 0.44;
+  const deployedRx = span * 3.2;
+  const deployedRy = span * 3.8;
+  const ringRx = stowedRx + (deployedRx - stowedRx) * ease;
+  const ringRy = stowedRy + (deployedRy - stowedRy) * ease;
+  const stowedCx = cx + outward * (d * 0.08);
+  const deployedCx = cx + outward * (d * 0.15 + deployedRx);
+  const ringCx = stowedCx + (deployedCx - stowedCx) * ease;
+  const stowedThick = Math.min(d * 0.16, h * 0.075);
+  const ringThick = stowedThick * (1 + 0.6 * ease);
+  const netRings = u > 0.05 ? [0.76, 0.52, 0.28] : [];
+  const spokes = u > 0.05 ? 8 : 0;
+  const glowAlpha = 0.14 + 0.12 * ease;
+  return { unfold: u, ease, ringCx, ringRx, ringRy, ringThick, netRings, spokes, glowAlpha };
+}
+
 /**
  * A side-mounted magnetic scoop: an open superconducting collector ring held off the hull
- * by a mounting rail and support arms, with a faint magnetic field glow across its aperture.
+ * by a mounting rail and support arms. At `unfold = 0` it sits stowed against the hull;
+ * toward `unfold = 1` it spreads into a large net of concentric field coils.
  */
-export function drawMagneticScoop(g: Pen, cx: number, y: number, h: number, d: number, outward: number): void {
+export function drawMagneticScoop(g: Pen, cx: number, y: number, h: number, d: number, outward: number, unfold = 0): void {
   const half = d / 2;
   const cy = y + h / 2;
   const hullX = cx - outward * half;
@@ -261,30 +297,60 @@ export function drawMagneticScoop(g: Pen, cx: number, y: number, h: number, d: n
   const railX = outward > 0 ? hullX : hullX - railW;
   g.rect(railX, y + h * 0.14, railW, h * 0.72).fill(PALETTE.metalDark);
   g.rect(outward > 0 ? hullX + railW * 0.3 : hullX - railW * 0.7, y + h * 0.18, railW * 0.4, h * 0.64).fill(PALETTE.metalMid);
-  const ringThick = Math.min(d * 0.16, h * 0.075);
-  const ringCx = cx + outward * (d * 0.08);
-  const ringRx = d * 0.34;
-  const ringRy = h * 0.44;
+  const layout = magScoopLayout(cx, h, d, outward, unfold);
+  const { ease, ringCx, ringRx, ringRy, ringThick, netRings, spokes, glowAlpha } = layout;
+  const fromX = hullX + outward * railW * 0.6;
+  const armW = Math.max(0.025, d * 0.07);
   for (const dir of [-1, 1]) {
     const armY = cy + dir * ringRy * 0.82;
-    const fromX = hullX + outward * railW * 0.6;
-    g.moveTo(fromX, cy + dir * h * 0.28).lineTo(ringCx, armY).stroke({ color: PALETTE.metalMid, width: Math.max(0.025, d * 0.07) });
+    const armX = ringCx - outward * ringRx * 0.45 * ease;
+    g.moveTo(fromX, cy + dir * h * 0.28).lineTo(armX, armY).stroke({ color: PALETTE.metalMid, width: armW });
+  }
+  if (layout.unfold > 0.05) {
+    const innerRimX = ringCx - outward * ringRx;
+    g.moveTo(fromX, cy).lineTo(innerRimX, cy).stroke({ color: PALETTE.metalMid, width: armW * 1.15, alpha: ease });
   }
   const innerRx = Math.max(0.01, ringRx - ringThick * 0.4);
   const innerRy = Math.max(0.01, ringRy - ringThick * 0.4);
-  g.ellipse(ringCx, cy, innerRx, innerRy).fill({ color: COIL_GLOW, alpha: 0.14 });
+  g.ellipse(ringCx, cy, innerRx, innerRy).fill({ color: COIL_GLOW, alpha: glowAlpha });
   if (lod(1)) {
     g.ellipse(ringCx, cy, innerRx * 0.68, innerRy * 0.72).stroke({ color: 0x8ad8ff, width: Math.max(0.01, d * 0.022), alpha: 0.45 });
+  }
+  if (spokes > 0) {
+    const innerK = netRings[netRings.length - 1] ?? 0.28;
+    const spokeW = Math.max(0.015, ringThick * 0.28);
+    for (let i = 0; i < spokes; i += 1) {
+      const a = (i * 2 * Math.PI) / spokes;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      g.moveTo(ringCx + innerRx * innerK * ca, cy + innerRy * innerK * sa)
+        .lineTo(ringCx + ringRx * ca, cy + ringRy * sa)
+        .stroke({ color: PALETTE.metalMid, width: spokeW, alpha: 0.85 * ease });
+    }
+  }
+  for (const k of netRings) {
+    g.ellipse(ringCx, cy, ringRx * k, ringRy * k).stroke({ color: PALETTE.metalDark, width: ringThick * 0.55, alpha: 0.9 * ease });
+    g.ellipse(ringCx, cy, ringRx * k, ringRy * k).stroke({ color: COIL_GLOW, width: ringThick * 0.22, alpha: 0.85 * ease });
   }
   g.ellipse(ringCx, cy, ringRx, ringRy).stroke({ color: PALETTE.metalDark, width: ringThick });
   g.ellipse(ringCx, cy, ringRx, ringRy).stroke({ color: PALETTE.metalLight, width: ringThick * 0.56 });
   g.ellipse(ringCx, cy, ringRx, ringRy).stroke({ color: COIL_GLOW, width: ringThick * 0.24 });
   const clamp = Math.max(0.04, ringThick * 1.15);
-  for (const [px, py] of [
+  const nodes: [number, number][] = [
     [ringCx, cy + ringRy],
     [ringCx, cy - ringRy],
     [ringCx + outward * ringRx, cy],
-  ] as const) {
+  ];
+  if (layout.unfold > 0.2) {
+    nodes.push([ringCx - outward * ringRx, cy]);
+    if (lod(1)) {
+      const diag = Math.SQRT1_2;
+      for (const sx of [-1, 1]) {
+        for (const sy of [-1, 1]) nodes.push([ringCx + sx * ringRx * diag, cy + sy * ringRy * diag]);
+      }
+    }
+  }
+  for (const [px, py] of nodes) {
     g.rect(px - clamp / 2, py - clamp / 2, clamp, clamp).fill(PALETTE.copper);
     if (lod(1)) g.circle(px, py, clamp * 0.24).fill(0x9be6ff);
   }

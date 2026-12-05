@@ -11,7 +11,7 @@ import { band, box, crinkle, flange, hazard, led, lod, pipe, pipeRun, rivets, se
  * - **lander**: a wide gold-foil drum over a short straight cone in pale ceramic: a box on a cone.
  * - **heavy**: two tall turbopumps standing out at the shoulders, and a big bell girdled by its exhaust manifold.
  * - **nuclear**: a tall white reactor column with radiator fins at their true angles, a shield disc on top, a small nozzle.
- * - **ion**: no bell; a gold electronics box on a narrow neck over a wide, flat-faced discharge chamber with a gridded face.
+ * - **ion**: no bell; a narrow body and gold power core over a wide, flat gridded thruster face.
  * - **resisto** (Resistojet): a tiny copper heater coil under a white insulation cap, with a silver needle nozzle and a cable.
  * - **solid** (Solid Rocket Motor): a cream segmented casing with bolted joints, a flared aft skirt and a nozzle below it.
  * - **fusion** (Fusion Drive): a sleek white magnetic-confinement chamber ringed by copper coils over a slim magnetic nozzle.
@@ -58,7 +58,7 @@ export const BELLS: Readonly<Record<EngineKind, BellGeometry>> = {
   lander: { joint: 0.36, topHalf: 0.15, exitHalf: 0.32, flare: 1 },
   heavy: { joint: 0.6, topHalf: 0.17, exitHalf: 0.47, flare: 1.5 },
   nuclear: { joint: 0.34, topHalf: 0.11, exitHalf: 0.3, flare: 1.7 },
-  ion: { joint: 0.14, topHalf: 0.47, exitHalf: 0.47, flare: 1 },
+  ion: { joint: 0.14, topHalf: 0.48, exitHalf: 0.48, flare: 1 },
   resisto: { joint: 0.4, topHalf: 0.09, exitHalf: 0.25, flare: 1.3 },
   solid: { joint: 0.12, topHalf: 0.17, exitHalf: 0.3, flare: 1.2 },
   fusion: { joint: 0.44, topHalf: 0.14, exitHalf: 0.38, flare: 1.35 },
@@ -105,10 +105,11 @@ export const ENGINE_BODIES: Readonly<Record<EngineKind, readonly ProfilePiece[]>
     { t0: 0.9, t1: 1, r0: 0.46, r1: 0.46 },
   ],
   ion: [
-    { t0: 0.14, t1: 0.56, r0: 0.47, r1: 0.47 },
-    { t0: 0.56, t1: 0.64, r0: 0.14, r1: 0.14 },
-    { t0: 0.64, t1: 0.94, r0: 0.34, r1: 0.34 },
-    { t0: 0.94, t1: 1, r0: 0.3, r1: 0.3 },
+    { t0: 0.14, t1: 0.22, r0: 0.48, r1: 0.22 },
+    { t0: 0.22, t1: 0.58, r0: 0.22, r1: 0.22 },
+    { t0: 0.58, t1: 0.66, r0: 0.12, r1: 0.12 },
+    { t0: 0.66, t1: 0.94, r0: 0.22, r1: 0.22 },
+    { t0: 0.94, t1: 1, r0: 0.2, r1: 0.2 },
   ],
   resisto: [
     { t0: 0.4, t1: 0.46, r0: 0.14, r1: 0.14 },
@@ -282,20 +283,21 @@ export function drawEngine(g: Pen, def: PartDef, cx: number, y: number, h: numbe
       break;
     }
     case 'ion': {
-      // The discharge chamber (wide, dark, a copper magnet ring), a neck, and the gold electronics box on top.
-      piece(0.14, 0.56, 0.47, 0.47, PALETTE.metalDark);
-      g.rect(cx - W(0.47), at(0.3), W(0.94), h * 0.06).fill(PALETTE.copper);
-      g.rect(cx - W(0.47), at(0.5), W(0.94), h * 0.06).fill(PALETTE.metalMid);
-      stringers(g, cx, at(0.14), at(0.5), W(0.47), W(0.47), 8, shade(PALETTE.metalDark, 1.3), W(0.01));
-      rivets(g, cx, at(0.53), W(0.47), W(0.01), PALETTE.bolt, W(0.07));
-      piece(0.56, 0.64, 0.14, 0.14, PALETTE.metalBlack);
-      for (const k of [-1, 1]) pipeRun(g, cx + k * W(0.08), at(0.64), cx + k * W(0.3), at(0.56), W(0.015), PALETTE.copper);
-      piece(0.64, 0.94, 0.34, 0.34, PALETTE.foilGold);
-      crinkle(g, cx - W(0.34), at(0.64), W(0.68), h * 0.3, 7);
-      g.rect(cx - W(0.34), at(0.64), W(0.68), h * 0.03).fill(PALETTE.foilGoldDark);
-      led(g, cx - W(0.18), at(0.86), W(0.015), PALETTE.accentCyan);
-      led(g, cx - W(0.1), at(0.86), W(0.015), PALETTE.accentGreen);
-      piece(0.94, 1, 0.3, 0.3, PALETTE.metalMid);
+      // Short backing flare above the wide gridded face, narrow discharge column, slim neck, and compact gold power core.
+      piece(0.14, 0.22, 0.48, 0.22, PALETTE.metalMid);
+      rivets(g, cx, at(0.16), W(0.44), W(0.01), PALETTE.bolt, W(0.08));
+      piece(0.22, 0.58, 0.22, 0.22, PALETTE.metalDark);
+      for (const t of [0.3, 0.44]) g.rect(cx - W(0.23), at(t), W(0.46), h * 0.045).fill(PALETTE.copper);
+      g.rect(cx - W(0.22), at(0.53), W(0.44), h * 0.05).fill(PALETTE.metalMid);
+      stringers(g, cx, at(0.22), at(0.53), W(0.22), W(0.22), 5, shade(PALETTE.metalDark, 1.3), W(0.008));
+      piece(0.58, 0.66, 0.12, 0.12, PALETTE.metalBlack);
+      for (const k of [-1, 1]) pipeRun(g, cx + k * W(0.07), at(0.66), cx + k * W(0.19), at(0.56), W(0.012), PALETTE.copper);
+      piece(0.66, 0.94, 0.22, 0.22, PALETTE.foilGold);
+      crinkle(g, cx - W(0.22), at(0.66), W(0.44), h * 0.28, 7);
+      g.rect(cx - W(0.22), at(0.66), W(0.44), h * 0.03).fill(PALETTE.foilGoldDark);
+      led(g, cx - W(0.11), at(0.86), W(0.012), PALETTE.accentCyan);
+      led(g, cx - W(0.05), at(0.86), W(0.012), PALETTE.accentGreen);
+      piece(0.94, 1, 0.2, 0.2, PALETTE.metalMid);
       break;
     }
     case 'resisto': {

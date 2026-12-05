@@ -7,6 +7,7 @@ import {
   drawInflatableTank,
   drawMagneticScoop,
   drawSphereTank,
+  magScoopLayout,
 } from './fusion';
 
 interface Call {
@@ -69,10 +70,41 @@ describe('fusion part art', () => {
   it('draws Magnetic Scoop as a stroked ring on either side of a hull', () => {
     for (const outward of [-1, 1]) {
       const { pen, calls } = makeRecorder();
-      withTier(2, () => drawMagneticScoop(pen, 0, 0, 1.5, 0.5, outward));
+      withTier(2, () => drawMagneticScoop(pen, 0, 0, 1.5, 0.5, outward, 0));
       expect(calls.filter((c) => c.op === 'ellipse').length).toBeGreaterThanOrEqual(4);
       expect(calls.filter((c) => c.op === 'stroke').length).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it('computes a monotonic Magnetic Scoop unfold layout that expands well past the part bounds', () => {
+    for (const outward of [-1, 1]) {
+      const stowed = magScoopLayout(0, 1.5, 0.5, outward, -0.2);
+      const mid = magScoopLayout(0, 1.5, 0.5, outward, 0.5);
+      const deployed = magScoopLayout(0, 1.5, 0.5, outward, 1.4);
+      expect(stowed.unfold).toBe(0);
+      expect(deployed.unfold).toBe(1);
+      expect(mid.ringRx).toBeGreaterThan(stowed.ringRx);
+      expect(deployed.ringRx).toBeGreaterThan(mid.ringRx);
+      expect(mid.ringRy).toBeGreaterThan(stowed.ringRy);
+      expect(deployed.ringRy).toBeGreaterThan(mid.ringRy);
+      expect(deployed.ringRx * 2).toBeGreaterThan(0.5 * 10);
+      expect(deployed.ringRy * 2).toBeGreaterThan(1.5 * 5);
+      expect(stowed.netRings).toHaveLength(0);
+      expect(deployed.netRings.length).toBeGreaterThanOrEqual(3);
+      expect(deployed.spokes).toBeGreaterThanOrEqual(8);
+      // Inner rim stays outward of the hull face (-outward * d / 2).
+      const hullX = -outward * 0.25;
+      expect((deployed.ringCx - outward * deployed.ringRx - hullX) * outward).toBeGreaterThan(0);
+    }
+  });
+
+  it('draws concentric field coils and spokes when Magnetic Scoop is unfolded', () => {
+    const stowed = makeRecorder();
+    const deployed = makeRecorder();
+    withTier(2, () => drawMagneticScoop(stowed.pen, 0, 0, 1.5, 0.5, 1, 0));
+    withTier(2, () => drawMagneticScoop(deployed.pen, 0, 0, 1.5, 0.5, 1, 1));
+    expect(deployed.calls.filter((c) => c.op === 'ellipse').length).toBeGreaterThan(stowed.calls.filter((c) => c.op === 'ellipse').length);
+    expect(deployed.calls.filter((c) => c.op === 'stroke').length).toBeGreaterThan(stowed.calls.filter((c) => c.op === 'stroke').length);
   });
 
   it('draws Cryo-Cooler as a finned box across all detail tiers', () => {

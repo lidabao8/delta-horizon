@@ -60,24 +60,24 @@ function along(name: string, stops: readonly Stop[]): FillGradient {
 }
 
 const PLASMA_ENVELOPE: readonly Stop[] = [
-  [0, 'rgba(255,236,200,0.95)'],
-  [0.08, 'rgba(255,150,70,0.85)'],
-  [0.3, 'rgba(255,90,120,0.55)'],
-  [0.6, 'rgba(170,70,230,0.3)'],
+  [0, 'rgba(255,236,200,0.88)'],
+  [0.09, 'rgba(255,150,70,0.56)'],
+  [0.3, 'rgba(255,90,120,0.35)'],
+  [0.6, 'rgba(170,70,230,0.22)'],
   [1, 'rgba(90,60,200,0)'],
 ];
 const PLASMA_ENVELOPE_HOT: readonly Stop[] = [
-  [0, 'rgba(255,252,235,0.95)'],
-  [0.12, 'rgba(255,190,85,0.85)'],
-  [0.35, 'rgba(255,110,150,0.55)'],
-  [0.68, 'rgba(185,90,240,0.28)'],
+  [0, 'rgba(255,252,235,0.88)'],
+  [0.12, 'rgba(255,190,85,0.56)'],
+  [0.35, 'rgba(255,110,150,0.35)'],
+  [0.68, 'rgba(185,90,240,0.2)'],
   [1, 'rgba(100,70,210,0)'],
 ];
 const PLASMA_ENVELOPE_VIOLET: readonly Stop[] = [
-  [0, 'rgba(255,220,210,0.9)'],
-  [0.14, 'rgba(255,115,105,0.78)'],
-  [0.4, 'rgba(220,75,185,0.52)'],
-  [0.7, 'rgba(135,55,235,0.3)'],
+  [0, 'rgba(255,220,210,0.82)'],
+  [0.14, 'rgba(255,115,105,0.5)'],
+  [0.4, 'rgba(220,75,185,0.33)'],
+  [0.7, 'rgba(135,55,235,0.22)'],
   [1, 'rgba(70,45,185,0)'],
 ];
 const PLASMA_RAY: readonly Stop[] = [
@@ -104,23 +104,19 @@ const SPARK: readonly Stop[] = [
   [1, 'rgba(255,255,255,0)'],
 ];
 const AIR_ENVELOPE: readonly Stop[] = [
-  [0, 'rgba(255,255,255,0.7)'],
-  [0.25, 'rgba(235,242,255,0.35)'],
+  [0, 'rgba(255,255,255,0.62)'],
+  [0.25, 'rgba(235,242,255,0.24)'],
   [1, 'rgba(220,232,255,0)'],
 ];
 const AIR_RAY: readonly Stop[] = [
-  [0, 'rgba(255,255,255,0.8)'],
-  [0.4, 'rgba(240,246,255,0.3)'],
+  [0, 'rgba(255,255,255,0.72)'],
+  [0.4, 'rgba(240,246,255,0.25)'],
   [1, 'rgba(240,246,255,0)'],
 ];
 
-/** The leading face: outline points in the front part of the shape, ordered across the flow. */
-function leadingFace(shape: FlowShape, depthFraction: number): Vec2[] {
-  const limit = shape.front + (shape.back - shape.front) * depthFraction + 0.05;
-  return shape.points.filter((p) => p.x <= limit).sort((a, b) => a.y - b.y);
-}
-
-/** Samples the upstream boundary of a closed convex outline at `count` evenly spaced y values across [minY, maxY]. */
+/** Inset fraction from extreme minY/maxY so grazing flat side walls do not snap across the hull at 0 deg AoA. */
+const PROFILE_EDGE_INSET = 0.02;
+/** Samples the upstream boundary of a closed convex outline at `count` evenly spaced y values across its span. */
 export function frontProfile(shape: FlowShape, count = 24): Vec2[] {
   const pts = shape.points;
   const n = pts.length;
@@ -135,7 +131,8 @@ export function frontProfile(shape: FlowShape, count = 24): Vec2[] {
   if (span < 1e-6) return [];
   const out: Vec2[] = [];
   for (let i = 0; i < count; i += 1) {
-    const y = minY + (i / (count - 1)) * span;
+    const u = PROFILE_EDGE_INSET + (1 - 2 * PROFILE_EDGE_INSET) * (i / (count - 1));
+    const y = minY + u * span;
     let bestX = Infinity;
     for (let j = 0; j < n; j += 1) {
       const a = pts[j]!;
@@ -165,11 +162,11 @@ export function frontProfile(shape: FlowShape, count = 24): Vec2[] {
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
-/** Multi-frequency flicker in [-1, 1] for frame-to-frame and along-hull variation. */
+/** Smooth multi-frequency drift in [-1, 1] for gentle frame-to-frame and along-hull variation. */
 function turbulence(timeS: number, seed: number, offset: number, active: boolean): number {
   if (!active) return 0;
   const p = seed * 1.73 + offset;
-  return 0.45 * Math.sin(timeS * 13.7 + p) + 0.35 * Math.sin(timeS * 29.3 + p * 1.9) + 0.2 * Math.sin(timeS * 51.1 + p * 3.1);
+  return 0.55 * Math.sin(timeS * 4.3 + p) + 0.3 * Math.sin(timeS * 8.9 + p * 1.9) + 0.15 * Math.sin(timeS * 15.1 + p * 3.1);
 }
 
 function lerpHex(a: number, b: number, t: number): number {
@@ -200,6 +197,36 @@ function sampleProfile(face: readonly Vec2[], u: number): Vec2 {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }
 
+/** Soft-weighted leading anchor: tracks a pointed nose tip and stays centered on a flat leading face. */
+function leadingAnchor(face: readonly Vec2[], shape: FlowShape): Vec2 {
+  const depth = Math.max(0.1, shape.back - shape.front);
+  const scale = Math.max(0.08, depth * 0.08);
+  let wx = 0;
+  let wy = 0;
+  let wSum = 0;
+  for (const p of face) {
+    const w = Math.exp(-(p.x - shape.front) / scale);
+    wx += p.x * w;
+    wy += p.y * w;
+    wSum += w;
+  }
+  return wSum > 0 ? { x: wx / wSum, y: wy / wSum } : { x: shape.front, y: shape.midY };
+}
+
+/** Soft-weighted axial position of the widest cross-section: steady on flat sides as well as curved hulls. */
+function widestX(shape: FlowShape): number {
+  const scale = Math.max(0.06, shape.halfWidth * 0.12);
+  let wx = 0;
+  let wSum = 0;
+  for (const p of shape.points) {
+    const gap = Math.max(0, shape.halfWidth - Math.abs(p.y - shape.midY));
+    const w = Math.exp(-gap / scale);
+    wx += p.x * w;
+    wSum += w;
+  }
+  return wSum > 0 ? wx / wSum : (shape.front + shape.back) * 0.5;
+}
+
 export interface ReentryFx {
   readonly strength: number;
   readonly timeS: number;
@@ -215,63 +242,62 @@ export function drawReentryFx(glow: Graphics, core: Graphics, shape: FlowShape, 
   const face = frontProfile(shape, 24);
   if (face.length < 2) return;
   const turb = (offset: number): number => turbulence(fx.timeS, fx.seed, offset, fx.flicker);
-  const length = shape.sizeM * (1.2 + 7 * s) * (1 + 0.16 * turb(0.3));
-  const spread = (1.15 + 0.55 * s) * (1 + 0.12 * turb(2.1));
-  const bright = 1 + 0.2 * turb(4.7);
+  const length = shape.sizeM * (1.2 + 7 * s) * (1 + 0.08 * turb(0.3));
+  const spread = (1.15 + 0.55 * s) * (1 + 0.05 * turb(2.1));
+  const bright = 1 + 0.1 * turb(4.7);
   const colorShift = 0.5 + 0.5 * turb(8.9);
   const hullDepth = Math.max(0.1, shape.back - shape.front);
 
-  // The envelope: the leading face, swept back and flaring a little, closing toward the tail.
+  // The envelope: steady, ripple-free leading face swept back and flaring gently toward the tail.
   const tail = shape.front + length;
+  const lead = shape.sizeM * s * 0.04;
   const envelope: number[] = [];
   for (let i = 0; i < face.length; i += 1) {
     const p = face[i]!;
-    const u = i / (face.length - 1);
-    const lead = shape.sizeM * s * (0.04 + 0.025 * turb(u * 11.3 + 1.2));
     envelope.push(p.x - lead, p.y);
   }
   // Round the far end so the outline reads as a soft swept bell, with its widest point a third of the way back.
   const bulge: number[] = [];
   for (const t of [0.85, 0.6, 0.35]) {
-    const ripple = 1 + 0.08 * turb(t * 9.1 + 5.2);
+    const ripple = 1 + 0.04 * turb(t * 5.1 + 5.2);
     bulge.push(shape.front + length * t, shape.midY - shape.halfWidth * spread * (1 - 0.4 * t) * ripple);
   }
   const upper: number[] = [];
   for (const t of [0.35, 0.6, 0.85]) {
-    const ripple = 1 + 0.08 * turb(t * 9.1 + 12.4);
+    const ripple = 1 + 0.04 * turb(t * 5.1 + 12.4);
     upper.push(shape.front + length * t, shape.midY + shape.halfWidth * spread * (1 - 0.4 * t) * ripple);
   }
   // face runs from low y to high y: then out along the upper side, round the tail, back along the lower side.
   const poly = [...envelope, ...upper, tail, shape.midY + shape.halfWidth * spread * 0.55, tail, shape.midY - shape.halfWidth * spread * 0.55, ...bulge];
-  glow.poly(poly).fill({ fill: along('plasma-envelope', PLASMA_ENVELOPE), alpha: clamp01(fade * bright * (0.72 + 0.28 * (1 - Math.abs(colorShift - 0.5) * 2))) });
-  const accentAlpha = clamp01(fade * bright * Math.abs(colorShift - 0.5) * 1.15);
+  glow.poly(poly).fill({ fill: along('plasma-envelope', PLASMA_ENVELOPE), alpha: clamp01(fade * bright * (0.64 + 0.18 * (1 - Math.abs(colorShift - 0.5) * 2))) });
+  const accentAlpha = clamp01(fade * bright * Math.abs(colorShift - 0.5) * 0.85);
   if (accentAlpha > 0.01) {
     const accentFill = colorShift >= 0.5 ? along('plasma-envelope-hot', PLASMA_ENVELOPE_HOT) : along('plasma-envelope-violet', PLASMA_ENVELOPE_VIOLET);
     glow.poly(poly).fill({ fill: accentFill, alpha: accentAlpha });
   }
 
-  // Lighter rays streaming back through it from points across the leading face.
-  const rays = 9;
+  // Fewer, softer rays streaming back from the leading face, lighter over the middle so the hull shows through.
+  const rays = 5;
   const rayFills = [along('plasma-ray', PLASMA_RAY), along('plasma-ray-warm', PLASMA_RAY_WARM), along('plasma-ray-violet', PLASMA_RAY_VIOLET)] as const;
   for (let k = 0; k < rays; k += 1) {
     const u = (k + 0.5) / rays;
     const at = sampleProfile(face, u);
     const out = (at.y - shape.midY) / shape.halfWidth;
     const local = turb(k * 3.7 + 1.5);
-    const reach = length * (0.42 + 0.52 * hash(k + fx.seed)) * (1 + 0.28 * local);
-    const width = shape.halfWidth * (0.2 + 0.16 * hash(k * 3.1)) * (1 + 0.22 * turb(k * 5.1 + 7.2));
-    const drift = out * shape.halfWidth * 0.35 * s + shape.halfWidth * 0.08 * turb(k * 4.3 + 2.9);
-    const alpha = clamp01(0.75 * fade * (1 + 0.32 * turb(k * 6.7 + 0.8)));
+    const reach = length * (0.46 + 0.44 * hash(k + fx.seed)) * (1 + 0.12 * local);
+    const width = shape.halfWidth * (0.24 + 0.14 * hash(k * 3.1)) * (1 + 0.1 * turb(k * 5.1 + 7.2));
+    const drift = out * shape.halfWidth * 0.35 * s + shape.halfWidth * 0.04 * turb(k * 4.3 + 2.9);
+    const edgeWeight = 0.5 + 0.5 * Math.min(1, Math.abs(out));
+    const alpha = clamp01(0.58 * fade * edgeWeight * (1 + 0.14 * turb(k * 6.7 + 0.8)));
     const fill = rayFills[(k + (local > 0.25 ? 1 : local < -0.25 ? 2 : 0)) % 3]!;
     ray(glow, at.x, at.y, reach, width, drift, fill, alpha);
   }
 
-  // The white-hot rim and orange-magenta halo on the leading face, varying along the hull and frame to frame.
+  // Smooth, ripple-free white-hot rim and orange-magenta halo on the leading face.
   const baseThick = shape.sizeM * (0.03 + 0.07 * s);
-  const thickAt = face.map((p, i) => {
-    const u = i / (face.length - 1);
+  const thickAt = face.map((p) => {
     const expose = clamp01(1 - (p.x - shape.front) / (hullDepth * 0.65));
-    return baseThick * expose * (1 + 0.3 * turb(u * 15.3 + 4.1));
+    return baseThick * expose;
   });
   for (let i = 0; i < face.length - 1; i += 1) {
     const a = face[i]!;
@@ -281,20 +307,20 @@ export function drawReentryFx(glow: Graphics, core: Graphics, shape: FlowShape, 
     if (tA + tB <= 1e-4) continue;
     const u = (i + 0.5) / (face.length - 1);
     const expose = clamp01(1 - ((a.x + b.x) * 0.5 - shape.front) / (hullDepth * 0.65));
-    const segBright = turb(u * 13.1 + 2.3);
-    const segColor = 0.5 + 0.5 * turb(u * 19.7 + 6.4);
+    const segBright = turb(u * 4.5 + 2.3);
+    const segColor = clamp01(0.5 + 0.35 * (expose - 0.5) + 0.25 * turb(u * 5.2 + 6.4));
     const rimColor = segColor < 0.5 ? lerpHex(0xffd890, 0xfff8ec, segColor * 2) : lerpHex(0xfff8ec, 0xffd0ea, (segColor - 0.5) * 2);
     const haloColor = segColor < 0.5 ? lerpHex(0xff6020, 0xffa848, segColor * 2) : lerpHex(0xffa848, 0xff4898, (segColor - 0.5) * 2);
     core
-      .poly([a.x - tA, a.y, b.x - tB, b.y, b.x + tB * 0.3, b.y, a.x + tA * 0.3, a.y])
-      .fill({ color: rimColor, alpha: clamp01(fade * expose * (0.78 + 0.28 * segBright)) });
+      .poly([a.x - tA, a.y, b.x - tB, b.y, b.x + tB * 0.2, b.y, a.x + tA * 0.2, a.y])
+      .fill({ color: rimColor, alpha: clamp01(fade * expose * (0.82 + 0.12 * segBright)) });
     glow
-      .poly([a.x - tA * 3, a.y, b.x - tB * 3, b.y, b.x + tB, b.y, a.x + tA, a.y])
-      .fill({ color: haloColor, alpha: clamp01(fade * expose * (0.5 + 0.24 * segBright)) });
+      .poly([a.x - tA * 2.8, a.y, b.x - tB * 2.8, b.y, b.x + tB * 0.6, b.y, a.x + tA * 0.6, a.y])
+      .fill({ color: haloColor, alpha: clamp01(fade * expose * (0.44 + 0.12 * segBright)) });
   }
 
   // Sparks: fast bright streaks tearing off the leading face and fading quickly downstream.
-  const sparks = Math.round(4 + 10 * s);
+  const sparks = Math.round(3 + 6 * s);
   for (let k = 0; k < sparks; k += 1) {
     const rate = 2.6 + hash(k) * 3.0;
     const life = fx.timeS * rate + hash(k * 7.7);
@@ -328,14 +354,13 @@ export interface AeroFx {
 export function drawAeroFx(g: Graphics, shape: FlowShape, fx: AeroFx): void {
   if (shape.points.length < 3 || fx.vapor + fx.shock + fx.streaks < 0.005) return;
   const wave = (rate: number, phase: number): number => (fx.flicker ? Math.sin(fx.timeS * rate + phase + fx.seed) : 0);
-  const nose = shape.points.reduce((best, p) => (p.x < best.x ? p : best));
-  // The widest point across, and how far back it is.
-  const widest = shape.points.reduce((best, p) => (Math.abs(p.y - shape.midY) > Math.abs(best.y - shape.midY) ? p : best));
+  const face = frontProfile(shape, 24);
+  if (face.length < 2) return;
 
   if (fx.vapor > 0.005) {
     // A vapor shell: from the widest part, a smooth bell flaring back and fading.
-    const x0 = widest.x;
-    const length = shape.sizeM * (0.8 + 0.5 * fx.vapor) * (1 + 0.05 * wave(9, 0));
+    const x0 = widestX(shape);
+    const length = shape.sizeM * (0.8 + 0.5 * fx.vapor) * (1 + 0.025 * wave(3.5, 0));
     const w0 = shape.halfWidth * 1.05;
     const w1 = shape.halfWidth * (2.1 + 0.4 * fx.vapor);
     const pts: number[] = [];
@@ -348,7 +373,8 @@ export function drawAeroFx(g: Graphics, shape: FlowShape, fx: AeroFx): void {
     // The shock envelope: from just ahead of the nose, opening at the Mach angle, faint and smooth.
     const mu = Math.asin(Math.min(1, 1 / Math.max(1.0001, fx.mach)));
     const length = shape.sizeM * 2.2;
-    const x0 = nose.x - shape.sizeM * 0.04;
+    const nose = leadingAnchor(face, shape);
+    const x0 = shape.front - shape.sizeM * 0.04;
     const open = Math.tan(mu) * length;
     const pts: number[] = [x0, nose.y];
     for (const t of [0.15, 0.4, 0.7, 1]) pts.push(x0 + length * t, nose.y + open * t);
@@ -357,15 +383,13 @@ export function drawAeroFx(g: Graphics, shape: FlowShape, fx: AeroFx): void {
   }
 
   if (fx.streaks > 0.005) {
-    // Thin rays streaming off the sides.
-    const face = leadingFace(shape, 0.9);
-    const count = 6;
-    for (let k = 0; k < count; k += 1) {
-      const at = face[Math.min(face.length - 1, Math.floor(((k + 0.5) / count) * face.length))]!;
-      const out = Math.sign(at.y - shape.midY) || 1;
-      if (Math.abs(at.y - shape.midY) < shape.halfWidth * 0.5) continue;
-      const length = shape.sizeM * (0.8 + 1.8 * fx.streaks) * (0.7 + 0.4 * hash(k + fx.seed)) * (1 + 0.08 * wave(6 + k, k));
-      ray(g, at.x, at.y, length, shape.sizeM * 0.06, out * length * 0.05, along('air-ray', AIR_RAY), Math.min(1, 1.1 * fx.streaks));
+    // Two clean flank rays streaming off the shoulders, sampled continuously from the front profile.
+    const flanks = [0.1, 0.9] as const;
+    for (let k = 0; k < flanks.length; k += 1) {
+      const at = sampleProfile(face, flanks[k]!);
+      const out = k === 0 ? -1 : 1;
+      const length = shape.sizeM * (0.85 + 1.65 * fx.streaks) * (0.8 + 0.25 * hash(k + fx.seed)) * (1 + 0.035 * wave(2.8 + k * 0.7, k));
+      ray(g, at.x, at.y, length, shape.sizeM * 0.075, out * length * 0.05, along('air-ray', AIR_RAY), Math.min(1, 0.9 * fx.streaks));
     }
   }
 }
