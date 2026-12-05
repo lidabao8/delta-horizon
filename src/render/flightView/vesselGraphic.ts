@@ -16,6 +16,7 @@ import { drawDecouplerCage, drawRadialDecoupler, drawRadialMount, drawShroud, dr
 import { shroudsOf } from './shrouds';
 import { leanGraphics, leanOf } from './lean';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
+import { inflationSize, isInflatedTank } from './inflation';
 
 /**
  * Draws a vessel from its parts. Coordinates are metres with the origin at
@@ -25,8 +26,16 @@ import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
  * with the nose up, it is on the left of the screen. Landing legs are drawn
  * `legsOut` of the way out (0 folded, as the builder shows them; 1 fully out).
  */
-export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animatedBells = false, panels: Readonly<Record<string, number>> = {}, tier: Tier = 2): void {
-  withTier(tier, () => drawVesselNow(g, assembly, legsOut, animatedBells, panels));
+export function drawVessel(
+  g: Graphics,
+  assembly: Assembly,
+  legsOut = 0,
+  animatedBells = false,
+  panels: Readonly<Record<string, number>> = {},
+  tier: Tier = 2,
+  inflations: Readonly<Record<string, number>> = {},
+): void {
+  withTier(tier, () => drawVesselNow(g, assembly, legsOut, animatedBells, panels, inflations));
 }
 
 /**
@@ -35,7 +44,14 @@ export function drawVessel(g: Graphics, assembly: Assembly, legsOut = 0, animate
  */
 export { tierFor } from '../parts/kit';
 
-function drawVesselNow(graphics: Graphics, assembly: Assembly, legsOut: number, animatedBells: boolean, panels: Readonly<Record<string, number>>): void {
+function drawVesselNow(
+  graphics: Graphics,
+  assembly: Assembly,
+  legsOut: number,
+  animatedBells: boolean,
+  panels: Readonly<Record<string, number>>,
+  inflations: Readonly<Record<string, number>>,
+): void {
   graphics.clear();
   // Every part is drawn through a pen that keeps small circles round (Milestone PA).
   const g = smoothPen(graphics);
@@ -45,7 +61,7 @@ function drawVesselNow(graphics: Graphics, assembly: Assembly, legsOut: number, 
   // A part lying on its side (Milestone SFS) is drawn upright about its own centre, then every point is turned a quarter about it.
   const drawTurned = (part: StackPart, fold = 0): void => {
     const upright: StackPart = { ...part, turns: undefined, bottomM: part.centreM - part.heightM / 2 };
-    drawPart(quarterTurned(g, drawnX(part), part.centreM, part.turns === 1 ? 1 : 3) as unknown as Graphics, upright, assembly, false, fold);
+    drawPart(quarterTurned(g, drawnX(part), part.centreM, part.turns === 1 ? 1 : 3) as unknown as Graphics, upright, assembly, false, fold, inflations[part.instanceId]);
   };
   // Engines under an opaque shroud keep their nozzle in the hull drawing (a shroud hides the swing).
   const covered = new Set(animatedBells ? shroudsOf(assembly, true).flatMap((shroud) => shroud.engineIds) : []);
@@ -59,13 +75,21 @@ function drawVesselNow(graphics: Graphics, assembly: Assembly, legsOut: number, 
     if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true));
     // A side part turned a quarter (2026-12-04), like a Radial Mount on top of a lying tank.
     else if (isSideways(part)) drawTurned(part, panels[part.instanceId] ?? 0);
-    else drawPart(placedPen(part), part, assembly, animatedBells && swings(part.def) && !part.reversed && !leanOf(assembly, part), panels[part.instanceId] ?? 0);
+    else drawPart(placedPen(part), part, assembly, animatedBells && swings(part.def) && !part.reversed && !leanOf(assembly, part), panels[part.instanceId] ?? 0, inflations[part.instanceId]);
   }
   for (const column of [...assembly.columns].reverse()) {
     for (let index = column.length - 1; index >= 0; index -= 1) {
       const part = column[index]!;
       if (isSideways(part)) drawTurned(part);
-      else drawPart(placedPen(part), part, assembly, animatedBells && swings(part.def) && !covered.has(part.instanceId) && !leanOf(assembly, part));
+      else
+        drawPart(
+          placedPen(part),
+          part,
+          assembly,
+          animatedBells && swings(part.def) && !covered.has(part.instanceId) && !leanOf(assembly, part),
+          0,
+          inflations[part.instanceId],
+        );
     }
   }
   // The shroud: glass over the engine in the builder, opaque once launched.
@@ -217,7 +241,7 @@ function outwardOf(part: StackPart, assembly: Assembly): -1 | 1 {
 /** Where a part is drawn across: the sim's positive across is the drawing's −x. */
 export const drawnX = (part: { readonly acrossM: number }): number => -part.acrossM;
 
-function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = false, fold = 0): void {
+function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = false, fold = 0, inflationElapsedS?: number): void {
   const y = part.bottomM;
   const h = part.heightM;
   const d = part.diameterM;
@@ -232,7 +256,15 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   else if (def.command?.uncrewed) drawProbeCore(g, cx, y, h, d);
   else if (def.command) drawCapsule(g, cx, y, h, d);
   else if (def.engine) drawEngine(g, def, cx, y, h, d, 0, !bellApart);
-  else if (def.tank?.inflatable) drawInflatableTank(g, cx, y, h, d, d > def.diameterM * 1.3);
+  else if (def.tank?.inflatable) {
+    const inflated = isInflatedTank(part);
+    if (inflated && inflationElapsedS !== undefined) {
+      const frame = inflationSize(inflationElapsedS, def.diameterM, def.heightM, d, h);
+      drawInflatableTank(g, cx, y, frame.heightM, frame.diameterM, true, frame.unfold);
+    } else {
+      drawInflatableTank(g, cx, y, h, d, inflated);
+    }
+  }
   else if (def.tank?.sphere) drawSphereTank(g, cx, y, h, d, part.skin, joinedFaces(part, assembly));
   else if (def.tank?.fusion) drawCryoTank(g, cx, y, h, d, part.skin);
   else if (def.tank) drawTank(g, cx, y, h, d, part.skin);

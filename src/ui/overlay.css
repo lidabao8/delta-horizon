@@ -866,3 +866,56 @@
   border-radius: var(--radius);
   padding: 0.04rem 0.28rem;
 }
+
+/* In-game confirmation and text-input dialogs (gameDialog.ts). */
+.dialog-overlay {
+  position: fixed;
+  z-index: 200;
+  background: rgb(0 0 0 / 0.58);
+}
+
+.dialog-panel {
+  width: min(26rem, 90vw);
+  min-width: 18rem;
+}
+
+.dialog-message {
+  white-space: pre-line;
+  word-wrap: break-word;
+}
+
+.dialog-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 1rem;
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.dialog-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.dialog-actions .button {
+  min-width: 5.5rem;
+}
+
+.dialog-danger {
+  background: color-mix(in srgb, var(--danger) 72%, #000);
+  border-color: var(--danger);
+}
+
+.dialog-danger:hover {
+  background: var(--danger);
+}

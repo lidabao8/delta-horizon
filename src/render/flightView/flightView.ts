@@ -26,6 +26,7 @@ import { PartLightingFilter, lightInDrawing, litShapes } from '../partLighting';
 import { StarLayer } from './stars';
 import { drawBell, engineKind } from '../parts/engines';
 import { smoothPen, tierFor, withTier, type Tier } from '../parts/kit';
+import { InflationTracker } from './inflation';
 import { drawVessel, drawnX, plumeSources, swingingEngines, type BurningEngine, type PlumeSource } from './vesselGraphic';
 
 /**
@@ -169,6 +170,9 @@ interface VesselSprite {
   legsOut: number;
   /** The unfolding the hull was last drawn with (as text). */
   panelsKey: string;
+  /** Draw-only inflation animation of Inflatable Spheres: when each was first seen inflated. */
+  inflation: InflationTracker;
+  inflating: boolean;
   /** The detail tier the hull was last drawn at (Milestone PA): it is redrawn when the zoom crosses a tier. */
   tier: Tier;
   heightM: number;
@@ -710,16 +714,20 @@ export class FlightView {
         lit.filters = [lighting];
         container.addChild(parachute, plumeLayer, lit, marker);
         this.vesselLayer.addChild(container);
-        sprite = { container, lit, lighting, sun: 1, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, panelsKey: '', tier: 2, heightM: 0 };
+        sprite = { container, lit, lighting, sun: 1, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, panelsKey: '', inflation: new InflationTracker(), inflating: false, tier: 2, heightM: 0 };
+        // A sphere already inflated when first seen (a load, a vessel coming into view) is drawn settled; only a change seen later animates.
+        sprite.inflation.seedSettled(vessel.assembly, performance.now() / 1000);
         this.sprites.set(vessel.id, sprite);
       }
       // Redrawn when the parts change (a stage drops, a partner docks or undocks) or the legs move.
       const panelsKey = vessel.panels ? JSON.stringify(vessel.panels) : '';
       const tier = tierFor(frame.camera.zoom);
-      if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut || sprite.panelsKey !== panelsKey || sprite.tier !== tier) {
+      const inflationStep = sprite.inflation.sample(vessel.assembly, performance.now() / 1000);
+      if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut || sprite.panelsKey !== panelsKey || sprite.tier !== tier || inflationStep.animating || sprite.inflating) {
+        sprite.inflating = inflationStep.animating;
         sprite.assembly = vessel.assembly;
         sprite.tier = tier;
-        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true, vessel.panels ?? {}, tier);
+        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true, vessel.panels ?? {}, tier, inflationStep.inflations);
         sprite.panelsKey = panelsKey;
         sprite.lighting.setShapes(litShapes(vessel.assembly, true));
         this.rebuildBells(sprite, vessel.assembly);

@@ -18,6 +18,13 @@ function sphereChord(r: number, dy: number): number {
   return Math.sqrt(Math.max(0, r * r - dy * dy));
 }
 
+/** Half-chord of an ellipse of radii (`rx`, `ry`) at vertical offset `dy` from its center. */
+function ellipseChord(rx: number, ry: number, dy: number): number {
+  if (ry <= 0) return 0;
+  const ratio = dy / ry;
+  return rx * Math.sqrt(Math.max(0, 1 - ratio * ratio));
+}
+
 /**
  * A cryogenic fusion tank: the standard tank body glazed in frost, with uneven rime bands
  * clinging to the cold bulkheads, cyan-blue trim strips on the end rings, and an insulated feed line.
@@ -140,34 +147,59 @@ export function drawSphereTank(g: Pen, cx: number, y: number, h: number, d: numb
  * An inflatable fusion sphere: drawn as a compact pleated fabric bundle strapped to a rigid
  * mounting collar while packed, and as a pale woven-restraint sphere once inflated.
  */
-export function drawInflatableTank(g: Pen, cx: number, y: number, h: number, d: number, inflated: boolean): void {
+export function drawInflatableTank(g: Pen, cx: number, y: number, h: number, d: number, inflated: boolean, unfold = 1): void {
   if (inflated) {
+    const u = Math.max(0, Math.min(1, unfold));
     const r = Math.min(d, h) / 2;
+    const rx = r + (d / 2 - r) * (1 - u);
+    const ry = r + (h / 2 - r) * (1 - u);
     const cy = y + h / 2;
-    const hubHalf = Math.min(0.625, r * 0.35);
-    const hubH = Math.min(0.32, r * 0.16);
+    const hubHalf = Math.min(0.625, rx * 0.35 + (d / 2 - rx * 0.35) * (1 - u) * 0.65);
+    const hubH = Math.min(0.32, ry * 0.16 + (h * 0.22 - ry * 0.16) * (1 - u));
     band(g, cx, y, y + hubH, hubHalf, hubHalf * 0.86, PALETTE.metalDark);
     band(g, cx, y, y + hubH * 0.35, hubHalf, hubHalf * 0.95, PALETTE.metalMid);
-    g.circle(cx, cy, r).fill(0xc4d5e3);
-    g.circle(cx, cy, r * 0.96).fill(0xe6eff6);
-    g.circle(cx, cy, r * 0.96).fill({ color: FROST_WASH, alpha: 0.18 });
-    g.ellipse(cx - r * 0.28, cy + r * 0.28, r * 0.38, r * 0.24).fill({ color: 0xffffff, alpha: 0.34 });
+    // A settled sphere (rx === ry) is a true circle, as before; only the in-between frames are ellipses.
+    const blob = (k: number): Pen => (rx === ry ? g.circle(cx, cy, rx * k) : g.ellipse(cx, cy, rx * k, ry * k));
+    blob(1).fill(0xc4d5e3);
+    blob(0.96).fill(0xe6eff6);
+    blob(0.96).fill({ color: FROST_WASH, alpha: 0.18 });
+    g.ellipse(cx - rx * 0.28, cy + ry * 0.28, rx * 0.38, ry * 0.24).fill({ color: 0xffffff, alpha: 0.34 });
     if (lod(1)) {
       const ribW = Math.max(0.016, r * 0.012);
-      for (const k of [0.32, 0.64, 0.87]) g.ellipse(cx, cy, r * k, r * 0.985).stroke({ color: 0x9ab0c4, width: ribW });
+      const ribAlpha = 0.35 + 0.65 * u;
+      for (const k of [0.32, 0.64, 0.87]) g.ellipse(cx, cy, rx * k, ry * 0.985).stroke({ color: 0x9ab0c4, width: ribW, alpha: ribAlpha });
     }
-    const bandH = Math.max(0.05, r * 0.045);
+    const bandH = Math.max(0.05, ry * 0.045);
     for (const ky of [-0.46, 0, 0.46]) {
-      const dy = r * ky;
-      const chord = sphereChord(r, Math.abs(dy) + bandH / 2);
+      const dy = ry * ky;
+      const chord = ellipseChord(rx, ry, Math.abs(dy) + bandH / 2);
       g.rect(cx - chord, cy + dy - bandH / 2, 2 * chord, bandH).fill(ky === 0 ? 0x8ea4b8 : 0xa9bccd);
     }
     const eqH = bandH * 0.45;
-    const eqHalf = sphereChord(r, eqH / 2);
+    const eqHalf = ellipseChord(rx, ry, eqH / 2);
     g.rect(cx - eqHalf, cy - eqH / 2, 2 * eqHalf, eqH).fill(CRYO_BLUE);
-    if (lod(2)) {
+    if (u < 1) {
+      const creaseAlpha = (1 - u) * 0.6;
+      if (creaseAlpha > 0.02) {
+        const creaseH = Math.max(0.025, ry * 0.045);
+        for (const ky of [-0.32, 0.28]) {
+          const dy = ry * ky;
+          const chord = ellipseChord(rx * 0.94, ry * 0.94, Math.abs(dy) + creaseH / 2);
+          if (chord > 0) g.rect(cx - chord, cy + dy - creaseH / 2, 2 * chord, creaseH).fill({ color: 0x8e9fae, alpha: creaseAlpha });
+        }
+      }
+      const strapAlpha = Math.max(0, 1 - u * 1.6);
+      if (strapAlpha > 0.02) {
+        const strapW = Math.max(0.04, rx * 0.14);
+        const spread = 0.42 + u * 0.45;
+        for (const s of [-spread, spread]) {
+          g.rect(cx + rx * s - strapW / 2, y + hubH * 0.8, strapW, ry * 1.35).fill({ color: PALETTE.metalDark, alpha: strapAlpha });
+        }
+      }
+    }
+    if (lod(2) && u > 0.5) {
       const patchR = Math.max(0.04, r * 0.025);
-      for (const kx of [-0.64, -0.32, 0.32, 0.64]) g.circle(cx + r * kx, cy, patchR).fill(0x7c93a8);
+      for (const kx of [-0.64, -0.32, 0.32, 0.64]) g.circle(cx + rx * kx, cy, patchR).fill(0x7c93a8);
     }
     return;
   }

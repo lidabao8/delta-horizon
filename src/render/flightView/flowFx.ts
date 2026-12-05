@@ -66,11 +66,37 @@ const PLASMA_ENVELOPE: readonly Stop[] = [
   [0.6, 'rgba(170,70,230,0.3)'],
   [1, 'rgba(90,60,200,0)'],
 ];
+const PLASMA_ENVELOPE_HOT: readonly Stop[] = [
+  [0, 'rgba(255,252,235,0.95)'],
+  [0.12, 'rgba(255,190,85,0.85)'],
+  [0.35, 'rgba(255,110,150,0.55)'],
+  [0.68, 'rgba(185,90,240,0.28)'],
+  [1, 'rgba(100,70,210,0)'],
+];
+const PLASMA_ENVELOPE_VIOLET: readonly Stop[] = [
+  [0, 'rgba(255,220,210,0.9)'],
+  [0.14, 'rgba(255,115,105,0.78)'],
+  [0.4, 'rgba(220,75,185,0.52)'],
+  [0.7, 'rgba(135,55,235,0.3)'],
+  [1, 'rgba(70,45,185,0)'],
+];
 const PLASMA_RAY: readonly Stop[] = [
   [0, 'rgba(255,245,230,0.9)'],
   [0.25, 'rgba(255,170,200,0.55)'],
   [0.7, 'rgba(190,120,255,0.2)'],
   [1, 'rgba(160,110,255,0)'],
+];
+const PLASMA_RAY_WARM: readonly Stop[] = [
+  [0, 'rgba(255,250,215,0.92)'],
+  [0.25, 'rgba(255,175,90,0.6)'],
+  [0.68, 'rgba(255,95,120,0.22)'],
+  [1, 'rgba(220,70,150,0)'],
+];
+const PLASMA_RAY_VIOLET: readonly Stop[] = [
+  [0, 'rgba(255,235,255,0.88)'],
+  [0.28, 'rgba(235,125,255,0.52)'],
+  [0.72, 'rgba(150,80,255,0.22)'],
+  [1, 'rgba(120,70,220,0)'],
 ];
 const SPARK: readonly Stop[] = [
   [0, 'rgba(255,255,255,0)'],
@@ -94,6 +120,66 @@ function leadingFace(shape: FlowShape, depthFraction: number): Vec2[] {
   return shape.points.filter((p) => p.x <= limit).sort((a, b) => a.y - b.y);
 }
 
+/** Samples the upstream boundary of a closed convex outline at `count` evenly spaced y values across [minY, maxY]. */
+export function frontProfile(shape: FlowShape, count = 24): Vec2[] {
+  const pts = shape.points;
+  const n = pts.length;
+  if (n < 3 || count < 2) return [];
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const p of pts) {
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  const span = maxY - minY;
+  if (span < 1e-6) return [];
+  const out: Vec2[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const y = minY + (i / (count - 1)) * span;
+    let bestX = Infinity;
+    for (let j = 0; j < n; j += 1) {
+      const a = pts[j]!;
+      const b = pts[(j + 1) % n]!;
+      if ((a.y <= y && b.y >= y) || (b.y <= y && a.y >= y)) {
+        const dy = b.y - a.y;
+        const x = Math.abs(dy) < 1e-9 ? Math.min(a.x, b.x) : a.x + ((b.x - a.x) * (y - a.y)) / dy;
+        if (x < bestX) bestX = x;
+      }
+    }
+    if (!Number.isFinite(bestX)) {
+      let nearest = pts[0]!;
+      let bestDy = Math.abs(nearest.y - y);
+      for (let j = 1; j < n; j += 1) {
+        const d = Math.abs(pts[j]!.y - y);
+        if (d < bestDy) {
+          bestDy = d;
+          nearest = pts[j]!;
+        }
+      }
+      bestX = nearest.x;
+    }
+    out.push({ x: bestX, y });
+  }
+  return out;
+}
+
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+
+/** Multi-frequency flicker in [-1, 1] for frame-to-frame and along-hull variation. */
+function turbulence(timeS: number, seed: number, offset: number, active: boolean): number {
+  if (!active) return 0;
+  const p = seed * 1.73 + offset;
+  return 0.45 * Math.sin(timeS * 13.7 + p) + 0.35 * Math.sin(timeS * 29.3 + p * 1.9) + 0.2 * Math.sin(timeS * 51.1 + p * 3.1);
+}
+
+function lerpHex(a: number, b: number, t: number): number {
+  const k = clamp01(t);
+  const r = Math.round(((a >> 16) & 0xff) + (((b >> 16) & 0xff) - ((a >> 16) & 0xff)) * k);
+  const g = Math.round(((a >> 8) & 0xff) + (((b >> 8) & 0xff) - ((a >> 8) & 0xff)) * k);
+  const bl = Math.round((a & 0xff) + ((b & 0xff) - (a & 0xff)) * k);
+  return (r << 16) | (g << 8) | bl;
+}
+
 /** A cheap repeatable value in [0, 1) for blob `n`, so shapes waver but do not jump about. */
 const hash = (n: number): number => {
   const v = Math.sin(n * 12.9898) * 43758.5453;
@@ -103,6 +189,15 @@ const hash = (n: number): number => {
 /** A long thin ray from (x, y) downstream: a slim quad, widest at its root. */
 function ray(g: Graphics, x: number, y: number, length: number, width: number, drift: number, fill: FillGradient, alpha: number): void {
   g.poly([x, y - width / 2, x + length, y + drift - width * 0.15, x + length, y + drift + width * 0.15, x, y + width / 2]).fill({ fill, alpha });
+}
+
+function sampleProfile(face: readonly Vec2[], u: number): Vec2 {
+  const pos = clamp01(u) * (face.length - 1);
+  const i = Math.min(face.length - 2, Math.floor(pos));
+  const t = pos - i;
+  const a = face[i]!;
+  const b = face[i + 1]!;
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }
 
 export interface ReentryFx {
@@ -117,65 +212,105 @@ export function drawReentryFx(glow: Graphics, core: Graphics, shape: FlowShape, 
   const s = Math.min(1, Math.max(0, fx.strength));
   if (s <= 0.003 || shape.points.length < 3) return;
   const fade = Math.min(1, 1.4 * Math.sqrt(s));
-  const wave = (rate: number, phase: number): number => (fx.flicker ? Math.sin(fx.timeS * rate + phase + fx.seed) : 0);
-  const face = leadingFace(shape, 0.35);
+  const face = frontProfile(shape, 24);
   if (face.length < 2) return;
-  const length = shape.sizeM * (1.2 + 7 * s) * (1 + 0.04 * wave(7, 0));
-  const spread = 1.15 + 0.55 * s;
+  const turb = (offset: number): number => turbulence(fx.timeS, fx.seed, offset, fx.flicker);
+  const length = shape.sizeM * (1.2 + 7 * s) * (1 + 0.16 * turb(0.3));
+  const spread = (1.15 + 0.55 * s) * (1 + 0.12 * turb(2.1));
+  const bright = 1 + 0.2 * turb(4.7);
+  const colorShift = 0.5 + 0.5 * turb(8.9);
+  const hullDepth = Math.max(0.1, shape.back - shape.front);
 
   // The envelope: the leading face, swept back and flaring a little, closing toward the tail.
   const tail = shape.front + length;
   const envelope: number[] = [];
-  for (const p of face) envelope.push(p.x - shape.sizeM * 0.04 * s, p.y);
-  envelope.push(tail, shape.midY + shape.halfWidth * spread * 0.55, tail, shape.midY - shape.halfWidth * spread * 0.55);
+  for (let i = 0; i < face.length; i += 1) {
+    const p = face[i]!;
+    const u = i / (face.length - 1);
+    const lead = shape.sizeM * s * (0.04 + 0.025 * turb(u * 11.3 + 1.2));
+    envelope.push(p.x - lead, p.y);
+  }
   // Round the far end so the outline reads as a soft swept bell, with its widest point a third of the way back.
   const bulge: number[] = [];
-  for (const t of [0.85, 0.6, 0.35]) bulge.push(shape.front + length * t, shape.midY - shape.halfWidth * spread * (1 - 0.4 * t));
+  for (const t of [0.85, 0.6, 0.35]) {
+    const ripple = 1 + 0.08 * turb(t * 9.1 + 5.2);
+    bulge.push(shape.front + length * t, shape.midY - shape.halfWidth * spread * (1 - 0.4 * t) * ripple);
+  }
   const upper: number[] = [];
-  for (const t of [0.35, 0.6, 0.85]) upper.push(shape.front + length * t, shape.midY + shape.halfWidth * spread * (1 - 0.4 * t));
+  for (const t of [0.35, 0.6, 0.85]) {
+    const ripple = 1 + 0.08 * turb(t * 9.1 + 12.4);
+    upper.push(shape.front + length * t, shape.midY + shape.halfWidth * spread * (1 - 0.4 * t) * ripple);
+  }
   // face runs from low y to high y: then out along the upper side, round the tail, back along the lower side.
-  const poly = [...envelope.slice(0, face.length * 2), ...upper, tail, shape.midY + shape.halfWidth * spread * 0.55, tail, shape.midY - shape.halfWidth * spread * 0.55, ...bulge];
-  glow.poly(poly).fill({ fill: along('plasma-envelope', PLASMA_ENVELOPE), alpha: fade });
+  const poly = [...envelope, ...upper, tail, shape.midY + shape.halfWidth * spread * 0.55, tail, shape.midY - shape.halfWidth * spread * 0.55, ...bulge];
+  glow.poly(poly).fill({ fill: along('plasma-envelope', PLASMA_ENVELOPE), alpha: clamp01(fade * bright * (0.72 + 0.28 * (1 - Math.abs(colorShift - 0.5) * 2))) });
+  const accentAlpha = clamp01(fade * bright * Math.abs(colorShift - 0.5) * 1.15);
+  if (accentAlpha > 0.01) {
+    const accentFill = colorShift >= 0.5 ? along('plasma-envelope-hot', PLASMA_ENVELOPE_HOT) : along('plasma-envelope-violet', PLASMA_ENVELOPE_VIOLET);
+    glow.poly(poly).fill({ fill: accentFill, alpha: accentAlpha });
+  }
 
   // Lighter rays streaming back through it from points across the leading face.
   const rays = 9;
+  const rayFills = [along('plasma-ray', PLASMA_RAY), along('plasma-ray-warm', PLASMA_RAY_WARM), along('plasma-ray-violet', PLASMA_RAY_VIOLET)] as const;
   for (let k = 0; k < rays; k += 1) {
-    const at = face[Math.min(face.length - 1, Math.floor(((k + 0.5) / rays) * face.length))]!;
+    const u = (k + 0.5) / rays;
+    const at = sampleProfile(face, u);
     const out = (at.y - shape.midY) / shape.halfWidth;
-    const reach = length * (0.45 + 0.5 * hash(k + fx.seed)) * (1 + 0.1 * wave(5 + k, k * 1.7));
-    ray(glow, at.x, at.y, reach, shape.halfWidth * (0.22 + 0.15 * hash(k * 3.1)), out * shape.halfWidth * 0.35 * s, along('plasma-ray', PLASMA_RAY), 0.8 * fade);
+    const local = turb(k * 3.7 + 1.5);
+    const reach = length * (0.42 + 0.52 * hash(k + fx.seed)) * (1 + 0.28 * local);
+    const width = shape.halfWidth * (0.2 + 0.16 * hash(k * 3.1)) * (1 + 0.22 * turb(k * 5.1 + 7.2));
+    const drift = out * shape.halfWidth * 0.35 * s + shape.halfWidth * 0.08 * turb(k * 4.3 + 2.9);
+    const alpha = clamp01(0.75 * fade * (1 + 0.32 * turb(k * 6.7 + 0.8)));
+    const fill = rayFills[(k + (local > 0.25 ? 1 : local < -0.25 ? 2 : 0)) % 3]!;
+    ray(glow, at.x, at.y, reach, width, drift, fill, alpha);
   }
 
-  // The white-hot rim on the leading face: a thin band hugging it, just ahead.
-  const rim: number[] = [];
-  const back: number[] = [];
-  const thick = shape.sizeM * (0.03 + 0.07 * s);
-  for (const p of face) {
-    rim.push(p.x - thick, p.y);
-    back.unshift(p.x + thick * 0.3, p.y);
+  // The white-hot rim and orange-magenta halo on the leading face, varying along the hull and frame to frame.
+  const baseThick = shape.sizeM * (0.03 + 0.07 * s);
+  const thickAt = face.map((p, i) => {
+    const u = i / (face.length - 1);
+    const expose = clamp01(1 - (p.x - shape.front) / (hullDepth * 0.65));
+    return baseThick * expose * (1 + 0.3 * turb(u * 15.3 + 4.1));
+  });
+  for (let i = 0; i < face.length - 1; i += 1) {
+    const a = face[i]!;
+    const b = face[i + 1]!;
+    const tA = thickAt[i]!;
+    const tB = thickAt[i + 1]!;
+    if (tA + tB <= 1e-4) continue;
+    const u = (i + 0.5) / (face.length - 1);
+    const expose = clamp01(1 - ((a.x + b.x) * 0.5 - shape.front) / (hullDepth * 0.65));
+    const segBright = turb(u * 13.1 + 2.3);
+    const segColor = 0.5 + 0.5 * turb(u * 19.7 + 6.4);
+    const rimColor = segColor < 0.5 ? lerpHex(0xffd890, 0xfff8ec, segColor * 2) : lerpHex(0xfff8ec, 0xffd0ea, (segColor - 0.5) * 2);
+    const haloColor = segColor < 0.5 ? lerpHex(0xff6020, 0xffa848, segColor * 2) : lerpHex(0xffa848, 0xff4898, (segColor - 0.5) * 2);
+    core
+      .poly([a.x - tA, a.y, b.x - tB, b.y, b.x + tB * 0.3, b.y, a.x + tA * 0.3, a.y])
+      .fill({ color: rimColor, alpha: clamp01(fade * expose * (0.78 + 0.28 * segBright)) });
+    glow
+      .poly([a.x - tA * 3, a.y, b.x - tB * 3, b.y, b.x + tB, b.y, a.x + tA, a.y])
+      .fill({ color: haloColor, alpha: clamp01(fade * expose * (0.5 + 0.24 * segBright)) });
   }
-  core.poly([...rim, ...back]).fill({ color: 0xfff4dc, alpha: 0.9 * fade });
-  const halo: number[] = [];
-  const haloBack: number[] = [];
-  for (const p of face) {
-    halo.push(p.x - thick * 3, p.y);
-    haloBack.unshift(p.x + thick, p.y);
-  }
-  glow.poly([...halo, ...haloBack]).fill({ color: 0xffa050, alpha: 0.6 * fade });
 
-  // Sparks: short bright streaks drifting downstream, a few at a time.
-  // Each spark is born at the leading face, flies back along the flow drifting outward, and fades; a new one replaces it.
+  // Sparks: fast bright streaks tearing off the leading face and fading quickly downstream.
   const sparks = Math.round(4 + 10 * s);
   for (let k = 0; k < sparks; k += 1) {
-    const life = fx.timeS * (0.7 + hash(k) * 0.9) + hash(k * 7.7);
-    const phase = life % 1;
+    const rate = 2.6 + hash(k) * 3.0;
+    const life = fx.timeS * rate + hash(k * 7.7);
+    const phase = ((life % 1) + 1) % 1;
     const generation = Math.floor(life);
-    const across = hash(k * 5.3 + generation * 1.37) * 2 - 1;
-    const x = shape.front + length * (0.05 + 1.1 * phase);
-    const y = shape.midY + across * shape.halfWidth * (0.6 + spread * phase);
-    const len = shape.sizeM * (0.35 + 0.45 * hash(k * 2.9 + generation));
-    const w = shape.sizeM * 0.035;
-    core.poly([x, y - w, x + len, y, x, y + w, x - len * 0.15, y]).fill({ fill: along('spark', SPARK), alpha: Math.min(1, fade * 1.3) * (1 - phase * phase) });
+    const u = hash(k * 5.3 + generation * 1.37);
+    const origin = sampleProfile(face, u);
+    const across = u * 2 - 1;
+    const travel = length * (0.95 + 0.55 * hash(k * 4.1 + generation));
+    const x = origin.x + travel * phase;
+    const y = origin.y + across * shape.halfWidth * spread * 0.95 * phase;
+    const len = shape.sizeM * (0.4 + 0.5 * hash(k * 2.9 + generation)) * (1 - 0.45 * phase);
+    const w = shape.sizeM * 0.03;
+    const alpha = clamp01(fade * 1.3) * Math.pow(1 - phase, 2.6);
+    if (alpha <= 0.01) continue;
+    core.poly([x, y - w, x + len, y, x, y + w, x - len * 0.15, y]).fill({ fill: along('spark', SPARK), alpha });
   }
 }
 

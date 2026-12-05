@@ -78,9 +78,10 @@ import { deltaVMapElement } from '../ui/deltaVMap';
 import { assemble } from '../sim/vessel/assemble';
 import { staged, vesselStats } from '../sim/vessel/deltaV';
 import { MainMenu, savesList } from '../ui/mainMenu';
+import { askConfirm, askText } from '../ui/gameDialog';
 import { Messages } from '../ui/messages';
 import { Overlay, type OverlayButton } from '../ui/overlay';
-import { controlsReference } from '../ui/pauseMenu';
+import { controlsReference, createPauseMenu, type PauseAction, type PauseMenuHandle } from '../ui/pauseMenu';
 import { showSettings } from '../ui/settingsScreen';
 import { SpaceCentre } from '../ui/spaceCentre';
 import { TrackingPanel, type TrackedVessel } from '../ui/trackingPanel';
@@ -219,6 +220,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
   /** Whether the map is showing in place of the flight view. The sim runs either way. */
   let mapOpen = false;
   let pauseMenuOpen = false;
+  /** The pause menu's keyboard navigation (arrow keys, Home, End, Tab), live while its list is on screen. */
+  let pauseNav: PauseMenuHandle | null = null;
+  document.addEventListener('keydown', (event) => {
+    if (pauseNav && pauseNav.body.isConnected && event.key !== 'Escape') pauseNav.handleKeyDown(event);
+  });
   let devMenu: DevMenu | null = null;
   /** The world as it was before the current flight was put on the pad, for "revert to builder". */
   let beforeLaunch: WorldState | null = null;
@@ -376,34 +382,36 @@ export async function startGame(root: HTMLElement): Promise<void> {
     pauseMenuOpen = true;
     const main = (): void => {
       const leaving = leavingButtons();
-      overlay.show('Paused', leaving.note ? [leaving.note] : [], [
-        { label: 'Resume', onClick: closeOverlay, primary: true },
-        ...(holdEnd ? [{ label: 'End flight', onClick: endHeldFlight }] : []),
-        ...revertButtons(),
-        ...leaving.buttons,
-        ...(currentGame
-          ? [
-              { label: 'Save game', onClick: () => showSaveDialog(main) },
-              { label: 'Load game', onClick: () => showLoadDialog(main) },
-            ]
-          : []),
-        ...(mode === 'flight' && activeVessel(scene.state)
-          ? [
-              {
-                label: 'Rename vessel',
-                onClick: () => {
+      const act = (label: string, onSelect: () => void, extra: Partial<PauseAction> = {}): PauseAction => ({ label, onSelect, ...extra });
+      const fromButton = (button: OverlayButton, extra: Partial<PauseAction> = {}): PauseAction => act(button.label, button.onClick, extra);
+      pauseNav?.destroy();
+      const menu = createPauseMenu({
+        resume: act('Resume', closeOverlay),
+        flight: [
+          ...(holdEnd ? [act('End flight', endHeldFlight)] : []),
+          ...(currentGame ? [act('Save game', () => showSaveDialog(main)), act('Load game', () => showLoadDialog(main))] : []),
+          ...(mode === 'flight' && activeVessel(scene.state)
+            ? [
+                act('Rename vessel', () => {
                   const flown = activeVessel(scene.state);
-                  const name = flown ? window.prompt('Vessel name', flown.name) : null;
-                  if (name !== null && name.trim()) scene.queue({ type: 'renameVessel', name });
-                },
-              },
-            ]
-          : []),
-        { label: 'Flight report', onClick: () => overlay.show('Flight report', [reportElement()], [{ label: 'Back', onClick: main, primary: true }]) },
-        { label: 'Settings', onClick: () => openSettings(main) },
-        { label: 'Controls', onClick: controls },
-        { label: 'Main menu', onClick: quitToMenu },
-      ]);
+                  if (flown) void askText('Vessel name', flown.name).then((name) => {
+                    if (name !== null && name.trim()) scene.queue({ type: 'renameVessel', name });
+                  });
+                }),
+              ]
+            : []),
+          act('Flight report', () => overlay.show('Flight report', [reportElement()], [{ label: 'Back', onClick: main, primary: true }])),
+        ],
+        revert: revertButtons().map((button) => fromButton(button)),
+        system: [act('Settings', () => openSettings(main)), act('Controls', controls)],
+        quit: [...leaving.buttons.map((button) => fromButton(button, { tone: 'default' })), act('Main menu', quitToMenu)],
+        // Escape is the game's own pause key, which closes this menu; only the navigation keys are forwarded below.
+        keyTarget: null,
+        showKeyHints: false,
+      });
+      pauseNav = menu;
+      overlay.show('Paused', leaving.note ? [leaving.note, menu.body] : [menu.body], []);
+      menu.focusFirst();
     };
     const controls = (): void => {
       overlay.show('Controls', [controlsReference(settings.bindings)], [{ label: 'Back', onClick: main, primary: true }]);
@@ -801,7 +809,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
     undo: () => builder.undo(),
     redo: () => builder.redo(),
     newDesign: () => {
-      if (builder.looseCount === 0 || window.confirm('Discard the loose sections on the table?')) builder.startNew();
+      if (builder.looseCount === 0) builder.startNew();
+      else void askConfirm('Discard the loose sections on the table?', { title: 'New design', confirmLabel: 'Discard', danger: true }).then((yes) => { if (yes) builder.startNew(); });
     },
     saveDesign: () => {
       if (builder.blank) {
@@ -821,7 +830,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
     openLibrary: () =>
       openLibrary(
         (design) => {
-          if (builder.looseCount === 0 || window.confirm('Discard the loose sections on the table?')) builder.open(design);
+          if (builder.looseCount === 0) builder.open(design);
+          else void askConfirm('Discard the loose sections on the table?', { title: 'Open design', confirmLabel: 'Discard', danger: true }).then((yes) => { if (yes) builder.open(design); });
         },
         undefined,
         (piece) => builder.carryPiece(piece),
@@ -837,8 +847,14 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (builder.issues.length > 0) return;
       // The pre-launch checklist (Milestone UX): its warnings ask first; the other notes (loose sections, an engine off center) do not.
       const checklist = builder.checklist;
-      if (checklist.length > 0 && !window.confirm(`${checklist.join('\n')}\n\nLaunch anyway?`)) return;
-      launch(builder.design, 'builder');
+      if (builder.looseCount > 0) builder.flashLoose();
+      if (checklist.length === 0) {
+        launch(builder.design, 'builder');
+        return;
+      }
+      void askConfirm(`${checklist.join('\n')}\n\nLaunch anyway?`, { title: 'Before you launch', confirmLabel: 'Launch anyway' }).then((yes) => {
+        if (yes) launch(builder.design, 'builder');
+      });
     },
     back: () => setMode('spaceCentre'),
     deltaVMap: () => openDeltaVMap(),
@@ -1492,8 +1508,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (action.pump) pumpPanel.show(action.pump);
     if (action.rename) {
       const flown = activeVessel(scene.state);
-      const name = flown ? window.prompt('Vessel name', flown.name) : null;
-      if (name !== null && name.trim()) scene.queue({ type: 'renameVessel', name });
+      if (flown) void askText('Vessel name', flown.name).then((name) => {
+        if (name !== null && name.trim()) scene.queue({ type: 'renameVessel', name });
+      });
     }
     if (action.view) scene.viewOnPart(action.view.partId);
     if (action.command) scene.queue(action.command);

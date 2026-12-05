@@ -794,6 +794,7 @@ export class BuilderScene {
       strutPreview: this.strutPreview(),
       ghostTwin: this.twinGhost(carry, spot, rocketOffset),
       loose: loose.map((entry) => ({ assembly: entry.assembly, offset: entry.offset })),
+      highlightLoose: performance.now() < this.looseFlashUntilMs,
       markers: carry ? null : this.markers(stats),
       flow: carry ? [] : this.flowArrows(shown, selected?.instanceId ?? null),
       portMarks: [
@@ -1241,10 +1242,19 @@ export class BuilderScene {
   get checklist(): string[] {
     if (this.blank) return [];
     // Worked out once per design (it assembles the rocket and its stages), not every frame.
-    if (this.checklistFor?.design !== this.design) this.checklistFor = { design: this.design, warnings: launchChecklist(this.design, this.sim.catalog, getBody(this.sim.bodies, this.sim.bodies.homeId)) };
+    const looseSections = this.looseCount;
+    if (this.checklistFor?.design !== this.design || this.checklistFor.looseSections !== looseSections) {
+      this.checklistFor = { design: this.design, looseSections, warnings: launchChecklist(this.design, this.sim.catalog, getBody(this.sim.bodies, this.sim.bodies.homeId), looseSections) };
+    }
     return this.checklistFor.warnings;
   }
-  private checklistFor: { readonly design: Blueprint; readonly warnings: string[] } | null = null;
+  private checklistFor: { readonly design: Blueprint; readonly looseSections: number; readonly warnings: string[] } | null = null;
+
+  /** The loose sections pulse a warning outline for a few seconds (when the player tries to launch with some left on the table). */
+  private looseFlashUntilMs = 0;
+  flashLoose(): void {
+    this.looseFlashUntilMs = performance.now() + 3000;
+  }
 
   /** A press on a placed part turned into a drag: lift it with everything beyond it (Ctrl or Cmd: just the part; Alt: a copy). */
   private liftPart(partId: string, startX: number, startY: number, copy: boolean, single = false): void {
