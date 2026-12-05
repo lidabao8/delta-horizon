@@ -13,7 +13,7 @@ export const altitudeOf = (body: Body, r: Vec2): number => vlen(r) - body.radius
 
 /**
  * Air density and pressure at `altitudeM`. Both fall off exponentially with
- * the same scale height, and are exactly zero at and above the top of the
+ * the same scale height (holding steady above `thinAirFromM`), and are exactly zero at and above the top of the
  * atmosphere and around a body that has none.
  */
 export function airAt(body: Body, altitudeM: number): AirState {
@@ -22,7 +22,9 @@ export function airAt(body: Body, altitudeM: number): AirState {
   // Below the surface (which a vessel should never be) the air stays at sea-level values. A gas giant (Milestone F) has no
   // surface there: its air keeps thickening down to its floor.
   const lowestM = body.gasGiant ? -body.gasGiant.floorDepthM : 0;
-  const falloff = Math.exp(-Math.max(altitudeM, lowestM) / atmosphere.scaleHeightM);
+  // Above `thinAirFromM` the air holds at its density there, up to the top (thin upper air that slowly drags on a skimming orbit).
+  const heightM = Math.min(Math.max(altitudeM, lowestM), atmosphere.thinAirFromM ?? Infinity);
+  const falloff = Math.exp(-heightM / atmosphere.scaleHeightM);
   return {
     densityKgM3: atmosphere.seaLevelDensityKgM3 * falloff,
     pressurePa: atmosphere.seaLevelPressurePa * falloff,

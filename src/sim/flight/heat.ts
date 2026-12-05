@@ -146,11 +146,16 @@ export function stepHeat(
       const powerW = fluxWm2 * faceAreaM2(part.diameterM);
       const shield = part.def.heatShield;
       const left = ablatorKg[part.instanceId] ?? fullAblatorKg(part);
+      // However fast the entry, the air takes at least `fastestBurnS` to burn through a part or a shield's ablator.
+      const fastest = tuning.fastestBurnS;
       if (shield && left > 0) {
-        ablatorKg[part.instanceId] = Math.max(0, left - (powerW * dtS) / shield.ablationJPerKg);
+        const spentKg = (powerW * dtS) / shield.ablationJPerKg;
+        ablatorKg[part.instanceId] = Math.max(0, left - (fastest === undefined ? spentKg : Math.min(spentKg, (fullAblatorKg(part) * dtS) / fastest)));
       } else {
         const heatCapacityJK = Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK;
-        tempsK[part.instanceId] = (tempsK[part.instanceId] ?? tuning.equilibriumK) + (powerW * dtS) / heatCapacityJK;
+        const riseK = (powerW * dtS) / heatCapacityJK;
+        const capK = fastest === undefined ? Infinity : ((maxTempK(part, tuning) - tuning.equilibriumK) * dtS) / fastest;
+        tempsK[part.instanceId] = (tempsK[part.instanceId] ?? tuning.equilibriumK) + Math.min(riseK, capK);
       }
     }
   }

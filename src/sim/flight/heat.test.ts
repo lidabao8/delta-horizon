@@ -41,11 +41,21 @@ describe('stepping heat', () => {
     expect(heat!.tempsK['capsule']).toBeUndefined();
   });
 
-  it('loses the first part over its limit', () => {
+  it('loses the first part over its limit, but no sooner than the fastest burn however hot the air', () => {
     const lead = leadingParts(bare, true);
-    const result = stepHeat(undefined, 1, 1, lead, 1e9, bare, tuning);
+    const fastest = tuning.fastestBurnS!;
+    const early = stepHeat(undefined, fastest - 0.5, fastest - 0.5, lead, 1e12, bare, tuning);
+    expect(early.failedPartId).toBeNull();
+    const result = stepHeat(early.heat, fastest + 0.5, 1, lead, 1e12, bare, tuning);
     expect(result.failedPartId).toBe('chute');
     expect(result.peakFraction).toBeGreaterThan(1);
+  });
+
+  it('a shield loses its ablator no faster than the fastest burn', () => {
+    const lead = leadingParts(withShield, true);
+    const full = fullAblatorKg(lead[0]!);
+    const { heat } = stepHeat(undefined, 1, 1, lead, 1e12, withShield, tuning);
+    expect(heat!.ablatorKg['shield']).toBeCloseTo(full * (1 - 1 / tuning.fastestBurnS!), 9);
   });
 
   it('a heat shield spends its ablator and stays cool until it is gone', () => {

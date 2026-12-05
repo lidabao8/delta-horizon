@@ -83,6 +83,11 @@ export const TuningSchema = z
         coolingTimeS: positive,
         /** The most a part with no `maxTempK` of its own can take (K). */
         defaultMaxTempK: positive,
+        /**
+         * The air can heat a part no faster than this (2026-12-04): a bare part takes at least this long (s) to go from equilibrium to
+         * its limit, and a shield at least this long to lose all its ablator, however fast the entry. Absent: no limit.
+         */
+        fastestBurnS: positive.optional(),
         /** Heat flux (W/m²) above which the air around the vessel glows as plasma and blacks out radio (Milestone 10). Absent: never. */
         blackoutFluxWm2: positive.optional(),
         /** Heat a burning engine puts into its own part, as a fraction of its jet power (thrust × exhaust speed / 2) (Milestone 10). Absent: none. */

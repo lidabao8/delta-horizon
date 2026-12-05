@@ -16,6 +16,11 @@ const AtmosphereSchema = z.strictObject({
   scaleHeightM: positive,
   /** The atmosphere ends abruptly here: density and pressure are zero at and above it. */
   topAltitudeM: positive,
+  /**
+   * Thin upper air (2026-12-04): from this height up to the top the air stays as thick as it is here instead of thinning on,
+   * so a vessel skimming the top of the atmosphere slowly loses speed. Below it nothing changes. Absent: thins to the top.
+   */
+  thinAirFromM: positive.optional(),
   /** Air temperature (Milestone 10): sea-level value, how fast it falls with height, and the coldest it gets. It sets the speed of sound. */
   temperature: z
     .strictObject({
