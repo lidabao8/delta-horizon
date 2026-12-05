@@ -102,6 +102,15 @@ describe('burn warp (Milestone F)', () => {
     expect(Math.hypot(a.v.x - b.v.x, a.v.y - b.v.y)).toBeLessThan(15);
   });
 
+  it('a burn cut during burn warp leaves the engines cold on rails: opening the throttle lights them again (no free restart)', () => {
+    const burning = run(fusionShip(), 3, lit).world;
+    const coasting = run(burning, 2, () => [{ type: 'setThrottle', value: 0 }]);
+    expect(activeVessel(coasting.world)!.motion.kind).toBe('rails');
+    expect(activeVessel(coasting.world)!.fusion).toBeUndefined();
+    const again = run(coasting.world, 2, () => [{ type: 'setThrottle', value: 1 }]);
+    expect(again.events.filter((event) => event.type === 'fusionIgnited')).toHaveLength(1);
+  });
+
   it('a chemical engine is still refused warp past 4×', () => {
     const blueprint = staged(blueprintFromStack('Chem', [{ id: 'capsule', partId: 'capsule' }, { id: 'tank', partId: 'tank' }, { id: 'engine', partId: 'engine-l' }]), sim.catalog);
     const radiusM = cradle.radiusM + 1_000_000;

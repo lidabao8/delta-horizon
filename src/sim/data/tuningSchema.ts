@@ -136,6 +136,8 @@ export const TuningSchema = z
           soiApproachFraction: positive,
           /** The most steps one tick may take; beyond it the warp runs slower than asked. */
           maxStepsPerTick: z.number().int().positive(),
+          /** The most steps one tick may take while a hard burn sets the step (`maxStepDvMS`): fewer, to keep a frame cheap. */
+          maxThrustStepsPerTick: z.number().int().positive(),
           /** The fastest burn warp inside an atmosphere (×), and the dynamic pressure (Pa) above which it is refused there. */
           airMaxFactor: positive,
           airMaxQPa: positive,

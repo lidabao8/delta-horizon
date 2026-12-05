@@ -57,6 +57,7 @@
       "airStepS": 0.25,
       "soiApproachFraction": 0.2,
       "maxStepsPerTick": 4000,
+      "maxThrustStepsPerTick": 400,
       "airMaxFactor": 100,
       "airMaxQPa": 2000,
       "maxFactor": 100000,

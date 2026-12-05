@@ -57,16 +57,26 @@ export function burnStepS(vessel: VesselState, sim: SimContext): number {
   const distanceM = Math.hypot(r.x, r.y);
   const speedMS = Math.max(Math.hypot(v.x, v.y), 1);
   let stepS = Math.min(tuning.maxStepS, tuning.stepOrbitFraction * Math.sqrt(distanceM ** 3 / body.mu));
-  // A hard burn (the fusion engines' Expanse-like thrust) adds only so much speed a step (vacuum thrust: the most it gives).
-  const assembly = vesselAssembly(vessel, sim.catalog);
-  const thrustN = netThrustN(engineStatus(vessel, assembly).burningEngines, 0);
-  if (thrustN > 0) {
-    const stepDvMS = Math.max(tuning.maxStepDvMS, tuning.stepDvSpeedFraction * speedMS);
-    stepS = Math.min(stepS, (stepDvMS * massProps(assembly, vessel.propellant).massKg) / thrustN);
-  }
+  stepS = Math.min(stepS, thrustStepS(vessel, sim));
   // Close to leaving the sphere of influence: no more than a share of the way to its edge per step.
   if (body.parentId !== null) stepS = Math.min(stepS, (tuning.soiApproachFraction * Math.max(body.soiRadiusM - distanceM, 0)) / speedMS);
   return Math.max(FIXED_DT_S, stepS);
+}
+
+/**
+ * The longest step a hard burn (the fusion engines' Expanse-like thrust, 2026-12-04) may take: it adds at most
+ * max(`maxStepDvMS`, `stepDvSpeedFraction` × speed) a step, at vacuum thrust (the most it gives). Infinity when not thrusting.
+ */
+export function thrustStepS(vessel: VesselState, sim: SimContext): number {
+  if (vessel.motion.kind !== 'physics') return Infinity;
+  const tuning = sim.catalog.tuning.fusion!.burnWarp;
+  const assembly = vesselAssembly(vessel, sim.catalog);
+  // Its size: a burn on a partner turned end for end pushes the other way, as hard.
+  const thrustN = Math.abs(netThrustN(engineStatus(vessel, assembly).burningEngines, 0));
+  if (thrustN <= 0) return Infinity;
+  const { v } = vessel.motion;
+  const stepDvMS = Math.max(tuning.maxStepDvMS, tuning.stepDvSpeedFraction * Math.hypot(v.x, v.y));
+  return (stepDvMS * massProps(assembly, vessel.propellant).massKg) / thrustN;
 }
 
 /** The step, with the children's spheres and the top of the atmosphere taken into account at `timeS`. */
@@ -147,5 +157,10 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
 }
 
 /** How long a span (s) the flown vessel can be burn-warped through in one tick, at most `spanS`. */
-export const burnSpanS = (vessel: VesselState, timeS: number, spanS: number, sim: SimContext): number =>
-  Math.min(spanS, sim.catalog.tuning.fusion!.burnWarp.maxStepsPerTick * burnStepAtS(vessel, timeS, sim));
+export function burnSpanS(vessel: VesselState, timeS: number, spanS: number, sim: SimContext): number {
+  const tuning = sim.catalog.tuning.fusion!.burnWarp;
+  const stepS = burnStepAtS(vessel, timeS, sim);
+  // A hard burn's short steps are held to fewer a tick, so a frame stays cheap: its warp runs slower than asked instead.
+  const most = thrustStepS(vessel, sim) <= stepS ? tuning.maxThrustStepsPerTick : tuning.maxStepsPerTick;
+  return Math.min(spanS, most * stepS);
+}

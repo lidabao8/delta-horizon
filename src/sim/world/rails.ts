@@ -17,12 +17,15 @@ export function railsStateAt(vessel: VesselState, timeS: number, sim: SimContext
 /**
  * Puts a flying vessel on rails. Its position and velocity are stored
  * exactly as they are, bit for bit, with the current time as the epoch. It
- * stops turning: on rails the attitude is frozen.
+ * stops turning: on rails the attitude is frozen. A vessel on rails is not
+ * thrusting, so its fusion engines go cold (2026-12-04: no idling); they must
+ * light again, paying the ignition, when it next burns.
  */
 export function toRails(vessel: VesselState, timeS: number): VesselState {
   if (vessel.motion.kind !== 'physics') return vessel;
+  const { fusion: _cold, ...rest } = vessel;
   return {
-    ...vessel,
+    ...(vessel.fusion === undefined ? vessel : rest),
     motion: { kind: 'rails', r0: vessel.motion.r, v0: vessel.motion.v, t0: timeS },
     angularRateRadS: 0,
     steer: 0,
