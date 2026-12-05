@@ -2,6 +2,7 @@ import { airAt } from '../bodies/atmosphere';
 import { bodyRootStateAt, getBody } from '../bodies/system';
 import { vesselAssembly } from '../vessel/merged';
 import { massParts, type Assembly, type FusionFuel, type PropellantState } from '../vessel/assemble';
+import { extendedSet } from '../power/summary';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
 import type { VesselState } from './state';
@@ -46,13 +47,19 @@ export function collectionKgS(vessel: VesselState, assembly: Assembly, timeS: nu
   if (!giant || vessel.motion.kind === 'landed') return null;
   const parts = massParts(assembly);
   const scoops = parts.filter((part) => part.def.scoop);
-  const magnets = parts.filter((part) => part.def.magneticScoop).length;
-  if (scoops.length === 0 && magnets === 0) return null;
-  const { r, v } = vesselKinematics(vessel, timeS, sim);
+  // A magnetic scoop collects only when deployed (2026-12-05), like an array.
+  const out = extendedSet(vessel.panels);
+  const deployed = parts.filter((part) => part.def.magneticScoop && out.has(part.instanceId));
+  if (scoops.length === 0 && deployed.length === 0) return null;
+  const { r, v, angleRad } = vesselKinematics(vessel, timeS, sim);
   const distanceM = Math.hypot(r.x, r.y);
   let kgS = 0;
-  if (magnets > 0 && distanceM < giant.harvest.passiveReachRadii * body.radiusM) {
-    kgS += (magnets * giant.harvest.passiveKgPerDay * (body.radiusM / distanceM) ** 2) / DAY_S;
+  if (deployed.length > 0 && distanceM < giant.harvest.passiveReachRadii * body.radiusM) {
+    // Each counts by how squarely its open face meets the orbit: cos of the angle between its turned axis and the orbital
+    // velocity, nothing at 90° or more.
+    const flightRad = Math.atan2(v.y, v.x);
+    const facing = deployed.reduce((sum, part) => sum + Math.max(0, Math.cos(angleRad + ((part.turns ?? (part.reversed ? 2 : 0)) * Math.PI) / 2 - flightRad)), 0);
+    kgS += (facing * giant.harvest.passiveKgPerDay * (body.radiusM / distanceM) ** 2) / DAY_S;
   }
   if (scoops.length > 0) {
     const air = airAt(body, distanceM - body.radiusM);

@@ -166,6 +166,17 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
     });
   }
 
+  // A magnetic scoop collects only when deployed, and only as much as its open face meets the orbit (2026-12-05).
+  if (def.magneticScoop && !partId.includes('/')) {
+    const out = vessel.panels?.[partId]?.out === true;
+    lines.push({ label: 'Scoop', value: out ? 'Deployed: point it prograde to collect' : 'Folded' });
+    actions.push({
+      label: out ? 'Fold scoop' : 'Deploy scoop',
+      title: out ? 'Fold the collector ring back against the hull' : 'Spread the collector ring; it gathers fuel near a gas giant when facing the way you orbit',
+      command: { type: 'toggleExtend', partId },
+    });
+  }
+
   if (def.command) {
     const controlling = (vessel.controlPartId ?? null) === (partId.includes('/') ? partId : null);
     lines.push({ label: 'Control', value: controlling ? 'The vessel is controlled from here' : 'Not controlling' });

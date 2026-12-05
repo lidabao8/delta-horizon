@@ -19,6 +19,13 @@ function inOrbit(bodyId: string, altitudeM: number, parts: { id: string; partId:
   return spawnInFlight(emptyWorld(), blueprint, bodyId, { r: { x: radiusM, y: 0 }, v: { x: 0, y: Math.sqrt(body.mu / radiusM) } }, 0, sim).world.vessels[0]!;
 }
 
+/** An empty cryo tank with a Magnetic Scoop on its side, `altitudeM` up at Tempest, its nose at `angleRad`, the scoop deployed or not. */
+function scoopShip(altitudeM: number, angleRad: number, out: boolean): VesselState {
+  const base = inOrbit('tempest', altitudeM, [{ id: 'tank', partId: 'cryo-tank', params: { diameterM: 2, lengthM: 4 } }]);
+  const parts = [...base.blueprint.parts, { id: 'mag', partId: 'mag-scoop', attachedTo: { instanceId: 'tank', node: 'left', alongM: 1 } } as any];
+  return { ...base, angleRad, propellant: { ...base.propellant, tank: 0 }, blueprint: { ...base.blueprint, parts }, ...(out ? { panels: { mag: { out: true, atS: -100 } } } : {}) };
+}
+
 describe('fusion fuel upkeep (Milestone F)', () => {
   it('deuterium boils off about 0.5% a day near Cradle; a cooler stops it', () => {
     const ship = inOrbit('cradle', 1_000_000, [{ id: 'tank', partId: 'cryo-tank', params: { diameterM: 2, lengthM: 4 } }]);
@@ -37,11 +44,23 @@ describe('fusion fuel upkeep (Milestone F)', () => {
 
   it('a magnetic scoop at Tempest collects its passive yield, falling with the square of the distance', () => {
     const tempest = getBody(sim.bodies, 'tempest');
-    const base = inOrbit('tempest', tempest.radiusM, [{ id: 'tank', partId: 'cryo-tank', params: { diameterM: 2, lengthM: 4 } }]);
     // Two radii from the centre: a quarter of 40 kg a day.
-    const ship: VesselState = { ...base, propellant: { ...base.propellant, tank: 0 }, blueprint: { ...base.blueprint, parts: [...base.blueprint.parts, { id: 'mag', partId: 'mag-scoop', attachedTo: { instanceId: 'tank', node: 'left', alongM: 1 } } as any] } };
+    const ship = scoopShip(tempest.radiusM, Math.PI / 2, true);
     const after = upkeepFuel(ship, 0, DAY_S, sim);
     expect(after.propellant['tank']).toBeCloseTo(10, 0);
+  });
+
+  it('a magnetic scoop collects only when deployed, and by how squarely it faces the way it orbits', () => {
+    const tempest = getBody(sim.bodies, 'tempest');
+    // This orbit runs toward +y (90°): the nose there is prograde.
+    const collected = (angleRad: number, out: boolean): number => upkeepFuel(scoopShip(tempest.radiusM, angleRad, out), 0, DAY_S, sim).propellant['tank']!;
+    expect(collected(Math.PI / 2, false)).toBe(0);
+    const full = collected(Math.PI / 2, true);
+    expect(full).toBeGreaterThan(0);
+    expect(collected(Math.PI / 2 + Math.PI / 3, true) / full).toBeCloseTo(0.5, 6);
+    expect(collected(Math.PI / 2 - Math.PI / 3, true) / full).toBeCloseTo(0.5, 6);
+    expect(collected(0, true)).toBeCloseTo(0, 9);
+    expect(collected(-Math.PI / 2, true)).toBe(0);
   });
 
   it('an atmospheric scoop dipping in Tempest air collects up to its cap', () => {

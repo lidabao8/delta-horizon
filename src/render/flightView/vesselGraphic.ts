@@ -289,7 +289,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   } else if (def.generator) drawRtg(g, cx, y, h, d);
   else if (def.reactor) drawReactor(g, cx, y, h, d);
   else if (def.scoop) drawAtmoScoop(g, cx, y, h, d);
-  else if (def.magneticScoop) drawMagneticScoop(g, cx, y, h, d, outward);
+  else if (def.magneticScoop) drawMagneticScoop(g, cx, y, h, d, outward, fold);
   else if (def.cryoCooler) drawCryoCooler(g, cx, y, h, d, outward);
   else if (def.reactionWheel) drawReactionWheel(g, cx, y, h, d);
   else if (def.antenna?.relay) {
