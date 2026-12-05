@@ -70,7 +70,80 @@ function fusionScenarios(): Scenario[] {
         return { ...world, vessels: [{ ...vessel, panels, propellant: { ...vessel.propellant, sphere: (vessel.propellant['sphere'] ?? 0) / 2 } }] };
       },
     },
+    // Playtest scenarios (2026-12-05): the other two giants, a torch ship for flip-and-burn, and an Inflatable Sphere to inflate.
+    ...(['titanus', 'aster'] as const).map(
+      (id): Scenario => ({
+        id: `fusion-${id}`,
+        name: `Fusion ship at ${id[0]!.toUpperCase()}${id.slice(1)}`,
+        description: `A Fusion Drive ship with an atmospheric scoop and a magnetic scoop, in orbit 600 km above ${id[0]!.toUpperCase()}${id.slice(1)}: dip into the air to scoop ${id === 'aster' ? 'helium-3' : 'deuterium'}, or orbit and collect slowly.`,
+        build: (sim) => fusionShipAt(sim, id, 600_000),
+      }),
+    ),
+    {
+      id: 'fusion-torch-cradle',
+      name: 'Fusion Torch ship (flip and burn)',
+      description: 'A Fusion Torch ship with full deuterium and helium-3 tanks and radiators out, in a 400 km Cradle orbit: burn toward another world, flip halfway, burn to slow down. Burn warp works at every warp level in vacuum.',
+      build: (sim) => {
+        const body = getBody(sim.bodies, 'cradle');
+        const radiusM = body.radiusM + 400_000;
+        const stack = blueprintFromStack('Torch Runner', [
+          { id: 'capsule', partId: 'capsule' },
+          { id: 'sphere', partId: 'sphere-tank', params: { diameterM: 6 } },
+          { id: 'he3', partId: 'cryo-tank', params: { diameterM: 3.5, lengthM: 6, fuel: 'helium3' } },
+          { id: 'engine', partId: 'fusion-torch' },
+        ]);
+        const blueprint = { ...stack, parts: [...stack.parts, ...radiatorPair('he3', 3)] };
+        const world = spawnInFlight(emptyWorld(), blueprint, 'cradle', { r: { x: 0, y: radiusM }, v: { x: -Math.sqrt(body.mu / radiusM), y: 0 } }, Math.PI, sim, true).world;
+        return withRadiatorsOut(world);
+      },
+    },
+    {
+      id: 'inflatable-orbit',
+      name: 'Inflatable Sphere, packed, in orbit',
+      description: 'A small fusion ship with a packed Inflatable Sphere on its nose, in a 200 km Cradle orbit above the air. Press the stage key (Space) to inflate it and watch it unfold.',
+      build: (sim) => {
+        const body = getBody(sim.bodies, 'cradle');
+        const radiusM = body.radiusM + 200_000;
+        // Stored places, as the builder writes them: the inflated sphere then swells away from the capsule (a design without
+        // places would have it grow twice over, leaving a gap).
+        const stack = blueprintFromStack('Balloon Tanker', [
+          { id: 'balloon', partId: 'inflatable-tank' },
+          { id: 'capsule', partId: 'capsule' },
+          { id: 'cryo', partId: 'cryo-tank', params: { diameterM: 2, lengthM: 3 } },
+          { id: 'engine', partId: 'fusion-drive' },
+        ]);
+        const blueprint = withStoredPlaces(stack, sim.catalog);
+        return spawnInFlight(emptyWorld(), blueprint, 'cradle', { r: { x: 0, y: radiusM }, v: { x: -Math.sqrt(body.mu / radiusM), y: 0 } }, Math.PI, sim, true).world;
+      },
+    },
   ];
+}
+
+/** Two radiators on a tank, `alongM` up its side. */
+const radiatorPair = (tankId: string, alongM: number) => [
+  { id: 'radiator-l', partId: 'radiator', attachedTo: { instanceId: tankId, node: 'left' as const, alongM } },
+  { id: 'radiator-r', partId: 'radiator', attachedTo: { instanceId: tankId, node: 'right' as const, alongM } },
+];
+
+/** The world's only vessel with its two radiators already extended. */
+function withRadiatorsOut(world: WorldState): WorldState {
+  const vessel = world.vessels[0]!;
+  return { ...world, vessels: [{ ...vessel, panels: { 'radiator-l': { out: true, atS: -1000 }, 'radiator-r': { out: true, atS: -1000 } } }] };
+}
+
+/** A Fusion Drive ship with both scoops, in a circular orbit `altitudeM` above a giant. */
+function fusionShipAt(sim: SimContext, bodyId: string, altitudeM: number): WorldState {
+  const body = getBody(sim.bodies, bodyId);
+  const radiusM = body.radiusM + altitudeM;
+  const stack = blueprintFromStack('Giant Skimmer', [
+    { id: 'scoop', partId: 'atmo-scoop' },
+    { id: 'capsule', partId: 'capsule' },
+    { id: 'sphere', partId: 'sphere-tank', params: { diameterM: 4 } },
+    { id: 'he3', partId: 'cryo-tank', params: { diameterM: 2, lengthM: 3, fuel: 'helium3' } },
+    { id: 'engine', partId: 'fusion-drive' },
+  ]);
+  const blueprint = { ...stack, parts: [...stack.parts, ...radiatorPair('he3', 1.5), { id: 'mag', partId: 'mag-scoop', attachedTo: { instanceId: 'sphere', node: 'left' as const, alongM: 2 } }] };
+  return withRadiatorsOut(spawnInFlight(emptyWorld(), blueprint, bodyId, { r: { x: 0, y: radiusM }, v: { x: Math.sqrt(body.mu / radiusM), y: 0 } }, 0, sim, true).world);
 }
 
 function otherWorldScenarios(): Scenario[] {
