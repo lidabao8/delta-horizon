@@ -3,6 +3,7 @@ import type { Catalog } from '../data/catalog';
 import { acrossSpanM, alongSpanM, type Assembly, type StackPart } from './assemble';
 import { sizePart } from './sizing';
 import { isSurfaceMounted } from './surfaceMount';
+import { inflatedBounds } from './inflatableRules';
 
 /**
  * The assembler (Milestone SFS): turns a blueprint and the place of each of
@@ -23,7 +24,36 @@ import { isSurfaceMounted } from './surfaceMount';
 const AXIS_TOLERANCE_M = 1e-9;
 const sideSign = (node: string): number => (node === 'left' ? 1 : -1);
 
-export function assemblePlaced(blueprint: Blueprint, catalog: Catalog, places: ReadonlyMap<string, Place>): Assembly {
+export function assemblePlaced(blueprint: Blueprint, catalog: Catalog, places: ReadonlyMap<string, Place>, anchored = false): Assembly {
+  // An inflated Inflatable Sphere (2026-12-04) keeps the face it is attached by where it was and swells away from the craft,
+  // exactly as the builder's dashed outline shows (`inflatedBounds`): its place moves out by half its growth.
+  if (!anchored) {
+    const inflated = blueprint.parts.filter((instance) => catalog.parts[instance.partId]?.tank?.inflatable && instance.params?.inflated === true);
+    if (inflated.length > 0) {
+      const ids = new Set(inflated.map((instance) => instance.id));
+      const packedBlueprint = {
+        ...blueprint,
+        parts: blueprint.parts.map((instance) => {
+          if (!ids.has(instance.id)) return instance;
+          const { inflated: _inflated, ...params } = instance.params ?? {};
+          return { ...instance, params };
+        }),
+      };
+      const packed = assemblePlaced(packedBlueprint, catalog, places, true);
+      const moved = new Map(places);
+      for (const instance of inflated) {
+        const part = packed.allParts.find((candidate) => candidate.instanceId === instance.id);
+        const place = places.get(instance.id);
+        if (!part || !place) continue;
+        const bounds = inflatedBounds(part, packed);
+        const alongM = (bounds.alongMin + bounds.alongMax) / 2 - part.centreM;
+        const acrossM = (bounds.acrossMin + bounds.acrossMax) / 2 - part.acrossM;
+        // Across is the table's x negated.
+        moved.set(instance.id, { ...place, x: place.x - acrossM, y: place.y + alongM });
+      }
+      return assemblePlaced(blueprint, catalog, moved, true);
+    }
+  }
   // Overlay parts (Milestone 8b) are taken out first, assembled with the rest, and added as parts with mass only. With none, nothing changes.
   // (One that has no host, a piece being carried, is an ordinary single part.)
   const overlayIds = blueprint.parts
@@ -31,7 +61,7 @@ export function assemblePlaced(blueprint: Blueprint, catalog: Catalog, places: R
     .map((instance) => instance.id);
   if (overlayIds.length > 0) {
     const inside = new Set(overlayIds);
-    const base = assemblePlaced({ ...blueprint, parts: blueprint.parts.filter((instance) => !inside.has(instance.id)) }, catalog, places);
+    const base = assemblePlaced({ ...blueprint, parts: blueprint.parts.filter((instance) => !inside.has(instance.id)) }, catalog, places, anchored);
     return { ...base, overlays: overlayIds.map((id) => overlayPart(blueprint, catalog, places, base, id)) };
   }
   const placeOf = (id: string): Place => {

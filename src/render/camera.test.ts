@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ZOOM, MIN_ZOOM, VerticalAlignment, viewRadiusM, worldToScreen, zoomByWheel, type Camera } from './camera';
+import { MAX_ZOOM, MIN_ZOOM, VerticalAlignment, mapFadeIn, northUpBlend, viewRadiusM, worldToScreen, zoomByWheel, type Camera } from './camera';
 
 const camera = (overrides: Partial<Camera> = {}): Camera => ({
   focus: { x: 0, y: 640_000 },
@@ -88,5 +88,32 @@ describe('VerticalAlignment', () => {
     }
     const rotation = alignment.update(vertical, 0, 30_000, 60_000);
     expect(Math.abs(rotation)).toBeLessThanOrEqual(Math.PI);
+  });
+});
+
+describe('northUpBlend', () => {
+  it('stays ground-up at and above 40× MIN_ZOOM', () => {
+    expect(northUpBlend(MAX_ZOOM)).toBe(0);
+    expect(northUpBlend(MIN_ZOOM * 40)).toBe(0);
+  });
+
+  it('finishes turning north-up by 21× MIN_ZOOM and stays north-up farther out', () => {
+    expect(northUpBlend(MIN_ZOOM * 21)).toBe(1);
+    expect(northUpBlend(MIN_ZOOM * 7)).toBe(1);
+    expect(northUpBlend(MIN_ZOOM)).toBe(1);
+  });
+
+  it('blends smoothly across the shorter zoom range', () => {
+    const mid = MIN_ZOOM * Math.sqrt(40 * 21);
+    expect(northUpBlend(mid)).toBeCloseTo(0.5, 12);
+    expect(northUpBlend(MIN_ZOOM * 35)).toBeGreaterThan(0);
+    expect(northUpBlend(MIN_ZOOM * 35)).toBeLessThan(0.5);
+    expect(northUpBlend(MIN_ZOOM * 25)).toBeGreaterThan(0.5);
+    expect(northUpBlend(MIN_ZOOM * 25)).toBeLessThan(1);
+  });
+
+  it('finishes before the map starts fading in', () => {
+    expect(mapFadeIn(MIN_ZOOM * 21)).toBe(0);
+    expect(northUpBlend(MIN_ZOOM * 6)).toBe(1);
   });
 });

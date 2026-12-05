@@ -9,7 +9,7 @@ import { staged, vesselStats } from './deltaV';
  * The builder's pre-launch checklist (Milestone UX): things a design can fly with but probably should not. Each is a sentence for
  * the warnings list; launching with any asks "Launch anyway?". Empty for the starter rocket and every sensible design.
  */
-export function launchChecklist(design: Blueprint, catalog: Catalog, home: Body): string[] {
+export function launchChecklist(design: Blueprint, catalog: Catalog, home: Body, looseSections = 0): string[] {
   const assembly = assemble(design, catalog);
   const parts = assembly.allParts;
   const warnings: string[] = [];
@@ -23,6 +23,13 @@ export function launchChecklist(design: Blueprint, catalog: Catalog, home: Body)
   const first = vesselStats(staged(design, catalog), catalog, { gravityMS2: home.mu / home.radiusM ** 2, seaLevelPressurePa: home.atmosphere?.seaLevelPressurePa ?? 0 }).stages[0];
   if (first && first.seaLevel.thrustN > 0 && first.seaLevel.thrustN < first.startMassKg * (home.mu / home.radiusM ** 2)) {
     warnings.push(`The first stage's thrust is less than the rocket's weight on ${home.name}: it will not lift off.`);
+  }
+  if (looseSections > 0) {
+    warnings.push(
+      looseSections === 1
+        ? '1 part is not attached to the rocket and will stay behind.'
+        : `${looseSections} parts are not attached to the rocket and will stay behind.`,
+    );
   }
   return warnings;
 }

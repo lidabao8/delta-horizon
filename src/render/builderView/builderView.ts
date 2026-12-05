@@ -20,8 +20,8 @@ const SELECT_COLOR = 0x7ff0ff;
 /** The dashed outline of an Inflatable Sphere's inflated size (Milestone F). */
 const INFLATED_OUTLINE_COLOR = 0xbfe6ff;
 const HANDLE_PX = 7;
-/** Loose and not-yet-snapped sections are drawn this faint. */
-const LOOSE_ALPHA = 0.75;
+/** Carried ghost preview opacity. */
+const GHOST_ALPHA = 0.8;
 
 export type BuilderHandle = 'length' | 'diameter';
 
@@ -42,8 +42,8 @@ export interface BuilderFrame {
   readonly handleAtBottom?: boolean;
   /**
    * A part or section being carried, drawn with its drawing origin at `offset`
-   * (metres); `snapped` when letting go now would join it to the rocket (drawn
-   * in full), otherwise it would stay loose (drawn grayed out).
+   * (metres); `snapped` when letting go now would join it to the rocket,
+   * otherwise it would stay loose.
    */
   readonly ghost: { readonly assembly: Assembly; readonly offset: Vec2; readonly snapped: boolean } | null;
   /** Parts picked by a drag rectangle, as boxes in the rocket's own coordinates (metres); they are outlined. */
@@ -52,8 +52,10 @@ export interface BuilderFrame {
   readonly strutPreview?: { readonly a: Vec2; readonly b: Vec2 } | null;
   /** In mirror mode the other half of what is being placed, on the other side of the rocket. */
   readonly ghostTwin?: { readonly assembly: Assembly; readonly offset: Vec2; readonly snapped: boolean } | null;
-  /** Loose sections left on the workbench, grayed out, each drawn with its drawing origin at `offset`. */
+  /** Loose sections left on the workbench, each drawn with its drawing origin at `offset`. */
   readonly loose: readonly { readonly assembly: Assembly; readonly offset: Vec2 }[];
+  /** When true, pulse a warning outline around all loose sections; pass indices to highlight specific ones. */
+  readonly highlightLoose?: boolean | readonly number[];
   readonly markers: BuilderMarkers | null;
   /** The fuel flow of the selected engine: arrows from each tank it draws on to the engine, tier 0 first, in the rocket's drawing metres. */
   readonly flow: readonly { readonly from: Vec2; readonly to: Vec2; readonly tier: number }[];
@@ -83,6 +85,9 @@ export class BuilderView {
   private readonly ghost = new Graphics();
   private readonly looseLayer = new Container();
   private looseDrawn: readonly Assembly[] = [];
+  private readonly looseOverlay = new Graphics();
+  private looseDrawnTier: Tier = 2;
+  private highlightSinceMs: number | null = null;
   private drawn: Assembly | null = null;
   private ghostDrawn: Assembly | null = null;
   private readonly ghostB = new Graphics();
@@ -100,7 +105,7 @@ export class BuilderView {
     this.hull.filters = [this.hullLight];
     this.ghost.filters = [this.ghostLight];
     this.ghostB.filters = [this.ghostBLight];
-    this.world.addChild(this.looseLayer, this.hull, this.ghost, this.ghostB, this.overlay);
+    this.world.addChild(this.looseLayer, this.hull, this.ghost, this.ghostB, this.overlay, this.looseOverlay);
     this.container.addChild(this.grid, this.world);
   }
 
@@ -266,7 +271,8 @@ export class BuilderView {
       const side = { x: -mark.dir.y * 7 * px, y: mark.dir.x * 7 * px };
       g.poly([tip.x, tip.y, mark.at.x + side.x, mark.at.y + side.y, mark.at.x - side.x, mark.at.y - side.y]).fill(0x6fd38a);
     }
-    this.updateLoose(frame.loose);
+    this.updateLoose(frame.loose, tier);
+    this.drawLooseHighlight(frame.loose, frame.highlightLoose, px);
 
     if (frame.ghost) {
       if (this.ghostDrawn !== frame.ghost.assembly) {
@@ -275,7 +281,7 @@ export class BuilderView {
         this.ghostDrawn = frame.ghost.assembly;
       }
       this.ghost.visible = true;
-      this.ghost.alpha = frame.ghost.snapped ? 0.8 : LOOSE_ALPHA;
+      this.ghost.alpha = GHOST_ALPHA;
       this.ghost.position.set(frame.ghost.offset.x, frame.ghost.offset.y);
       this.ghostLight.setLight(this.ghost, BUILDER_LIGHT, 1);
     } else {
@@ -289,7 +295,7 @@ export class BuilderView {
         this.ghostBDrawn = twin.assembly;
       }
       this.ghostB.visible = true;
-      this.ghostB.alpha = twin.snapped ? 0.8 : LOOSE_ALPHA;
+      this.ghostB.alpha = GHOST_ALPHA;
       this.ghostB.position.set(twin.offset.x, twin.offset.y);
       this.ghostBLight.setLight(this.ghostB, BUILDER_LIGHT, 1);
     } else {
@@ -297,27 +303,82 @@ export class BuilderView {
     }
   }
 
-  /** Loose sections: drawn like the rocket, grayed out. */
-  private updateLoose(loose: BuilderFrame['loose']): void {
-    const same = loose.length === this.looseDrawn.length && loose.every((piece, index) => piece.assembly === this.looseDrawn[index]);
+  /** Loose sections: drawn at full opacity, just like the rocket. */
+  private updateLoose(loose: BuilderFrame['loose'], tier: Tier): void {
+    const same = this.looseDrawnTier === tier && loose.length === this.looseDrawn.length && loose.every((piece, index) => piece.assembly === this.looseDrawn[index]);
     if (!same) {
       for (const child of this.looseLayer.removeChildren()) child.destroy();
       for (const piece of loose) {
         const graphic = new Graphics();
-        drawVessel(graphic, piece.assembly);
-        graphic.alpha = LOOSE_ALPHA;
+        drawVessel(graphic, piece.assembly, 0, false, {}, tier);
         const light = new PartLightingFilter();
         light.setShapes(litShapes(piece.assembly));
         graphic.filters = [light];
         this.looseLayer.addChild(graphic);
       }
       this.looseDrawn = loose.map((piece) => piece.assembly);
+      this.looseDrawnTier = tier;
     }
     loose.forEach((piece, index) => {
       const child = this.looseLayer.children[index]!;
       child.position.set(piece.offset.x, piece.offset.y);
       (child.filters as PartLightingFilter[] | null)?.[0]?.setLight(child, BUILDER_LIGHT, 1);
     });
+  }
+
+  /** Pulses a warning outline around highlighted loose sections. */
+  private drawLooseHighlight(loose: BuilderFrame['loose'], highlight: BuilderFrame['highlightLoose'], px: number): void {
+    const lg = this.looseOverlay;
+    lg.clear();
+    const targets = highlight === true
+      ? loose
+      : highlight && typeof highlight !== 'boolean'
+        ? highlight.map((i) => loose[i]).filter((p): p is BuilderFrame['loose'][number] => p !== undefined)
+        : [];
+    if (targets.length === 0) {
+      this.highlightSinceMs = null;
+      return;
+    }
+    const now = performance.now();
+    if (this.highlightSinceMs === null) this.highlightSinceMs = now;
+    const elapsedS = (now - this.highlightSinceMs) / 1000;
+    const pulse = 0.5 + 0.5 * Math.cos(elapsedS * Math.PI * 2 * 1.4);
+    const pad = 4 * px;
+    const fillAlpha = 0.06 + 0.14 * pulse;
+    const strokeAlpha = 0.35 + 0.65 * pulse;
+    const strokeWidth = (2.5 + 1.5 * pulse) * px;
+    for (const piece of targets) {
+      const bounds = this.assemblyBounds(piece.assembly);
+      if (!bounds) continue;
+      lg.rect(piece.offset.x + bounds.x0 - pad, piece.offset.y + bounds.y0 - pad, bounds.x1 - bounds.x0 + 2 * pad, bounds.y1 - bounds.y0 + 2 * pad)
+        .fill({ color: WARNING_COLOR, alpha: fillAlpha })
+        .stroke({ width: strokeWidth, color: WARNING_COLOR, alpha: strokeAlpha });
+    }
+  }
+
+  private assemblyBounds(assembly: Assembly): { x0: number; y0: number; x1: number; y1: number } | null {
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const part of assembly.allParts) {
+      const cx = drawnX(part);
+      const halfW = acrossSpanM(part) / 2;
+      x0 = Math.min(x0, cx - halfW);
+      x1 = Math.max(x1, cx + halfW);
+      y0 = Math.min(y0, part.bottomM);
+      y1 = Math.max(y1, part.bottomM + alongSpanM(part));
+    }
+    for (const part of assembly.overlays ?? []) {
+      const cx = drawnX(part);
+      const halfW = part.strutSpan ? Math.abs(part.strutSpan.x) / 2 + part.diameterM / 2 : part.diameterM / 2;
+      const halfH = part.strutSpan ? Math.abs(part.strutSpan.y) / 2 + part.diameterM / 2 : part.heightM / 2;
+      x0 = Math.min(x0, cx - halfW);
+      x1 = Math.max(x1, cx + halfW);
+      y0 = Math.min(y0, part.centreM - halfH);
+      y1 = Math.max(y1, part.centreM + halfH);
+    }
+    return x0 < x1 && y0 < y1 ? { x0, y0, x1, y1 } : null;
   }
 
   /** Centre of mass full (filled) and empty (hollow), and the centre of thrust (a downward triangle). */

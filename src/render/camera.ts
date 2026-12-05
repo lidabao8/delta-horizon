@@ -62,8 +62,8 @@ const smooth01 = (t: number): number => {
  */
 export const mapFadeIn = (zoom: number): number => smooth01(Math.log((MIN_ZOOM * 6) / zoom) / Math.log(6 / 1.6));
 
-/** How far the flight view has turned north up as it zooms out (0 not at all, 1 fully): done before the map fades in. */
-export const northUpBlend = (zoom: number): number => smooth01(Math.log((MIN_ZOOM * 40) / zoom) / Math.log(40 / 7));
+/** How far the flight view has turned north up as it zooms out (0 not at all, 1 fully): from 40× to 21× the farthest zoom, well before the map fades in. */
+export const northUpBlend = (zoom: number): number => smooth01(Math.log((MIN_ZOOM * 40) / zoom) / Math.log(40 / 21));
 
 /** Zooms by a mouse-wheel delta, keeping within the allowed range. */
 export const zoomByWheel = (zoom: number, wheelDeltaY: number): number =>
