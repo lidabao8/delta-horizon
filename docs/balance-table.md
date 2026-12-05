@@ -18,7 +18,7 @@
 | Vacuum Engine | 380 | ₣4,500 | 1.25 × 1.5 | 100 kN, Isp 375/90 s; gimbal 2° | Vacuum engine |
 | Lander Engine | 180 | ₣2,000 | 0.75 × 0.75 | 45 kN, Isp 315/270 s; gimbal 4° | Lander engine |
 | Radial Decoupler | 60 | ₣400 | 0.25 × 0.75 | radial decoupler | Side boosters |
-| Radial Mount | 40 | ₣200 | 0.25 × 0.75 | radial mount (never separates) | Side boosters |
+| Radial Mount | 40 | ₣200 | 0.25 × 0.75 | radial mount (never separates) | Wider tanks |
 | Landing Leg | 90 | ₣700 | 0.375 × 1.5 | landing leg | Landing legs |
 | Drogue Chute | 25 | ₣250 | 0.5 × 0.25 | drogue 20 m² | Re-entry |
 | Solid Rocket Motor | 300 | ₣900 | 1 × 2 | 307.2 kN, Isp 250/225 s; solid, 2670 kg propellant | Sounding rockets |
@@ -75,7 +75,7 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Sounding rockets | 0 | — | — | Capsule, Parachute, Solid Rocket Motor, tanks ≤ 0.75 m wide, tanks ≤ 1.5 m long, thrust limit down to 50% |
 | Liquid engines | 15 | Sounding rockets | — | Propellant Tank, Engine A, tanks ≤ 1 m wide, tanks ≤ 2.5 m long |
 | Staging | 5 | Liquid engines | — | Decoupler |
-| Wider tanks | 20 | Liquid engines | — | tanks ≤ 1.5 m wide |
+| Wider tanks | 20 | Liquid engines | — | Radial Mount, tanks ≤ 1.5 m wide |
 | Stability system | 18 | Sounding rockets | — | SAS prograde, SAS retrograde, SAS radialOut, SAS radialIn |
 | Heavy tanks | 90 | Wider tanks, Staging | orbit | tanks ≤ 2 m wide, tanks ≤ 9.5 m long |
 | Orbital navigation | 45 | Stability system | orbit | SAS maneuver, maneuver nodes |
@@ -84,7 +84,7 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Deep throttling | 45 | Stability system | orbit | thrust limit down to 10% |
 | Vacuum engine | 45 | Staging, Wider tanks, Stability system | reachSpace | Vacuum Engine |
 | Lander engine | 90 | Deep throttling | lumenFlyby | Lander Engine |
-| Side boosters | 45 | Staging, Heavy tanks | orbit | Radial Decoupler, Radial Mount, Nose Cone, Strut, Fairing |
+| Side boosters | 45 | Staging, Heavy tanks | orbit | Radial Decoupler, Nose Cone, Strut, Fairing |
 | Landing legs | 90 | Lander engine | — | Landing Leg |
 | Docking | 160 | Orbital navigation | orbit | Docking Port, Side Docking Port, RCS Block, SAS target, SAS antiTarget |
 | Basic instruments | 5 | Sounding rockets | — | Thermometer, Barometer |

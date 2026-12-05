@@ -52,13 +52,16 @@
     {
       "id": "tankage",
       "name": "Wider tanks",
-      "description": "Tanks up to 1.5 m across, wider than the capsule. Opens: more propellant in a shorter rocket, for a first orbit.",
+      "description": "Tanks up to 1.5 m across, wider than the capsule, and the Radial Mount, which holds a tank or other part out from a side. Opens: more propellant in a shorter rocket, for a first orbit.",
       "costScience": 20,
       "requires": [
         "basics"
       ],
       "unlocks": {
-        "tankMaxDiameterM": 1.5
+        "tankMaxDiameterM": 1.5,
+        "parts": [
+          "radial-mount"
+        ]
       }
     },
     {
@@ -198,7 +201,7 @@
     {
       "id": "sideBoosters",
       "name": "Side boosters",
-      "description": "Radial decouplers and nose cones for boosters on the side, radial mounts to hold a tank or other part out from a side (upright or lying), with struts to brace them and fairings to cover a payload. Opens: much heavier payloads from the same launchpad.",
+      "description": "Radial decouplers and nose cones for boosters on the side, with struts to brace them and fairings to cover a payload. Opens: much heavier payloads from the same launchpad.",
       "costScience": 45,
       "requires": [
         "staging",
@@ -210,7 +213,6 @@
       "unlocks": {
         "parts": [
           "radial-decoupler",
-          "radial-mount",
           "nose-cone",
           "strut",
           "fairing"
