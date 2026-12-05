@@ -199,6 +199,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     (partId, x, y) => {
       if (mode === 'flight' && !mapOpen && !overlay.open) partMenu.show(partId, x, y);
     },
+    (partId) => scene.highlightPart(mode === 'flight' ? partId : null),
   );
   const hudExtras = new HudExtrasSource();
   const messages = new Messages();
@@ -840,6 +841,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
     toggleSymmetry: () => builder.toggleSymmetry(),
     setCrossfeed: (on) => builder.setCrossfeed(on),
     setStage: (partId, stage) => builder.setStage(partId, stage),
+    moveToStage: (partId, move) => builder.moveToStage(partId, move),
+    highlightPart: (partId) => builder.highlightPart(partId),
     resetStaging: () => builder.resetStaging(),
     selectStage: (stage) => builder.selectStage(stage),
     setEngineerBody: (bodyId) => builder.setEngineerBody(bodyId),

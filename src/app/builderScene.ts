@@ -36,6 +36,7 @@ import { crossfeedOf } from '../sim/vessel/sizing';
 import { amend, canRedo, canUndo, record, redo, startHistory, undo, type History } from '../sim/vessel/history';
 import type { SimContext } from '../sim/world/context';
 import type { Catalog } from '../sim/data/catalog';
+import { moveDesignPartToStage, type StageMove } from '../sim/vessel/stageMoves';
 import type { BuilderPanel, BuilderSelectionInfo, StagingRow } from '../ui/builderPanel';
 import { builderMenuModel, type BuilderMenuAction } from '../ui/builderMenu';
 import type { Action } from './bindings';
@@ -340,6 +341,18 @@ export class BuilderScene {
   /** Moves a part (and its twin) to another stage; `stage` one past the last makes a new stage. */
   setStage(partId: string, stage: number): void {
     this.edit(setStage(this.design, this.sim.catalog, partId, stage));
+  }
+
+  /** A part dragged in the staging list (2026-12-05): into a stage, or a new stage between two. */
+  moveToStage(partId: string, move: StageMove): void {
+    this.edit(moveDesignPartToStage(this.design, this.sim.catalog, partId, move));
+  }
+
+  /** The part (with its twin) the staging list points at, outlined on the rocket; null clears it. */
+  private highlighted: readonly string[] = [];
+  highlightPart(partId: string | null): void {
+    const part = partId ? this.design.parts.find((candidate) => candidate.id === partId) : undefined;
+    this.highlighted = part ? [part.id, ...(part.mirror ? [part.mirror] : [])] : [];
   }
 
   resetStaging(): void {
@@ -801,6 +814,7 @@ export class BuilderScene {
           ? { assembly: carry.assembly, offset: ghostOffset(carry, centre, spot, rocketOffset, this.anchorOf(carry.rest)), snapped: spot?.joins === true }
           : null,
       multiBoxes: this.multiBoxes(rocketOffset),
+      highlightIds: this.highlighted,
       strutPreview: this.strutPreview(),
       ghostTwin: this.twinGhost(carry, spot, rocketOffset),
       loose: loose.map((entry) => ({ assembly: entry.assembly, offset: entry.offset })),

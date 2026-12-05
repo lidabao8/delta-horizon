@@ -7,6 +7,8 @@ import { el, TextCell } from '../dom';
 import { icon } from '../icons';
 import { partIconName } from '../partIcon';
 import { formatClock, formatSpeed } from '../format';
+import { attachStageDrag, type StageDragHost } from '../stageDrag';
+import type { StageMove } from '../../sim/vessel/stageMoves';
 
 /**
  * The staging stack (Milestone LF, A2.1): KSP's column of stage groups down
@@ -106,9 +108,27 @@ const kN = (thrustN: number | null): string => (thrustN === null ? '0.00kN' : `$
 export class StagingStack {
   readonly element = el('div', 'stack');
   private shape = '';
-  private rows: { figures: TextCell[]; chip: TextCell; bars: Map<string, { fuel: HTMLElement; heat: HTMLElement }>; row: HTMLElement }[] = [];
+  private rows: { figures: TextCell[]; chip: TextCell; bars: Map<string, { fuel: HTMLElement; heat: HTMLElement }>; row: HTMLElement; stage: number; burning: boolean }[] = [];
+  private readonly dragHost: StageDragHost;
 
-  constructor(private readonly onPartClick: (partId: string, x: number, y: number) => void = () => {}) {}
+  /**
+   * `onPartClick`: a click on a part icon (its part menu). `onMove`: a part dragged to another stage or a new one (2026-12-05).
+   * `onHover`: the part under the pointer or being dragged, to mark on the vessel (null when none).
+   */
+  constructor(
+    private readonly onPartClick: (partId: string, x: number, y: number) => void = () => {},
+    onMove: (partId: string, move: StageMove) => void = () => {},
+    onHover: (partId: string | null) => void = () => {},
+  ) {
+    this.dragHost = {
+      rows: () => this.rows.map((row) => {
+        const box = row.row.getBoundingClientRect();
+        return { stage: row.stage, top: box.top, bottom: box.bottom, open: !row.burning, element: row.row };
+      }),
+      drop: onMove,
+      hover: onHover,
+    };
+  }
 
   update(groups: readonly StackGroup[] | null): void {
     this.element.hidden = !groups || groups.length === 0;
@@ -165,6 +185,12 @@ export class StagingStack {
         const heat = el('span', 'stack-heat');
         cell.append(icon(item.icon), fuel, heat);
         cell.addEventListener('click', (event) => this.onPartClick(item.partId, event.clientX, event.clientY));
+        // Burning stages' engines stay where they are; the others may be dragged to another stage.
+        if (!group.burning) attachStageDrag(cell, item.partId, this.dragHost);
+        else {
+          cell.addEventListener('pointerenter', () => this.dragHost.hover(item.partId));
+          cell.addEventListener('pointerleave', () => this.dragHost.hover(null));
+        }
         bars.set(item.partId, { fuel, heat });
         icons.append(cell);
       }
@@ -172,7 +198,7 @@ export class StagingStack {
       side.append(head, icons);
       row.append(stats, side);
       this.element.append(row);
-      this.rows.push({ figures, chip: new TextCell(chipEl), bars, row });
+      this.rows.push({ figures, chip: new TextCell(chipEl), bars, row, stage: group.stage, burning: group.burning });
     }
   }
 }

@@ -1,3 +1,4 @@
+import { moveToStage, type StageMove } from '../vessel/stageMoves';
 import { sasRestAngle } from '../flight/attitude';
 import type { SasMode, VelocityReference } from '../flight/sas';
 import { clamp } from '../math/angles';
@@ -124,6 +125,8 @@ export type Command =
   | { readonly type: 'plantFlag' }
   /** Milestone UX: switch the flown vessel's lights on or off. */
   | { readonly type: 'toggleLights' }
+  /** Moves an unfired part (and its twin) to another unfired stage, or into a new one (2026-12-05: dragged in the staging list). */
+  | { readonly type: 'setPartStage'; readonly partId: string; readonly move: StageMove }
   /** Switches the vessel's RCS off or on (it only matters to a vessel with RCS blocks). */
   | { readonly type: 'toggleRcs' }
   /** Extends or retracts a solar array or radiator (a part of the vessel's own, by id). */
@@ -384,6 +387,12 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
       if (world.rules.rcsDisabled) return unchanged(world);
       const { rcsOff: _off, ...rest } = vessel;
       return updated(world, vessel.rcsOff ? rest : { ...rest, rcsOff: true });
+    }
+
+    case 'setPartStage': {
+      // Only the vessel's own parts (a docked partner keeps its staging), and only stages not yet fired.
+      const blueprint = moveToStage(vessel.blueprint, command.partId, command.move, vessel.nextStage);
+      return blueprint === vessel.blueprint ? unchanged(world) : updated(world, { ...vessel, blueprint });
     }
 
     case 'toggleLights': {

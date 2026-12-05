@@ -281,10 +281,11 @@ export class FlightHud {
     private readonly onCommand: (command: Command) => void = () => {},
     private readonly onApp: (button: AppButton) => void = () => {},
     onStackPart: (partId: string, x: number, y: number) => void = () => {},
+    onStackHover: (partId: string | null) => void = () => {},
   ) {
     this.sasMenu = new SasMenu(onCommand);
     this.warp = new WarpIndicator(onCommand);
-    this.stack = new StagingStack(onStackPart);
+    this.stack = new StagingStack(onStackPart, (partId, move) => onCommand({ type: 'setPartStage', partId, move }), onStackHover);
 
     // ---- Top left: warp, then the mission clock with its MET tab, then date and body.
     const topLeft = el('div', 'hud-topleft');

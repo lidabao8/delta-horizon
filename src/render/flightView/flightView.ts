@@ -4,7 +4,7 @@ import type { BodyAppearance } from '../../sim/data/bodySchema';
 import type { Blueprint } from '../../sim/data/blueprintSchema';
 import type { Catalog } from '../../sim/data/catalog';
 import type { Vec2 } from '../../sim/math/vec2';
-import type { Assembly, StackPart } from '../../sim/vessel/assemble';
+import { acrossSpanM, alongSpanM, type Assembly, type StackPart } from '../../sim/vessel/assemble';
 import { viewRadiusM, worldToScreen, type Camera } from '../camera';
 import { hexToNumber } from '../palette';
 import type { ArcView } from './arc';
@@ -109,6 +109,10 @@ export interface FlightFrame {
   readonly bodyRotationRad: number;
   readonly timeS: number;
   readonly vessels: readonly FrameVessel[];
+  /** Parts of the flown vessel to outline (2026-12-05: hovered or dragged in the staging list), by instance id. */
+  readonly highlightPartIds?: readonly string[];
+  /** The vessel those parts belong to. */
+  readonly highlightVesselId?: string;
   /** Milestone UX: flags planted on this body (by longitude), and how dark it is here (0 day, 1 night). */
   readonly flags?: readonly { readonly longitudeRad: number; readonly name: string }[];
   readonly night?: number;
@@ -303,6 +307,7 @@ export class FlightView {
     this.updateVessels(frame);
     this.drawPlasma(frame);
     this.drawHeatBars(frame);
+    this.drawHighlights(frame);
 
     const rotation = frame.bodyRotationRad;
     const cos = Math.cos(rotation);
@@ -526,6 +531,30 @@ export class FlightView {
         // A tick at the limit's three quarters, and a pulse when almost gone.
         g.rect(bx + WIDTH * 0.75, by, 1, HEIGHT).fill({ color: 0xffffff, alpha: 0.35 * shown });
         if (level > 0.9 && this.flicker) g.roundRect(bx - 1, by - 1, WIDTH + 2, HEIGHT + 2, 2).stroke({ color: 0xff3b2f, width: 1, alpha: shown * (0.5 + 0.5 * Math.sin(performance.now() / 120)) });
+      }
+    }
+  }
+
+  private readonly highlights = new Graphics();
+
+  /** An outline round each part the staging list points at, so the player sees which part an icon is. */
+  private drawHighlights(frame: FlightFrame): void {
+    const g = this.highlights.clear();
+    if (!this.highlights.parent) this.labelLayer.addChild(this.highlights);
+    const ids = frame.highlightPartIds;
+    if (!ids || ids.length === 0) return;
+    for (const vessel of frame.vessels) {
+      if (vessel.id !== frame.highlightVesselId) continue;
+      for (const part of vessel.assembly.allParts) {
+        if (!ids.includes(part.instanceId)) continue;
+        const x = -part.acrossM;
+        const halfAcross = acrossSpanM(part) / 2;
+        const top = part.bottomM + alongSpanM(part);
+        const corners = placeOutline(
+          [{ x: x - halfAcross, y: part.bottomM }, { x: x + halfAcross, y: part.bottomM }, { x: x + halfAcross, y: top }, { x: x - halfAcross, y: top }],
+          vessel.r, vessel.angleRad, vessel.comAcrossM, vessel.comM,
+        ).map((point) => worldToScreen(frame.camera, point));
+        g.poly(corners.flatMap((p) => [p.x, p.y])).fill({ color: 0x7ff0ff, alpha: 0.18 }).stroke({ color: 0x7ff0ff, width: 2, alpha: 0.95 });
       }
     }
   }

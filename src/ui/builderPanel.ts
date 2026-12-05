@@ -1,3 +1,5 @@
+import { attachStageDrag, type StageDragHost } from './stageDrag';
+import type { StageMove } from '../sim/vessel/stageMoves';
 import type { PartDef } from '../sim/data/partSchema';
 import type { StackPart } from '../sim/vessel/assemble';
 import type { VesselStats } from '../sim/vessel/deltaV';
@@ -36,6 +38,10 @@ export interface BuilderPanelActions {
   setCrossfeed(on: boolean): void;
   /** Moves a part (and its twin) into a stage; one past the last makes a new stage. */
   setStage(partId: string, stage: number): void;
+  /** A part dragged in the staging list to another stage, or between two (a new stage there). */
+  moveToStage(partId: string, move: StageMove): void;
+  /** The part the staging list points at (hovered or dragged), or null. */
+  highlightPart(partId: string | null): void;
   resetStaging(): void;
   /** Chooses the stage whose centre of thrust the builder marks (again to go back to the first). */
   selectStage(stage: number): void;
@@ -544,26 +550,19 @@ export class BuilderPanel {
     if (key === this.stagingKey) return;
     this.stagingKey = key;
     this.staging.replaceChildren();
-    const dropZone = (row: HTMLElement, stage: number) => {
-      row.addEventListener('dragover', (event) => {
-        event.preventDefault();
-        row.classList.add('staging-over');
-      });
-      row.addEventListener('dragleave', () => row.classList.remove('staging-over'));
-      row.addEventListener('drop', (event) => {
-        event.preventDefault();
-        row.classList.remove('staging-over');
-        const id = event.dataTransfer?.getData('text/plain');
-        if (id) this.actions.setStage(id, stage);
-      });
+    const boxes: { stage: number; element: HTMLElement }[] = [];
+    const host: StageDragHost = {
+      rows: () => boxes.map((box) => {
+        const rect = box.element.getBoundingClientRect();
+        return { stage: box.stage, top: rect.top, bottom: rect.bottom, open: true, element: box.element };
+      }),
+      drop: (partId, move) => this.actions.moveToStage(partId, move),
+      hover: (partId) => this.actions.highlightPart(partId),
     };
     if (rows.length === 0) {
       this.staging.append(el('div', 'builder-empty', 'Nothing to stage yet.'));
       return;
     }
-    const fresh = el('div', 'staging-row staging-new', 'New stage');
-    dropZone(fresh, rows.at(-1)!.stage + 1);
-    this.staging.append(fresh);
     [...rows].reverse().forEach((row, reversedIndex) => {
       const index = rows.length - 1 - reversedIndex;
       const label = rows.length - 1 - index;
@@ -580,9 +579,8 @@ export class BuilderPanel {
         const chip = el('span', `staging-chip stack-icon${def ? '' : ' staging-chip-text'}`);
         if (def) chip.append(icon(partIconName(def)));
         else chip.textContent = part.label;
-        chip.draggable = true;
-        chip.dataset.tip = `${part.label}: drag to another stage`;
-        chip.addEventListener('dragstart', (event) => event.dataTransfer?.setData('text/plain', part.id));
+        chip.dataset.tip = `${part.label}: drag to another stage, or between two for a new one`;
+        attachStageDrag(chip, part.id, host);
         chips.append(chip);
       }
       line.append(head, chips);
@@ -591,7 +589,7 @@ export class BuilderPanel {
         fig.textContent = `ISP ${Math.round(figures.vacuum.ispS)}s · TWR ${figures.seaLevel.twrAtIgnition.toFixed(2)} · Burn ${formatClock(figures.burnTimeS)}`;
         line.append(fig);
       }
-      dropZone(line, row.stage);
+      boxes.push({ stage: row.stage, element: line });
       this.staging.append(line);
     });
   }

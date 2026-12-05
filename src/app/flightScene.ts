@@ -480,6 +480,16 @@ export class FlightScene {
     this.zoom = 4.5;
   }
 
+  /** Parts of the flown vessel outlined because the staging list points at them (2026-12-05). */
+  private highlighted: readonly string[] | null = null;
+
+  /** Outlines a part of the flown vessel and its mirror twin (null clears it). */
+  highlightPart(partId: string | null): void {
+    const vessel = activeVessel(this.world);
+    const part = partId && vessel ? vessel.blueprint.parts.find((candidate) => candidate.id === partId) : undefined;
+    this.highlighted = part ? [part.id, ...(part.mirror ? [part.mirror] : [])] : null;
+  }
+
   /** Draws the world as it is `alpha` of the way from the previous step to the current one. */
   frame(alpha: number, screenWidth: number, screenHeight: number): void {
     const timeS = this.previous.timeS + alpha * (this.world.timeS - this.previous.timeS);
@@ -591,6 +601,7 @@ export class FlightScene {
       bodyRotationRad: bodyRotationAt(body, timeS),
       timeS,
       vessels,
+      ...(this.highlighted && active ? { highlightPartIds: this.highlighted, highlightVesselId: active.id } : {}),
       ...(flags.length > 0 ? { flags } : {}),
       night,
       ...(star ? { sunFromBodyRad: Math.atan2(-star.y, -star.x) } : {}),

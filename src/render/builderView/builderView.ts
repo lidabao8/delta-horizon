@@ -17,6 +17,8 @@ const BACKDROP_COLOR = 0x1f4470;
 const GRID_COLOR = 0x2b5585;
 const GRID_MAJOR_COLOR = 0x4677ad;
 const SELECT_COLOR = 0x7ff0ff;
+/** The staging list's pointer on the rocket. */
+const HIGHLIGHT_COLOR = 0xffc23a;
 /** The dashed outline of an Inflatable Sphere's inflated size (Milestone F). */
 const INFLATED_OUTLINE_COLOR = 0xbfe6ff;
 const HANDLE_PX = 7;
@@ -48,6 +50,8 @@ export interface BuilderFrame {
   readonly ghost: { readonly assembly: Assembly; readonly offset: Vec2; readonly snapped: boolean } | null;
   /** Parts picked by a drag rectangle, as boxes in the rocket's own coordinates (metres); they are outlined. */
   readonly multiBoxes?: readonly { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }[];
+  /** Parts the staging list points at (hovered or dragged), outlined (2026-12-05). */
+  readonly highlightIds?: readonly string[];
   /** A strut being placed (2026-11-30): its first end and the pointer, in the rocket's drawing metres (the same point until the first end is set). */
   readonly strutPreview?: { readonly a: Vec2; readonly b: Vec2 } | null;
   /** In mirror mode the other half of what is being placed, on the other side of the rocket. */
@@ -251,6 +255,11 @@ export class BuilderView {
         g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 1.5 * px, color: SELECT_COLOR, alpha: 0.7 });
       }
       for (const end of [a, b]) g.circle(end.x, end.y, 6 * px).stroke({ width: 2 * px, color: SELECT_COLOR });
+    }
+    for (const part of frame.highlightIds && frame.highlightIds.length > 0 ? frame.assembly.allParts : []) {
+      if (!frame.highlightIds!.includes(part.instanceId)) continue;
+      const x = drawnX(part) - acrossSpanM(part) / 2;
+      g.rect(x - 3 * px, part.bottomM - 3 * px, acrossSpanM(part) + 6 * px, alongSpanM(part) + 6 * px).fill({ color: HIGHLIGHT_COLOR, alpha: 0.18 }).stroke({ width: 2.5 * px, color: HIGHLIGHT_COLOR });
     }
     for (const box of frame.multiBoxes ?? []) {
       g.rect(box.x0 - 2 * px, box.y0 - 2 * px, box.x1 - box.x0 + 4 * px, box.y1 - box.y0 + 4 * px).fill({ color: SELECT_COLOR, alpha: 0.12 }).stroke({ width: 2 * px, color: SELECT_COLOR });
