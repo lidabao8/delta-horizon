@@ -14,7 +14,7 @@ import { legsOutFraction } from '../render/flightView/legs';
 import { commNetwork, STATION_ID } from '../sim/world/comms';
 import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapVessel } from '../render/mapView/mapView';
 import { TITANUS_RINGS } from '../render/mapView/gasGiantMap';
-import { burnWarpOnly } from '../sim/world/burnWarp';
+import { burnSpanS, burnWarpOnly } from '../sim/world/burnWarp';
 import { thrustPath, type ThrustPathPoint } from '../sim/world/thrustPath';
 
 import { hexToNumber } from '../render/palette';
@@ -45,7 +45,7 @@ import type { SimEvent } from '../sim/world/events';
 import { vesselKinematics } from '../sim/world/kinematics';
 import { flightReadouts, heatLook, partHeatFractions } from '../sim/world/readouts';
 import { activeVessel, findVessel, type VesselState, type WorldState } from '../sim/world/state';
-import { tickWorld, warpLevels } from '../sim/world/warp';
+import { tickWorld, warpFactor, warpLevels } from '../sim/world/warp';
 import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
 import type { Action } from './bindings';
@@ -1205,6 +1205,7 @@ export class FlightScene {
     const vessel = activeVessel(this.world);
     const root = getBody(this.sim.bodies, this.sim.bodies.homeId);
     const readouts = vessel ? flightReadouts(vessel, this.world.timeS, this.sim, this.world.rules.heatMultiplier) : null;
+    const burning = vessel !== null && vessel !== undefined && this.world.warpIndex >= this.sim.catalog.tuning.physicsWarpLevels.length && burnWarpOnly(vessel, this.sim);
     return {
       readouts,
       planning: vessel && readouts ? planningReadouts(vessel, this.world.timeS, readouts, this.sim) : null,
@@ -1222,9 +1223,19 @@ export class FlightScene {
         index: this.world.warpIndex,
         target: this.world.warpTarget ? { kind: this.world.warpTarget.kind, inS: this.world.warpTarget.timeS - this.world.timeS } : null,
         // "BURN WARP" at a rails level (Milestone F): only worked out when warping that fast.
-        burnWarpOnly: vessel !== null && vessel !== undefined && this.world.warpIndex >= this.sim.catalog.tuning.physicsWarpLevels.length && burnWarpOnly(vessel, this.sim),
+        burnWarpOnly: burning,
+        // What burn warp really delivers (2026-12-04): a hard burn's short steps hold it below the level asked for.
+        deliveredFactor: burning && vessel ? this.burnWarpDelivered(vessel) : null,
       },
     };
+  }
+
+  /** The warp burn warp delivers this tick (×), or null when it keeps up with the level (within 10%, as the warp meter reads it). */
+  private burnWarpDelivered(vessel: VesselState): number | null {
+    const tuning = this.sim.catalog.tuning;
+    const asked = Math.min(warpFactor(this.world, tuning), tuning.fusion!.burnWarp.maxFactor);
+    const delivered = burnSpanS(vessel, this.world.timeS, asked * FIXED_DT_S, this.sim) / FIXED_DT_S;
+    return delivered < asked * 0.9 ? delivered : null;
   }
 
   private cameraFor(focus: Vec2, body: Body, screenWidth: number, screenHeight: number, flownAngleRad: number | null): Camera {

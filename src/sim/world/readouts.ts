@@ -13,7 +13,7 @@ import { legsMoving, legsOut } from './legs';
 import { armedParachuteWait, engineLit, engineStatus, netThrustN, partOwner } from './advanceVessel';
 import { fireableEngines } from '../vessel/feed';
 import { drogueAreaM2 } from '../flight/parachute';
-import { massParts, type Assembly, type StackPart } from '../vessel/assemble';
+import { fuelOf, massParts, type Assembly, type StackPart } from '../vessel/assemble';
 import { nextStageToFire, stageContents, type StageContents } from '../vessel/staging';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
@@ -72,6 +72,9 @@ export interface FlightReadouts {
    */
   readonly stagePropellantKg: number;
   readonly stagePropellantCapacityKg: number;
+  /** The share of the two above that is solid motors' own fuel (2026-12-04), so the HUD can show it apart. */
+  readonly stageSolidKg: number;
+  readonly stageSolidCapacityKg: number;
   /** Landing legs stowed (or stowing) while descending towards the ground below the tuned warning height. */
   readonly legsWarning: boolean;
   readonly sasMode: SasMode;
@@ -212,6 +215,8 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     massKg: props.massKg,
     stagePropellantKg: tanks.reduce((sum, tank) => sum + (vessel.propellant[tank.instanceId] ?? 0), 0),
     stagePropellantCapacityKg: tanks.reduce((sum, tank) => sum + tank.propellantCapacityKg, 0),
+    stageSolidKg: tanks.reduce((sum, tank) => sum + (fuelOf(tank) === 'solid' ? (vessel.propellant[tank.instanceId] ?? 0) : 0), 0),
+    stageSolidCapacityKg: tanks.reduce((sum, tank) => sum + (fuelOf(tank) === 'solid' ? tank.propellantCapacityKg : 0), 0),
     legsWarning: withLegs && !landed && !vessel.legs.deployed && verticalSpeedMS < 0 && altitudeM < tuning.legs.warnBelowM,
     sasMode: vessel.sasMode,
     velocityReference: vessel.velocityReference,

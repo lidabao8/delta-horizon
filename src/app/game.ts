@@ -1839,7 +1839,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
             warp: {
               ...base.warp,
               refusal,
-              deliveredFactor: reading.deliveredFactor,
+              deliveredFactor: reading.deliveredFactor ?? base.warp.deliveredFactor ?? null,
               warpToKeys: {
                 apoapsis: describeAction(settings.bindings, 'warpToApoapsis'),
                 periapsis: describeAction(settings.bindings, 'warpToPeriapsis'),

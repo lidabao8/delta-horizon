@@ -605,12 +605,18 @@ export class FlightHud {
     setGauge(this.throttle, readouts.throttle, formatPercent(readouts.throttle));
     // The throttle arc: 0 at the bottom, full at the top (the path is 1 unit long once normalised).
     this.throttleArc.style.strokeDasharray = `${(readouts.throttle * 100).toFixed(1)} 100`;
-    const capacity = readouts.stagePropellantCapacityKg;
-    setGauge(
-      this.propellant,
-      capacity > 0 ? readouts.stagePropellantKg / capacity : 0,
-      capacity > 0 ? formatMass(readouts.stagePropellantKg) : 'None',
-    );
+    // Liquid propellant on the gauge; a stage's solid fuel (2026-12-04) is named apart, or on the gauge when it is all there is.
+    const solidKg = readouts.stageSolidKg;
+    const solidCapacity = readouts.stageSolidCapacityKg;
+    const liquidKg = readouts.stagePropellantKg - solidKg;
+    const liquidCapacity = readouts.stagePropellantCapacityKg - solidCapacity;
+    if (liquidCapacity > 0) {
+      setGauge(this.propellant, liquidKg / liquidCapacity, solidCapacity > 0 ? `${formatMass(liquidKg)} + ${formatMass(solidKg)} solid` : formatMass(liquidKg));
+    } else if (solidCapacity > 0) {
+      setGauge(this.propellant, solidKg / solidCapacity, `${formatMass(solidKg)} solid`);
+    } else {
+      setGauge(this.propellant, 0, 'None');
+    }
     const inputs = state.inputs ?? { steer: 0, along: 0, across: 0 };
     this.inputBars.turn.style.left = `${(50 - inputs.steer * 50).toFixed(1)}%`;
     this.inputBars.x.style.left = `${(50 - inputs.across * 50).toFixed(1)}%`;
