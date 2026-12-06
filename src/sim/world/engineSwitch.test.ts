@@ -67,7 +67,9 @@ describe('the part menu', () => {
     expect(model.title).toBe('Lander Engine');
     expect(Object.fromEntries(model.lines.map((line) => [line.label, line.value]))).toMatchObject({ Status: 'Burning', 'Isp here': `${sim.catalog.parts['engine-l']!.engine!.ispVacS} s`, 'Thrust limit': '100%' });
     expect(model.lines.some((line) => line.label === 'Gimbal')).toBe(true);
-    expect(model.actions[0]).toMatchObject({ label: 'Shut down engine', command: { type: 'setEngineEnabled', partId: 'd1/engine', enabled: false } });
+    // A lit engine first offers its burn program window (2026-12-05), then the switch.
+    expect(model.actions[0]).toMatchObject({ label: 'Burn program…', program: true });
+    expect(model.actions[1]).toMatchObject({ label: 'Shut down engine', command: { type: 'setEngineEnabled', partId: 'd1/engine', enabled: false } });
     expect(model.actions.find((action) => action.label === '+10%')!.refused).toBeDefined();
   });
 

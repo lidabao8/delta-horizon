@@ -1,4 +1,5 @@
 import type { BurnProgram, BurnProgramKind, ProgramReadout } from '../sim/world/burnProgram';
+import type { FlipPhase } from '../sim/world/flipBurn';
 import { el, TextCell } from './dom';
 import { BURN_PROGRAM_NAMES } from './eventMessages';
 import { formatClock, formatDistance, formatSpeed } from './format';
@@ -15,6 +16,7 @@ const FIELD: Readonly<Record<BurnProgramKind, { label: string; unit: string; ini
   periapsis: { label: 'Periapsis height', unit: 'km', initial: 50 },
   circularize: null,
   deltaV: { label: 'Δv to burn', unit: 'm/s', initial: 100 },
+  flipBurn: { label: 'Cruise speed', unit: 'km/s', initial: 0 },
 };
 
 const HELP: Readonly<Record<BurnProgramKind, string>> = {
@@ -23,13 +25,25 @@ const HELP: Readonly<Record<BurnProgramKind, string>> = {
   periapsis: 'Burns retrograde until the periapsis falls to the height.',
   circularize: 'Burns toward a circle at the present height.',
   deltaV: 'Burns this much Δv, prograde or retrograde.',
+  flipBurn: 'Burns straight at a planet, flips half way and brakes, arriving in orbit. With a cruise speed it coasts between the two burns (set from the fuel on board).',
 };
 
-const KINDS: readonly BurnProgramKind[] = ['node', 'apoapsis', 'periapsis', 'circularize', 'deltaV'];
+const KINDS: readonly BurnProgramKind[] = ['node', 'apoapsis', 'periapsis', 'circularize', 'deltaV', 'flipBurn'];
 
 /** The program the window's choices describe, or why it cannot be started. */
-export function programFromChoice(kind: BurnProgramKind, value: number, escape: boolean, retrograde: boolean): BurnProgram | string {
+export function programFromChoice(
+  kind: BurnProgramKind,
+  value: number,
+  escape: boolean,
+  retrograde: boolean,
+  flip: { readonly bodyId: string | null; readonly noCoast: boolean } = { bodyId: null, noCoast: false },
+): BurnProgram | string {
   if (kind === 'node' || kind === 'circularize') return { kind };
+  if (kind === 'flipBurn') {
+    if (!flip.bodyId) return 'Choose a planet or moon to fly to';
+    if (flip.noCoast) return { kind, bodyId: flip.bodyId };
+    return Number.isFinite(value) && value > 0 ? { kind, bodyId: flip.bodyId, cruiseMS: value * 1000 } : 'Enter a cruise speed above 0';
+  }
   if (kind === 'apoapsis' && escape) return { kind, altitudeM: 0, escape: true };
   if (!Number.isFinite(value)) return 'Enter a number';
   if (kind === 'deltaV') return value > 0 ? { kind, side: retrograde ? 'retrograde' : 'prograde', leftMS: value } : 'Enter a Δv above 0';
@@ -54,6 +68,11 @@ export interface BurnProgramPanelInput {
   /** Whether the vessel has a node to burn. */
   readonly hasNode: boolean;
   readonly landed: boolean;
+  /** Bodies a flip and burn may fly to, and the one chosen as the target, if a body is. */
+  readonly bodies: readonly { readonly id: string; readonly name: string }[];
+  readonly targetBodyId: string | null;
+  /** The cruise speed the fuel on board allows toward a body (m/s), offered as the field's value. */
+  readonly fuelCruiseMS: (bodyId: string) => number;
 }
 
 export class BurnProgramPanel {
@@ -69,11 +88,22 @@ export class BurnProgramPanel {
   private readonly escape: HTMLInputElement;
   private readonly sideRow: HTMLElement;
   private readonly retrograde: HTMLInputElement;
+  private readonly bodyRow: HTMLElement;
+  private readonly bodySelect: HTMLSelectElement;
+  private readonly coastRow: HTMLElement;
+  private readonly noCoast: HTMLInputElement;
+  /** The cruise field was typed in, so the fuel's figure no longer replaces it. */
+  private cruiseTyped = false;
+  private bodiesKey = '';
   private readonly startButton: HTMLButtonElement;
   private readonly stopButton: HTMLButtonElement;
   private readonly running: TextCell;
   private readonly left: TextCell;
   private readonly time: TextCell;
+  private readonly phase: TextCell;
+  private readonly phaseRow: HTMLElement;
+  private readonly distance: TextCell;
+  private readonly distanceRow: HTMLElement;
   private readonly status: TextCell;
   private input: BurnProgramPanelInput | null = null;
   private refusalShown = false;
@@ -112,9 +142,21 @@ export class BurnProgramPanel {
     this.retrograde.type = 'checkbox';
     this.sideRow.append(this.retrograde, el('span', 'readout-label', 'Retrograde'));
 
+    this.bodyRow = el('label', 'readout burn-program-field');
+    this.bodySelect = el('select', 'burn-program-input');
+    this.bodyRow.append(el('span', 'readout-label', 'Fly to'), this.bodySelect);
+    this.coastRow = el('label', 'readout burn-program-check');
+    this.noCoast = el('input');
+    this.noCoast.type = 'checkbox';
+    this.coastRow.append(this.noCoast, el('span', 'readout-label', 'No coast (burn all the way)'));
+    this.noCoast.addEventListener('change', () => this.refresh());
+    this.field.addEventListener('input', () => {
+      this.cruiseTyped = true;
+    });
+
     const actions = el('div', 'node-time');
     this.startButton = button('Start', 'Start the program: it sets the throttle and SAS until it is done', () => {
-      const program = programFromChoice(this.kind, Number(this.field.value), this.escape.checked, this.retrograde.checked);
+      const program = programFromChoice(this.kind, Number(this.field.value), this.escape.checked, this.retrograde.checked, { bodyId: this.bodySelect.value || null, noCoast: this.noCoast.checked });
       if (typeof program === 'string') this.status.set(program);
       else onStart(program);
     }, 'node-delete node-warp');
@@ -128,15 +170,20 @@ export class BurnProgramPanel {
       this.element.append(row);
       return new TextCell(value);
     };
-    this.element.append(head, kinds, help, this.fieldRow, this.escapeRow, this.sideRow, actions);
+    this.element.append(head, kinds, help, this.bodyRow, this.fieldRow, this.coastRow, this.escapeRow, this.sideRow, actions);
     this.running = line('Running');
     this.left = line('Δv to go');
     this.time = line('Burn time left');
+    this.phase = line('Phase');
+    this.phaseRow = this.element.lastElementChild as HTMLElement;
+    this.distance = line('Distance');
+    this.distanceRow = this.element.lastElementChild as HTMLElement;
     const status = el('div', 'pump-status', '');
     this.status = new TextCell(status);
     this.element.append(status);
     // Typing a number must not fly the ship: keys stay in the field.
     this.field.addEventListener('keydown', (event) => event.stopPropagation());
+    this.bodySelect.addEventListener('keydown', (event) => event.stopPropagation());
     this.choose('apoapsis');
   }
 
@@ -161,6 +208,7 @@ export class BurnProgramPanel {
       this.fieldLabel.set(field.label);
       this.fieldUnit.set(field.unit);
       this.field.value = String(field.initial);
+      this.cruiseTyped = false;
     }
     this.help.set(HELP[kind]);
     this.status.set('');
@@ -169,7 +217,9 @@ export class BurnProgramPanel {
 
   private refresh(): void {
     for (const [kind, b] of this.kindButtons) b.classList.toggle('pump-from', kind === this.kind);
-    this.fieldRow.hidden = FIELD[this.kind] === null || (this.kind === 'apoapsis' && this.escape.checked);
+    this.fieldRow.hidden = FIELD[this.kind] === null || (this.kind === 'apoapsis' && this.escape.checked) || (this.kind === 'flipBurn' && this.noCoast.checked);
+    this.bodyRow.hidden = this.kind !== 'flipBurn';
+    this.coastRow.hidden = this.kind !== 'flipBurn';
     this.escapeRow.hidden = this.kind !== 'apoapsis';
     this.sideRow.hidden = this.kind !== 'deltaV';
     this.update(this.input);
@@ -183,25 +233,55 @@ export class BurnProgramPanel {
       return;
     }
     if (this.element.hidden) return;
+    // The bodies to fly to (rebuilt only when the list changes), the target chosen first if it is a body.
+    const key = input.bodies.map((body) => body.id).join(',');
+    if (key !== this.bodiesKey) {
+      const kept = this.bodySelect.value;
+      this.bodiesKey = key;
+      this.bodySelect.replaceChildren(...input.bodies.map((body) => Object.assign(el('option'), { value: body.id, textContent: body.name })));
+      if (input.bodies.some((body) => body.id === kept)) this.bodySelect.value = kept;
+      else if (input.targetBodyId) this.bodySelect.value = input.targetBodyId;
+    }
+    if (this.kind === 'flipBurn' && !this.cruiseTyped && this.bodySelect.value) this.field.value = (Math.floor(input.fuelCruiseMS(this.bodySelect.value) / 100) / 10).toString();
     const readout = input.readout;
-    const refusal = input.landed ? 'Not while landed' : this.kind === 'node' && !input.hasNode ? 'Place a maneuver node first' : null;
+    const refusal = input.landed
+      ? 'Not while landed'
+      : this.kind === 'node' && !input.hasNode
+        ? 'Place a maneuver node first'
+        : this.kind === 'flipBurn' && !this.noCoast.checked && !(Number(this.field.value) > 0)
+          ? 'Not enough Δv to get there and stop'
+          : null;
     this.startButton.disabled = refusal !== null;
     this.startButton.textContent = readout ? 'Replace' : 'Start';
     this.stopButton.disabled = readout === null;
     if (refusal) this.status.set(refusal);
     else if (this.refusalShown) this.status.set('');
     this.refusalShown = refusal !== null;
+    const flip = readout?.flip;
+    this.phaseRow.hidden = !flip;
+    this.distanceRow.hidden = !flip;
     if (!readout) {
       this.running.set('None');
       this.left.set('—');
       this.time.set('—');
       return;
     }
+    if (flip) {
+      this.phase.set(flip.phase === 'coast' && flip.brakeInS !== null ? `Coast · brake in ${formatClock(Math.max(0, flip.brakeInS))}` : PHASE_WORDS[flip.phase]);
+      this.distance.set(`${formatDistance(flip.distanceM)} · closing ${formatSpeed(flip.closingMS)}`);
+    }
     this.running.set(programName(readout.program));
     this.left.set(formatSpeed(readout.leftMS));
     this.time.set(readout.waitS > 0 ? `starts in ${formatClock(readout.waitS)}` : readout.burnTimeS === null ? 'No engine' : formatClock(readout.burnTimeS));
   }
 }
+
+const PHASE_WORDS: Readonly<Record<FlipPhase, string>> = {
+  depart: 'Leaving this sphere',
+  accelerate: 'Accelerating',
+  coast: 'Coasting',
+  brake: 'Flipped: braking',
+};
 
 /** A running program in words: "Raise apoapsis to 1,000 km". */
 export function programName(program: BurnProgram): string {
@@ -212,6 +292,8 @@ export function programName(program: BurnProgram): string {
       return `Periapsis to ${formatDistance(program.altitudeM)}`;
     case 'deltaV':
       return `Δv ${program.side}`;
+    case 'flipBurn':
+      return `Flip and burn${program.cruiseMS === undefined ? '' : `, cruise ${formatSpeed(program.cruiseMS)}`}`;
     default:
       return BURN_PROGRAM_NAMES[program.kind];
   }

@@ -218,6 +218,11 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
 
     case 'setBurnProgram': {
       const program = command.program;
+      if (program.kind === 'flipBurn' && !sim.bodies.list.some((body) => body.id === program.bodyId)) return unchanged(world);
+      // Already in the target's sphere: nothing to fly to (Circularize is the program for that).
+      if (program.kind === 'flipBurn' && program.bodyId === vessel.bodyId) {
+        return { world, events: [{ type: 'burnProgramEnded', timeS: world.timeS, vesselId: vessel.id, kind: 'flipBurn', reason: 'sameBody' }] };
+      }
       if (vessel.motion.kind === 'landed' || !validProgram(program) || (program.kind === 'node' && !burnNode(vessel))) return unchanged(world);
       return updated(world, { ...vessel, burnProgram: program });
     }
@@ -793,5 +798,7 @@ function validProgram(program: BurnProgram): boolean {
       return Number.isFinite(program.altitudeM);
     case 'deltaV':
       return Number.isFinite(program.leftMS) && program.leftMS > 0;
+    case 'flipBurn':
+      return program.cruiseMS === undefined || (Number.isFinite(program.cruiseMS) && program.cruiseMS > 0);
   }
 }

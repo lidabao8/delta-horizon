@@ -45,7 +45,8 @@ export function railsBlocker(vessel: VesselState, sim: SimContext, heatZone = tr
   if (thrusting(vessel, sim)) return 'thrusting';
   // A burn program that is burning (any but a node not yet begun) keeps the vessel in physics, as thrust does (2026-12-05).
   const program = vessel.burnProgram;
-  if (program && (program.kind !== 'node' || (vessel.nodes[0]?.remaining ?? null) !== null)) return 'thrusting';
+  // A flip and burn coasting (engines off) may go on rails too.
+  if (program && !(program.kind === 'flipBurn' && program.coasting) && (program.kind !== 'node' || (vessel.nodes[0]?.remaining ?? null) !== null)) return 'thrusting';
   const body = getBody(sim.bodies, vessel.bodyId);
   const { r } = vessel.motion;
   const altitudeM = Math.hypot(r.x, r.y) - body.radiusM;

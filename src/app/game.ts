@@ -49,6 +49,8 @@ import { TransferPanel, type TransferView } from '../ui/transferPanel';
 import { PumpPanel } from '../ui/pumpPanel';
 import { BurnProgramPanel } from '../ui/burnProgramPanel';
 import { programReadout } from '../sim/world/burnProgram';
+import { flipBurnCruiseMS } from '../sim/world/flipBurn';
+import { deltaVLeft } from '../sim/world/flightPlanning';
 import { burnNode } from '../sim/world/nodes';
 import { ExperimentPanel } from '../ui/experimentPanel';
 import { PowerPanel } from '../ui/powerPanel';
@@ -1491,9 +1493,29 @@ export async function startGame(root: HTMLElement): Promise<void> {
   );
   ui.append(burnProgramPanel.element);
   draggableByTitle(burnProgramPanel.element, 'burn-program');
+  // The Δv behind the default cruise speed is worked out again only when the propellant or the stage changes.
+  let deltaVCache: { propellant: object; stage: number; value: number } | null = null;
+  const fuelCruise = (vessel: VesselState) => (bodyId: string): number => {
+    if (deltaVCache?.propellant !== vessel.propellant || deltaVCache.stage !== vessel.nextStage) {
+      deltaVCache = { propellant: vessel.propellant, stage: vessel.nextStage, value: deltaVLeft(vessel, 0, sim).totalVacuumMS };
+    }
+    return flipBurnCruiseMS(vessel, bodyId, scene.state.timeS, sim, deltaVCache.value);
+  };
   const updateBurnProgramPanel = (): void => {
     const vessel = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
-    burnProgramPanel.update(vessel ? { readout: programReadout(vessel, scene.state.timeS, sim), hasNode: burnNode(vessel) !== null, landed: vessel.motion.kind === 'landed' } : null);
+    if (!vessel) {
+      burnProgramPanel.update(null);
+      return;
+    }
+    const target = scene.state.target;
+    burnProgramPanel.update({
+      readout: programReadout(vessel, scene.state.timeS, sim),
+      hasNode: burnNode(vessel) !== null,
+      landed: vessel.motion.kind === 'landed',
+      bodies: sim.bodies.list.filter((body) => body.id !== sim.bodies.rootId && body.id !== vessel.bodyId).map((body) => ({ id: body.id, name: body.name })),
+      targetBodyId: target && target.kind === 'body' ? target.id : null,
+      fuelCruiseMS: fuelCruise(vessel),
+    });
   };
   // The experiments panel (Milestone 8e): the flown vessel's instruments and their Run buttons.
   const experimentPanel = new ExperimentPanel(

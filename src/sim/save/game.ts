@@ -22,7 +22,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 22;
+export const SAVE_FORMAT_VERSION = 23;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -323,6 +323,8 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   20: (file) => file,
   // Version 22 (2026-12-05): a vessel's burn program. Optional, and absent in older saves, which means none.
   21: (file) => file,
+  // Version 23 (2026-12-05): the flip and burn program (a body, an optional cruise speed, whether it coasts). Older saves have none.
+  22: (file) => file,
 };
 
 /** Each tank's capacity (kg) of a raw vessel and its docked partners, by the key its propellant is stored under. */
@@ -546,6 +548,8 @@ function worldIssues(world: SavedWorld, label: string, catalog: Catalog): string
       issues.push(`${where}.blueprint.${issue}`);
     }
     issues.push(...dockIssues(vessel, where, catalog));
+    const program = vessel.burnProgram;
+    if (program?.kind === 'flipBurn' && !catalog.bodies[program.bodyId]) issues.push(`${where}.burnProgram.bodyId: unknown body "${program.bodyId}"`);
     vessel.nodes.forEach((node, at) => {
       if (!catalog.bodies[node.bodyId]) issues.push(`${where}.nodes[${at}].bodyId: unknown body "${node.bodyId}"`);
       if (at > 0 && node.timeS <= vessel.nodes[at - 1]!.timeS) issues.push(`${where}.nodes[${at}].timeS: must be later than the node before it`);

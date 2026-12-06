@@ -16,6 +16,7 @@ import { stopsAtItsTime } from './warpTarget';
 import { fastWarpBlocker, isFastPhysicsWarp, physicsIndexAtMost } from './fastWarp';
 import { withLiveWorldTarget } from './target';
 import { catchUpFuel } from './fuelUpkeep';
+import { programBrakeAtS } from './burnProgram';
 import { burnAdvanceFlown, burnSpanS, burnWarpBlocker } from './burnWarp';
 import { catchUpCharge } from './charge';
 import { catchUpLanded, landedHeatFailureInS } from './surfaceHeat';
@@ -195,6 +196,19 @@ function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResul
       return {
         world: dropped.world,
         events: [...dropped.events, { type: 'warpStopped', timeS: stopAtS, vesselId: flown.id, reason: 'maneuver' }],
+      };
+    }
+  }
+
+  // A flip and burn coasting (2026-12-05) stops warp a little before it must brake, compared like the burn above.
+  const brakeAt = flown ? programBrakeAtS(flown, world.timeS, sim) : null;
+  if (flown && brakeAt !== null) {
+    const stopAtS = Math.max(world.timeS, brakeAt - tuning.warpStopBeforeBurnS);
+    if (stopAtS <= endS && (targetAtS === null || stopAtS <= targetAtS)) {
+      const dropped = setWarp({ ...world, timeS: stopAtS }, 0, sim);
+      return {
+        world: dropped.world,
+        events: [...dropped.events, { type: 'warpStopped', timeS: stopAtS, vesselId: flown.id, reason: 'flip' }],
       };
     }
   }

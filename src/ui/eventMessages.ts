@@ -293,6 +293,8 @@ export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKi
       return `Timewarp slowed to ${toFactor}×: the parachute is open`;
     case 'program':
       return 'Timewarp stopped: the burn program is done';
+    case 'flip':
+      return 'Timewarp stopped: the flip and burn fires its engines again (to leave orbit, correct the course or brake)';
   }
 }
 
@@ -303,6 +305,7 @@ export const BURN_PROGRAM_NAMES: Readonly<Record<BurnProgramKind, string>> = {
   periapsis: 'Lower periapsis',
   circularize: 'Circularize',
   deltaV: 'Burn for Δv',
+  flipBurn: 'Flip and burn',
 };
 
 /** The message when a burn program ends. */
@@ -317,6 +320,18 @@ export function burnProgramEndedMessage(kind: BurnProgramKind, reason: BurnProgr
       return { text: `${name} stopped: you took the controls`, tone: 'info' };
     case 'unreachable':
       return { text: `${name} stopped: a solid motor cannot be throttled`, tone: 'bad' };
+    case 'root':
+      return { text: `${name}: choose a planet or moon, not the star`, tone: 'bad' };
+    case 'sameBody':
+      return { text: `${name}: the ship is already at that body (use Circularize)`, tone: 'bad' };
+    case 'starInWay':
+      return { text: `${name} stopped: the straight line to the target passes too close to Halcyon. Wait for the planets to move round`, tone: 'bad' };
+    case 'planetInWay':
+      return { text: `${name} stopped: the straight line to the target passes through the planet. Wait until the ship is on the target's side`, tone: 'bad' };
+    case 'weakEngines':
+      return { text: `${name} stopped: the engines are too weak against the sun's pull for a straight-line trip`, tone: 'bad' };
+    case 'notBurnWarp':
+      return { text: `${name} needs engines that burn in burn warp (fusion or ion); these would take months of real time`, tone: 'bad' };
   }
 }
 

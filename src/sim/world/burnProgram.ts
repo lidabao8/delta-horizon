@@ -13,7 +13,12 @@ import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { nodeInfo, nodeVector } from './maneuverInfo';
 import { burnNode } from './nodes';
+import { chargeOf } from './charge';
+import { ignitionCost } from './fusionEngine';
+import { extendedSet, powerSummary } from '../power/summary';
 import type { VesselState } from './state';
+import { vesselKinematics } from './kinematics';
+import { brakeAtS, flipGuidance, flipRefusal, flipThrust, type FlipBurnProgram, type FlipPhase, type FlipRefusal } from './flipBurn';
 
 /**
  * Burn programs (2026-12-05, `docs/design-constant-thrust.md` part 1): one simple instruction the sim carries out step by step for
@@ -26,18 +31,28 @@ export type BurnProgram =
   /** Burn the first node: wait for its start, then burn it out. */
   | { readonly kind: 'node' }
   /** Prograde until the apoapsis is at least this high above the surface; `escape` instead: until the path leaves the sphere. */
-  | { readonly kind: 'apoapsis'; readonly altitudeM: number; readonly escape?: true }
+  | {
+      readonly kind: 'apoapsis';
+      readonly altitudeM: number;
+      readonly escape?: true;
+    }
   /** Retrograde until the periapsis is at most this high. */
   | { readonly kind: 'periapsis'; readonly altitudeM: number }
   /** Toward a circle at the present height, whichever way that is. */
   | { readonly kind: 'circularize' }
   /** This much Δv (`leftMS` counts down) prograde or retrograde. */
-  | { readonly kind: 'deltaV'; readonly side: 'prograde' | 'retrograde'; readonly leftMS: number };
+  | {
+      readonly kind: 'deltaV';
+      readonly side: 'prograde' | 'retrograde';
+      readonly leftMS: number;
+    }
+  /** Flip and burn to a body, with a coast at a cruise speed if one is set (`flipBurn.ts`). */
+  | FlipBurnProgram;
 
 export type BurnProgramKind = BurnProgram['kind'];
 
 /** Why a program ended. */
-export type BurnProgramEnd = 'done' | 'noEngine' | 'takenOver' | 'unreachable';
+export type BurnProgramEnd = 'done' | 'noEngine' | 'takenOver' | 'unreachable' | FlipRefusal;
 
 /** A program is done with less than this left (m/s). */
 export const PROGRAM_DONE_MS = 0.1;
@@ -102,7 +117,11 @@ export function programAim(vessel: VesselState, program: BurnProgram, timeS: num
       // The node is finished below 1 m/s: aim to leave about half of that.
       const leftMS = Math.hypot(dv.x, dv.y) - NODE_DONE_BELOW_MS / 2;
       const waitS = node.remaining ? 0 : Math.max(0, info?.startInS ?? info?.timeToNodeS ?? 0);
-      return { leftMS: Math.max(leftMS, PROGRAM_DONE_MS * 1.01), aimRad: Math.atan2(dv.y, dv.x), waitS };
+      return {
+        leftMS: Math.max(leftMS, PROGRAM_DONE_MS * 1.01),
+        aimRad: Math.atan2(dv.y, dv.x),
+        waitS,
+      };
     }
     case 'apoapsis': {
       const radiusM = targetRadiusM(program, body.radiusM, body.soiRadiusM)!;
@@ -117,14 +136,32 @@ export function programAim(vessel: VesselState, program: BurnProgram, timeS: num
       const radiusM = targetRadiusM(program, body.radiusM, body.soiRadiusM)!;
       const speedMS = speedForApsisMS(r, v, radiusM, body.mu);
       if (speedMS === null) return { leftMS: 0, aimRad: prograde + Math.PI, waitS: 0 };
-      return { leftMS: Math.hypot(v.x, v.y) - speedMS, aimRad: prograde + Math.PI, waitS: 0 };
+      return {
+        leftMS: Math.hypot(v.x, v.y) - speedMS,
+        aimRad: prograde + Math.PI,
+        waitS: 0,
+      };
     }
     case 'circularize': {
       const dv = circularizeVector(r, v, body.mu);
-      return { leftMS: Math.hypot(dv.x, dv.y), aimRad: Math.atan2(dv.y, dv.x), waitS: 0 };
+      return {
+        leftMS: Math.hypot(dv.x, dv.y),
+        aimRad: Math.atan2(dv.y, dv.x),
+        waitS: 0,
+      };
     }
     case 'deltaV':
-      return { leftMS: program.leftMS, aimRad: program.side === 'prograde' ? prograde : prograde + Math.PI, waitS: 0 };
+      return {
+        leftMS: program.leftMS,
+        aimRad: program.side === 'prograde' ? prograde : prograde + Math.PI,
+        waitS: 0,
+      };
+    case 'flipBurn': {
+      const engines = programEngines(vessel, vesselAssembly(vessel, sim.catalog));
+      const { accelMS2, spoolS } = flipThrust(vessel, engines, sim);
+      let guided = flipGuidance(vessel, program, timeS, accelMS2, spoolS, sim);
+      return { leftMS: guided.errorMS, aimRad: guided.aimRad, waitS: 0 };
+    }
   }
 }
 
@@ -144,7 +181,15 @@ export function endProgram(vessel: VesselState, timeS: number, reason: BurnProgr
   const held = vessel.sasMode === 'off' ? {} : { sasMode: 'hold' as const, sasHoldAngleRad: vessel.angleRad };
   return {
     vessel: { ...rest, throttle: 0, ...held },
-    events: [{ type: 'burnProgramEnded', timeS, vesselId: vessel.id, kind: program.kind, reason }],
+    events: [
+      {
+        type: 'burnProgramEnded',
+        timeS,
+        vesselId: vessel.id,
+        kind: program.kind,
+        reason,
+      },
+    ],
   };
 }
 
@@ -163,11 +208,15 @@ export function steerProgram(vessel: VesselState, timeS: number, dtS: number, si
   const program = vessel.burnProgram;
   if (!program || vessel.motion.kind !== 'physics') return { vessel, events: [] };
   if (program.kind === 'node' && !burnNode(vessel)) return endProgram(vessel, timeS, 'done');
+  if (program.kind === 'flipBurn') return steerFlipBurn(vessel, program, timeS, dtS, sim, snap);
   const aim = programAim(vessel, program, timeS, sim);
   if (aim.leftMS <= PROGRAM_DONE_MS || aim.aimRad === null) return endProgram(vessel, timeS, 'done');
   if (aim.waitS > 0) {
     // Waiting for a node's start: point at it, engines shut.
-    return { vessel: { ...vessel, throttle: 0, sasMode: 'maneuver' }, events: [] };
+    return {
+      vessel: { ...vessel, throttle: 0, sasMode: 'maneuver' },
+      events: [],
+    };
   }
   const assembly = vesselAssembly(vessel, sim.catalog);
   const engines = programEngines(vessel, assembly);
@@ -178,7 +227,11 @@ export function steerProgram(vessel: VesselState, timeS: number, dtS: number, si
   // The push is held on the aim (allowing for engines on their side), in physics by SAS hold and in burn warp exactly.
   const turnRad = burnTurnRad(vessel, assembly);
   const noseRad = aim.aimRad - turnRad;
-  const steered: VesselState = { ...vessel, sasMode: 'hold', sasHoldAngleRad: noseRad };
+  const steered: VesselState = {
+    ...vessel,
+    sasMode: 'hold',
+    sasHoldAngleRad: noseRad,
+  };
 
   // Full thrust as the engines give it now (spool-up and radiators included), at the present air pressure.
   const body = getBody(sim.bodies, vessel.bodyId);
@@ -195,6 +248,78 @@ export function steerProgram(vessel: VesselState, timeS: number, dtS: number, si
   return { vessel: { ...steered, throttle }, events: [] };
 }
 
+/** A flip and burn's step: refused, coasting (engines off, nose held), turned into Circularize on arrival, or pushing. */
+function steerFlipBurn(
+  vessel: VesselState,
+  program: FlipBurnProgram,
+  timeS: number,
+  dtS: number,
+  sim: SimContext,
+  snap: boolean,
+): { vessel: VesselState; events: SimEvent[] } {
+  const assembly = vesselAssembly(vessel, sim.catalog);
+  const engines = programEngines(vessel, assembly);
+  if (engines.length === 0) return endProgram(vessel, timeS, 'noEngine');
+  const refusal = flipRefusal(vessel, program, timeS, engines, sim);
+  if (refusal) return endProgram(vessel, timeS, refusal);
+  // Fusion engines refused for want of fuel to light them: the trip cannot go on.
+  if (
+    engines.every((engine) => {
+      const state = vessel.fusion?.[engine.instanceId];
+      return state?.status === 'refused' && state.reason === 'fuel';
+    })
+  ) {
+    return endProgram(vessel, timeS, 'noEngine');
+  }
+  const { accelMS2, spoolS } = flipThrust(vessel, engines, sim);
+  let guided = flipGuidance(vessel, program, timeS, accelMS2, spoolS, sim);
+  if (guided.next.kind === 'circularize') return steerProgram({ ...vessel, burnProgram: guided.next }, timeS, dtS, sim, snap);
+  const turnRad = burnTurnRad(vessel, assembly);
+  const fusionHot = vessel.fusion !== undefined && Object.values(vessel.fusion).some((state) => state.status === 'hot');
+  // A coast shuts the engines down: it is begun only if the batteries can light them again (else the ship burns on, barely open).
+  // Waiting for the escape burn's side of the orbit rests the same way.
+  const resting = guided.phase === 'coast' || (guided.phase === 'depart' && guided.errorMS === 0);
+  if (resting && (program.coasting === true || canRelight(vessel, engines, assembly))) {
+    return {
+      vessel: {
+        ...vessel,
+        burnProgram: guided.next,
+        throttle: 0,
+        sasMode: 'hold',
+        sasHoldAngleRad: guided.aimRad - turnRad,
+      },
+      events: [],
+    };
+  }
+  if (resting) guided = { ...guided, next: program };
+  // Nothing to correct: keep the aim it had (a tiny error has no useful direction), barely open so a hot fusion engine stays lit.
+  const settled = guided.errorMS < FLIP_DEAD_ZONE_MS;
+  const noseRad = settled && vessel.sasMode === 'hold' ? vessel.sasHoldAngleRad : guided.aimRad - turnRad;
+  const steered: VesselState = {
+    ...vessel,
+    burnProgram: guided.next,
+    sasMode: 'hold',
+    sasHoldAngleRad: noseRad,
+  };
+  let throttle = accelMS2 > 0 && Number.isFinite(guided.errorMS) ? Math.min(1, guided.errorMS / (accelMS2 * dtS)) : 1;
+  if (fusionHot) throttle = Math.max(throttle, TURNING_FUSION_THROTTLE);
+  if (!snap && Math.abs(angleDelta(vessel.angleRad, noseRad)) > AIM_GATE_RAD) throttle = fusionHot ? TURNING_FUSION_THROTTLE : 0;
+  return { vessel: { ...steered, throttle }, events: [] };
+}
+
+/** A coast is begun only with this many times the charge its fusion engines need to light again (the batteries may drain meanwhile). */
+const RELIGHT_RESERVE = 1.5;
+
+/** Whether the batteries hold enough charge to light the program's fusion engines again after a coast (always, with none). */
+function canRelight(vessel: VesselState, engines: readonly StackPart[], assembly: Assembly): boolean {
+  const neededJ = engines.reduce((sum, engine) => sum + (engine.def.engine?.fusion ? ignitionCost(engine.def).energyJ : 0), 0);
+  if (neededJ <= 0) return true;
+  return chargeOf(vessel, powerSummary(assembly, extendedSet(vessel.panels)).capacityJ) >= RELIGHT_RESERVE * neededJ;
+}
+
+/** Below this error (m/s) a flip and burn keeps its aim. */
+const FLIP_DEAD_ZONE_MS = 1;
+
 /** After a step under a Δv program: what the step burned is taken off what is left, from the thrust and the mass used. */
 export function countProgramStep(before: VesselState, after: VesselState, dtS: number, sim: SimContext): VesselState {
   const program = after.burnProgram;
@@ -208,7 +333,10 @@ export function countProgramStep(before: VesselState, after: VesselState, dtS: n
   const m1 = massProps(vesselAssembly(after, sim.catalog), after.propellant).massKg;
   // Rocket equation over the step at a steady flow; with nothing used (infinite propellant), thrust over mass.
   const gainedMS = m1 < m0 ? ((thrustN * dtS) / (m0 - m1)) * Math.log(m0 / m1) : (thrustN * dtS) / m0;
-  return { ...after, burnProgram: { ...program, leftMS: program.leftMS - gainedMS } };
+  return {
+    ...after,
+    burnProgram: { ...program, leftMS: program.leftMS - gainedMS },
+  };
 }
 
 /** What the HUD shows for a running program. */
@@ -220,9 +348,27 @@ export interface ProgramReadout {
   readonly waitS: number;
   /** Seconds of burning left at full throttle, or null with no engine. */
   readonly burnTimeS: number | null;
+  /** For a flip and burn: its phase, the distance to the arrival point (m), the closing speed (m/s), and when braking starts during a coast. */
+  readonly flip?: {
+    readonly phase: FlipPhase;
+    readonly distanceM: number;
+    readonly closingMS: number;
+    readonly brakeInS: number | null;
+  };
 }
 
-export function programReadout(vessel: VesselState, timeS: number, sim: SimContext): ProgramReadout | null {
+export function programReadout(given: VesselState, timeS: number, sim: SimContext): ProgramReadout | null {
+  // A flip and burn coasting on rails is read as if in physics where it is now.
+  const vessel: VesselState =
+    given.motion.kind === 'rails' && given.burnProgram?.kind === 'flipBurn'
+      ? {
+          ...given,
+          motion: {
+            kind: 'physics',
+            ...pick(vesselKinematics(given, timeS, sim)),
+          },
+        }
+      : given;
   const program = vessel.burnProgram;
   if (!program || vessel.motion.kind !== 'physics') return program ? { program, leftMS: 0, waitS: 0, burnTimeS: null } : null;
   const aim = programAim(vessel, program, timeS, sim);
@@ -234,13 +380,42 @@ export function programReadout(vessel: VesselState, timeS: number, sim: SimConte
     const { flowKgS, ispS } = enginesTogether(engines, 0);
     if (flowKgS > 0) burnTimeS = burnTimeFor(leftMS, massProps(assembly, vessel.propellant).massKg, ispS, flowKgS);
   }
+  if (program.kind === 'flipBurn') {
+    const { accelMS2, spoolS } = flipThrust(vessel, engines, sim);
+    let guided = flipGuidance(vessel, program, timeS, accelMS2, spoolS, sim);
+    // Δv to go, roughly: to reach the speed it is heading for (the cruise, or the profile's peak half way), then to stop.
+    const peakMS = Math.min(program.cruiseMS ?? Infinity, Math.sqrt(PROFILE_PEAK_SHARE * accelMS2 * guided.distanceM));
+    const toGoMS = guided.phase === 'accelerate' || guided.phase === 'depart' ? Math.max(0, peakMS - guided.closingMS) + peakMS : Math.max(0, guided.closingMS);
+    let flipBurnTimeS: number | null = null;
+    if (engines.length > 0) {
+      const { flowKgS, ispS } = enginesTogether(engines, 0);
+      if (flowKgS > 0) flipBurnTimeS = burnTimeFor(toGoMS, massProps(assembly, vessel.propellant).massKg, ispS, flowKgS);
+    }
+    const brakeIn = guided.phase === 'coast' ? brakeAtS(vessel, program, timeS, accelMS2, spoolS, sim) : null;
+    return {
+      program,
+      leftMS: toGoMS,
+      waitS: 0,
+      burnTimeS: flipBurnTimeS,
+      flip: {
+        phase: guided.phase,
+        distanceM: guided.distanceM,
+        closingMS: guided.closingMS,
+        brakeInS: brakeIn === null ? null : brakeIn - timeS,
+      },
+    };
+  }
   return { program, leftMS, waitS: aim.waitS, burnTimeS };
 }
+
+/** The profile's peak speed half way, √(2 · 0.8a · d/2) = √(0.8a · d). */
+const PROFILE_PEAK_SHARE = 0.8;
 
 /** Whether a program is burning now (not waiting for a node): such a vessel stays in physics, as a thrusting one does. */
 export function programBurning(vessel: VesselState, timeS: number, sim: SimContext): boolean {
   const program = vessel.burnProgram;
   if (!program) return false;
+  if (program.kind === 'flipBurn') return !program.coasting;
   if (program.kind !== 'node') return true;
   const node = burnNode(vessel);
   if (!node) return false;
@@ -248,3 +423,14 @@ export function programBurning(vessel: VesselState, timeS: number, sim: SimConte
   const info = nodeInfo(vessel, timeS, sim);
   return (info?.startInS ?? info?.timeToNodeS ?? 0) <= sim.catalog.tuning.warpStopBeforeBurnS;
 }
+
+/** When a coasting flip and burn should start braking (world time, s), or null: rails warp stops a little before it. */
+export function programBrakeAtS(vessel: VesselState, timeS: number, sim: SimContext): number | null {
+  const program = vessel.burnProgram;
+  if (!program || program.kind !== 'flipBurn' || !program.coasting) return null;
+  const engines = programEngines(vessel, vesselAssembly(vessel, sim.catalog));
+  const { accelMS2, spoolS } = flipThrust(vessel, engines, sim);
+  return brakeAtS(vessel, program, timeS, accelMS2, spoolS, sim);
+}
+
+const pick = (state: { readonly r: Vec2; readonly v: Vec2 }): { r: Vec2; v: Vec2 } => ({ r: state.r, v: state.v });
