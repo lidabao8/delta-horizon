@@ -163,38 +163,82 @@ export class GameWindow {
   }
 }
 
+/** The title bars a panel is dragged by: windows', panels', and the node-style windows' (their head row, buttons aside). */
+const TITLE_HANDLES = '.panel-title, .gw-title, .node-head, .node-title, .body-panel-title, .dev-head';
+
+/** Draggable panels not yet placed: each is pinned where it first appears (2026-12-05), then moves only when dragged. */
+const unpinned = new Set<HTMLElement>();
+const pinning = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => pinShown());
+
 /**
- * Makes a panel draggable by its red title bar (a `.panel-title` or `.gw-title` inside it, found when the press lands, so a panel that
- * rebuilds its contents keeps working). It stays in its layout until first dragged; from then on it floats where it was left, and the
- * place is remembered under `id` like a window's.
+ * Pins every waiting panel that is now on screen at the place its layout gave it, measured all at once before any is taken out of
+ * the layout. In a `data-stack` column (panels appearing one by one in the same spot), one that would land on a pinned one goes below.
+ */
+function pinShown(): void {
+  const shown: { element: HTMLElement; rect: DOMRect }[] = [];
+  for (const element of unpinned) {
+    if (!element.isConnected) continue;
+    const rect = element.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) shown.push({ element, rect });
+  }
+  for (const { element, rect } of shown) {
+    let top = rect.top;
+    // Only in a column marked `data-stack` (the map's side column), whose panels appear one by one in the same spot.
+    const column = element.parentElement?.dataset.stack !== undefined ? element.parentElement : null;
+    const siblings = column ? [...column.children] : [];
+    for (const other of siblings) {
+      if (other === element || !(other instanceof HTMLElement) || !other.classList.contains('gw-dragged')) continue;
+      const box = other.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) continue;
+      if (box.left < rect.right && box.right > rect.left && box.top < top + rect.height && box.bottom > top) top = box.bottom + 8;
+    }
+    unpinned.delete(element);
+    pinning?.unobserve(element);
+    placePanel(element, rect.left, top);
+    element.style.width = `${rect.width}px`;
+  }
+}
+
+/** Puts a panel at a fixed place on screen (kept on screen). */
+function placePanel(element: HTMLElement, x: number, y: number): void {
+  const width = globalThis.innerWidth ?? 1600;
+  const height = globalThis.innerHeight ?? 900;
+  element.classList.add('gw-dragged');
+  element.style.position = 'fixed';
+  element.style.right = 'auto';
+  element.style.bottom = 'auto';
+  element.style.margin = '0';
+  element.style.left = `${Math.max(0, Math.min(width - 60, x))}px`;
+  element.style.top = `${Math.max(0, Math.min(height - 24, y))}px`;
+}
+
+/**
+ * Makes a panel draggable by its title bar (`TITLE_HANDLES`, found when the press lands, so a panel that rebuilds its contents keeps
+ * working). Where it was last left (remembered under `id` like a window's), else pinned where it first appears; it never moves or
+ * snaps by itself after that (the user, 2026-12-05: "they never move or snap without dragging").
  */
 export function draggableByTitle(element: HTMLElement, id: string): void {
-  const place = (x: number, y: number): void => {
-    const width = globalThis.innerWidth ?? 1600;
-    const height = globalThis.innerHeight ?? 900;
-    element.classList.add('gw-dragged');
-    element.style.position = 'fixed';
-    element.style.right = 'auto';
-    element.style.bottom = 'auto';
-    element.style.margin = '0';
-    element.style.left = `${Math.max(0, Math.min(width - 60, x))}px`;
-    element.style.top = `${Math.max(0, Math.min(height - 24, y))}px`;
-  };
   element.dataset.draggable = 'title';
   const remembered = readPlaces()[id];
-  if (remembered) place(remembered.x, remembered.y);
+  if (remembered) placePanel(element, remembered.x, remembered.y);
+  else if (pinning) {
+    unpinned.add(element);
+    pinning.observe(element);
+  }
   element.addEventListener('pointerdown', (event) => {
     const target = event.target as HTMLElement;
-    const handle = target.closest('.panel-title, .gw-title') as HTMLElement | null;
-    if (!handle || !element.contains(handle) || target.closest('.gw-tool, button')) return;
+    const handle = target.closest(TITLE_HANDLES) as HTMLElement | null;
+    if (!handle || !element.contains(handle) || target.closest('.gw-tool, button, input, select')) return;
     const rect = element.getBoundingClientRect();
     const dx = event.clientX - rect.left;
     const dy = event.clientY - rect.top;
     const width = rect.width;
+    unpinned.delete(element);
+    pinning?.unobserve(element);
     element.setPointerCapture(event.pointerId);
     event.preventDefault();
     const move = (e: PointerEvent): void => {
-      place(e.clientX - dx, e.clientY - dy);
+      placePanel(element, e.clientX - dx, e.clientY - dy);
       element.style.width = `${width}px`;
     };
     const up = (): void => {

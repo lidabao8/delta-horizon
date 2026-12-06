@@ -67,6 +67,11 @@ export interface BuilderFrame {
   readonly portMarks: readonly { readonly at: Vec2; readonly dir: Vec2; readonly kind: 'face' | 'align' }[];
   /** Where the rocket (its hull, selection and markers) is drawn, from the default place, in metres. */
   readonly rocketOffset: Vec2;
+  /**
+   * A point the grid lines pass through (table metres): the rocket's centre line and its root part's base, which placing snaps
+   * to (2026-12-05), so the drawn grid and the snapping grid are the same. Absent: the table's origin.
+   */
+  readonly gridOrigin?: Vec2 | null;
   readonly screenWidth: number;
   /** The strip between the parts list and the staging column (screen px), where the rocket stands; null for 52% of the width. */
   readonly freeSpan?: { readonly left: number; readonly right: number } | null;
@@ -192,7 +197,7 @@ export class BuilderView {
 
     this.hull.position.set(frame.rocketOffset.x, frame.rocketOffset.y);
     this.overlay.position.set(frame.rocketOffset.x, frame.rocketOffset.y);
-    this.drawGrid(frame.screenWidth, frame.screenHeight);
+    this.drawGrid(frame.screenWidth, frame.screenHeight, frame.gridOrigin ?? null);
     // Milestone PA: the finest details appear only when zoomed in close enough to see them.
     const tier = tierFor(this.zoom);
     if (this.drawn !== frame.assembly || this.drawnTier !== tier) {
@@ -403,27 +408,30 @@ export class BuilderView {
     }
   }
 
-  private drawGrid(width: number, height: number): void {
+  private drawGrid(width: number, height: number, through: Vec2 | null): void {
     const g = this.grid;
     g.clear();
     g.rect(0, 0, width, height).fill(BACKDROP_COLOR);
     // One line per metre (every fifth brighter), or per five when zoomed far out; zoomed in, a dim, faint line at each half metre.
+    // The lines pass through `through` (the rocket's centre line and base), else through the table's origin.
     const stepM = this.zoom >= 18 ? 1 : 5;
     const stepPx = stepM * this.zoom;
+    const gx = this.origin.x + (through?.x ?? 0) * this.zoom;
+    const gy = this.origin.y - (through?.y ?? 0) * this.zoom;
     if (stepM === 1 && this.zoom >= 30) {
       const half = stepPx / 2;
       const alpha = Math.min(0.4, (this.zoom - 30) / 60 + 0.12);
-      const firstHalfX = this.origin.x - Math.ceil(this.origin.x / stepPx) * stepPx + half;
+      const firstHalfX = gx - Math.ceil(gx / stepPx) * stepPx + half;
       for (let x = firstHalfX; x <= width; x += stepPx) g.rect(Math.round(x), 0, 1, height).fill({ color: GRID_COLOR, alpha });
-      const firstHalfY = this.origin.y - Math.ceil(this.origin.y / stepPx) * stepPx + half;
+      const firstHalfY = gy - Math.ceil(gy / stepPx) * stepPx + half;
       for (let y = firstHalfY; y <= height; y += stepPx) g.rect(0, Math.round(y), width, 1).fill({ color: GRID_COLOR, alpha });
     }
-    const firstX = this.origin.x - Math.ceil(this.origin.x / stepPx) * stepPx;
-    for (let x = firstX, i = Math.round((firstX - this.origin.x) / stepPx); x <= width; x += stepPx, i += 1) {
+    const firstX = gx - Math.ceil(gx / stepPx) * stepPx;
+    for (let x = firstX, i = Math.round((firstX - gx) / stepPx); x <= width; x += stepPx, i += 1) {
       g.rect(Math.round(x), 0, 1, height).fill(i % 5 === 0 ? GRID_MAJOR_COLOR : GRID_COLOR);
     }
-    const firstY = this.origin.y - Math.ceil(this.origin.y / stepPx) * stepPx;
-    for (let y = firstY, i = Math.round((firstY - this.origin.y) / stepPx); y <= height; y += stepPx, i += 1) {
+    const firstY = gy - Math.ceil(gy / stepPx) * stepPx;
+    for (let y = firstY, i = Math.round((firstY - gy) / stepPx); y <= height; y += stepPx, i += 1) {
       g.rect(0, Math.round(y), width, 1).fill(i % 5 === 0 ? GRID_MAJOR_COLOR : GRID_COLOR);
     }
     // The floor the rocket stands on: a concrete pad with a bright edge.

@@ -1485,6 +1485,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     () => pumpPanel.hide(),
   );
   ui.append(pumpPanel.element);
+  draggableByTitle(pumpPanel.element, 'pump');
   // The burn program window (2026-12-05): the sim flies the program; the window chooses and shows it.
   const burnProgramPanel = new BurnProgramPanel(
     (program) => scene.queue({ type: 'setBurnProgram', program }),
@@ -1651,11 +1652,17 @@ export async function startGame(root: HTMLElement): Promise<void> {
   };
   const bodyPanel = new BodyPanel(openDeltaVMap);
   const mapSide = el('div', 'map-side');
+  mapSide.dataset.stack = '';
   mapSide.append(bodyPanel.element, transferPanel.element, nodePanel.element, mapUpcoming.element);
   // Milestone LF: the map's filter buttons, shown with the map.
   const mapFilters = new MapFilterBar(mapView.filters);
   mapFilters.element.hidden = true;
   ui.append(mapSide, orbitMenu.element, mapFilters.element);
+  // Every map panel is dragged by its title and stays where it first appeared or was left (2026-12-05).
+  draggableByTitle(bodyPanel.element, 'map-body');
+  draggableByTitle(transferPanel.element, 'map-transfer');
+  draggableByTitle(nodePanel.element, 'map-node');
+  draggableByTitle(mapUpcoming.element, 'map-upcoming');
   /** Keeps the left column clear of the HUD at the bottom: down to its top where they overlap side to side, else to the window's foot. */
   const fitMapSide = (): void => {
     if (transferPanel.element.hidden && nodePanel.element.hidden) return;
@@ -1698,6 +1705,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       setMode('flight');
     });
     ui.append(devMenu.element);
+    draggableByTitle(devMenu.element, 'dev');
     window.addEventListener('keydown', (event) => {
       if (event.code === 'Backquote') devMenu?.toggle();
     });

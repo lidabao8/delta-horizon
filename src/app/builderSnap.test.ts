@@ -43,6 +43,16 @@ describe('builder snapping', () => {
     expect((b.x0 + b.x1) / 2 + move.x).toBeCloseTo(0.5, 9);
     expect(b.y0 + move.y).toBeCloseTo(2, 9);
   });
+
+  it('centres a part dropped a grid step or so off the middle of the part it stands on', () => {
+    // A 1.25 m chute on a 2.5 m capsule (the user's screenshot, 2026-12-05): a quarter of its width reaches 0.31 m.
+    const capsule = box(0, 1, 2.5, 2);
+    for (const held of [-0.3, -0.25, 0.2, 0.25, 0.3]) {
+      const b = box(held, 2.4, 1.25, 0.5);
+      const move = snapPlace(b, [capsule], grid, 0);
+      expect((b.x0 + b.x1) / 2 + move.x).toBeCloseTo(0, 9);
+    }
+  });
 });
 
 describe('mirror rules', () => {

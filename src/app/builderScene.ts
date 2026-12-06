@@ -633,7 +633,7 @@ export class BuilderScene {
    * The nearest place a carried piece snaps to (2026-12-05). The grid is 0.25 m (0.125 m with Shift), measured from the rocket's
    * centre line and up from the root part's base, and a part may go on any grid line (free placement). Across the rocket a part
    * snaps by its centre, never by an edge, so a part on the axis is exactly on it; a part on top of or under another snaps to that
-   * part's centre when it is within half a step of it. A face of the rocket within one grid step wins over the grid, both ways,
+   * part's centre when it is within a step of it (or a quarter of the narrower width). A face of the rocket within one grid step wins over the grid, both ways,
    * so parts meet face to face with no small gap or offset even when the faces are not on the grid. `joins` when letting go
    * there would attach it.
    */
@@ -659,6 +659,15 @@ export class BuilderScene {
     const placeAt = { x: raw.x + at.x, y: raw.y + at.y };
     const result = mergePiece(rest, carry.piece, catalog, placeAt.x, placeAt.y);
     return { local: placeAt, joins: result.ok, reason: result.ok ? null : result.reason };
+  }
+
+  /** Where the drawn grid passes (table metres): the rocket's centre line and its root part's base, the lines placing snaps to. */
+  private gridOrigin(blueprint: Blueprint, offset: Vec2): Vec2 | null {
+    const rootPart = blueprint.parts.find((part) => part.attachedTo === null);
+    if (!rootPart || this.history.present.blank) return null;
+    const anchor = this.anchorOf(blueprint);
+    const rootRect = rectsOf(blueprint, this.sim.catalog).get(rootPart.id);
+    return { x: offset.x + anchor.x, y: offset.y + anchor.y + (rootRect ? rootRect.y0 : 0) };
   }
 
   /** The table position of a rocket's root centre. */
@@ -831,6 +840,7 @@ export class BuilderScene {
           : []),
       ],
       rocketOffset,
+      gridOrigin: this.gridOrigin(this.shownDesign, rocketOffset),
       screenWidth,
       screenHeight,
       freeSpan: this.panel.freeSpan(screenWidth),
@@ -1621,7 +1631,15 @@ export function snapPlace(box: Box, faces: readonly Box[], grid: number, originY
   const mid = (box.x0 + box.x1) / 2;
   // Across: centred on a part it stands on or hangs under...
   const stackedOn = faces.filter((face) => shared(box.x0, box.x1, face.x0, face.x1) && (Math.abs(face.y1 - placed.y0) < 0.02 || Math.abs(face.y0 - placed.y1) < 0.02));
-  const centred = smallest(stackedOn.map((face) => (face.x0 + face.x1) / 2 - mid), grid / 2);
+  // Within a grid step, or a quarter of the narrower width if that is more: a part dropped near the middle lands on it, not a step off.
+  const width = box.x1 - box.x0;
+  const centred = smallest(
+    stackedOn
+      .map((face) => ({ move: (face.x0 + face.x1) / 2 - mid, reach: Math.max(grid, Math.min(width, face.x1 - face.x0) / 4) }))
+      .filter((entry) => Math.abs(entry.move) <= entry.reach + EPS)
+      .map((entry) => entry.move),
+    Infinity,
+  );
   // ...else flush against a face beside it...
   const beside = faces.filter((face) => shared(placed.y0, placed.y1, face.y0, face.y1));
   const flush = smallest(beside.flatMap((face) => [face.x1 - box.x0, face.x0 - box.x1]), grid);

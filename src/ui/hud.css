@@ -262,6 +262,42 @@
   gap: 1rem;
   font-size: 0.75rem;
   color: var(--warn);
+  cursor: move;
+  user-select: none;
+}
+
+/* 2026-12-05: the scenarios in folding groups; the list scrolls so the panel never runs off the screen. */
+.dev-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: calc(100vh - 16rem);
+  overflow-y: auto;
+}
+.dev-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.dev-group-head {
+  all: unset;
+  cursor: pointer;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--warn);
+  padding: 0.15rem 0;
+}
+.dev-group-head:hover {
+  color: #fff;
+}
+.dev-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.dev-group-body[hidden] {
+  display: none;
 }
 
 .dev-title {

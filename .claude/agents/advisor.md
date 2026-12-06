@@ -1,6 +1,6 @@
 ---
 name: advisor
-description: Senior reviewer for Delta Horizon. Consult only before changing the physics core, orbit code, coordinate system or save format. Give it the specific question, the files involved and what you have already tried. It reads and runs tests; it does not edit files.
+description: Senior reviewer for Delta Horizon. Only Sonnet sessions consult it (Opus sessions never do, unless the user turns it on in that session), and only before changing the physics core, orbit code, coordinate system or save format. Give it the specific question, the files involved and what you have already tried. It reads and runs tests; it does not edit files.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---

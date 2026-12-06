@@ -115,7 +115,7 @@ Also count shared helpers in `src/sim/math/`, and refactors of the code above, e
 
 - **Plan before big changes.** For anything touching more than a few files, describe the plan first and wait for approval. Approved milestone plans are followed step by step without asking again; ask only to depart from one.
 - **Explain setup plainly.** The user is not a command-line expert. Run commands yourself where you can, and give exact commands when they must.
-- **Advisor:** consult the `advisor` subagent (`.claude/agents/advisor.md`, on Opus) only before changing physics, orbit code, the coordinate system or the save format. One review per question. If none is available, say so and carry on.
+- **Advisor (Sonnet sessions only):** a session running on Sonnet consults the `advisor` subagent (`.claude/agents/advisor.md`, on Opus) before changing physics, orbit code, the coordinate system or the save format. One review per question. If none is available, say so and carry on. **A session running on Opus never uses the advisor**, unless the user turns it on in that session (for example "use the advisor"); it then follows the Sonnet rule until the user turns it off.
 - **Commit after each working feature** with a clear message. Don't commit a build that doesn't type-check.
 - **Stay in scope.** Don't add features from later milestones without asking.
 - **Decisions:** add each decision as one short dated line at the bottom of the log in `docs/decisions.md` (two or three sentences at most). Change this file only when a rule, the current state or the summary below changes.
