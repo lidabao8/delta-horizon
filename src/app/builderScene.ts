@@ -5,7 +5,14 @@ import type { BuilderHandle, BuilderMarkers, BuilderView } from '../render/build
 /** The builder's grid (m): parts snap by their edges to it, and Shift doubles its resolution. */
 const GRID_M = 0.25;
 const FINE_GRID_M = 0.125;
+/** The magnet's reach (2026-12-05): this many screen pixels, and never less than this many metres; and how many places it tries. */
+const MAGNET_PX = 48;
+const MAGNET_MIN_M = 0.6;
+const MAGNET_TRIES = 40;
+/** How much further (m) the magnet counts a place against a thruster, leg or panel than one against the hull. */
+const MAGNET_SIDE_EXTRA_M = 0.3;
 import { drawnX } from '../render/flightView/vesselGraphic';
+import { attachMoves, insideMoves, overlapsAny } from './builderMagnet';
 import type { Blueprint } from '../sim/data/blueprintSchema';
 import { staysUpright, type PartDef } from '../sim/data/partSchema';
 import type { Vec2 } from '../sim/math/vec2';
@@ -654,12 +661,48 @@ export class BuilderScene {
       y0: Math.min(...mine.map((rect) => rect.y0)) + raw.y,
       y1: Math.max(...mine.map((rect) => rect.y1)) + raw.y,
     };
-    const faces = [...rectsOf(rest, catalog).values()];
-    const at = snapPlace(box, faces, grid, originY);
-    const placeAt = { x: raw.x + at.x, y: raw.y + at.y };
-    const result = mergePiece(rest, carry.piece, catalog, placeAt.x, placeAt.y);
-    return { local: placeAt, joins: result.ok, reason: result.ok ? null : result.reason };
+    // Instruments sit inside a part and have no faces of their own to meet.
+    const restRects = rectsOf(rest, catalog);
+    // The magnet prefers the hull to the outside of a side part that nothing is meant to hang from (a thruster, a leg, a panel).
+    const outerOnly = (def: PartDef | undefined): boolean => Boolean(def?.sideMount && !def.radialDecoupler && !def.dockingPort);
+    const faces = rest.parts
+      .filter((part) => !isSurfaceMounted(catalog.parts[part.partId], part))
+      .map((part) => ({ ...restRects.get(part.id)!, ...(outerOnly(catalog.parts[part.partId]) ? { extraM: MAGNET_SIDE_EXTRA_M } : {}) }));
+    const key = `${raw.x.toFixed(4)},${raw.y.toFixed(4)},${grid},${this.view.pixelsPerMetre.toFixed(3)}`;
+    const cached = this.lastSnap;
+    if (cached && cached.piece === carry.piece && cached.rest === rest && cached.key === key) return cached.spot;
+    const tries = (move: { x: number; y: number }) => {
+      const placeAt = { x: raw.x + move.x, y: raw.y + move.y };
+      return { placeAt, result: mergePiece(rest, carry.piece, catalog, placeAt.x, placeAt.y) };
+    };
+    const instrument = carry.piece.parts.length === 1 && isSurfaceMounted(catalog.parts[carry.piece.parts[0]!.partId], carry.piece.parts[0]!);
+    const reach = Math.max(MAGNET_MIN_M, MAGNET_PX / this.view.pixelsPerMetre);
+    // An instrument: its centre on the grid, then kept wholly inside the part under it (one too wide for it sits on its middle).
+    const gridMove = { x: snap(raw.x, grid) - raw.x, y: originY + snap(raw.y - originY, grid) - raw.y };
+    const inside = instrument
+      ? insideMoves({ x: (box.x0 + box.x1) / 2 + gridMove.x, y: (box.y0 + box.y1) / 2 + gridMove.y }, faces, (box.x1 - box.x0) / 2, (box.y1 - box.y0) / 2, reach).map((move) => ({ x: move.x + gridMove.x, y: move.y + gridMove.y }))
+      : [];
+    const first = instrument ? tries(inside[0] ?? gridMove) : tries(snapPlace(box, faces, grid, originY));
+    let spot: { local: Vec2; joins: boolean; reason: string | null } = { local: first.placeAt, joins: first.result.ok, reason: first.result.ok ? null : first.result.reason };
+    if (!first.result.ok) {
+      // The magnet: the nearest place within reach where it attaches (see `builderMagnet.ts`).
+      const moves = instrument
+        ? inside.slice(1)
+        : attachMoves(box, faces, grid, originY, reach).filter((move) => !overlapsAny(mine.map((rect) => ({ x0: rect.x0 + raw.x, x1: rect.x1 + raw.x, y0: rect.y0 + raw.y, y1: rect.y1 + raw.y })), move, faces));
+      for (const move of moves.slice(0, MAGNET_TRIES)) {
+        const attempt = tries(move);
+        if (attempt.result.ok) {
+          spot = { local: attempt.placeAt, joins: true, reason: null };
+          break;
+        }
+      }
+    }
+    this.lastSnap = { piece: carry.piece, rest, key, spot };
+    return spot;
   }
+
+  /** The last `snapFor` answer, kept while the pointer stays still (it is asked every frame). */
+  private lastSnap: { piece: Blueprint; rest: Blueprint; key: string; spot: { local: Vec2; joins: boolean; reason: string | null } } | null = null;
 
   /** Where the drawn grid passes (table metres): the rocket's centre line and its root part's base, the lines placing snaps to. */
   private gridOrigin(blueprint: Blueprint, offset: Vec2): Vec2 | null {
@@ -760,7 +803,7 @@ export class BuilderScene {
     const root = this.anchorOf(carry.rest);
     // Where the carried part is, from the rocket's root: its snap spot, or (where it fits nowhere, overlapping) where it is held.
     const centre = this.carriedCentre();
-    const local = spot?.local ?? (centre ? { x: centre.x - (rocketOffset.x + root.x), y: centre.y - (rocketOffset.y + root.y) } : null);
+    const local = (spot?.joins ? spot.local : null) ?? (centre ? { x: centre.x - (rocketOffset.x + root.x), y: centre.y - (rocketOffset.y + root.y) } : null);
     if (!local) return null;
     // As `wantsTwin`: no twin for a piece on or touching the centre line.
     const mine = [...rectsOf(carry.piece, this.sim.catalog).values()];
@@ -1697,9 +1740,12 @@ export function wantsTwin(rocket: Blueprint, ids: readonly string[], catalog: Ca
   return x0 > 0.01 || x1 < -0.01;
 }
 
-/** Where a carried piece's drawing origin goes: on the snapped place when there is one, else under the pointer. */
-function ghostOffset(carry: Carry, centre: Vec2, spot: { readonly local: Vec2 } | null, rocketOffset: Vec2, rootDrawn: Vec2): Vec2 {
-  const at = spot ? { x: rocketOffset.x + rootDrawn.x + spot.local.x, y: rocketOffset.y + rootDrawn.y + spot.local.y } : centre;
+/**
+ * Where a carried piece's drawing origin goes: on the snapped place when letting go there attaches it, else under the pointer, where
+ * a drop leaves it loose (2026-12-05: it showed the snapped place even when the drop would land elsewhere, loose).
+ */
+function ghostOffset(carry: Carry, centre: Vec2, spot: { readonly local: Vec2; readonly joins: boolean } | null, rocketOffset: Vec2, rootDrawn: Vec2): Vec2 {
+  const at = spot?.joins ? { x: rocketOffset.x + rootDrawn.x + spot.local.x, y: rocketOffset.y + rootDrawn.y + spot.local.y } : centre;
   return { x: at.x - carry.rootCentre.x, y: at.y - carry.rootCentre.y };
 }
 

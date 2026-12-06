@@ -120,6 +120,11 @@ export class BuilderView {
     this.container.addChild(this.grid, this.world);
   }
 
+  /** Screen pixels per metre on the table. */
+  get pixelsPerMetre(): number {
+    return this.zoom;
+  }
+
   /** Chooses a zoom and position that show the whole rocket. */
   fit(assembly: Assembly, screenHeight: number): void {
     const usableHeight = screenHeight * 0.72;
