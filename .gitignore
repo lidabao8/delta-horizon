@@ -9,3 +9,10 @@ coverage/
 .playwright-mcp/
 gemini-bundle/
 science-table/
+
+# Secrets and environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
