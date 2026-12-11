@@ -19,7 +19,7 @@ describe('the inflatable playtest ship', () => {
     const sim = testSim();
     const world = findScenario('inflatable-orbit').build(sim, blueprintFromStack('Unused', [{ id: 'capsule', partId: 'capsule' }]));
     const blueprint = world.vessels[0]!.blueprint;
-    const inflated = { ...blueprint, parts: blueprint.parts.map((part) => (part.id === 'balloon' ? { ...part, params: { ...(part.params ?? {}), inflated: true } } : part)) };
+    const inflated = { ...blueprint, parts: blueprint.parts.map((part) => (part.id === 'balloon' ? { ...part, params: { ...(part.params ?? {}), inflated: true as const } } : part)) };
     const parts = assemble(inflated, sim.catalog).allParts;
     const balloon = parts.find((part) => part.instanceId === 'balloon')!;
     const capsule = parts.find((part) => part.instanceId === 'capsule')!;
