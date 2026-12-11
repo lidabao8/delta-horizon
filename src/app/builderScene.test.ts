@@ -112,3 +112,89 @@ describe('subassemblies and the checklist (Milestone UX)', () => {
     expect(scene().built.checklist).toEqual(['No parachute: the capsule has no way to land gently on Cradle.']);
   });
 });
+
+describe('picking up and setting down without a root (2026-12-11)', () => {
+  /** A scene whose view maps screen pixels straight to table metres, with the canvas under every point. */
+  function driven() {
+    const catalog = testCatalog();
+    const sim = { ...simWithRootBody({ mu: 0, atmosphere: null, rotationRateRadS: 0 }), catalog };
+    const canvas = { addEventListener: () => undefined } as unknown as HTMLCanvasElement;
+    vi.stubGlobal('document', { elementFromPoint: () => canvas });
+    const view = { toMetres: (x: number, y: number) => ({ x, y }), pixelsPerMetre: 50 } as unknown as BuilderView;
+    const built = new BuilderScene(sim, withStoredPlaces(boosterRocket({}), catalog), view, { freeSpan: () => null } as unknown as BuilderPanel, canvas, () => undefined);
+    type Inside = {
+      tableParts(workbench: Workbench): { id: string; place: { x: number; y: number }; mirror?: string }[];
+      liftPart(id: string, x: number, y: number, copy: boolean): void;
+      drop(event: PointerEvent): void;
+      carry: { twin?: unknown; base: Workbench } | null;
+      cursor: { x: number; y: number };
+      shiftDown: boolean;
+      symmetric: boolean;
+    };
+    const inside = built as unknown as Inside;
+    const at = (id: string) => inside.tableParts(built.workbench).find((part) => part.id === id)!.place;
+    const pickUp = (id: string) => {
+      const place = at(id);
+      inside.liftPart(id, place.x, place.y, false);
+    };
+    const setDown = (x: number, y: number, fine = true) => {
+      inside.cursor = { x, y };
+      inside.shiftDown = fine;
+      inside.drop({ clientX: x, clientY: y } as PointerEvent);
+    };
+    return { built, inside, at, pickUp, setDown };
+  }
+
+  it('lines the rocket up on the mirror axis when the builder opens', () => {
+    const { at } = driven();
+    expect(at('capsule').x).toBeCloseTo(0, 9);
+    expect(at('bt-l').x).toBeCloseTo(-at('bt-r').x, 9);
+  });
+
+  it('picks up only the clicked part, with its mirror twin in mirror mode; the rest stays where it was', () => {
+    const { inside, pickUp, at } = driven();
+    const coneBefore = at('nc-l');
+    pickUp('bt-l');
+    expect(inside.carry!.twin).toBeDefined();
+    const left = inside.tableParts(inside.carry!.base);
+    expect(left.some((part) => part.id === 'bt-l' || part.id === 'bt-r')).toBe(false);
+    // What it held is still on the table, where it was.
+    const cone = left.find((part) => part.id === 'nc-l')!.place;
+    expect(cone.x).toBeCloseTo(coneBefore.x, 9);
+    expect(cone.y).toBeCloseTo(coneBefore.y, 9);
+  });
+
+  it('sets the pair down mirrored, and everything joins the rocket again', () => {
+    const { built, at, pickUp, setDown } = driven();
+    const place = at('bt-l');
+    pickUp('bt-l');
+    setDown(place.x, place.y);
+    expect(built.workbench.loose).toHaveLength(0);
+    expect(at('bt-l').x).toBeCloseTo(-at('bt-r').x, 9);
+    expect(built.design.parts.find((part) => part.id === 'bt-l')!.mirror).toBe('bt-r');
+  });
+
+  it('a part set down across the axis goes down alone; the twin picked up with it goes back where it was, never lost', () => {
+    const { built, at, pickUp, setDown } = driven();
+    const twinWas = at('bt-r');
+    const count = built.design.parts.length + built.workbench.loose.length;
+    pickUp('bt-l');
+    setDown(0.04, 30);
+    expect(built.design.parts.length + built.workbench.loose.length).toBe(count);
+    expect(at('bt-r').x).toBeCloseTo(twinWas.x, 9);
+    expect(at('bt-l').x).toBeCloseTo(0, 9);
+  });
+
+  it('snaps to the 0.25 m grid, and to 0.125 m with Shift, with no pull toward other parts', () => {
+    const { at, pickUp, setDown, inside } = driven();
+    inside.symmetric = false;
+    pickUp('nc-l');
+    setDown(-8.06, 20.07, false);
+    const coarse = at('nc-l');
+    expect(Math.abs(coarse.x * 4 - Math.round(coarse.x * 4)) < 1e-9 || Math.abs(coarse.x * 8 - Math.round(coarse.x * 8)) < 1e-9).toBe(true);
+    pickUp('nc-l');
+    setDown(-8.06, 20.07, true);
+    const fine = at('nc-l');
+    expect(Math.abs(fine.x - coarse.x)).toBeLessThanOrEqual(0.125 + 1e-9);
+  });
+});

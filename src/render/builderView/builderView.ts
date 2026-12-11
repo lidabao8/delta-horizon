@@ -22,8 +22,11 @@ const HIGHLIGHT_COLOR = 0xffc23a;
 /** The dashed outline of an Inflatable Sphere's inflated size (Milestone F). */
 const INFLATED_OUTLINE_COLOR = 0xbfe6ff;
 const HANDLE_PX = 7;
-/** Carried ghost preview opacity. */
-const GHOST_ALPHA = 0.8;
+/** The carried part is drawn fully shaded (2026-12-11); its mirror twin's preview is a little faded. */
+const GHOST_ALPHA = 1;
+const TWIN_GHOST_ALPHA = 0.6;
+/** The mirror axis line (table x = 0), shown in mirror mode. */
+const AXIS_COLOR = 0x6fb3ff;
 
 /** A resize handle, by the side of the part's drawn box it sits on (2026-12-05: one on each side). */
 export type BuilderHandle = 'top' | 'bottom' | 'left' | 'right';
@@ -60,6 +63,10 @@ export interface BuilderFrame {
   readonly loose: readonly { readonly assembly: Assembly; readonly offset: Vec2 }[];
   /** When true, pulse a warning outline around all loose sections; pass indices to highlight specific ones. */
   readonly highlightLoose?: boolean | readonly number[];
+  /** Parts that overlap another part (2026-12-11), as boxes in table metres: outlined in red. */
+  readonly overlapBoxes?: readonly { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }[];
+  /** Mirror mode is on: the mirror axis (table x = 0) is drawn. */
+  readonly mirrorAxis?: boolean;
   readonly markers: BuilderMarkers | null;
   /** The fuel flow of the selected engine: arrows from each tank it draws on to the engine, tier 0 first, in the rocket's drawing metres. */
   readonly flow: readonly { readonly from: Vec2; readonly to: Vec2; readonly tier: number }[];
@@ -287,6 +294,16 @@ export class BuilderView {
     }
     this.updateLoose(frame.loose, tier);
     this.drawLooseHighlight(frame.loose, frame.highlightLoose, px);
+    // Drawn over the loose layer's warning (table metres): the mirror axis, and a red outline round each overlapping part.
+    const tg = this.looseOverlay;
+    if (frame.mirrorAxis) {
+      const reach = 4000 / this.zoom;
+      for (let y = -reach; y < reach; y += 16 * px) tg.rect(-0.75 * px, y, 1.5 * px, 9 * px);
+      tg.fill({ color: AXIS_COLOR, alpha: 0.55 });
+    }
+    for (const box of frame.overlapBoxes ?? []) {
+      tg.rect(box.x0 - 2 * px, box.y0 - 2 * px, box.x1 - box.x0 + 4 * px, box.y1 - box.y0 + 4 * px).fill({ color: WARNING_COLOR, alpha: 0.12 }).stroke({ width: 2 * px, color: WARNING_COLOR });
+    }
 
     if (frame.ghost) {
       if (this.ghostDrawn !== frame.ghost.assembly) {
@@ -309,7 +326,7 @@ export class BuilderView {
         this.ghostBDrawn = twin.assembly;
       }
       this.ghostB.visible = true;
-      this.ghostB.alpha = GHOST_ALPHA;
+      this.ghostB.alpha = TWIN_GHOST_ALPHA;
       this.ghostB.position.set(twin.offset.x, twin.offset.y);
       this.ghostBLight.setLight(this.ghostB, BUILDER_LIGHT, 1);
     } else {

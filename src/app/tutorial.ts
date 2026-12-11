@@ -62,7 +62,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
       'This is the Lumen Starter. It can fly all the way to Lumen and land there.',
       'Parts stack from top to bottom: the parachute, the capsule, then the lander’s tank and engine. Below them are two more stages, each a decoupler, a tank and an engine.',
       'Stages are used from the bottom up: the lowest engine fires first, and each decoupler drops everything below it.',
-      'To change the rocket, drag parts from the list onto it, or drag a part off it. A part let go away from the rocket stays loose, grayed out, and does not fly.',
+      'To change the rocket, drag parts from the list onto it, or drag a part off it. A part that touches nothing of the rocket stays loose and does not fly.',
     ],
     target: null,
   },
