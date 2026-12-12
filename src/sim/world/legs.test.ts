@@ -126,9 +126,9 @@ describe('deploying and stowing', () => {
       // Milestone LF: against the ground there (Lumen has low hills).
       return lowestCorner(lumen, r, angleRad, contactShape(assembly, massProps(assembly, vessel.propellant), false), bodyRotationAt(lumen, world.timeS)).altitudeM;
     };
-    const longitude = (activeVessel(world)!.motion as { longitudeRad: number }).longitudeRad;
-    // Within a centimetre: a landed vessel stands upright (Milestone LF keeps it so), so on one of Lumen's gentle slopes
-    // a corner 0.6 m off the axis floats by about slope × 0.6 m (before terrain: within a few micrometres).
+    const { longitudeRad: longitude, tiltRad } = activeVessel(world)!.motion as { longitudeRad: number; tiltRad?: number };
+    // Within a centimetre: an upright landed vessel on one of Lumen's gentle slopes floats a corner 0.6 m off the axis by about
+    // slope × 0.6 m (before terrain: within a few micrometres); one that keeps a touchdown tilt (2026-12-12) rests that corner on it.
     expect(Math.abs(lowest())).toBeLessThan(0.01);
     const settled = lowest();
     for (let step = 0; step < 300; step += 1) world = tickWorld(world, [], sim).world;
@@ -136,7 +136,7 @@ describe('deploying and stowing', () => {
     for (let step = 0; step < 30; step += 1) world = tickWorld(world, [], sim).world;
     // It does not move under the vessel: the same height after standing and warping.
     expect(Math.abs(lowest() - settled)).toBeLessThan(5e-6);
-    expect(activeVessel(world)!.motion).toEqual({ kind: 'landed', longitudeRad: longitude });
+    expect(activeVessel(world)!.motion).toEqual({ kind: 'landed', longitudeRad: longitude, tiltRad });
   });
 
   it('adds the legs’ faces to the end-on drag only while they are out', () => {

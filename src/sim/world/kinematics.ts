@@ -34,5 +34,5 @@ export function vesselKinematics(vessel: VesselState, timeS: number, sim: SimCon
   }
   const assembly = vesselAssembly(vessel, sim.catalog);
   const legsAreOut = hasLegs(assembly) && legsOut(vessel.legs, timeS, sim.catalog.tuning);
-  return landedPose(body, vessel.motion.longitudeRad, standingHeightM(assembly, massProps(assembly, vessel.propellant), legsAreOut), timeS, contactShape(assembly, massProps(assembly, vessel.propellant), legsAreOut));
+  return landedPose(body, vessel.motion.longitudeRad, standingHeightM(assembly, massProps(assembly, vessel.propellant), legsAreOut), timeS, contactShape(assembly, massProps(assembly, vessel.propellant), legsAreOut), vessel.motion.tiltRad);
 }

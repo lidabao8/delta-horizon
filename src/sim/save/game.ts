@@ -22,7 +22,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 23;
+export const SAVE_FORMAT_VERSION = 24;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -325,6 +325,9 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   21: (file) => file,
   // Version 23 (2026-12-05): the flip and burn program (a body, an optional cruise speed, whether it coasts). Older saves have none.
   22: (file) => file,
+  // Version 24 (2026-12-12): a landed vessel's `tiltRad`, the tilt it touched down with. Optional, and absent in older saves, which
+  // means upright, as every landed vessel stood before.
+  23: (file) => file,
 };
 
 /** Each tank's capacity (kg) of a raw vessel and its docked partners, by the key its propellant is stored under. */

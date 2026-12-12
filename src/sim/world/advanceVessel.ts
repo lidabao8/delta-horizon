@@ -5,6 +5,7 @@ import { getBody, type Body } from '../bodies/system';
 import { limitedTorqueNm, sasRestAngle } from '../flight/attitude';
 import { assessTouchdown, landedPose, liftsOff, lowestCorner, lowestCornerAltitude } from '../flight/contact';
 import { G0_MS2 } from '../constants';
+import { angleDelta, clamp } from '../math/angles';
 import { heatFluxWm2, leadingParts, stepHeat, surfaceHeatFluxWm2 } from '../flight/heat';
 import { landedEffects } from './surfaceHeat';
 import { crushedPart, jointLoads, overPressure, partThrusts, worstJoint } from '../flight/structure';
@@ -604,9 +605,11 @@ function advanceFlying(
       return { vessel: null, events };
     }
 
-    // Safe: it settles upright on the spot and turns with the ground.
+    // Safe: it settles on the spot and turns with the ground, keeping the tilt it touched down with (2026-12-12; it used to snap
+    // upright). A sandbox's "no crash damage" settles a touchdown past the tilt limit too: that one leans at the limit.
     // The legs settle where they count: a landed vessel's legs never move under it.
-    const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legsAreOut), endTimeS, contactShape(assembly, massProps(assembly, propellant), legsAreOut));
+    const tiltRad = clamp(angleDelta(Math.atan2(r.y, r.x), next.angleRad), -limits.maxTiltRad, limits.maxTiltRad);
+    const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legsAreOut), endTimeS, contactShape(assembly, massProps(assembly, propellant), legsAreOut), tiltRad);
     events.push({
       type: 'landed',
       timeS: endTimeS,
@@ -618,11 +621,11 @@ function advanceFlying(
     return {
       vessel: {
         ...vessel,
-        motion: { kind: 'landed', longitudeRad },
+        motion: { kind: 'landed', longitudeRad, tiltRad },
         angleRad: pose.angleRad,
         angularRateRadS: pose.angularRateRadS,
         sasHoldAngleRad: pose.angleRad,
-        // Standing on the ground, SAS holds the vessel upright rather than following a velocity it no
+        // Standing on the ground, SAS holds the angle the vessel stands at rather than following a velocity it no
         // longer has, so a later lift-off does not tip it over (as after a parachute landing).
         sasMode: sasMode === 'off' ? 'off' : 'hold',
         velocityReference: startReference,
@@ -835,12 +838,14 @@ function advanceLanded(
   const props = massProps(assembly, vessel.propellant);
   // A landed vessel's legs are settled (see the touchdown), so this does not change while it stands.
   const legsAreOut = hasLegs(assembly) && legsOut(vessel.legs, timeS, sim.catalog.tuning);
-  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, props, legsAreOut), timeS, contactShape(assembly, props, legsAreOut));
+  // The tilt it touched down with (2026-12-12); upright when it has none.
+  const tiltRad = vessel.motion.kind === 'landed' ? vessel.motion.tiltRad : undefined;
+  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, props, legsAreOut), timeS, contactShape(assembly, props, legsAreOut), tiltRad);
 
   if (status.burning) {
     const thrustN = totalThrustN(status.burningEngines, airAt(body, 0).pressurePa);
     // A launch clamp (Milestone UX) holds the vessel down until the stage key releases it.
-    if (liftsOff(thrustN, props.massKg, body, pose.r) && !assembly.allParts.some((part) => part.def.launchClamp)) {
+    if (liftsOff(thrustN, props.massKg, body, pose.r, tiltRad) && !assembly.allParts.some((part) => part.def.launchClamp)) {
       // Released: it starts with the ground's velocity and flies this step.
       const released: VesselState = {
         ...vessel,
@@ -886,7 +891,7 @@ function advanceLanded(
     burning = after;
   }
 
-  const after = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legsAreOut), timeS + dtS, contactShape(assembly, massProps(assembly, propellant), legsAreOut));
+  const after = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legsAreOut), timeS + dtS, contactShape(assembly, massProps(assembly, propellant), legsAreOut), tiltRad);
   const standing: VesselState = {
     ...vessel,
     propellant,

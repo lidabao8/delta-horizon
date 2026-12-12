@@ -11,26 +11,39 @@ export interface LandedPose {
   readonly r: Vec2;
   /** Velocity of the surface point it stands on. */
   readonly v: Vec2;
-  /** Nose direction: straight up along local vertical. */
+  /** Nose direction: local vertical, turned by the landed tilt (upright when it has none). */
   readonly angleRad: number;
   /** It turns with the ground. */
   readonly angularRateRadS: number;
 }
 
 /**
- * The pose of a vessel standing upright at body-fixed longitude
- * `longitudeRad`, its centre of mass `comHeightM` above the surface.
+ * The pose of a vessel standing at body-fixed longitude `longitudeRad`, its
+ * centre of mass `comHeightM` above the surface.
  *
  * With its contact `shape` (2026-12-11): on a slope it stands on the uphill edge, raised until no corner is below the ground. It
  * used to stand with its middle on the ground, an uphill corner buried, so a lift-off met the ground again on the next step and
  * landed it again, every step, for ever. On level ground (a launch pad) nothing changes.
+ *
+ * `tiltRad` (2026-12-12): the turn from local vertical (counter-clockwise positive) it touched down with, kept while it stands, so
+ * a landing no longer snaps it upright. A tilted vessel is settled with its lowest corner exactly on the ground, raised or
+ * lowered (with a shape); an upright one (tilt 0, every vessel spawned on a pad) is placed exactly as before.
  */
-export function landedPose(body: Body, longitudeRad: number, comHeightM: number, timeS: number, shape?: ContactShape): LandedPose {
-  const angleRad = bodyRotationAt(body, timeS) + longitudeRad;
+export function landedPose(body: Body, longitudeRad: number, comHeightM: number, timeS: number, shape?: ContactShape, tiltRad = 0): LandedPose {
+  const verticalRad = bodyRotationAt(body, timeS) + longitudeRad;
+  const angleRad = tiltRad === 0 ? verticalRad : verticalRad + tiltRad;
   // Milestone LF: it stands on the terrain there (exactly the radius on a body with none).
   let radiusM = body.radiusM + terrainHeightM(body, longitudeRad) + comHeightM;
-  const at = (radius: number): Vec2 => ({ x: radius * Math.cos(angleRad), y: radius * Math.sin(angleRad) });
-  if (shape && body.terrain !== null && shape.length > 0) {
+  const at = (radius: number): Vec2 => ({ x: radius * Math.cos(verticalRad), y: radius * Math.sin(verticalRad) });
+  if (shape && shape.length > 0 && tiltRad !== 0) {
+    const rotationRad = bodyRotationAt(body, timeS);
+    // Its lowest corner rests on the ground, wherever tilting put it; moving it shifts that corner's longitude a hair, so a few passes.
+    for (let pass = 0; pass < 6; pass += 1) {
+      const altitudeM = lowestCorner(body, at(radiusM), angleRad, shape, body.terrain !== null ? rotationRad : undefined).altitudeM;
+      if (Math.abs(altitudeM) <= BURIED_TOLERANCE_M) break;
+      radiusM -= altitudeM;
+    }
+  } else if (shape && body.terrain !== null && shape.length > 0) {
     const rotationRad = bodyRotationAt(body, timeS);
     // Raising it moves its corners' longitudes a hair, so settle it in a few passes.
     for (let pass = 0; pass < 4; pass += 1) {
@@ -48,10 +61,12 @@ const BURIED_TOLERANCE_M = 1e-9;
 
 /**
  * A landed vessel lifts off when its thrust along local vertical exceeds its
- * weight. Landed vessels stand upright, so all of the thrust is vertical.
+ * weight. An upright vessel's thrust is all vertical; a tilted one (2026-12-12,
+ * `tiltRad` from local vertical) counts only the part along local vertical, so
+ * it never lifts off without climbing, only to land again on the next step.
  */
-export const liftsOff = (thrustN: number, massKg: number, body: Body, r: Vec2): boolean =>
-  thrustN > (massKg * body.mu) / vlenSq(r);
+export const liftsOff = (thrustN: number, massKg: number, body: Body, r: Vec2, tiltRad = 0): boolean =>
+  (tiltRad === 0 ? thrustN : thrustN * Math.cos(tiltRad)) > (massKg * body.mu) / vlenSq(r);
 
 /** The limits a touchdown must stay within for the vessel to survive. */
 export interface TouchdownLimits {
