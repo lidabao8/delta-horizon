@@ -12,7 +12,7 @@ export function drawWhip(g: Pen, cx: number, y: number, w: number, h: number): v
   g.rect(cx - w * 0.3, y + h * 0.1, w * 0.6, h * 0.05).fill(PALETTE.metalMid);
   g.rect(cx - w * 0.08, y + h * 0.15, w * 0.16, h * 0.79).fill(PALETTE.metalLight);
   if (lod(1)) for (let k = 0; k < 4; k += 1) g.rect(cx - w * 0.14, y + h * (0.24 + 0.17 * k), w * 0.28, h * 0.025).fill(PALETTE.metalMid);
-  g.circle(cx, y + h * 0.96, w * 0.2).fill(PALETTE.accentAmber);
+  g.circle(cx, y + Math.min(h * 0.96, h - w * 0.2), w * 0.2).fill(PALETTE.accentAmber);
 }
 
 /** A long antenna: a foot, four telescoping sections with collars, a dipole crossbar with tips, and a tip ball. */
@@ -25,9 +25,13 @@ export function drawLongAntenna(g: Pen, cx: number, y: number, w: number, h: num
     g.rect(cx - sw / 2, y0, sw, (h * 0.84) / sections + 0.001).fill(k % 2 === 0 ? PALETTE.metalLight : shade(PALETTE.metalLight, 0.9));
     if (lod(1)) g.rect(cx - sw * 0.75, y0, sw * 1.5, h * 0.02).fill(PALETTE.metalDark);
   }
-  g.rect(cx - w * 1.4, y + h * 0.7, w * 2.8, h * 0.02).fill(PALETTE.metalLight);
-  g.circle(cx - w * 1.4, y + h * 0.71, w * 0.08).fill(PALETTE.accentAmber);
-  g.circle(cx + w * 1.4, y + h * 0.71, w * 0.08).fill(PALETTE.accentAmber);
+  // The dipole crossbar spans the part's own width, tips included (2026-12-12: it reached 1.4 widths out each side, past the
+  // part's box and the builder grid; the part stays 0.125 m wide, since its width also sets how much heat it takes).
+  const tip = w * 0.08;
+  const reach = w / 2 - tip;
+  g.rect(cx - reach, y + h * 0.7, 2 * reach, h * 0.02).fill(PALETTE.metalLight);
+  g.circle(cx - reach, y + h * 0.71, tip).fill(PALETTE.accentAmber);
+  g.circle(cx + reach, y + h * 0.71, tip).fill(PALETTE.accentAmber);
   g.circle(cx, y + h * 0.97, w * 0.16).fill(PALETTE.accentAmber);
 }
 

@@ -144,5 +144,6 @@ export function drawFairing(g: Pen, cx: number, bottom: number, h: number, w: nu
   g.rect(cx - 0.014, bottom, 0.028, h * 0.97).fill({ color: PALETTE.metalDark, alpha: 0.55 });
   if (lod(2)) for (let at = bottom + 0.12; at < top - h * 0.1; at += 0.25) g.circle(cx, at, 0.018).fill({ color: PALETTE.metalDark, alpha: 0.7 });
   g.rect(cx - half, bottom, w, Math.min(0.1, h * 0.07)).fill(PALETTE.metalMid);
-  g.circle(cx, top - h * 0.02, Math.min(0.05, half * 0.08)).fill(PALETTE.metalDark);
+  const knob = Math.min(0.05, half * 0.08);
+  g.circle(cx, top - Math.max(h * 0.02, knob), knob).fill(PALETTE.metalDark);
 }

@@ -210,8 +210,9 @@ export function drawRtg(g: Pen, cx: number, y: number, h: number, d: number): vo
     for (const theta of angles) {
       if ((Math.abs(theta) > 1) !== back) continue;
       const x0 = sx(cx, r, theta);
-      const x1 = sx(cx, finR, theta);
       const w = Math.max(0.006, d * 0.03 * Math.cos(theta));
+      // The fin's outer edge stays inside the part's width (2026-12-12).
+      const x1 = Math.max(cx - finR + w, Math.min(cx + finR - w, sx(cx, finR, theta)));
       g.poly([x0 - w, bottom + h * 0.05, x1 - w, bottom + h * 0.08, x1 + w, top - h * 0.08, x0 + w, top - h * 0.05]).fill(back ? PALETTE.metalBlack : PALETTE.metalDark);
       if (!back && lod(1)) g.poly([x1 - w, bottom + h * 0.08, x1 + w, bottom + h * 0.08, x1 + w, top - h * 0.08, x1 - w, top - h * 0.08]).fill(PALETTE.metalMid);
     }
