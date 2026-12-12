@@ -30,7 +30,9 @@ import { smoothPen, tierFor, withTier, type Tier } from '../parts/kit';
 import { InflationTracker } from './inflation';
 import { drawVessel, drawnX, plumeSources, swingingEngines, type BurningEngine, type PlumeSource } from './vesselGraphic';
 import { GroundGlowLayer, type GroundUnder } from './groundGlow';
-import { emissionPen } from '../parts/emissive';
+import { emissionPen, withEmissionPass } from '../parts/emissive';
+import { radiatorGlowColor, radiatorGlows, radiatorTubeColor } from '../parts/power';
+import { glowWeight } from '../blackbody';
 import { ambientColors, drawingToWorld, explosionLight, exhaustLight, flameFlicker, lightsForVessel, moveLight, plasmaLight, sunColor, type DrawingPlace, type PointLight } from '../sceneLights';
 
 /**
@@ -71,8 +73,8 @@ export interface FrameVessel {
   readonly legCompression?: Readonly<Record<string, number>>;
   /** How far unfolded each solar array and radiator is, by part id (0 to 1); absent parts are folded. */
   readonly panels?: Readonly<Record<string, number>>;
-  /** How hard its extended radiators work, 0 to 1 (2026-12-12): they glow red to orange with it. Absent: cool. */
-  readonly radiatorHeat?: number;
+  /** Its radiator panels' temperature (K, 2026-12-12), changing gradually with their load: they glow dull red to orange. Absent: cool. */
+  readonly radiatorTempK?: number;
   /** The hottest part against its limit, 0–1: the re-entry glow (Milestone 10). Absent: cold. */
   readonly heatGlow?: number;
   /** How far a heat shield's ablator has worn, 0–1: the scorched look. Absent: none. */
@@ -871,9 +873,11 @@ export class FlightView {
         this.sprites.set(vessel.id, sprite);
       }
       // Redrawn when the parts change (a stage drops, a partner docks or undocks) or the legs move.
-      // The glow is kept to 40 steps, so the hull is redrawn only as it visibly changes.
-      const radiatorHeat = Math.round((vessel.radiatorHeat ?? 0) * 40) / 40;
-      const panelsKey = vessel.panels ? `${JSON.stringify(vessel.panels)}|${radiatorHeat}` : '';
+      // The glow changes smoothly (2026-12-12); the hull is redrawn only when a glowing colour moves by at least one shade.
+      const radiatorTempK = vessel.radiatorTempK ?? 0;
+      const glows = radiatorGlows(radiatorTempK);
+      const glowKey = glows ? `${radiatorGlowColor(radiatorTempK)}|${radiatorTubeColor(radiatorTempK)}|${Math.round(glowWeight(radiatorTempK * 1.06) * 255)}` : 'cool';
+      const panelsKey = vessel.panels ? `${JSON.stringify(vessel.panels)}|${glowKey}` : '';
       const tier = tierFor(frame.camera.zoom);
       const inflationStep = sprite.inflation.sample(vessel.assembly, performance.now() / 1000);
       // Struts pushed in by the ground (2026-12-12), kept to centimetres so the hull is redrawn only as they visibly move.
@@ -882,13 +886,16 @@ export class FlightView {
         sprite.inflating = inflationStep.animating;
         sprite.assembly = vessel.assembly;
         sprite.tier = tier;
-        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true, vessel.panels ?? {}, tier, inflationStep.inflations, radiatorHeat, vessel.legCompression ?? {});
-        // Hot radiator panels glow by themselves: the same drawing, keeping only what glows, over the lit hull (2026-12-12).
-        const glowing = radiatorHeat > 0.12 && vessel.assembly.allParts.some((part) => part.def.radiator && (vessel.panels?.[part.instanceId] ?? 0) > 0);
-        if (glowing) drawVessel(emissionPen(sprite.emission), vessel.assembly, vessel.legsOut, true, vessel.panels ?? {}, tier, inflationStep.inflations, radiatorHeat, vessel.legCompression ?? {});
-        else sprite.emission.clear();
-        // Self-lit, it shows its colour even in shadow; in sunlight the lit hull below is already about as bright.
-        sprite.emission.alpha = 0.9 * smoothstep(0.12, 0.55, radiatorHeat);
+        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true, vessel.panels ?? {}, tier, inflationStep.inflations, radiatorTempK, vessel.legCompression ?? {});
+        // Hot radiator panels glow by themselves: the same drawing, keeping only what glows, in the light they give off, over the
+        // lit hull (2026-12-12).
+        const glowing = glows && vessel.assembly.allParts.some((part) => part.def.radiator && (vessel.panels?.[part.instanceId] ?? 0) > 0);
+        if (glowing) {
+          sprite.emission.clear();
+          withEmissionPass(() => drawVessel(emissionPen(sprite!.emission), vessel.assembly, vessel.legsOut, true, vessel.panels ?? {}, tier, inflationStep.inflations, radiatorTempK, vessel.legCompression ?? {}));
+        } else sprite.emission.clear();
+        // Self-lit, it shows its glow even in shadow; it fades in with the glow (led by the hotter tubes), with no step.
+        sprite.emission.alpha = 0.9 * glowWeight(radiatorTempK * 1.06);
         sprite.panelsKey = panelsKey;
         sprite.lighting.setShapes(litShapes(vessel.assembly, true));
         this.rebuildBells(sprite, vessel.assembly);

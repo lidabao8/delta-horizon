@@ -7,6 +7,26 @@ import type { Graphics } from 'pixi.js';
  */
 
 let glowing = false;
+let emissionPass = false;
+
+/**
+ * Runs `draw` as the self-lit pass (2026-12-12): parts that ask `inEmissionPass` then give the light they emit (a hot radiator's
+ * dull red to orange) rather than their lit colour, so in shadow only the glow shows.
+ */
+export function withEmissionPass(draw: () => void): void {
+  const was = emissionPass;
+  emissionPass = true;
+  try {
+    draw();
+  } finally {
+    emissionPass = was;
+  }
+}
+
+/** Whether the drawing under way is the self-lit pass. */
+export function inEmissionPass(): boolean {
+  return emissionPass;
+}
 
 /** Runs `draw` with its fills marked as glowing. */
 export function emissive(draw: () => void): void {

@@ -47,6 +47,7 @@ import { fusionShare } from '../sim/world/fusionEngine';
 import { panelFractions } from './panelMotion';
 import { extendedShapes, insideShape } from '../render/flightView/extendedShapes';
 import { radiatorLoad } from './radiatorLoad';
+import { RadiatorTemperatures } from './radiatorTemperature';
 import { applyCommand, type Command } from '../sim/world/commands';
 import { vesselsInRange } from '../sim/world/fleet';
 import type { SimContext } from '../sim/world/context';
@@ -153,6 +154,8 @@ export class FlightScene {
   /** 2026-12-12: the camera's turn eased with a little inertia, and when the last frame was drawn (ms). */
   private readonly turn = new CameraTurn();
   private lastFrameMs: number | null = null;
+  /** 2026-12-12: each vessel's radiator temperature, heating and cooling gradually, for the panels' glow (drawing only). */
+  private readonly radiatorTemps = new RadiatorTemperatures();
   private frameDtS = 0;
   /** How the flight camera turns (Milestone UX): Auto (local vertical up near the ground), Chase (the nose up) or Free (north up). */
   private cameraMode: CameraMode = 'auto';
@@ -515,6 +518,7 @@ export class FlightScene {
     const body = getBody(this.sim.bodies, this.wreck && !active ? this.wreck.bodyId : this.bodyId);
 
     const vessels: FrameVessel[] = [];
+    this.radiatorTemps.beginFrame();
     // Milestone LF lighting: where the star is from this body, once per frame (its centre, in the body's frame).
     const hostRoot = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
     let focus: Vec2 | null = null;
@@ -573,8 +577,10 @@ export class FlightScene {
             : undefined,
         ),
         panels: panelFractions(vessel.panels, timeS),
-        // 2026-12-12: radiators glow with the heat they carry.
-        ...(vessel.panels ? { radiatorHeat: radiatorLoad(vessel, assembly, burningNow, body.atmosphere ? airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa : 0) } : {}),
+        // 2026-12-12: radiators glow with the heat they carry, warming and cooling gradually.
+        ...(vessel.panels
+          ? { radiatorTempK: this.radiatorTemps.sample(vessel.id, radiatorLoad(vessel, assembly, burningNow, body.atmosphere ? airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa : 0), timeS) }
+          : {}),
         sunRad: Math.atan2(-hostRoot.y - r.y, -hostRoot.x - r.x),
         airflowRad: Math.atan2(air.y, air.x),
         airSpeedMS: Math.hypot(air.x, air.y),

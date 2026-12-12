@@ -34,11 +34,11 @@ export function drawVessel(
   panels: Readonly<Record<string, number>> = {},
   tier: Tier = 2,
   inflations: Readonly<Record<string, number>> = {},
-  radiatorHeat = 0,
+  radiatorTempK = 0,
   /** How far each leg's shock strut is pushed in (m), by part id (2026-12-12): its foot is drawn that much closer. Absent: none. */
   legCompression: Readonly<Record<string, number>> = {},
 ): void {
-  withTier(tier, () => drawVesselNow(g, assembly, legsOut, animatedBells, panels, inflations, radiatorHeat, legCompression));
+  withTier(tier, () => drawVesselNow(g, assembly, legsOut, animatedBells, panels, inflations, radiatorTempK, legCompression));
 }
 
 /**
@@ -54,7 +54,7 @@ function drawVesselNow(
   animatedBells: boolean,
   panels: Readonly<Record<string, number>>,
   inflations: Readonly<Record<string, number>>,
-  radiatorHeat: number,
+  radiatorTempK: number,
   legCompression: Readonly<Record<string, number>>,
 ): void {
   graphics.clear();
@@ -66,7 +66,7 @@ function drawVesselNow(
   // A part lying on its side (Milestone SFS) is drawn upright about its own centre, then every point is turned a quarter about it.
   const drawTurned = (part: StackPart, fold = 0): void => {
     const upright: StackPart = { ...part, turns: undefined, bottomM: part.centreM - part.heightM / 2 };
-    drawPart(quarterTurned(g, drawnX(part), part.centreM, part.turns === 1 ? 1 : 3) as unknown as Graphics, upright, assembly, false, fold, inflations[part.instanceId], radiatorHeat);
+    drawPart(quarterTurned(g, drawnX(part), part.centreM, part.turns === 1 ? 1 : 3) as unknown as Graphics, upright, assembly, false, fold, inflations[part.instanceId], radiatorTempK);
   };
   // Engines under an opaque shroud keep their nozzle in the hull drawing (a shroud hides the swing).
   const covered = new Set(animatedBells ? shroudsOf(assembly, true).flatMap((shroud) => shroud.engineIds) : []);
@@ -80,7 +80,7 @@ function drawVesselNow(
     if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true, legCompression[part.instanceId] ?? 0));
     // A side part turned a quarter (2026-12-04), like a Radial Mount on top of a lying tank.
     else if (isSideways(part)) drawTurned(part, panels[part.instanceId] ?? 0);
-    else drawPart(placedPen(part), part, assembly, animatedBells && swings(part.def) && !part.reversed && !leanOf(assembly, part), panels[part.instanceId] ?? 0, inflations[part.instanceId], radiatorHeat);
+    else drawPart(placedPen(part), part, assembly, animatedBells && swings(part.def) && !part.reversed && !leanOf(assembly, part), panels[part.instanceId] ?? 0, inflations[part.instanceId], radiatorTempK);
   }
   for (const column of [...assembly.columns].reverse()) {
     for (let index = column.length - 1; index >= 0; index -= 1) {
@@ -246,7 +246,7 @@ export function outwardOf(part: StackPart, assembly: Assembly): -1 | 1 {
 /** Where a part is drawn across: the sim's positive across is the drawing's −x. */
 export const drawnX = (part: { readonly acrossM: number }): number => -part.acrossM;
 
-function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = false, fold = 0, inflationElapsedS?: number, radiatorHeat = 0): void {
+function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = false, fold = 0, inflationElapsedS?: number, radiatorTempK = 0): void {
   const y = part.bottomM;
   const h = part.heightM;
   const d = part.diameterM;
@@ -290,7 +290,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   else if (def.radiator || def.solar) {
     const kind = def.radiator ? 'radiator' : 'solar';
     drawWingHousing(g, cx, y, h, d, outward, def.radiator ? 'radiator' : (def.solar?.wattsAtHome ?? 0) > 500 ? 'solar-large' : 'solar');
-    if (fold > 0) drawFoldingWing(g, cx + outward * half, y, h, outward, fold, kind, def.radiator ? radiatorHeat : 0);
+    if (fold > 0) drawFoldingWing(g, cx + outward * half, y, h, outward, fold, kind, def.radiator ? radiatorTempK : 0);
   } else if (def.generator) drawRtg(g, cx, y, h, d);
   else if (def.reactor) drawReactor(g, cx, y, h, d);
   else if (def.scoop) drawAtmoScoop(g, cx, y, h, d);
