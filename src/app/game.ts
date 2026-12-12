@@ -43,6 +43,7 @@ import type { DevMenu } from '../ui/devMenu';
 import { el } from '../ui/dom';
 import { GuideCard } from '../ui/guide';
 import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
+import { TouchdownSpeeds } from './touchdownSpeeds';
 import { flightReport } from '../ui/flightReport';
 import { NodePanel, approachText } from '../ui/nodePanel';
 import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
@@ -495,12 +496,14 @@ export async function startGame(root: HTMLElement): Promise<void> {
       return vessel !== undefined && onBooster(vessel.blueprint, sim.catalog, partId);
     });
 
+  const touchdownSpeeds = new TouchdownSpeeds();
   const onEvents: EventListener = (events, activeVesselId) => {
     audio.play(cuesForEvents(events, activeVesselId, mode === 'flight' && !mapOpen));
     eventsForHints.push(...events);
     if (tutorial) eventsForTutorial.push(...events);
     let landing: LandedEvent | null = null;
-    for (const event of events) {
+    // A landing on sprung legs is told with its touchdown's speed, not the speed it came to rest at (2026-12-12).
+    for (const event of touchdownSpeeds.shown(events)) {
       const concernsActive = event.vesselId === activeVesselId;
       const plain = eventMessage(event, concernsActive, bodyName, (id, parentId) => getBody(sim.bodies, id).parentId === parentId, partOnBooster);
       // Milestone KS: science messages name the subject as the Experiments panel does (biome names from the catalog).

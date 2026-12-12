@@ -61,6 +61,7 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
     case 'engineFailed':
       return active ? cue('warning', 0.9) : null;
     case 'landed':
+    case 'touchdown':
       if (!active || event.descentSpeedMS < SILENT_TOUCHDOWN_MS) return null;
       return cue('touchdown', Math.min(1, 0.3 + event.descentSpeedMS / HARD_TOUCHDOWN_MS));
     case 'destroyed':

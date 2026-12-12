@@ -139,6 +139,23 @@ export type SimEvent =
       readonly bodyId: string;
       readonly descentSpeedMS: number;
       readonly horizontalSpeedMS: number;
+      /**
+       * It came to rest on legs with shock struts (2026-12-12) after touching down on them: the speeds are those it stopped at, and
+       * the touchdown's own speeds came with the `touchdown` event before. Absent: it settled at the moment it touched, as before.
+       */
+      readonly settled?: true;
+    }
+  | {
+      /**
+       * A foot on a shock strut met the ground (2026-12-12): the vessel is on its legs, squashing, sliding or bouncing, and stands
+       * (`landed`) once it comes to rest. Each bounce back onto the ground is another touchdown.
+       */
+      readonly type: 'touchdown';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly bodyId: string;
+      readonly descentSpeedMS: number;
+      readonly horizontalSpeedMS: number;
     }
   | {
       /** A part (and what hung beyond it) broke away under load or heat (Milestone 10), or a fairing burned off; the rest of the vessel flies on. */

@@ -35,8 +35,10 @@ export function drawVessel(
   tier: Tier = 2,
   inflations: Readonly<Record<string, number>> = {},
   radiatorHeat = 0,
+  /** How far each leg's shock strut is pushed in (m), by part id (2026-12-12): its foot is drawn that much closer. Absent: none. */
+  legCompression: Readonly<Record<string, number>> = {},
 ): void {
-  withTier(tier, () => drawVesselNow(g, assembly, legsOut, animatedBells, panels, inflations, radiatorHeat));
+  withTier(tier, () => drawVesselNow(g, assembly, legsOut, animatedBells, panels, inflations, radiatorHeat, legCompression));
 }
 
 /**
@@ -53,6 +55,7 @@ function drawVesselNow(
   panels: Readonly<Record<string, number>>,
   inflations: Readonly<Record<string, number>>,
   radiatorHeat: number,
+  legCompression: Readonly<Record<string, number>>,
 ): void {
   graphics.clear();
   // Every part is drawn through a pen that keeps small circles round (Milestone PA).
@@ -74,7 +77,7 @@ function drawVesselNow(
     return lean ? (smoothPen(leanGraphics(graphics, lean)) as unknown as Graphics) : pen(part);
   };
   for (const part of assembly.sideParts) {
-    if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true));
+    if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true, legCompression[part.instanceId] ?? 0));
     // A side part turned a quarter (2026-12-04), like a Radial Mount on top of a lying tank.
     else if (isSideways(part)) drawTurned(part, panels[part.instanceId] ?? 0);
     else drawPart(placedPen(part), part, assembly, animatedBells && swings(part.def) && !part.reversed && !leanOf(assembly, part), panels[part.instanceId] ?? 0, inflations[part.instanceId], radiatorHeat);

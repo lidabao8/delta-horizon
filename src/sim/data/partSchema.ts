@@ -153,6 +153,11 @@ const LegSchema = z.strictObject({
   reachBelowM: positive,
   /** How far beyond its outer face a deployed leg's foot reaches (m). */
   reachOutM: nonNegative,
+  /**
+   * Its shock strut (2026-12-12, KSP-like landings): how far the foot can be pushed up toward the leg before it bottoms out (m), the
+   * spring's stiffness (N/m) and the damper's strength (N·s/m). Absent: a rigid leg, landing exactly as before.
+   */
+  suspension: z.strictObject({ strokeM: positive, springNPerM: positive, damperNsPerM: nonNegative }).optional(),
 });
 
 /**

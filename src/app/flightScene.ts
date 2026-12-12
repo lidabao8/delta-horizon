@@ -11,6 +11,7 @@ import type { FlightFrame, FlightView, FrameVessel } from '../render/flightView/
 import { drawingToBody } from '../render/effects/emitters';
 import { drawnX } from '../render/flightView/vesselGraphic';
 import { legsOutFraction } from '../render/flightView/legs';
+import { legCompressionsM } from '../sim/world/standing';
 import { commNetwork, STATION_ID } from '../sim/world/comms';
 import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapVessel } from '../render/mapView/mapView';
 import { TITANUS_RINGS } from '../render/mapView/gasGiantMap';
@@ -543,6 +544,12 @@ export class FlightScene {
         debris: vessel.isDebris,
         rcs: rcsIntent(vessel, assembly),
         legsOut: legsOutFraction(vessel.legs, timeS, this.sim.catalog.tuning.legs.deployTimeS),
+        // 2026-12-12: legs on the ground drawn squashed as far as their struts are pushed in.
+        ...((pushed) => (pushed ? { legCompression: pushed } : {}))(
+          legsOutFraction(vessel.legs, timeS, this.sim.catalog.tuning.legs.deployTimeS) === 1
+            ? legCompressionsM(body, assembly, props, true, r, before.angleRad + alpha * angleDelta(before.angleRad, now.angleRad), timeS, this.sim.catalog.tuning)
+            : undefined,
+        ),
         panels: panelFractions(vessel.panels, timeS),
         // 2026-12-12: radiators glow with the heat they carry.
         ...(vessel.panels ? { radiatorHeat: radiatorLoad(vessel, assembly, burningNow, body.atmosphere ? airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa : 0) } : {}),

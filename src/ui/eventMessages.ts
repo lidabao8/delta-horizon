@@ -142,6 +142,9 @@ export function eventMessage(
       return concernsActive
         ? { text: `Landed on ${bodyName(event.bodyId)} at ${formatSpeed(event.descentSpeedMS)}`, tone: 'good' }
         : null;
+    case 'touchdown':
+      // Feet on the ground, still settling (2026-12-12): the "landed" message comes when it stops.
+      return null;
     case 'partLost':
       return concernsActive ? { text: `${event.partName} ${event.cause === 'heat' ? 'burned away' : event.cause === 'pressure' ? 'was crushed by the air' : event.cause === 'impact' ? 'was destroyed on impact' : 'broke off under load'}`, tone: 'bad' } : null;
     case 'destroyed':

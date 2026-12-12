@@ -17,10 +17,13 @@ import { spawnInFlight } from './spawn';
 import { activeVessel, emptyWorld, type WorldState } from './state';
 import { stepWorld } from './step';
 import { tickWorld } from './warp';
+import { activeFeet, hardContactShape } from './standing';
+import { footCompressionsM, groundAt } from '../flight/suspension';
 
 /**
  * Keeping the landing angle (2026-12-12): a vessel that touches down safely stands at the tilt it touched down with, its lowest
  * corner on the ground, instead of snapping upright. It can still lift off, on level ground and on slopes, and does not land again.
+ * On legs with shock struts (2026-12-12) the feet settle it instead: it rocks onto both feet and rests at the ground's slope.
  */
 const sim = testSim();
 const tuning = sim.catalog.tuning;
@@ -91,6 +94,25 @@ function standing(world: WorldState, legsOut = true): { tiltRad: number; cornerM
   };
 }
 
+/** A landed legged vessel: its tilt, the ground's slope under it (both from local vertical), its legs' squash and its hard shape's lowest corner. */
+function onLegs(world: WorldState): { tiltRad: number; slopeRad: number; compressionsM: number[]; hardCornerM: number } {
+  const vessel = activeVessel(world)!;
+  const body = getBody(sim.bodies, vessel.bodyId);
+  const { r, angleRad } = vesselKinematics(vessel, world.timeS, sim);
+  const assembly = assemble(vessel.blueprint, sim.catalog);
+  const props = massProps(assembly, vessel.propellant);
+  const feet = activeFeet(assembly, props, true, tuning);
+  const rotation = bodyRotationAt(body, world.timeS);
+  const up = Math.atan2(r.y, r.x);
+  const { normal } = groundAt(body, r, rotation);
+  return {
+    tiltRad: angleDelta(up, angleRad),
+    slopeRad: angleDelta(up, Math.atan2(normal.y, normal.x)),
+    compressionsM: [...footCompressionsM(body, r, angleRad, feet, rotation).values()],
+    hardCornerM: lowestCorner(body, r, angleRad, hardContactShape(assembly, props, true, feet), rotation).altitudeM,
+  };
+}
+
 /** Full throttle from standing; the lift-offs and landings over two seconds, and whether it ends off the ground. */
 function takeOff(world: WorldState, throttle = 1): { landings: number; liftoffs: number; flying: boolean; climbedM: number } {
   const vessel = activeVessel(world)!;
@@ -112,30 +134,27 @@ function takeOff(world: WorldState, throttle = 1): { landings: number; liftoffs:
 }
 
 describe('a landed vessel keeps its touchdown angle', () => {
-  it('stands at the tilt it touched down with, its lowest corner on the ground, and stays there', () => {
-    for (const tilt of [0.2, -0.2]) {
+  it('on legs, a tilted touchdown on gentle ground rocks onto both feet and rests at the ground’s slope (2026-12-12, sprung legs)', () => {
+    const lumen = getBody(sim.bodies, 'lumen');
+    for (const tilt of [0.2, -0.2, 0]) {
       const { world, events } = untilDown(overLumen(legLander(), LEGS_OUT, { descentMS: 2, tiltRad: tilt }));
-      expect(events.find((event) => event.type === 'landed' || event.type === 'destroyed')).toMatchObject({ type: 'landed' });
+      expect(events.find((event) => event.type === 'landed' || event.type === 'destroyed')).toMatchObject({ type: 'landed', settled: true });
       const vessel = activeVessel(world)!;
       expect(vessel.motion.kind).toBe('landed');
       const saved = (vessel.motion as { tiltRad?: number }).tiltRad!;
-      // The tilt it had as it touched (the step's turn is tiny with SAS off and no steering).
-      expect(saved).toBeCloseTo(tilt, 2);
-      const now = standing(world);
+      const now = onLegs(world);
       expect(now.tiltRad).toBeCloseTo(saved, 9);
-      expect(Math.abs(now.cornerM)).toBeLessThan(1e-6);
-      // Standing a while (and through the ground turning) changes neither.
+      // Both feet down, so it leans with the ground (within the difference in its legs’ give), not at the angle it arrived with.
+      expect(Math.abs(saved - now.slopeRad)).toBeLessThan(0.005);
+      expect(Math.min(...now.compressionsM)).toBeGreaterThan(0);
+      expect(now.hardCornerM).toBeGreaterThan(0.5);
+      // Standing a while (and through the ground turning) changes nothing.
       let later = world;
       for (let tick = 0; tick < 300; tick += 1) later = tickWorld(later, [], sim).world;
-      expect(standing(later).tiltRad).toBeCloseTo(saved, 9);
-      expect(Math.abs(standing(later).cornerM)).toBeLessThan(1e-6);
+      expect(onLegs(later).tiltRad).toBeCloseTo(saved, 9);
+      expect(onLegs(later).compressionsM).toEqual(now.compressionsM.map((m) => expect.closeTo(m, 9)));
+      expect(lumen.id).toBe(vessel.bodyId);
     }
-  });
-
-  it('an upright touchdown still stands upright, exactly as before', () => {
-    const { world } = untilDown(overLumen(legLander(), LEGS_OUT, { descentMS: 2 }));
-    const vessel = activeVessel(world)!;
-    expect(Math.abs((vessel.motion as { tiltRad?: number }).tiltRad!)).toBeLessThan(1e-3);
   });
 
   it('lifts off from a tilted landing on level ground and climbs away without landing again', () => {

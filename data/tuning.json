@@ -36,7 +36,12 @@
   "parachuteOpeningTimeS": 2,
   "parachuteOpenBelowM": 1000,
   "turnAcceleration": { "minRadS2": 0.1, "maxRadS2": 1.0 },
-  "legs": { "deployTimeS": 1.5, "maxTiltRad": 0.6, "warnBelowM": 2000 },
+  "legs": {
+    "deployTimeS": 1.5,
+    "maxTiltRad": 0.6,
+    "warnBelowM": 2000,
+    "ground": { "frictionCoefficient": 0.3, "settleSpeedMS": 0.12, "settleRateRadS": 0.03, "settleAccelFraction": 0.1, "maxNaturalFrequencyRadS": 25 }
+  },
   "thrustOffsetWarnFraction": 0.5,
   "autosaveIntervalS": 180,
   "camera": {

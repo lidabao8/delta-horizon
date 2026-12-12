@@ -64,6 +64,8 @@ export interface FrameVessel {
   readonly engines: readonly BurningEngine[];
   /** How far out the landing legs are, 0 (folded) to 1 (out), for drawing them. */
   readonly legsOut: number;
+  /** How far each leg's shock strut is pushed in by the ground (m), by part id (2026-12-12). Absent: none. */
+  readonly legCompression?: Readonly<Record<string, number>>;
   /** How far unfolded each solar array and radiator is, by part id (0 to 1); absent parts are folded. */
   readonly panels?: Readonly<Record<string, number>>;
   /** How hard its extended radiators work, 0 to 1 (2026-12-12): they glow red to orange with it. Absent: cool. */
@@ -175,6 +177,8 @@ interface VesselSprite {
   assembly: Assembly | null;
   /** How far out the legs were drawn. */
   legsOut: number;
+  /** How far the legs' struts were drawn pushed in, as a key (2026-12-12). */
+  legsKey: string;
   /** The unfolding the hull was last drawn with (as text). */
   panelsKey: string;
   /** Draw-only inflation animation of Inflatable Spheres: when each was first seen inflated. */
@@ -747,7 +751,7 @@ export class FlightView {
         lit.filters = [lighting];
         container.addChild(parachute, plumeLayer, lit, marker);
         this.vesselLayer.addChild(container);
-        sprite = { container, lit, lighting, sun: 1, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, panelsKey: '', inflation: new InflationTracker(), inflating: false, tier: 2, heightM: 0 };
+        sprite = { container, lit, lighting, sun: 1, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, legsKey: '', panelsKey: '', inflation: new InflationTracker(), inflating: false, tier: 2, heightM: 0 };
         // A sphere already inflated when first seen (a load, a vessel coming into view) is drawn settled; only a change seen later animates.
         sprite.inflation.seedSettled(vessel.assembly, performance.now() / 1000);
         this.sprites.set(vessel.id, sprite);
@@ -758,17 +762,20 @@ export class FlightView {
       const panelsKey = vessel.panels ? `${JSON.stringify(vessel.panels)}|${radiatorHeat}` : '';
       const tier = tierFor(frame.camera.zoom);
       const inflationStep = sprite.inflation.sample(vessel.assembly, performance.now() / 1000);
-      if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut || sprite.panelsKey !== panelsKey || sprite.tier !== tier || inflationStep.animating || sprite.inflating) {
+      // Struts pushed in by the ground (2026-12-12), kept to centimetres so the hull is redrawn only as they visibly move.
+      const legsKey = vessel.legCompression ? Object.entries(vessel.legCompression).map(([id, m]) => `${id}:${Math.round(m * 100)}`).join(',') : '';
+      if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut || sprite.legsKey !== legsKey || sprite.panelsKey !== panelsKey || sprite.tier !== tier || inflationStep.animating || sprite.inflating) {
         sprite.inflating = inflationStep.animating;
         sprite.assembly = vessel.assembly;
         sprite.tier = tier;
-        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true, vessel.panels ?? {}, tier, inflationStep.inflations, radiatorHeat);
+        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true, vessel.panels ?? {}, tier, inflationStep.inflations, radiatorHeat, vessel.legCompression ?? {});
         sprite.panelsKey = panelsKey;
         sprite.lighting.setShapes(litShapes(vessel.assembly, true));
         this.rebuildBells(sprite, vessel.assembly);
         sprite.heightM = vessel.assembly.heightM;
         sprite.blueprint = vessel.blueprint;
         sprite.legsOut = vessel.legsOut;
+        sprite.legsKey = legsKey;
       }
 
       sprite.lastR = vessel.r;

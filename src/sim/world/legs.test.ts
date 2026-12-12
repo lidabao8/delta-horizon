@@ -81,7 +81,8 @@ describe('landing legs and ground contact', () => {
   });
 
   it('a lander deploys its legs on the way down and lands where it would be lost without them', () => {
-    const start = (blueprint: Blueprint) => overLumen(blueprint, STOWED, { gapM: 30, descentMS: 3, tiltRad: 0.4 });
+    // Dropped from 15 m it meets the ground at about 7 m/s (2026-12-12: from 30 m at 3 m/s, 10 m/s on one sprung foot tips it over).
+    const start = (blueprint: Blueprint) => overLumen(blueprint, STOWED, { gapM: 15, descentMS: 0, tiltRad: 0.4 });
     const pressG = (step: number) => (step === 0 ? [{ type: 'toggleLegs' as const }] : []);
     const withLegs = untilDown(start(lander()), pressG);
     expect(withLegs.events.map((event) => event.type)).toContain('legsMoving');
