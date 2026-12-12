@@ -126,7 +126,9 @@ const PROFILES: Readonly<Record<string, GasGiantProfile>> = {
     rings: TITANUS_RINGS,
   },
   aster: {
-    bandTiltRad: -0.34,
+    // On its side like Uranus (2026-12-12, the user): its axis lies almost flat, so the bands run nearly straight up and
+    // down (98° from the others' level bands) and its clouds roll across the face that way as it turns.
+    bandTiltRad: Math.PI / 2 + 0.14,
     defaultFloorDepthM: 117_000,
     bands: [
       { center: 0.85, halfWidth: 0.16, tone: 'deep', alpha: 0.55 },
@@ -351,43 +353,115 @@ interface BandShape {
   readonly alpha: number;
 }
 
-const bandCache = new Map<string, readonly BandShape[]>();
+/** One ripple on a band's edge, placed by longitude so it can travel round the giant as it turns. */
+interface EdgeRipple {
+  /** Longitude of its middle (rad) when the giant has not turned. */
+  readonly lonRad: number;
+  /** Its width (rad of longitude) and height (radii), seen face on. */
+  readonly widthRad: number;
+  readonly height: number;
+  /** How far its crest leans downwind, as a share of its width (−0.5 to 0.5). */
+  readonly lean: number;
+  /** The edge it sits on (band-frame y, in radii) and which way it bulges (+1 up, −1 down). */
+  readonly edge: number;
+  readonly side: 1 | -1;
+  readonly color: number;
+  readonly alpha: number;
+}
+
+interface BandSet {
+  readonly strips: readonly BandShape[];
+  readonly ripples: readonly EdgeRipple[];
+}
+
+/** Ripples round each band edge, all the way round the giant. */
+const RIPPLES_PER_TURN = 60;
+/** Points along each ripple's outline: enough that it reads as a soft swell, not a spike. */
+const RIPPLE_STEPS = 8;
+
+const bandCache = new Map<string, BandSet>();
 
 /**
- * A giant's bands as straight-edged shapes in the band frame (x along the bands, y across, in radii): one strip per band and
- * a row of small triangles along each edge, so the edges read as ragged, turbulent cloud without any round shape.
+ * A giant's bands in the band frame (x along the bands, y across, in radii): one straight strip per band, and a row of low,
+ * soft ripples along each edge (2026-12-12, the user: "make the triangle protrusions on gas giant lines a little flatter and
+ * also smoother with more lines"), so the edges read as turbulent cloud without any round shape. The ripples are placed by
+ * longitude, so they travel across the face as the giant turns.
  */
-export function gasGiantBandShapes(look: PlanetLook): readonly BandShape[] {
+export function gasGiantBands(look: PlanetLook): BandSet {
   const key = `${look.planetId ?? ''}|${look.groundColor}|${look.soilColor}|${look.cloudColor ?? ''}|${look.hazeColor ?? ''}`;
   const hit = bandCache.get(key);
   if (hit) return hit;
   const profile = gasGiantProfile(look.planetId) ?? DEFAULT_PROFILE;
   const palette = resolvePalette(look);
-  const out: BandShape[] = [];
+  const strips: BandShape[] = [];
+  const ripples: EdgeRipple[] = [];
+  const spacing = TWO_PI / RIPPLES_PER_TURN;
   for (let i = 0; i < profile.bands.length; i += 1) {
     const band = profile.bands[i]!;
     const color = palette[band.tone];
     const u0 = band.center - band.halfWidth;
     const u1 = band.center + band.halfWidth;
-    out.push({ pts: [-1.3, u0, 1.3, u0, 1.3, u1, -1.3, u1], color, alpha: band.alpha });
-    for (const [edge, out_] of [
+    strips.push({ pts: [-1.3, u0, 1.3, u0, 1.3, u1, -1.3, u1], color, alpha: band.alpha });
+    for (const [edge, side] of [
       [u1, 1],
       [u0, -1],
     ] as const) {
       if (Math.abs(edge) > 0.97) continue;
-      const width = 0.14;
-      for (let j = 0; j * width < 2.2; j += 1) {
-        const seed = i * 131 + j * 7 + (out_ > 0 ? 3 : 0);
-        if (hash01(seed) < 0.3) continue;
-        const x = -1.1 + j * width + (hash01(seed + 11) - 0.5) * 0.04;
-        const w = width * (0.6 + 0.35 * hash01(seed + 23));
-        const h = Math.min(band.halfWidth * 0.7, 0.012 + 0.03 * hash01(seed + 37));
-        const tip = x + w * (0.25 + 0.5 * hash01(seed + 41));
-        out.push({ pts: [x, edge, x + w, edge, tip, edge + out_ * h], color, alpha: band.alpha });
+      for (let j = 0; j < RIPPLES_PER_TURN; j += 1) {
+        const seed = i * 131 + j * 7 + (side > 0 ? 3 : 0);
+        if (hash01(seed) < 0.22) continue;
+        const widthRad = spacing * (0.62 + 0.28 * hash01(seed + 23));
+        ripples.push({
+          lonRad: (j + 0.5) * spacing + (hash01(seed + 11) - 0.5) * (spacing - widthRad),
+          widthRad,
+          // Low and wide: at most about a sixth as high as wide (the old triangles were up to half).
+          height: Math.min(band.halfWidth * 0.5, 0.006 + 0.012 * hash01(seed + 37)),
+          lean: (hash01(seed + 41) - 0.5) * 0.5,
+          edge,
+          side,
+          color,
+          alpha: band.alpha,
+        });
       }
     }
   }
-  bandCache.set(key, out);
+  const set = { strips, ripples };
+  bandCache.set(key, set);
+  return set;
+}
+
+/**
+ * Where a ripple shows on the face with the giant turned `turnRad`: a soft swell (a sine arch, convex) on its band edge, in
+ * the band frame, or null on the far side. Toward the limb, and on the short edges near the poles, it shrinks as a whole
+ * (width and height alike), so it never thins into a sliver or stands up into a spike.
+ */
+export function rippleShape(r: EdgeRipple, turnRad: number): number[] | null {
+  const lon = r.lonRad + turnRad;
+  const facing = Math.cos(lon);
+  if (facing < 0.04) return null;
+  const halfChord = Math.sqrt(Math.max(0, 1 - r.edge * r.edge));
+  const scale = facing * halfChord;
+  const w = r.widthRad * scale;
+  const h = r.height * scale;
+  const x0 = halfChord * Math.sin(lon) - w / 2;
+  const pts: number[] = [];
+  for (let s = 0; s <= RIPPLE_STEPS; s += 1) {
+    const t = s / RIPPLE_STEPS;
+    const lift = Math.sin(Math.PI * t);
+    // Leaning the crest is a shear, so the arch stays convex.
+    pts.push(x0 + w * t + r.lean * w * lift, r.edge + r.side * h * lift);
+  }
+  return pts;
+}
+
+/** Every band shape on the face with the giant turned `turnRad`: the strips, then the ripples in view. */
+export function gasGiantBandShapes(look: PlanetLook, turnRad = 0): readonly BandShape[] {
+  const { strips, ripples } = gasGiantBands(look);
+  const out: BandShape[] = [...strips];
+  for (const r of ripples) {
+    const pts = rippleShape(r, turnRad);
+    if (pts) out.push({ pts, color: r.color, alpha: r.alpha });
+  }
   return out;
 }
 
@@ -396,7 +470,7 @@ const WISP_LEVEL_FRACTIONS = [0.04, 0.18, 0.36, 0.58, 0.88];
 
 /**
  * Draws a gas giant the same way at every zoom (2026-12-12, the user: bands must not "suddenly disappear when zooming in"):
- * cloud layers below the cloud tops on the face colour, the parallel bands with ragged straight-edged edges, the storm (an
+ * cloud layers below the cloud tops on the face colour, the parallel bands with soft rippled edges, the storm (an
  * angular streak, not an oval) drifting along its belt as the giant turns, a thin cirrus veil and body-fixed cloud wisps.
  * With `arc` null the whole giant; otherwise only the piece in view (the flight view close up), each shape cut to that
  * piece and to the view's box. Wisps go on `wispG` (over the vessel's shadow layer in flight). No rings, no night.
@@ -439,7 +513,9 @@ export function drawGasGiant(g: PolyGraphics, wispG: PolyGraphics, frame: Planet
       }
       return out;
     };
-    for (const band of gasGiantBandShapes(look)) {
+    // How far the face has turned: the sim's turn plus the slight extra turn for the look (`planetSpin.ts`).
+    const turnRad = frame.rotationRad + (frame.faceSpinRad ?? 0);
+    for (const band of gasGiantBandShapes(look, turnRad)) {
       const style = { color: band.color, alpha: band.alpha };
       // Seen whole, a shape inside the cloud tops needs no cut.
       if (!arc && band.pts.every((_, j) => j % 2 === 1 || Math.hypot(band.pts[j]!, band.pts[j + 1]!) < 0.995)) g.poly(toDrawing(band.pts)).fill(style);
@@ -449,7 +525,7 @@ export function drawGasGiant(g: PolyGraphics, wispG: PolyGraphics, frame: Planet
     // The storm: an angular streak (two nested four-sided shapes, pointed along the belt) that drifts as the giant turns.
     if (profile.storm && R * pxPerM >= 6) {
       const { latitude, rx, ry, phaseRad } = profile.storm;
-      const lon = frame.rotationRad + phaseRad;
+      const lon = turnRad + phaseRad;
       const facing = Math.cos(lon);
       if (facing > 0.08) {
         const maxX = Math.sqrt(Math.max(0, 1 - latitude * latitude));
@@ -474,14 +550,16 @@ export function drawGasGiant(g: PolyGraphics, wispG: PolyGraphics, frame: Planet
   // the giant grows on screen (they are a few pixels thick), so zooming never makes them pop in or out.
   const fade = Math.min(1, Math.max(0, (R * pxPerM - 150) / 450));
   if (fade <= 0) return;
+  // The wisps turn with the face (its slight extra turn included), as the storm and the band ripples do.
+  const wispTurn = frame.rotationRad + (frame.faceSpinRad ?? 0);
   const spacingM = WISP_SPACINGS_M.find((s) => s * pxPerM >= 140) ?? WISP_SPACINGS_M[WISP_SPACINGS_M.length - 1]!;
   for (let level = 0; level < WISP_LEVEL_FRACTIONS.length; level += 1) {
     const baseR = R - WISP_LEVEL_FRACTIONS[level]! * d;
     const bandThickM = Math.max(0.03 * d, 8 / Math.max(pxPerM, 1e-12));
     if (baseR <= 0 || baseR + bandThickM * 2 < deepM || baseR - bandThickM * 2 > farM) continue;
     const stepRad = spacingM / baseR;
-    const first = Math.floor((fromRad - frame.rotationRad) / stepRad);
-    const last = Math.floor((toRad - frame.rotationRad) / stepRad);
+    const first = Math.floor((fromRad - wispTurn) / stepRad);
+    const last = Math.floor((toRad - wispTurn) / stepRad);
     if (last - first > 160) continue;
     for (let k = first; k <= last; k += 1) {
       const seed = k + level * 9973;
@@ -489,7 +567,7 @@ export function drawGasGiant(g: PolyGraphics, wispG: PolyGraphics, frame: Planet
       const r1 = hash01(seed + 17);
       const r2 = hash01(seed + 53);
       const r3 = hash01(seed + 97);
-      const centre = frame.rotationRad + (k + 0.15 + r1 * 0.7) * stepRad;
+      const centre = wispTurn + (k + 0.15 + r1 * 0.7) * stepRad;
       const halfSpan = (0.22 + r2 * 0.25) * stepRad;
       const halfH = Math.min(bandThickM * (0.28 + r1 * 0.35), baseR * 0.2);
       // Never above the cirrus veil's top.
