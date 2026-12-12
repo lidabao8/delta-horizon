@@ -21,7 +21,7 @@ export interface PlumeState {
   readonly fusion?: boolean;
   /**
    * How far a fusion engine has spooled up, 0 to 1 (absent: fully spooled). While below 1 the plume starts violet and unsteady,
-   * with bright confinement rings pulsing at the nozzle, and turns blue-white as it reaches full power (2026-12-12).
+   * and turns blue-white as it reaches full power (2026-12-12; its pulsing rings were taken out the same day at the user's ask).
    */
   readonly spool?: number;
 }
@@ -47,7 +47,7 @@ export function plumeColors(fusion = false, spool = 1): PlumeColors {
   return { outer: mixColor(SPOOL_START.outer, FUSION_FULL.outer, t), core: mixColor(SPOOL_START.core, FUSION_FULL.core, t), throat: mixColor(SPOOL_START.throat, FUSION_FULL.throat, t) };
 }
 
-/** How unsteady and ringed a plume is while its fusion engine spools up: 1 just lit, 0 at full power or for any other engine. */
+/** How unsteady a plume is while its fusion engine spools up: 1 just lit, 0 at full power or for any other engine. */
 export const spoolEffect = (plume: Pick<PlumeState, 'fusion' | 'spool'>): number =>
   plume.fusion && plume.spool !== undefined && plume.spool < 1 ? 1 - Math.max(0, plume.spool) : 0;
 
@@ -100,19 +100,6 @@ export function drawPlume(g: Graphics, plume: PlumeState): void {
   g.poly(flame(lengthM * 0.34, w * 0.45, bulgeM * 0.3)).fill({ color: colors.core, alpha: 0.95 });
   // Milestone LF: a white-hot throat just below the nozzle.
   g.poly(flame(lengthM * 0.14, w * 0.6, bulgeM * 0.22)).fill({ color: colors.throat, alpha: 0.9 });
-
-  // Spool-up: bright confinement rings at the nozzle, pulsing and moving down the flame, fading out as the engine reaches full power.
-  if (spooling > 0) {
-    const rings = 3;
-    for (let k = 0; k < rings; k += 1) {
-      const phase = (plume.timeS * 1.6 + k / rings) % 1;
-      const y = -Math.min(lengthM * 0.5, w * (0.25 + 1.6 * phase));
-      const pulse = plume.flicker ? 0.6 + 0.4 * Math.sin(plume.timeS * 9 + k * 2.1) : 0.8;
-      const alpha = spooling * pulse * (1 - phase) * 0.85;
-      if (alpha <= 0.02) continue;
-      g.ellipse(0, y, w * (0.55 + 0.25 * phase), w * 0.09).fill({ color: colors.throat, alpha });
-    }
-  }
 
   if (plume.diamonds && blocked === 0) {
     for (const diamond of shockDiamonds(plume.output, plume.vacuum, w, lengthM)) {

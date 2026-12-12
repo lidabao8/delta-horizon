@@ -157,6 +157,16 @@ export function radiatorGlowColor(heat: number): number {
  * a zigzag, each framed; solar panels carry blue cells with lighter tops and bus lines, radiator panels coolant tubes between top and
  * bottom manifolds. While moving each panel shows a narrower, shaded face. `x0` is the housing's outer edge, `outward` +1 or −1.
  */
+/**
+ * How far a folding wing drawn by `drawFoldingWing` reaches out from its housing's outer face (m), `fold` of the way open: its yoke
+ * and three panels. 2026-12-12: the flight view's right-click finds a part by its open wing with this, so keep the two in step.
+ */
+export function foldingWingSpanM(h: number, fold: number): number {
+  const f = Math.min(1, Math.max(0, fold));
+  if (f <= 0) return 0;
+  return Math.min(0.12, h * 0.06) * f + h * 0.9 * Math.sin((f * Math.PI) / 2);
+}
+
 export function drawFoldingWing(g: Pen, x0: number, y: number, h: number, outward: number, fold: number, kind: 'solar' | 'radiator', heat = 0): void {
   const f = Math.min(1, Math.max(0, fold));
   if (f <= 0) return;

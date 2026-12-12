@@ -227,7 +227,7 @@ function joinedFaces(part: StackPart, assembly: Assembly): JoinedFaces {
  * The side of a part away from its parent, in the part's own drawing (−1 or +1 along x; the sim's positive across is the
  * drawing's −x). A part turned a quarter (drawn upright, then turned) is looked up by id so its turn counts.
  */
-function outwardOf(part: StackPart, assembly: Assembly): -1 | 1 {
+export function outwardOf(part: StackPart, assembly: Assembly): -1 | 1 {
   const own = assembly.allParts.find((candidate) => candidate.instanceId === part.instanceId) ?? part;
   const parent = own.parentId === null ? undefined : assembly.allParts.find((candidate) => candidate.instanceId === own.parentId);
   const fallback = part.acrossM > 0 ? -1 : 1;
