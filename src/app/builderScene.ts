@@ -88,7 +88,16 @@ type Gesture =
   | { readonly kind: 'resize'; readonly handle: BuilderHandle; readonly partId: string }
   | { readonly kind: 'pressPart'; readonly partId: string; readonly startX: number; readonly startY: number; readonly copy: boolean; readonly single: boolean }
   | { readonly kind: 'moveRocket'; lastX: number; lastY: number }
-  | { readonly kind: 'moveMulti'; readonly start: Vec2; readonly base: Workbench; readonly parts: readonly string[]; readonly loose: readonly number[]; moved: boolean }
+  | {
+      readonly kind: 'moveMulti';
+      readonly start: Vec2;
+      readonly base: Workbench;
+      readonly parts: readonly string[];
+      readonly loose: readonly number[];
+      /** The selection's bounding box on the table when the drag began: the box, not the drag, snaps to the grid (2026-12-12). */
+      readonly box: Box | null;
+      moved: boolean;
+    }
   | { readonly kind: 'pressLoose'; readonly index: number; readonly startX: number; readonly startY: number }
   | { readonly kind: 'carry' }
   | { readonly kind: 'strut'; readonly startX: number; readonly startY: number; dragging: boolean };
@@ -609,19 +618,64 @@ export class BuilderScene {
    * the loose parts moved with it; then settled, so ids are unique and touching parts are joined.
    */
   private lineUp(workbench: Workbench): Workbench {
-    if (workbench.blank) return workbench;
+    if (workbench.blank) return this.snapLoose(workbench);
     const root = this.rootTableOf(workbench);
     const rootPart = rootOf(workbench.design);
     const rect = rectsOf(workbench.design, this.sim.catalog).get(rootPart.id);
     const bottom = root.y + (rect ? rect.y0 : 0);
     const dx = -root.x;
     const dy = Math.round(bottom / GRID_M) * GRID_M - bottom;
-    const shifted: Workbench = {
+    const shifted = this.snapLoose({
       ...workbench,
       rocket: { xM: workbench.rocket.xM + dx, yM: workbench.rocket.yM + dy },
       loose: workbench.loose.map((piece) => ({ ...piece, xM: piece.xM + dx, yM: piece.yM + dy })),
-    };
+    });
     return this.settled(this.tableParts(shifted), shifted, rootPart.id, shifted.design.parts.map((part) => part.id));
+  }
+
+  /** A loose piece's bounding box on the table. */
+  private looseBox(piece: LoosePiece): Box {
+    return this.boxOf(piece.blueprint, { x: piece.xM, y: piece.yM });
+  }
+
+  /**
+   * Each loose part put on the grid by the carried part's rule (2026-12-12, the user: "make parts always snap to the grid even if
+   * they are not connected to anything yet"), so parts left off the grid by an older version line up. A part that would then overlap
+   * another stays where it was.
+   */
+  private snapLoose(workbench: Workbench): Workbench {
+    if (workbench.loose.length === 0) return workbench;
+    const solidsOf = (piece: LoosePiece): Solid[] => this.solidBoxes(tablePartsOf([{ blueprint: piece.blueprint, at: { x: piece.xM, y: piece.yM } }]));
+    const rocket = workbench.blank ? [] : this.solidBoxes(tablePartsOf([{ blueprint: workbench.design, at: this.rootTableOf(workbench) }]));
+    const loose = [...workbench.loose];
+    let changed = false;
+    loose.forEach((piece, index) => {
+      const move = gridMove(this.looseBox(piece), GRID_M);
+      if (Math.abs(move.x) < 1e-9 && Math.abs(move.y) < 1e-9) return;
+      const moved = { ...piece, xM: piece.xM + move.x, yM: piece.yM + move.y };
+      const others = [...rocket, ...loose.filter((_, other) => other !== index).flatMap(solidsOf)];
+      if (solidsOf(moved).some((mine) => others.some((other) => clashes(mine, other)))) return;
+      loose[index] = moved;
+      changed = true;
+    });
+    return changed ? { ...workbench, loose } : workbench;
+  }
+
+  /** The bounding box on the table of a box selection's solid parts (all its parts if it holds only instruments); null if empty. */
+  private selectionBox(workbench: Workbench, parts: readonly string[], looseIndices: readonly number[]): Box | null {
+    const picked = new Set(parts);
+    const members: TablePart[] = [
+      ...(workbench.blank ? [] : tablePartsOf([{ blueprint: workbench.design, at: this.rootTableOf(workbench) }]).filter((part) => picked.has(part.id))),
+      ...looseIndices.flatMap((index) => {
+        const piece = workbench.loose[index];
+        return piece ? tablePartsOf([{ blueprint: piece.blueprint, at: { x: piece.xM, y: piece.yM } }]) : [];
+      }),
+    ];
+    if (members.length === 0) return null;
+    const solid = this.solidBoxes(members).map((entry) => entry.box);
+    if (solid.length > 0) return boundsOf(solid);
+    const rects = rectsOf({ formatVersion: 5, name: 'Selection', parts: members.map((part, index) => ({ ...part, id: `${part.id}#${index}` })) }, this.sim.catalog);
+    return boundsOf([...rects.values()]);
   }
 
   // ---- Carrying -------------------------------------------------------------------------------
@@ -1100,7 +1154,9 @@ export class BuilderScene {
     const local = { x: point.x - offset.x, y: point.y - offset.y };
     // A press on a part of a box selection drags the whole selection (2026-12-05).
     if (this.multi && this.pressInMulti(point, local)) {
-      this.gesture = { kind: 'moveMulti', start: point, base: this.history.present, parts: this.multi.parts, loose: this.multi.loose, moved: false };
+      const present = this.history.present;
+      const box = this.selectionBox(present, this.multi.parts, this.multi.loose);
+      this.gesture = { kind: 'moveMulti', start: point, base: present, parts: this.multi.parts, loose: this.multi.loose, box, moved: false };
       return;
     }
     this.multi = null;
@@ -1156,9 +1212,12 @@ export class BuilderScene {
     } else if (gesture.kind === 'moveMulti') {
       const point = this.view.toMetres(event.clientX, event.clientY);
       const step = this.gridStepM();
-      const dx = snap(point.x - gesture.start.x, step);
-      const dy = snap(point.y - gesture.start.y, step);
-      if (!gesture.moved && dx === 0 && dy === 0) return;
+      const raw = { x: point.x - gesture.start.x, y: point.y - gesture.start.y };
+      // The selection lands on the grid by the same rule as a carried part (2026-12-12), even if it started off the grid.
+      const move = gesture.box ? gridMove(movedBox(gesture.box, raw.x, raw.y), step) : null;
+      const dx = move ? raw.x + move.x : snap(raw.x, step);
+      const dy = move ? raw.y + move.y : snap(raw.y, step);
+      if (!gesture.moved && Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) return;
       this.moveSelection(gesture, dx, dy);
     } else if (gesture.kind === 'moveRocket') {
       // The whole rocket (and the loose sections measured from it) slides on the table.
