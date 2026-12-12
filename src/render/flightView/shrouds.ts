@@ -1,12 +1,12 @@
 import { isSideways, type Assembly, type StackPart } from '../../sim/vessel/assemble';
 
-/** A decoupler's shroud, in drawing metres: standing on the decoupler's top face and covering the engines above it. */
+/** A decoupler's shroud, in drawing metres: standing on the decoupler's top face (or the bottom of an engine tucked into it) and covering the engines above it. */
 export interface Shroud {
-  /** The centre line, the foot (the decoupler's top face) and the height. */
+  /** The centre line, the foot (the decoupler's top face, or a tucked engine's bottom) and the height. */
   readonly cx: number;
   readonly bottomY: number;
   readonly heightM: number;
-  /** The width at the foot (the decoupler's) and at the top (the part above the engines, or the same). */
+  /** The width at the foot (the decoupler's, at that height) and at the top (the part above the engines, or the decoupler's top). */
   readonly diameterM: number;
   readonly topDiameterM: number;
   /** The engines it covers (instance ids); none for the empty cup of a dropped stage. */
@@ -48,13 +48,19 @@ export function shroudsOf(assembly: Assembly, inFlight: boolean): Shroud[] {
       const hasBelow = column[index + 1] !== undefined;
       if (engines.length > 0) {
         if (inFlight && !hasBelow) return;
-        // The shroud stands on the decoupler's top face, never over the decoupler itself, up to the top of the engines.
-        const heightM = Math.max(...engines.map((engine) => engine.bottomM + engine.heightM)) - topM;
+        // The shroud stands on the decoupler's top face, up to the top of the engines. An engine tucked down into the decoupler
+        // (2026-12-12, the user: the overlap "shouldnt be transparent, it should look like the rest of the shroud") brings the
+        // shroud's foot down to that engine's bottom, so the band where the bell sits inside the decoupler is shroud, drawn over
+        // the bell; the decoupler below the bell keeps its own look.
+        const footM = Math.min(topM, ...engines.map((engine) => Math.max(decoupler.bottomM, engine.bottomM)));
+        const heightM = Math.max(...engines.map((engine) => engine.bottomM + engine.heightM)) - footM;
         const engineTopM = engines[0]!.bottomM + engines[0]!.heightM;
         const above: StackPart | undefined = assembly.allParts.find(
           (part) => !part.def.engine && !isSideways(part) && Math.abs(part.bottomM - engineTopM) < TOUCH_M && Math.abs(drawnX(part) - cx) <= decoupler.diameterM / 2 + TOUCH_M,
         );
-        shrouds.push({ cx, bottomY: topM, heightM, diameterM: width, topDiameterM: above ? above.diameterM : width, engineIds: engines.map((engine) => engine.instanceId) });
+        // A tapering decoupler is narrower toward its top: the foot takes its width at the foot's height.
+        const footWidth = decoupler.diameterM * (1 + ((decoupler.topFraction ?? 1) - 1) * ((footM - decoupler.bottomM) / decoupler.heightM));
+        shrouds.push({ cx, bottomY: footM, heightM, diameterM: footWidth, topDiameterM: above ? above.diameterM : width, engineIds: engines.map((engine) => engine.instanceId) });
       } else if (shieldOn(assembly, topM, cx, decoupler.diameterM)) {
         // A heat shield standing on the decoupler (2026-12-01): the shroud wraps its dish, from the decoupler's width up to the shield's.
         if (inFlight && !hasBelow) return;
