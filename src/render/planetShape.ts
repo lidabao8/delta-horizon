@@ -1,7 +1,9 @@
 import type { Graphics } from 'pixi.js';
 import { shade } from './palette';
 import { PAD_BLEND_M, PAD_FLAT_M } from '../sim/bodies/terrain';
-import { drawGasGiantArc, drawGasGiantDisc, drawGasGiantRings, isGasGiantLook, type RingLook } from './gasGiant';
+import { drawGasGiant, drawGasGiantRings, isGasGiantLook, type RingLook } from './gasGiant';
+import type { ClipBox } from './patternClip';
+import { drawRockyPattern } from './rockyPattern';
 
 /**
  * One drawing of a world for every zoom (Milestone LF, SFS style): a flat-colored cross-section whose outline is a polygon
@@ -234,16 +236,23 @@ export function layerColors(look: PlanetLook): { top: number; ground: number; di
 
 /**
  * Draws a world's layers: the whole world when `arc` is null, or only the arc between two world angles, closed far below
- * at `arc.deepRadiusM` (the flight view close to the ground). Seas on the facets that are sea.
+ * at `arc.deepRadiusM` (the flight view close to the ground; `arc.box`, the view's box, keeps the face shapes near it).
+ * The face shapes of the world (`rockyPattern.ts`) in the crust, and seas on the facets that are sea.
  */
-export function drawPlanet(g: Graphics, frame: PlanetFrame, look: PlanetLook, pxPerM: number, arc: { fromRad: number; toRad: number; deepRadiusM: number } | null): void {
+export function drawPlanet(
+  g: Graphics,
+  frame: PlanetFrame,
+  look: PlanetLook,
+  pxPerM: number,
+  arc: { fromRad: number; toRad: number; deepRadiusM: number; box?: ClipBox | undefined } | null,
+): void {
   if (isGasGiantLook(look)) {
     if (arc) {
-      drawGasGiantArc(g, frame, look, arc);
+      drawGasGiant(g, g, frame, look, pxPerM, arc);
       return;
     }
     drawGasGiantRings(g, frame, look, 'back');
-    drawGasGiantDisc(g, frame, look);
+    drawGasGiant(g, g, frame, look, pxPerM, null);
     drawGasGiantRings(g, frame, look, 'front');
     return;
   }
@@ -268,6 +277,8 @@ export function drawPlanet(g: Graphics, frame: PlanetFrame, look: PlanetLook, px
     }
     g.poly(points).fill(color);
   }
+  // The world's face: its own plates, veins and craters, in the crust under the ground and dirt, at every zoom.
+  drawRockyPattern(g, frame, look, depths.dirtM, pxPerM, arc);
   drawSeas(g, frame, look, depths, arc);
 }
 

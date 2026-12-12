@@ -3,9 +3,9 @@ import { drawNight, drawPlanet, facetCount, facetHeightM, isSea, layerDepths, mi
 import { PALETTE, shade } from '../palette';
 import {
   defaultFloorDepthM,
-  drawGasGiantCloseUp,
-  drawGasGiantDisc,
+  drawGasGiant,
   drawGasGiantRings,
+  gasGiantPiece,
   isGasGiantLook,
   resolveRings,
   visibleRingIntervals,
@@ -156,26 +156,21 @@ export class GroundLayer {
       floorDepthM: style.floorDepthM,
     };
 
-    // Gas giants: cloud bands and rings, with no solid ground drawn at the cloud tops or crush floor.
+    // Gas giants: one drawing at every zoom (cloud layers, bands, storm, wisps), whole or the piece in view, with rings and
+    // no solid ground at the cloud tops or crush floor.
     if (isGasGiantLook(look)) {
       const rings = resolveRings(look);
-      if (whole) {
-        if (rings) drawGasGiantRings(this.ringsBack, frame, look, 'back');
-        drawGasGiantDisc(this.soil, frame, look);
-        if (style.sunRad !== undefined) drawNight(this.shadeLayer, frame, style.sunRad);
-        if (rings) drawGasGiantRings(this.ringsFront, frame, look, 'front');
-        return;
-      }
-      if (rings) {
-        const back = visibleRingIntervals(view, bodyRadiusM, rings, 'back');
-        if (back.length > 0) drawGasGiantRings(this.ringsBack, frame, look, 'back', back);
-      }
       const floorDepthM = style.floorDepthM ?? defaultFloorDepthM(style.planetId, bodyRadiusM);
-      const piece = drawGasGiantCloseUp(this.soil, this.surface, view, bodyRadiusM, bodyRotationRad, look, floorDepthM);
-      if (piece && style.sunRad !== undefined) drawNight(this.shadeLayer, frame, style.sunRad, piece);
+      const piece = whole ? null : gasGiantPiece(view, bodyRadiusM, floorDepthM);
       if (rings) {
-        const front = visibleRingIntervals(view, bodyRadiusM, rings, 'front');
-        if (front.length > 0) drawGasGiantRings(this.ringsFront, frame, look, 'front', front);
+        const back = whole ? undefined : visibleRingIntervals(view, bodyRadiusM, rings, 'back');
+        if (!back || back.length > 0) drawGasGiantRings(this.ringsBack, frame, look, 'back', back);
+      }
+      if (whole || piece) drawGasGiant(this.soil, this.surface, frame, look, view.zoom, piece);
+      if (style.sunRad !== undefined && (whole || piece)) drawNight(this.shadeLayer, frame, style.sunRad, piece);
+      if (rings) {
+        const front = whole ? undefined : visibleRingIntervals(view, bodyRadiusM, rings, 'front');
+        if (!front || front.length > 0) drawGasGiantRings(this.ringsFront, frame, look, 'front', front);
       }
       return;
     }
@@ -201,7 +196,9 @@ export class GroundLayer {
     // The filled piece: a wedge from the centre wide enough to hold the whole view (its sides touch the view's circle), so no
     // part of the planet on screen is left out, however much of it shows.
     const fill = Math.asin(Math.min(1, (view.viewRadiusM * 1.02) / view.focusDistanceM));
-    const piece = { fromRad: view.focusAngleRad - fill, toRad: view.focusAngleRad + fill, deepRadiusM: 0 };
+    const half = view.viewRadiusM * 1.1;
+    // The camera sits at the drawing's origin; the box keeps the world's face shapes near the view.
+    const piece = { fromRad: view.focusAngleRad - fill, toRad: view.focusAngleRad + fill, deepRadiusM: 0, box: { x0: -half, y0: -half, x1: half, y1: half } };
     drawPlanet(this.soil, frame, look, view.zoom, piece);
     this.drawSurfaceBands(view, bodyRadiusM, bodyRotationRad, halfAngle, style);
     if (style.surface) this.drawDetail(view, bodyRadiusM, bodyRotationRad, halfAngle, style);

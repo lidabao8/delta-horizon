@@ -647,7 +647,7 @@ export class FlightScene {
         padLongitudeRad: body.launchSite?.longitudeRad ?? null,
         cloudTurnRad: bodyRotationAt(body, timeS) + cloudDriftRad(timeS, body.radiusM),
         // Gas giants (Milestone F): cloud bands instead of a surface, and Titanus's rings.
-        ...(body.gasGiant ? { gasGiant: true } : {}),
+        ...(body.gasGiant ? { gasGiant: true, floorDepthM: body.gasGiant.floorDepthM } : {}),
         ...(body.id === 'titanus' ? { rings: TITANUS_RINGS } : {}),
       };
     });

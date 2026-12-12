@@ -6,7 +6,8 @@ import { atmosphereRings } from '../skyColour';
 import { StarLayer } from '../flightView/stars';
 import { asymptoteTrueAnomaly } from '../../sim/orbit/anomaly';
 import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements';
-import { drawGasGiantDisc, drawPlanetRings, type MapRings } from './gasGiantMap';
+import { drawPlanetRings, type MapRings } from './gasGiantMap';
+import { drawGasGiant } from '../gasGiant';
 export { TITANUS_RINGS, type MapRingBand, type MapRings } from './gasGiantMap';
 import { sampleConic } from './conicPath';
 import { createThrustPathLayer } from './thrustPathLayer';
@@ -62,6 +63,8 @@ export interface MapBody {
   readonly cloudTurnRad?: number;
   /** Gas giants are drawn with latitude cloud bands instead of a solid surface. */
   readonly gasGiant?: boolean;
+  /** A gas giant's crush floor below its cloud tops (m): sets the depth of its cloud layers, as in the flight view. */
+  readonly floorDepthM?: number;
   /** Concentric planetary rings (Titanus), in multiples of `radiusM`. */
   readonly rings?: MapRings;
 }
@@ -467,18 +470,22 @@ export class MapView {
       };
       if (body.atmosphereM > 0) drawAtmosphereBands(this.planets, shape, atmosphereRings(body.atmosphereM, body.scaleHeightM, body.skyColor, body.skyHighColor));
       if (body.gasGiant) {
-        drawGasGiantDisc(this.planets, body.id, at.x, at.y, radiusPx, {
-          baseColor: body.color,
-          beltColor: body.soilColor ?? body.color,
-          zoneColor: body.cloudColor ?? body.skyColor,
+        // The same giant as the flight view draws, at every zoom (bands, storm, cloud layers), with the map's own rings.
+        drawGasGiant(this.planets, this.planets, shape, {
+          groundColor: body.color,
+          soilColor: body.soilColor ?? body.color,
+          planetId: body.id,
+          gasGiant: true,
+          ...(body.cloudColor !== undefined ? { cloudColor: body.cloudColor } : {}),
           hazeColor: body.skyColor,
-        });
+          ...(body.floorDepthM !== undefined ? { floorDepthM: body.floorDepthM } : {}),
+        }, k, null);
         const lit = body.position.x !== 0 || body.position.y !== 0;
         const sunRad = Math.atan2(-body.position.y, -body.position.x);
         if (radiusPx >= 4 && lit) drawNight(this.planets, shape, sunRad);
         if (body.rings) drawPlanetRings(this.planets, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
       } else if (body.surface || body.orbit) {
-        drawPlanet(this.planets, shape, { groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null }, k, null);
+        drawPlanet(this.planets, shape, { planetId: body.id, groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null }, k, null);
         // The night side, away from the root star (at the origin).
         const lit = body.position.x !== 0 || body.position.y !== 0;
         const sunRad = Math.atan2(-body.position.y, -body.position.x);
