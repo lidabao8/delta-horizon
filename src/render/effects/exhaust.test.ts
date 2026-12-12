@@ -31,6 +31,18 @@ describe('plume shape', () => {
     expect(vacuum.outerAlpha).toBeLessThan(air.outerAlpha);
     expect(plumeShape(1, 0, 1).lengthM).toBeGreaterThan(plumeShape(0.2, 0, 1).lengthM);
   });
+  it('is short, slim and faint at a low throttle and keeps its old size at full output (2026-12-12)', () => {
+    const full = plumeShape(1, 0, 1);
+    expect(full.lengthM).toBeCloseTo(11.3, 9);
+    expect(full.bulgeM).toBeCloseTo(1, 9);
+    expect(full.outerAlpha).toBeCloseTo(0.5, 9);
+    const low = plumeShape(0.1, 0, 1);
+    expect(low.lengthM).toBeLessThan(full.lengthM * 0.25);
+    expect(low.bulgeM).toBeLessThan(full.bulgeM * 0.7);
+    expect(low.outerAlpha).toBeLessThan(full.outerAlpha);
+    // Grows steadily with output.
+    for (let k = 1; k < 10; k += 1) expect(plumeShape(k / 10 + 0.1, 0, 1).lengthM).toBeGreaterThan(plumeShape(k / 10, 0, 1).lengthM);
+  });
   it('shows shock diamonds only in a strong plume in thick air', () => {
     expect(shockDiamonds(1, 0, 1, 8).length).toBeGreaterThanOrEqual(3);
     expect(shockDiamonds(1, 0.9, 1, 8)).toEqual([]);

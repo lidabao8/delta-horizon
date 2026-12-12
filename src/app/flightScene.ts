@@ -41,6 +41,9 @@ import { massProps } from '../sim/vessel/massProps';
 import { drogueAreaM2, fullParachuteAreaM2, parachuteOpenFraction } from '../sim/flight/parachute';
 import { feedPlan, rcsThrusters } from '../sim/vessel/feed';
 import { engineStatus, referenceVelocity, thrusting } from '../sim/world/advanceVessel';
+import { fusionShare } from '../sim/world/fusionEngine';
+import { panelFractions } from './panelMotion';
+import { radiatorLoad } from './radiatorLoad';
 import { applyCommand, type Command } from '../sim/world/commands';
 import { vesselsInRange } from '../sim/world/fleet';
 import type { SimContext } from '../sim/world/context';
@@ -77,21 +80,6 @@ const PROGRAM_PATH_MAX_STEPS = 800;
 
 /** A step's events, with the vessel that was being flown when they happened. */
 export type EventListener = (events: readonly SimEvent[], activeVesselId: string | null) => void;
-
-/** Seconds a solar array or radiator takes to unfold or fold (drawing only). */
-const PANELS_MOVE_S = 3;
-
-/** How far out each moving array or radiator is drawn, by part id; none for a vessel that never moved one. */
-function panelFractions(panels: VesselState['panels'], timeS: number): Record<string, number> | undefined {
-  if (!panels) return undefined;
-  const out: Record<string, number> = {};
-  for (const [id, state] of Object.entries(panels)) {
-    const progress = Math.min(1, Math.max(0, (timeS - state.atS) / PANELS_MOVE_S));
-    // Rounded to a twentieth so the drawing is redone only as it visibly changes.
-    out[id] = Math.round((state.out ? progress : 1 - progress) * 20) / 20;
-  }
-  return out;
-}
 
 /** Where the camera looks once the vessel it was following is gone. */
 interface Wreck {
@@ -527,6 +515,7 @@ export class FlightScene {
       const air = referenceVelocity(body, now.r, now.v, 'surface');
       const props = massProps(assembly, vessel.propellant);
       const look = heatLook(vessel, assembly, timeS, this.sim);
+      const burningNow = engineStatus(vessel, assembly).burningEngines;
       // Lights (Milestone UX): the longest reach of its lights, while they are on.
       const lightRangeM = vessel.lightsOn ? Math.max(0, ...massParts(assembly).map((part) => part.def.light?.rangeM ?? 0)) : 0;
       vessels.push({
@@ -543,12 +532,19 @@ export class FlightScene {
         comM: props.comM,
         comAcrossM: props.comAcrossM,
         label: vessel.id !== this.world.activeVesselId && !vessel.isDebris ? vessel.name : null,
-        engines: engineStatus(vessel, assembly).burningEngines.map(({ engine, output }) => ({ id: engine.part.instanceId, output })),
+        engines: burningNow.map(({ engine, output }) => ({
+          id: engine.part.instanceId,
+          output,
+          // 2026-12-12: a fusion engine's spool-up, for the plume's spool-up look.
+          ...(engine.part.def.engine?.fusion ? { spool: fusionShare(vessel.fusion, engine.part.instanceId) } : {}),
+        })),
         gimbalCommand: earlier && earlier.motion.kind === 'physics' && vessel.motion.kind === 'physics' ? turnEffort(earlier, vessel, this.world.timeS - this.previous.timeS, this.sim.catalog.tuning.turnAcceleration.minRadS2 * 3) : 0,
         debris: vessel.isDebris,
         rcs: rcsIntent(vessel, assembly),
         legsOut: legsOutFraction(vessel.legs, timeS, this.sim.catalog.tuning.legs.deployTimeS),
         panels: panelFractions(vessel.panels, timeS),
+        // 2026-12-12: radiators glow with the heat they carry.
+        ...(vessel.panels ? { radiatorHeat: radiatorLoad(vessel, assembly, burningNow, body.atmosphere ? airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa : 0) } : {}),
         sunRad: Math.atan2(-hostRoot.y - r.y, -hostRoot.x - r.x),
         airflowRad: Math.atan2(air.y, air.x),
         airSpeedMS: Math.hypot(air.x, air.y),

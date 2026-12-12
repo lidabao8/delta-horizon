@@ -1,5 +1,5 @@
 import type { Graphics } from 'pixi.js';
-import { PALETTE } from '../palette';
+import { PALETTE, mixColor } from '../palette';
 import { plumeShape, shockDiamonds } from '../effects/exhaust';
 
 export interface PlumeState {
@@ -19,6 +19,11 @@ export interface PlumeState {
   readonly diamonds?: boolean;
   /** Fusion exhaust: draws a blue-white plasma plume instead of a chemical flame. */
   readonly fusion?: boolean;
+  /**
+   * How far a fusion engine has spooled up, 0 to 1 (absent: fully spooled). While below 1 the plume starts violet and unsteady,
+   * with bright confinement rings pulsing at the nozzle, and turns blue-white as it reaches full power (2026-12-12).
+   */
+  readonly spool?: number;
 }
 
 export interface PlumeColors {
@@ -27,12 +32,24 @@ export interface PlumeColors {
   readonly throat: number;
 }
 
-/** Exhaust palette for chemical (orange-yellow) vs. fusion (blue-white) engines. */
-export function plumeColors(fusion = false): PlumeColors {
-  return fusion
-    ? { outer: 0x4da6ff, core: 0xd8f3ff, throat: 0xffffff }
-    : { outer: PALETTE.plumeOuter, core: PALETTE.plumeCore, throat: 0xffffff };
+/** A fusion plume at the very start of its spool-up: a dim violet plasma. */
+const SPOOL_START: PlumeColors = { outer: 0x7a4dff, core: 0xe6c8ff, throat: 0xf4e8ff };
+const FUSION_FULL: PlumeColors = { outer: 0x4da6ff, core: 0xd8f3ff, throat: 0xffffff };
+
+/**
+ * Exhaust palette for chemical (orange-yellow) vs. fusion (blue-white) engines. A fusion engine still spooling up (`spool` below 1)
+ * shifts from violet toward its blue-white.
+ */
+export function plumeColors(fusion = false, spool = 1): PlumeColors {
+  if (!fusion) return { outer: PALETTE.plumeOuter, core: PALETTE.plumeCore, throat: 0xffffff };
+  if (spool >= 1) return FUSION_FULL;
+  const t = Math.sqrt(Math.max(0, spool));
+  return { outer: mixColor(SPOOL_START.outer, FUSION_FULL.outer, t), core: mixColor(SPOOL_START.core, FUSION_FULL.core, t), throat: mixColor(SPOOL_START.throat, FUSION_FULL.throat, t) };
 }
+
+/** How unsteady and ringed a plume is while its fusion engine spools up: 1 just lit, 0 at full power or for any other engine. */
+export const spoolEffect = (plume: Pick<PlumeState, 'fusion' | 'spool'>): number =>
+  plume.fusion && plume.spool !== undefined && plume.spool < 1 ? 1 - Math.max(0, plume.spool) : 0;
 
 /**
  * Draws the exhaust plume below the nozzle, which is at the origin with the
@@ -42,9 +59,15 @@ export function drawPlume(g: Graphics, plume: PlumeState): void {
   g.clear();
   if (plume.output <= 0 || plume.nozzleWidthM <= 0) return;
 
+  const spooling = spoolEffect(plume);
   const flicker = !plume.flicker
     ? 1
-    : 1 + 0.05 * Math.sin(plume.timeS * 71) + 0.04 * Math.sin(plume.timeS * 113 + 1.3) + 0.03 * Math.sin(plume.timeS * 37 + 4);
+    : 1 +
+      0.05 * Math.sin(plume.timeS * 71) +
+      0.04 * Math.sin(plume.timeS * 113 + 1.3) +
+      0.03 * Math.sin(plume.timeS * 37 + 4) +
+      // A spooling fusion plume surges and sputters as the plasma settles.
+      spooling * (0.12 * Math.sin(plume.timeS * 23) + 0.08 * Math.sin(plume.timeS * 59 + 2.1));
   const w = plume.nozzleWidthM;
   const shape = plumeShape(plume.output, plume.vacuum, w);
   const fullLengthM = shape.lengthM * flicker;
@@ -70,13 +93,26 @@ export function drawPlume(g: Graphics, plume: PlumeState): void {
     0,
   ];
 
-  const colors = plumeColors(plume.fusion);
+  const colors = plumeColors(plume.fusion, plume.spool);
 
   g.poly(flame(lengthM, w, bulgeM)).fill({ color: colors.outer, alpha: shape.outerAlpha });
   g.poly(flame(lengthM * 0.62, w * 0.7, bulgeM * 0.55)).fill({ color: colors.outer, alpha: 0.75 });
   g.poly(flame(lengthM * 0.34, w * 0.45, bulgeM * 0.3)).fill({ color: colors.core, alpha: 0.95 });
   // Milestone LF: a white-hot throat just below the nozzle.
   g.poly(flame(lengthM * 0.14, w * 0.6, bulgeM * 0.22)).fill({ color: colors.throat, alpha: 0.9 });
+
+  // Spool-up: bright confinement rings at the nozzle, pulsing and moving down the flame, fading out as the engine reaches full power.
+  if (spooling > 0) {
+    const rings = 3;
+    for (let k = 0; k < rings; k += 1) {
+      const phase = (plume.timeS * 1.6 + k / rings) % 1;
+      const y = -Math.min(lengthM * 0.5, w * (0.25 + 1.6 * phase));
+      const pulse = plume.flicker ? 0.6 + 0.4 * Math.sin(plume.timeS * 9 + k * 2.1) : 0.8;
+      const alpha = spooling * pulse * (1 - phase) * 0.85;
+      if (alpha <= 0.02) continue;
+      g.ellipse(0, y, w * (0.55 + 0.25 * phase), w * 0.09).fill({ color: colors.throat, alpha });
+    }
+  }
 
   if (plume.diamonds && blocked === 0) {
     for (const diamond of shockDiamonds(plume.output, plume.vacuum, w, lengthM)) {
