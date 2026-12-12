@@ -60,7 +60,7 @@ describe('exhaust plumes', () => {
     expect(fusion.fills).not.toContain(PALETTE.plumeOuter);
   });
 
-  it('starts a spooling fusion plume violet, with pulsing rings, and turns blue-white at full power (2026-12-12)', () => {
+  it('starts a spooling fusion plume violet, with no rings, and turns blue-white at full power (2026-12-12)', () => {
     expect(plumeColors(true, 1)).toEqual(plumeColors(true));
     expect(plumeColors(true, 0).outer).not.toBe(plumeColors(true).outer);
     expect(plumeColors(false, 0)).toEqual(plumeColors());
@@ -74,8 +74,8 @@ describe('exhaust plumes', () => {
     drawPlume(spooling.g, { ...base, spool: 0.2 });
     const full = fakeGraphics();
     drawPlume(full.g, { ...base, spool: 1 });
-    // The rings are extra shapes on top of the flame.
-    expect(spooling.fills.length).toBeGreaterThan(full.fills.length);
+    // No shockwave rings while spooling (the user, 2026-12-12): the same flame shapes as at full power, only in other colors.
+    expect(spooling.fills.length).toBe(full.fills.length);
     expect(spooling.fills).toContain(plumeColors(true, 0.2).outer);
   });
 

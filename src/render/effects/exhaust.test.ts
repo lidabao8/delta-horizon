@@ -31,14 +31,17 @@ describe('plume shape', () => {
     expect(vacuum.outerAlpha).toBeLessThan(air.outerAlpha);
     expect(plumeShape(1, 0, 1).lengthM).toBeGreaterThan(plumeShape(0.2, 0, 1).lengthM);
   });
-  it('is short, slim and faint at a low throttle and keeps its old size at full output (2026-12-12)', () => {
+  it('is short, slim and faint at a low throttle, and smaller than before at every throttle (2026-12-12)', () => {
     const full = plumeShape(1, 0, 1);
-    expect(full.lengthM).toBeCloseTo(11.3, 9);
-    expect(full.bulgeM).toBeCloseTo(1, 9);
+    expect(full.lengthM).toBeCloseTo(8.5, 9);
+    expect(full.bulgeM).toBeCloseTo(0.9, 9);
     expect(full.outerAlpha).toBeCloseTo(0.5, 9);
     const low = plumeShape(0.1, 0, 1);
-    expect(low.lengthM).toBeLessThan(full.lengthM * 0.25);
-    expect(low.bulgeM).toBeLessThan(full.bulgeM * 0.7);
+    expect(low.lengthM).toBeLessThan(1);
+    expect(low.lengthM).toBeLessThan(full.lengthM * 0.12);
+    expect(low.bulgeM).toBeLessThan(full.bulgeM * 0.5);
+    // Smaller than the first version of the morning (length 0.8 + 10.5 output^0.8 nozzle widths) at every throttle.
+    for (let k = 1; k <= 10; k += 1) expect(plumeShape(k / 10, 0, 1).lengthM).toBeLessThan(0.8 + 10.5 * (k / 10) ** 0.8);
     expect(low.outerAlpha).toBeLessThan(full.outerAlpha);
     // Grows steadily with output.
     for (let k = 1; k < 10; k += 1) expect(plumeShape(k / 10 + 0.1, 0, 1).lengthM).toBeGreaterThan(plumeShape(k / 10, 0, 1).lengthM);

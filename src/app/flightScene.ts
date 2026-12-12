@@ -43,6 +43,7 @@ import { feedPlan, rcsThrusters } from '../sim/vessel/feed';
 import { engineStatus, referenceVelocity, thrusting } from '../sim/world/advanceVessel';
 import { fusionShare } from '../sim/world/fusionEngine';
 import { panelFractions } from './panelMotion';
+import { extendedShapes, insideShape } from '../render/flightView/extendedShapes';
 import { radiatorLoad } from './radiatorLoad';
 import { applyCommand, type Command } from '../sim/world/commands';
 import { vesselsInRange } from '../sim/world/fleet';
@@ -982,7 +983,10 @@ export class FlightScene {
       const area = (box.alongMaxM - box.alongMinM) * (box.acrossMaxM - box.acrossMinM);
       if (!best || area < best.area) best = { id: box.partId, area };
     }
-    return best?.id ?? null;
+    if (best) return best.id;
+    // 2026-12-12: an open solar array, radiator, magnetic scoop or dish is found by its open shape too, not only by its base.
+    const drawn = { x: -across, y: along };
+    return extendedShapes(flown.assembly, flown.panels).find((shape) => insideShape(shape, drawn))?.partId ?? null;
   }
 
   /**
