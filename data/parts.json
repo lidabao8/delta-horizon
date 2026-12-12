@@ -231,7 +231,8 @@
       "sideMount": true,
       "leg": {
         "reachBelowM": 2.08,
-        "reachOutM": 0.64
+        "reachOutM": 0.64,
+        "suspension": { "strokeM": 0.4, "springNPerM": 160000, "damperNsPerM": 30000 }
       },
       "maxAmbientPressurePa": 3000000
     },

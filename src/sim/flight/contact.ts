@@ -4,6 +4,19 @@ import { terrainHeightM } from '../bodies/terrain';
 import { angleDelta } from '../math/angles';
 import { vlenSq, type Vec2 } from '../math/vec2';
 import type { ContactShape } from '../vessel/massProps';
+import { footPoint, footSpringNPerM, groundAt, restingDropM, verticalEffectiveKg, type Foot } from './suspension';
+
+/**
+ * A standing vessel's legs with shock struts (2026-12-12): it sinks on them until their springs carry its weight. `hardShape` is
+ * its contact shape without those legs (it may sink only until that shape reaches the ground).
+ */
+export interface StandingSprings {
+  readonly feet: readonly Foot[];
+  readonly hardShape: ContactShape;
+  readonly massKg: number;
+  readonly inertiaKgM2: number;
+  readonly maxNaturalFrequencyRadS: number;
+}
 
 /** Where a landed vessel is and how it is moving, in its body's non-rotating axes. */
 export interface LandedPose {
@@ -29,7 +42,16 @@ export interface LandedPose {
  * a landing no longer snaps it upright. A tilted vessel is settled with its lowest corner exactly on the ground, raised or
  * lowered (with a shape); an upright one (tilt 0, every vessel spawned on a pad) is placed exactly as before.
  */
-export function landedPose(body: Body, longitudeRad: number, comHeightM: number, timeS: number, shape?: ContactShape, tiltRad = 0): LandedPose {
+export function landedPose(
+  body: Body,
+  longitudeRad: number,
+  comHeightM: number,
+  timeS: number,
+  shape?: ContactShape,
+  tiltRad = 0,
+  /** Legs with shock struts (2026-12-12): placed with its lowest point on the ground, it then sinks on them until they carry its weight. */
+  springs?: StandingSprings,
+): LandedPose {
   const verticalRad = bodyRotationAt(body, timeS) + longitudeRad;
   const angleRad = tiltRad === 0 ? verticalRad : verticalRad + tiltRad;
   // Milestone LF: it stands on the terrain there (exactly the radius on a body with none).
@@ -52,12 +74,29 @@ export function landedPose(body: Body, longitudeRad: number, comHeightM: number,
       radiusM += buried;
     }
   }
+  if (springs && springs.feet.length > 0) {
+    const rotationRad = body.terrain !== null ? bodyRotationAt(body, timeS) : undefined;
+    const springsNPerM = springs.feet.map((foot) =>
+      footSpringNPerM(foot, verticalEffectiveKg(foot, angleRad, verticalRad, springs.massKg, springs.inertiaKgM2), springs.maxNaturalFrequencyRadS),
+    );
+    const weightN = (springs.massKg * body.mu) / (radiusM * radiusM);
+    const startM = radiusM;
+    radiusM -= restingDropM(springs.feet, springsNPerM, weightN, (dropM) => {
+      const r = at(startM - dropM);
+      return {
+        footDepthsM: springs.feet.map((foot) => groundAt(body, footPoint(r, angleRad, foot), rotationRad).depthM),
+        hardAltitudeM: springs.hardShape.length > 0 ? lowestCorner(body, r, angleRad, springs.hardShape, rotationRad).altitudeM + SINK_TOLERANCE_M : Infinity,
+      };
+    });
+  }
   const r = at(radiusM);
   return { r, v: rotatingFrameVelocity(body, r), angleRad, angularRateRadS: body.rotationRateRadS };
 }
 
 /** A corner this little below the ground (m) counts as on it: rounding, not a buried corner. */
 const BURIED_TOLERANCE_M = 1e-9;
+/** A hard corner this little below the ground (m) still lets a vessel sink on its struts (it was placed there to rounding). */
+const SINK_TOLERANCE_M = 1e-6;
 
 /**
  * A landed vessel lifts off when its thrust along local vertical exceeds its

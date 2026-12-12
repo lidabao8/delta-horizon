@@ -50,6 +50,8 @@ export function legPose(
   outFraction: number,
   /** For a leg turned end for end, drawn upside down: its pose in its own frame (the foot below it). */
   ownFrame = false,
+  /** How far its shock strut is pushed in (m, 2026-12-12): fully out, the foot is drawn that much up the axis, where the sim has it. */
+  compressionM = 0,
 ): LegPose {
   const deployed = deployedLegs(assembly).find((candidate) => candidate.id === leg.instanceId);
   const parent = leg.parentId === null ? undefined : assembly.allParts.find((part) => part.instanceId === leg.parentId);
@@ -63,7 +65,7 @@ export function legPose(
   const folded = { x: -leg.acrossM, y: leg.bottomM };
   // Out: the pad's outer edge at the sim's foot.
   const footM = deployed && ownFrame ? leg.centreM - leg.def.leg!.reachBelowM : deployed?.footM;
-  const out = deployed ? { x: -(deployed.footAcrossM - outwardAcross * half), y: footM! } : folded;
+  const out = deployed ? { x: -(deployed.footAcrossM - outwardAcross * half), y: footM! + compressionM } : folded;
   const f = Math.min(1, Math.max(0, outFraction));
   const angle0 = Math.atan2(folded.y - hinge.y, folded.x - hinge.x);
   const angle1 = Math.atan2(out.y - hinge.y, out.x - hinge.x);

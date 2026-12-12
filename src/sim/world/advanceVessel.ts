@@ -3,7 +3,7 @@ import { bodyRotationAt, longitudeAt, rotatingFrameVelocity } from '../bodies/ro
 import { longitudeOf, terrainHeightM } from '../bodies/terrain';
 import { getBody, type Body } from '../bodies/system';
 import { limitedTorqueNm, sasRestAngle } from '../flight/attitude';
-import { assessTouchdown, landedPose, liftsOff, lowestCorner, lowestCornerAltitude } from '../flight/contact';
+import { assessTouchdown, liftsOff, lowestCorner, lowestCornerAltitude } from '../flight/contact';
 import { G0_MS2 } from '../constants';
 import { angleDelta, clamp } from '../math/angles';
 import { heatFluxWm2, leadingParts, stepHeat, surfaceHeatFluxWm2 } from '../flight/heat';
@@ -19,7 +19,9 @@ import { isSideways, massParts, partAcrossDirection, partDirection, type Assembl
 import { dragProfile } from '../vessel/drag';
 import { fullMassFlowKgS, ispAt, thrustAt } from '../vessel/engine';
 import { NODE_DONE_BELOW_MS } from '../orbit/maneuver';
-import { contactShape, hasLegs, legTipAngleRad, massProps, standingHeightM, type MassProps } from '../vessel/massProps';
+import { contactShape, hasLegs, legTipAngleRad, massProps, type MassProps } from '../vessel/massProps';
+import { footPoint, groundAt, stepFeet, type Foot } from '../flight/suspension';
+import { activeFeet, hardContactShape, standingPose } from './standing';
 import { legsOut, settledLegs } from './legs';
 import { activeEngine, nextStageToFire } from '../vessel/staging';
 import { drainPools, feedPlan, fireableEngines, type FeedPlan, type PlannedEngine } from '../vessel/feed';
@@ -551,11 +553,53 @@ function advanceFlying(
     next = { ...next, pools: poolAmounts(plan) };
   }
 
-  const r = { x: next.rx, y: next.ry };
+  let r = { x: next.rx, y: next.ry };
   let v = { x: next.vx, y: next.vy };
   const endTimeS = timeS + dtS;
 
-  const contact = checkContact ? lowestCorner(body, r, next.angleRad, contactShape(assembly, props, legsAreOut), bodyRotationAt(body, endTimeS)) : null;
+  // Feet on shock struts (2026-12-12, KSP-like landings): near the ground, each deployed leg's foot pushes, damps and grips. They
+  // stand in for those legs' rigid rectangles in the contact shape; a touchdown on them is no longer settled at once but flown
+  // until the vessel comes to rest (see below). Everything else, and every vessel without such feet, is exactly as before.
+  const feet = checkContact ? activeFeet(assembly, props, legsAreOut, tuning) : [];
+  const ground = tuning.legs.ground;
+  let feetTouching = 0;
+  let brokenLegId: string | null = null;
+  let brokenLegSpeedMS = 0;
+  if (feet.length > 0 && ground && nearGround(body, r, endTimeS, feet)) {
+    const stepped = stepFeet({
+      body,
+      rotationRad: bodyRotationAt(body, endTimeS),
+      r,
+      v,
+      angleRad: next.angleRad,
+      angularRateRadS: next.angularRateRadS,
+      massKg,
+      inertiaKgM2: props.inertiaKgM2,
+      dtS,
+      feet,
+      frictionCoefficient: ground.frictionCoefficient,
+      maxNaturalFrequencyRadS: ground.maxNaturalFrequencyRadS,
+      legsCanBreak: !flightRules.noCrashDamage && !body.isStar,
+    });
+    brokenLegId = stepped.brokenLegId;
+    brokenLegSpeedMS = stepped.brokenSpeedMS;
+    if (stepped.touching > 0) {
+      // A foot that was off the ground at the start of the step: a touchdown (a thump, and the speed it came down at).
+      const startRotationRad = bodyRotationAt(body, timeS);
+      if (!feet.some((foot) => groundAt(body, footPoint(r0, vessel.angleRad, foot), startRotationRad).depthM > 0)) {
+        const touch = assessTouchdown(body, r, v, next.angleRad, { maxVerticalSpeedMS: Infinity, maxHorizontalSpeedMS: Infinity, maxTiltRad: Infinity });
+        events.push({ type: 'touchdown', timeS: endTimeS, vesselId: vessel.id, bodyId: body.id, descentSpeedMS: touch.descentSpeedMS, horizontalSpeedMS: touch.horizontalSpeedMS });
+      }
+      feetTouching = stepped.touching;
+      r = stepped.r;
+      v = stepped.v;
+      next = { ...next, rx: r.x, ry: r.y, vx: v.x, vy: v.y, angularRateRadS: stepped.angularRateRadS };
+    }
+  }
+
+  const contact = checkContact
+    ? lowestCorner(body, r, next.angleRad, feet.length > 0 ? hardContactShape(assembly, props, legsAreOut, feet) : contactShape(assembly, props, legsAreOut), bodyRotationAt(body, endTimeS))
+    : null;
   // Crashes break a vessel up part by part (2026-12-01, as in KSP): a touchdown too fast for the part that touches, but slower than
   // `crashBreakup.wholeVesselSpeedMS`, destroys that part, which takes `absorbFraction` × its crash tolerance off the speed against
   // the ground; the rest flies on (the caller brings it down onto the ground) to meet it with its next part. Tilt alone still destroys
@@ -572,6 +616,29 @@ function advanceFlying(
       const keep = Math.max(0, 1 - (touching.def.crashToleranceMS * tuning.crashBreakup.absorbFraction) / Math.max(impactMS, 1e-9));
       const ground = rotatingFrameVelocity(body, r);
       v = { x: ground.x + (v.x - ground.x) * keep, y: ground.y + (v.y - ground.y) * keep };
+    }
+  }
+  // A foot that met the ground faster than its leg can take breaks the leg off (as a part broken on the ground: the rest flies on, to
+  // land on its other feet or hit with its next part). Where parts do not break one by one (debris, or a tuning without it), the
+  // whole vessel is lost, as a rigid leg's too-fast touchdown always was.
+  if (brokenLegId !== null && impactPartId === null) {
+    if (tuning.crashBreakup && !vessel.isDebris && brokenLegSpeedMS <= tuning.crashBreakup.wholeVesselSpeedMS) impactPartId = brokenLegId;
+    else {
+      const touch = assessTouchdown(body, r, v, next.angleRad, { maxVerticalSpeedMS: Infinity, maxHorizontalSpeedMS: Infinity, maxTiltRad: Infinity });
+      events.push({
+        type: 'destroyed',
+        timeS: endTimeS,
+        vesselId: vessel.id,
+        vesselName: vessel.name,
+        isDebris: vessel.isDebris,
+        bodyId: body.id,
+        longitudeRad: longitudeAt(body, r, endTimeS),
+        cause: 'vertical speed',
+        descentSpeedMS: touch.descentSpeedMS,
+        horizontalSpeedMS: touch.horizontalSpeedMS,
+        tiltRad: touch.tiltRad,
+      });
+      return { vessel: null, events };
     }
   }
   if (contact && contact.altitudeM <= 0 && impactPartId === null) {
@@ -609,7 +676,7 @@ function advanceFlying(
     // upright). A sandbox's "no crash damage" settles a touchdown past the tilt limit too: that one leans at the limit.
     // The legs settle where they count: a landed vessel's legs never move under it.
     const tiltRad = clamp(angleDelta(Math.atan2(r.y, r.x), next.angleRad), -limits.maxTiltRad, limits.maxTiltRad);
-    const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legsAreOut), endTimeS, contactShape(assembly, massProps(assembly, propellant), legsAreOut), tiltRad);
+    const pose = standingPose(body, assembly, massProps(assembly, propellant), legsAreOut, longitudeRad, endTimeS, tuning, tiltRad);
     events.push({
       type: 'landed',
       timeS: endTimeS,
@@ -627,6 +694,34 @@ function advanceFlying(
         sasHoldAngleRad: pose.angleRad,
         // Standing on the ground, SAS holds the angle the vessel stands at rather than following a velocity it no
         // longer has, so a later lift-off does not tip it over (as after a parachute landing).
+        sasMode: sasMode === 'off' ? 'off' : 'hold',
+        velocityReference: startReference,
+        propellant,
+        parachute,
+        legs: settledLegs(legsAreOut),
+        nodes: [],
+      },
+      events,
+    };
+  }
+
+  // At rest on its feet (2026-12-12): slow against the ground, hardly turning against it, and no longer being pushed about (the
+  // springs carry it, and its engines do not lift it), it stands, keeping the tilt it came to rest at. The touchdown itself was
+  // judged foot by foot above; the "landed" event comes now, when it has stopped.
+  if (feetTouching > 0 && ground && impactPartId === null && settledOnFeet(body, r0, v0, r, v, next.angularRateRadS, dtS, ground)) {
+    const longitudeRad = longitudeAt(body, r, endTimeS);
+    const tiltRad = clamp(angleDelta(Math.atan2(r.y, r.x), next.angleRad), -tuning.legs.maxTiltRad, tuning.legs.maxTiltRad);
+    const endProps = massProps(assembly, propellant);
+    const pose = standingPose(body, assembly, endProps, legsAreOut, longitudeRad, endTimeS, tuning, tiltRad);
+    const rest = assessTouchdown(body, r, v, next.angleRad, { maxVerticalSpeedMS: Infinity, maxHorizontalSpeedMS: Infinity, maxTiltRad: Infinity });
+    events.push({ type: 'landed', timeS: endTimeS, vesselId: vessel.id, bodyId: body.id, descentSpeedMS: rest.descentSpeedMS, horizontalSpeedMS: rest.horizontalSpeedMS, settled: true });
+    return {
+      vessel: {
+        ...vessel,
+        motion: { kind: 'landed', longitudeRad, tiltRad },
+        angleRad: pose.angleRad,
+        angularRateRadS: pose.angularRateRadS,
+        sasHoldAngleRad: pose.angleRad,
         sasMode: sasMode === 'off' ? 'off' : 'hold',
         velocityReference: startReference,
         propellant,
@@ -840,7 +935,7 @@ function advanceLanded(
   const legsAreOut = hasLegs(assembly) && legsOut(vessel.legs, timeS, sim.catalog.tuning);
   // The tilt it touched down with (2026-12-12); upright when it has none.
   const tiltRad = vessel.motion.kind === 'landed' ? vessel.motion.tiltRad : undefined;
-  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, props, legsAreOut), timeS, contactShape(assembly, props, legsAreOut), tiltRad);
+  const pose = standingPose(body, assembly, props, legsAreOut, longitudeRad, timeS, sim.catalog.tuning, tiltRad);
 
   if (status.burning) {
     const thrustN = totalThrustN(status.burningEngines, airAt(body, 0).pressurePa);
@@ -891,7 +986,7 @@ function advanceLanded(
     burning = after;
   }
 
-  const after = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legsAreOut), timeS + dtS, contactShape(assembly, massProps(assembly, propellant), legsAreOut), tiltRad);
+  const after = standingPose(body, assembly, massProps(assembly, propellant), legsAreOut, longitudeRad, timeS + dtS, sim.catalog.tuning, tiltRad);
   const standing: VesselState = {
     ...vessel,
     propellant,
@@ -902,4 +997,26 @@ function advanceLanded(
   // What the ground does to a standing vessel: a day side's heat (Ember), thick air's crush (Vesper). Nothing on any other world.
   const ground = landedEffects(standing, longitudeRad, timeS, timeS + dtS, sim, flightRules.heatMultiplier, flightRules.structureFailure);
   return { vessel: ground.vessel, events: [...events, ...ground.events] };
+}
+
+/** Whether any foot could be on the ground: the centre of mass within the feet's reach (and a few metres) of the ground below it. */
+function nearGround(body: Body, r: Vec2, timeS: number, feet: readonly Foot[]): boolean {
+  const reachM = feet.reduce((most, foot) => Math.max(most, Math.hypot(foot.alongM, foot.acrossM) + foot.strokeM), 0) + 5;
+  return Math.hypot(r.x, r.y) - body.radiusM - terrainHeightM(body, longitudeOf(body, r, timeS)) < reachM;
+}
+
+/**
+ * Whether a vessel on its feet has come to rest (2026-12-12): moving slower than `settleSpeedMS` and turning slower than
+ * `settleRateRadS` against the ground under it, and its velocity against the ground changed this step by less than
+ * `settleAccelFraction` of gravity (so it is not merely at the top or bottom of a bounce, nor being lifted by its engines).
+ */
+function settledOnFeet(body: Body, r0: Vec2, v0: Vec2, r: Vec2, v: Vec2, angularRateRadS: number, dtS: number, ground: NonNullable<Tuning['legs']['ground']>): boolean {
+  const omega = body.rotationRateRadS;
+  const relX = v.x + omega * r.y;
+  const relY = v.y - omega * r.x;
+  if (Math.hypot(relX, relY) > ground.settleSpeedMS || Math.abs(angularRateRadS - omega) > ground.settleRateRadS) return false;
+  const startX = v0.x + omega * r0.y;
+  const startY = v0.y - omega * r0.x;
+  const gravityMS2 = body.mu / (r.x * r.x + r.y * r.y);
+  return Math.hypot(relX - startX, relY - startY) / dtS < ground.settleAccelFraction * gravityMS2;
 }

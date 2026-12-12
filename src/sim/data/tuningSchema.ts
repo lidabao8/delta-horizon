@@ -171,7 +171,27 @@ export const TuningSchema = z
      */
     crashBreakup: z.strictObject({ wholeVesselSpeedMS: positive, absorbFraction: positive }).optional(),
     /** Landing legs: how long they take to swing out or in, the most tilt a touchdown on them survives, and the height below which a descent with them stowed is warned about. */
-    legs: z.strictObject({ deployTimeS: positive, maxTiltRad: positive, warnBelowM: positive }),
+    legs: z.strictObject({
+      deployTimeS: positive,
+      maxTiltRad: positive,
+      warnBelowM: positive,
+      /**
+       * Feet on the ground (2026-12-12, KSP-like landings), for legs with a shock strut: the friction between a foot and the ground,
+       * when a vessel on its feet counts as at rest and stands (slower than `settleSpeedMS`, turning slower than `settleRateRadS`
+       * against the ground, and its speed changing by less than `settleAccelFraction` of gravity in a step), and the fastest a leg's
+       * spring may make the vessel bounce (rad/s; very light vessels are given a softer spring so the fixed step stays stable).
+       * Absent: a touchdown on legs settles at once, as before.
+       */
+      ground: z
+        .strictObject({
+          frictionCoefficient: nonNegative,
+          settleSpeedMS: positive,
+          settleRateRadS: positive,
+          settleAccelFraction: positive,
+          maxNaturalFrequencyRadS: positive,
+        })
+        .optional(),
+    }),
     /** The engineer's panel warns when a stage's thrust turns the vessel with more than this fraction of the control torque. */
     thrustOffsetWarnFraction: positive,
     autosaveIntervalS: positive,
