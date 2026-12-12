@@ -1,3 +1,4 @@
+import { angleDelta } from '../math/angles';
 import { describe, expect, it } from 'vitest';
 import { surfaceStateAt } from '../bodies/rotation';
 import { assessTouchdown, lowestCornerAltitude } from '../flight/contact';
@@ -105,12 +106,13 @@ describe('ground contact in the world', () => {
     expect(flightReadouts(vessel, world.timeS, sim).altitudeM).toBe(0);
   });
 
-  it('settles a tilted landing upright', () => {
+  it('keeps a tilted landing at the angle it touched down with (2026-12-12; it used to snap upright)', () => {
     const { world, event } = untilGround(capsuleAboveGround(1, 0, 0.3));
     expect(event.type).toBe('landed');
     const vessel = activeVessel(world)!;
     const { r } = vesselKinematics(vessel, world.timeS, sim);
-    expect(vessel.angleRad).toBeCloseTo(Math.atan2(r.y, r.x), 9);
+    expect(Math.abs(angleDelta(Math.atan2(r.y, r.x), vessel.angleRad))).toBeCloseTo(0.3, 2);
+    expect(vessel.motion.kind === 'landed' && vessel.motion.tiltRad).toBeCloseTo(angleDelta(Math.atan2(r.y, r.x), vessel.angleRad), 9);
   });
 
   it('destroys the vessel when it comes down too fast, naming the cause', () => {

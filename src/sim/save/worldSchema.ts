@@ -21,7 +21,7 @@ const Vec2Schema = z.strictObject({ x: finite, y: finite });
 const MotionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('physics'), r: Vec2Schema, v: Vec2Schema }),
   z.strictObject({ kind: z.literal('rails'), r0: Vec2Schema, v0: Vec2Schema, t0: finite }),
-  z.strictObject({ kind: z.literal('landed'), longitudeRad: finite }),
+  z.strictObject({ kind: z.literal('landed'), longitudeRad: finite, tiltRad: finite.optional() }),
 ]);
 
 const ParachuteSchema = z.discriminatedUnion('status', [

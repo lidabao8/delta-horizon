@@ -18,7 +18,15 @@ import { STANDARD_RULES, type GameRules } from '../career/rules';
 export type Motion =
   | { readonly kind: 'physics'; readonly r: Vec2; readonly v: Vec2 }
   | { readonly kind: 'rails'; readonly r0: Vec2; readonly v0: Vec2; readonly t0: number }
-  | { readonly kind: 'landed'; readonly longitudeRad: number };
+  | {
+      readonly kind: 'landed';
+      readonly longitudeRad: number;
+      /**
+       * Save format 24 (2026-12-12): the turn from local vertical it touched down with (rad, counter-clockwise positive), kept while
+       * it stands. Absent means upright: older saves, and vessels spawned on the ground.
+       */
+      readonly tiltRad?: number;
+    };
 
 /**
  * The landing legs, all moved together. They swing out or in over the tuned
