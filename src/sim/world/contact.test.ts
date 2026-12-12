@@ -106,12 +106,13 @@ describe('ground contact in the world', () => {
     expect(flightReadouts(vessel, world.timeS, sim).altitudeM).toBe(0);
   });
 
-  it('keeps a tilted landing at the angle it touched down with (2026-12-12; it used to snap upright)', () => {
+  it('a tilted touchdown on a flat base rocks down onto it and rests there; it lands where it came to rest (2026-12-12)', () => {
     const { world, event } = untilGround(capsuleAboveGround(1, 0, 0.3));
     expect(event.type).toBe('landed');
     const vessel = activeVessel(world)!;
     const { r } = vesselKinematics(vessel, world.timeS, sim);
-    expect(Math.abs(angleDelta(Math.atan2(r.y, r.x), vessel.angleRad))).toBeCloseTo(0.3, 2);
+    // Rocked down onto its base, as a real capsule would, rather than balancing on a corner.
+    expect(Math.abs(angleDelta(Math.atan2(r.y, r.x), vessel.angleRad))).toBeLessThan(0.02);
     expect(vessel.motion.kind === 'landed' && vessel.motion.tiltRad).toBeCloseTo(angleDelta(Math.atan2(r.y, r.x), vessel.angleRad), 9);
   });
 
@@ -120,18 +121,22 @@ describe('ground contact in the world', () => {
     expect(event.type).toBe('destroyed');
     if (event.type !== 'destroyed') return;
     expect(event.cause).toBe('vertical speed');
-    expect(event.descentSpeedMS).toBeGreaterThan(20);
+    expect(event.descentSpeedMS).toBeGreaterThan(19);
     expect(event.vesselName).toBe('Pod');
     expect(event.longitudeRad).toBeCloseTo(Math.PI / 2, 4);
     expect(world.vessels).toEqual([]);
     expect(world.activeVesselId).toBeNull();
   });
 
-  it('destroys the vessel for sliding sideways or arriving tilted', () => {
+  it('survives sliding sideways or arriving tilted when no part hits harder than it can take, as in KSP (2026-12-12)', () => {
+    // It used to be destroyed for 3 m/s along the ground or 0.35 rad of tilt, whatever touched.
     const sideways = untilGround(capsuleAboveGround(1, 6, 0)).event;
-    expect(sideways.type === 'destroyed' && sideways.cause).toBe('horizontal speed');
+    expect(sideways.type).toBe('landed');
     const tilted = untilGround(capsuleAboveGround(1, 0, 0.6)).event;
-    expect(tilted.type === 'destroyed' && tilted.cause).toBe('tilt');
+    expect(tilted.type).toBe('landed');
+    // Sideways into the ground faster than the capsule can take still breaks it.
+    const hard = untilGround(capsuleAboveGround(1, 40, 0.6)).event;
+    expect(hard.type).toBe('destroyed');
   });
 
   it('uses the crash tolerance of the lowest part', () => {

@@ -22,7 +22,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 24;
+export const SAVE_FORMAT_VERSION = 25;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -328,6 +328,9 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   // Version 24 (2026-12-12): a landed vessel's `tiltRad`, the tilt it touched down with. Optional, and absent in older saves, which
   // means upright, as every landed vessel stood before.
   23: (file) => file,
+  // Version 25 (2026-12-12): a landed vessel's `heightM`, the height it came to rest at, so landing no longer moves it. Optional,
+  // and absent in older saves, which means standing where it was placed before.
+  24: (file) => file,
 };
 
 /** Each tank's capacity (kg) of a raw vessel and its docked partners, by the key its propellant is stored under. */

@@ -98,7 +98,10 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
       const holds = (piece: VesselState, id: string): boolean => piece.blueprint.parts.some((part) => part.id === id || id.endsWith(`${DOCK_SEPARATOR}${part.id}`));
       const brokenPiece = crashed === undefined ? undefined : pieces.find((piece) => holds(piece, crashed));
       if (brokenPiece) {
-        pieces = pieces.filter((piece) => piece !== brokenPiece).map((piece) => settleOnGround(piece, timeAfterS, sim));
+        // With feet and hull points on the ground (2026-12-12) the rest simply falls on and meets the ground itself: moving it down
+        // here would be a visible jump.
+        const rigidGround = Boolean(sim.catalog.tuning.legs.ground);
+        pieces = pieces.filter((piece) => piece !== brokenPiece).map((piece) => (rigidGround ? piece : settleOnGround(piece, timeAfterS, sim)));
         const body = getBody(sim.bodies, brokenPiece.bodyId);
         const at = vesselKinematics(brokenPiece, timeAfterS, sim);
         const flown = brokenPiece.id === activeVesselId;

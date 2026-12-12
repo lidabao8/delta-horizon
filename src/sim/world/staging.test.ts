@@ -402,11 +402,12 @@ describe('a suborbital hop', () => {
     expect(peakM).toBeGreaterThan(2000);
     expect(openedAtM).toBeLessThan(catalog.tuning.parachuteOpenBelowM);
     expect(openedAtM).toBeGreaterThan(catalog.tuning.parachuteOpenBelowM - 100);
-    expect(landing.events.map((event) => event.type)).toEqual(['parachuteDeployed', 'landed']);
+    // 2026-12-12: the touchdown (with the speed it came down at) and the landing (once it is at rest) are separate now.
+    expect(landing.events.map((event) => event.type)).toEqual(['parachuteDeployed', 'touchdown', 'landed']);
     const landed = landing.events[1]!;
     // Slower than the engine's crash tolerance, with propellant still on board.
-    expect(landed.type === 'landed' && landed.descentSpeedMS).toBeLessThan(7);
-    expect(landed.type === 'landed' && landed.descentSpeedMS).toBeGreaterThan(2);
+    expect(landed.type === 'touchdown' && landed.descentSpeedMS).toBeLessThan(7);
+    expect(landed.type === 'touchdown' && landed.descentSpeedMS).toBeGreaterThan(2);
     const vessel = activeVessel(landing.world)!;
     expect(vessel.motion.kind).toBe('landed');
     // The parachute had SAS following retrograde; standing on the ground it holds upright instead.

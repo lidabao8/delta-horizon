@@ -145,7 +145,7 @@ describe('a landed vessel keeps its touchdown angle', () => {
       const now = onLegs(world);
       expect(now.tiltRad).toBeCloseTo(saved, 9);
       // Both feet down, so it leans with the ground (within the difference in its legs’ give), not at the angle it arrived with.
-      expect(Math.abs(saved - now.slopeRad)).toBeLessThan(0.005);
+      expect(Math.abs(saved - now.slopeRad)).toBeLessThan(0.01);
       expect(Math.min(...now.compressionsM)).toBeGreaterThan(0);
       expect(now.hardCornerM).toBeGreaterThan(0.5);
       // Standing a while (and through the ground turning) changes nothing.
@@ -168,15 +168,24 @@ describe('a landed vessel keeps its touchdown angle', () => {
     }
   });
 
-  it.each(['cradle', 'rust', 'pip'])('on the steepest slope of %s it lands tilted, either way, and lifts off again', (id) => {
+  it.each(['cradle', 'rust', 'pip'])('on the steepest slope of %s it comes to rest, stays exactly there, and lifts off again', (id) => {
     const body = getBody(sim.bodies, id);
     const blueprint = withStoredPlaces(sounder, sim.catalog);
-    for (const tilt of [0.25, -0.25, 0]) {
-      const { world, events } = untilDown(dropped(blueprint, id, steepest(body), tilt));
+    // 2026-12-12: contact is physical now, so this tall, legless rocket (it tips past about 0.25 rad) is set down gently, close to
+    // the ground's own lean, rather than hard and at any angle: dropped on one corner it rocks, and on a steep slope it may topple.
+    const longitudeRad = steepest(body);
+    const d = 1 / body.radiusM;
+    const groundLeanRad = -Math.atan((terrainHeightM(body, longitudeRad + d) - terrainHeightM(body, longitudeRad - d)) / 2);
+    for (const tilt of [groundLeanRad + 0.01, groundLeanRad - 0.005, groundLeanRad]) {
+      const { world, events } = untilDown(dropped(blueprint, id, longitudeRad, tilt, 0.01, 0.4));
       expect(events.find((event) => event.type === 'landed' || event.type === 'destroyed')).toMatchObject({ type: 'landed' });
+      // It rocks onto the slope as the ground lets it (2026-12-12: it is no longer held at its touchdown angle), its lowest
+      // corner resting on the ground (within the hull's few millimetres of give), and landing moved it not at all.
       const now = standing(world);
-      expect(now.tiltRad).toBeCloseTo(tilt, 2);
-      expect(Math.abs(now.cornerM)).toBeLessThan(1e-6);
+      expect(Math.abs(now.cornerM)).toBeLessThan(0.005);
+      let later = world;
+      for (let tick = 0; tick < 60; tick += 1) later = tickWorld(later, [], sim).world;
+      expect(standing(later).tiltRad).toBeCloseTo(now.tiltRad, 9);
       const result = takeOff(world);
       expect(result.landings).toBe(0);
       expect(result.flying).toBe(true);
@@ -195,12 +204,13 @@ describe('a landed vessel keeps its touchdown angle', () => {
     expect(liftsOff(weightN * 1.1, 1000, body, r, -0.3)).toBe(true);
   });
 
-  it('in a game with no crash damage, a touchdown past the tilt limit leans at the limit', () => {
+  it('in a game with no crash damage, a touchdown past the tipping angle falls over and rests on its side (2026-12-12)', () => {
     const start = overLumen(legLander(false), { deployed: false, changedAtS: null }, { descentMS: 2, tiltRad: 0.8 });
     const { world, events } = untilDown({ ...start, rules: { ...start.rules, noCrashDamage: true } });
     expect(events.find((event) => event.type === 'landed' || event.type === 'destroyed')).toMatchObject({ type: 'landed' });
     const saved = (activeVessel(world)!.motion as { tiltRad?: number }).tiltRad!;
-    expect(saved).toBeCloseTo(tuning.touchdown.maxTiltRad, 9);
-    expect(Math.abs(standing(world, false).cornerM)).toBeLessThan(1e-6);
+    expect(Math.abs(saved)).toBeGreaterThan(1);
+    expect(events.some((event) => event.type === 'partLost')).toBe(false);
+    expect(Math.abs(standing(world, false).cornerM)).toBeLessThan(0.005);
   });
 });

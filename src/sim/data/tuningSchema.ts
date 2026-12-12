@@ -11,6 +11,7 @@ export const TuningSchema = z
   .strictObject({
     /** Drag coefficient for air meeting a vessel side-on, applied to its side area. */
     sideDragCoefficient: positive,
+    /** The old all-at-once touchdown's limits: since 2026-12-12 used only where `legs.ground` is absent, or on a star. */
     touchdown: z.strictObject({
       maxHorizontalSpeedMS: positive,
       maxTiltRad: positive,
@@ -166,8 +167,10 @@ export const TuningSchema = z
     /**
      * Crashes break a vessel up part by part (2026-12-01, as in KSP): a touchdown too hard for the part that touches destroys that
      * part, which takes `absorbFraction` × its crash tolerance off the speed against the ground, and the rest is brought down onto
-     * the ground to meet it with its next part. A touchdown faster than `wholeVesselSpeedMS` destroys everything at once, as does tilt
-     * alone; debris always breaks whole. Absent: any unsafe touchdown destroys the whole vessel, as before.
+     * the ground to meet it with its next part. A touchdown faster than `wholeVesselSpeedMS` destroys everything at once; debris always
+     * breaks whole. With `legs.ground` (2026-12-12) every part's corners meet the ground physically, and a part breaks only when its
+     * corner hits faster than its own crash tolerance (a fresh hit by its whole speed against the ground, a sliding one by its speed
+     * into the ground); tilt alone breaks nothing. Absent: any unsafe touchdown destroys the whole vessel, as before.
      */
     crashBreakup: z.strictObject({ wholeVesselSpeedMS: positive, absorbFraction: positive }).optional(),
     /** Landing legs: how long they take to swing out or in, the most tilt a touchdown on them survives, and the height below which a descent with them stowed is warned about. */
@@ -180,7 +183,9 @@ export const TuningSchema = z
        * when a vessel on its feet counts as at rest and stands (slower than `settleSpeedMS`, turning slower than `settleRateRadS`
        * against the ground, and its speed changing by less than `settleAccelFraction` of gravity in a step), and the fastest a leg's
        * spring may make the vessel bounce (rad/s; very light vessels are given a softer spring so the fixed step stays stable).
-       * Absent: a touchdown on legs settles at once, as before.
+       * Since 2026-12-12 it applies to every part's corners too, not only feet (friction raised 0.3 → 0.4 then, the user: "when sliding
+       * sideways on the ground have more friction"), and a vessel counts as at rest only while points pushing on it from the ground
+       * reach both sides of its center of mass. Absent: a touchdown on legs settles at once, as before.
        */
       ground: z
         .strictObject({

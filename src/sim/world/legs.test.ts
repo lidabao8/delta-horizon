@@ -65,14 +65,17 @@ describe('landing legs and ground contact', () => {
     expect(outcome(untilDown(overLumen(lander(), STOWED, fast)).events)).toMatchObject({ type: 'destroyed' });
   });
 
-  it('survives a 25° touchdown on a wide stance, which is lost without legs', () => {
+  it('survives a 25° touchdown on a wide stance, which tips over without legs', () => {
     const assembly = assemble(lander(), catalog);
     const tipRad = legTipAngleRad(assembly, massProps(assembly, { tank: Math.PI * 0.625 ** 2 * 2 * 1000 }))!;
     expect(tipRad).toBeGreaterThan((25 * Math.PI) / 180);
     expect(tipRad).toBeLessThan(tuning.legs.maxTiltRad);
     const tilted = { descentMS: 2, tiltRad: (25 * Math.PI) / 180 };
     expect(outcome(untilDown(overLumen(lander(), OUT, tilted)).events)).toMatchObject({ type: 'landed' });
-    expect(outcome(untilDown(overLumen(lander(false), STOWED, tilted)).events)).toMatchObject({ type: 'destroyed', cause: 'tilt' });
+    // Without legs it is no longer destroyed for the tilt alone (2026-12-12, as in KSP): it tips over and comes to rest on its side.
+    const bare = untilDown(overLumen(lander(false), STOWED, tilted));
+    expect(outcome(bare.events)).toMatchObject({ type: 'landed' });
+    expect(Math.abs((activeVessel(bare.world)!.motion as { tiltRad: number }).tiltRad)).toBeGreaterThan(1);
   });
 
   it('reports a too-fast landing at 25° on legs as too fast, not as tilt', () => {
@@ -80,14 +83,18 @@ describe('landing legs and ground contact', () => {
     expect(outcome(untilDown(overLumen(lander(), OUT, tooFast)).events)).toMatchObject({ type: 'destroyed', cause: 'vertical speed' });
   });
 
-  it('a lander deploys its legs on the way down and lands where it would be lost without them', () => {
+  it('a lander deploys its legs on the way down and lands upright where it would tip over without them', () => {
     // Dropped from 15 m it meets the ground at about 7 m/s (2026-12-12: from 30 m at 3 m/s, 10 m/s on one sprung foot tips it over).
     const start = (blueprint: Blueprint) => overLumen(blueprint, STOWED, { gapM: 15, descentMS: 0, tiltRad: 0.4 });
     const pressG = (step: number) => (step === 0 ? [{ type: 'toggleLegs' as const }] : []);
     const withLegs = untilDown(start(lander()), pressG);
     expect(withLegs.events.map((event) => event.type)).toContain('legsMoving');
     expect(outcome(withLegs.events)).toMatchObject({ type: 'landed' });
-    expect(outcome(untilDown(start(lander(false))).events)).toMatchObject({ type: 'destroyed' });
+    expect(Math.abs((activeVessel(withLegs.world)!.motion as { tiltRad: number }).tiltRad)).toBeLessThan(0.2);
+    // Without legs it is no longer destroyed outright (2026-12-12): it falls over onto its side, or breaks a part doing so.
+    const bare = untilDown(start(lander(false)));
+    const vessel = activeVessel(bare.world);
+    expect(vessel === undefined || Math.abs((vessel.motion as { tiltRad?: number }).tiltRad ?? 0) > 1).toBe(true);
   });
 });
 
@@ -113,31 +120,33 @@ describe('deploying and stowing', () => {
     expect(activeVessel(none.world)!.legs).toEqual(STOWED);
   });
 
-  it('settles legs caught mid-swing at touchdown: stowed, and they never move under the landed vessel', () => {
+  it('settles legs caught mid-swing at touchdown, and they never move under the landed vessel', () => {
     // Pressed half a second before touchdown: they cannot be out in time.
     const start = overLumen(lander(), STOWED, { gapM: 2.4, descentMS: 5 });
     const { world: landedWorld, events } = untilDown(start, (step) => (step === 0 ? [{ type: 'toggleLegs' }] : []));
     expect(outcome(events)).toMatchObject({ type: 'landed' });
     let world = landedWorld;
-    expect(activeVessel(world)!.legs).toEqual(STOWED);
+    // Landing now waits until the vessel has come to rest (2026-12-12), by which time the legs have finished their swing.
+    expect(activeVessel(world)!.legs.changedAtS).toBeNull();
     const lowest = () => {
       const vessel = activeVessel(world)!;
       const assembly = assemble(vessel.blueprint, catalog);
       const { r, angleRad } = vesselKinematics(vessel, world.timeS, sim);
       // Milestone LF: against the ground there (Lumen has low hills).
-      return lowestCorner(lumen, r, angleRad, contactShape(assembly, massProps(assembly, vessel.propellant), false), bodyRotationAt(lumen, world.timeS)).altitudeM;
+      return lowestCorner(lumen, r, angleRad, contactShape(assembly, massProps(assembly, vessel.propellant), vessel.legs.deployed), bodyRotationAt(lumen, world.timeS)).altitudeM;
     };
-    const { longitudeRad: longitude, tiltRad } = activeVessel(world)!.motion as { longitudeRad: number; tiltRad?: number };
+    const motion = activeVessel(world)!.motion;
     // Within a centimetre: an upright landed vessel on one of Lumen's gentle slopes floats a corner 0.6 m off the axis by about
     // slope × 0.6 m (before terrain: within a few micrometres); one that keeps a touchdown tilt (2026-12-12) rests that corner on it.
-    expect(Math.abs(lowest())).toBeLessThan(0.01);
+    // On its feet, squashed by its weight (a few centimetres on Lumen), or resting on a hard corner (a few millimetres in).
+    expect(Math.abs(lowest())).toBeLessThan(0.05);
     const settled = lowest();
     for (let step = 0; step < 300; step += 1) world = tickWorld(world, [], sim).world;
     world = tickWorld(world, [{ type: 'setWarp', index: warpToIndex(tuning) }], sim).world;
     for (let step = 0; step < 30; step += 1) world = tickWorld(world, [], sim).world;
     // It does not move under the vessel: the same height after standing and warping.
     expect(Math.abs(lowest() - settled)).toBeLessThan(5e-6);
-    expect(activeVessel(world)!.motion).toEqual({ kind: 'landed', longitudeRad: longitude, tiltRad });
+    expect(activeVessel(world)!.motion).toEqual(motion);
   });
 
   it('adds the legs’ faces to the end-on drag only while they are out', () => {

@@ -24,6 +24,50 @@ export interface Foot {
   readonly damperNsPerM: number;
   /** The leg's crash tolerance: a foot meeting the ground faster than this breaks the leg off. */
   readonly crashToleranceMS: number;
+  /**
+   * A rigid point of the hull (2026-12-12, the user: "make it like ksp where even non landing leg parts can land"): a corner of a
+   * part's contact rectangle, `legId` naming that part. It has no spring: the ground stops it dead (no bounce) and holds it by
+   * friction. `strokeM` is how far it may sink before it is lifted straight out.
+   */
+  readonly hull?: true;
+}
+
+/**
+ * A hull point may sink this far (m) into the ground before the vessel is lifted straight back out (by position only, so no bounce
+ * comes of it). A little give, so a vessel resting on the ground is not moved every step.
+ */
+export const HULL_MAX_SINK_M = 0.004;
+
+/** How far to each side of the center of mass the points on the ground must reach for the vessel to count as held up (2026-12-12). */
+const SUPPORT_MARGIN_M = 0.001;
+
+/**
+ * The hull's rigid points (2026-12-12): each corner of the contact shape, once (corners shared by two parts count once, for the
+ * part listed first). `crashToleranceMS` gives each part's crash tolerance: a point meeting the ground faster breaks that part.
+ */
+export function hullPoints(shape: ContactShape, crashToleranceMS: (partId: string) => number): Foot[] {
+  const points: Foot[] = [];
+  const seen = new Set<string>();
+  for (const rect of shape) {
+    for (const alongM of [rect.alongMinM, rect.alongMaxM]) {
+      for (const acrossM of [rect.acrossMinM, rect.acrossMaxM]) {
+        const key = `${alongM}|${acrossM}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        points.push({
+          legId: rect.bottomPartId,
+          alongM,
+          acrossM,
+          strokeM: HULL_MAX_SINK_M,
+          springNPerM: 0,
+          damperNsPerM: 0,
+          crashToleranceMS: crashToleranceMS(rect.bottomPartId),
+          hull: true,
+        });
+      }
+    }
+  }
+  return points;
 }
 
 /** The deployed legs with shock struts, as feet relative to the centre of mass. Empty when there are none. */
@@ -117,12 +161,23 @@ export function verticalEffectiveKg(foot: Pick<Foot, 'alongM' | 'acrossM'>, angl
 export interface FeetStep {
   readonly r: Vec2;
   readonly v: Vec2;
+  /** The vessel's angle after the step (a hull point's lift may turn it a hair, 2026-12-12). */
+  readonly angleRad: number;
   readonly angularRateRadS: number;
   /** How many feet are on the ground. */
   readonly touching: number;
-  /** A leg whose foot met the ground faster than it can take (the first such), and that speed; the caller breaks it off. */
+  /**
+   * A leg whose foot met the ground faster than it can take (the first such), and that speed; the caller breaks it off. A hull
+   * point too (2026-12-12): then `brokenIsHull` is true and the id names the part that hit.
+   */
   readonly brokenLegId: string | null;
   readonly brokenSpeedMS: number;
+  readonly brokenIsHull: boolean;
+  /**
+   * Whether the points pushing on it from the ground hold the vessel up from both sides of its center of mass, seen across the pull of gravity
+   * (2026-12-12). Only then can it be at rest: on one corner, or on points all to one side, it is still rocking or tipping.
+   */
+  readonly supported: boolean;
 }
 
 export interface FeetInput {
@@ -141,6 +196,12 @@ export interface FeetInput {
   readonly maxNaturalFrequencyRadS: number;
   /** A foot this fast into the ground breaks its leg (false in a game with no crash damage). */
   readonly legsCanBreak: boolean;
+  /**
+   * Where the vessel was at the start of the step (2026-12-12): a point that was off the ground then is a fresh hit, judged by its
+   * whole speed against the ground (sliding in counts, as in KSP); one already on the ground only by its speed into it. Left out:
+   * only the speed into the ground counts.
+   */
+  readonly start?: { readonly r: Vec2; readonly angleRad: number; readonly rotationRad: number };
 }
 
 /**
@@ -177,9 +238,17 @@ export function stepFeet(input: FeetInput): FeetStep {
   let vx = input.v.x;
   let vy = input.v.y;
   let w = input.angularRateRadS;
+  let angleRad = input.angleRad;
   let touching = 0;
   let brokenLegId: string | null = null;
   let brokenSpeedMS = 0;
+  let brokenIsHull = false;
+  // Where the points on the ground sit across the pull of gravity, from the center of mass (for `supported`).
+  const radiusM = Math.hypot(rx, ry);
+  const acrossX = -ry / radiusM;
+  const acrossY = rx / radiusM;
+  let leftmostM = Infinity;
+  let rightmostM = -Infinity;
   const apply = (dx: number, dy: number, jx: number, jy: number): void => {
     vx += jx / massKg;
     vy += jy / massKg;
@@ -194,18 +263,25 @@ export function stepFeet(input: FeetInput): FeetStep {
   for (const foot of input.feet) {
     const p = footPoint({ x: rx, y: ry }, input.angleRad, foot);
     const ground = groundAt(body, p, input.rotationRad);
-    if (ground.depthM <= 0) continue;
-    touching += 1;
+    if (ground.depthM <= 0 && !foot.hull) continue;
     const n = ground.normal;
     const dx = p.x - rx;
     const dy = p.y - ry;
     const partial = { foot, px: p.x, py: p.y, dx, dy, nx: n.x, ny: n.y };
     const along = footVelocity(partial);
     const normalSpeed = along.x * n.x + along.y * n.y;
-    if (input.legsCanBreak && -normalSpeed > foot.crashToleranceMS) {
+    // A hull point still just above the ground but reaching it within the next step is held too ("speculative" contact: it may
+    // come no faster than to arrive exactly on the ground), so two corners hitting a hair apart share the stop instead of the first
+    // one spinning the vessel. Its hit is judged now, since it will not be met at speed later.
+    if (ground.depthM <= 0 && (normalSpeed >= 0 || ground.depthM - normalSpeed * dtS <= 0)) continue;
+    if (ground.depthM > 0) touching += 1;
+    const fresh = input.start !== undefined && groundAt(body, footPoint(input.start.r, input.start.angleRad, foot), input.start.rotationRad).depthM <= 0;
+    const hitMS = normalSpeed >= 0 ? 0 : fresh ? Math.hypot(along.x, along.y) : -normalSpeed;
+    if (input.legsCanBreak && hitMS > foot.crashToleranceMS) {
       if (brokenLegId === null) {
         brokenLegId = foot.legId;
-        brokenSpeedMS = -normalSpeed;
+        brokenSpeedMS = hitMS;
+        brokenIsHull = foot.hull === true;
       }
       continue;
     }
@@ -229,12 +305,20 @@ export function stepFeet(input: FeetInput): FeetStep {
   // share the load instead of the first one taking it all.
   for (let pass = 0; pass < FOOT_PASSES; pass += 1) {
     for (const c of contacts) {
-      // The damper is taken implicitly: the push is spring + c × (speed into the ground after the push), never pulling.
       let along = footVelocity(c);
       const normalSpeed = along.x * c.nx + along.y * c.ny;
-      const damping = c.foot.damperNsPerM * dtS;
-      const wanted = (c.springImpulse - damping * normalSpeed - c.pushImpulse) / (1 + damping * c.inverseNormal);
-      const push = Math.max(0, c.pushImpulse + wanted);
+      let push: number;
+      if (c.foot.hull) {
+        // A hull point: the push stops its speed into the ground (no bounce; sinking in is undone by position below). One just above
+        // the ground may come on only as fast as arrives exactly on it next step.
+        const outMS = c.depthM > 0 ? 0 : c.depthM / dtS;
+        push = Math.max(0, c.pushImpulse + (outMS - normalSpeed) / c.inverseNormal);
+      } else {
+        // The damper is taken implicitly: the push is spring + c × (speed into the ground after the push), never pulling.
+        const damping = c.foot.damperNsPerM * dtS;
+        const wanted = (c.springImpulse - damping * normalSpeed - c.pushImpulse) / (1 + damping * c.inverseNormal);
+        push = Math.max(0, c.pushImpulse + wanted);
+      }
       apply(c.dx, c.dy, c.nx * (push - c.pushImpulse), c.ny * (push - c.pushImpulse));
       c.pushImpulse = push;
       // Friction along the ground, up to μ × the push: it holds the foot, or lets it slide.
@@ -248,6 +332,13 @@ export function stepFeet(input: FeetInput): FeetStep {
       c.frictionImpulse = friction;
     }
   }
+  // The points that bear weight after the passes (one resting exactly on the ground, held there, counts too).
+  for (const c of contacts) {
+    if (c.pushImpulse <= 0) continue;
+    const acrossM = c.dx * acrossX + c.dy * acrossY;
+    leftmostM = Math.min(leftmostM, acrossM);
+    rightmostM = Math.max(rightmostM, acrossM);
+  }
   for (const c of contacts) {
     if (c.depthM <= c.foot.strokeM) continue;
     // Bottomed out: the hard stop takes out the rest of the speed into the ground and lifts the vessel back to the end of the stroke.
@@ -257,14 +348,26 @@ export function stepFeet(input: FeetInput): FeetStep {
       const stop = -stillIn / c.inverseNormal;
       apply(c.dx, c.dy, c.nx * stop, c.ny * stop);
     }
-    // Lift it back out, counting what an earlier foot's lift already did along this foot's normal (two feet must not both lift it).
-    const outM = c.depthM - c.foot.strokeM - ((rx - input.r.x) * c.nx + (ry - input.r.y) * c.ny);
+    // Lift it back out, counting what an earlier lift already did at this point along its normal (two must not both lift it).
+    const turnedRad = angleRad - input.angleRad;
+    const movedM = (rx - input.r.x - turnedRad * c.dy) * c.nx + (ry - input.r.y + turnedRad * c.dx) * c.ny;
+    const outM = c.depthM - c.foot.strokeM - movedM;
     if (outM > 0) {
-      rx += c.nx * outM;
-      ry += c.ny * outM;
+      if (c.foot.hull) {
+        // A hull point is lifted the way a push there would move the vessel, partly turning it (2026-12-12): lifted straight up, a
+        // vessel lying on two corners raised the other one off the ground, which then fell back each other step, a jitter that kept
+        // it from ever counting as at rest.
+        const lift = outM / c.inverseNormal;
+        rx += (c.nx * lift) / massKg;
+        ry += (c.ny * lift) / massKg;
+        angleRad += ((c.dx * c.ny - c.dy * c.nx) * lift) / inertiaKgM2;
+      } else {
+        rx += c.nx * outM;
+        ry += c.ny * outM;
+      }
     }
   }
-  return { r: { x: rx, y: ry }, v: { x: vx, y: vy }, angularRateRadS: w, touching, brokenLegId, brokenSpeedMS };
+  return { r: { x: rx, y: ry }, v: { x: vx, y: vy }, angleRad, angularRateRadS: w, touching, brokenLegId, brokenSpeedMS, brokenIsHull, supported: leftmostM < -SUPPORT_MARGIN_M && rightmostM > SUPPORT_MARGIN_M };
 }
 
 /** How far each foot's strut is pushed in (m, 0 to its stroke), for a vessel at `r` and `angleRad`. For drawing the legs. */

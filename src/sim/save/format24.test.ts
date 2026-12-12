@@ -14,8 +14,8 @@ const catalog = sim.catalog;
 const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 
 describe('save format 24', () => {
-  it('is the current format', () => {
-    expect(SAVE_FORMAT_VERSION).toBe(24);
+  it('was followed by format 25 (landed height, 2026-12-12)', () => {
+    expect(SAVE_FORMAT_VERSION).toBe(25);
   });
 
   it('loads a version 23 save with its landed vessel upright, as it stood, and saves it unchanged but for the version', () => {
@@ -26,7 +26,7 @@ describe('save format 24', () => {
     const { r, angleRad } = vesselKinematics(vessel, loaded.world.timeS, sim);
     expect(angleDelta(Math.atan2(r.y, r.x), angleRad)).toBe(0);
     const saved = serializeSave(loaded, catalog);
-    expect(saved.formatVersion).toBe(24);
+    expect(saved.formatVersion).toBe(SAVE_FORMAT_VERSION);
     expect(JSON.parse(JSON.stringify(saved.world.vessels))).toEqual(raw.world.vessels);
   });
 

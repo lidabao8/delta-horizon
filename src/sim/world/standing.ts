@@ -39,6 +39,16 @@ export function standingPose(body: Body, assembly: Assembly, props: MassProps, l
 }
 
 /**
+ * Where a landed vessel is (2026-12-12): exactly where it came to rest when its landed motion holds the height it rested at
+ * (`heightM`, its centre of mass above the ground under it), with its tilt; otherwise (old saves, vessels spawned on the ground) as
+ * `standingPose` places it. Landing is then only a status: it neither moves nor turns the vessel.
+ */
+export function restingPose(body: Body, assembly: Assembly, props: MassProps, legsAreOut: boolean, longitudeRad: number, timeS: number, tuning: Tuning, tiltRad?: number, heightM?: number): LandedPose {
+  if (heightM === undefined) return standingPose(body, assembly, props, legsAreOut, longitudeRad, timeS, tuning, tiltRad);
+  return landedPose(body, longitudeRad, heightM, timeS, undefined, tiltRad);
+}
+
+/**
  * How far each leg's shock strut is pushed in by the ground (m), by part id, for a vessel at `r` and `angleRad` (2026-12-12): for
  * drawing its legs squashed. Undefined when none is pushed in.
  */

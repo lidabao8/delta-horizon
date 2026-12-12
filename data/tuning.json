@@ -40,7 +40,7 @@
     "deployTimeS": 1.5,
     "maxTiltRad": 0.6,
     "warnBelowM": 2000,
-    "ground": { "frictionCoefficient": 0.3, "settleSpeedMS": 0.12, "settleRateRadS": 0.03, "settleAccelFraction": 0.1, "maxNaturalFrequencyRadS": 25 }
+    "ground": { "frictionCoefficient": 0.4, "settleSpeedMS": 0.12, "settleRateRadS": 0.03, "settleAccelFraction": 0.1, "maxNaturalFrequencyRadS": 25 }
   },
   "thrustOffsetWarnFraction": 0.5,
   "autosaveIntervalS": 180,

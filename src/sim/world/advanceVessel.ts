@@ -20,8 +20,8 @@ import { dragProfile } from '../vessel/drag';
 import { fullMassFlowKgS, ispAt, thrustAt } from '../vessel/engine';
 import { NODE_DONE_BELOW_MS } from '../orbit/maneuver';
 import { contactShape, hasLegs, legTipAngleRad, massProps, type MassProps } from '../vessel/massProps';
-import { footPoint, groundAt, stepFeet, type Foot } from '../flight/suspension';
-import { activeFeet, hardContactShape, standingPose } from './standing';
+import { footPoint, groundAt, hullPoints, stepFeet, type Foot } from '../flight/suspension';
+import { activeFeet, hardContactShape, restingPose, standingPose } from './standing';
 import { legsOut, settledLegs } from './legs';
 import { activeEngine, nextStageToFire } from '../vessel/staging';
 import { drainPools, feedPlan, fireableEngines, type FeedPlan, type PlannedEngine } from '../vessel/feed';
@@ -557,15 +557,23 @@ function advanceFlying(
   let v = { x: next.vx, y: next.vy };
   const endTimeS = timeS + dtS;
 
-  // Feet on shock struts (2026-12-12, KSP-like landings): near the ground, each deployed leg's foot pushes, damps and grips. They
-  // stand in for those legs' rigid rectangles in the contact shape; a touchdown on them is no longer settled at once but flown
-  // until the vessel comes to rest (see below). Everything else, and every vessel without such feet, is exactly as before.
-  const feet = checkContact ? activeFeet(assembly, props, legsAreOut, tuning) : [];
+  // Feet on shock struts and rigid hull points (2026-12-12, KSP-like landings): near the ground, each deployed leg's foot pushes,
+  // damps and grips, and every corner of the rest of the contact shape is a rigid point the ground stops, holds by friction and
+  // breaks if it hits harder than its part can take. A vessel rests on whatever touches, tips over if it is not balanced, and
+  // counts as landed only once it has come to rest (below). A tuning without feet on the ground, and a star, keep the old
+  // all-at-once touchdown.
   const ground = tuning.legs.ground;
-  let feetTouching = 0;
-  let brokenLegId: string | null = null;
-  let brokenLegSpeedMS = 0;
-  if (feet.length > 0 && ground && nearGround(body, r, endTimeS, feet)) {
+  const feet = checkContact ? activeFeet(assembly, props, legsAreOut, tuning) : [];
+  const toleranceOf = (partId: string): number =>
+    assembly.allParts.find((part) => part.instanceId === partId)?.def.crashToleranceMS ?? assembly.core.at(-1)!.def.crashToleranceMS;
+  const rigidGround = Boolean(ground) && !body.isStar;
+  const points = checkContact && rigidGround ? [...feet, ...hullPoints(hardContactShape(assembly, props, legsAreOut, feet), toleranceOf)] : feet;
+  let touchingPoints = 0;
+  let supported = false;
+  let brokenPartId: string | null = null;
+  let brokenSpeedMS = 0;
+  let brokenIsHull = false;
+  if (points.length > 0 && ground && nearGround(body, r, endTimeS, points)) {
     const stepped = stepFeet({
       body,
       rotationRad: bodyRotationAt(body, endTimeS),
@@ -576,34 +584,38 @@ function advanceFlying(
       massKg,
       inertiaKgM2: props.inertiaKgM2,
       dtS,
-      feet,
+      feet: points,
       frictionCoefficient: ground.frictionCoefficient,
       maxNaturalFrequencyRadS: ground.maxNaturalFrequencyRadS,
       legsCanBreak: !flightRules.noCrashDamage && !body.isStar,
+      start: { r: r0, angleRad: vessel.angleRad, rotationRad: bodyRotationAt(body, timeS) },
     });
-    brokenLegId = stepped.brokenLegId;
-    brokenLegSpeedMS = stepped.brokenSpeedMS;
+    brokenPartId = stepped.brokenLegId;
+    brokenSpeedMS = stepped.brokenSpeedMS;
+    brokenIsHull = stepped.brokenIsHull;
     if (stepped.touching > 0) {
-      // A foot that was off the ground at the start of the step: a touchdown (a thump, and the speed it came down at).
+      // A point that was off the ground at the start of the step: a touchdown (a thump, and the speed it came down at).
       const startRotationRad = bodyRotationAt(body, timeS);
-      if (!feet.some((foot) => groundAt(body, footPoint(r0, vessel.angleRad, foot), startRotationRad).depthM > 0)) {
+      if (!points.some((point) => groundAt(body, footPoint(r0, vessel.angleRad, point), startRotationRad).depthM > 0)) {
         const touch = assessTouchdown(body, r, v, next.angleRad, { maxVerticalSpeedMS: Infinity, maxHorizontalSpeedMS: Infinity, maxTiltRad: Infinity });
         events.push({ type: 'touchdown', timeS: endTimeS, vesselId: vessel.id, bodyId: body.id, descentSpeedMS: touch.descentSpeedMS, horizontalSpeedMS: touch.horizontalSpeedMS });
       }
-      feetTouching = stepped.touching;
+      touchingPoints = stepped.touching;
+      supported = stepped.supported;
       r = stepped.r;
       v = stepped.v;
-      next = { ...next, rx: r.x, ry: r.y, vx: v.x, vy: v.y, angularRateRadS: stepped.angularRateRadS };
+      next = { ...next, rx: r.x, ry: r.y, vx: v.x, vy: v.y, angleRad: stepped.angleRad, angularRateRadS: stepped.angularRateRadS };
     }
   }
 
-  const contact = checkContact
-    ? lowestCorner(body, r, next.angleRad, feet.length > 0 ? hardContactShape(assembly, props, legsAreOut, feet) : contactShape(assembly, props, legsAreOut), bodyRotationAt(body, endTimeS))
-    : null;
+  // The old all-at-once touchdown: only with no feet on the ground in the tuning, or on a star.
+  const contact =
+    checkContact && !rigidGround
+      ? lowestCorner(body, r, next.angleRad, feet.length > 0 ? hardContactShape(assembly, props, legsAreOut, feet) : contactShape(assembly, props, legsAreOut), bodyRotationAt(body, endTimeS))
+      : null;
   // Crashes break a vessel up part by part (2026-12-01, as in KSP): a touchdown too fast for the part that touches, but slower than
   // `crashBreakup.wholeVesselSpeedMS`, destroys that part, which takes `absorbFraction` × its crash tolerance off the speed against
-  // the ground; the rest flies on (the caller brings it down onto the ground) to meet it with its next part. Tilt alone still destroys
-  // the vessel, and debris breaks whole, as before.
+  // the ground; the rest flies on to meet the ground with its next part. Debris breaks whole, as before.
   let impactPartId: string | null = null;
   if (contact && contact.altitudeM <= 0 && tuning.crashBreakup && !flightRules.noCrashDamage && !body.isStar && !vessel.isDebris) {
     const limits = touchdownLimits(assembly, props, contact.partId, legsAreOut, tuning);
@@ -614,16 +626,27 @@ function advanceFlying(
     if (speedFailed && touching && touching.parentId !== null && impactMS <= tuning.crashBreakup.wholeVesselSpeedMS) {
       impactPartId = touching.instanceId;
       const keep = Math.max(0, 1 - (touching.def.crashToleranceMS * tuning.crashBreakup.absorbFraction) / Math.max(impactMS, 1e-9));
-      const ground = rotatingFrameVelocity(body, r);
-      v = { x: ground.x + (v.x - ground.x) * keep, y: ground.y + (v.y - ground.y) * keep };
+      const groundVelocity = rotatingFrameVelocity(body, r);
+      v = { x: groundVelocity.x + (v.x - groundVelocity.x) * keep, y: groundVelocity.y + (v.y - groundVelocity.y) * keep };
     }
   }
-  // A foot that met the ground faster than its leg can take breaks the leg off (as a part broken on the ground: the rest flies on, to
-  // land on its other feet or hit with its next part). Where parts do not break one by one (debris, or a tuning without it), the
-  // whole vessel is lost, as a rigid leg's too-fast touchdown always was.
-  if (brokenLegId !== null && impactPartId === null) {
-    if (tuning.crashBreakup && !vessel.isDebris && brokenLegSpeedMS <= tuning.crashBreakup.wholeVesselSpeedMS) impactPartId = brokenLegId;
-    else {
+  // A foot or hull point that met the ground faster than its part can take breaks that part off (the rest flies on, to land on its
+  // other feet or hit with its next part; a hull part's crumpling takes `absorbFraction` × its tolerance off the speed, as above).
+  // The root part going takes the vessel with it. Where parts do not break one by one (debris, a tuning without it, or a hit faster
+  // than `wholeVesselSpeedMS`), the whole vessel is lost.
+  if (brokenPartId !== null && impactPartId === null) {
+    // The root part breaking takes the whole vessel: reported here, with the speed it hit at.
+    const brokenPart = massParts(assembly).find((part) => part.instanceId === brokenPartId);
+    const rootBroken = brokenIsHull && brokenPart !== undefined && brokenPart.parentId === null && !brokenPart.def.overlay;
+    if (tuning.crashBreakup && !vessel.isDebris && !rootBroken && brokenSpeedMS <= tuning.crashBreakup.wholeVesselSpeedMS) {
+      impactPartId = brokenPartId;
+      if (brokenIsHull) {
+        const keep = Math.max(0, 1 - (toleranceOf(brokenPartId) * tuning.crashBreakup.absorbFraction) / Math.max(brokenSpeedMS, 1e-9));
+        const groundVelocity = rotatingFrameVelocity(body, r);
+        v = { x: groundVelocity.x + (v.x - groundVelocity.x) * keep, y: groundVelocity.y + (v.y - groundVelocity.y) * keep };
+        next = { ...next, vx: v.x, vy: v.y };
+      }
+    } else {
       const touch = assessTouchdown(body, r, v, next.angleRad, { maxVerticalSpeedMS: Infinity, maxHorizontalSpeedMS: Infinity, maxTiltRad: Infinity });
       events.push({
         type: 'destroyed',
@@ -633,7 +656,7 @@ function advanceFlying(
         isDebris: vessel.isDebris,
         bodyId: body.id,
         longitudeRad: longitudeAt(body, r, endTimeS),
-        cause: 'vertical speed',
+        cause: touch.descentSpeedMS >= touch.horizontalSpeedMS ? 'vertical speed' : 'horizontal speed',
         descentSpeedMS: touch.descentSpeedMS,
         horizontalSpeedMS: touch.horizontalSpeedMS,
         tiltRad: touch.tiltRad,
@@ -672,9 +695,8 @@ function advanceFlying(
       return { vessel: null, events };
     }
 
-    // Safe: it settles on the spot and turns with the ground, keeping the tilt it touched down with (2026-12-12; it used to snap
-    // upright). A sandbox's "no crash damage" settles a touchdown past the tilt limit too: that one leans at the limit.
-    // The legs settle where they count: a landed vessel's legs never move under it.
+    // Safe (only with no feet on the ground in the tuning): it settles on the spot and turns with the ground, keeping its tilt
+    // (clamped to the limit).
     const tiltRad = clamp(angleDelta(Math.atan2(r.y, r.x), next.angleRad), -limits.maxTiltRad, limits.maxTiltRad);
     const pose = standingPose(body, assembly, massProps(assembly, propellant), legsAreOut, longitudeRad, endTimeS, tuning, tiltRad);
     events.push({
@@ -705,23 +727,23 @@ function advanceFlying(
     };
   }
 
-  // At rest on its feet (2026-12-12): slow against the ground, hardly turning against it, and no longer being pushed about (the
-  // springs carry it, and its engines do not lift it), it stands, keeping the tilt it came to rest at. The touchdown itself was
-  // judged foot by foot above; the "landed" event comes now, when it has stopped.
-  if (feetTouching > 0 && ground && impactPartId === null && settledOnFeet(body, r0, v0, r, v, next.angularRateRadS, dtS, ground)) {
+  // At rest on the ground (2026-12-12): touching, slow against the ground, hardly turning against it, and no longer being pushed
+  // about (the ground carries it, and its engines do not lift it), it counts as landed. Landed is only a status: it stays exactly
+  // where it came to rest, at the height and tilt it has now (stored in its landed motion), so the switch moves and turns it not at
+  // all (the user: "no movement of the craft or rotation or any visible twitch, it should just show landed if speed is low enough").
+  if (touchingPoints > 0 && supported && ground && impactPartId === null && settledOnFeet(body, r0, v0, r, v, next.angularRateRadS, dtS, ground)) {
     const longitudeRad = longitudeAt(body, r, endTimeS);
-    const tiltRad = clamp(angleDelta(Math.atan2(r.y, r.x), next.angleRad), -tuning.legs.maxTiltRad, tuning.legs.maxTiltRad);
-    const endProps = massProps(assembly, propellant);
-    const pose = standingPose(body, assembly, endProps, legsAreOut, longitudeRad, endTimeS, tuning, tiltRad);
+    const tiltRad = angleDelta(Math.atan2(r.y, r.x), next.angleRad);
+    const heightM = Math.hypot(r.x, r.y) - body.radiusM - terrainHeightM(body, longitudeRad);
     const rest = assessTouchdown(body, r, v, next.angleRad, { maxVerticalSpeedMS: Infinity, maxHorizontalSpeedMS: Infinity, maxTiltRad: Infinity });
     events.push({ type: 'landed', timeS: endTimeS, vesselId: vessel.id, bodyId: body.id, descentSpeedMS: rest.descentSpeedMS, horizontalSpeedMS: rest.horizontalSpeedMS, settled: true });
     return {
       vessel: {
         ...vessel,
-        motion: { kind: 'landed', longitudeRad, tiltRad },
-        angleRad: pose.angleRad,
-        angularRateRadS: pose.angularRateRadS,
-        sasHoldAngleRad: pose.angleRad,
+        motion: { kind: 'landed', longitudeRad, tiltRad, heightM },
+        angleRad: next.angleRad,
+        angularRateRadS: body.rotationRateRadS,
+        sasHoldAngleRad: next.angleRad,
         sasMode: sasMode === 'off' ? 'off' : 'hold',
         velocityReference: startReference,
         propellant,
@@ -935,7 +957,8 @@ function advanceLanded(
   const legsAreOut = hasLegs(assembly) && legsOut(vessel.legs, timeS, sim.catalog.tuning);
   // The tilt it touched down with (2026-12-12); upright when it has none.
   const tiltRad = vessel.motion.kind === 'landed' ? vessel.motion.tiltRad : undefined;
-  const pose = standingPose(body, assembly, props, legsAreOut, longitudeRad, timeS, sim.catalog.tuning, tiltRad);
+  const heightM = vessel.motion.kind === 'landed' ? vessel.motion.heightM : undefined;
+  const pose = restingPose(body, assembly, props, legsAreOut, longitudeRad, timeS, sim.catalog.tuning, tiltRad, heightM);
 
   if (status.burning) {
     const thrustN = totalThrustN(status.burningEngines, airAt(body, 0).pressurePa);
@@ -986,7 +1009,7 @@ function advanceLanded(
     burning = after;
   }
 
-  const after = standingPose(body, assembly, massProps(assembly, propellant), legsAreOut, longitudeRad, timeS + dtS, sim.catalog.tuning, tiltRad);
+  const after = restingPose(body, assembly, massProps(assembly, propellant), legsAreOut, longitudeRad, timeS + dtS, sim.catalog.tuning, tiltRad, heightM);
   const standing: VesselState = {
     ...vessel,
     propellant,

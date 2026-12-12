@@ -26,6 +26,12 @@ export type Motion =
        * it stands. Absent means upright: older saves, and vessels spawned on the ground.
        */
       readonly tiltRad?: number;
+      /**
+       * Save format 25 (2026-12-12): the height of its centre of mass above the ground under it (m) when it came to rest, so it
+       * stands exactly there and landing moves it not at all. Absent: placed standing on its legs or lowest corner, as before
+       * (older saves, and vessels spawned on the ground).
+       */
+      readonly heightM?: number;
     };
 
 /**
