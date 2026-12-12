@@ -8,6 +8,7 @@ import { asymptoteTrueAnomaly } from '../../sim/orbit/anomaly';
 import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements';
 import { drawPlanetRings, type MapRings } from './gasGiantMap';
 import { drawGasGiant } from '../gasGiant';
+import { faceSpinRad } from '../planetSpin';
 export { TITANUS_RINGS, type MapRingBand, type MapRings } from './gasGiantMap';
 import { sampleConic } from './conicPath';
 import { createThrustPathLayer } from './thrustPathLayer';
@@ -464,6 +465,8 @@ export class MapView {
         k,
         flip: true,
         rotationRad: body.rotationRad ?? 0,
+        // The face's slight extra turn, shared with the flight view.
+        faceSpinRad: faceSpinRad(body.id, body.rotationRad ?? 0, radiusPx),
         radiusM: body.radiusM,
         n: facetCount(body.radiusM, k, 4096),
         heightAt: body.heightAt,

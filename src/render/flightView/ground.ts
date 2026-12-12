@@ -13,6 +13,7 @@ import {
 } from '../gasGiant';
 import { pushArc, visibleHalfAngle, type ArcView } from './arc';
 import { PAD_BLEND_M, PAD_FLAT_M } from '../../sim/bodies/terrain';
+import { faceSpinRad } from '../planetSpin';
 
 /** Candidate spacings for the surface markings, in metres along the ground. */
 const MARK_SPACINGS_M = [10, 100, 1000, 10_000, 100_000, 1_000_000];
@@ -137,6 +138,8 @@ export class GroundLayer {
       k: 1,
       flip: false,
       rotationRad: bodyRotationRad,
+      // The face's slight extra turn, shared with the map (still once the world fills the view).
+      faceSpinRad: faceSpinRad(style.planetId ?? 'flight-body', bodyRotationRad, bodyRadiusM * view.zoom),
       radiusM: bodyRadiusM,
       n: facetCount(bodyRadiusM, view.zoom, whole ? 8192 : undefined),
       heightAt: style.heightAt,

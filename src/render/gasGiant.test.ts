@@ -4,6 +4,8 @@ import {
   TITANUS_RINGS,
   drawGasGiant,
   gasGiantBandShapes,
+  gasGiantBands,
+  rippleShape,
   gasGiantPiece,
   gasGiantProfile,
   gasGiantStrata,
@@ -76,12 +78,42 @@ describe('gasGiant profiles and detection', () => {
 });
 
 describe('band shapes and ringBandPolygon geometry', () => {
-  it('builds bands from straight-edged shapes only (strips and small triangles, no circles or ovals)', () => {
+  it('builds bands from strips and low, soft ripples (no triangles, circles or ovals)', () => {
     for (const planetId of ['tempest', 'titanus', 'aster']) {
-      const shapes = gasGiantBandShapes({ groundColor: 0xc99a6b, soilColor: 0x7a5236, planetId, gasGiant: true });
-      expect(shapes.length).toBeGreaterThan(gasGiantProfile(planetId)!.bands.length);
-      for (const shape of shapes) expect(shape.pts.length / 2).toBeLessThanOrEqual(4);
+      const look: PlanetLook = { groundColor: 0xc99a6b, soilColor: 0x7a5236, planetId, gasGiant: true };
+      const shapes = gasGiantBandShapes(look);
+      const strips = gasGiantProfile(planetId)!.bands.length;
+      expect(shapes.length).toBeGreaterThan(strips * 3);
+      for (const shape of shapes.slice(0, strips)) expect(shape.pts.length / 2).toBe(4);
+      for (const shape of shapes.slice(strips)) {
+        // A swell drawn with many short lines, much wider than high.
+        expect(shape.pts.length / 2).toBeGreaterThanOrEqual(8);
+        const xs = shape.pts.filter((_, i) => i % 2 === 0);
+        const ys = shape.pts.filter((_, i) => i % 2 === 1);
+        const width = Math.max(...xs) - Math.min(...xs);
+        const height = Math.max(...ys) - Math.min(...ys);
+        expect(height).toBeLessThan(width * 0.3);
+      }
     }
+  });
+
+  it('moves the ripples across the face as the giant turns, and only shows the near side', () => {
+    const look: PlanetLook = { groundColor: 0xc99a6b, soilColor: 0x7a5236, planetId: 'tempest', gasGiant: true };
+    const { ripples } = gasGiantBands(look);
+    const r = ripples[0]!;
+    const near = rippleShape(r, -r.lonRad);
+    expect(near).not.toBeNull();
+    // Face on, its middle sits at the centre line of the face.
+    const xs = near!.filter((_, i) => i % 2 === 0);
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(0, 1);
+    const later = rippleShape(r, -r.lonRad + 0.3)!;
+    expect(later[0]!).toBeGreaterThan(near![0]!);
+    expect(rippleShape(r, Math.PI - r.lonRad)).toBeNull();
+  });
+
+  it('turns Aster on its side like Uranus: bands near vertical, unlike the others', () => {
+    expect(Math.abs(Math.cos(gasGiantProfile('aster')!.bandTiltRad))).toBeLessThan(0.2);
+    expect(Math.abs(Math.cos(gasGiantProfile('tempest')!.bandTiltRad))).toBeGreaterThan(0.9);
   });
 
   it('keeps every band fill inside the cloud tops, whole, in both y-up and y-down frames', () => {

@@ -38,6 +38,8 @@ export interface PlanetFrame {
   readonly flip: boolean;
   /** How far the world has turned (rad): body-fixed longitude 0 points this way. */
   readonly rotationRad: number;
+  /** An extra turn of the face shapes only, for the look (`planetSpin.ts`): terrain, seas and the pad keep `rotationRad`. */
+  readonly faceSpinRad?: number | undefined;
   readonly radiusM: number;
   /** Vertices round the whole world (`facetCount`). */
   readonly n: number;

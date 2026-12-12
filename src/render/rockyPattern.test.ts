@@ -42,14 +42,55 @@ describe('patternClip', () => {
 });
 
 describe('rockyPattern', () => {
-  it('gives each world its own fixed set of straight-edged shapes, with round shapes only for craters', () => {
-    const a = rockyPatches(CRADLE);
-    expect(rockyPatches(CRADLE)).toBe(a);
-    expect(a.length).toBeGreaterThan(10);
-    expect(a.every((p) => p.kind === 'poly' && p.pts.length / 2 <= 8)).toBe(true);
-    const moon = rockyPatches(LUMEN);
-    expect(moon.some((p) => p.kind === 'crater')).toBe(true);
-    expect(moon.filter((p) => p.kind === 'poly').every((p) => p.kind === 'poly' && p.pts.length / 2 <= 8)).toBe(true);
+  it('gives each world its own fixed set of soft shapes (worn corners, bent streaks), with round shapes only for craters', () => {
+    const convex = (pts: readonly number[]) => {
+      const n = pts.length / 2;
+      let sign = 0;
+      for (let j = 0; j < n; j += 1) {
+        const [ax, ay, bx, by, cx, cy] = [pts[2 * j]!, pts[2 * j + 1]!, pts[2 * ((j + 1) % n)]!, pts[2 * ((j + 1) % n) + 1]!, pts[2 * ((j + 2) % n)]!, pts[2 * ((j + 2) % n) + 1]!];
+        const c = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+        if (Math.abs(c) < 1e-12) continue;
+        if (sign === 0) sign = Math.sign(c);
+        else if (Math.sign(c) !== sign) return false;
+      }
+      return true;
+    };
+    for (const look of [CRADLE, LUMEN, { planetId: 'ember', groundColor: 0x6b3a2a, soilColor: 0x3a2018, surface: 'scorched' as const }, { planetId: 'rust', groundColor: 0xb0603a, soilColor: 0x6a3a22, surface: 'sand' as const }]) {
+      const a = rockyPatches(look);
+      expect(rockyPatches(look)).toBe(a);
+      expect(a.length).toBeGreaterThan(10);
+      for (const p of a) {
+        if (p.kind === 'poly') {
+          // Every corner worn off: no shape is left as a bare triangle or four-sided slab.
+          expect(p.pts.length / 2).toBeGreaterThanOrEqual(8);
+          expect(convex(p.pts)).toBe(true);
+        } else if (p.kind === 'ribbon') {
+          expect(p.outline.length / 2).toBeGreaterThan(12);
+          for (const part of p.parts) expect(convex(part)).toBe(true);
+        }
+      }
+      expect(a.some((p) => p.kind === 'ribbon')).toBe(true);
+    }
+    expect(rockyPatches(LUMEN).some((p) => p.kind === 'crater')).toBe(true);
+    expect(rockyPatches(CRADLE).some((p) => p.kind === 'crater')).toBe(false);
+  });
+
+  it('turns the face shapes by the extra spin while the cut still follows the terrain', () => {
+    const R = 640_000;
+    const k = 300 / R;
+    const base: PlanetFrame = { cx: 400, cy: 300, k, flip: true, rotationRad: 0.7, radiusM: R, n: facetCount(R, k, 4096) };
+    const top = layerDepths(R, k).dirtM;
+    const a = recorder();
+    drawRockyPattern(a.g, { ...base, faceSpinRad: 0.4 }, CRADLE, top, k, null);
+    const b = recorder();
+    drawRockyPattern(b.g, { ...base, rotationRad: 1.1 }, CRADLE, top, k, null);
+    // A turn of 0.4 by spin draws the same face as the world turned 0.4 further: every shape well inside the crust matches.
+    const inner = (c: Fill) => c.points.every((v, i) => (i % 2 ? true : Math.hypot(v - 400, c.points[i + 1]! - 300) < 0.7 * R * k));
+    const deep = a.calls.filter(inner);
+    expect(deep.length).toBeGreaterThan(3);
+    for (const c of deep) {
+      expect(b.calls.some((d) => d.points.length === c.points.length && d.points.every((v, i) => Math.abs(v - c.points[i]!) < 1e-6))).toBe(true);
+    }
   });
 
   it('draws the shapes whole inside the crust, below the ground and dirt', () => {
