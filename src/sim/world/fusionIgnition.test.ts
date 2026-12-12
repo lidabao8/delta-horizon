@@ -59,15 +59,14 @@ const thrustOf = (world: WorldState): number => {
 };
 
 describe('fusion engine ignition (Milestone F)', () => {
-  it('lights on throttle up, paying its ignition fuel and charge, then spools up over spoolS', () => {
+  it('lights on throttle up, paying its ignition fuel but no charge (2026-12-12), then spools up over spoolS', () => {
     const start = ship();
     const { world, events } = run(start, 2, fire);
     const vessel = activeVessel(world)!;
     expect(events.filter((event) => event.type === 'fusionIgnited')).toHaveLength(1);
     expect(vessel.fusion?.['engine']?.status).toBe('hot');
-    // The ignition charge came out of the capsule's battery (the hot engine has since made a step or two of power).
-    expect(vessel.chargeJ).toBeDefined();
-    expect(vessel.chargeJ!).toBeLessThanOrEqual(2_000_000 - fusion.ignitionJ + 2 * fusion.powerW * FIXED_DT_S + 1e-6);
+    // The shipped fusion engines need no ignition charge.
+    expect(fusion.ignitionJ).toBe(0);
     // The ignition fuel left the tank (plus at most a step's burn at the first sliver of thrust).
     expect(start.vessels[0]!.propellant['tank']! - tankKg(world)).toBeGreaterThanOrEqual(fusion.ignitionKg - 1e-9);
 
@@ -81,17 +80,28 @@ describe('fusion engine ignition (Milestone F)', () => {
     expect(burnWarpOnly(activeVessel(full)!, sim)).toBe(true);
   });
 
-  it('refuses to light without the ignition charge, once, and lights when charge is there', () => {
-    const start = ship(2, { chargeJ: fusion.ignitionJ / 2 });
+  it('lights with flat batteries: no ignition charge is needed (2026-12-12)', () => {
+    const start = ship(2, { chargeJ: 0 });
     const { world, events } = run(start, 5, fire);
-    const refused = events.filter((event) => event.type === 'fusionIgnitionRefused');
-    expect(refused).toHaveLength(1);
-    expect(refused[0]).toMatchObject({ partId: 'engine', reason: 'charge' });
-    expect(activeVessel(world)!.fusion?.['engine']).toEqual({ status: 'refused', reason: 'charge' });
-    expect(thrustOf(world)).toBe(0);
-    // The throttle down clears the refusal.
-    const idle = run(world, 1, () => [{ type: 'setThrottle', value: 0 }]).world;
-    expect(activeVessel(idle)!.fusion).toBeUndefined();
+    expect(events.filter((event) => event.type === 'fusionIgnitionRefused')).toHaveLength(0);
+    expect(events.filter((event) => event.type === 'fusionIgnited')).toHaveLength(1);
+    expect(activeVessel(world)!.fusion?.['engine']?.status).toBe('hot');
+    expect(thrustOf(world)).toBeGreaterThan(0);
+  });
+
+  it('still refuses a part that asks for an ignition charge it cannot pay, and clears the refusal at zero throttle', () => {
+    const { fusion: _lit, ...vessel } = activeVessel(run(ship(2, { chargeJ: 0 }), 1, fire).world)!;
+    const assembly = vesselAssembly(vessel, sim.catalog);
+    const charged = {
+      ...assembly,
+      allParts: assembly.allParts.map((part) =>
+        part.instanceId === 'engine' ? { ...part, def: { ...part.def, engine: { ...part.def.engine!, fusion: { ...fusion, ignitionJ: 1_000_000 } } } } : part,
+      ),
+    };
+    const first = stepFusionEngines({ ...vessel, chargeJ: 0 }, charged, 0);
+    expect(first.events).toMatchObject([{ type: 'fusionIgnitionRefused', partId: 'engine', reason: 'charge' }]);
+    expect(first.vessel.fusion?.['engine']).toEqual({ status: 'refused', reason: 'charge' });
+    expect(stepFusionEngines({ ...first.vessel, throttle: 0 }, charged, FIXED_DT_S).vessel.fusion).toBeUndefined();
   });
 
   it('refuses to light with less fuel than the ignition takes', () => {

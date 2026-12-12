@@ -1,4 +1,4 @@
-import { PALETTE, shade } from '../palette';
+import { PALETTE, mixColor, shade } from '../palette';
 import { trefoil } from './engines';
 import { mountPlate } from './science';
 import { flange, grille, hazard, led, lod, pipe, rivets, stringers, sx, type Pen } from './kit';
@@ -129,12 +129,35 @@ export function drawWingHousing(g: Pen, cx: number, y: number, h: number, d: num
   }
 }
 
+/** Steps a radiator's glow passes through as it rejects more heat: cool, dull red, orange, bright orange-yellow. */
+const RADIATOR_GLOW: readonly { readonly at: number; readonly color: number }[] = [
+  { at: 0, color: PALETTE.radiatorPanel },
+  { at: 0.12, color: PALETTE.radiatorPanel },
+  { at: 0.45, color: 0xa8321c },
+  { at: 0.8, color: 0xf06a14 },
+  { at: 1, color: 0xffb04a },
+];
+
 /**
- * A folding wing seen face on: `fold` 0 folded flat (nothing shows), 1 fully out. A yoke from the housing, then three panels hinged in
+ * A radiator panel's colour for `heat`, the share of its capacity it is rejecting (0 to 1, 2026-12-12: the user asked for radiators
+ * that turn more orange or red the more heat they expel). Below a small load it keeps its plain colour.
+ */
+export function radiatorGlowColor(heat: number): number {
+  const h = Math.min(1, Math.max(0, heat));
+  for (let k = 1; k < RADIATOR_GLOW.length; k += 1) {
+    const a = RADIATOR_GLOW[k - 1]!;
+    const b = RADIATOR_GLOW[k]!;
+    if (h <= b.at) return mixColor(a.color, b.color, (h - a.at) / (b.at - a.at));
+  }
+  return RADIATOR_GLOW[RADIATOR_GLOW.length - 1]!.color;
+}
+
+/**
+ * A folding wing seen face on: `fold` 0 folded flat (nothing shows), 1 fully out. A radiator's panels glow with `heat` (its load, 0 to 1). A yoke from the housing, then three panels hinged in
  * a zigzag, each framed; solar panels carry blue cells with lighter tops and bus lines, radiator panels coolant tubes between top and
  * bottom manifolds. While moving each panel shows a narrower, shaded face. `x0` is the housing's outer edge, `outward` +1 or −1.
  */
-export function drawFoldingWing(g: Pen, x0: number, y: number, h: number, outward: number, fold: number, kind: 'solar' | 'radiator'): void {
+export function drawFoldingWing(g: Pen, x0: number, y: number, h: number, outward: number, fold: number, kind: 'solar' | 'radiator', heat = 0): void {
   const f = Math.min(1, Math.max(0, fold));
   if (f <= 0) return;
   const lengthM = h * 0.9;
@@ -160,10 +183,12 @@ export function drawFoldingWing(g: Pen, x0: number, y: number, h: number, outwar
       }
       if (lod(2)) for (let r = 1; r < rows; r += 1) g.rect(inner.x, inner.y + (inner.h * r) / rows - 0.004, inner.w, 0.008).fill(PALETTE.solarGridLine);
     } else {
-      g.rect(inner.x, inner.y, inner.w, inner.h).fill(shade(PALETTE.radiatorPanel, shadeK));
+      g.rect(inner.x, inner.y, inner.w, inner.h).fill(shade(radiatorGlowColor(heat), shadeK));
       if (lod(1)) {
+        // The coolant tubes run hotter than the panel between them, so they lead the glow.
         const tubes = 5;
-        for (let c = 0; c < tubes; c += 1) g.rect(inner.x + (inner.w * (c + 0.5)) / tubes - 0.008, inner.y, 0.016, inner.h).fill(shade(PALETTE.coolant, shadeK));
+        const tube = heat > 0.12 ? radiatorGlowColor(Math.min(1, heat * 1.25)) : PALETTE.coolant;
+        for (let c = 0; c < tubes; c += 1) g.rect(inner.x + (inner.w * (c + 0.5)) / tubes - 0.008, inner.y, 0.016, inner.h).fill(shade(tube, shadeK));
       }
       g.rect(inner.x, inner.y, inner.w, Math.min(0.05, h * 0.03)).fill(PALETTE.copper);
       g.rect(inner.x, inner.y + inner.h - Math.min(0.05, h * 0.03), inner.w, Math.min(0.05, h * 0.03)).fill(PALETTE.copper);

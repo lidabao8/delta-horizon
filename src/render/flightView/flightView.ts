@@ -66,6 +66,8 @@ export interface FrameVessel {
   readonly legsOut: number;
   /** How far unfolded each solar array and radiator is, by part id (0 to 1); absent parts are folded. */
   readonly panels?: Readonly<Record<string, number>>;
+  /** How hard its extended radiators work, 0 to 1 (2026-12-12): they glow red to orange with it. Absent: cool. */
+  readonly radiatorHeat?: number;
   /** The hottest part against its limit, 0–1: the re-entry glow (Milestone 10). Absent: cold. */
   readonly heatGlow?: number;
   /** How far a heat shield's ablator has worn, 0–1: the scorched look. Absent: none. */
@@ -629,6 +631,7 @@ export class FlightView {
         flicker: this.flicker,
         diamonds: this.quality === 'high',
         fusion: source.fusion,
+        spool: source.spool,
       });
       // An engine fired against the ground leaves a scorch mark there (Milestone LF).
       if (!source.up && source.output > 0.3 && nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y) < source.nozzleWidthM * 3) {
@@ -644,6 +647,7 @@ export class FlightView {
           clearanceM: source.up ? Infinity : nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y),
           flicker: this.flicker,
           fusion: source.fusion,
+          spool: source.spool,
         });
       }
     });
@@ -749,14 +753,16 @@ export class FlightView {
         this.sprites.set(vessel.id, sprite);
       }
       // Redrawn when the parts change (a stage drops, a partner docks or undocks) or the legs move.
-      const panelsKey = vessel.panels ? JSON.stringify(vessel.panels) : '';
+      // The glow is kept to 40 steps, so the hull is redrawn only as it visibly changes.
+      const radiatorHeat = Math.round((vessel.radiatorHeat ?? 0) * 40) / 40;
+      const panelsKey = vessel.panels ? `${JSON.stringify(vessel.panels)}|${radiatorHeat}` : '';
       const tier = tierFor(frame.camera.zoom);
       const inflationStep = sprite.inflation.sample(vessel.assembly, performance.now() / 1000);
       if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut || sprite.panelsKey !== panelsKey || sprite.tier !== tier || inflationStep.animating || sprite.inflating) {
         sprite.inflating = inflationStep.animating;
         sprite.assembly = vessel.assembly;
         sprite.tier = tier;
-        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true, vessel.panels ?? {}, tier, inflationStep.inflations);
+        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true, vessel.panels ?? {}, tier, inflationStep.inflations, radiatorHeat);
         sprite.panelsKey = panelsKey;
         sprite.lighting.setShapes(litShapes(vessel.assembly, true));
         this.rebuildBells(sprite, vessel.assembly);

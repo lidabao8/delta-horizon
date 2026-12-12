@@ -35,11 +35,13 @@ export interface PlumeShape {
 
 export function plumeShape(output: number, vacuum: number, nozzleWidthM: number): PlumeShape {
   const w = nozzleWidthM;
+  const out = Math.min(1, Math.max(0, output));
   return {
-    // Milestone LF: SFS's long tapered flame.
-    lengthM: w * (1.8 + 9.5 * Math.sqrt(Math.max(0, output))) * (1 + 0.5 * vacuum),
-    bulgeM: w * (1 + 1.4 * vacuum),
-    outerAlpha: 0.5 - 0.2 * vacuum,
+    // Milestone LF: SFS's long tapered flame. 2026-12-12 (the user: lower throttle, smaller exhaust): length, width and brightness all
+    // follow the output closely, so a low throttle gives a short, slim, faint flame; at full output the flame is as before.
+    lengthM: w * (0.8 + 10.5 * out ** 0.8) * (1 + 0.5 * vacuum),
+    bulgeM: w * (0.45 + 0.55 * Math.sqrt(out)) * (1 + 1.4 * vacuum),
+    outerAlpha: (0.5 - 0.2 * vacuum) * (0.55 + 0.45 * out),
   };
 }
 
