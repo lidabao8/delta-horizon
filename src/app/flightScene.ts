@@ -2,7 +2,8 @@ import { cloudDriftRad } from '../render/cloudField';
 import { heightAboveGroundM, terrainHeightM } from '../sim/bodies/terrain';
 import { massParts, type Assembly } from '../sim/vessel/assemble';
 import { nightFraction } from '../render/flightView/night';
-import { VerticalAlignment, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, mapFadeIn, northUpBlend, zoomByWheel, type Camera } from '../render/camera';
+import { VerticalAlignment, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, easeZoom, mapFadeIn, northUpBlend, zoomByWheel, type Camera } from '../render/camera';
+import { CameraTurn } from '../render/cameraTurn';
 
 /** The flight camera's ways of turning (Milestone UX). */
 export type CameraMode = 'auto' | 'chase' | 'free';
@@ -53,7 +54,7 @@ import type { SimEvent } from '../sim/world/events';
 import { vesselKinematics } from '../sim/world/kinematics';
 import { flightReadouts, heatLook, partHeatFractions } from '../sim/world/readouts';
 import { activeVessel, findVessel, type VesselState, type WorldState } from '../sim/world/state';
-import { tickWorld, warpFactor, warpLevels } from '../sim/world/warp';
+import { isRailsWarp, tickWorld, warpFactor, warpLevels } from '../sim/world/warp';
 import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
 import type { Action } from './bindings';
@@ -147,6 +148,12 @@ export class FlightScene {
   private dockEase: { offset: Vec2; atMs: number } | null = null;
   private queued: Command[] = [];
   private zoom = DEFAULT_ZOOM;
+  /** 2026-12-12: where the wheel has sent the zoom; `zoom` glides there frame by frame. */
+  private zoomTarget = DEFAULT_ZOOM;
+  /** 2026-12-12: the camera's turn eased with a little inertia, and when the last frame was drawn (ms). */
+  private readonly turn = new CameraTurn();
+  private lastFrameMs: number | null = null;
+  private frameDtS = 0;
   /** How the flight camera turns (Milestone UX): Auto (local vertical up near the ground), Chase (the nose up) or Free (north up). */
   private cameraMode: CameraMode = 'auto';
   /** Zoom to fit the flown vessel on the next frame (Milestone UX). */
@@ -236,6 +243,7 @@ export class FlightScene {
     this.queued = [];
     this.bodyId = activeVessel(world)?.bodyId ?? this.sim.bodies.homeId;
     this.alignment.reset();
+    this.turn.reset();
     this.highestAltitudeM = 0;
     this.topSpeedMS = 0;
     this.lastFlightTimeS = null;
@@ -356,22 +364,30 @@ export class FlightScene {
     this.viewVesselId = partId === null ? null : this.world.activeVesselId;
   }
 
+  /** A wheel step: the zoom glides to the new level over the next frames (2026-12-12). */
   zoomBy(wheelDeltaY: number): void {
-    this.zoom = zoomByWheel(this.zoom, wheelDeltaY);
+    this.zoomTarget = zoomByWheel(this.zoomTarget, wheelDeltaY);
   }
 
-  /** The flight camera's zoom (pixels per metre), for the smooth hand-over to the map (Milestone LF). */
+  /** The flight camera's zoom as drawn now (pixels per metre), for the smooth hand-over to the map (Milestone LF). */
   get zoomLevel(): number {
     return this.zoom;
   }
 
-  setZoom(zoom: number): void {
+  /** Sets the zoom at once. With a target, the zoom then glides on to it (a hand-over from the map mid-glide). */
+  setZoom(zoom: number, target = zoom): void {
     this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+    this.zoomTarget = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, target));
   }
 
-  /** Whether the flight camera is as far out as it goes: zooming out further hands over to the map. */
+  /** Whether the wheel has sent the flight camera as far out as it goes: zooming out further hands over to the map. */
   get atFarthestZoom(): boolean {
-    return this.zoom <= MIN_ZOOM * 1.0001;
+    return this.zoomTarget <= MIN_ZOOM * 1.0001;
+  }
+
+  /** Whether the zoom as drawn has reached the farthest, so the map can take over without a visible change. */
+  get drawnAtFarthestZoom(): boolean {
+    return this.zoom <= MIN_ZOOM * 1.001;
   }
 
   /** Advances the world by one fixed step, with the keys held and pressed during it. */
@@ -472,7 +488,8 @@ export class FlightScene {
   showLaunchSite(bodyId: string): void {
     this.bodyId = bodyId;
     this.wreck = null;
-    this.zoom = 4.5;
+    this.zoom = this.zoomTarget = 4.5;
+    this.turn.reset();
   }
 
   /** Parts of the flown vessel outlined because the staging list points at them (2026-12-05). */
@@ -487,6 +504,11 @@ export class FlightScene {
 
   /** Draws the world as it is `alpha` of the way from the previous step to the current one. */
   frame(alpha: number, screenWidth: number, screenHeight: number): void {
+    // 2026-12-12: real time since the last drawn frame, for the zoom's glide and the camera's eased turn.
+    const nowMs = performance.now();
+    this.frameDtS = this.lastFrameMs === null ? 0 : (nowMs - this.lastFrameMs) / 1000;
+    this.lastFrameMs = nowMs;
+    this.zoom = easeZoom(this.zoom, this.zoomTarget, this.frameDtS);
     const timeS = this.previous.timeS + alpha * (this.world.timeS - this.previous.timeS);
     const active = activeVessel(this.world);
     if (active) this.bodyId = active.bodyId;
@@ -580,7 +602,7 @@ export class FlightScene {
           this.fitPending = false;
           const parts = assembly.allParts;
           const spanM = Math.max(4, Math.max(...parts.map((part) => part.bottomM + part.heightM)) - Math.min(...parts.map((part) => part.bottomM)), Math.max(...parts.map((part) => Math.abs(part.acrossM) * 2 + part.diameterM)));
-          this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (screenHeight * 0.5) / spanM));
+          this.zoom = this.zoomTarget = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (screenHeight * 0.5) / spanM));
         }
         // "Center view on this part": the camera follows one part instead of the center of mass (a drawing choice only).
         if (this.viewVesselId !== vessel.id) this.viewPartId = null;
@@ -1320,10 +1342,15 @@ export class FlightScene {
     // The world direction π/2 + rotationRad is up the screen: Chase puts the nose there, Free keeps world +y there.
     const turnedRad = this.cameraMode === 'chase' && flownAngleRad !== null ? flownAngleRad - Math.PI / 2 : this.cameraMode === 'free' ? 0 : autoRad;
     // Milestone LF: zoomed far out, the view turns north up, so it meets the map (which never turns) without a jump.
-    const t = northUpBlend(this.zoom);
-    // Blend the view's "up" toward north rather than scaling its angle, so nothing flips when the turn passes half a revolution.
-    const w = t * t * (3 - 2 * t);
-    const rotationRad = w === 0 ? turnedRad : Math.atan2((1 - w) * Math.sin(turnedRad), (1 - w) * Math.cos(turnedRad) + w);
+    const aimRad = towardNorth(turnedRad, northUpBlend(this.zoom));
+    // 2026-12-12: the turn follows its aim with a little inertia (easing in and out, no snap). Chase follows the nose more
+    // tightly so steering never feels slow. In rails warp the ground and the orbit can turn faster than any easing can follow,
+    // and in physics warp a spinning nose can, so there it is exact.
+    const tuningAll = this.sim.catalog.tuning;
+    const exact = isRailsWarp(this.world, tuningAll) || (this.cameraMode === 'chase' && warpFactor(this.world, tuningAll) > 1);
+    const easedRad = exact ? (this.turn.reset(), aimRad) : this.turn.update(aimRad, this.frameDtS, this.cameraMode === 'chase' ? CHASE_TURN_STIFFNESS : TURN_STIFFNESS);
+    // Right at the hand-over to the map the view is exactly north up, even if a fast scroll got there before the easing did.
+    const rotationRad = towardNorth(easedRad, smooth01(Math.log((MIN_ZOOM * 3) / this.zoom) / Math.log(3)));
     return { focus, zoom: this.zoom, rotationRad, screenWidth, screenHeight };
   }
 
@@ -1350,6 +1377,21 @@ export class FlightScene {
     const metres = (this.shakeFrom.px * (1 - ageS / 0.6) ** 2) / this.zoom;
     return { x: focus.x + metres * Math.sin(ageS * 71), y: focus.y + metres * Math.cos(ageS * 53) };
   }
+}
+
+/** 2026-12-12: how quickly the eased camera turn catches up (per second): it settles in about a second, or a third of one in Chase. */
+const TURN_STIFFNESS = 5;
+const CHASE_TURN_STIFFNESS = 14;
+
+const smooth01 = (t: number): number => {
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * (3 - 2 * c);
+};
+
+/** A view turn blended toward north up by `t` (0 none, 1 fully, smoothstepped), along the short way so nothing flips past half a turn. */
+function towardNorth(turnRad: number, t: number): number {
+  const w = smooth01(t);
+  return w === 0 ? turnRad : Math.atan2((1 - w) * Math.sin(turnRad), (1 - w) * Math.cos(turnRad) + w);
 }
 
 /** The warp bar's words for a running burn program (2026-12-05): what it does and how long until it stops the warp. */

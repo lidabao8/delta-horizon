@@ -102,3 +102,17 @@ export class VerticalAlignment {
     this.turnRad = 0;
   }
 }
+
+/** How fast a wheel zoom eases to where it was sent, per second in log space: about 90% of the way in a quarter of a second. */
+export const ZOOM_EASE_PER_S = 9;
+
+/**
+ * 2026-12-12: one frame of a zoom easing toward its target (both px per m), in log space, so every wheel step glides in
+ * instead of jumping. After a long gap (a hidden tab) it lands on the target.
+ */
+export function easeZoom(zoom: number, target: number, dtS: number, ratePerS = ZOOM_EASE_PER_S): number {
+  if (zoom === target || !(dtS > 0)) return zoom;
+  if (dtS >= 0.5) return target;
+  const next = zoom * Math.pow(target / zoom, 1 - Math.exp(-ratePerS * dtS));
+  return Math.abs(Math.log(target / next)) < 1e-3 ? target : next;
+}
