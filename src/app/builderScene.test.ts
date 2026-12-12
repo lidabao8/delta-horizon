@@ -198,3 +198,61 @@ describe('picking up and setting down without a root (2026-12-11)', () => {
     expect(Math.abs(fine.x - coarse.x)).toBeLessThanOrEqual(0.125 + 1e-9);
   });
 });
+
+describe('loose parts and box selections stay on the grid (2026-12-12)', () => {
+  function driven() {
+    const catalog = testCatalog();
+    const sim = { ...simWithRootBody({ mu: 0, atmosphere: null, rotationRateRadS: 0 }), catalog };
+    const canvas = { addEventListener: () => undefined } as unknown as HTMLCanvasElement;
+    vi.stubGlobal('document', { elementFromPoint: () => canvas });
+    const view = { toMetres: (x: number, y: number) => ({ x, y }), pixelsPerMetre: 50 } as unknown as BuilderView;
+    const built = new BuilderScene(sim, withStoredPlaces(boosterRocket({}), catalog), view, { freeSpan: () => null } as unknown as BuilderPanel, canvas, () => undefined);
+    type Inside = {
+      history: { present: Workbench };
+      active: boolean;
+      gesture: unknown;
+      lineUp(workbench: Workbench): Workbench;
+      looseBox(piece: Workbench['loose'][number]): { x0: number; x1: number; y0: number; y1: number };
+      selectionBox(workbench: Workbench, parts: readonly string[], loose: readonly number[]): { x0: number; x1: number; y0: number; y1: number } | null;
+      onMove(event: PointerEvent): void;
+    };
+    return { built, inside: built as unknown as Inside, catalog };
+  }
+  const onGrid = (value: number) => Math.abs(value * 4 - Math.round(value * 4)) < 1e-9;
+  /** A lone nose cone lying off the grid, far from the rocket. */
+  const offGrid = (catalog: ReturnType<typeof testCatalog>, xM: number, yM: number): Workbench['loose'][number] => {
+    const partId = Object.keys(catalog.parts).find((id) => id.includes('nose')) ?? Object.keys(catalog.parts)[0]!;
+    return { blueprint: { formatVersion: 5, name: 'Piece', parts: [{ id: 'stray', partId, attachedTo: null, place: { x: 0, y: 0, rot: 0, flip: false } }] }, xM, yM };
+  };
+
+  it('puts a loose part lying off the grid back on it when the builder opens it, edge and bottom on grid lines', () => {
+    const { built, inside, catalog } = driven();
+    const next = inside.lineUp({ ...built.workbench, loose: [offGrid(catalog, 12.13, 3.07)] });
+    expect(next.loose).toHaveLength(1);
+    const box = inside.looseBox(next.loose[0]!);
+    expect(onGrid(box.x0)).toBe(true);
+    expect(onGrid(box.y0)).toBe(true);
+    expect(Math.abs(next.loose[0]!.xM - 12.13)).toBeLessThanOrEqual(0.125 + 1e-9);
+  });
+
+  it('lines up loose parts on a bare table too', () => {
+    const { built, inside, catalog } = driven();
+    built.startNew();
+    const next = inside.lineUp({ ...built.workbench, loose: [offGrid(catalog, -6.61, 2.02)] });
+    const box = inside.looseBox(next.loose[0]!);
+    expect(onGrid(box.x1)).toBe(true);
+    expect(onGrid(box.y0)).toBe(true);
+  });
+
+  it('a box selection dragged lands with its box on the grid, even if it started off it', () => {
+    const { built, inside, catalog } = driven();
+    inside.history.present = { ...built.workbench, loose: [offGrid(catalog, 12.13, 3.07)] };
+    inside.active = true;
+    const base = inside.history.present;
+    inside.gesture = { kind: 'moveMulti', start: { x: 0, y: 0 }, base, parts: [], loose: [0], box: inside.selectionBox(base, [], [0]), moved: false };
+    inside.onMove({ clientX: 1.02, clientY: 0.61, shiftKey: false } as PointerEvent);
+    const box = inside.looseBox(built.workbench.loose[0]!);
+    expect(onGrid(box.x0)).toBe(true);
+    expect(onGrid(box.y0)).toBe(true);
+  });
+});
