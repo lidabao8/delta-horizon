@@ -13,6 +13,7 @@ import { sampleConic } from './conicPath';
 import { createThrustPathLayer } from './thrustPathLayer';
 import { dottedRingSegments } from './dottedRing';
 import { panForZoomAbout } from './zoomAbout';
+import { easeZoom as easeZoomStep } from '../camera';
 import type { ThrustPathPoint } from '../../sim/world/thrustPath';
 
 const TWO_PI_MAP = 2 * Math.PI;
@@ -23,6 +24,8 @@ const MAX_ZOOM = 4e-3;
 const LOCAL_ZOOM = 6e-5;
 /** The wheel zooms toward the mouse, except this close to the screen's centre, where it zooms about the centre. */
 const CENTRE_ZOOM_PX = 40;
+/** 2026-12-12: how fast the view slides onto a vessel being zoomed into (per second): most of the way in half a second. */
+const GLIDE_PER_S = 5;
 /** Drawn things bigger than this many screens across are skipped: a line that long looks straight and only costs precision. */
 const HUGE_SCREENS = 20;
 const BODY_ORBIT_COLOR = 0x3a4a66;
@@ -205,6 +208,12 @@ export class MapView {
   /** Labels the player clicked away (Milestone LF): a small handle stays, which brings them back. */
   private readonly hiddenLabels = new Set<string>();
   private zoom = LOCAL_ZOOM;
+  /** 2026-12-12: where the wheel has sent the zoom; `zoom` glides there frame by frame (`easeZoom`). */
+  private zoomTarget = LOCAL_ZOOM;
+  /** The screen offset from the centre (px, y down) the glide zooms toward, so the spot under the mouse stays put; null: the centre. */
+  private zoomAnchor: Vec2 | null = null;
+  /** Whether the view is sliding onto its focus (the flown vessel being zoomed into, on the way back to the flight view). */
+  private gliding = false;
   /** Whether the map shows the whole system (Halcyon in the middle) rather than the vessel's neighborhood. */
   private systemScope = false;
   private focus: MapFocus | null = null;
@@ -277,6 +286,41 @@ export class MapView {
   setFocus(focus: MapFocus): void {
     this.focus = focus;
     this.pan = { x: 0, y: 0 };
+    this.zoomAnchor = null;
+    this.gliding = false;
+  }
+
+  /**
+   * 2026-12-12: makes a vessel the focus without moving the view, then slides the view onto it as the zoom glides
+   * (zooming in on the flown vessel, on the way back to the flight view). Needs the frame last drawn, for where it is.
+   */
+  glideOnto(frame: MapFrame, vesselId: string): void {
+    const vessel = frame.vessels.find((candidate) => candidate.id === vesselId);
+    if (!vessel) return;
+    if (this.focus?.kind !== 'vessel' || this.focus.id !== vesselId) {
+      this.focus = { kind: 'vessel', id: vesselId };
+      this.pan = { x: this.centre.x - vessel.position.x, y: this.centre.y - vessel.position.y };
+    }
+    this.zoomAnchor = null;
+    this.gliding = true;
+  }
+
+  /** Stops sliding onto the focus (the player zoomed out or dragged the view). */
+  stopGlide(): void {
+    this.gliding = false;
+  }
+
+  /** Whether the view is sliding onto a vessel being zoomed into. */
+  get isGliding(): boolean {
+    return this.gliding;
+  }
+
+  /** How far (px) a vessel's marker was from a screen point in the frame last drawn; Infinity if it is not in it. */
+  screenDistanceToVessel(frame: MapFrame, vesselId: string, screenX: number, screenY: number): number {
+    const vessel = frame.vessels.find((candidate) => candidate.id === vesselId);
+    if (!vessel) return Infinity;
+    const at = this.toScreen(vessel.position);
+    return Math.hypot(at.x - screenX, at.y - screenY);
   }
 
   /** The body the map is centered on, or null when it follows a vessel (Milestone UX: the body panel). */
@@ -306,7 +350,7 @@ export class MapView {
       const home = frame.bodies.find((body) => body.home) ?? frame.bodies[0];
       if (flown) this.setFocus({ kind: 'vessel', id: flown.id });
       else if (home) this.setFocus({ kind: 'body', id: home.id });
-      this.zoom = LOCAL_ZOOM;
+      this.zoom = this.zoomTarget = LOCAL_ZOOM;
     }
   }
 
@@ -346,13 +390,38 @@ export class MapView {
     this.overlayHides = hiddenBodyId;
   }
 
-  /** The map's zoom (pixels per metre), for the smooth hand-over from and to the flight view (Milestone LF). */
+  /** The map's zoom as drawn now (pixels per metre), for the smooth hand-over from and to the flight view (Milestone LF). */
   get zoomLevel(): number {
     return this.zoom;
   }
 
-  setZoom(zoom: number): void {
+  /** Where the wheel has sent the map's zoom (pixels per metre). */
+  get zoomTargetLevel(): number {
+    return this.zoomTarget;
+  }
+
+  /** Sets the zoom at once. With a target, the zoom then glides on to it about the centre (a hand-over mid-glide). */
+  setZoom(zoom: number, target = zoom): void {
     this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+    this.zoomTarget = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, target));
+    this.zoomAnchor = null;
+  }
+
+  /**
+   * 2026-12-12: one frame of the zoom's glide toward where the wheel sent it, keeping the spot under the mouse in place
+   * as it goes, and sliding the view onto its focus while gliding onto a vessel.
+   */
+  easeZoom(dtS: number): void {
+    const before = this.zoom;
+    this.zoom = easeZoomStep(this.zoom, this.zoomTarget, dtS);
+    if (this.zoomAnchor && this.zoom !== before) {
+      const shift = panForZoomAbout(this.zoomAnchor.x, this.zoomAnchor.y, before, this.zoom);
+      this.pan = { x: this.pan.x + shift.x, y: this.pan.y + shift.y };
+    }
+    if (this.gliding && dtS > 0) {
+      const keep = dtS >= 0.5 ? 0 : Math.exp(-GLIDE_PER_S * dtS);
+      this.pan = Math.hypot(this.pan.x, this.pan.y) * this.zoom * keep < 0.5 ? { x: 0, y: 0 } : { x: this.pan.x * keep, y: this.pan.y * keep };
+    }
   }
 
   /** Whether the map is centred on this vessel, not panned away from it: zooming in there hands back to the flight view. */
@@ -365,20 +434,22 @@ export class MapView {
    * Near the screen's centre it zooms about the centre, so zooming in on a followed vessel still hands back to the flight view.
    */
   zoomBy(wheelDeltaY: number, screenX?: number, screenY?: number): void {
-    const before = this.zoom;
-    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * Math.exp(-wheelDeltaY * 0.0015)));
-    if (screenX === undefined || screenY === undefined) return;
-    const shift = panForZoomAbout(screenX - this.size.width / 2, screenY - this.size.height / 2, before, this.zoom, CENTRE_ZOOM_PX);
-    this.pan = { x: this.pan.x + shift.x, y: this.pan.y + shift.y };
+    // 2026-12-12: the step sets where the zoom glides to; `easeZoom` moves it there over the next frames.
+    this.zoomTarget = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoomTarget * Math.exp(-wheelDeltaY * 0.0015)));
+    if (wheelDeltaY > 0) this.gliding = false;
+    const offsetX = screenX === undefined ? 0 : screenX - this.size.width / 2;
+    const offsetY = screenY === undefined ? 0 : screenY - this.size.height / 2;
+    this.zoomAnchor = this.gliding || Math.hypot(offsetX, offsetY) <= CENTRE_ZOOM_PX ? null : { x: offsetX, y: offsetY };
   }
 
   /** Chooses a zoom at which a circle of this radius fills most of the screen. */
   frameRadius(radiusM: number, screenWidth: number, screenHeight: number): void {
     const fit = (0.42 * Math.min(screenWidth, screenHeight)) / radiusM;
-    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, fit));
+    this.setZoom(fit);
   }
 
   panBy(dxPx: number, dyPx: number): void {
+    this.gliding = false;
     this.pan = { x: this.pan.x - dxPx / this.zoom, y: this.pan.y + dyPx / this.zoom };
   }
 

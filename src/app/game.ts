@@ -130,6 +130,9 @@ import { vesselAssembly } from '../sim/vessel/merged';
 const MIN_FLIGHT_FOR_SUMMARY_S = 10;
 /** How long the warp indicator says why a level was refused. */
 const WARP_REFUSAL_SHOWN_MS = 4000;
+/** 2026-12-12: the map's farthest zoom (px per m), and how near (px) the pointer must be to the flown vessel for zooming in to head back to it. */
+const MAP_MIN_ZOOM = 2e-9;
+const VESSEL_AIM_PX = 80;
 /** Messages left off the flight report's time axis. */
 const NOT_IN_REPORT: ReadonlySet<SimEvent['type']> = new Set(['warpRefused', 'warpStopped', 'legsRefused', 'vesselSwitched']);
 
@@ -589,9 +592,22 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   // ---- Moving between places -------------------------------------------------------------
 
-  /** `handOverZoom`: the map opened (or closed) by zooming past the flight view's limit, at this zoom, on the flown vessel (Milestone LF). */
-  const setMapOpen = (open: boolean, handOverZoom?: number): void => {
+  /**
+   * 2026-12-12: the smooth zoom between the views. `mapAfterFlight`: the wheel went out past the flight view's farthest
+   * zoom, and the map takes over (gliding on to this zoom) once the flight view's glide reaches its farthest. `flightAfterMap`:
+   * the wheel went in on the flown vessel, and the flight view takes over once the map's glide reaches its scale, centred on it.
+   */
+  let mapAfterFlight: number | null = null;
+  let flightAfterMap = false;
+
+  /**
+   * `handOverZoom`: the map opened (or closed) by zooming past the flight view's limit, at this zoom, on the flown vessel
+   * (Milestone LF); `handOverTarget`: the zoom it then glides on to (2026-12-12).
+   */
+  const setMapOpen = (open: boolean, handOverZoom?: number, handOverTarget = handOverZoom): void => {
     mapOpen = open;
+    mapAfterFlight = null;
+    flightAfterMap = false;
     mapView.setOverlay(null);
     mapView.container.alpha = 1;
     if (!open) orbitMenu.hide();
@@ -602,9 +618,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (open && handOverZoom !== undefined && flown) {
       // Zoomed out of the flight view: the map carries on from the same spot at the same scale.
       mapView.setFocus({ kind: 'vessel', id: flown.id });
-      mapView.setZoom(handOverZoom);
+      mapView.setZoom(handOverZoom, handOverTarget);
     } else if (!open && handOverZoom !== undefined) {
-      scene.setZoom(handOverZoom);
+      scene.setZoom(handOverZoom, handOverTarget);
     } else if (open) {
       // Open on the body being flown around, framed to show the vessel's surroundings.
       const bodyId = flown?.bodyId ?? homeId;
@@ -1319,14 +1335,25 @@ export async function startGame(root: HTMLElement): Promise<void> {
       }
       // Milestone LF (SFS style): one continuous zoom. Out past the flight view's farthest, the map takes over at the same
       // scale on the flown vessel; back in on the vessel past that scale, the flight view takes over again.
+      // 2026-12-12: every step glides in over a few frames, and the views hand over when the glide reaches the meeting scale.
       const flown = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
       if (mapOpen) {
-        // 2026-12-12: toward the mouse, like SFS's map.
+        // Zooming in with the pointer on (or near) the flown vessel slides the view onto it on the way back to flight.
+        const frame = mapControls.frame;
+        const near = Math.max(VESSEL_AIM_PX, 0.2 * Math.min(pixi.screen.width, pixi.screen.height));
+        if (flown && event.deltaY < 0 && !mapView.inSystemScope && frame && (mapView.isGliding || mapView.followsVessel(flown.id) || mapView.screenDistanceToVessel(frame, flown.id, event.clientX, event.clientY) <= near)) {
+          mapView.glideOnto(frame, flown.id);
+          flightAfterMap = true;
+        } else if (event.deltaY > 0) {
+          flightAfterMap = false;
+        }
+        // Otherwise toward the mouse, like SFS's map.
         mapView.zoomBy(event.deltaY, event.clientX, event.clientY);
-        if (flown && event.deltaY < 0 && mapView.followsVessel(flown.id) && mapView.zoomLevel > MIN_ZOOM) setMapOpen(false, mapView.zoomLevel);
-      } else if (flown && event.deltaY > 0 && scene.atFarthestZoom) {
-        setMapOpen(true, MIN_ZOOM * Math.exp(-event.deltaY * 0.0015));
+      } else if (flown && event.deltaY > 0 && (scene.atFarthestZoom || mapAfterFlight !== null)) {
+        mapAfterFlight = Math.max(MAP_MIN_ZOOM, (mapAfterFlight ?? MIN_ZOOM) * Math.exp(-event.deltaY * 0.0015));
+        scene.zoomBy(event.deltaY);
       } else {
+        mapAfterFlight = null;
         scene.zoomBy(event.deltaY);
       }
     },
@@ -1881,14 +1908,31 @@ export async function startGame(root: HTMLElement): Promise<void> {
       } else {
         if (mapOpen) {
           mapControls.pullHandle(frameS);
-          mapControls.frame = scene.mapFrame(width, height);
-          mapView.update(mapControls.frame);
+          mapView.easeZoom(frameS);
+          // 2026-12-12: zoomed back in to the flight view's scale on the flown vessel: the flight view carries on from here.
+          const flown = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
+          if (flightAfterMap && flown && mapView.followsVessel(flown.id) && mapView.zoomLevel >= MIN_ZOOM) {
+            setMapOpen(false, mapView.zoomLevel, mapView.zoomTargetLevel);
+            scene.frame(pauseMenuOpen ? 1 : alpha, width, height);
+          } else {
+            if (!mapView.isGliding) flightAfterMap = false;
+            mapControls.frame = scene.mapFrame(width, height);
+            mapView.update(mapControls.frame);
+          }
         } else {
           scene.frame(pauseMenuOpen ? 1 : alpha, width, height);
+          // 2026-12-12: zoomed out past the farthest, the map takes over once the flight view's glide gets there.
+          const flownNow = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
+          if (mapAfterFlight !== null && (!flownNow || !scene.atFarthestZoom)) mapAfterFlight = null;
+          if (mapAfterFlight !== null && scene.drawnAtFarthestZoom) setMapOpen(true, scene.zoomLevel, mapAfterFlight);
           // Milestone LF: zooming out toward the hand-over, the map's orbits, markers and labels fade in over the flight view.
           const fade = mapFadeIn(scene.zoomLevel);
           const flown = mode === 'flight' ? activeVessel(scene.state) : undefined;
-          if (flown && fade > 0.01) {
+          if (mapOpen) {
+            // Just handed over to the map: it draws itself now, so no frame shows the overlay (no stars, no world) in its place.
+            mapControls.frame = scene.mapFrame(width, height);
+            mapView.update(mapControls.frame);
+          } else if (flown && fade > 0.01) {
             mapView.setOverlay(flown.bodyId);
             mapView.setFocus({ kind: 'vessel', id: flown.id });
             mapView.setZoom(scene.zoomLevel);
