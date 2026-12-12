@@ -606,7 +606,7 @@ function advanceFlying(
 
     // Safe: it settles upright on the spot and turns with the ground.
     // The legs settle where they count: a landed vessel's legs never move under it.
-    const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legsAreOut), endTimeS);
+    const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legsAreOut), endTimeS, contactShape(assembly, massProps(assembly, propellant), legsAreOut));
     events.push({
       type: 'landed',
       timeS: endTimeS,
@@ -835,7 +835,7 @@ function advanceLanded(
   const props = massProps(assembly, vessel.propellant);
   // A landed vessel's legs are settled (see the touchdown), so this does not change while it stands.
   const legsAreOut = hasLegs(assembly) && legsOut(vessel.legs, timeS, sim.catalog.tuning);
-  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, props, legsAreOut), timeS);
+  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, props, legsAreOut), timeS, contactShape(assembly, props, legsAreOut));
 
   if (status.burning) {
     const thrustN = totalThrustN(status.burningEngines, airAt(body, 0).pressurePa);
@@ -886,7 +886,7 @@ function advanceLanded(
     burning = after;
   }
 
-  const after = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legsAreOut), timeS + dtS);
+  const after = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legsAreOut), timeS + dtS, contactShape(assembly, massProps(assembly, propellant), legsAreOut));
   const standing: VesselState = {
     ...vessel,
     propellant,

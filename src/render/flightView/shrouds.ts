@@ -35,13 +35,21 @@ export function shroudsOf(assembly: Assembly, inFlight: boolean): Shroud[] {
       const topM = decoupler.bottomM + decoupler.heightM;
       const width = decoupler.diameterM * (decoupler.topFraction ?? 1);
       const cx = drawnX(decoupler);
+      // Engines standing on its top face, or tucked down into it (2026-12-11: their bottom anywhere from its foot to its top).
       const engines = assembly.allParts.filter(
-        (part) => part.def.engine && !isSideways(part) && !part.reversed && Math.abs(part.bottomM - topM) < TOUCH_M && Math.abs(drawnX(part) - cx) <= decoupler.diameterM / 2 + TOUCH_M,
+        (part) =>
+          part.def.engine &&
+          !isSideways(part) &&
+          !part.reversed &&
+          part.bottomM > decoupler.bottomM - TOUCH_M &&
+          part.bottomM < topM + TOUCH_M &&
+          Math.abs(drawnX(part) - cx) <= decoupler.diameterM / 2 + TOUCH_M,
       );
       const hasBelow = column[index + 1] !== undefined;
       if (engines.length > 0) {
         if (inFlight && !hasBelow) return;
-        const heightM = Math.max(...engines.map((engine) => engine.heightM));
+        // The shroud stands on the decoupler's top face, never over the decoupler itself, up to the top of the engines.
+        const heightM = Math.max(...engines.map((engine) => engine.bottomM + engine.heightM)) - topM;
         const engineTopM = engines[0]!.bottomM + engines[0]!.heightM;
         const above: StackPart | undefined = assembly.allParts.find(
           (part) => !part.def.engine && !isSideways(part) && Math.abs(part.bottomM - engineTopM) < TOUCH_M && Math.abs(drawnX(part) - cx) <= decoupler.diameterM / 2 + TOUCH_M,

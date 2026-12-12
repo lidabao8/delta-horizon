@@ -3,6 +3,7 @@ import type { Blueprint } from '../../sim/data/blueprintSchema';
 import { testSim } from '../../sim/testing/sim';
 import { assemble } from '../../sim/vessel/assemble';
 import { shroudsOf } from './shrouds';
+import { assemblePlaced } from '../../sim/vessel/placed';
 
 const { catalog } = testSim();
 const rocket = (withBelow: boolean): Blueprint => ({
@@ -30,5 +31,28 @@ describe('decoupler shrouds', () => {
   it('in flight a decoupler with nothing below it has dropped its stage: no shroud on the engine', () => {
     expect(shroudsOf(assemble(rocket(false), catalog), true)).toHaveLength(0);
     expect(shroudsOf(assemble(rocket(true), catalog), true)).toHaveLength(1);
+  });
+});
+
+describe('the shroud over a tucked engine', () => {
+  it('stands on the decoupler top face, not over the decoupler, and reaches the engine top', () => {
+    const engineH = catalog.parts['engine-a']!.heightM;
+    const decouplerH = catalog.parts['decoupler']!.heightM;
+    const depth = decouplerH / 2;
+    const blueprint: Blueprint = {
+      formatVersion: 5,
+      name: 'Tuck',
+      parts: [
+        { id: 'engine', partId: 'engine-a', attachedTo: null, place: { x: 0, y: engineH / 2, rot: 0, flip: false } },
+        { id: 'dec', partId: 'decoupler', attachedTo: { instanceId: 'engine', node: 'bottom' }, place: { x: 0, y: depth - decouplerH / 2, rot: 0, flip: false } },
+      ],
+    };
+    const assembly = assemblePlaced(blueprint, catalog, new Map(blueprint.parts.map((part) => [part.id, part.place!])));
+    const dec = assembly.allParts.find((part) => part.instanceId === 'dec')!;
+    const engine = assembly.allParts.find((part) => part.instanceId === 'engine')!;
+    const [shroud] = shroudsOf(assembly, false);
+    expect(shroud).toBeDefined();
+    expect(shroud!.bottomY).toBeCloseTo(dec.bottomM + dec.heightM, 9);
+    expect(shroud!.bottomY + shroud!.heightM).toBeCloseTo(engine.bottomM + engine.heightM, 9);
   });
 });

@@ -20,14 +20,31 @@ export interface LandedPose {
 /**
  * The pose of a vessel standing upright at body-fixed longitude
  * `longitudeRad`, its centre of mass `comHeightM` above the surface.
+ *
+ * With its contact `shape` (2026-12-11): on a slope it stands on the uphill edge, raised until no corner is below the ground. It
+ * used to stand with its middle on the ground, an uphill corner buried, so a lift-off met the ground again on the next step and
+ * landed it again, every step, for ever. On level ground (a launch pad) nothing changes.
  */
-export function landedPose(body: Body, longitudeRad: number, comHeightM: number, timeS: number): LandedPose {
+export function landedPose(body: Body, longitudeRad: number, comHeightM: number, timeS: number, shape?: ContactShape): LandedPose {
   const angleRad = bodyRotationAt(body, timeS) + longitudeRad;
   // Milestone LF: it stands on the terrain there (exactly the radius on a body with none).
-  const radiusM = body.radiusM + terrainHeightM(body, longitudeRad) + comHeightM;
-  const r: Vec2 = { x: radiusM * Math.cos(angleRad), y: radiusM * Math.sin(angleRad) };
+  let radiusM = body.radiusM + terrainHeightM(body, longitudeRad) + comHeightM;
+  const at = (radius: number): Vec2 => ({ x: radius * Math.cos(angleRad), y: radius * Math.sin(angleRad) });
+  if (shape && body.terrain !== null && shape.length > 0) {
+    const rotationRad = bodyRotationAt(body, timeS);
+    // Raising it moves its corners' longitudes a hair, so settle it in a few passes.
+    for (let pass = 0; pass < 4; pass += 1) {
+      const buried = -lowestCorner(body, at(radiusM), angleRad, shape, rotationRad).altitudeM;
+      if (buried <= BURIED_TOLERANCE_M) break;
+      radiusM += buried;
+    }
+  }
+  const r = at(radiusM);
   return { r, v: rotatingFrameVelocity(body, r), angleRad, angularRateRadS: body.rotationRateRadS };
 }
+
+/** A corner this little below the ground (m) counts as on it: rounding, not a buried corner. */
+const BURIED_TOLERANCE_M = 1e-9;
 
 /**
  * A landed vessel lifts off when its thrust along local vertical exceeds its

@@ -4,6 +4,7 @@ import { staysUpright } from '../data/partSchema';
 import { isSurfaceMounted } from './surfaceMount';
 import { sizePart } from './sizing';
 import { partUp } from './assemble';
+import { isTuck } from './tuck';
 
 /**
  * The free builder's pure operations (Milestone SFS, F6). A placed blueprint
@@ -76,6 +77,12 @@ function mayJoin(catalog: Catalog, part: Placed, how: 'stacked' | 'side'): boole
   return true;
 }
 
+/** Whether two placed parts are a stack decoupler tucked up under an engine (2026-12-11, `tuck.ts`): joined, not overlapping. */
+function tucked(catalog: Catalog, a: Placed, ra: Rect, b: Placed, rb: Rect): boolean {
+  const as = (part: Placed, rect: Rect) => ({ def: catalog.parts[part.partId]!, upright: part.place.rot === 0, rect });
+  return isTuck(as(a, ra), as(b, rb));
+}
+
 /** Every pair of parts that join, by the rules above, in blueprint order. */
 export function joinsOf(blueprint: Blueprint, catalog: Catalog): [string, string][] {
   const parts = placedParts(blueprint).filter((part) => !isOverlay(catalog, part));
@@ -83,7 +90,10 @@ export function joinsOf(blueprint: Blueprint, catalog: Catalog): [string, string
   const joins: [string, string][] = [];
   for (let i = 0; i < parts.length; i += 1) {
     for (let j = i + 1; j < parts.length; j += 1) {
-      const how = contact(rects.get(parts[i]!.id)!, rects.get(parts[j]!.id)!);
+      const ra = rects.get(parts[i]!.id)!;
+      const rb = rects.get(parts[j]!.id)!;
+      const touching = contact(ra, rb);
+      const how = touching === 'overlap' && tucked(catalog, parts[i]!, ra, parts[j]!, rb) ? 'stacked' : touching;
       if (how === null || how === 'overlap') continue;
       if (mayJoin(catalog, parts[i]!, how) && mayJoin(catalog, parts[j]!, how)) joins.push([parts[i]!.id, parts[j]!.id]);
     }
@@ -98,7 +108,9 @@ export function overlapsOf(blueprint: Blueprint, catalog: Catalog): string[] {
   const out: string[] = [];
   for (let i = 0; i < parts.length; i += 1) {
     for (let j = i + 1; j < parts.length; j += 1) {
-      if (contact(rects.get(parts[i]!.id)!, rects.get(parts[j]!.id)!) === 'overlap') out.push(`"${parts[i]!.id}" and "${parts[j]!.id}" overlap`);
+      const ra = rects.get(parts[i]!.id)!;
+      const rb = rects.get(parts[j]!.id)!;
+      if (contact(ra, rb) === 'overlap' && !tucked(catalog, parts[i]!, ra, parts[j]!, rb)) out.push(`"${parts[i]!.id}" and "${parts[j]!.id}" overlap`);
     }
   }
   return out;

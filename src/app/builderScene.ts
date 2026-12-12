@@ -4,6 +4,7 @@ import { beyond, growthOf, flipped, lift, moveParts, pairTwins, newPiece, placed
 import type { BuilderHandle, BuilderMarkers, BuilderView } from '../render/builderView/builderView';
 import { boundsOf, boxesOverlap, crossesAxis, FINE_GRID_M, GRID_M, gridMove, movedBox, type Box } from './builderGrid';
 import { regroup, tablePartsOf, type TablePart } from './builderRegroup';
+import { isTuck } from '../sim/vessel/tuck';
 import { explodeLoose } from './builderRegroup';
 export { explodeLoose };
 import { drawnX } from '../render/flightView/vesselGraphic';
@@ -118,6 +119,16 @@ function placedWorkbench(sim: SimContext, workbench: Workbench): Workbench {
   const loose = workbench.loose.map((piece) => ({ ...piece, blueprint: withStoredPlaces(piece.blueprint, sim.catalog) }));
   return { ...workbench, design, loose };
 }
+
+/** A solid part's rectangle on the table, with what the overlap rules need to know of it. */
+interface Solid {
+  readonly box: Box;
+  readonly def: PartDef;
+  readonly upright: boolean;
+}
+
+/** Whether two solid parts overlap: a decoupler tucked up under an engine (2026-12-11) does not. */
+const clashes = (a: Solid, b: Solid): boolean => boxesOverlap(a.box, b.box) && !isTuck({ def: a.def, upright: a.upright, rect: a.box }, { def: b.def, upright: b.upright, rect: b.box });
 
 /** What a bare table shows for its rocket. */
 const NO_ASSEMBLY: Assembly = { core: [], allParts: [], columns: [], sideParts: [], heightM: 0, maxDiameterM: 0, lowestM: 0 };
@@ -701,11 +712,13 @@ export class BuilderScene {
   }
 
   /** The solid parts' rectangles on a table (instruments have no body to overlap). */
-  private solidBoxes(parts: readonly TablePart[]): Box[] {
+  private solidBoxes(parts: readonly TablePart[]): Solid[] {
     const solid = parts.filter((part) => !isSurfaceMounted(this.sim.catalog.parts[part.partId], part));
     if (solid.length === 0) return [];
-    return [...rectsOf({ formatVersion: 5, name: 'Table', parts: solid }, this.sim.catalog).values()];
+    const rects = rectsOf({ formatVersion: 5, name: 'Table', parts: solid }, this.sim.catalog);
+    return solid.map((part) => ({ box: rects.get(part.id)!, def: this.sim.catalog.parts[part.partId]!, upright: part.place.rot === 0 }));
   }
+
 
   /** The carried piece's parts placed on the table at `at` (an instrument inside the part it is set in, if any). */
   private placedPiece(piece: Blueprint, at: Vec2, others: readonly TablePart[], taken: ReadonlySet<string>): TablePart[] {
@@ -750,7 +763,7 @@ export class BuilderScene {
     for (const part of mine) taken.add(part.id);
     const solid = this.solidBoxes(others);
     const myBoxes = this.solidBoxes(mine);
-    const overlaps = myBoxes.some((box) => solid.some((other) => boxesOverlap(box, other)));
+    const overlaps = myBoxes.some((box) => solid.some((other) => clashes(box, other)));
     // The mirror twin (2026-12-11): on the other side of the axis, unless the piece crosses the axis (its twin would overlap it), the
     // piece overlaps something (it goes down, its twin does not), or the twin itself would overlap something.
     let twin: TablePart[] = [];
@@ -758,7 +771,7 @@ export class BuilderScene {
     if (this.symmetric && twinSource && !crossesAxis(spot.box) && !overlaps) {
       const placed = this.placedPiece(twinSource, { x: -spot.at.x, y: spot.at.y }, [...others, ...mine], taken);
       const twinBoxes = this.solidBoxes(placed);
-      const clear = twinBoxes.every((box) => ![...solid, ...myBoxes].some((other) => boxesOverlap(box, other)));
+      const clear = twinBoxes.every((box) => ![...solid, ...myBoxes].some((other) => clashes(box, other)));
       if (clear) twin = placed;
     }
     if (twin.length > 0) {
@@ -808,7 +821,7 @@ export class BuilderScene {
     if (this.carry) return [];
     if (this.overlapCache?.workbench === present) return this.overlapCache.boxes;
     const boxes = this.solidBoxes(this.tableParts(present));
-    const out = boxes.filter((box, i) => boxes.some((other, j) => i !== j && boxesOverlap(box, other)));
+    const out = boxes.filter((box, i) => boxes.some((other, j) => i !== j && clashes(box, other))).map((entry) => entry.box);
     this.overlapCache = { workbench: present, boxes: out };
     return out;
   }

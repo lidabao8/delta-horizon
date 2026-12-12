@@ -4,7 +4,7 @@ import { landedPose } from '../flight/contact';
 import { STOWED } from '../flight/parachute';
 import type { StateVector } from '../orbit/kepler';
 import { assemble, fullPropellant, type Assembly } from '../vessel/assemble';
-import { massProps, standingHeightM } from '../vessel/massProps';
+import { contactShape, massProps, standingHeightM } from '../vessel/massProps';
 import { activeEngine, withStages } from '../vessel/staging';
 import type { SimContext } from './context';
 import { LEGS_OUT, NO_TRANSLATE, type LegsState, type Motion, type VesselState, type WorldState } from './state';
@@ -147,7 +147,7 @@ export function spawnLanded(world: WorldState, blueprint: Blueprint, bodyId: str
   if (body.isStar) throw new Error(`${body.name} has no surface to stand on.`);
   const assembly = assemble(blueprint, sim.catalog);
   const propellant = shouldFillFusionTanks(world, options?.fusionTanksStartFull) ? fullPropellant(assembly) : withoutFusionFuel(assembly);
-  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legs.deployed), world.timeS);
+  const pose = landedPose(body, longitudeRad, standingHeightM(assembly, massProps(assembly, propellant), legs.deployed), world.timeS, contactShape(assembly, massProps(assembly, propellant), legs.deployed));
   return addVessel(
     world,
     blueprint,
