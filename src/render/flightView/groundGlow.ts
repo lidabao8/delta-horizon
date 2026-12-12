@@ -87,11 +87,14 @@ export class GroundGlowLayer {
           const s = this.sprite();
           s.tint = color;
           s.alpha = alpha * night;
-          s.position.set(ground.x + ax * lean, ground.y + ay * lean);
+          // Flattened along the ground (seen from the side, the lit ground is a thin strip). With no air to light above
+          // it, the strip's middle sinks into the ground so no glow floats over airless ground.
+          const height = Math.max(radiusM * 0.32, 0.6);
+          const sink = height * 0.3 * (1 - Math.min(1, Math.max(0, air)));
+          s.position.set(ground.x + ax * lean - Math.cos(ground.upRad) * sink, ground.y + ay * lean - Math.sin(ground.upRad) * sink);
           s.rotation = ground.upRad - Math.PI / 2;
-          // Flattened along the ground (seen from the side, the lit ground is a thin strip), its middle a little into the ground.
           s.width = radiusM * 2.4;
-          s.height = Math.max(radiusM * 0.32, 0.6);
+          s.height = height;
         }
       }
       // Air scatters the flame's light into a soft halo; none in a vacuum.
