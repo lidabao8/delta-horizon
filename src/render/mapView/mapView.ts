@@ -6,10 +6,13 @@ import { atmosphereRings } from '../skyColour';
 import { StarLayer } from '../flightView/stars';
 import { asymptoteTrueAnomaly } from '../../sim/orbit/anomaly';
 import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements';
-import { drawGasGiantDisc, drawPlanetRings, type MapRings } from './gasGiantMap';
+import { drawPlanetRings, type MapRings } from './gasGiantMap';
+import { drawGasGiant } from '../gasGiant';
 export { TITANUS_RINGS, type MapRingBand, type MapRings } from './gasGiantMap';
 import { sampleConic } from './conicPath';
 import { createThrustPathLayer } from './thrustPathLayer';
+import { dottedRingSegments } from './dottedRing';
+import { panForZoomAbout } from './zoomAbout';
 import type { ThrustPathPoint } from '../../sim/world/thrustPath';
 
 const TWO_PI_MAP = 2 * Math.PI;
@@ -18,6 +21,8 @@ const MIN_ZOOM = 2e-9;
 const MAX_ZOOM = 4e-3;
 /** The zoom the local scope starts at: a low orbit round a body fills the screen. */
 const LOCAL_ZOOM = 6e-5;
+/** The wheel zooms toward the mouse, except this close to the screen's centre, where it zooms about the centre. */
+const CENTRE_ZOOM_PX = 40;
 /** Drawn things bigger than this many screens across are skipped: a line that long looks straight and only costs precision. */
 const HUGE_SCREENS = 20;
 const BODY_ORBIT_COLOR = 0x3a4a66;
@@ -58,6 +63,8 @@ export interface MapBody {
   readonly cloudTurnRad?: number;
   /** Gas giants are drawn with latitude cloud bands instead of a solid surface. */
   readonly gasGiant?: boolean;
+  /** A gas giant's crush floor below its cloud tops (m): sets the depth of its cloud layers, as in the flight view. */
+  readonly floorDepthM?: number;
   /** Concentric planetary rings (Titanus), in multiples of `radiusM`. */
   readonly rings?: MapRings;
 }
@@ -353,8 +360,16 @@ export class MapView {
     return !this.systemScope && this.focus?.kind === 'vessel' && this.focus.id === id && Math.hypot(this.pan.x, this.pan.y) * this.zoom < 40;
   }
 
-  zoomBy(wheelDeltaY: number): void {
+  /**
+   * Zooms by a wheel step. With a screen point (2026-12-12), toward that point: the spot under the mouse stays under it.
+   * Near the screen's centre it zooms about the centre, so zooming in on a followed vessel still hands back to the flight view.
+   */
+  zoomBy(wheelDeltaY: number, screenX?: number, screenY?: number): void {
+    const before = this.zoom;
     this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * Math.exp(-wheelDeltaY * 0.0015)));
+    if (screenX === undefined || screenY === undefined) return;
+    const shift = panForZoomAbout(screenX - this.size.width / 2, screenY - this.size.height / 2, before, this.zoom, CENTRE_ZOOM_PX);
+    this.pan = { x: this.pan.x + shift.x, y: this.pan.y + shift.y };
   }
 
   /** Chooses a zoom at which a circle of this radius fills most of the screen. */
@@ -413,7 +428,10 @@ export class MapView {
         const ringPx = body.soiRadiusM * this.zoom;
         const at = this.toScreen(body.position);
         if (this.filters.soi && ringPx > 5 && ringPx < 4 * screenPx && !this.farOff(at, ringPx)) {
-          this.lines.circle(at.x, at.y, ringPx).stroke({ width: 1, color: BODY_ORBIT_COLOR, alpha: 0.6 });
+          // Dotted (2026-12-12), so it reads as a boundary and not as another orbit.
+          const dots = dottedRingSegments(at.x, at.y, ringPx, this.size);
+          for (const dot of dots) this.lines.moveTo(dot.x0, dot.y0).lineTo(dot.x1, dot.y1);
+          if (dots.length > 0) this.lines.stroke({ width: 1.5, color: BODY_ORBIT_COLOR, alpha: 0.75, cap: 'round' });
         }
       }
     }
@@ -452,18 +470,22 @@ export class MapView {
       };
       if (body.atmosphereM > 0) drawAtmosphereBands(this.planets, shape, atmosphereRings(body.atmosphereM, body.scaleHeightM, body.skyColor, body.skyHighColor));
       if (body.gasGiant) {
-        drawGasGiantDisc(this.planets, body.id, at.x, at.y, radiusPx, {
-          baseColor: body.color,
-          beltColor: body.soilColor ?? body.color,
-          zoneColor: body.cloudColor ?? body.skyColor,
+        // The same giant as the flight view draws, at every zoom (bands, storm, cloud layers), with the map's own rings.
+        drawGasGiant(this.planets, this.planets, shape, {
+          groundColor: body.color,
+          soilColor: body.soilColor ?? body.color,
+          planetId: body.id,
+          gasGiant: true,
+          ...(body.cloudColor !== undefined ? { cloudColor: body.cloudColor } : {}),
           hazeColor: body.skyColor,
-        });
+          ...(body.floorDepthM !== undefined ? { floorDepthM: body.floorDepthM } : {}),
+        }, k, null);
         const lit = body.position.x !== 0 || body.position.y !== 0;
         const sunRad = Math.atan2(-body.position.y, -body.position.x);
         if (radiusPx >= 4 && lit) drawNight(this.planets, shape, sunRad);
         if (body.rings) drawPlanetRings(this.planets, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
       } else if (body.surface || body.orbit) {
-        drawPlanet(this.planets, shape, { groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null }, k, null);
+        drawPlanet(this.planets, shape, { planetId: body.id, groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null }, k, null);
         // The night side, away from the root star (at the origin).
         const lit = body.position.x !== 0 || body.position.y !== 0;
         const sunRad = Math.atan2(-body.position.y, -body.position.x);

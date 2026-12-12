@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Graphics } from 'pixi.js';
 import {
   TITANUS_RINGS,
-  bandPolygon,
-  drawGasGiantCloseUp,
+  drawGasGiant,
+  gasGiantBandShapes,
+  gasGiantPiece,
   gasGiantProfile,
   gasGiantStrata,
   isGasGiantLook,
@@ -74,17 +75,25 @@ describe('gasGiant profiles and detection', () => {
   });
 });
 
-describe('bandPolygon and ringBandPolygon geometry', () => {
-  it('keeps every cloud band vertex strictly within the planet disc in both y-up and y-down frames', () => {
-    const maxR = BASE_FRAME.radiusM * BASE_FRAME.k * 1.0001;
+describe('band shapes and ringBandPolygon geometry', () => {
+  it('builds bands from straight-edged shapes only (strips and small triangles, no circles or ovals)', () => {
+    for (const planetId of ['tempest', 'titanus', 'aster']) {
+      const shapes = gasGiantBandShapes({ groundColor: 0xc99a6b, soilColor: 0x7a5236, planetId, gasGiant: true });
+      expect(shapes.length).toBeGreaterThan(gasGiantProfile(planetId)!.bands.length);
+      for (const shape of shapes) expect(shape.pts.length / 2).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('keeps every band fill inside the cloud tops, whole, in both y-up and y-down frames', () => {
+    const look: PlanetLook = { groundColor: 0xd9c58f, soilColor: 0x8a7448, cloudColor: 0xf6ecd0, planetId: 'titanus', gasGiant: true };
     for (const flip of [false, true]) {
       const frame: PlanetFrame = { ...BASE_FRAME, flip };
-      for (const [u0, u1] of [[-1, -0.72], [-0.34, -0.1], [-0.1, 0.16], [0.72, 1]] as const) {
-        const pts = bandPolygon(frame, u0, u1, 0.24, 1.3);
-        expect(pts.length).toBeGreaterThanOrEqual(12);
-        for (let i = 0; i < pts.length; i += 2) {
-          const dist = Math.hypot(pts[i]! - frame.cx, pts[i + 1]! - frame.cy);
-          expect(dist).toBeLessThanOrEqual(maxR);
+      const { graphics, calls } = makeRecorder();
+      drawGasGiant(graphics, makeRecorder().graphics, frame, look, frame.k, null);
+      const maxR = frame.radiusM * frame.k * 1.0001;
+      for (const call of calls) {
+        for (let i = 0; i < call.points.length; i += 2) {
+          expect(Math.hypot(call.points[i]! - frame.cx, call.points[i + 1]! - frame.cy)).toBeLessThanOrEqual(maxR);
         }
       }
     }
@@ -125,7 +134,7 @@ describe('bandPolygon and ringBandPolygon geometry', () => {
 });
 
 describe('drawPlanet and floorless close-up strata', () => {
-  it('draws back rings, cloud bands, and front rings for Titanus in drawPlanet', () => {
+  it('draws back rings, the cloud body, and front rings for Titanus in drawPlanet', () => {
     const look: PlanetLook = {
       groundColor: 0xd9c58f,
       soilColor: 0x8a7448,
@@ -136,8 +145,13 @@ describe('drawPlanet and floorless close-up strata', () => {
     };
     const { graphics, calls } = makeRecorder();
     drawPlanet(graphics as unknown as Graphics, BASE_FRAME, look, BASE_FRAME.k, null);
-    // 4 back ring bands + 1 base disc + 8 cloud bands + 4 front ring bands = 17 fills.
-    expect(calls.length).toBe(TITANUS_RINGS.bands.length * 2 + 1 + gasGiantProfile('titanus')!.bands.length);
+    const rings = TITANUS_RINGS.bands.length;
+    // Back rings first, front rings last, and the cloud layers and every band in between.
+    expect(calls.length).toBeGreaterThanOrEqual(rings * 2 + gasGiantProfile('titanus')!.bands.length);
+    for (const call of [...calls.slice(0, rings), ...calls.slice(-rings)]) {
+      const dist = Math.hypot(call.points[0]! - BASE_FRAME.cx, call.points[1]! - BASE_FRAME.cy);
+      expect(dist).toBeGreaterThan(BASE_FRAME.radiusM * BASE_FRAME.k * 1.2);
+    }
   });
 
   it('runs deep cloud strata continuously across the crush floor with no ground edge', () => {
@@ -154,7 +168,7 @@ describe('drawPlanet and floorless close-up strata', () => {
     // No stratum boundary sits at the crush floor (86,000 m).
     expect(strata.some((s) => Math.abs(s.outerDepthM - 86_000) < 1000 || Math.abs(s.innerDepthM - 86_000) < 1000)).toBe(false);
 
-    // Camera sitting right at the crush floor renders smooth deep haze (1 stratum) and never throws.
+    // Camera sitting right at the crush floor: one opaque layer of deep haze, only see-through bands over it, never throws.
     const floorView: ArcView = {
       centreX: 0,
       centreY: -(5_000_000 - 86_000),
@@ -163,11 +177,29 @@ describe('drawPlanet and floorless close-up strata', () => {
       viewRadiusM: 2_000,
       zoom: 0.5,
     };
-    const soil = makeRecorder();
-    const wisps = makeRecorder();
-    const piece = drawGasGiantCloseUp(soil.graphics, wisps.graphics, floorView, 5_000_000, 0, look, 86_000);
+    const piece = gasGiantPiece(floorView, 5_000_000, 86_000);
     expect(piece).not.toBeNull();
-    expect(soil.calls.length).toBe(1);
+    const frame: PlanetFrame = { cx: floorView.centreX, cy: floorView.centreY, k: 1, flip: false, rotationRad: 0, radiusM: 5_000_000, n: 2 ** 28 };
+    const soil = makeRecorder();
+    drawGasGiant(soil.graphics, makeRecorder().graphics, frame, look, floorView.zoom, piece);
     expect(soil.calls[0]!.style).toBe(look.soilColor);
+    expect(soil.calls.slice(1).every((c) => typeof c.style !== 'number')).toBe(true);
+  });
+
+  it('keeps the bands close up: the same shapes cut to the view, so zooming in drops none', () => {
+    const look: PlanetLook = { groundColor: 0xc99a6b, soilColor: 0x7a5236, cloudColor: 0xf0dcc0, planetId: 'tempest', gasGiant: true, floorDepthM: 86_000 };
+    const R = 5_000_000;
+    // Just above the cloud tops on the right-hand rim, 40 km across.
+    const view: ArcView = { centreX: -(R + 5_000), centreY: 0, focusAngleRad: 0, focusDistanceM: R + 5_000, viewRadiusM: 20_000, zoom: 0.03 };
+    const piece = gasGiantPiece(view, R, 86_000)!;
+    const frame: PlanetFrame = { cx: view.centreX, cy: view.centreY, k: 1, flip: false, rotationRad: 0, radiusM: R, n: 2 ** 28 };
+    const close = makeRecorder();
+    drawGasGiant(close.graphics, makeRecorder().graphics, frame, look, view.zoom, piece);
+    const bandFills = close.calls.filter((c) => typeof c.style !== 'number');
+    expect(bandFills.length).toBeGreaterThan(0);
+    // Everything drawn stays near the view: no vertex far off screen.
+    for (const call of close.calls) {
+      for (let i = 0; i < call.points.length; i += 2) expect(Math.max(Math.abs(call.points[i]!), Math.abs(call.points[i + 1]!))).toBeLessThan(60_000);
+    }
   });
 });

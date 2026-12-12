@@ -1,6 +1,7 @@
 import { shade } from './palette';
 import type { PlanetFrame, PlanetLook } from './planetShape';
 import type { ArcView } from './flightView/arc';
+import { boxPolygon, fillClipped, type ClipBox } from './patternClip';
 
 /** Minimal drawing surface shared by PixiJS Graphics and unit-test recorders. */
 export interface PolyGraphics {
@@ -43,9 +44,9 @@ export interface RingLook {
 export interface StormSpec {
   /** Latitude fraction in [-1, 1]. */
   readonly latitude: number;
-  /** Semi-major axis along the band, in radii. */
+  /** Half its length along the band, in radii. */
   readonly rx: number;
-  /** Semi-minor axis across the band, in radii. */
+  /** Half its height across the band, in radii. */
   readonly ry: number;
   /** Longitude phase offset (rad). */
   readonly phaseRad: number;
@@ -58,7 +59,7 @@ export interface GasGiantProfile {
   readonly defaultFloorDepthM: number;
   /** Parallel cloud bands across the whole disc. */
   readonly bands: readonly CloudBandSpec[];
-  /** Optional oval storm drifting along its belt. */
+  /** Optional storm (an angular streak) drifting along its belt. */
   readonly storm?: StormSpec;
   /** Optional ring system (Titanus). */
   readonly rings?: RingLook;
@@ -192,73 +193,6 @@ function ringColor(look: PlanetLook, brightness: number): number {
   return mixRgb(look.groundColor, cloud, (brightness - 0.5) * 2);
 }
 
-/**
- * Polygon for one parallel cloud band spanning normalized latitudes [u0, u1] across the planet's disc,
- * tilted by `tiltRad` and gently waved along interior edges while staying strictly inside the disc.
- */
-export function bandPolygon(
-  frame: PlanetFrame,
-  u0: number,
-  u1: number,
-  tiltRad: number,
-  waveSeed = 0,
-  waveAmp = 0.012,
-): number[] {
-  const lo = Math.max(-1, Math.min(1, Math.min(u0, u1)));
-  const hi = Math.max(-1, Math.min(1, Math.max(u0, u1)));
-  if (hi - lo < 1e-6) return [];
-
-  const r = frame.radiusM * frame.k;
-  const cosT = Math.cos(tiltRad);
-  const sinT = Math.sin(tiltRad);
-  const out: number[] = [];
-  const pushLocal = (lx: number, ly: number): void => {
-    const dx = (lx * cosT - ly * sinT) * r;
-    const dy = (lx * sinT + ly * cosT) * r;
-    out.push(frame.cx + dx, frame.cy + (frame.flip ? -dy : dy));
-  };
-
-  const a0 = Math.asin(lo);
-  const a1 = Math.asin(hi);
-  const arcSteps = Math.max(2, Math.ceil(((a1 - a0) / TWO_PI) * Math.min(frame.n, 256)));
-  const safeAmp = Math.min(waveAmp, (hi - lo) * 0.22);
-  const chordSteps = 12;
-
-  // Right rim: lo -> hi.
-  for (let i = 0; i <= arcSteps; i += 1) {
-    const a = a0 + ((a1 - a0) * i) / arcSteps;
-    pushLocal(Math.cos(a), Math.sin(a));
-  }
-  // Top interior chord: right -> left.
-  if (hi < 0.999) {
-    const xTop = Math.sqrt(Math.max(0, 1 - hi * hi));
-    for (let i = 1; i < chordSteps; i += 1) {
-      const f = i / chordSteps;
-      const lx = xTop * (1 - 2 * f);
-      const maxLy = Math.sqrt(Math.max(0, 1 - lx * lx));
-      const wave = safeAmp * Math.sin(Math.PI * f) * Math.sin(f * Math.PI * 3 + waveSeed);
-      pushLocal(lx, Math.max(-maxLy, Math.min(maxLy, hi + wave)));
-    }
-  }
-  // Left rim: hi -> lo.
-  for (let i = 0; i <= arcSteps; i += 1) {
-    const a = Math.PI - a1 + ((a1 - a0) * i) / arcSteps;
-    pushLocal(Math.cos(a), Math.sin(a));
-  }
-  // Bottom interior chord: left -> right.
-  if (lo > -0.999) {
-    const xBot = Math.sqrt(Math.max(0, 1 - lo * lo));
-    for (let i = 1; i < chordSteps; i += 1) {
-      const f = i / chordSteps;
-      const lx = -xBot * (1 - 2 * f);
-      const maxLy = Math.sqrt(Math.max(0, 1 - lx * lx));
-      const wave = safeAmp * Math.sin(Math.PI * f) * Math.sin((1 - f) * Math.PI * 3 + waveSeed + 1.7);
-      pushLocal(lx, Math.max(-maxLy, Math.min(maxLy, lo + wave)));
-    }
-  }
-  return out;
-}
-
 /** Polygon for one tilted elliptical ring ribbon spanning angles [tFrom, tTo]. */
 export function ringBandPolygon(
   frame: PlanetFrame,
@@ -350,69 +284,19 @@ export function drawGasGiantRings(
   }
 }
 
-/** Draws a whole gas giant disc with its parallel cloud bands and optional storm oval (no rings). */
-export function drawGasGiantDisc(g: PolyGraphics, frame: PlanetFrame, look: PlanetLook): void {
-  const profile = gasGiantProfile(look.planetId) ?? DEFAULT_PROFILE;
-  const palette = resolvePalette(look);
-  const r = frame.radiusM * frame.k;
-  const steps = Math.min(frame.n, 512);
 
-  // Base planet disc.
-  const disc: number[] = [];
-  for (let i = 0; i < steps; i += 1) {
-    const a = (i * TWO_PI) / steps;
-    disc.push(frame.cx + r * Math.cos(a), frame.cy + (frame.flip ? -r : r) * Math.sin(a));
-  }
-  g.poly(disc).fill(look.groundColor);
-
-  // Parallel cloud bands across the disc.
-  for (let i = 0; i < profile.bands.length; i += 1) {
-    const band = profile.bands[i]!;
-    const pts = bandPolygon(
-      frame,
-      band.center - band.halfWidth,
-      band.center + band.halfWidth,
-      profile.bandTiltRad,
-      i * 1.9 + 0.4,
-    );
-    if (pts.length >= 6) g.poly(pts).fill({ color: palette[band.tone], alpha: band.alpha });
-  }
-
-  // Optional oval storm drifting along its belt as the giant turns.
-  if (profile.storm && r >= 6) {
-    const { latitude, rx, ry, phaseRad } = profile.storm;
-    const lon = frame.rotationRad + phaseRad;
-    const facing = Math.cos(lon);
-    if (facing > 0.08) {
-      const maxX = Math.sqrt(Math.max(0, 1 - latitude * latitude));
-      const sx = maxX * 0.78 * Math.sin(lon);
-      const effRx = rx * Math.max(0.25, facing);
-      const cosT = Math.cos(profile.bandTiltRad);
-      const sinT = Math.sin(profile.bandTiltRad);
-      const stormPts: number[] = [];
-      for (let i = 0; i < 20; i += 1) {
-        const a = (i * TWO_PI) / 20;
-        let lx = sx + effRx * Math.cos(a);
-        let ly = latitude + ry * Math.sin(a);
-        const d = Math.hypot(lx, ly);
-        if (d > 0.985) {
-          lx = (lx / d) * 0.985;
-          ly = (ly / d) * 0.985;
-        }
-        const dx = (lx * cosT - ly * sinT) * r;
-        const dy = (lx * sinT + ly * cosT) * r;
-        stormPts.push(frame.cx + dx, frame.cy + (frame.flip ? -dy : dy));
-      }
-      const stormColor = mixRgb(palette.soil, palette.warm, 0.35);
-      const alpha = Math.min(1, (facing - 0.08) * 1.6) * 0.65;
-      g.poly(stormPts).fill({ color: stormColor, alpha });
-    }
-  }
+/** The piece of a gas giant drawn close up: two world angles, a deep radius, and the view's box. */
+export interface GiantArc {
+  readonly fromRad: number;
+  readonly toRad: number;
+  readonly deepRadiusM: number;
+  readonly box?: ClipBox | undefined;
 }
 
 /**
- * Ordered atmospheric cloud strata below the cloud tops (depth 0).
- * The deep deck runs continuously past `floorDepthM` so no solid ground is drawn at the crush floor.
+ * Layers of cloud below the cloud tops (depth 0), outside in. The deep deck runs on past `floorDepthM` so no solid ground
+ * is drawn at the crush floor; under the deepest layer lies the giant's face colour, the disc the bands are painted on, so
+ * the drawing seen whole and the drawing close up are one and the same.
  */
 export function gasGiantStrata(look: PlanetLook, floorDepthM: number): readonly CloudStratum[] {
   const p = resolvePalette(look);
@@ -424,139 +308,200 @@ export function gasGiantStrata(look: PlanetLook, floorDepthM: number): readonly 
     { outerDepthM: 0.52 * d, innerDepthM: 0.78 * d, color: p.warm },
     // Spans smoothly across the crush floor (1.0 * d) with no ground edge.
     { outerDepthM: 0.78 * d, innerDepthM: 1.3 * d, color: p.soil },
-    { outerDepthM: 1.3 * d, innerDepthM: Infinity, color: p.deep },
+    { outerDepthM: 1.3 * d, innerDepthM: 1.9 * d, color: p.deep },
+    { outerDepthM: 1.9 * d, innerDepthM: Infinity, color: look.groundColor },
   ];
 }
 
-function pushCircleArc(
-  out: number[],
-  cx: number,
-  cy: number,
-  flip: boolean,
-  radius: number,
-  fromRad: number,
-  toRad: number,
-  segments: number,
-): void {
+/** The piece of a gas giant the flight view can see, or null when its clouds are wholly off screen. */
+export function gasGiantPiece(view: ArcView, bodyRadiusM: number, floorDepthM: number): GiantArc | null {
+  const d = Math.max(1000, floorDepthM);
+  const rMin = Math.max(0, view.focusDistanceM - view.viewRadiusM * 1.15);
+  if (rMin >= bodyRadiusM + 0.04 * d) return null;
+  const fill =
+    view.focusDistanceM > view.viewRadiusM * 1.05 ? Math.asin(Math.min(1, (view.viewRadiusM * 1.08) / view.focusDistanceM)) : Math.PI;
+  const half = view.viewRadiusM * 1.1;
+  // The flight view's drawing has the camera at its origin.
+  return { fromRad: view.focusAngleRad - fill, toRad: view.focusAngleRad + fill, deepRadiusM: rMin, box: { x0: -half, y0: -half, x1: half, y1: half } };
+}
+
+function pushArc(out: number[], frame: PlanetFrame, radiusM: number, fromRad: number, toRad: number, segments: number): void {
   const steps = Math.max(1, segments);
+  const r = radiusM * frame.k;
   for (let i = 0; i <= steps; i += 1) {
     const a = fromRad + ((toRad - fromRad) * i) / steps;
-    out.push(cx + radius * Math.cos(a), cy + (flip ? -radius : radius) * Math.sin(a));
+    out.push(frame.cx + r * Math.cos(a), frame.cy + (frame.flip ? -r : r) * Math.sin(a));
   }
 }
 
-/** Draws a curved wedge of gas-giant cloud strata for any caller passing an arc to `drawPlanet`. */
-export function drawGasGiantArc(
-  g: PolyGraphics,
-  frame: PlanetFrame,
-  look: PlanetLook,
-  arc: { fromRad: number; toRad: number; deepRadiusM: number },
-): void {
-  const floorDepthM = look.floorDepthM ?? defaultFloorDepthM(look.planetId, frame.radiusM);
-  const strata = gasGiantStrata(look, floorDepthM);
-  const segs = Math.max(16, Math.min(128, Math.ceil((Math.abs(arc.toRad - arc.fromRad) / TWO_PI) * Math.min(frame.n, 512))));
-  for (const s of strata) {
-    const outerM = frame.radiusM - s.outerDepthM;
-    if (outerM <= arc.deepRadiusM) continue;
-    const pts: number[] = [];
-    pushCircleArc(pts, frame.cx, frame.cy, frame.flip, outerM * frame.k, arc.fromRad, arc.toRad, segs);
-    if (arc.deepRadiusM <= 0) {
-      pts.push(frame.cx, frame.cy);
-    } else {
-      pushCircleArc(pts, frame.cx, frame.cy, frame.flip, arc.deepRadiusM * frame.k, arc.toRad, arc.fromRad, segs);
+/** The slice between two radii and two angles (closed at the centre when `innerM` is 0). */
+function sector(frame: PlanetFrame, outerM: number, innerM: number, fromRad: number, toRad: number, pxPerM: number): number[] {
+  const span = toRad - fromRad;
+  const segs = Math.max(16, Math.min(2048, Math.ceil((span * outerM * pxPerM) / 4)));
+  const pts: number[] = [];
+  pushArc(pts, frame, outerM, fromRad, toRad, segs);
+  if (innerM <= 0) pts.push(frame.cx, frame.cy);
+  else pushArc(pts, frame, innerM, toRad, fromRad, Math.max(16, Math.min(2048, Math.ceil((span * innerM * pxPerM) / 4))));
+  return pts;
+}
+
+interface BandShape {
+  readonly pts: readonly number[];
+  readonly color: number;
+  readonly alpha: number;
+}
+
+const bandCache = new Map<string, readonly BandShape[]>();
+
+/**
+ * A giant's bands as straight-edged shapes in the band frame (x along the bands, y across, in radii): one strip per band and
+ * a row of small triangles along each edge, so the edges read as ragged, turbulent cloud without any round shape.
+ */
+export function gasGiantBandShapes(look: PlanetLook): readonly BandShape[] {
+  const key = `${look.planetId ?? ''}|${look.groundColor}|${look.soilColor}|${look.cloudColor ?? ''}|${look.hazeColor ?? ''}`;
+  const hit = bandCache.get(key);
+  if (hit) return hit;
+  const profile = gasGiantProfile(look.planetId) ?? DEFAULT_PROFILE;
+  const palette = resolvePalette(look);
+  const out: BandShape[] = [];
+  for (let i = 0; i < profile.bands.length; i += 1) {
+    const band = profile.bands[i]!;
+    const color = palette[band.tone];
+    const u0 = band.center - band.halfWidth;
+    const u1 = band.center + band.halfWidth;
+    out.push({ pts: [-1.3, u0, 1.3, u0, 1.3, u1, -1.3, u1], color, alpha: band.alpha });
+    for (const [edge, out_] of [
+      [u1, 1],
+      [u0, -1],
+    ] as const) {
+      if (Math.abs(edge) > 0.97) continue;
+      const width = 0.14;
+      for (let j = 0; j * width < 2.2; j += 1) {
+        const seed = i * 131 + j * 7 + (out_ > 0 ? 3 : 0);
+        if (hash01(seed) < 0.3) continue;
+        const x = -1.1 + j * width + (hash01(seed + 11) - 0.5) * 0.04;
+        const w = width * (0.6 + 0.35 * hash01(seed + 23));
+        const h = Math.min(band.halfWidth * 0.7, 0.012 + 0.03 * hash01(seed + 37));
+        const tip = x + w * (0.25 + 0.5 * hash01(seed + 41));
+        out.push({ pts: [x, edge, x + w, edge, tip, edge + out_ * h], color, alpha: band.alpha });
+      }
     }
-    g.poly(pts).fill(s.color);
   }
+  bandCache.set(key, out);
+  return out;
 }
 
 const WISP_SPACINGS_M = [250, 1000, 4000, 16_000, 64_000, 250_000, 1_000_000];
 const WISP_LEVEL_FRACTIONS = [0.04, 0.18, 0.36, 0.58, 0.88];
 
 /**
- * Draws the close-up flight view of a gas giant: smooth curved cloud strata from just above the
- * cloud tops right through the crush floor (no ground), plus body-fixed translucent cloud wisps.
- * Returns the angular arc covered (or null if the cloud body is completely off-screen).
+ * Draws a gas giant the same way at every zoom (2026-12-12, the user: bands must not "suddenly disappear when zooming in"):
+ * cloud layers below the cloud tops on the face colour, the parallel bands with ragged straight-edged edges, the storm (an
+ * angular streak, not an oval) drifting along its belt as the giant turns, a thin cirrus veil and body-fixed cloud wisps.
+ * With `arc` null the whole giant; otherwise only the piece in view (the flight view close up), each shape cut to that
+ * piece and to the view's box. Wisps go on `wispG` (over the vessel's shadow layer in flight). No rings, no night.
  */
-export function drawGasGiantCloseUp(
-  soilG: PolyGraphics,
-  wispG: PolyGraphics,
-  view: ArcView,
-  bodyRadiusM: number,
-  bodyRotationRad: number,
-  look: PlanetLook,
-  floorDepthM: number,
-): { fromRad: number; toRad: number; deepRadiusM: number } | null {
+export function drawGasGiant(g: PolyGraphics, wispG: PolyGraphics, frame: PlanetFrame, look: PlanetLook, pxPerM: number, arc: GiantArc | null): void {
+  const R = frame.radiusM;
+  const floorDepthM = look.floorDepthM ?? defaultFloorDepthM(look.planetId, R);
   const d = Math.max(1000, floorDepthM);
-  const cirrusTopR = bodyRadiusM + 0.04 * d;
-  const rMin = Math.max(0, view.focusDistanceM - view.viewRadiusM * 1.15);
-  const rMax = view.focusDistanceM + view.viewRadiusM * 1.15;
-  if (rMin >= cirrusTopR) return null;
-
-  const fill =
-    view.focusDistanceM > view.viewRadiusM * 1.05
-      ? Math.asin(Math.min(1, (view.viewRadiusM * 1.08) / view.focusDistanceM))
-      : Math.PI;
-  const fromRad = view.focusAngleRad - fill;
-  const toRad = view.focusAngleRad + fill;
+  const fromRad = arc ? arc.fromRad : 0;
+  const toRad = arc ? arc.toRad : TWO_PI;
+  const deepM = arc ? arc.deepRadiusM : 0;
+  const box = arc?.box;
+  // How far out anything can be seen (the box's farthest corner), so close up no arc is drawn far off screen.
+  const farM = box
+    ? Math.hypot(Math.max(Math.abs(box.x0 - frame.cx), Math.abs(box.x1 - frame.cx)), Math.max(Math.abs(box.y0 - frame.cy), Math.abs(box.y1 - frame.cy))) / frame.k
+    : Infinity;
   const palette = resolvePalette(look);
-  const strata = gasGiantStrata(look, d);
 
-  const fillBand = (g: PolyGraphics, outerR: number, innerR: number, color: number, alpha = 1): void => {
-    if (outerR <= innerR) return;
-    const segs = Math.min(160, Math.max(16, Math.ceil(((toRad - fromRad) * outerR * view.zoom) / 14)));
-    const pts: number[] = [];
-    pushCircleArc(pts, view.centreX, view.centreY, false, outerR, fromRad, toRad, segs);
-    if (innerR <= 0) {
-      pts.push(view.centreX, view.centreY);
-    } else {
-      pushCircleArc(pts, view.centreX, view.centreY, false, innerR, toRad, fromRad, segs);
+  // Cloud layers, painted from the cloud tops inward, each over the last.
+  for (const s of gasGiantStrata(look, d)) {
+    const outerM = Math.min(R - s.outerDepthM, farM);
+    // Skip a layer out of reach or wholly hidden under the next ones.
+    if (outerM <= deepM || R - s.innerDepthM >= farM) continue;
+    g.poly(sector(frame, outerM, deepM, fromRad, toRad, pxPerM)).fill(s.color);
+  }
+
+  // Bands and storm, cut to the cloud body in view.
+  const bodyOuterM = Math.min(R, farM);
+  if (bodyOuterM > deepM) {
+    const subject = sector(frame, bodyOuterM, deepM, fromRad, toRad, pxPerM);
+    const profile = gasGiantProfile(look.planetId) ?? DEFAULT_PROFILE;
+    const cosT = Math.cos(profile.bandTiltRad);
+    const sinT = Math.sin(profile.bandTiltRad);
+    const toDrawing = (local: readonly number[]): number[] => {
+      const out: number[] = [];
+      for (let j = 0; j + 1 < local.length; j += 2) {
+        const dx = (local[j]! * cosT - local[j + 1]! * sinT) * R * frame.k;
+        const dy = (local[j]! * sinT + local[j + 1]! * cosT) * R * frame.k;
+        out.push(frame.cx + dx, frame.cy + (frame.flip ? -dy : dy));
+      }
+      return out;
+    };
+    for (const band of gasGiantBandShapes(look)) {
+      const style = { color: band.color, alpha: band.alpha };
+      // Seen whole, a shape inside the cloud tops needs no cut.
+      if (!arc && band.pts.every((_, j) => j % 2 === 1 || Math.hypot(band.pts[j]!, band.pts[j + 1]!) < 0.995)) g.poly(toDrawing(band.pts)).fill(style);
+      else fillClipped(g, subject, toDrawing(band.pts), style, box);
     }
-    g.poly(pts).fill(alpha < 1 ? { color, alpha } : color);
-  };
 
-  // Painter's algorithm from shallowest visible stratum down to rMin: zero cracks and no solid floor.
-  for (const s of strata) {
-    const outerR = bodyRadiusM - s.outerDepthM;
-    const innerR = s.innerDepthM === Infinity ? 0 : Math.max(0, bodyRadiusM - s.innerDepthM);
-    if (outerR <= rMin || innerR >= rMax) continue;
-    fillBand(soilG, Math.min(outerR, rMax), rMin, s.color);
+    // The storm: an angular streak (two nested four-sided shapes, pointed along the belt) that drifts as the giant turns.
+    if (profile.storm && R * pxPerM >= 6) {
+      const { latitude, rx, ry, phaseRad } = profile.storm;
+      const lon = frame.rotationRad + phaseRad;
+      const facing = Math.cos(lon);
+      if (facing > 0.08) {
+        const maxX = Math.sqrt(Math.max(0, 1 - latitude * latitude));
+        const sx = maxX * 0.78 * Math.sin(lon);
+        const ex = rx * Math.max(0.25, facing);
+        const kite = (f: number) => [sx - ex * f, latitude + ry * 0.1 * f, sx - ex * 0.15 * f, latitude + ry * f, sx + ex * f, latitude - ry * 0.05 * f, sx + ex * 0.2 * f, latitude - ry * f];
+        const alpha = Math.min(1, (facing - 0.08) * 1.6);
+        const stormColor = mixRgb(palette.soil, palette.warm, 0.35);
+        fillClipped(g, subject, toDrawing(kite(1)), { color: stormColor, alpha: alpha * 0.65 }, box);
+        fillClipped(g, subject, toDrawing(kite(0.5)), { color: mixRgb(stormColor, palette.cloud, 0.35), alpha: alpha * 0.55 }, box);
+      }
+    }
   }
 
-  // Soft high-altitude cirrus veil right above the cloud tops so the sky melts into the cloud deck.
-  if (rMax > bodyRadiusM && rMin < cirrusTopR) {
-    fillBand(soilG, Math.min(cirrusTopR, rMax), Math.max(bodyRadiusM, rMin), palette.cloud, 0.22);
+  // A soft cirrus veil just above the cloud tops, so the sky melts into the cloud deck.
+  const cirrusTopM = R + 0.04 * d;
+  if (0.04 * d * pxPerM >= 0.5 && Math.min(cirrusTopM, farM) > Math.max(R, deepM)) {
+    wispG.poly(sector(frame, Math.min(cirrusTopM, farM), Math.max(R, deepM), fromRad, toRad, pxPerM)).fill({ color: palette.cloud, alpha: 0.22 });
   }
 
-  // Translucent curved cloud wisps locked to body-fixed longitude so orbital speed is readable.
-  const spacingM = WISP_SPACINGS_M.find((s) => s * view.zoom >= 140) ?? WISP_SPACINGS_M[WISP_SPACINGS_M.length - 1]!;
+  // Translucent curved cloud wisps fixed to the body's longitude, so orbital speed reads close up. Seen whole they fade in as
+  // the giant grows on screen (they are a few pixels thick), so zooming never makes them pop in or out.
+  const fade = Math.min(1, Math.max(0, (R * pxPerM - 150) / 450));
+  if (fade <= 0) return;
+  const spacingM = WISP_SPACINGS_M.find((s) => s * pxPerM >= 140) ?? WISP_SPACINGS_M[WISP_SPACINGS_M.length - 1]!;
   for (let level = 0; level < WISP_LEVEL_FRACTIONS.length; level += 1) {
-    const frac = WISP_LEVEL_FRACTIONS[level]!;
-    const baseR = bodyRadiusM - frac * d;
-    const bandThickM = Math.max(0.03 * d, 8 / Math.max(view.zoom, 1e-6));
-    if (baseR + bandThickM * 2 < rMin || baseR - bandThickM * 2 > rMax || baseR <= 0) continue;
-    const stepRad = spacingM / Math.max(1, baseR);
-    const first = Math.floor((fromRad - bodyRotationRad) / stepRad);
-    const last = Math.floor((toRad - bodyRotationRad) / stepRad);
-    if (last - first > 120) continue;
+    const baseR = R - WISP_LEVEL_FRACTIONS[level]! * d;
+    const bandThickM = Math.max(0.03 * d, 8 / Math.max(pxPerM, 1e-12));
+    if (baseR <= 0 || baseR + bandThickM * 2 < deepM || baseR - bandThickM * 2 > farM) continue;
+    const stepRad = spacingM / baseR;
+    const first = Math.floor((fromRad - frame.rotationRad) / stepRad);
+    const last = Math.floor((toRad - frame.rotationRad) / stepRad);
+    if (last - first > 160) continue;
     for (let k = first; k <= last; k += 1) {
       const seed = k + level * 9973;
       if (hash01(seed) > 0.55) continue;
       const r1 = hash01(seed + 17);
       const r2 = hash01(seed + 53);
       const r3 = hash01(seed + 97);
-      const wispCenter = bodyRotationRad + (k + 0.15 + r1 * 0.7) * stepRad;
+      const centre = frame.rotationRad + (k + 0.15 + r1 * 0.7) * stepRad;
       const halfSpan = (0.22 + r2 * 0.25) * stepRad;
-      const wispR = baseR + (r3 - 0.5) * bandThickM * 1.4;
-      const halfH = Math.min(bandThickM * (0.28 + r1 * 0.35), wispR * 0.2);
+      const halfH = Math.min(bandThickM * (0.28 + r1 * 0.35), baseR * 0.2);
+      // Never above the cirrus veil's top.
+      const wispR = Math.min(baseR + (r3 - 0.5) * bandThickM * 1.4, cirrusTopM - halfH);
+      if (wispR - halfH > farM || wispR + halfH < deepM) continue;
       const pts: number[] = [];
-      pushCircleArc(pts, view.centreX, view.centreY, false, wispR + halfH, wispCenter - halfSpan, wispCenter + halfSpan, 4);
-      pushCircleArc(pts, view.centreX, view.centreY, false, Math.max(0, wispR - halfH), wispCenter + halfSpan, wispCenter - halfSpan, 4);
+      pushArc(pts, frame, wispR + halfH, centre - halfSpan, centre + halfSpan, 4);
+      pushArc(pts, frame, Math.max(0, wispR - halfH), centre + halfSpan, centre - halfSpan, 4);
       const light = r2 > 0.45;
-      const color = light ? palette.cloud : palette.soil;
-      const alpha = (light ? 0.16 : 0.18) + r1 * 0.08;
-      wispG.poly(pts).fill({ color, alpha });
+      const alpha = ((light ? 0.16 : 0.18) + r1 * 0.08) * fade;
+      if (box) fillClipped(wispG, pts, boxPolygon(box), { color: light ? palette.cloud : palette.soil, alpha });
+      else wispG.poly(pts).fill({ color: light ? palette.cloud : palette.soil, alpha });
     }
   }
-
-  return { fromRad, toRad, deepRadiusM: rMin };
 }
