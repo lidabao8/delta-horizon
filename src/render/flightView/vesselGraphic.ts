@@ -5,7 +5,7 @@ import { portFacing } from '../../sim/vessel/ports';
 import { drawAdapter, drawCapsule, drawFairing, drawNoseCone, drawProbeCore } from '../parts/command';
 import { drawLongAntenna, drawDish, drawRelayDish, drawSmallRelay, drawWhip } from '../parts/comms';
 import { drawRcsBlock, drawReactionWheel } from '../parts/control';
-import { drawEngine, nozzleExitWidthM, swings } from '../parts/engines';
+import { drawEngine, engineKind, nozzleExitWidthM, swings } from '../parts/engines';
 import { drawAtmoScoop, drawCryoCooler, drawCryoTank, drawInflatableTank, drawMagneticScoop, drawSphereTank, type JoinedFaces } from '../parts/fusion';
 import { neighborFace } from '../../sim/vessel/inflatableRules';
 import { smoothPen, withTier, type Tier } from '../parts/kit';
@@ -340,6 +340,8 @@ export interface PlumeSource {
   readonly fusion?: boolean;
   /** A fusion engine's spool-up, 0 to 1 (2026-12-12): its plume is drawn spooling below 1. */
   readonly spool?: number;
+  /** An ion thruster (2026-12-12): a faint blue beam and blue light. */
+  readonly electric?: true;
   readonly output: number;
 }
 
@@ -358,9 +360,9 @@ export function plumeSources(assembly: Assembly, burning: readonly BurningEngine
       // Lying on its side: the nozzle is on the side its top is not, and the flame leaves that way.
       const dir = { x: partUp(engine).across, y: -partUp(engine).along };
       const reach = engine.heightM / 2;
-      sources.push({ id, up: true, turnRad: Math.atan2(dir.x, -dir.y), x: drawnX(engine) + dir.x * reach, y: engine.centreM + dir.y * reach, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}) });
-    } else if (engine.reversed) sources.push({ id, up: true, x: drawnX(engine), y: engine.bottomM + engine.heightM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}) });
-    else sources.push({ id, x: drawnX(engine), y: engine.bottomM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}) });
+      sources.push({ id, up: true, turnRad: Math.atan2(dir.x, -dir.y), x: drawnX(engine) + dir.x * reach, y: engine.centreM + dir.y * reach, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}), ...(engineKind(engine.def) === 'ion' ? { electric: true as const } : {}) });
+    } else if (engine.reversed) sources.push({ id, up: true, x: drawnX(engine), y: engine.bottomM + engine.heightM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}), ...(engineKind(engine.def) === 'ion' ? { electric: true as const } : {}) });
+    else sources.push({ id, x: drawnX(engine), y: engine.bottomM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}), ...(engineKind(engine.def) === 'ion' ? { electric: true as const } : {}) });
   }
   return sources;
 }

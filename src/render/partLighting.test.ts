@@ -7,13 +7,14 @@ describe('dynamic part lighting', () => {
   it('turns the light with the vessel: a sun abeam of the nose lights one side, and the other side when the vessel turns round', () => {
     // Nose pointing up (π/2), sun to the right (0): the light points along the drawing's +x.
     const right = lightInDrawing(0, Math.PI / 2);
-    expect(right[0]).toBeGreaterThan(0.8);
+    // The light is tipped toward the viewer (in-plane share 0.75, Milestone LF), so an abeam sun lights along +x by 0.75.
+    expect(right[0]).toBeGreaterThan(0.7);
     expect(Math.abs(right[1])).toBeLessThan(1e-9);
     // The same sun with the nose pointing down: the light is now on the drawing's −x side.
     const turned = lightInDrawing(0, -Math.PI / 2);
-    expect(turned[0]).toBeLessThan(-0.8);
+    expect(turned[0]).toBeLessThan(-0.7);
     // A sun straight ahead of the nose lights along the axis.
-    expect(lightInDrawing(1.2, 1.2)[1]).toBeGreaterThan(0.8);
+    expect(lightInDrawing(1.2, 1.2)[1]).toBeGreaterThan(0.7);
     for (const l of [right, turned]) expect(Math.hypot(...l)).toBeCloseTo(1, 9);
   });
 

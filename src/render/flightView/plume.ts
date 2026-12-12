@@ -24,6 +24,8 @@ export interface PlumeState {
    * and turns blue-white as it reaches full power (2026-12-12; its pulsing rings were taken out the same day at the user's ask).
    */
   readonly spool?: number;
+  /** An electric (ion) thruster (2026-12-12): its beam of ionised xenon glows a faint blue, not like a chemical flame. */
+  readonly electric?: boolean;
 }
 
 export interface PlumeColors {
@@ -35,12 +37,15 @@ export interface PlumeColors {
 /** A fusion plume at the very start of its spool-up: a dim violet plasma. */
 const SPOOL_START: PlumeColors = { outer: 0x7a4dff, core: 0xe6c8ff, throat: 0xf4e8ff };
 const FUSION_FULL: PlumeColors = { outer: 0x4da6ff, core: 0xd8f3ff, throat: 0xffffff };
+/** Ionised xenon: a pale blue glow, brightest at the grid. */
+export const ELECTRIC_PLUME: PlumeColors = { outer: 0x3f78ff, core: 0x9cc2ff, throat: 0xdde9ff };
 
 /**
  * Exhaust palette for chemical (orange-yellow) vs. fusion (blue-white) engines. A fusion engine still spooling up (`spool` below 1)
  * shifts from violet toward its blue-white.
  */
-export function plumeColors(fusion = false, spool = 1): PlumeColors {
+export function plumeColors(fusion = false, spool = 1, electric = false): PlumeColors {
+  if (electric && !fusion) return ELECTRIC_PLUME;
   if (!fusion) return { outer: PALETTE.plumeOuter, core: PALETTE.plumeCore, throat: 0xffffff };
   if (spool >= 1) return FUSION_FULL;
   const t = Math.sqrt(Math.max(0, spool));
@@ -93,7 +98,7 @@ export function drawPlume(g: Graphics, plume: PlumeState): void {
     0,
   ];
 
-  const colors = plumeColors(plume.fusion, plume.spool);
+  const colors = plumeColors(plume.fusion, plume.spool, plume.electric);
 
   g.poly(flame(lengthM, w, bulgeM)).fill({ color: colors.outer, alpha: shape.outerAlpha });
   g.poly(flame(lengthM * 0.62, w * 0.7, bulgeM * 0.55)).fill({ color: colors.outer, alpha: 0.75 });

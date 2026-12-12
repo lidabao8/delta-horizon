@@ -2,6 +2,7 @@ import { PALETTE, mixColor, shade } from '../palette';
 import { trefoil } from './engines';
 import { mountPlate } from './science';
 import { flange, grille, hazard, led, lod, pipe, rivets, stringers, sx, type Pen } from './kit';
+import { emissive } from './emissive';
 
 /**
  * Power (Milestone PA, family G): the battery pack and cell, solar cells, the two solar arrays and the radiator (folded or extended),
@@ -193,13 +194,18 @@ export function drawFoldingWing(g: Pen, x0: number, y: number, h: number, outwar
       }
       if (lod(2)) for (let r = 1; r < rows; r += 1) g.rect(inner.x, inner.y + (inner.h * r) / rows - 0.004, inner.w, 0.008).fill(PALETTE.solarGridLine);
     } else {
-      g.rect(inner.x, inner.y, inner.w, inner.h).fill(shade(radiatorGlowColor(heat), shadeK));
-      if (lod(1)) {
-        // The coolant tubes run hotter than the panel between them, so they lead the glow.
-        const tubes = 5;
-        const tube = heat > 0.12 ? radiatorGlowColor(Math.min(1, heat * 1.25)) : PALETTE.coolant;
-        for (let c = 0; c < tubes; c += 1) g.rect(inner.x + (inner.w * (c + 0.5)) / tubes - 0.008, inner.y, 0.016, inner.h).fill(shade(tube, shadeK));
-      }
+      // A hot panel glows by itself (2026-12-12): marked so it keeps its colour in shadow.
+      const panel = (): void => {
+        g.rect(inner.x, inner.y, inner.w, inner.h).fill(shade(radiatorGlowColor(heat), shadeK));
+        if (lod(1)) {
+          // The coolant tubes run hotter than the panel between them, so they lead the glow.
+          const tubes = 5;
+          const tube = heat > 0.12 ? radiatorGlowColor(Math.min(1, heat * 1.25)) : PALETTE.coolant;
+          for (let c = 0; c < tubes; c += 1) g.rect(inner.x + (inner.w * (c + 0.5)) / tubes - 0.008, inner.y, 0.016, inner.h).fill(shade(tube, shadeK));
+        }
+      };
+      if (heat > 0.12) emissive(panel);
+      else panel();
       g.rect(inner.x, inner.y, inner.w, Math.min(0.05, h * 0.03)).fill(PALETTE.copper);
       g.rect(inner.x, inner.y + inner.h - Math.min(0.05, h * 0.03), inner.w, Math.min(0.05, h * 0.03)).fill(PALETTE.copper);
     }
