@@ -31,17 +31,22 @@ describe('plume shape', () => {
     expect(vacuum.outerAlpha).toBeLessThan(air.outerAlpha);
     expect(plumeShape(1, 0, 1).lengthM).toBeGreaterThan(plumeShape(0.2, 0, 1).lengthM);
   });
-  it('is short, slim and faint at a low throttle, and smaller than before at every throttle (2026-12-12)', () => {
+  it('is Milestone LF\'s flame at full throttle and falls off steeply below it (2026-12-12)', () => {
     const full = plumeShape(1, 0, 1);
-    expect(full.lengthM).toBeCloseTo(8.5, 9);
-    expect(full.bulgeM).toBeCloseTo(0.9, 9);
+    // The flame before the day's changes: length 1.8 + 9.5 sqrt(output), width 1, both in nozzle widths.
+    const original = (output: number) => 1.8 + 9.5 * Math.sqrt(output);
+    expect(full.lengthM).toBeCloseTo(original(1), 9);
+    expect(full.bulgeM).toBeCloseTo(1, 9);
     expect(full.outerAlpha).toBeCloseTo(0.5, 9);
     const low = plumeShape(0.1, 0, 1);
-    expect(low.lengthM).toBeLessThan(1);
-    expect(low.lengthM).toBeLessThan(full.lengthM * 0.12);
-    expect(low.bulgeM).toBeLessThan(full.bulgeM * 0.5);
-    // Smaller than the first version of the morning (length 0.8 + 10.5 output^0.8 nozzle widths) at every throttle.
-    for (let k = 1; k <= 10; k += 1) expect(plumeShape(k / 10, 0, 1).lengthM).toBeLessThan(0.8 + 10.5 * (k / 10) ** 0.8);
+    expect(low.lengthM).toBeLessThan(full.lengthM * 0.06);
+    expect(low.lengthM).toBeLessThan(original(0.1) * 0.15);
+    expect(low.bulgeM).toBeLessThan(full.bulgeM * 0.4);
+    expect(plumeShape(0.5, 0, 1).lengthM).toBeLessThan(full.lengthM * 0.35);
+    // Smaller than the morning's second version (0.3 + 8.2 output^1.2) at every throttle up to half.
+    for (let k = 1; k <= 5; k += 1) expect(plumeShape(k / 10, 0, 1).lengthM).toBeLessThan(0.3 + 8.2 * (k / 10) ** 1.2);
+    // Steeper than before: lowering the throttle from full takes off a bigger share of the flame.
+    expect(plumeShape(0.9, 0, 1).lengthM / full.lengthM).toBeLessThan(original(0.9) / original(1) - 0.1);
     expect(low.outerAlpha).toBeLessThan(full.outerAlpha);
     // Grows steadily with output.
     for (let k = 1; k < 10; k += 1) expect(plumeShape(k / 10 + 0.1, 0, 1).lengthM).toBeGreaterThan(plumeShape(k / 10, 0, 1).lengthM);

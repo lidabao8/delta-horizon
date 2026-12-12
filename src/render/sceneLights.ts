@@ -95,8 +95,9 @@ export function exhaustLight(source: ExhaustSource, vacuum: number, flicker = 1)
     r,
     g,
     b,
-    intensity: kind.intensity * out ** 0.7 * spool * thin * flicker,
-    reachM: w * kind.reachWidths * (0.55 + 0.45 * Math.sqrt(out)) * (1 + 0.25 * vacuum),
+    // 2026-12-12: falls off with throttle as steeply as the flame does (same at full output).
+    intensity: kind.intensity * out ** 1.3 * spool * thin * flicker,
+    reachM: w * kind.reachWidths * (0.55 + 0.45 * out ** 1.2) * (1 + 0.25 * vacuum),
     dirX: source.dirX,
     dirY: source.dirY,
     offsetM,
