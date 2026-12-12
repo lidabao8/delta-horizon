@@ -34,7 +34,8 @@ import { TWO_PI } from '../sim/math/angles';
 import { parseDesign } from '../sim/vessel/blueprint';
 import { applyCommand } from '../sim/world/commands';
 import { createSimContext } from '../sim/world/context';
-import { canRecover, leaveBlocker, vesselOnPad } from '../sim/world/fleet';
+import { canRecover, leaveBlocker, vesselOnPad, type StayReason } from '../sim/world/fleet';
+import { flightExits, type FlightExits } from './flightExits';
 import { flightReadouts, type FlightReadouts } from '../sim/world/readouts';
 import { activeVessel, emptyWorld, type VesselState, type WorldState } from '../sim/world/state';
 import { BuilderPanel } from '../ui/builderPanel';
@@ -146,10 +147,12 @@ const MOODS_BY_MODE: Readonly<Record<Mode, MusicMood>> = {
 };
 
 const STAY_REASONS = {
-  thrusting: 'You cannot leave a vessel while its engine is running or its RCS is firing.',
-  atmosphere: 'You cannot leave a vessel while it is flying inside an atmosphere.',
-  falling: 'You cannot leave a vessel while it is falling.',
+  thrusting: 'The engine is running or the RCS is firing, so this vessel cannot be left on its own: leaving now loses it. Cut the engine first to keep it.',
+  atmosphere: 'This vessel is flying inside an atmosphere, so it cannot be left on its own: leaving now loses it.',
+  falling: 'This vessel is falling, so it cannot be left on its own: leaving now loses it.',
 } as const;
+/** Buttons for the places a flight can be left for. */
+const PLACE_LABELS = { spaceCentre: 'Space center', tracking: 'Tracking station', builder: 'Go to builder' } as const;
 
 /**
  * Starts the game in `root`: validates the data files, builds the sim,
@@ -359,33 +362,31 @@ export async function startGame(root: HTMLElement): Promise<void> {
     input.releaseAll();
   };
 
-  /** Buttons for leaving the flight, or the reason it cannot be left yet. */
-  const leavingButtons = (): { note: string | null; buttons: OverlayButton[] } => {
+  /** The ways out of the flight right now, and why the flown vessel cannot be left on its own, if it cannot. */
+  const exitsNow = (): { blocker: StayReason | null; exits: FlightExits } => {
     const blocker = leaveBlocker(scene.state, sim);
-    if (blocker) {
-      return {
-        note: STAY_REASONS[blocker],
-        buttons: [{ label: 'Abandon flight', onClick: abandonFlight }],
-      };
-    }
+    return { blocker, exits: flightExits({ revertAllowed: scene.state.rules.revertAllowed, preLaunchKept: beforeLaunch !== null, leaveBlocked: blocker !== null }) };
+  };
+  /** Buttons for leaving the flight (the space center is always one), and a note when leaving now loses the vessel. */
+  const leavingButtons = (): { note: string | null; buttons: OverlayButton[] } => {
+    const { blocker, exits } = exitsNow();
     return {
-      note: null,
-      buttons: [
-        { label: 'Space center', onClick: () => leaveTo('spaceCentre') },
-        { label: 'Tracking station', onClick: () => leaveTo('tracking') },
-      ],
+      note: blocker ? STAY_REASONS[blocker] : null,
+      buttons: exits.leaveTo.map((place) => ({ label: PLACE_LABELS[place], onClick: () => leaveAsking(place) })),
     };
   };
-  const revertButtons = (): OverlayButton[] =>
-    scene.state.rules.revertAllowed
-      ? [
-          { label: 'Revert to launch', onClick: revertToLaunch },
-          ...(scene.canRevertBack(30) ? [{ label: 'Revert 30 s', onClick: () => revertBack(30) }] : []),
-          ...(scene.canRevertBack(180) ? [{ label: 'Revert 3 min', onClick: () => revertBack(180) }] : []),
-          ...(scene.canRevertBack('burn') ? [{ label: 'Revert to last burn', onClick: () => revertBack('burn') }] : []),
-          ...(beforeLaunch ? [{ label: 'Revert to builder', onClick: revertToBuilder }] : []),
-        ]
-      : [];
+  const revertButtons = (): OverlayButton[] => {
+    if (!scene.state.rules.revertAllowed) return [];
+    const { exits } = exitsNow();
+    return [
+      { label: 'Revert to launch', onClick: revertToLaunch },
+      ...(scene.canRevertBack(30) ? [{ label: 'Revert 30 s', onClick: () => revertBack(30) }] : []),
+      ...(scene.canRevertBack(180) ? [{ label: 'Revert 3 min', onClick: () => revertBack(180) }] : []),
+      ...(scene.canRevertBack('burn') ? [{ label: 'Revert to last burn', onClick: () => revertBack('burn') }] : []),
+      ...(exits.revertTo.includes('builder') ? [{ label: 'Revert to builder', onClick: () => revertToPreLaunch('builder') }] : []),
+      ...(exits.revertTo.includes('spaceCentre') ? [{ label: 'Revert to space center', onClick: () => revertToPreLaunch('spaceCentre') }] : []),
+    ];
+  };
 
   const openPauseMenu = (): void => {
     pauseMenuOpen = true;
@@ -459,7 +460,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       [
         ...(scene.state.rules.revertAllowed ? [{ label: 'Revert to launch', onClick: revertToLaunch, primary: true }] : []),
         ...revertButtons().slice(1),
-        { label: 'Space center', onClick: () => leaveTo('spaceCentre') },
+        ...leavingButtons().buttons,
       ],
     );
   };
@@ -482,7 +483,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
         { label: 'Continue', onClick: closeOverlay, primary: true },
         ...(vessel && canRecover(vessel, sim) ? [{ label: 'Recover vessel', onClick: () => recoverAndLeave(vessel.id) }] : []),
         ...revertButtons(),
-        { label: 'Space center', onClick: () => leaveTo('spaceCentre') },
+        ...leavingButtons().buttons,
       ],
     );
   };
@@ -649,16 +650,25 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (andSave) autosave();
   };
 
-  /** Stops flying and goes to the space centre or the tracking station. */
-  const leaveTo = (place: 'spaceCentre' | 'tracking'): void => {
+  /** Stops flying and goes to the space centre, the tracking station or the builder; a vessel that cannot be left on its own is removed. */
+  const leaveTo = (place: 'spaceCentre' | 'tracking' | 'builder'): void => {
+    const vessel = activeVessel(scene.state);
+    if (vessel && leaveBlocker(scene.state, sim)) scene.applyNow({ type: 'removeVessel', vesselId: vessel.id });
     scene.applyNow({ type: 'leaveFlight' });
     beforeLaunch = null;
     setMode(place);
   };
-  const abandonFlight = (): void => {
-    const vessel = activeVessel(scene.state);
-    if (vessel) scene.applyNow({ type: 'removeVessel', vesselId: vessel.id });
-    leaveTo('spaceCentre');
+  /** Leaves for `place`, asking first when the flown vessel cannot be left on its own (leaving then loses it). */
+  const leaveAsking = (place: 'spaceCentre' | 'tracking' | 'builder'): void => {
+    const { blocker, exits } = exitsNow();
+    if (!blocker) {
+      leaveTo(place);
+      return;
+    }
+    const undo = exits.revertTo.length > 0 ? ' "Revert to space center" or "Revert to builder" undoes the launch instead.' : '';
+    void askConfirm(`${STAY_REASONS[blocker]}${undo}`, { title: 'Leave this flight?', confirmLabel: 'Leave and lose it', danger: true }).then((yes) => {
+      if (yes) leaveTo(place);
+    });
   };
   /** Says what a recovery paid, after a change of place has cleared the messages. */
   const announcePayout = (before: WorldState, after: WorldState): void => {
@@ -694,11 +704,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
     messages.clear();
     closeOverlay();
   };
-  /** Back to the builder with the design as it was, and the world as it was before the launch. */
-  const revertToBuilder = (): void => {
+  /** Back to the builder (with the design as it was) or the space center, with the world as it was before the launch. */
+  const revertToPreLaunch = (place: 'builder' | 'spaceCentre'): void => {
     if (beforeLaunch) scene.load(beforeLaunch);
     beforeLaunch = null;
-    setMode('builder');
+    setMode(place);
   };
 
   /** Why a launch was refused, in words. */
@@ -730,8 +740,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const go = (start: WorldState): void => {
       // The builder reopens with the rocket that was last launched.
       if (from !== 'builder' && !tutorial) builder.open(design);
-      // Reverting to the builder returns to the world as it was, money and all.
-      beforeLaunch = from === 'builder' ? world : null;
+      // Reverting to the builder or the space center returns to the world as it was, money and all, wherever the launch was made from.
+      beforeLaunch = world;
       scene.load(loaned ? launchLoaned(start, design, homeId, sim) : launchDesign(start, design, homeId, sim));
       if (loaned) messages.show('The starter rocket is on loan for the tutorial: this launch is free.', 'good');
       recordsAtLaunch = records;
