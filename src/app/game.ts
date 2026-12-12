@@ -1321,7 +1321,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
       // scale on the flown vessel; back in on the vessel past that scale, the flight view takes over again.
       const flown = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
       if (mapOpen) {
-        mapView.zoomBy(event.deltaY);
+        // 2026-12-12: toward the mouse, like SFS's map.
+        mapView.zoomBy(event.deltaY, event.clientX, event.clientY);
         if (flown && event.deltaY < 0 && mapView.followsVessel(flown.id) && mapView.zoomLevel > MIN_ZOOM) setMapOpen(false, mapView.zoomLevel);
       } else if (flown && event.deltaY > 0 && scene.atFarthestZoom) {
         setMapOpen(true, MIN_ZOOM * Math.exp(-event.deltaY * 0.0015));
