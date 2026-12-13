@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Graphics } from 'pixi.js';
 import {
   TITANUS_RINGS,
+  bandEdges,
+  cloudDeckShapes,
+  hasCloudDeck,
   drawGasGiant,
   gasGiantBandShapes,
   gasGiantBands,
@@ -233,5 +236,66 @@ describe('drawPlanet and floorless close-up strata', () => {
     for (const call of close.calls) {
       for (let i = 0; i < call.points.length; i += 2) expect(Math.max(Math.abs(call.points[i]!), Math.abs(call.points[i + 1]!))).toBeLessThan(60_000);
     }
+  });
+});
+
+describe('gas giant seams (2026-12-13)', () => {
+  it('never lays two band strips over each other', () => {
+    for (const planetId of ['tempest', 'titanus', 'aster']) {
+      const look: PlanetLook = { groundColor: 0xc99a6b, soilColor: 0x7a5236, planetId, gasGiant: true };
+      const spans = gasGiantBands(look).strips.map((s) => [Math.min(s.pts[1]!, s.pts[5]!), Math.max(s.pts[1]!, s.pts[5]!)] as const);
+      spans.sort((a, b) => a[0] - b[0]);
+      for (let i = 1; i < spans.length; i += 1) expect(spans[i]![0]).toBeGreaterThanOrEqual(spans[i - 1]![1] - 1e-12);
+    }
+    const edges = bandEdges([
+      { center: 0, halfWidth: 0.2, tone: 'cloud', alpha: 1 },
+      { center: 0.3, halfWidth: 0.15, tone: 'cloud', alpha: 1 },
+    ]);
+    expect(edges[0]![0]).toBeCloseTo(-0.2, 12);
+    expect(edges[0]![1]).toBeCloseTo(0.175, 12);
+    expect(edges[1]![0]).toBe(edges[0]![1]);
+    expect(edges[1]![1]).toBeCloseTo(0.45, 12);
+  });
+
+  it('draws the cloud tops on the world facets, the same outline as the night and the atmosphere', () => {
+    const R = 4_200_000;
+    const k = 300 / R;
+    const frame: PlanetFrame = { cx: 400, cy: 300, k, flip: true, rotationRad: 0.37, radiusM: R, n: 512 };
+    const { graphics, calls } = makeRecorder();
+    drawGasGiant(graphics, graphics, frame, { groundColor: 0xd9c58f, soilColor: 0x8a7448, planetId: 'titanus', gasGiant: true }, k, null);
+    const top = calls[0]!.points;
+    expect(top.length).toBe(2 * 512);
+    for (let i = 0; i < 512; i += 1) {
+      const a = (i * 2 * Math.PI) / 512 + 0.37;
+      expect(top[2 * i]!).toBeCloseTo(400 + 300 * Math.cos(a), 6);
+      expect(top[2 * i + 1]!).toBeCloseTo(300 - 300 * Math.sin(a), 6);
+    }
+  });
+});
+
+describe('cloud decks (2026-12-13)', () => {
+  it('gives Vesper a thick banded deck, and no other rocky world', () => {
+    expect(hasCloudDeck('vesper')).toBe(true);
+    expect(hasCloudDeck('cradle')).toBe(false);
+    expect(cloudDeckShapes('cradle', 0)).toBeNull();
+    const deck = cloudDeckShapes('vesper', 0)!;
+    expect(deck.shapes.length).toBeGreaterThan(9 + 100);
+    expect(isGasGiantLook({ planetId: 'vesper' })).toBe(false);
+    // The ripples drift as the world turns; the strips stay put.
+    const later = cloudDeckShapes('vesper', 0.2)!;
+    expect(later.shapes.slice(0, 10)).toEqual(deck.shapes.slice(0, 10));
+    expect(later.shapes.slice(10)).not.toEqual(deck.shapes.slice(10));
+  });
+
+  it('paints the deck over Vesper face but not over a world without one', () => {
+    const R = 600_000;
+    const k = 300 / R;
+    const frame: PlanetFrame = { cx: 400, cy: 300, k, flip: true, rotationRad: 0, radiusM: R, n: 1024 };
+    const vesper = makeRecorder();
+    drawPlanet(vesper.graphics as unknown as Graphics, frame, { groundColor: 0xc9a64b, soilColor: 0x7a5c2b, surface: 'sand', planetId: 'vesper' }, k, null);
+    const plain = makeRecorder();
+    drawPlanet(plain.graphics as unknown as Graphics, frame, { groundColor: 0xc9a64b, soilColor: 0x7a5c2b, surface: 'sand', planetId: 'notvesper' }, k, null);
+    expect(vesper.calls.length).toBeGreaterThan(plain.calls.length + 100);
+    expect(vesper.calls.some((c) => typeof c.style === 'object' && c.style.color === 0xf2deb0 && c.style.alpha === 0.5)).toBe(true);
   });
 });

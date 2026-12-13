@@ -10,6 +10,8 @@ import { hexToNumber } from '../palette';
 import type { ArcView } from './arc';
 import { GroundLayer, mixColor } from './ground';
 import { nightShade } from '../planetShape';
+import { fillRadialRamp, makeRamp, sampledStops } from '../smoothShade';
+import type { FillGradient } from 'pixi.js';
 import { CloudLayer } from './clouds';
 import { ExplosionLayer } from './explosions';
 import { Emitters, drawingToBody, type EmitterVessel, type RcsIntent } from '../effects/emitters';
@@ -39,6 +41,30 @@ import { ambientColors, drawingToWorld, explosionLight, exhaustLight, flameFlick
  * The tint of a vessel's hull (Milestone 10): white when cold, darkened by up to a third as its heat shield wears away, and
  * pushed toward glowing orange-red as its hottest part nears its limit.
  */
+
+/** The dusk glow's colors up through its shell (orange at the ground, then coral, then pink) and its fade, as one smooth gradient. */
+export function duskGlowStop(t: number): { color: number; alpha: number } {
+  const color = mixColor(mixColor(0xff8a3c, 0xff7a5a, smoothstep(0.15, 0.35, t)), 0xc8648c, smoothstep(0.5, 0.75, t));
+  return { color, alpha: (1 - t) ** 1.6 };
+}
+
+/** A vessel light's halo, from the middle (0) to its edge (1); peak alpha scaled down so the night boost never takes it past 1. */
+export const HALO_PEAK_SCALE = 1.4;
+export function haloStop(t: number): { color: number; alpha: number } {
+  return { color: 0xfff1c4, alpha: 0.21 * HALO_PEAK_SCALE * (1 - t) ** 1.2 };
+}
+
+let duskRampMade: FillGradient | null | undefined;
+let haloRampMade: FillGradient | null | undefined;
+function duskRamp(): FillGradient | null {
+  if (duskRampMade === undefined) duskRampMade = makeRamp(sampledStops(24, duskGlowStop));
+  return duskRampMade;
+}
+function haloRamp(): FillGradient | null {
+  if (haloRampMade === undefined) haloRampMade = makeRamp(sampledStops(24, haloStop));
+  return haloRampMade;
+}
+
 export function heatTint(glow: number, scorch: number): number {
   const dark = 1 - 0.35 * Math.min(1, Math.max(0, scorch));
   const g = Math.min(1, Math.max(0, glow * 1.5));
@@ -459,8 +485,11 @@ export class FlightView {
       if (!vessel.lightRangeM) continue;
       const x = vessel.r.x + view.centreX;
       const y = vessel.r.y + view.centreY;
-      // A soft halo a fixed size on screen (about 60, 35 and 18 pixels), not the light's reach in metres, so it never fills the view.
-      for (const [px, alpha] of [[60, 0.05], [35, 0.07], [18, 0.09]] as const) lights.circle(x, y, px / view.zoom).fill({ color: 0xfff1c4, alpha: alpha * (0.4 + night) });
+      // A soft halo a fixed size on screen (about 60 pixels), not the light's reach in metres, so it never fills the view. It fades
+      // smoothly from the middle out; without a canvas for the gradient, three nested circles as before.
+      const halo = haloRamp();
+      if (halo) fillRadialRamp(lights, halo, x, y, 0, 60 / view.zoom, 48, (0.4 + night) / HALO_PEAK_SCALE);
+      else for (const [px, alpha] of [[60, 0.05], [35, 0.07], [18, 0.09]] as const) lights.circle(x, y, px / view.zoom).fill({ color: 0xfff1c4, alpha: alpha * (0.4 + night) });
     }
   }
 
@@ -492,6 +521,13 @@ export class FlightView {
     const span = view.focusDistanceM > view.viewRadiusM ? Math.min(Math.PI, Math.asin(view.viewRadiusM / view.focusDistanceM) * 1.1 + 1e-6) : Math.PI;
     // Which way along the ground the star lies from here: the glow is strongest on that side.
     const toward = Math.sign(Math.sin(sunRad - view.focusAngleRad)) || 1;
+    const sideAt = (across: number): number => 0.3 + 0.7 * Math.min(1, Math.max(0, 0.5 + 0.5 * across * toward));
+    const ramp = duskRamp();
+    if (ramp) {
+      // One gradient from the ground up through the shell, in thin wedges across the view, each a little stronger toward the star.
+      fillRadialRamp(glow, ramp, view.centreX, view.centreY, radiusM, radiusM + heightM, 96, 0.3 * dusk, view.focusAngleRad - span, view.focusAngleRad + span, (u) => sideAt(2 * u - 1));
+      return;
+    }
     const bands = 8;
     const segments = 24;
     for (let k = 0; k < bands; k += 1) {
@@ -502,7 +538,7 @@ export class FlightView {
         const a0 = view.focusAngleRad - span + (2 * span * i) / segments;
         const a1 = a0 + (2 * span) / segments;
         const across = ((a0 + a1) / 2 - view.focusAngleRad) / span; // −1 to 1 across the view
-        const side = 0.3 + 0.7 * Math.min(1, Math.max(0, 0.5 + 0.5 * across * toward));
+        const side = sideAt(across);
         const alpha = 0.3 * dusk * fade * side;
         if (alpha < 0.005) continue;
         glow

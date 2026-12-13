@@ -110,46 +110,57 @@ export function drawPlanetRings(
     return;
   }
 
+  // One grid of corners for every band (a power of two, so corners stay put as the map zooms): neighbouring bands share
+  // their edge circles exactly, so no thin seam flickers between them (2026-12-13, the user: no z-fighting on Titanus).
+  const grid = ringGridSteps(rings.outerRatio * radiusPx);
   for (const band of rings.bands) {
     const rIn = band.innerRatio * radiusPx;
     const rOut = band.outerRatio * radiusPx;
     if (rOut <= rIn) continue;
     if (sunRad === null) {
-      g.circle(cx, cy, (rIn + rOut) / 2).stroke({ width: Math.max(0.8, rOut - rIn), color: band.color, alpha: band.alpha });
+      g.poly(ringGridPolygon(cx, cy, rIn, rOut, 0, TWO_PI, 0, TWO_PI, grid)).fill({ color: band.color, alpha: band.alpha });
       continue;
     }
     const shadowRad = sunRad + Math.PI;
     const dIn = ringShadowHalfAngle(band.innerRatio);
     const dOut = ringShadowHalfAngle(band.outerRatio);
-    const fullSteps = Math.max(36, Math.min(240, Math.round(rOut * 0.35)));
-    const litSpan = TWO_PI - 2 * dOut;
-    const litSteps = Math.max(16, Math.round((litSpan / TWO_PI) * fullSteps));
-    const shadowSteps = Math.max(6, Math.round(((2 * dOut) / TWO_PI) * fullSteps));
-
-    const litPoly = ringArcPolygon(
-      cx,
-      cy,
-      rIn,
-      rOut,
-      shadowRad + dOut,
-      shadowRad + TWO_PI - dOut,
-      shadowRad + dIn,
-      shadowRad + TWO_PI - dIn,
-      litSteps,
-    );
+    const litPoly = ringGridPolygon(cx, cy, rIn, rOut, shadowRad + dOut, shadowRad + TWO_PI - dOut, shadowRad + dIn, shadowRad + TWO_PI - dIn, grid);
     g.poly(litPoly).fill({ color: band.color, alpha: band.alpha });
-
-    const shadowPoly = ringArcPolygon(
-      cx,
-      cy,
-      rIn,
-      rOut,
-      shadowRad - dOut,
-      shadowRad + dOut,
-      shadowRad - dIn,
-      shadowRad + dIn,
-      shadowSteps,
-    );
+    const shadowPoly = ringGridPolygon(cx, cy, rIn, rOut, shadowRad - dOut, shadowRad + dOut, shadowRad - dIn, shadowRad + dIn, grid);
     g.poly(shadowPoly).fill({ color: darkenColor(band.color, 0.22), alpha: band.alpha * 0.72 });
   }
+}
+
+/** Corners round the rings for their size on screen: a power of two from 64 to 512. */
+export function ringGridSteps(outerPx: number): number {
+  const ideal = Math.max(1, outerPx * 0.35);
+  return Math.min(512, Math.max(64, 2 ** Math.round(Math.log2(ideal))));
+}
+
+/** Points along a circle from `fromRad` to `toRad` (from < to, world angles, y up): the ends and the grid's corners between. */
+function pushGridArc(out: number[], cx: number, cy: number, r: number, fromRad: number, toRad: number, grid: number, reverse: boolean): void {
+  const step = TWO_PI / grid;
+  const angles = [fromRad];
+  for (let i = Math.floor(fromRad / step) + 1; i * step < toRad - 1e-9; i += 1) angles.push(i * step);
+  angles.push(toRad);
+  if (reverse) angles.reverse();
+  for (const a of angles) out.push(cx + r * Math.cos(a), cy - r * Math.sin(a));
+}
+
+/** An annular sector like `ringArcPolygon`, its corners on a grid shared by every band. */
+export function ringGridPolygon(
+  cx: number,
+  cy: number,
+  rIn: number,
+  rOut: number,
+  outerStartRad: number,
+  outerEndRad: number,
+  innerStartRad: number,
+  innerEndRad: number,
+  grid: number,
+): number[] {
+  const points: number[] = [];
+  pushGridArc(points, cx, cy, rOut, outerStartRad, outerEndRad, grid, false);
+  pushGridArc(points, cx, cy, rIn, innerStartRad, innerEndRad, grid, true);
+  return points;
 }

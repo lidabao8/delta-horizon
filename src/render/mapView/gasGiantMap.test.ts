@@ -5,6 +5,7 @@ import {
   drawPlanetRings,
   mixColor,
   ringArcPolygon,
+  ringGridSteps,
   ringShadowHalfAngle,
   type MapGraphics,
 } from './gasGiantMap';
@@ -106,5 +107,28 @@ describe('gasGiantMap', () => {
     for (let i = 9; i < 18; i += 1) {
       expect(Math.hypot(poly[i * 2]! - 10, poly[i * 2 + 1]! - 20)).toBeCloseTo(50, 8);
     }
+  });
+});
+
+describe('map ring seams (2026-12-13)', () => {
+  it('gives neighbouring ring bands the very same corners on the circle they share', () => {
+    const rec = mockGraphics();
+    drawPlanetRings(rec.g, 100, 120, 200, TITANUS_RINGS, 0.7);
+    const onCircle = (poly: number[], r: number) => {
+      const pts: string[] = [];
+      for (let i = 0; i + 1 < poly.length; i += 2) if (Math.abs(Math.hypot(poly[i]! - 100, poly[i + 1]! - 120) - r) < 1e-6) pts.push(`${poly[i]!.toFixed(6)},${poly[i + 1]!.toFixed(6)}`);
+      return pts.sort();
+    };
+    // Bands 2 and 3 meet at 1.72 R: lit with lit, shadow with shadow.
+    const r = 1.72 * 200;
+    expect(onCircle(rec.polys[2]!, r)).toEqual(onCircle(rec.polys[4]!, r));
+    expect(onCircle(rec.polys[3]!, r)).toEqual(onCircle(rec.polys[5]!, r));
+    expect(onCircle(rec.polys[2]!, r).length).toBeGreaterThan(20);
+  });
+
+  it('keeps ring corners put as the map zooms (a power of two)', () => {
+    expect(ringGridSteps(10)).toBe(64);
+    expect(ringGridSteps(800)).toBe(256);
+    expect(ringGridSteps(1e6)).toBe(512);
   });
 });

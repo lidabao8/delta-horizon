@@ -1,4 +1,6 @@
 import { shade } from './palette';
+import { cloudDeckShapes } from './gasGiant';
+import { ROCKY_SPIN_SHARE } from './planetSpin';
 import { boxPolygon, clipToConvex, fillClipped, hash01, seedFromId, type ClipBox, type FillTarget } from './patternClip';
 import { mixColor, pushLoop, pushSurface, type PlanetFrame, type PlanetLook } from './planetShape';
 
@@ -275,7 +277,8 @@ export function drawRockyPattern(g: FillTarget, frame: PlanetFrame, look: Planet
   const radiusPx = frame.radiusM * pxPerM;
   // The face turns with the world, plus its slight extra turn for the look (`planetSpin.ts`); the cuts below still follow
   // the terrain at the sim's angle, so the shapes stay under the ground and dirt.
-  const turn = frame.rotationRad + (frame.faceSpinRad ?? 0);
+  // Rocky worlds turn more slowly than the giants (`ROCKY_SPIN_SHARE`).
+  const turn = frame.rotationRad + (frame.faceSpinRad ?? 0) * ROCKY_SPIN_SHARE;
   const cos = Math.cos(turn);
   const sin = Math.sin(turn);
   // Inside this (in radii), no hill or dent of the crust can reach: a shape wholly within it needs no cut against the outline.
@@ -370,6 +373,18 @@ export function drawRockyPattern(g: FillTarget, frame: PlanetFrame, look: Planet
       // A crater: its lit rim, then the floor nudged toward the far side so the rim shows as a bright crescent.
       paint(craterPoints(p.x, p.y, p.r, radiusPx), { color: p.rim, alpha: 0.7 });
       paint(craterPoints(p.x - p.r * 0.1, p.y - p.r * 0.1, p.r * 0.82, radiusPx), { color: p.floor, alpha: 0.8 });
+    }
+  }
+  // A thick cloud deck over the face (Vesper): fixed across the face like a giant's bands, its ripples drifting as it turns.
+  const deck = cloudDeckShapes(look.planetId, turn);
+  if (deck) {
+    // The shapes come in the band frame; `paint` turns them by `turn`, so turn them back first and tilt them.
+    const c = Math.cos(deck.tiltRad - turn);
+    const sn = Math.sin(deck.tiltRad - turn);
+    for (const shape of deck.shapes) {
+      const unit: number[] = [];
+      for (let j = 0; j + 1 < shape.pts.length; j += 2) unit.push(shape.pts[j]! * c - shape.pts[j + 1]! * sn, shape.pts[j]! * sn + shape.pts[j + 1]! * c);
+      paint(unit, { color: shape.color, alpha: shape.alpha });
     }
   }
 }
