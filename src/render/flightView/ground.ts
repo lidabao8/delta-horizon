@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import { drawNight, drawPlanet, facetCount, facetHeightM, isSea, layerDepths, mixColor, pushSurface, type PlanetFrame, type PlanetLook } from '../planetShape';
+import { drawNight, drawPlanet, facetCount, facetHeightM, isSea, mixColor, pushSurface, surfaceStripDepths, type PlanetFrame, type PlanetLook } from '../planetShape';
 import { PALETTE, shade } from '../palette';
 import {
   defaultFloorDepthM,
@@ -14,6 +14,7 @@ import {
 import { pushArc, visibleHalfAngle, type ArcView } from './arc';
 import { PAD_BLEND_M, PAD_FLAT_M } from '../../sim/bodies/terrain';
 import { faceSpinRad } from '../planetSpin';
+import { biomeAt, biomeGroundColorAt, type BiomeArc } from '../biomeSurface';
 
 /** Candidate spacings for the surface markings, in metres along the ground. */
 const MARK_SPACINGS_M = [10, 100, 1000, 10_000, 100_000, 1_000_000];
@@ -47,6 +48,8 @@ export interface GroundStyle {
   readonly floorDepthM?: number;
   /** Optional ring override (defaults from `planetId`, e.g. Titanus). */
   readonly rings?: RingLook;
+  /** The world's biomes, from its science regions (`biomeSurface.ts`): drawn on the ground, and where its seas are. */
+  readonly biomes?: readonly BiomeArc[];
 }
 
 export interface PadPlacement {
@@ -157,6 +160,7 @@ export class GroundLayer {
       planetId: style.planetId,
       rings: style.rings,
       floorDepthM: style.floorDepthM,
+      biomes: style.biomes,
     };
 
     // Gas giants: one drawing at every zoom (cloud layers, bands, storm, wisps), whole or the piece in view, with rings and
@@ -264,7 +268,7 @@ export class GroundLayer {
    */
   private drawSurfaceBands(view: ArcView, bodyRadiusM: number, bodyRotationRad: number, halfAngle: number, style: GroundStyle): void {
     const frame = this.frame!;
-    const { topM, groundM } = layerDepths(bodyRadiusM, view.zoom);
+    const { topM, groundM } = surfaceStripDepths(bodyRadiusM, view.zoom);
     const spacingM = MARK_SPACINGS_M.find((spacing) => spacing * view.zoom >= MIN_MARK_PX) ?? MARK_SPACINGS_M.at(-1)!;
     const stepRad = spacingM / bodyRadiusM;
     // Band k covers body-fixed longitudes [k, k + 1) · stepRad.
@@ -281,12 +285,14 @@ export class GroundLayer {
       const points: number[] = [];
       pushSurface(points, frame, from, to, subtle ? topM : 0);
       pushSurface(points, frame, to, from, groundM);
-      this.surface.poly(points).fill(shade(style.groundColor, tenth ? (subtle ? 0.93 : 0.7) : subtle ? 0.975 : 0.86));
+      // In the ground's own colour there, biome blends included.
+      const ground = biomeGroundColorAt(style.biomes, k * stepRad + stepRad / 2, style.groundColor);
+      this.surface.poly(points).fill(shade(ground, tenth ? (subtle ? 0.93 : 0.7) : subtle ? 0.975 : 0.86));
     }
   }
 
   private look(style: GroundStyle): PlanetLook {
-    return { groundColor: style.groundColor, soilColor: style.soilColor, surface: style.surface, seaColor: style.seaColor, padLongitudeRad: this.padLongitudeRad };
+    return { groundColor: style.groundColor, soilColor: style.soilColor, surface: style.surface, seaColor: style.seaColor, padLongitudeRad: this.padLongitudeRad, biomes: style.biomes };
   }
 
   /** Small things on the ground, every few metres when close: tufts, bushes, rocks, ripples, cracks (drawing only). */
@@ -299,12 +305,15 @@ export class GroundLayer {
     if (last - first > 900) return;
     const g = this.detail;
     const kind = style.surface!;
-    const dark = shade(style.groundColor, 0.82);
-    const rockColor = kind === 'grass' ? 0x8a8a84 : kind === 'scorched' ? 0x3a2a24 : shade(style.groundColor, 0.8);
     for (let k = first; k <= last; k += 1) {
       const lon = k * stepRad;
       if (this.fromPadM(lon) < 22) continue;
       if (isSea(this.look(style), radiusM, lon)) continue;
+      // Nothing grows or lies loose on an ice cap; elsewhere the small things take the biome's colour.
+      if (style.biomes && biomeAt(style.biomes, lon)?.kind === 'ice') continue;
+      const groundHere = biomeGroundColorAt(style.biomes, lon, style.groundColor);
+      const dark = shade(groundHere, 0.82);
+      const rockColor = kind === 'grass' ? 0x8a8a84 : kind === 'scorched' ? 0x3a2a24 : shade(groundHere, 0.8);
       const r = hash01(k);
       const r2 = hash01(k + 101);
       const a = rotationRad + lon + (r2 - 0.5) * stepRad * 0.8;
@@ -329,15 +338,15 @@ export class GroundLayer {
         g.poly([...at(-s * 0.6, s * 0.5), ...at(s * 0.1, s * 0.7), ...at(s * 0.05, s * 0.4)]).fill({ color: 0xffffff, alpha: 0.08 });
       } else if (kind === 'sand' && r < 0.7) {
         // A ripple.
-        g.poly([...at(-1.2, 0), ...at(0, 0.12), ...at(1.2, 0)]).fill({ color: shade(style.groundColor, 1.06), alpha: 0.7 });
+        g.poly([...at(-1.2, 0), ...at(0, 0.12), ...at(1.2, 0)]).fill({ color: shade(groundHere, 1.06), alpha: 0.7 });
       } else if (kind === 'scorched' && r < 0.6) {
         // A glowing crack.
         g.poly([...at(-0.6, 0.02), ...at(0, -0.4), ...at(0.6, 0.02)]).fill({ color: 0xc85a24, alpha: 0.6 });
       } else if (kind === 'regolith' && r < 0.62) {
         // A small crater's rim.
         const s = 0.8 + r2 * 1.6;
-        g.poly([...at(-s, 0), ...at(-s * 0.8, s * 0.22), ...at(-s * 0.55, 0)]).fill(shade(style.groundColor, 1.08));
-        g.poly([...at(s * 0.55, 0), ...at(s * 0.8, s * 0.22), ...at(s, 0)]).fill(shade(style.groundColor, 0.85));
+        g.poly([...at(-s, 0), ...at(-s * 0.8, s * 0.22), ...at(-s * 0.55, 0)]).fill(shade(groundHere, 1.08));
+        g.poly([...at(s * 0.55, 0), ...at(s * 0.8, s * 0.22), ...at(s, 0)]).fill(shade(groundHere, 0.85));
       }
     }
   }

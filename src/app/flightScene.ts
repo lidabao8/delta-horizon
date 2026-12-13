@@ -74,6 +74,7 @@ import type { BodyAppearance } from '../sim/data/bodySchema';
 import { vesselAssembly } from '../sim/vessel/merged';
 import { screenToWorld } from '../render/camera';
 import { partBoxes } from '../sim/world/collision';
+import { biomeArcsOf } from '../render/biomeSurface';
 
 /** How often the map's thrust path is flown again while it is shown (ms of real time). */
 const THRUST_PATH_REFRESH_MS = 1000;
@@ -672,6 +673,7 @@ export class FlightScene {
         // Milestone LF: the world's look from space.
         ...(appearance.surface ? { surface: appearance.surface } : {}),
         ...(appearance.seaColor ? { seaColor: hexToNumber(appearance.seaColor) } : {}),
+        biomes: biomeArcsOf(this.sim.catalog.career.science.bodies[body.id]?.regions),
         ...(appearance.clouds ? { cloudColor: hexToNumber(appearance.clouds) } : {}),
         rotationRad: bodyRotationAt(body, timeS),
         soilColor: hexToNumber(appearance.soilColor),
