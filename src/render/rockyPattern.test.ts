@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ROCKY_SPIN_SHARE } from './planetSpin';
 import { clipToConvex, signedArea2 } from './patternClip';
 import { drawRockyPattern, rockyPatches } from './rockyPattern';
 import { facetCount, layerDepths, type PlanetFrame, type PlanetLook } from './planetShape';
@@ -75,16 +76,17 @@ describe('rockyPattern', () => {
     expect(rockyPatches(CRADLE).some((p) => p.kind === 'crater')).toBe(false);
   });
 
-  it('turns the face shapes by the extra spin while the cut still follows the terrain', () => {
+  it('turns the face shapes by the extra spin (slowed for rocky worlds) while the cut still follows the terrain', () => {
     const R = 640_000;
     const k = 300 / R;
     const base: PlanetFrame = { cx: 400, cy: 300, k, flip: true, rotationRad: 0.7, radiusM: R, n: facetCount(R, k, 4096) };
     const top = layerDepths(R, k).dirtM;
     const a = recorder();
-    drawRockyPattern(a.g, { ...base, faceSpinRad: 0.4 }, CRADLE, top, k, null);
+    drawRockyPattern(a.g, { ...base, faceSpinRad: 0.4 / ROCKY_SPIN_SHARE }, CRADLE, top, k, null);
     const b = recorder();
     drawRockyPattern(b.g, { ...base, rotationRad: 1.1 }, CRADLE, top, k, null);
-    // A turn of 0.4 by spin draws the same face as the world turned 0.4 further: every shape well inside the crust matches.
+    // A rocky face turns at a share of the spin: that share of the spin draws the same face as the world turned 0.4
+    // further, so every shape well inside the crust matches.
     const inner = (c: Fill) => c.points.every((v, i) => (i % 2 ? true : Math.hypot(v - 400, c.points[i + 1]! - 300) < 0.7 * R * k));
     const deep = a.calls.filter(inner);
     expect(deep.length).toBeGreaterThan(3);

@@ -9,6 +9,11 @@
 
 /** How fast a face turns when the world is small on screen (rad per real second): about one turn in 3.5 minutes. */
 export const FACE_SPIN_RAD_S = 0.03;
+/**
+ * Rocky worlds turn their face at this share of that speed (2026-12-13, the user: "Rocky planets rotate slower"): about one
+ * turn in 10.5 minutes. Gas giants keep the full speed for their drifting bands.
+ */
+export const ROCKY_SPIN_SHARE = 1 / 3;
 /** At or below this radius on screen (px) the face turns at full speed. */
 export const SPIN_FULL_PX = 250;
 /** At or above this radius on screen (px) the face is still. */

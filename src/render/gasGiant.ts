@@ -336,18 +336,51 @@ function pushArc(out: number[], frame: PlanetFrame, radiusM: number, fromRad: nu
   }
 }
 
-/** The slice between two radii and two angles (closed at the centre when `innerM` is 0). */
+/**
+ * Points round a circle at `radiusM` from `fromRad` to `toRad` (world angles): the ends, and between them the world's own
+ * facet corners (`frame.n` round, turning with the world), so the cloud tops, the night and the atmosphere all share one
+ * outline and never slide across each other's edges as the world turns or the view zooms (2026-12-13, the user: no
+ * z-fighting on the giants). Far more corners than could be seen: evenly spaced instead.
+ */
+function pushFacetArc(out: number[], frame: PlanetFrame, radiusM: number, fromRad: number, toRad: number, pxPerM: number): void {
+  const step = TWO_PI / frame.n;
+  const r = radiusM * frame.k;
+  const put = (a: number) => out.push(frame.cx + r * Math.cos(a), frame.cy + (frame.flip ? -r : r) * Math.sin(a));
+  if (Math.abs(toRad - fromRad) / step > 40_000) {
+    pushArc(out, frame, radiusM, fromRad, toRad, Math.max(16, Math.min(2048, Math.ceil((Math.abs(toRad - fromRad) * radiusM * pxPerM) / 4))));
+    return;
+  }
+  const lonFrom = fromRad - frame.rotationRad;
+  const lonTo = toRad - frame.rotationRad;
+  put(fromRad);
+  if (lonTo >= lonFrom) {
+    for (let i = Math.floor(lonFrom / step) + 1; i * step < lonTo - 1e-12; i += 1) put(i * step + frame.rotationRad);
+  } else {
+    for (let i = Math.ceil(lonFrom / step) - 1; i * step > lonTo + 1e-12; i -= 1) put(i * step + frame.rotationRad);
+  }
+  put(toRad);
+}
+
+/** The slice between two radii and two angles (closed at the centre when `innerM` is 0), on the world's facets. */
 function sector(frame: PlanetFrame, outerM: number, innerM: number, fromRad: number, toRad: number, pxPerM: number): number[] {
-  const span = toRad - fromRad;
-  const segs = Math.max(16, Math.min(2048, Math.ceil((span * outerM * pxPerM) / 4)));
   const pts: number[] = [];
-  pushArc(pts, frame, outerM, fromRad, toRad, segs);
+  if (innerM <= 0 && toRad - fromRad >= TWO_PI - 1e-9) {
+    // The whole disc: just its facet corners.
+    const r = outerM * frame.k;
+    const step = TWO_PI / frame.n;
+    for (let i = 0; i < frame.n; i += 1) {
+      const a = i * step + frame.rotationRad;
+      pts.push(frame.cx + r * Math.cos(a), frame.cy + (frame.flip ? -r : r) * Math.sin(a));
+    }
+    return pts;
+  }
+  pushFacetArc(pts, frame, outerM, fromRad, toRad, pxPerM);
   if (innerM <= 0) pts.push(frame.cx, frame.cy);
-  else pushArc(pts, frame, innerM, toRad, fromRad, Math.max(16, Math.min(2048, Math.ceil((span * innerM * pxPerM) / 4))));
+  else pushFacetArc(pts, frame, innerM, toRad, fromRad, pxPerM);
   return pts;
 }
 
-interface BandShape {
+export interface BandShape {
   readonly pts: readonly number[];
   readonly color: number;
   readonly alpha: number;
@@ -382,6 +415,26 @@ const RIPPLE_STEPS = 8;
 const bandCache = new Map<string, BandSet>();
 
 /**
+ * Each band's lower and upper edge (band-frame y, radii), with neighbours that would overlap meeting halfway instead: two
+ * see-through strips laid over each other show a darker seam that shimmers as the world turns (2026-12-13, the user: fix
+ * the z-fighting on Titanus and Aster). Bands never overlap; where they touch they share one exact edge.
+ */
+export function bandEdges(bands: readonly CloudBandSpec[]): [number, number][] {
+  const edges = bands.map((b): [number, number] => [b.center - b.halfWidth, b.center + b.halfWidth]);
+  const order = bands.map((_, i) => i).sort((a, b) => bands[a]!.center - bands[b]!.center);
+  for (let k = 0; k + 1 < order.length; k += 1) {
+    const lower = edges[order[k]!]!;
+    const upper = edges[order[k + 1]!]!;
+    if (lower[1] > upper[0]) {
+      const mid = (lower[1] + upper[0]) / 2;
+      lower[1] = mid;
+      upper[0] = mid;
+    }
+  }
+  return edges;
+}
+
+/**
  * A giant's bands in the band frame (x along the bands, y across, in radii): one straight strip per band, and a row of low,
  * soft ripples along each edge (2026-12-12, the user: "make the triangle protrusions on gas giant lines a little flatter and
  * also smoother with more lines"), so the edges read as turbulent cloud without any round shape. The ripples are placed by
@@ -389,18 +442,22 @@ const bandCache = new Map<string, BandSet>();
  */
 export function gasGiantBands(look: PlanetLook): BandSet {
   const key = `${look.planetId ?? ''}|${look.groundColor}|${look.soilColor}|${look.cloudColor ?? ''}|${look.hazeColor ?? ''}`;
+  return bandSet(key, gasGiantProfile(look.planetId) ?? DEFAULT_PROFILE, () => resolvePalette(look));
+}
+
+/** The strips and edge ripples for a band profile in a palette, made once per key. */
+function bandSet(key: string, profile: GasGiantProfile, paletteOf: () => Record<BandTone, number>): BandSet {
   const hit = bandCache.get(key);
   if (hit) return hit;
-  const profile = gasGiantProfile(look.planetId) ?? DEFAULT_PROFILE;
-  const palette = resolvePalette(look);
+  const palette = paletteOf();
   const strips: BandShape[] = [];
   const ripples: EdgeRipple[] = [];
   const spacing = TWO_PI / RIPPLES_PER_TURN;
+  const edges = bandEdges(profile.bands);
   for (let i = 0; i < profile.bands.length; i += 1) {
     const band = profile.bands[i]!;
     const color = palette[band.tone];
-    const u0 = band.center - band.halfWidth;
-    const u1 = band.center + band.halfWidth;
+    const [u0, u1] = edges[i]!;
     strips.push({ pts: [-1.3, u0, 1.3, u0, 1.3, u1, -1.3, u1], color, alpha: band.alpha });
     for (const [edge, side] of [
       [u1, 1],
@@ -463,6 +520,61 @@ export function gasGiantBandShapes(look: PlanetLook, turnRad = 0): readonly Band
     if (pts) out.push({ pts, color: r.color, alpha: r.alpha });
   }
   return out;
+}
+
+/**
+ * Thick cloud decks on worlds with solid ground (2026-12-13, the user: "Vesper looks much more cloudy, sort of like gas
+ * giant designs"): a pale veil over the whole face, then banded clouds with the giants' soft rippled edges, drifting across
+ * the face as the world turns. Its own colours, so the map and the flight view (which know different things about a world)
+ * draw the same deck. The ground's rim stays clear: the deck lies over the face, under the ground and dirt.
+ */
+interface CloudDeck {
+  readonly profile: GasGiantProfile;
+  readonly palette: Record<BandTone, number>;
+  readonly veil: { readonly color: number; readonly alpha: number };
+}
+
+const CLOUD_DECKS: Readonly<Record<string, CloudDeck>> = {
+  vesper: {
+    palette: { haze: 0xfaf0d4, cloud: 0xf2deb0, ground: 0xe6cb8a, warm: 0xd6b064, soil: 0xbb8f4c, deep: 0x9a7240 },
+    veil: { color: 0xf2deb0, alpha: 0.5 },
+    profile: {
+      bandTiltRad: 0.08,
+      defaultFloorDepthM: 0,
+      bands: [
+        { center: 0.84, halfWidth: 0.17, tone: 'haze', alpha: 0.8 },
+        { center: 0.6, halfWidth: 0.07, tone: 'warm', alpha: 0.5 },
+        { center: 0.42, halfWidth: 0.11, tone: 'cloud', alpha: 0.82 },
+        { center: 0.23, halfWidth: 0.07, tone: 'soil', alpha: 0.4 },
+        { center: 0.03, halfWidth: 0.13, tone: 'haze', alpha: 0.85 },
+        { center: -0.18, halfWidth: 0.07, tone: 'warm', alpha: 0.5 },
+        { center: -0.38, halfWidth: 0.12, tone: 'cloud', alpha: 0.8 },
+        { center: -0.58, halfWidth: 0.07, tone: 'soil', alpha: 0.42 },
+        { center: -0.82, halfWidth: 0.18, tone: 'haze', alpha: 0.82 },
+      ],
+    },
+  },
+};
+
+/** Whether a world wears a thick cloud deck. */
+export function hasCloudDeck(planetId: string | undefined): boolean {
+  return !!planetId && CLOUD_DECKS[planetId] !== undefined;
+}
+
+/**
+ * A world's cloud deck with the face turned `turnRad`, or null without one: the veil colour, the bands' tilt and every
+ * shape in the band frame (x along the bands, y across, in radii; the veil first, a square over the whole face).
+ */
+export function cloudDeckShapes(planetId: string | undefined, turnRad: number): { tiltRad: number; shapes: readonly BandShape[] } | null {
+  const deck = planetId ? CLOUD_DECKS[planetId] : undefined;
+  if (!deck) return null;
+  const { strips, ripples } = bandSet(`deck:${planetId}`, deck.profile, () => deck.palette);
+  const shapes: BandShape[] = [{ pts: [-1.3, -1.3, 1.3, -1.3, 1.3, 1.3, -1.3, 1.3], color: deck.veil.color, alpha: deck.veil.alpha }, ...strips];
+  for (const r of ripples) {
+    const pts = rippleShape(r, turnRad);
+    if (pts) shapes.push({ pts, color: r.color, alpha: r.alpha });
+  }
+  return { tiltRad: deck.profile.bandTiltRad, shapes };
 }
 
 const WISP_SPACINGS_M = [250, 1000, 4000, 16_000, 64_000, 250_000, 1_000_000];
