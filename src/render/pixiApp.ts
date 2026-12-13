@@ -1,4 +1,5 @@
 import { Application } from 'pixi.js';
+import { registerMonotoneFill } from './monotoneFill';
 
 const BACKGROUND_COLOR = 0x05070d;
 
@@ -25,6 +26,8 @@ export function setRenderScale(app: Application, scale: number): void {
 }
 
 export async function createPixiApp(container: HTMLElement): Promise<Application> {
+  // 2026-12-13 speed pass: big outlines cut into triangles in one sweep where they can be (`monotoneFill.ts`).
+  registerMonotoneFill();
   const app = new Application();
   await app.init({
     background: BACKGROUND_COLOR,

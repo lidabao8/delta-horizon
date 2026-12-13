@@ -9,6 +9,7 @@ import { asymptoteTrueAnomaly } from '../../sim/orbit/anomaly';
 import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements';
 import { drawPlanetRings, type MapRings } from './gasGiantMap';
 import { defaultFloorDepthM, drawGasGiant, gasGiantPiece } from '../gasGiant';
+import { boxClipFills } from './boxClip';
 import { fanFills } from './fanFill';
 import type { ArcView } from '../flightView/arc';
 import { faceSpinRad } from '../planetSpin';
@@ -399,6 +400,12 @@ export class MapView {
     };
   }
 
+  /** The screen with a margin (as `planetPiece`'s box), for cutting a huge world's fills. */
+  private screenBox(): { x0: number; y0: number; x1: number; y1: number } {
+    const half = (Math.hypot(this.size.width, this.size.height) / 2) * 1.1;
+    return { x0: this.size.width / 2 - half, y0: this.size.height / 2 - half, x1: this.size.width / 2 + half, y1: this.size.height / 2 + half };
+  }
+
   /** A gas giant's piece for the screen (`gasGiantPiece`, whose box is in metres from the view's centre, here in pixels). */
   private giantPiece(view: ArcView, body: MapBody): ReturnType<typeof gasGiantPiece> {
     const piece = gasGiantPiece(view, body.radiusM, body.floorDepthM ?? defaultFloorDepthM(body.id, body.radiusM));
@@ -585,7 +592,11 @@ export class MapView {
       }
       const piece = near?.piece ?? null;
       // 2026-12-13: the world's star-shaped layers filled as fans from its centre (`fanFills`): the same pixels, far less work.
-      const pg = fanFills(this.planets, at.x, at.y);
+      const fans = fanFills(this.planets, at.x, at.y);
+      // 2026-12-13 speed pass: a world drawn whole while far bigger than the screen (zoomed in on its centre) has its plain
+      // fills cut to the screen first (`boxClipFills`): the same pixels from far smaller shapes.
+      const screenDiagPx = Math.hypot(this.size.width, this.size.height);
+      const pg = near === null && radiusPx > screenDiagPx ? boxClipFills(fans, this.screenBox()) : fans;
       const shape: PlanetFrame = {
         cx: at.x,
         cy: at.y,
@@ -596,7 +607,7 @@ export class MapView {
         faceSpinRad: faceSpinRad(body.id, body.rotationRad ?? 0, radiusPx),
         radiusM: body.radiusM,
         // As fine as the flight view's facets when only a piece is drawn, so zooming in stays as detailed and hands over cleanly.
-        n: piece ? facetCount(body.radiusM, k) : facetCount(body.radiusM, k, 4096),
+        n: piece ? facetCount(body.radiusM, k) : radiusPx < 8 ? 32 : facetCount(body.radiusM, k, 4096),
         heightAt: body.heightAt,
       };
       if (body.atmosphereM > 0) {

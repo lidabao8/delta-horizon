@@ -1,7 +1,7 @@
 import { shade } from './palette';
 import type { PlanetFrame, PlanetLook } from './planetShape';
 import type { ArcView } from './flightView/arc';
-import { boxPolygon, fillClipped, type ClipBox } from './patternClip';
+import { boxPolygon, clipSubject, clipToConvex, fillClipped, type ClipBox } from './patternClip';
 
 /** Minimal drawing surface shared by PixiJS Graphics and unit-test recorders. */
 export interface PolyGraphics {
@@ -612,7 +612,10 @@ export function drawGasGiant(g: PolyGraphics, wispG: PolyGraphics, frame: Planet
   // Bands and storm, cut to the cloud body in view.
   const bodyOuterM = Math.min(R, farM);
   if (bodyOuterM > deepM) {
-    const subject = sector(frame, bodyOuterM, deepM, fromRad, toRad, pxPerM);
+    // Close up, the cloud body is cut to the view's box once, so each band, ripple and storm below cuts only the piece in
+    // view instead of the whole arc (2026-12-13 speed pass: the same area filled, far fewer points to cut).
+    const wholeSubject = sector(frame, bodyOuterM, deepM, fromRad, toRad, pxPerM);
+    const subject = clipSubject(box ? clipToConvex(wholeSubject, boxPolygon(box)) : wholeSubject);
     const profile = gasGiantProfile(look.planetId) ?? DEFAULT_PROFILE;
     const cosT = Math.cos(profile.bandTiltRad);
     const sinT = Math.sin(profile.bandTiltRad);
