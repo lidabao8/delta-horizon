@@ -32,7 +32,21 @@ export type Motion =
        * (older saves, and vessels spawned on the ground).
        */
       readonly heightM?: number;
+      /**
+       * Save format 26 (2026-12-13): landed is only a label. A vessel near the flown one that came to rest under its own physics keeps
+       * flying it, exactly as before it was called landed (the user: "shouldnt be a no physics state, it shouldnt change anything about
+       * physics"); these are its position and velocity, and its landed fields above are kept up to date from them. Absent: pinned to
+       * the ground at its landed fields (rails warp, far from the flown vessel, a launch clamp, or never launched).
+       */
+      readonly r?: Vec2;
+      readonly v?: Vec2;
     };
+
+/** A landed vessel still flown by its physics (save format 26), with its position and velocity. */
+export type LiveLanded = Extract<Motion, { kind: 'landed' }> & { readonly r: Vec2; readonly v: Vec2 };
+
+/** Whether a vessel's landed label sits over physics that still runs, rather than a pose pinned to the ground. */
+export const isLiveLanded = (motion: Motion): motion is LiveLanded => motion.kind === 'landed' && motion.r !== undefined && motion.v !== undefined;
 
 /**
  * The landing legs, all moved together. They swing out or in over the tuned

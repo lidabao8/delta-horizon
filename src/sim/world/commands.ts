@@ -163,8 +163,9 @@ const updated = (world: WorldState, vessel: VesselState, events: readonly SimEve
 
 /** Whether a vessel has RCS blocks with propellant to draw on. */
 function canTranslate(vessel: VesselState | undefined, sim: SimContext): boolean {
-  // RCS never fires on a landed vessel, so its arrow keys change nothing there either.
-  if (!vessel || vessel.isDebris || vessel.motion.kind === 'landed' || vessel.rcsOff) return false;
+  // RCS never fires on a vessel pinned to the ground, so its arrow keys change nothing there either. Landed with its physics running
+  // (only a label, 2026-12-13) it fires as anywhere else.
+  if (!vessel || vessel.isDebris || (vessel.motion.kind === 'landed' && vessel.motion.r === undefined) || vessel.rcsOff) return false;
   const assembly = vesselAssembly(vessel, sim.catalog);
   if (rcsThrusters(assembly).length === 0) return false;
   return feedPlan(assembly, vessel.propellant, true).thrusters.some((thruster) => thruster.pool !== null);

@@ -100,7 +100,7 @@ describe('sprung landing legs', () => {
     expect(steps).toBeGreaterThan(10);
   });
 
-  it('slides a little with sideways speed, stops within a metre up to 2 m/s, and still lands upright (2026-12-12, more friction)', () => {
+  it('hardly slides with sideways speed up to 2 m/s, and still lands upright (2026-12-13, friction 0.8)', () => {
     const lumen = getBody(sim.bodies, 'lumen');
     const still = landedLongitude(untilDown(overLumen(legLander(), LEGS_OUT, { descentMS: 2 })).world);
     const slideM = (sidewaysMS: number): number => {
@@ -109,11 +109,10 @@ describe('sprung landing legs', () => {
       expect(Math.abs((activeVessel(world)!.motion as { tiltRad?: number }).tiltRad!)).toBeLessThan(0.05);
       return Math.abs(landedLongitude(world) - still) * lumen.radiusM;
     };
-    const slow = slideM(1);
-    expect(slow).toBeGreaterThan(0.05);
-    expect(slow).toBeGreaterThan(slideM(0.5));
-    // With the ground's friction at 0.3 it slid about 2 m from 2 m/s; the user asked for more friction sideways.
-    for (const sidewaysMS of [1, 1.5, 2]) expect(slideM(sidewaysMS)).toBeLessThan(1);
+    // With the ground's friction at 0.3 it slid about 2 m from 2 m/s, and at 0.4 up to 0.42 m from 1.5 m/s; the user asked twice for
+    // more friction between the feet and the ground ("Still not enough friction between landing feet and ground", 2026-12-13). At 0.8
+    // the feet hold where they touch down: what is left is the sideways drift while the legs first squash, a few centimetres.
+    for (const sidewaysMS of [0.5, 1, 1.5, 2]) expect(slideM(sidewaysMS)).toBeLessThan(0.1);
   });
 
   it('survives a hard touchdown below the legs’ crash tolerance, and breaks a leg above it', () => {

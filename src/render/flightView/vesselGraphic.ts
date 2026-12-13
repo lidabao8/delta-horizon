@@ -199,7 +199,7 @@ function quarterTurned(g: Graphics, cx: number, cy: number, turns: 1 | 3) {
 
 /** A landing leg: the hinge housing at the top of its mount, the shock strut, and the foot pad. */
 function drawLeg(g: Graphics, pose: LegPose): void {
-  drawLegShape(g, { hinge: pose.hinge, foot: pose.foot, padWidthM: pose.padWidthM, strutM: pose.strutM, housingM: LEG_HOUSING_M, padM: LEG_PAD_M });
+  drawLegShape(g, { hinge: pose.hinge, foot: pose.foot, padWidthM: pose.padWidthM, strutM: pose.strutM, housingM: LEG_HOUSING_M, padM: LEG_PAD_M, sleeveM: pose.sleeveM });
 }
 
 /**

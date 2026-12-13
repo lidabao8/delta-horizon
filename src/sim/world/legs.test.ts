@@ -126,8 +126,9 @@ describe('deploying and stowing', () => {
     const { world: landedWorld, events } = untilDown(start, (step) => (step === 0 ? [{ type: 'toggleLegs' }] : []));
     expect(outcome(events)).toMatchObject({ type: 'landed' });
     let world = landedWorld;
-    // Landing now waits until the vessel has come to rest (2026-12-12), by which time the legs have finished their swing.
-    expect(activeVessel(world)!.legs.changedAtS).toBeNull();
+    // Caught mid-swing when it touches the ground, the legs stay where they count, stowed (2026-12-13: at the touch, since landing
+    // is now only a label and changes nothing), so they never spring out under the vessel.
+    expect(activeVessel(world)!.legs).toEqual({ deployed: false, changedAtS: null });
     const lowest = () => {
       const vessel = activeVessel(world)!;
       const assembly = assemble(vessel.blueprint, catalog);
@@ -135,18 +136,23 @@ describe('deploying and stowing', () => {
       // Milestone LF: against the ground there (Lumen has low hills).
       return lowestCorner(lumen, r, angleRad, contactShape(assembly, massProps(assembly, vessel.propellant), vessel.legs.deployed), bodyRotationAt(lumen, world.timeS)).altitudeM;
     };
-    const motion = activeVessel(world)!.motion;
     // Within a centimetre: an upright landed vessel on one of Lumen's gentle slopes floats a corner 0.6 m off the axis by about
     // slope × 0.6 m (before terrain: within a few micrometres); one that keeps a touchdown tilt (2026-12-12) rests that corner on it.
     // On its feet, squashed by its weight (a few centimetres on Lumen), or resting on a hard corner (a few millimetres in).
     expect(Math.abs(lowest())).toBeLessThan(0.05);
-    const settled = lowest();
+    // Landed is only a label over continuing physics (2026-12-13), so let what is left of the settling finish first.
     for (let step = 0; step < 300; step += 1) world = tickWorld(world, [], sim).world;
+    const settled = lowest();
+    const before = activeVessel(world)!.motion;
     world = tickWorld(world, [{ type: 'setWarp', index: warpToIndex(tuning) }], sim).world;
     for (let step = 0; step < 30; step += 1) world = tickWorld(world, [], sim).world;
     // It does not move under the vessel: the same height after standing and warping.
     expect(Math.abs(lowest() - settled)).toBeLessThan(5e-6);
-    expect(activeVessel(world)!.motion).toEqual(motion);
+    // Warp pins it where it stood: the same spot on the ground, without the live position and velocity.
+    const { r: _r, v: _v, ...pinned } = before as typeof before & { r?: unknown; v?: unknown };
+    const after = activeVessel(world)!.motion;
+    expect(after).not.toHaveProperty('r');
+    expect(after).toMatchObject({ ...pinned, longitudeRad: expect.closeTo((pinned as { longitudeRad: number }).longitudeRad, 9) });
   });
 
   it('adds the legs’ faces to the end-on drag only while they are out', () => {

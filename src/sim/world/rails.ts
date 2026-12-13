@@ -6,6 +6,7 @@ import { thrusting } from './advanceVessel';
 import type { SimContext } from './context';
 import type { VesselState } from './state';
 import { vesselAssembly } from '../vessel/merged';
+import { vesselKinematics } from './kinematics';
 
 /** Where a vessel on rails is at world time `timeS`. */
 export function railsStateAt(vessel: VesselState, timeS: number, sim: SimContext): StateVector {
@@ -22,6 +23,8 @@ export function railsStateAt(vessel: VesselState, timeS: number, sim: SimContext
  * light again, paying the ignition, when it next burns.
  */
 export function toRails(vessel: VesselState, timeS: number): VesselState {
+  // Landed with its physics running (save format 26): it is pinned where it stands, at the landed fields its physics kept up to date.
+  if (vessel.motion.kind === 'landed') return pinLanded(vessel);
   if (vessel.motion.kind !== 'physics') return vessel;
   const { fusion: _cold, ...rest } = vessel;
   return {
@@ -30,6 +33,28 @@ export function toRails(vessel: VesselState, timeS: number): VesselState {
     angularRateRadS: 0,
     steer: 0,
   };
+}
+
+/**
+ * Pins a landed vessel whose physics still runs (save format 26) to the ground where it stands: its landed fields (longitude, tilt,
+ * height) were kept up to date from its physics, so it stands just where it was. Any other vessel is returned as it is.
+ */
+export function pinLanded(vessel: VesselState): VesselState {
+  if (vessel.motion.kind !== 'landed' || vessel.motion.r === undefined) return vessel;
+  const { r: _r, v: _v, ...pinned } = vessel.motion;
+  return { ...vessel, motion: pinned };
+}
+
+/**
+ * Lets a pinned landed vessel's physics run again (save format 26), from the pose it is pinned at, when it is near the flown vessel
+ * and was flown there (launched) and no launch clamp holds it. Any other vessel is returned as it is.
+ */
+export function unpinLanded(vessel: VesselState, timeS: number, sim: SimContext): VesselState {
+  if (vessel.motion.kind !== 'landed' || vessel.motion.r !== undefined || vessel.launchedAtS === null) return vessel;
+  const assembly = vesselAssembly(vessel, sim.catalog);
+  if (assembly.allParts.some((part) => part.def.launchClamp)) return vessel;
+  const pose = vesselKinematics(vessel, timeS, sim);
+  return { ...vessel, motion: { ...vessel.motion, r: pose.r, v: pose.v }, angleRad: pose.angleRad, angularRateRadS: pose.angularRateRadS };
 }
 
 /** Takes a vessel off rails by evaluating its orbit at the current time. */

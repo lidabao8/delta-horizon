@@ -211,8 +211,11 @@ export interface FeetInput {
  * lifts the vessel back to the end of the stroke. Friction takes out the foot's sliding speed, up to μ × the push; beyond that
  * the foot slides. The feet are solved together over a few passes, so they share the load.
  */
-/** Passes over the feet in one step (enough for two to share a load). */
-const FOOT_PASSES = 8;
+/**
+ * Passes over the feet in one step: enough for two to share a load, and (2026-12-13, raised from 8) for a vessel resting on two corners
+ * to come out with no leftover turning (8 left it a millimetre a second's rocking, undone by the ground each step but never ended).
+ */
+const FOOT_PASSES = 32;
 
 interface FootContact {
   readonly foot: Foot;
@@ -367,6 +370,26 @@ export function stepFeet(input: FeetInput): FeetStep {
       }
     }
   }
+  // A foot held by friction stays where it is on the ground (2026-12-13): the caller moved the vessel with its velocity before the
+  // ground acted on it, so a vessel held still by friction on a slope still crept down it by about gravity × step² each step (a steady
+  // slide of a millimetre or more a second, which showed once landed was only a label). Where friction held (short of its limit), the point it
+  // held by does not move along the ground over the step: the vessel is moved back by however far it went.
+  const start = input.start;
+  if (start) {
+    const turnRad = input.rotationRad - start.rotationRad;
+    const cosTurn = Math.cos(turnRad);
+    const sinTurn = Math.sin(turnRad);
+    for (const c of contacts) {
+      if (c.pushImpulse <= 0 || Math.abs(c.frictionImpulse) >= input.frictionCoefficient * c.pushImpulse * (1 - 1e-9)) continue;
+      // Where the point was on the ground at the start of the step (carried round with the ground), and where it is now.
+      const was = footPoint(start.r, start.angleRad, c.foot);
+      const now = footPoint({ x: rx, y: ry }, angleRad, c.foot);
+      const slidM = (now.x - (was.x * cosTurn - was.y * sinTurn)) * -c.ny + (now.y - (was.x * sinTurn + was.y * cosTurn)) * c.nx;
+      rx += c.ny * slidM;
+      ry -= c.nx * slidM;
+    }
+  }
+
   return { r: { x: rx, y: ry }, v: { x: vx, y: vy }, angleRad, angularRateRadS: w, touching, brokenLegId, brokenSpeedMS, brokenIsHull, supported: leftmostM < -SUPPORT_MARGIN_M && rightmostM > SUPPORT_MARGIN_M };
 }
 

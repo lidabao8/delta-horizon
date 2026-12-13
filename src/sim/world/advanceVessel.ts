@@ -22,7 +22,7 @@ import { NODE_DONE_BELOW_MS } from '../orbit/maneuver';
 import { contactShape, hasLegs, legTipAngleRad, massProps, type MassProps } from '../vessel/massProps';
 import { footPoint, groundAt, hullPoints, stepFeet, type Foot } from '../flight/suspension';
 import { activeFeet, hardContactShape, restingPose, standingPose } from './standing';
-import { legsOut, settledLegs } from './legs';
+import { legsMoving, legsOut, settledLegs } from './legs';
 import { activeEngine, nextStageToFire } from '../vessel/staging';
 import { drainPools, feedPlan, fireableEngines, type FeedPlan, type PlannedEngine } from '../vessel/feed';
 import type { SimContext } from './context';
@@ -381,6 +381,10 @@ export function advanceVessel(
   const status = engineStatus(vessel, assembly);
   // A vessel on rails needs no stepping: its position is a function of time.
   if (vessel.motion.kind === 'rails') return { vessel, events: [] };
+  // Landed is only a label (save format 26): while its physics runs it is flown exactly as when flying, label and all.
+  if (vessel.motion.kind === 'landed' && vessel.motion.r !== undefined && vessel.motion.v !== undefined) {
+    return advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad, flightRules, true);
+  }
   return vessel.motion.kind === 'landed'
     ? advanceLanded(vessel, vessel.motion.longitudeRad, assembly, status, timeS, dtS, sim, targetDirectionRad, flightRules)
     : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad, flightRules);
@@ -417,6 +421,8 @@ function advanceFlying(
   checkContact: boolean,
   targetDirectionRad: number | null = null,
   flightRules: FlightRules = DEFAULT_FLIGHT_RULES,
+  /** Whether it starts the step labelled landed with its physics running (save format 26): the label is then kept or dropped. */
+  landedLabel = false,
 ): VesselAdvance {
   const heatMultiplier = flightRules.heatMultiplier;
   const body = getBody(sim.bodies, vessel.bodyId);
@@ -727,32 +733,38 @@ function advanceFlying(
     };
   }
 
-  // At rest on the ground (2026-12-12): touching, slow against the ground, hardly turning against it, and no longer being pushed
-  // about (the ground carries it, and its engines do not lift it), it counts as landed. Landed is only a status: it stays exactly
-  // where it came to rest, at the height and tilt it has now (stored in its landed motion), so the switch moves and turns it not at
-  // all (the user: "no movement of the craft or rotation or any visible twitch, it should just show landed if speed is low enough").
-  if (touchingPoints > 0 && supported && ground && impactPartId === null && settledOnFeet(body, r0, v0, r, v, next.angularRateRadS, dtS, ground)) {
-    const longitudeRad = longitudeAt(body, r, endTimeS);
-    const tiltRad = angleDelta(Math.atan2(r.y, r.x), next.angleRad);
-    const heightM = Math.hypot(r.x, r.y) - body.radiusM - terrainHeightM(body, longitudeRad);
-    const rest = assessTouchdown(body, r, v, next.angleRad, { maxVerticalSpeedMS: Infinity, maxHorizontalSpeedMS: Infinity, maxTiltRad: Infinity });
-    events.push({ type: 'landed', timeS: endTimeS, vesselId: vessel.id, bodyId: body.id, descentSpeedMS: rest.descentSpeedMS, horizontalSpeedMS: rest.horizontalSpeedMS, settled: true });
-    return {
-      vessel: {
-        ...vessel,
-        motion: { kind: 'landed', longitudeRad, tiltRad, heightM },
-        angleRad: next.angleRad,
-        angularRateRadS: body.rotationRateRadS,
-        sasHoldAngleRad: next.angleRad,
-        sasMode: sasMode === 'off' ? 'off' : 'hold',
-        velocityReference: startReference,
-        propellant,
-        parachute,
-        legs: settledLegs(legsAreOut),
-        nodes: [],
-      },
-      events,
-    };
+  // Landed is only a label (2026-12-13, save format 26): it changes nothing about the physics, which goes on exactly as it was (the
+  // user: "shouldnt be a no physics state, it shouldnt change anything about physics etc like kps"). The label goes on once the vessel
+  // comes to rest on the ground (touching, slow against the ground, hardly turning against it, no longer being pushed about), and comes
+  // off once nothing touches the ground or it moves or turns clearly faster than that again (a margin, so it does not flicker).
+  let label: { longitudeRad: number; tiltRad: number; heightM: number } | null = null;
+  let holdAtRad: number | null = null;
+  if (ground && rigidGround) {
+    const touching = touchingPoints > 0 && impactPartId === null;
+    const stays = landedLabel && touching && !movingOnGround(body, r, v, next.angularRateRadS, ground);
+    // Not while its legs are still swinging: it has not come to rest until they are where they will stay.
+    const becomes = !landedLabel && touching && supported && !legsMoving(vessel.legs, endTimeS, tuning) && settledOnFeet(body, r0, v0, r, v, next.angularRateRadS, dtS, ground);
+    if (stays || becomes) {
+      const longitudeRad = longitudeAt(body, r, endTimeS);
+      label = {
+        longitudeRad,
+        tiltRad: angleDelta(Math.atan2(r.y, r.x), next.angleRad),
+        heightM: Math.hypot(r.x, r.y) - body.radiusM - terrainHeightM(body, longitudeRad),
+      };
+    }
+    if (becomes && sasMode !== 'off' && sasMode !== 'hold') {
+      // The one thing the label changes (as since 2026-12-12): SAS aiming anywhere but where it points (prograde or retrograde on a
+      // velocity it hardly has, radial, or a target) holds where it points instead, so a later lift-off goes up as it stands and does
+      // not tip it over. At prograde or retrograde (slower than SAS follows, so already holding still) this pushes it exactly as before.
+      sasMode = 'hold';
+      holdAtRad = next.angleRad;
+    }
+    if (becomes) {
+      const rest = assessTouchdown(body, r, v, next.angleRad, { maxVerticalSpeedMS: Infinity, maxHorizontalSpeedMS: Infinity, maxTiltRad: Infinity });
+      events.push({ type: 'landed', timeS: endTimeS, vesselId: vessel.id, bodyId: body.id, descentSpeedMS: rest.descentSpeedMS, horizontalSpeedMS: rest.horizontalSpeedMS, settled: true });
+    } else if (landedLabel && !stays) {
+      events.push({ type: 'liftoff', timeS: endTimeS, vesselId: vessel.id, bodyId: body.id });
+    }
   }
 
   // Passing the switch altitude changes which velocity prograde follows.
@@ -888,14 +900,20 @@ function advanceFlying(
       ...vessel,
       ...(blueprintNow !== vessel.blueprint ? { blueprint: blueprintNow } : {}),
       ...(heat ? { heat } : vessel.heat ? { heat: undefined } : {}),
+      // Legs caught mid-swing when the vessel touches the ground stay where they count (stowed: a swinging leg holds nothing up), as at
+      // a touchdown before 2026-12-13, so they never spring out under a vessel resting on the ground and throw it up.
+      ...(touchingPoints > 0 && hasLegs(assembly) && legsMoving(vessel.legs, endTimeS, tuning) ? { legs: settledLegs(legsAreOut) } : {}),
       // The burn eats into the first node; once it is done, the next one in the chain is first.
       nodes: node === plannedNode ? vessel.nodes : node ? [node, ...vessel.nodes.slice(1)] : vessel.nodes.slice(1),
-      motion: { kind: 'physics', r, v },
+      // Landed (only a label, save format 26) or flying; a vessel splitting this step is handed on flying, and labelled again once at rest.
+      motion: label && cutAt === undefined ? { kind: 'landed', ...label, r, v } : { kind: 'physics', r, v },
       angleRad: next.angleRad,
       angularRateRadS: next.angularRateRadS,
       // While the player steers, hold mode aims for where the turn will stop.
       sasHoldAngleRad:
-        vessel.steer !== 0 && torqueNm > 0
+        holdAtRad !== null
+          ? holdAtRad
+          : vessel.steer !== 0 && torqueNm > 0
           ? sasRestAngle(
               next.angleRad,
               next.angularRateRadS,
@@ -1026,6 +1044,17 @@ function advanceLanded(
 function nearGround(body: Body, r: Vec2, timeS: number, feet: readonly Foot[]): boolean {
   const reachM = feet.reduce((most, foot) => Math.max(most, Math.hypot(foot.alongM, foot.acrossM) + foot.strokeM), 0) + 5;
   return Math.hypot(r.x, r.y) - body.radiusM - terrainHeightM(body, longitudeOf(body, r, timeS)) < reachM;
+}
+
+/**
+ * Whether a vessel labelled landed is moving again (2026-12-13): faster than `leaveSpeedMS`, or turning faster than `leaveRateRadS`,
+ * against the ground under it. Clearly above the speeds it came to rest under, so the label does not flicker.
+ */
+function movingOnGround(body: Body, r: Vec2, v: Vec2, angularRateRadS: number, ground: NonNullable<Tuning['legs']['ground']>): boolean {
+  const omega = body.rotationRateRadS;
+  const relX = v.x + omega * r.y;
+  const relY = v.y - omega * r.x;
+  return Math.hypot(relX, relY) > (ground.leaveSpeedMS ?? 4 * ground.settleSpeedMS) || Math.abs(angularRateRadS - omega) > (ground.leaveRateRadS ?? 4 * ground.settleRateRadS);
 }
 
 /**

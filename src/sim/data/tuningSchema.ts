@@ -184,7 +184,8 @@ export const TuningSchema = z
        * against the ground, and its speed changing by less than `settleAccelFraction` of gravity in a step), and the fastest a leg's
        * spring may make the vessel bounce (rad/s; very light vessels are given a softer spring so the fixed step stays stable).
        * Since 2026-12-12 it applies to every part's corners too, not only feet (friction raised 0.3 → 0.4 then, the user: "when sliding
-       * sideways on the ground have more friction"), and a vessel counts as at rest only while points pushing on it from the ground
+       * sideways on the ground have more friction"), raised again 0.4 → 0.8 on 2026-12-13 ("Still not enough friction between landing feet
+       * and ground"), and a vessel counts as at rest only while points pushing on it from the ground
        * reach both sides of its center of mass. Absent: a touchdown on legs settles at once, as before.
        */
       ground: z
@@ -194,6 +195,12 @@ export const TuningSchema = z
           settleRateRadS: positive,
           settleAccelFraction: positive,
           maxNaturalFrequencyRadS: positive,
+          /**
+           * Landed is only a label (2026-12-13): it comes off once the vessel moves faster than this against the ground (m/s), or
+           * turns faster than `leaveRateRadS`, or nothing touches the ground. Absent: 4 × the settle speed and rate.
+           */
+          leaveSpeedMS: positive.optional(),
+          leaveRateRadS: positive.optional(),
         })
         .optional(),
     }),

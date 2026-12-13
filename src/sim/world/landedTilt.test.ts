@@ -148,11 +148,16 @@ describe('a landed vessel keeps its touchdown angle', () => {
       expect(Math.abs(saved - now.slopeRad)).toBeLessThan(0.01);
       expect(Math.min(...now.compressionsM)).toBeGreaterThan(0);
       expect(now.hardCornerM).toBeGreaterThan(0.5);
-      // Standing a while (and through the ground turning) changes nothing.
+      // Landed is only a label (2026-12-13): physics runs on, so what is left of the settling carries on a little; then standing a
+      // while (and through the ground turning) changes nothing.
       let later = world;
       for (let tick = 0; tick < 300; tick += 1) later = tickWorld(later, [], sim).world;
-      expect(onLegs(later).tiltRad).toBeCloseTo(saved, 9);
-      expect(onLegs(later).compressionsM).toEqual(now.compressionsM.map((m) => expect.closeTo(m, 9)));
+      const settled = onLegs(later);
+      expect(Math.abs(settled.tiltRad - saved)).toBeLessThan(0.01);
+      expect(Math.abs(settled.tiltRad - settled.slopeRad)).toBeLessThan(0.01);
+      for (let tick = 0; tick < 300; tick += 1) later = tickWorld(later, [], sim).world;
+      expect(onLegs(later).tiltRad).toBeCloseTo(settled.tiltRad, 6);
+      expect(onLegs(later).compressionsM).toEqual(settled.compressionsM.map((m) => expect.closeTo(m, 6)));
       expect(lumen.id).toBe(vessel.bodyId);
     }
   });
@@ -168,7 +173,7 @@ describe('a landed vessel keeps its touchdown angle', () => {
     }
   });
 
-  it.each(['cradle', 'rust', 'pip'])('on the steepest slope of %s it comes to rest, stays exactly there, and lifts off again', (id) => {
+  it.each(['cradle', 'rust', 'pip'])('on the steepest slope of %s it comes to rest, settles, stays there, and lifts off again', (id) => {
     const body = getBody(sim.bodies, id);
     const blueprint = withStoredPlaces(sounder, sim.catalog);
     // 2026-12-12: contact is physical now, so this tall, legless rocket (it tips past about 0.25 rad) is set down gently, close to
@@ -183,9 +188,15 @@ describe('a landed vessel keeps its touchdown angle', () => {
       // corner resting on the ground (within the hull's few millimetres of give), and landing moved it not at all.
       const now = standing(world);
       expect(Math.abs(now.cornerM)).toBeLessThan(0.005);
+      // Physics runs on under the label (2026-12-13): it finishes settling (on Pip's weak gravity its corner takes about ten seconds
+      // to sink the last few millimetres into the hull's give), then stays exactly there.
       let later = world;
-      for (let tick = 0; tick < 60; tick += 1) later = tickWorld(later, [], sim).world;
-      expect(standing(later).tiltRad).toBeCloseTo(now.tiltRad, 9);
+      for (let tick = 0; tick < 900; tick += 1) later = tickWorld(later, [], sim).world;
+      const settled = standing(later);
+      expect(Math.abs(settled.tiltRad - now.tiltRad)).toBeLessThan(0.02);
+      expect(Math.abs(settled.cornerM)).toBeLessThan(0.005);
+      for (let tick = 0; tick < 300; tick += 1) later = tickWorld(later, [], sim).world;
+      expect(standing(later).tiltRad).toBeCloseTo(settled.tiltRad, 6);
       const result = takeOff(world);
       expect(result.landings).toBe(0);
       expect(result.flying).toBe(true);

@@ -27,6 +27,10 @@ export function vesselKinematics(vessel: VesselState, timeS: number, sim: SimCon
       angularRateRadS: vessel.angularRateRadS,
     };
   }
+  // Landed with its physics still running (save format 26): where its physics has it, like any flying vessel.
+  if (vessel.motion.kind === 'landed' && vessel.motion.r !== undefined && vessel.motion.v !== undefined) {
+    return { r: vessel.motion.r, v: vessel.motion.v, angleRad: vessel.angleRad, angularRateRadS: vessel.angularRateRadS };
+  }
   const body = getBody(sim.bodies, vessel.bodyId);
   if (vessel.motion.kind === 'rails') {
     const state = propagateKepler({ r: vessel.motion.r0, v: vessel.motion.v0 }, body.mu, timeS - vessel.motion.t0);

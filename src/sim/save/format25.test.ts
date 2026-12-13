@@ -17,8 +17,8 @@ const catalog = sim.catalog;
 const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 
 describe('save format 25', () => {
-  it('is the current format', () => {
-    expect(SAVE_FORMAT_VERSION).toBe(25);
+  it('was followed by format 26 (landed is only a label over live physics, 2026-12-13)', () => {
+    expect(SAVE_FORMAT_VERSION).toBeGreaterThanOrEqual(26);
   });
 
   it('loads a version 24 save with its landed vessel exactly where version 24 put it, and saves it unchanged but for the version', () => {
@@ -32,7 +32,7 @@ describe('save format 25', () => {
     expect(r.y).toBeCloseTo(-53205.7444248909, 6);
     expect(angleRad).toBeCloseTo(3.561586656833713, 9);
     const saved = serializeSave(loaded, catalog);
-    expect(saved.formatVersion).toBe(25);
+    expect(saved.formatVersion).toBe(SAVE_FORMAT_VERSION);
     expect(JSON.parse(JSON.stringify(saved.world.vessels))).toEqual(raw.world.vessels);
   });
 

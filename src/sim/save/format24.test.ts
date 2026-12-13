@@ -15,7 +15,7 @@ const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`./fi
 
 describe('save format 24', () => {
   it('was followed by format 25 (landed height, 2026-12-12)', () => {
-    expect(SAVE_FORMAT_VERSION).toBe(25);
+    expect(SAVE_FORMAT_VERSION).toBeGreaterThanOrEqual(25);
   });
 
   it('loads a version 23 save with its landed vessel upright, as it stood, and saves it unchanged but for the version', () => {

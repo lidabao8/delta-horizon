@@ -29,6 +29,12 @@ export interface LegPose {
   readonly padWidthM: number;
   /** Thickness of the strut (m). */
   readonly strutM: number;
+  /**
+   * Length of the strut's outer sleeve (m, 2026-12-13): the whole leg, hinge to the top of the foot pad, as it lies folded. It keeps
+   * that length in every pose, and the rod slides out of it as the leg reaches out (the user: "Remodel landing legs so that the
+   * sleeve dosent get longer when extended, and is the whole length of the legs when retracted").
+   */
+  readonly sleeveM: number;
 }
 
 /** Height of the hinge housing at the top of the mount (m). */
@@ -42,7 +48,8 @@ export const LEG_PAD_M = 0.12;
  * Fully out (1) the outer edge of its foot pad's underside is exactly where
  * the sim puts the foot (`deployedLegs`), so what is drawn touching the
  * ground is what the sim says touches it. In between, the strut turns about
- * the hinge and its length changes evenly.
+ * the hinge and its length changes evenly: its rod slides out of a sleeve of
+ * fixed length (`sleeveM`), so only the rod grows.
  */
 export function legPose(
   assembly: Assembly,
@@ -74,5 +81,6 @@ export function legPose(
   const angle = angle0 + f * (angle1 - angle0);
   const length = length0 + f * (length1 - length0);
   const foot = f === 1 ? out : f === 0 ? folded : { x: hinge.x + length * Math.cos(angle), y: hinge.y + length * Math.sin(angle) };
-  return { hinge, foot, outward, padWidthM: leg.diameterM, strutM: Math.min(0.14, leg.diameterM * 0.35) };
+  const sleeveM = Math.hypot(folded.x - hinge.x, folded.y + LEG_PAD_M - hinge.y);
+  return { hinge, foot, outward, padWidthM: leg.diameterM, strutM: Math.min(0.14, leg.diameterM * 0.35), sleeveM };
 }
