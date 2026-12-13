@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { CLOUD_SECTORS, cloudRing, cloudTint } from '../cloudField';
+import type { BiomeArc } from '../biomeSurface';
 import { drawAtmosphereBands, drawNight, drawPlanet, facetCount, pushRing, type PlanetFrame } from '../planetShape';
 import type { Vec2 } from '../../sim/math/vec2';
 import { atmosphereRings } from '../skyColour';
@@ -57,6 +58,8 @@ export interface MapBody {
   /** Milestone LF: how the world looks from space (drawing only). */
   readonly surface?: 'grass' | 'rock' | 'sand' | 'regolith' | 'scorched';
   readonly seaColor?: number;
+  /** The world's biomes (`biomeSurface.ts`). */
+  readonly biomes?: readonly BiomeArc[];
   readonly cloudColor?: number;
   readonly rotationRad?: number;
   /** The soil under the surface, the sim's terrain and the launch site: the same faceted world as the flight view. */
@@ -559,7 +562,7 @@ export class MapView {
         if (radiusPx >= 4 && lit) drawNight(this.planets, shape, sunRad);
         if (body.rings) drawPlanetRings(this.planets, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
       } else if (body.surface || body.orbit) {
-        drawPlanet(this.planets, shape, { planetId: body.id, groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null }, k, null);
+        drawPlanet(this.planets, shape, { planetId: body.id, groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null, biomes: body.biomes }, k, null);
         // The night side, away from the root star (at the origin).
         const lit = body.position.x !== 0 || body.position.y !== 0;
         const sunRad = Math.atan2(-body.position.y, -body.position.x);

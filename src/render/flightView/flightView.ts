@@ -10,6 +10,7 @@ import { hexToNumber } from '../palette';
 import type { ArcView } from './arc';
 import { GroundLayer, mixColor } from './ground';
 import { nightShade } from '../planetShape';
+import { biomeArcsOf } from '../biomeSurface';
 import { CloudLayer } from './clouds';
 import { ExplosionLayer } from './explosions';
 import { Emitters, drawingToBody, type EmitterVessel, type RcsIntent } from '../effects/emitters';
@@ -299,6 +300,7 @@ export class FlightView {
         planetId: body.id,
         ...(body.gasGiant ? { gasGiant: true, floorDepthM: body.gasGiant.floorDepthM } : {}),
         ...(appearance.seaColor ? { seaColor: hexToNumber(appearance.seaColor) } : {}),
+        biomes: biomeArcsOf(this.catalog.career.science.bodies[body.id]?.regions),
         ...(body.atmosphere && appearance.skyLowColor ? { hazeColor: hexToNumber(appearance.skyLowColor) } : {}),
         ...(appearance.clouds ? { cloudColor: hexToNumber(appearance.clouds) } : {}),
         ...(frame.sunFromBodyRad !== undefined ? { sunRad: frame.sunFromBodyRad } : {}),

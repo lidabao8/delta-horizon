@@ -4,6 +4,7 @@ import { PAD_BLEND_M, PAD_FLAT_M } from '../sim/bodies/terrain';
 import { drawGasGiant, drawGasGiantRings, isGasGiantLook, type RingLook } from './gasGiant';
 import type { ClipBox } from './patternClip';
 import { drawRockyPattern } from './rockyPattern';
+import { biomeAt, biomeSeaIntervals, drawBasin, drawBiomes, type BiomeArc } from './biomeSurface';
 
 /**
  * One drawing of a world for every zoom (Milestone LF, SFS style): a flat-colored cross-section whose outline is a polygon
@@ -67,6 +68,8 @@ export interface PlanetLook {
   readonly rings?: RingLook | undefined;
   /** Crush-floor depth below cloud tops (m), for gas giant close-up strata. */
   readonly floorDepthM?: number | undefined;
+  /** The world's biomes (its science regions with their looks, `biomeSurface.ts`); seas then come from these, not from noise. */
+  readonly biomes?: readonly BiomeArc[] | undefined;
 }
 
 const TWO_PI = 2 * Math.PI;
@@ -147,6 +150,7 @@ const unsmooth = (s: number) => 0.5 - Math.sin(Math.asin(Math.max(-1, Math.min(1
  * shorelines solved exactly, so seas keep their size and place at every zoom and level of detail.
  */
 export function seaIntervals(look: PlanetLook, radiusM: number, lonFrom: number, lonTo: number): [number, number][] {
+  if (look.biomes && look.biomes.length > 0) return biomeSeaIntervals(look.biomes, lonFrom, lonTo);
   if (look.surface !== 'grass' || look.seaColor === undefined || lonTo <= lonFrom) return [];
   const period = seaPeriod(radiusM);
   const cellRad = TWO_PI / period;
@@ -193,6 +197,7 @@ export function seaIntervals(look: PlanetLook, radiusM: number, lonFrom: number,
 
 /** Whether a body-fixed longitude is sea, on a grass world with seas: broad stretches, never near the pad. Wraps round the world. */
 export function isSea(look: PlanetLook, radiusM: number, longitudeRad: number): boolean {
+  if (look.biomes && look.biomes.length > 0) return biomeAt(look.biomes, longitudeRad)?.kind === 'sea';
   if (look.surface !== 'grass' || look.seaColor === undefined) return false;
   const lon = ((longitudeRad % TWO_PI) + TWO_PI) % TWO_PI;
   if (look.padLongitudeRad !== undefined && look.padLongitudeRad !== null) {
@@ -215,13 +220,31 @@ export function mixColor(a: number, b: number, t: number): number {
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 
-/** The layers under the surface, as depths (m) at a zoom: a lit top strip, the ground, dirt, soil and the deep interior. */
+/** The ground layer (where the biomes show), the dirt under it and the deep interior, as shares of the radius. */
+export const GROUND_SHARE = 0.035;
+export const DIRT_SHARE = 0.07;
+export const CORE_SHARE = 0.11;
+
+/**
+ * The layers under the surface, as depths (m): a lit top strip, the ground, dirt, soil and the deep interior. The ground, dirt
+ * and interior are fixed shares of the radius (2026-12-13, the user: the ring of oceans and biomes "changes thickness when
+ * zooming, make it not"), so the ring keeps its size against the world at every zoom; only the lit strip, a line about 3 px
+ * thick, follows the zoom.
+ */
 export function layerDepths(radiusM: number, pxPerM: number): { topM: number; groundM: number; dirtM: number; coreM: number } {
-  const topM = Math.min(Math.max(0.5, 3 / pxPerM), 0.02 * radiusM);
-  const groundM = Math.min(Math.max(1.5, 6 / pxPerM), 0.04 * radiusM);
-  const dirtM = groundM + Math.min(Math.max(3, 18 / pxPerM), 0.08 * radiusM);
-  const coreM = Math.max(dirtM * 1.6, 0.06 * radiusM);
-  return { topM, groundM, dirtM, coreM };
+  const topM = Math.min(Math.max(0.5, 3 / pxPerM), 0.01 * radiusM);
+  return { topM, groundM: GROUND_SHARE * radiusM, dirtM: DIRT_SHARE * radiusM, coreM: CORE_SHARE * radiusM };
+}
+
+/**
+ * The thin strips at the very surface that follow the zoom (a lit line and a band a few pixels deep), for marks drawn along the
+ * ground close up, such as the speed bands. The world's layers themselves use `layerDepths`.
+ */
+export function surfaceStripDepths(radiusM: number, pxPerM: number): { topM: number; groundM: number } {
+  return {
+    topM: Math.min(Math.max(0.5, 3 / pxPerM), 0.01 * radiusM),
+    groundM: Math.min(Math.max(1.5, 6 / pxPerM), GROUND_SHARE * radiusM),
+  };
 }
 
 /** The colours of those layers. */
@@ -281,26 +304,23 @@ export function drawPlanet(
   }
   // The world's face: its own plates, veins and craters, in the crust under the ground and dirt, at every zoom.
   drawRockyPattern(g, frame, look, depths.dirtM, pxPerM, arc);
-  drawSeas(g, frame, look, depths, arc);
+  if (look.biomes && look.biomes.length > 0) {
+    const window = arc ? { fromLon: Math.min(arc.fromRad, arc.toRad) - frame.rotationRad, toLon: Math.max(arc.fromRad, arc.toRad) - frame.rotationRad } : null;
+    drawBiomes(g, frame, look.biomes, look.groundColor, depths, pxPerM, window);
+  } else {
+    drawSeas(g, frame, look, depths, pxPerM, arc);
+  }
 }
 
-/** Sea on its exact stretches of coast (`seaIntervals`): deep water over the ground and dirt, with a pale line at the top. */
-function drawSeas(g: Graphics, frame: PlanetFrame, look: PlanetLook, depths: ReturnType<typeof layerDepths>, arc: { fromRad: number; toRad: number } | null): void {
+/** Sea on its exact stretches of coast (`seaIntervals`), for a world without biomes: each a basin thinning to its shores. */
+function drawSeas(g: Graphics, frame: PlanetFrame, look: PlanetLook, depths: ReturnType<typeof layerDepths>, pxPerM: number, arc: { fromRad: number; toRad: number } | null): void {
   if (look.surface !== 'grass' || look.seaColor === undefined) return;
   const lonFrom = arc ? Math.min(arc.fromRad, arc.toRad) - frame.rotationRad : 0;
   const lonTo = arc ? Math.max(arc.fromRad, arc.toRad) - frame.rotationRad : TWO_PI;
-  const foam = mixColor(look.seaColor, 0xffffff, 0.3);
-  for (const [lonA, lonB] of seaIntervals(look, frame.radiusM, lonFrom, lonTo)) {
-    const a = lonA + frame.rotationRad;
-    const b = lonB + frame.rotationRad;
-    const water: number[] = [];
-    pushSurface(water, frame, a, b, 0);
-    pushSurface(water, frame, b, a, depths.dirtM);
-    g.poly(water).fill(look.seaColor);
-    const top: number[] = [];
-    pushSurface(top, frame, a, b, 0);
-    pushSurface(top, frame, b, a, depths.topM);
-    g.poly(top).fill(foam);
+  // Whole stretches, so each basin is shaped by its own shores even where the view cuts it.
+  const reach = 0.2;
+  for (const [lonA, lonB] of seaIntervals(look, frame.radiusM, lonFrom - reach, lonTo + reach)) {
+    drawBasin(g, frame, 'sea', lonA, lonB, look.seaColor, depths, pxPerM, lonFrom, lonTo);
   }
 }
 
