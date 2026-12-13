@@ -242,6 +242,126 @@
     },
     {"id": "tempest", "name": "Tempest", "parent": "halcyon", "radiusM": 5000000, "gravParamM3S2": 450000000000000.0, "rotationPeriodS": 36000, "rotationDirection": "cw", "atmosphere": {"seaLevelDensityKgM3": 0.16, "seaLevelPressurePa": 100000, "scaleHeightM": 22000, "topAltitudeM": 350000, "thinAirFromM": 322000, "temperature": {"seaLevelK": 165, "lapseKPerM": 0.0005, "minK": 105}}, "orbit": {"semiMajorAxisM": 40000000000.0, "eccentricity": 0.03, "argPeriapsisRad": 1.0, "meanAnomalyAtEpochRad": 2.0, "direction": "cw"}, "gasGiant": {"floorDepthM": 86000, "harvest": {"fuel": "deuterium", "dipYield": 0.2, "passiveKgPerDay": 40, "passiveReachRadii": 10}}, "appearance": {"groundColor": "#c99a6b", "soilColor": "#7a5236", "skyLowColor": "#d8b48a", "skyHighColor": "#3a2c3e", "clouds": "#f0dcc0"}},
     {"id": "titanus", "name": "Titanus", "parent": "halcyon", "radiusM": 4200000, "gravParamM3S2": 194000000000000.0, "rotationPeriodS": 37800, "rotationDirection": "cw", "atmosphere": {"seaLevelDensityKgM3": 0.19, "seaLevelPressurePa": 100000, "scaleHeightM": 40000, "topAltitudeM": 600000, "thinAirFromM": 550000, "temperature": {"seaLevelK": 134, "lapseKPerM": 0.0005, "minK": 74}}, "orbit": {"semiMajorAxisM": 110000000000.0, "eccentricity": 0.04, "argPeriapsisRad": 2.0, "meanAnomalyAtEpochRad": 4.0, "direction": "cw"}, "gasGiant": {"floorDepthM": 156000, "harvest": {"fuel": "deuterium", "dipYield": 0.4, "passiveKgPerDay": 100, "passiveReachRadii": 10}}, "appearance": {"groundColor": "#d9c58f", "soilColor": "#8a7448", "skyLowColor": "#e6d6a6", "skyHighColor": "#2e2c3a", "clouds": "#f6ecd0"}},
-    {"id": "aster", "name": "Aster", "parent": "halcyon", "radiusM": 2500000, "gravParamM3S2": 56000000000000.0, "rotationPeriodS": 61200, "rotationDirection": "cw", "atmosphere": {"seaLevelDensityKgM3": 0.42, "seaLevelPressurePa": 100000, "scaleHeightM": 30000, "topAltitudeM": 450000, "thinAirFromM": 414000, "temperature": {"seaLevelK": 76, "lapseKPerM": 0.0005, "minK": 16}}, "orbit": {"semiMajorAxisM": 190000000000.0, "eccentricity": 0.02, "argPeriapsisRad": 4.0, "meanAnomalyAtEpochRad": 5.5, "direction": "cw"}, "gasGiant": {"floorDepthM": 117000, "harvest": {"fuel": "helium3", "dipYield": 0.15, "passiveKgPerDay": 30, "passiveReachRadii": 10}}, "appearance": {"groundColor": "#7fc4d8", "soilColor": "#3b6f86", "skyLowColor": "#9fd8e6", "skyHighColor": "#1c2c40", "clouds": "#d8f2f8"}}
+    {"id": "aster", "name": "Aster", "parent": "halcyon", "radiusM": 2500000, "gravParamM3S2": 56000000000000.0, "rotationPeriodS": 61200, "rotationDirection": "cw", "atmosphere": {"seaLevelDensityKgM3": 0.42, "seaLevelPressurePa": 100000, "scaleHeightM": 30000, "topAltitudeM": 450000, "thinAirFromM": 414000, "temperature": {"seaLevelK": 76, "lapseKPerM": 0.0005, "minK": 16}}, "orbit": {"semiMajorAxisM": 190000000000.0, "eccentricity": 0.02, "argPeriapsisRad": 4.0, "meanAnomalyAtEpochRad": 5.5, "direction": "cw"}, "gasGiant": {"floorDepthM": 117000, "harvest": {"fuel": "helium3", "dipYield": 0.15, "passiveKgPerDay": 30, "passiveReachRadii": 10}}, "appearance": {"groundColor": "#7fc4d8", "soilColor": "#3b6f86", "skyLowColor": "#9fd8e6", "skyHighColor": "#1c2c40", "clouds": "#d8f2f8"}},
+    {
+      "id": "squall",
+      "name": "Squall",
+      "parent": "tempest",
+      "radiusM": 220000,
+      "gravParamM3S2": 87000000000,
+      "tidallyLocked": true,
+      "orbit": {
+        "semiMajorAxisM": 30000000,
+        "eccentricity": 0.01,
+        "argPeriapsisRad": 0.4,
+        "meanAnomalyAtEpochRad": 1.2,
+        "direction": "cw"
+      },
+      "terrain": { "amplitudeM": 300, "wavelengthM": 9000, "seed": 29 },
+      "appearance": {
+        "groundColor": "#c9a93e",
+        "soilColor": "#5e4a22",
+        "surface": "scorched"
+      }
+    },
+    {
+      "id": "gale",
+      "name": "Gale",
+      "parent": "tempest",
+      "radiusM": 300000,
+      "gravParamM3S2": 126000000000,
+      "tidallyLocked": true,
+      "orbit": {
+        "semiMajorAxisM": 80000000,
+        "eccentricity": 0.02,
+        "argPeriapsisRad": 2.2,
+        "meanAnomalyAtEpochRad": 4.1,
+        "direction": "cw"
+      },
+      "terrain": { "amplitudeM": 200, "wavelengthM": 6000, "seed": 31 },
+      "appearance": {
+        "groundColor": "#b8bcc0",
+        "soilColor": "#5f6064",
+        "surface": "regolith"
+      }
+    },
+    {
+      "id": "rime",
+      "name": "Rime",
+      "parent": "titanus",
+      "radiusM": 60000,
+      "gravParamM3S2": 900000000,
+      "tidallyLocked": true,
+      "orbit": {
+        "semiMajorAxisM": 24000000,
+        "eccentricity": 0.005,
+        "argPeriapsisRad": 1.1,
+        "meanAnomalyAtEpochRad": 0.3,
+        "direction": "cw"
+      },
+      "terrain": { "amplitudeM": 50, "wavelengthM": 2500, "seed": 41 },
+      "appearance": {
+        "groundColor": "#e4ecf0",
+        "soilColor": "#8e9aa2",
+        "surface": "regolith"
+      }
+    },
+    {
+      "id": "veil",
+      "name": "Veil",
+      "parent": "titanus",
+      "radiusM": 380000,
+      "gravParamM3S2": 195000000000,
+      "tidallyLocked": true,
+      "atmosphere": {
+        "seaLevelDensityKgM3": 3,
+        "seaLevelPressurePa": 150000,
+        "scaleHeightM": 12000,
+        "topAltitudeM": 90000,
+        "thinAirFromM": 83000,
+        "temperature": {
+          "seaLevelK": 94,
+          "lapseKPerM": 0.0008,
+          "minK": 70
+        }
+      },
+      "orbit": {
+        "semiMajorAxisM": 60000000,
+        "eccentricity": 0.03,
+        "argPeriapsisRad": 3.4,
+        "meanAnomalyAtEpochRad": 2.6,
+        "direction": "cw"
+      },
+      "terrain": { "amplitudeM": 250, "wavelengthM": 8000, "seed": 37 },
+      "appearance": {
+        "groundColor": "#a5733d",
+        "soilColor": "#4f3720",
+        "skyLowColor": "#d9a55c",
+        "skyHighColor": "#6b4a2a",
+        "surface": "sand",
+        "clouds": "#e2b877"
+      }
+    },
+    {
+      "id": "glint",
+      "name": "Glint",
+      "parent": "aster",
+      "radiusM": 270000,
+      "gravParamM3S2": 58300000000,
+      "tidallyLocked": true,
+      "orbit": {
+        "semiMajorAxisM": 25000000,
+        "eccentricity": 0,
+        "argPeriapsisRad": 0,
+        "meanAnomalyAtEpochRad": 0.9,
+        "direction": "ccw"
+      },
+      "terrain": { "amplitudeM": 120, "wavelengthM": 4000, "seed": 43 },
+      "appearance": {
+        "groundColor": "#d8c4c0",
+        "soilColor": "#7c6466",
+        "surface": "rock"
+      }
+    }
   ]
 }

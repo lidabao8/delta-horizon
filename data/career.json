@@ -313,6 +313,184 @@
             "toDeg": 315
           }
         ]
+      },
+      "squall": {
+        "sponsorshipMultiplier": 5,
+        "situations": {
+          "landed": 9,
+          "lowSpace": 7,
+          "highSpace": 5.5
+        },
+        "lowSpaceBelowM": 60000,
+        "regions": [
+          {
+            "id": "lava",
+            "name": "Lava lakes",
+            "fromDeg": -45,
+            "toDeg": 45
+          },
+          {
+            "id": "sulfur",
+            "name": "Sulfur plains",
+            "fromDeg": 45,
+            "toDeg": 135
+          },
+          {
+            "id": "vents",
+            "name": "Vent fields",
+            "fromDeg": 135,
+            "toDeg": 225
+          },
+          {
+            "id": "crust",
+            "name": "Cold crust",
+            "fromDeg": 225,
+            "toDeg": 315
+          }
+        ]
+      },
+      "gale": {
+        "sponsorshipMultiplier": 5,
+        "situations": {
+          "landed": 9.5,
+          "lowSpace": 7.5,
+          "highSpace": 6
+        },
+        "lowSpaceBelowM": 80000,
+        "regions": [
+          {
+            "id": "grooves",
+            "name": "Grooved terrain",
+            "fromDeg": -45,
+            "toDeg": 45
+          },
+          {
+            "id": "dark",
+            "name": "Dark plains",
+            "fromDeg": 45,
+            "toDeg": 135
+          },
+          {
+            "id": "rays",
+            "name": "Bright rays",
+            "fromDeg": 135,
+            "toDeg": 225
+          },
+          {
+            "id": "cliffs",
+            "name": "Ice cliffs",
+            "fromDeg": 225,
+            "toDeg": 315
+          }
+        ]
+      },
+      "rime": {
+        "sponsorshipMultiplier": 5.5,
+        "situations": {
+          "landed": 11,
+          "lowSpace": 8,
+          "highSpace": 6.5
+        },
+        "lowSpaceBelowM": 20000,
+        "regions": [
+          {
+            "id": "frost",
+            "name": "Frost plains",
+            "fromDeg": -45,
+            "toDeg": 45
+          },
+          {
+            "id": "crater",
+            "name": "Great crater",
+            "fromDeg": 45,
+            "toDeg": 135
+          },
+          {
+            "id": "ridges",
+            "name": "Ridges",
+            "fromDeg": 135,
+            "toDeg": 225
+          },
+          {
+            "id": "far",
+            "name": "Far side",
+            "fromDeg": 225,
+            "toDeg": 315
+          }
+        ]
+      },
+      "veil": {
+        "sponsorshipMultiplier": 6,
+        "situations": {
+          "landed": 12,
+          "lowAir": 9,
+          "highAir": 8,
+          "lowSpace": 8.5,
+          "highSpace": 7
+        },
+        "lowAirBelowM": 30000,
+        "lowSpaceBelowM": 150000,
+        "regions": [
+          {
+            "id": "lakes",
+            "name": "Methane lakes",
+            "fromDeg": -45,
+            "toDeg": 45
+          },
+          {
+            "id": "dunes",
+            "name": "Dune belt",
+            "fromDeg": 45,
+            "toDeg": 135
+          },
+          {
+            "id": "shores",
+            "name": "Shorelines",
+            "fromDeg": 135,
+            "toDeg": 225
+          },
+          {
+            "id": "highlands",
+            "name": "Ice highlands",
+            "fromDeg": 225,
+            "toDeg": 315
+          }
+        ]
+      },
+      "glint": {
+        "sponsorshipMultiplier": 6.5,
+        "situations": {
+          "landed": 13,
+          "lowSpace": 10,
+          "highSpace": 8
+        },
+        "lowSpaceBelowM": 70000,
+        "regions": [
+          {
+            "id": "geysers",
+            "name": "Geyser fields",
+            "fromDeg": -45,
+            "toDeg": 45
+          },
+          {
+            "id": "pitted",
+            "name": "Pitted terrain",
+            "fromDeg": 45,
+            "toDeg": 135
+          },
+          {
+            "id": "frost",
+            "name": "Nitrogen frost",
+            "fromDeg": 135,
+            "toDeg": 225
+          },
+          {
+            "id": "plains",
+            "name": "Smooth plains",
+            "fromDeg": 225,
+            "toDeg": 315
+          }
+        ]
       }
     }
   },
