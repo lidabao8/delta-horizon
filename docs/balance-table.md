@@ -160,3 +160,8 @@ KSP-style (Milestone KS): a subject is experiment × body × situation (× biome
 | pip | 3.5 | — | — | 2.5 | 2 | Salt flats, Ice ridges, Great basin, Frosted lowlands | 3 |
 | flint | 5 | — | — | 4 | 3 | Scarps, Gray plains, Polar crater, Long ridge | 3 |
 | ash | 5.5 | — | — | 4.5 | 3.5 | Cinder fields, Old vents, Ash dunes, Highlands | 3.5 |
+| squall | 9 | — | — | 7 | 5.5 | Lava lakes, Sulfur plains, Vent fields, Cold crust | 5 |
+| gale | 9.5 | — | — | 7.5 | 6 | Grooved terrain, Dark plains, Bright rays, Ice cliffs | 5 |
+| rime | 11 | — | — | 8 | 6.5 | Frost plains, Great crater, Ridges, Far side | 5.5 |
+| veil | 12 | 9 | 8 | 8.5 | 7 | Methane lakes, Dune belt, Shorelines, Ice highlands | 6 |
+| glint | 13 | — | — | 10 | 8 | Geyser fields, Pitted terrain, Nitrogen frost, Smooth plains | 6.5 |

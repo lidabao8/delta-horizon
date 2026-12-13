@@ -147,7 +147,7 @@ function fusionShipAt(sim: SimContext, bodyId: string, altitudeM: number): World
 }
 
 function otherWorldScenarios(): Scenario[] {
-  return ['ember', 'vesper', 'rust', 'pip', 'flint', 'ash'].flatMap((id): Scenario[] => [
+  return ['ember', 'vesper', 'rust', 'pip', 'flint', 'ash', 'squall', 'gale', 'rime', 'veil', 'glint'].flatMap((id): Scenario[] => [
     {
       id: `orbit-${id}`,
       name: `Low orbit at ${id[0]!.toUpperCase()}${id.slice(1)}`,

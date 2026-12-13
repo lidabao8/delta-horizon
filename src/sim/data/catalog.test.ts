@@ -87,7 +87,7 @@ describe('loadCatalog with the real data files', () => {
   });
 
   it('loads the system, parent first; Cradle is home', () => {
-    expect(catalog.bodyList.map((body) => body.id)).toEqual(['halcyon', 'ember', 'vesper', 'cradle', 'lumen', 'pip', 'rust', 'flint', 'ash', 'tempest', 'titanus', 'aster']);
+    expect(catalog.bodyList.map((body) => body.id)).toEqual(['halcyon', 'ember', 'vesper', 'cradle', 'lumen', 'pip', 'rust', 'flint', 'ash', 'tempest', 'titanus', 'aster', 'squall', 'gale', 'rime', 'veil', 'glint']);
     expect(catalog.rootBodyId).toBe('halcyon');
     expect(catalog.homeBodyId).toBe('cradle');
     expect(catalog.bodies['cradle']?.parent).toBe('halcyon');
@@ -118,7 +118,7 @@ describe('loadCatalog with the real data files', () => {
     const ids = loadCatalog(raw).bodyList.map((body) => body.id);
     expect(ids[0]).toBe('halcyon');
     for (const body of loadCatalog(raw).bodyList) if (body.parent) expect(ids.indexOf(body.parent)).toBeLessThan(ids.indexOf(body.id));
-    expect(ids).toHaveLength(12);
+    expect(ids).toHaveLength(17);
   });
 });
 
