@@ -1,5 +1,5 @@
 import { Container, Graphics, Text } from 'pixi.js';
-import { CLOUD_SECTORS, cloudRing, cloudTint } from '../cloudField';
+import { CloudRingView } from '../cloudField';
 import { drawAtmosphereBands, drawNight, drawPlanet, facetCount, pushRing, type PlanetFrame } from '../planetShape';
 import type { Vec2 } from '../../sim/math/vec2';
 import { atmosphereRings } from '../skyColour';
@@ -241,7 +241,7 @@ export class MapView {
   private readonly planets = new Graphics();
   /** Each world's ring of clouds (`cloudField`), over its night side, tinted slice by slice. */
   private readonly cloudLayer = new Container();
-  private readonly cloudRings = new Map<string, Container>();
+  private readonly cloudRings = new Map<string, CloudRingView>();
 
   /** Milestone F: the thrust path, over the orbit lines. */
   private readonly thrustPathLayer = createThrustPathLayer();
@@ -359,20 +359,18 @@ export class MapView {
   private showClouds(body: MapBody, at: Vec2, k: number, sunRad: number): void {
     let ring = this.cloudRings.get(body.id);
     if (!ring) {
-      ring = new Container();
-      for (const context of cloudRing(`${body.id}:${body.radiusM}:${body.atmosphereM}`, body.radiusM, body.atmosphereM)) ring.addChild(new Graphics(context));
+      ring = new CloudRingView(`${body.id}:${body.radiusM}:${body.atmosphereM}`, body.radiusM, body.atmosphereM);
       this.cloudRings.set(body.id, ring);
-      this.cloudLayer.addChild(ring);
+      this.cloudLayer.addChild(ring.container);
     }
     const turn = body.cloudTurnRad ?? body.rotationRad ?? 0;
-    ring.visible = true;
-    ring.position.set(at.x, at.y);
+    ring.container.visible = true;
+    ring.container.position.set(at.x, at.y);
     // The world's y is up and the screen's down: flip, and turn the other way.
-    ring.scale.set(k, -k);
-    ring.rotation = -turn;
-    ring.children.forEach((slice, s) => {
-      (slice as Graphics).tint = cloudTint(body.cloudColor!, turn + ((s + 0.5) / CLOUD_SECTORS) * 2 * Math.PI, sunRad);
-    });
+    ring.container.scale.set(k, -k);
+    ring.container.rotation = -turn;
+    // Dusk and night change smoothly across the clouds (2026-12-13), not slice by slice.
+    ring.tint(body.cloudColor!, turn, sunRad);
   }
 
   /** Whether something centered at a screen point with this radius is so far from the screen that it is not worth drawing. */
@@ -518,7 +516,7 @@ export class MapView {
     }
 
     this.planets.clear();
-    for (const ring of this.cloudRings.values()) ring.visible = false;
+    for (const ring of this.cloudRings.values()) ring.container.visible = false;
     for (const body of frame.bodies) {
       const at = this.toScreen(body.position);
       const radiusPx = Math.max(3, body.radiusM * this.zoom);
@@ -567,12 +565,11 @@ export class MapView {
         if (body.cloudColor !== undefined && body.atmosphereM > 0 && radiusPx >= 12) this.showClouds(body, at, k, sunRad);
         if (body.rings) drawPlanetRings(this.planets, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
       } else {
-        // The star: a bright polygon with a soft faceted corona.
-        for (const [scale, alpha] of [[1.6, 0.08], [1.3, 0.14]] as const) {
-          const corona: number[] = [];
-          pushRing(corona, shape, body.radiusM * scale);
-          this.planets.poly(corona).fill({ color: 0xffe9b0, alpha });
-        }
+        // The star: a bright polygon with a soft corona that fades out smoothly (the two old rings, blended into one gradient).
+        drawAtmosphereBands(this.planets, shape, [
+          { altitudeM: body.radiusM * 0.6, color: 0xffe9b0, alpha: 0.08 },
+          { altitudeM: body.radiusM * 0.3, color: 0xffe9b0, alpha: 0.14 },
+        ]);
         const disc: number[] = [];
         pushRing(disc, shape, body.radiusM);
         this.planets.poly(disc).fill(0xfff4d6);

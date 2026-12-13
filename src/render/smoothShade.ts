@@ -88,3 +88,46 @@ export function sampledStops(count: number, f: (t: number) => { color: number; a
 export function resetRampsForTests(): void {
   canvasWorks = null;
 }
+
+/** Anything a ramp can be filled into (a PixiJS Graphics). */
+export interface RampTarget {
+  poly(points: number[]): { fill(style: FillGradient | { fill: FillGradient; alpha: number }): unknown };
+}
+
+/**
+ * A ramp laid outward from a centre: from radius `r0` (offset 0) to `r1` (offset 1), between two angles in the drawing's
+ * own axes (whole round by default), in thin wedges each with the ramp along its middle. Next to each other the wedges
+ * agree exactly where they meet, so the glow reads as one smooth round shape. `alpha` scales the whole ramp.
+ */
+export function fillRadialRamp(
+  g: RampTarget,
+  ramp: FillGradient,
+  cx: number,
+  cy: number,
+  r0: number,
+  r1: number,
+  wedges: number,
+  alpha = 1,
+  fromRad = 0,
+  toRad = 2 * Math.PI,
+  alphaAt?: (across: number) => number,
+): void {
+  if (r1 <= r0 || wedges < 1 || alpha <= 0) return;
+  const span = toRad - fromRad;
+  for (let i = 0; i < wedges; i += 1) {
+    const a0 = fromRad + (span * i) / wedges;
+    const a1 = fromRad + (span * (i + 1)) / wedges;
+    const mid = (a0 + a1) / 2;
+    const ex = Math.cos(mid);
+    const ey = Math.sin(mid);
+    // At a wedge's sides the ramp is r·cos(half the wedge) out: start it there, so it begins at r0 along the sides.
+    const half = Math.cos((a1 - a0) / 2);
+    const points = [cx + r1 * Math.cos(a0), cy + r1 * Math.sin(a0), cx + r1 * Math.cos(a1), cy + r1 * Math.sin(a1)];
+    if (r0 > 0) points.push(cx + r0 * Math.cos(a1), cy + r0 * Math.sin(a1), cx + r0 * Math.cos(a0), cy + r0 * Math.sin(a0));
+    else points.push(cx, cy);
+    const share = alpha * (alphaAt ? alphaAt((i + 0.5) / wedges) : 1);
+    if (share <= 0.002) continue;
+    const m = rampMatrix(cx + ex * r0 * half, cy + ey * r0 * half, ex, ey, (r1 - r0) * half);
+    g.poly(points).fill(share >= 1 ? laidRamp(ramp, m) : { fill: laidRamp(ramp, m), alpha: share });
+  }
+}
