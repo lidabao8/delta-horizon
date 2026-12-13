@@ -7,26 +7,27 @@ import { StarLayer } from '../flightView/stars';
 import { asymptoteTrueAnomaly } from '../../sim/orbit/anomaly';
 import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements';
 import { drawPlanetRings, type MapRings } from './gasGiantMap';
-import { drawGasGiant } from '../gasGiant';
+import { defaultFloorDepthM, drawGasGiant, gasGiantPiece } from '../gasGiant';
+import { fanFills } from './fanFill';
+import type { ArcView } from '../flightView/arc';
 import { faceSpinRad } from '../planetSpin';
 export { TITANUS_RINGS, type MapRingBand, type MapRings } from './gasGiantMap';
 import { sampleConic } from './conicPath';
 import { createThrustPathLayer } from './thrustPathLayer';
 import { dottedRingSegments } from './dottedRing';
-import { panForZoomAbout } from './zoomAbout';
+import { mouseShare, panAfterZoom } from './zoomAbout';
 import { easeZoom as easeZoomStep } from '../camera';
 import type { ThrustPathPoint } from '../../sim/world/thrustPath';
 
 const TWO_PI_MAP = 2 * Math.PI;
 
 const MIN_ZOOM = 2e-9;
-const MAX_ZOOM = 4e-3;
+/** 2026-12-13: about 12 times closer than before (4e-3): the screen spans some 30 km of ground, not 400 km. */
+const MAX_ZOOM = 5e-2;
 /** The zoom the local scope starts at: a low orbit round a body fills the screen. */
 const LOCAL_ZOOM = 6e-5;
-/** The wheel zooms toward the mouse, except this close to the screen's centre, where it zooms about the centre. */
-const CENTRE_ZOOM_PX = 40;
-/** 2026-12-12: how fast the view slides onto a vessel being zoomed into (per second): most of the way in half a second. */
-const GLIDE_PER_S = 5;
+/** 2026-12-13: zooming in this close (px, or a fifth of the screen's short side if more) to the flown vessel follows it. */
+const CRAFT_NEAR_PX = 80;
 /** Drawn things bigger than this many screens across are skipped: a line that long looks straight and only costs precision. */
 const HUGE_SCREENS = 20;
 const BODY_ORBIT_COLOR = 0x3a4a66;
@@ -213,8 +214,15 @@ export class MapView {
   private zoomTarget = LOCAL_ZOOM;
   /** The screen offset from the centre (px, y down) the glide zooms toward, so the spot under the mouse stays put; null: the centre. */
   private zoomAnchor: Vec2 | null = null;
-  /** Whether the view is sliding onto its focus (the flown vessel being zoomed into, on the way back to the flight view). */
-  private gliding = false;
+  /**
+   * 2026-12-13: whether the zoom follows the flown vessel (the focus): near the flight view's scale it zooms about the vessel
+   * and eases it to the centre, farther out about the mouse, blended smoothly (`panAfterZoom`). Off once the view is dragged.
+   */
+  private followingCraft = false;
+  /** The zoom where the map meets the flight view, while a vessel is being flown (set by the game); null: none. */
+  private craftZoom: number | null = null;
+  /** The flown vessel in the frame last drawn: its id and where it was on screen. */
+  private flown: { id: string; position: Vec2 } | null = null;
   /** Whether the map shows the whole system (Halcyon in the middle) rather than the vessel's neighborhood. */
   private systemScope = false;
   private focus: MapFocus | null = null;
@@ -288,32 +296,21 @@ export class MapView {
     this.focus = focus;
     this.pan = { x: 0, y: 0 };
     this.zoomAnchor = null;
-    this.gliding = false;
+    this.followingCraft = true;
   }
 
-  /**
-   * 2026-12-12: makes a vessel the focus without moving the view, then slides the view onto it as the zoom glides
-   * (zooming in on the flown vessel, on the way back to the flight view). Needs the frame last drawn, for where it is.
-   */
-  glideOnto(frame: MapFrame, vesselId: string): void {
-    const vessel = frame.vessels.find((candidate) => candidate.id === vesselId);
-    if (!vessel) return;
-    if (this.focus?.kind !== 'vessel' || this.focus.id !== vesselId) {
-      this.focus = { kind: 'vessel', id: vesselId };
-      this.pan = { x: this.centre.x - vessel.position.x, y: this.centre.y - vessel.position.y };
-    }
-    this.zoomAnchor = null;
-    this.gliding = true;
+  /** 2026-12-13: the zoom where the map meets the flight view while a vessel is flown (null: none, so no zooming onto it). */
+  setCraftZoom(zoom: number | null): void {
+    this.craftZoom = zoom;
   }
 
-  /** Stops sliding onto the focus (the player zoomed out or dragged the view). */
-  stopGlide(): void {
-    this.gliding = false;
+  /** Whether the zoom follows the flown vessel now: zooming in on it carries on into the flight view. */
+  get followsCraft(): boolean {
+    return this.craftRule();
   }
 
-  /** Whether the view is sliding onto a vessel being zoomed into. */
-  get isGliding(): boolean {
-    return this.gliding;
+  private craftRule(): boolean {
+    return this.followingCraft && this.craftZoom !== null && !this.systemScope && this.flown !== null && this.focus?.kind === 'vessel' && this.focus.id === this.flown.id;
   }
 
   /** How far (px) a vessel's marker was from a screen point in the frame last drawn; Infinity if it is not in it. */
@@ -375,6 +372,42 @@ export class MapView {
     });
   }
 
+  /**
+   * 2026-12-13: when a world is bigger than the screen, the wedge of it the screen can show (as `ground.ts` does in flight):
+   * from the world's centre, wide enough that its sides touch a circle round the whole screen. Null: the world's centre is
+   * on screen, so it is drawn whole; 'none': none of it, nor its air, can be on screen.
+   */
+  private planetPiece(body: MapBody): { view: ArcView; piece: { fromRad: number; toRad: number; deepRadiusM: number; box: { x0: number; y0: number; x1: number; y1: number } } } | null | 'none' {
+    const cxM = this.centre.x - body.position.x;
+    const cyM = this.centre.y - body.position.y;
+    const d = Math.hypot(cxM, cyM);
+    const screenRadiusPx = Math.hypot(this.size.width, this.size.height) / 2;
+    const viewRadiusM = screenRadiusPx / this.zoom;
+    if (d <= viewRadiusM * 1.02) return null;
+    // Room for mountains and the air, and for a ringed world's rings (drawn whole).
+    const outerM = Math.max(body.radiusM * 1.15 + body.atmosphereM, body.rings ? body.radiusM * body.rings.outerRatio : 0);
+    if (d - outerM > viewRadiusM * 1.1) return 'none';
+    const fill = Math.asin(Math.min(1, (viewRadiusM * 1.02) / d));
+    const angle = Math.atan2(cyM, cxM);
+    const half = screenRadiusPx * 1.1;
+    const box = { x0: this.size.width / 2 - half, y0: this.size.height / 2 - half, x1: this.size.width / 2 + half, y1: this.size.height / 2 + half };
+    return {
+      view: { centreX: -cxM, centreY: -cyM, focusAngleRad: angle, focusDistanceM: d, viewRadiusM, zoom: this.zoom },
+      // Closed at the centre, so each layer is star-shaped from it and filled as a fan (`fanFills`).
+      piece: { fromRad: angle - fill, toRad: angle + fill, deepRadiusM: 0, box },
+    };
+  }
+
+  /** A gas giant's piece for the screen (`gasGiantPiece`, whose box is in metres from the view's centre, here in pixels). */
+  private giantPiece(view: ArcView, body: MapBody): ReturnType<typeof gasGiantPiece> {
+    const piece = gasGiantPiece(view, body.radiusM, body.floorDepthM ?? defaultFloorDepthM(body.id, body.radiusM));
+    if (!piece?.box) return piece;
+    const { x0, y0, x1, y1 } = piece.box;
+    const cx = this.size.width / 2;
+    const cy = this.size.height / 2;
+    return { ...piece, box: { x0: cx + x0 * this.zoom, y0: cy - y1 * this.zoom, x1: cx + x1 * this.zoom, y1: cy - y0 * this.zoom } };
+  }
+
   /** Whether something centered at a screen point with this radius is so far from the screen that it is not worth drawing. */
   private farOff(at: Vec2, radiusPx: number): boolean {
     const reach = HUGE_SCREENS * Math.max(this.size.width, this.size.height);
@@ -415,19 +448,13 @@ export class MapView {
   easeZoom(dtS: number): void {
     const before = this.zoom;
     this.zoom = easeZoomStep(this.zoom, this.zoomTarget, dtS);
-    if (this.zoomAnchor && this.zoom !== before) {
-      const shift = panForZoomAbout(this.zoomAnchor.x, this.zoomAnchor.y, before, this.zoom);
-      this.pan = { x: this.pan.x + shift.x, y: this.pan.y + shift.y };
-    }
-    if (this.gliding && dtS > 0) {
-      const keep = dtS >= 0.5 ? 0 : Math.exp(-GLIDE_PER_S * dtS);
-      this.pan = Math.hypot(this.pan.x, this.pan.y) * this.zoom * keep < 0.5 ? { x: 0, y: 0 } : { x: this.pan.x * keep, y: this.pan.y * keep };
-    }
+    // 2026-12-13: one rule at every zoom, so the view never jumps between the mouse and the vessel (`panAfterZoom`).
+    if (this.zoom !== before) this.pan = panAfterZoom(this.pan, before, this.zoom, this.zoomAnchor, this.craftRule() ? this.craftZoom : null);
   }
 
-  /** Whether the map is centred on this vessel, not panned away from it: zooming in there hands back to the flight view. */
+  /** Whether the map follows this vessel and is centred on it: zooming in there hands back to the flight view. */
   followsVessel(id: string): boolean {
-    return !this.systemScope && this.focus?.kind === 'vessel' && this.focus.id === id && Math.hypot(this.pan.x, this.pan.y) * this.zoom < 40;
+    return this.craftRule() && this.focus?.kind === 'vessel' && this.focus.id === id && Math.hypot(this.pan.x, this.pan.y) * this.zoom < 1;
   }
 
   /**
@@ -437,10 +464,24 @@ export class MapView {
   zoomBy(wheelDeltaY: number, screenX?: number, screenY?: number): void {
     // 2026-12-12: the step sets where the zoom glides to; `easeZoom` moves it there over the next frames.
     this.zoomTarget = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoomTarget * Math.exp(-wheelDeltaY * 0.0015)));
-    if (wheelDeltaY > 0) this.gliding = false;
-    const offsetX = screenX === undefined ? 0 : screenX - this.size.width / 2;
-    const offsetY = screenY === undefined ? 0 : screenY - this.size.height / 2;
-    this.zoomAnchor = this.gliding || Math.hypot(offsetX, offsetY) <= CENTRE_ZOOM_PX ? null : { x: offsetX, y: offsetY };
+    this.zoomAnchor = screenX === undefined || screenY === undefined ? null : { x: screenX - this.size.width / 2, y: screenY - this.size.height / 2 };
+    // 2026-12-13: zooming in near the flown vessel follows it (made the focus where it stands, so nothing moves yet);
+    // zooming in elsewhere stops following it. Zooming out changes nothing.
+    if (wheelDeltaY < 0 && this.flown && !this.systemScope && this.craftZoom !== null) {
+      const at = this.toScreen(this.flown.position);
+      const pointer = screenX === undefined || screenY === undefined ? { x: this.size.width / 2, y: this.size.height / 2 } : { x: screenX, y: screenY };
+      const near = Math.max(CRAFT_NEAR_PX, 0.2 * Math.min(this.size.width, this.size.height));
+      if (Math.hypot(at.x - pointer.x, at.y - pointer.y) <= near) {
+        if (this.focus?.kind !== 'vessel' || this.focus.id !== this.flown.id) {
+          this.focus = { kind: 'vessel', id: this.flown.id };
+          this.pan = { x: this.centre.x - this.flown.position.x, y: this.centre.y - this.flown.position.y };
+        }
+        this.followingCraft = true;
+      } else if (!this.craftRule() || mouseShare(this.zoom, this.craftZoom) >= 1) {
+        // Already following and within the stretch where the zoom eases onto it, it carries on doing so.
+        this.followingCraft = false;
+      }
+    }
   }
 
   /** Chooses a zoom at which a circle of this radius fills most of the screen. */
@@ -450,7 +491,7 @@ export class MapView {
   }
 
   panBy(dxPx: number, dyPx: number): void {
-    this.gliding = false;
+    this.followingCraft = false;
     this.pan = { x: this.pan.x - dxPx / this.zoom, y: this.pan.y + dyPx / this.zoom };
   }
 
@@ -478,6 +519,8 @@ export class MapView {
       frame.vessels.find((vessel) => vessel.active)?.position ??
       (frame.bodies.find((body) => body.home) ?? frame.bodies[0])?.position ?? { x: 0, y: 0 };
     this.centre = { x: focusPosition.x + this.pan.x, y: focusPosition.y + this.pan.y };
+    const active = frame.vessels.find((vessel) => vessel.active);
+    this.flown = active ? { id: active.id, position: active.position } : null;
 
     this.lines.clear();
     this.icons.clear();
@@ -530,6 +573,18 @@ export class MapView {
         continue;
       }
       const k = radiusPx / body.radiusM;
+      // 2026-12-13: a world bigger than the screen is drawn only as the wedge the screen can show (as the flight view does),
+      // not whole: tessellating whole worlds every frame was what made the map slow when zoomed in.
+      // (The star is drawn whole as before: it has no layers to cut.)
+      const near = body.gasGiant || body.surface || body.orbit ? this.planetPiece(body) : null;
+      if (near === 'none') {
+        if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
+        this.label(body.name, at.x, at.y + outerPx + 6, 0.5, false, `body:${body.id}`);
+        continue;
+      }
+      const piece = near?.piece ?? null;
+      // 2026-12-13: the world's star-shaped layers filled as fans from its centre (`fanFills`): the same pixels, far less work.
+      const pg = fanFills(this.planets, at.x, at.y);
       const shape: PlanetFrame = {
         cx: at.x,
         cy: at.y,
@@ -539,13 +594,20 @@ export class MapView {
         // The face's slight extra turn, shared with the flight view.
         faceSpinRad: faceSpinRad(body.id, body.rotationRad ?? 0, radiusPx),
         radiusM: body.radiusM,
-        n: facetCount(body.radiusM, k, 4096),
+        // As fine as the flight view's facets when only a piece is drawn, so zooming in stays as detailed and hands over cleanly.
+        n: piece ? facetCount(body.radiusM, k) : facetCount(body.radiusM, k, 4096),
         heightAt: body.heightAt,
       };
-      if (body.atmosphereM > 0) drawAtmosphereBands(this.planets, shape, atmosphereRings(body.atmosphereM, body.scaleHeightM, body.skyColor, body.skyHighColor));
+      if (body.atmosphereM > 0) {
+        const rings = atmosphereRings(body.atmosphereM, body.scaleHeightM, body.skyColor, body.skyHighColor);
+        if (piece) drawAtmospherePiece(pg, shape, rings, piece);
+        else drawAtmosphereBands(pg, shape, rings);
+      }
       if (body.gasGiant) {
         // The same giant as the flight view draws, at every zoom (bands, storm, cloud layers), with the map's own rings.
-        drawGasGiant(this.planets, this.planets, shape, {
+        const giantPiece = near ? this.giantPiece(near.view, body) : null;
+        const giantShown = !near || giantPiece !== null;
+        if (giantShown) drawGasGiant(pg, pg, shape, {
           groundColor: body.color,
           soilColor: body.soilColor ?? body.color,
           planetId: body.id,
@@ -553,29 +615,29 @@ export class MapView {
           ...(body.cloudColor !== undefined ? { cloudColor: body.cloudColor } : {}),
           hazeColor: body.skyColor,
           ...(body.floorDepthM !== undefined ? { floorDepthM: body.floorDepthM } : {}),
-        }, k, null);
+        }, k, giantPiece);
         const lit = body.position.x !== 0 || body.position.y !== 0;
         const sunRad = Math.atan2(-body.position.y, -body.position.x);
-        if (radiusPx >= 4 && lit) drawNight(this.planets, shape, sunRad);
-        if (body.rings) drawPlanetRings(this.planets, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
+        if (radiusPx >= 4 && lit && giantShown) drawNight(pg, shape, sunRad, giantPiece);
+        if (body.rings) drawPlanetRings(pg, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
       } else if (body.surface || body.orbit) {
-        drawPlanet(this.planets, shape, { planetId: body.id, groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null }, k, null);
+        drawPlanet(pg, shape, { planetId: body.id, groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null }, k, piece);
         // The night side, away from the root star (at the origin).
         const lit = body.position.x !== 0 || body.position.y !== 0;
         const sunRad = Math.atan2(-body.position.y, -body.position.x);
-        if (radiusPx >= 4 && lit) drawNight(this.planets, shape, sunRad);
+        if (radiusPx >= 4 && lit) drawNight(pg, shape, sunRad, piece);
         if (body.cloudColor !== undefined && body.atmosphereM > 0 && radiusPx >= 12) this.showClouds(body, at, k, sunRad);
-        if (body.rings) drawPlanetRings(this.planets, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
+        if (body.rings) drawPlanetRings(pg, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
       } else {
         // The star: a bright polygon with a soft faceted corona.
         for (const [scale, alpha] of [[1.6, 0.08], [1.3, 0.14]] as const) {
           const corona: number[] = [];
           pushRing(corona, shape, body.radiusM * scale);
-          this.planets.poly(corona).fill({ color: 0xffe9b0, alpha });
+          pg.poly(corona).fill({ color: 0xffe9b0, alpha });
         }
         const disc: number[] = [];
         pushRing(disc, shape, body.radiusM);
-        this.planets.poly(disc).fill(0xfff4d6);
+        pg.poly(disc).fill(0xfff4d6);
       }
       if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
       this.label(body.name, at.x, at.y + outerPx + 6, 0.5, false, `body:${body.id}`);
@@ -958,5 +1020,31 @@ export class MapView {
     label.position.set(Math.round(x), Math.round(top));
     label.visible = true;
     this.usedLabels += 1;
+  }
+}
+
+/**
+ * 2026-12-13: the air's bands over only a wedge of a world (the map zoomed in close), each a filled slice of the same faceted
+ * ring as the whole bands (`drawAtmosphereBands`), closed below the screen at the piece's deep radius.
+ */
+function drawAtmospherePiece(
+  g: Graphics,
+  frame: PlanetFrame,
+  rings: readonly { altitudeM: number; color: number; alpha: number }[],
+  piece: { fromRad: number; toRad: number; deepRadiusM: number },
+): void {
+  const step = TWO_PI_MAP / frame.n;
+  const sign = frame.flip ? -1 : 1;
+  for (const ring of rings) {
+    const r = (frame.radiusM + ring.altitudeM) * frame.k;
+    const points: number[] = [];
+    const at = (a: number) => points.push(frame.cx + r * Math.cos(a), frame.cy + sign * r * Math.sin(a));
+    // The ring's own facet corners (`pushRing`: at multiples of the step past the world's turn), with the wedge's ends.
+    at(piece.fromRad);
+    for (let i = Math.floor((piece.fromRad - frame.rotationRad) / step) + 1; i * step + frame.rotationRad < piece.toRad; i += 1) at(i * step + frame.rotationRad);
+    at(piece.toRad);
+    const deep = piece.deepRadiusM * frame.k;
+    for (const a of [piece.toRad, piece.fromRad]) points.push(frame.cx + deep * Math.cos(a), frame.cy + sign * deep * Math.sin(a));
+    g.poly(points).fill({ color: ring.color, alpha: ring.alpha });
   }
 }

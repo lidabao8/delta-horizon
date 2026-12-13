@@ -132,9 +132,8 @@ import { vesselAssembly } from '../sim/vessel/merged';
 const MIN_FLIGHT_FOR_SUMMARY_S = 10;
 /** How long the warp indicator says why a level was refused. */
 const WARP_REFUSAL_SHOWN_MS = 4000;
-/** 2026-12-12: the map's farthest zoom (px per m), and how near (px) the pointer must be to the flown vessel for zooming in to head back to it. */
+/** 2026-12-12: the map's farthest zoom (px per m). */
 const MAP_MIN_ZOOM = 2e-9;
-const VESSEL_AIM_PX = 80;
 /** Messages left off the flight report's time axis. */
 const NOT_IN_REPORT: ReadonlySet<SimEvent['type']> = new Set(['warpRefused', 'warpStopped', 'legsRefused', 'vesselSwitched']);
 
@@ -1351,17 +1350,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
       // 2026-12-12: every step glides in over a few frames, and the views hand over when the glide reaches the meeting scale.
       const flown = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
       if (mapOpen) {
-        // Zooming in with the pointer on (or near) the flown vessel slides the view onto it on the way back to flight.
-        const frame = mapControls.frame;
-        const near = Math.max(VESSEL_AIM_PX, 0.2 * Math.min(pixi.screen.width, pixi.screen.height));
-        if (flown && event.deltaY < 0 && !mapView.inSystemScope && frame && (mapView.isGliding || mapView.followsVessel(flown.id) || mapView.screenDistanceToVessel(frame, flown.id, event.clientX, event.clientY) <= near)) {
-          mapView.glideOnto(frame, flown.id);
-          flightAfterMap = true;
-        } else if (event.deltaY > 0) {
-          flightAfterMap = false;
-        }
-        // Otherwise toward the mouse, like SFS's map.
+        // Toward the mouse, like SFS's map; 2026-12-13: zooming in near the flown vessel follows it, and near the flight
+        // view's scale the zoom eases onto it, blended smoothly with the mouse, so the view never jumps between the two.
+        mapView.setCraftZoom(flown ? MIN_ZOOM : null);
         mapView.zoomBy(event.deltaY, event.clientX, event.clientY);
+        flightAfterMap = Boolean(flown) && event.deltaY < 0 && mapView.followsCraft;
       } else if (flown && event.deltaY > 0 && (scene.atFarthestZoom || mapAfterFlight !== null)) {
         mapAfterFlight = Math.max(MAP_MIN_ZOOM, (mapAfterFlight ?? MIN_ZOOM) * Math.exp(-event.deltaY * 0.0015));
         scene.zoomBy(event.deltaY);
@@ -1921,14 +1914,14 @@ export async function startGame(root: HTMLElement): Promise<void> {
       } else {
         if (mapOpen) {
           mapControls.pullHandle(frameS);
-          mapView.easeZoom(frameS);
           // 2026-12-12: zoomed back in to the flight view's scale on the flown vessel: the flight view carries on from here.
           const flown = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
+          mapView.setCraftZoom(flown ? MIN_ZOOM : null);
+          mapView.easeZoom(frameS);
           if (flightAfterMap && flown && mapView.followsVessel(flown.id) && mapView.zoomLevel >= MIN_ZOOM) {
             setMapOpen(false, mapView.zoomLevel, mapView.zoomTargetLevel);
             scene.frame(pauseMenuOpen ? 1 : alpha, width, height);
           } else {
-            if (!mapView.isGliding) flightAfterMap = false;
             mapControls.frame = scene.mapFrame(width, height);
             mapView.update(mapControls.frame);
           }
