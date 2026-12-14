@@ -115,6 +115,8 @@ export type SimEvent =
       readonly target?: WarpTargetKind;
       /** For a slow-down from fast physics warp: the factor it slowed to. */
       readonly toFactor?: number;
+      /** For `starSystem` (Milestone N): the star whose system was entered. */
+      readonly bodyId?: string;
     }
   | {
       /** Two vessels docked (Milestone 7b): `vesselId` is the flown one, which now holds `partnerId`. */
@@ -291,7 +293,8 @@ export type WarpRefusedReason =
  * physics warp above 4× slowed to 4×: an engine lit, the ground close, the
  * parachute open.
  */
-export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged' | 'engines' | 'ground' | 'parachute' | 'heat' | 'program' | 'flip';
+/** `starSystem` (Milestone N): the flown vessel entered a star's sphere, where the deep warp levels are not offered. */
+export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged' | 'engines' | 'ground' | 'parachute' | 'heat' | 'program' | 'flip' | 'starSystem';
 
 /** Why an inflatable tank could not be inflated (Milestone F). */
 export type InflateRefusedReason = 'atmosphere' | 'dynamicPressure';

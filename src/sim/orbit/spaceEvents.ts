@@ -14,7 +14,9 @@ export function lineSphereEntryS(state: StateVector, centre: { x: number; y: num
   const c = dx * dx + dy * dy - radiusM * radiusM;
   if (c <= 0) return 0;
   const a = state.v.x * state.v.x + state.v.y * state.v.y;
-  const disc = b * b - a * c;
+  // b² − a·c, written as a·R² − (d × v)² (Lagrange's identity), which does not cancel when the star is 10¹⁵ m away.
+  const cross = dx * state.v.y - dy * state.v.x;
+  const disc = a * radiusM * radiusM - cross * cross;
   if (disc < 0) return null;
   // t = (−b − √disc) / a, written as c / (−b + √disc), which has no cancellation since −b > 0.
   return c / (-b + Math.sqrt(disc));

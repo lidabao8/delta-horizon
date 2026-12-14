@@ -141,6 +141,7 @@ export function warpStoppedCue(reason: Extract<SimEvent, { type: 'warpStopped' }
     case 'parachute':
     case 'program':
     case 'flip':
+    case 'starSystem':
       return cue('chime');
   }
 }

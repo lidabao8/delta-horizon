@@ -56,6 +56,7 @@ import { vesselKinematics } from '../sim/world/kinematics';
 import { flightReadouts, heatLook, partHeatFractions } from '../sim/world/readouts';
 import { activeVessel, findVessel, type VesselState, type WorldState } from '../sim/world/state';
 import { isRailsWarp, tickWorld, warpFactor, warpLevels } from '../sim/world/warp';
+import { topOfferedWarpIndex } from '../sim/world/deepWarp';
 import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
 import type { Action } from './bindings';
@@ -1335,7 +1336,8 @@ export class FlightScene {
         ? atmosphereBarInput(getBody(this.sim.bodies, vessel.bodyId), this.sim.catalog.bodies[vessel.bodyId]!.appearance)
         : null,
       warp: {
-        levels: warpLevels(this.sim.catalog.tuning),
+        // Milestone N: the deep levels show only while they are offered (the flown vessel between the stars).
+        levels: warpLevels(this.sim.catalog.tuning).slice(0, topOfferedWarpIndex(this.world, this.sim) + 1),
         physicsCount: this.sim.catalog.tuning.physicsWarpLevels.length,
         index: this.world.warpIndex,
         target: this.world.warpTarget ? { kind: this.world.warpTarget.kind, inS: this.world.warpTarget.timeS - this.world.timeS } : null,

@@ -20,9 +20,10 @@ import { programBrakeAtS } from './burnProgram';
 import { burnAdvanceFlown, burnSpanS, burnWarpBlocker } from './burnWarp';
 import { catchUpCharge } from './charge';
 import { catchUpLanded, landedHeatFailureInS } from './surfaceHeat';
+import { capDeepWarp, topOfferedWarpIndex, topRailsIndex } from './deepWarp';
 
-/** Every warp level in order: the physics levels, then the rails levels. */
-export const warpLevels = (tuning: Tuning): number[] => [...tuning.physicsWarpLevels, ...tuning.railsWarpLevels];
+/** Every warp level in order: the physics levels, then the rails levels, then the deep levels offered between the stars (Milestone N). */
+export const warpLevels = (tuning: Tuning): number[] => [...tuning.physicsWarpLevels, ...tuning.railsWarpLevels, ...tuning.deepSpaceWarpLevels];
 
 /** The index of the rails level "warp to" aims for (`warpToFactor`): the top level before the interplanetary one. */
 export const warpToIndex = (tuning: Tuning): number => tuning.physicsWarpLevels.length + tuning.railsWarpLevels.indexOf(tuning.warpToFactor);
@@ -41,7 +42,8 @@ export const isRailsWarp = (world: WorldState, tuning: Tuning): boolean =>
  */
 export function setWarp(given: WorldState, index: number, sim: SimContext): StepResult {
   const tuning = sim.catalog.tuning;
-  const asked = Math.min(warpLevels(tuning).length - 1, Math.max(0, Math.round(index)));
+  // Milestone N: the deep levels only while the flown vessel is between the stars.
+  const asked = Math.min(topOfferedWarpIndex(given, sim), Math.max(0, Math.round(index)));
   const active = activeVessel(given);
   const enginesIndex = physicsIndexAtMost(tuning, tuning.fastWarp.enginesUpToFactor);
   // Physics warp faster than engines may run is refused while they burn, the ground is close or the parachute is open.
@@ -170,9 +172,13 @@ function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResul
   let endS = world.timeS + spanS;
   let first: { vessel: VesselState; kind: OrbitEvent['kind']; childId?: string; active: boolean } | null = null;
 
+  // Milestone N: at a deep level (between the stars) a search horizon does not end the tick: the search goes on from it, so a
+  // probe orbiting at home does not hold 10⁸× down to its own search window. The ordinary levels are untouched.
+  const deep = world.warpIndex > topRailsIndex(tuning);
   for (const vessel of world.vessels) {
     const active = vessel.id === world.activeVesselId;
-    const event = nextEventOf(vessel, world.timeS, sim, active);
+    let event = nextEventOf(vessel, world.timeS, sim, active);
+    while (deep && event?.kind === 'searchHorizon' && event.atS < endS) event = nextEventOf(vessel, event.atS, sim, active);
     if (!event) continue;
     const lead = active && event.kind === 'impact' ? tuning.warpStopBeforeImpactS : 0;
     const atS = Math.max(world.timeS, event.atS - lead);
@@ -326,7 +332,10 @@ function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepR
   const flown = activeVessel(world)!;
   const factor = Math.min(warpFactor(world, tuning), tuning.fusion!.burnWarp.maxFactor);
   const spanS = burnSpanS(flown, world.timeS, factor * FIXED_DT_S, sim);
-  const rails = railsTick(world, spanS, sim);
+  const ticked = railsTick(world, spanS, sim);
+  // Milestone N: into a star's system from between the stars, the deep levels end.
+  const capped = capDeepWarp(ticked.world, sim);
+  const rails = capped ? { world: capped.world, events: [...ticked.events, ...capped.events] } : ticked;
   const burned = burnAdvanceFlown({ ...rails.world, timeS: world.timeS }, rails.world.timeS, sim);
   let next = burned.world;
   const out = [...events, ...rails.events, ...burned.events];
@@ -384,7 +393,10 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
   }
 
   if (isRailsWarp(current, tuning)) {
-    const result = railsTick(current, warpFactor(current, tuning) * FIXED_DT_S, sim);
+    const ticked = railsTick(current, warpFactor(current, tuning) * FIXED_DT_S, sim);
+    // Milestone N: into a star's system from between the stars, the deep levels end.
+    const capped = capDeepWarp(ticked.world, sim);
+    const result = capped ? { world: capped.world, events: [...ticked.events, ...capped.events] } : ticked;
     // Heat and crush of a standing vessel's ground are caught up across the whole tick (Milestone 11d).
     const ground = catchUpLanded(result.world, current.timeS, sim);
     // Charge is caught up across the whole tick too (Milestone 9), along each vessel's path at the start of the tick.

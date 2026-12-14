@@ -228,6 +228,7 @@ export function eventMessage(
     case 'warpRefused':
       return { text: warpRefusedText(event.reason), tone: 'info' };
     case 'warpStopped':
+      if (event.reason === 'starSystem') return { text: `Entered ${event.bodyId ? bodyName(event.bodyId) : 'a star'}'s system: timewarp slowed to ${(event.toFactor ?? 0).toLocaleString('en-US')}×`, tone: 'info' };
       return { text: warpStoppedText(event.reason, event.target, event.toFactor), tone: 'info' };
   }
 }
@@ -300,6 +301,8 @@ export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKi
       return 'Timewarp stopped: the burn program is done';
     case 'flip':
       return 'Timewarp stopped: the flip and burn fires its engines again (to leave orbit, correct the course or brake)';
+    case 'starSystem':
+      return `Timewarp slowed to ${toFactor.toLocaleString('en-US')}×: entered a star's system`;
   }
 }
 
