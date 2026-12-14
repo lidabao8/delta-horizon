@@ -183,6 +183,82 @@ function otherWorldScenarios(): Scenario[] {
   ]);
 }
 
+/**
+ * Milestone N: the "Interstellar" dev group. The trip toward Cinder and Gloam, all under 1% of light's speed (2,000 km/s,
+ * about 0.0067c), so Milestone R's relativity will not change them.
+ */
+function interstellarScenarios(): Scenario[] {
+  const CRUISE_MS = 2e6;
+  /** From Halcyon toward Cinder (unit vector), and Cinder's place, read from the data. */
+  const route = (sim: SimContext) => {
+    const cinder = bodyRootStateAt(sim.bodies, 'cinder', 0).r;
+    const d = Math.hypot(cinder.x, cinder.y);
+    return { cinder, dir: { x: cinder.x / d, y: cinder.y / d } };
+  };
+  const heading = (dir: { x: number; y: number }) => Math.atan2(dir.y, dir.x);
+  return [
+    {
+      id: 'interstellar-leaving',
+      name: "Leaving Halcyon's system",
+      description: "First stage gone, just inside the edge of Halcyon's system (2×10¹² m), outbound toward Cinder at 2,000 km/s: the sphere change comes in about 15 minutes.",
+      build: (sim, rocket) => {
+        const { dir } = route(sim);
+        const edgeM = getBody(sim.bodies, 'halcyon').soiRadiusM - CRUISE_MS * 900;
+        // A little to the side of the line from Halcyon (as a real departure is), not straight out from its centre.
+        const r = { x: dir.x * edgeM - dir.y * 2e10, y: dir.y * edgeM + dir.x * 2e10 };
+        return spawnInFlight(emptyWorld(), withoutFirstStage(rocket, sim), 'halcyon', { r, v: { x: dir.x * CRUISE_MS, y: dir.y * CRUISE_MS } }, heading(dir), sim).world;
+      },
+    },
+    {
+      id: 'interstellar-between',
+      name: 'Between the stars',
+      description: 'First stage gone, halfway to Cinder and coasting toward it at 2,000 km/s (0.0067c). Warp up to 100,000,000×; Cinder\'s system is about 100 game years ahead (31 Earth years).',
+      build: (sim, rocket) => {
+        const { cinder, dir } = route(sim);
+        // Aimed 2×10¹⁰ m to the side of Cinder, as on arrival: the path enters its system and swings past the star.
+        const r = { x: cinder.x / 2 - dir.y * 2e10, y: cinder.y / 2 + dir.x * 2e10 };
+        return spawnInFlight(emptyWorld(), withoutFirstStage(rocket, sim), 'neighborhood', { r, v: { x: dir.x * CRUISE_MS, y: dir.y * CRUISE_MS } }, heading(dir), sim).world;
+      },
+    },
+    {
+      id: 'interstellar-arriving',
+      name: 'Arriving at Cinder',
+      description: "First stage gone, just outside Cinder's system and coming in at 2,000 km/s, aimed a little to one side of the star: it enters the system in about 10 minutes.",
+      build: (sim, rocket) => {
+        const { cinder, dir } = route(sim);
+        const outM = getBody(sim.bodies, 'cinder').soiRadiusM + CRUISE_MS * 600;
+        // Aimed 2×10¹⁰ m to the side, so the path swings past Cinder rather than into it.
+        const side = { x: -dir.y * 2e10, y: dir.x * 2e10 };
+        const r = { x: cinder.x - dir.x * outM + side.x, y: cinder.y - dir.y * outM + side.y };
+        return spawnInFlight(emptyWorld(), withoutFirstStage(rocket, sim), 'neighborhood', { r, v: { x: dir.x * CRUISE_MS, y: dir.y * CRUISE_MS } }, heading(dir), sim).world;
+      },
+    },
+    {
+      id: 'orbit-gloam',
+      name: 'Low orbit at Gloam',
+      description: 'First stage gone, in a circular orbit just above Gloam\'s air, flying with its spin.',
+      build: (sim, rocket) => {
+        const body = getBody(sim.bodies, 'gloam');
+        const radiusM = body.radiusM + lowOrbitAltitudeM(body.radiusM, body.atmosphere?.topAltitudeM ?? 0);
+        const direction = Math.sign(body.rotationRateRadS) || 1;
+        const speedMS = Math.sqrt(body.mu / radiusM);
+        return spawnInFlight(emptyWorld(), withoutFirstStage(rocket, sim), 'gloam', { r: { x: 0, y: radiusM }, v: { x: -direction * speedMS, y: 0 } }, direction > 0 ? Math.PI : 0, sim, true).world;
+      },
+    },
+    {
+      id: 'landed-gloam',
+      name: 'Landed on Gloam',
+      description: 'The whole rocket standing in the Sunward Basin, under Cinder at noon (Gloam always shows Cinder the same face).',
+      build: (sim, rocket) => {
+        const body = getBody(sim.bodies, 'gloam');
+        const toStar = bodyStateAt(body, 0).r;
+        const noonRad = longitudeAt(body, { x: -toStar.x, y: -toStar.y }, 0);
+        return spawnLanded(emptyWorld(), rocket, 'gloam', noonRad, sim).world;
+      },
+    },
+  ];
+}
+
 /** A probe on a circular orbit (Milestone 9): over the sunlit side of its world, or the dark side; `phaseRad` turns it further round. */
 function probeScenario(sim: SimContext, extras: readonly string[], bodyId: string, altitudeM: number, side: 'sun' | 'shadow', phaseRad = 0, world: WorldState = emptyWorld()): WorldState {
   const body = getBody(sim.bodies, bodyId);
@@ -564,6 +640,7 @@ export const SCENARIOS: readonly Scenario[] = [
   },
   ...otherWorldScenarios(),
   ...fusionScenarios(),
+  ...interstellarScenarios(),
   {
     id: 'transfer-rust',
     name: 'On the way to Rust',
