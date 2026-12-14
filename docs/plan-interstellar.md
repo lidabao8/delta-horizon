@@ -1,6 +1,6 @@
 # Plan: antimatter, relativity and the stars (Eras 8 and 9)
 
-**Status:** umbrella plan, written 2026-12-13, revised the same day after the user asked for more ambition ("flip and burn with constant thrust like antimatter", "far future tech", "a bigger tech tree", "include relativity"). **Approved in outline (user, 2026-12-13).** Milestone N is built (2026-12-13); the rest is not. Each milestone gets its own detailed plan (data tables, files, tests) before it starts, as the fusion milestone did. Milestone N's plan: `docs/milestone-n.md`, build prompt `docs/milestone-n-prompt.md`.
+**Status:** umbrella plan, written 2026-12-13, revised the same day after the user asked for more ambition ("flip and burn with constant thrust like antimatter", "far future tech", "a bigger tech tree", "include relativity"). **Approved in outline (user, 2026-12-13).** Milestone N is built (2026-12-13). Milestone R is built (2026-12-14, branch `claude/milestone-r`, not yet merged; plan `docs/milestone-r.md`). The rest is not. Each milestone gets its own detailed plan (data tables, files, tests) before it starts, as the fusion milestone did. Milestone N's plan: `docs/milestone-n.md`, build prompt `docs/milestone-n-prompt.md`.
 
 **Scope lifted (user, 2026-12-13).** The "Eras 0–4" limit in `CLAUDE.md` no longer applies to Eras 8 and 9 and the Era 6–7 pieces the tech tree needs to bridge to them. Era 10 and later stay out. Logged in `docs/decisions.md`.
 

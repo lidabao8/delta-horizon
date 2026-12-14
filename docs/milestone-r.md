@@ -1,6 +1,6 @@
 # Milestone R: Relativity
 
-**Status:** detailed plan, written 2026-12-14 from the umbrella plan `docs/plan-interstellar.md` (milestone R). **Approved (user, 2026-12-14)** with the answers in section 5: every vessel keeps its own clock (not only the flown one), a lower boil-off floor between the stars, and the other recommendations. Not built. The build prompt is `docs/milestone-r-prompt.md`.
+**Status:** detailed plan, written 2026-12-14 from the umbrella plan `docs/plan-interstellar.md` (milestone R). **Approved (user, 2026-12-14)** with the answers in section 5: every vessel keeps its own clock (not only the flown one), a lower boil-off floor between the stars, and the other recommendations. **Built 2026-12-14** on branch `claude/milestone-r` (R0 to R10, not merged); what was built and its known limits are in `docs/handoff.md` under "R, Relativity". The build prompt is `docs/milestone-r-prompt.md`.
 
 **What it adds:**
 - relativistic motion above 1% of the speed of light: thrust changes momentum (p = γmv), so a ship gets ever closer to c but never reaches it
