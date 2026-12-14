@@ -1,4 +1,6 @@
 import type { FlightReadouts } from '../../sim/world/readouts';
+import { LIGHT_YEAR_M } from '../../sim/math/units';
+import type { InterstellarReadouts } from '../../sim/world/interstellarReadouts';
 import type { StageContents } from '../../sim/vessel/staging';
 import { TextCell, el, svg } from '../dom';
 import { GameWindow, draggableByTitle } from '../window';
@@ -46,6 +48,8 @@ export interface HudState {
   readonly sasKey?: string;
   /** The flown vessel's target, or null or left out with none. */
   readonly target?: TargetReadouts | null;
+  /** Milestone N: between the stars, what replaces altitude, apoapsis and periapsis; null or left out elsewhere. */
+  readonly interstellar?: InterstellarReadouts | null;
   /** The key that chooses the next target, for the strip's tooltip. */
   readonly targetKey?: string;
   /** The air around the flown vessel's body, for the atmosphere bar; null or left out without air. */
@@ -101,6 +105,17 @@ export function apsisText(altitudeM: number | null, timeToS: number | null): str
 interface Readout {
   readonly row: HTMLElement;
   readonly value: TextCell;
+}
+
+/** Milestone N: a speed as a share of light's, to two figures: "0.0067c". */
+export function formatFractionOfC(fraction: number): string {
+  return `${fraction >= 1e-6 ? fraction.toPrecision(2) : '0'}c`;
+}
+
+/** Sets a readout row's label (Milestone N: the flight rows read differently between the stars). */
+function relabel(row: HTMLElement, label: string): void {
+  const span = row.firstElementChild;
+  if (span && span.textContent !== label) span.textContent = label;
 }
 
 function readout(label: string): Readout {
@@ -541,15 +556,31 @@ export class FlightHud {
     }
 
     this.missionTime.set(formatMissionTime(readouts.missionTimeS));
-    this.body.set(readouts.landed ? `Landed on ${readouts.bodyName}` : readouts.bodyName);
-    this.altitude.value.set(formatDistance(readouts.altitudeM));
-    this.vertical.value.set(formatSpeed(readouts.verticalSpeedMS));
-    this.horizontal.value.set(formatSpeed(readouts.horizontalSpeedMS));
+    const space = state.interstellar ?? null;
+    relabel(this.altitude.row, space ? 'Nearest star' : 'Altitude');
+    relabel(this.vertical.row, space ? 'Speed' : 'Vertical');
+    relabel(this.horizontal.row, space ? 'Share of c' : 'Horizontal');
+    relabel(this.apoapsis.row, space ? 'Next star' : 'Apoapsis');
+    this.periapsis.row.hidden = space !== null;
     this.mass.value.set(formatMass(readouts.massKg));
-    this.apoapsis.value.set(apsisText(readouts.apoapsisAltitudeM, readouts.timeToApoapsisS));
-    this.periapsis.value.set(apsisText(readouts.periapsisAltitudeM, readouts.timeToPeriapsisS));
+    if (space) {
+      // Milestone N: between the stars there is no altitude and no orbit.
+      this.body.set('Interstellar space');
+      this.altitude.value.set(`${space.nearestStarName} ${formatDistance(space.nearestStarDistanceM)}`);
+      this.vertical.value.set(formatSpeed(space.speedMS));
+      this.horizontal.value.set(formatFractionOfC(space.fractionOfC));
+      this.apoapsis.value.set(space.next ? `${space.next.starName} in ${formatClock(space.next.inS)}` : 'None ahead');
+    } else {
+      this.body.set(readouts.landed ? `Landed on ${readouts.bodyName}` : readouts.bodyName);
+      this.altitude.value.set(formatDistance(readouts.altitudeM));
+      this.vertical.value.set(formatSpeed(readouts.verticalSpeedMS));
+      this.horizontal.value.set(formatSpeed(readouts.horizontalSpeedMS));
+      this.apoapsis.value.set(apsisText(readouts.apoapsisAltitudeM, readouts.timeToApoapsisS));
+      this.periapsis.value.set(apsisText(readouts.periapsisAltitudeM, readouts.timeToPeriapsisS));
+    }
 
-    const alt = altitudeDigits(readouts.altitudeM);
+    // Milestone N: between the stars the odometer shows the nearest star's distance in light-years.
+    const alt = space ? { digits: (space.nearestStarDistanceM / LIGHT_YEAR_M).toFixed(2).padStart(6, '0'), unit: 'ly' } : altitudeDigits(readouts.altitudeM);
     this.altimeter.set(alt.digits);
     this.altimeterUnit.set(alt.unit);
     this.vsiNeedle.setAttribute('transform', `rotate(${verticalSpeedAngleDeg(readouts.verticalSpeedMS).toFixed(1)})`);

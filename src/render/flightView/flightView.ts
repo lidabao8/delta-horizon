@@ -29,6 +29,7 @@ import { FlowFadeTracker } from './flowFade';
 import { terrainHeightM } from '../../sim/bodies/terrain';
 import { AMBIENT, PartLightingFilter, lightInDrawing, litShapes } from '../partLighting';
 import { StarLayer } from './stars';
+import type { FarStar } from './farStars';
 import { drawBell, engineKind } from '../parts/engines';
 import { smoothPen, tierFor, withTier, type Tier } from '../parts/kit';
 import { InflationTracker } from './inflation';
@@ -156,6 +157,10 @@ export interface FlightFrame {
   readonly night?: number;
   /** Milestone LF: direction from the body's centre to its star (rad, body frame), for the night side seen from space. */
   readonly sunFromBodyRad?: number;
+  /** Milestone N: the other stars in the sky, and the vessel's own star's light (tint of lit faces, color of its glow); none: Halcyon's. */
+  readonly farStars?: readonly FarStar[];
+  readonly starLightTint?: readonly [number, number, number];
+  readonly starGlowColor?: number;
 }
 
 /**
@@ -346,6 +351,7 @@ export class FlightView {
     const flown = frame.vessels.find((v) => v.label === null && !v.debris) ?? frame.vessels[0];
     const airHere = flown ? flown.pressureFraction : 0;
     // The sun's glow fades out as the map fades in (the map shows the star itself instead).
+    this.stars.setFarStars(frame.farStars ?? [], camera.screenWidth, camera.screenHeight, frame.starGlowColor ?? 0xffffff);
     this.stars.setSun(flown?.sunRad ?? null, flown?.sunlit === false ? 0 : Math.max(0, 1 - airHere * 4), camera.screenWidth, camera.screenHeight, 1 - (frame.mapFade ?? 0));
 
     // Game time since the last frame: particles live in game time (one frame's step is capped at a quarter second), so they hold still when paused and are cleared when warping fast.
@@ -782,7 +788,10 @@ export class FlightView {
     const upX = vessel.r.x / dist;
     const upY = vessel.r.y / dist;
     const sinElevation = vessel.sunRad === undefined ? 1 : upX * Math.cos(vessel.sunRad) + upY * Math.sin(vessel.sunRad);
-    sprite.lighting.setSunColor(sunColor(sinElevation, vessel.pressureFraction));
+    const sun = sunColor(sinElevation, vessel.pressureFraction);
+    // Milestone N: a cooler star's light is warmer (Halcyon's tint is exactly white, so nothing changes there).
+    const tint = frame.starLightTint;
+    sprite.lighting.setSunColor(tint ? [sun[0] * tint[0], sun[1] * tint[1], sun[2] * tint[2]] : sun);
     const altitudeM = dist - frame.body.radiusM;
     const near = 1 - Math.min(1, Math.max(0, altitudeM / (frame.body.radiusM * 0.6)));
     const daylight = sprite.sun * smoothstep(-0.08, 0.25, sinElevation);

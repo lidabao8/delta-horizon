@@ -142,3 +142,13 @@ describe('warp messages and sounds, one per reason (Milestone 4 step B3)', () =>
     }
   });
 });
+
+describe('changes of sphere between the stars (Milestone N)', () => {
+  const names = (id: string): string => ({ halcyon: 'Halcyon', cinder: 'Cinder', neighborhood: 'the Neighborhood' })[id] ?? id;
+  const isSpace = (id: string): boolean => id === 'neighborhood';
+  const change = (fromBodyId: string, toBodyId: string): SimEvent => ({ type: 'soiChanged', timeS: 1, vesselId: 'v', fromBodyId, toBodyId });
+  it('reads as leaving and entering a star system', () => {
+    expect(eventMessage(change('halcyon', 'neighborhood'), true, names, () => false, () => false, isSpace)?.text).toBe("Left Halcyon's system");
+    expect(eventMessage(change('neighborhood', 'cinder'), true, names, () => true, () => false, isSpace)?.text).toBe("Entered Cinder's system");
+  });
+});

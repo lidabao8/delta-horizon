@@ -17,6 +17,8 @@ export interface MapStar {
   /** Relative to Halcyon, as every map position. */
   readonly position: Vec2;
   readonly temperatureK: number;
+  /** Its sphere: the edge of its system, drawn as a faint ring. */
+  readonly soiRadiusM: number;
   readonly target?: boolean;
 }
 
@@ -134,6 +136,8 @@ export class StellarLayer {
       const at = draw.toScreen(star.position);
       if (at.x < -40 || at.y < -40 || at.x > draw.size.width + 40 || at.y > draw.size.height + 40) continue;
       const color = starDotColor(blackbodyHue(star.temperatureK));
+      const ringPx = star.soiRadiusM * draw.zoom;
+      if (ringPx >= 12 && ringPx < 4 * Math.max(draw.size.width, draw.size.height)) g.circle(at.x, at.y, ringPx).stroke({ width: 1, color, alpha: 0.3 });
       g.circle(at.x, at.y, 9).fill({ color, alpha: 0.12 });
       g.circle(at.x, at.y, 4.5).fill(color);
       if (star.target) g.circle(at.x, at.y, 12).stroke({ width: 2, color: TARGET_COLOR });

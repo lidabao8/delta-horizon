@@ -508,7 +508,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     // A landing on sprung legs is told with its touchdown's speed, not the speed it came to rest at (2026-12-12).
     for (const event of touchdownSpeeds.shown(events)) {
       const concernsActive = event.vesselId === activeVesselId;
-      const plain = eventMessage(event, concernsActive, bodyName, (id, parentId) => getBody(sim.bodies, id).parentId === parentId, partOnBooster);
+      const plain = eventMessage(event, concernsActive, bodyName, (id, parentId) => getBody(sim.bodies, id).parentId === parentId, partOnBooster, (id) => getBody(sim.bodies, id).isSpace);
       // Milestone KS: science messages name the subject as the Experiments panel does (biome names from the catalog).
       const message =
         plain && (event.type === 'experimentDone' || event.type === 'resultSent')

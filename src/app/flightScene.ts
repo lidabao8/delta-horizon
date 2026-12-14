@@ -1,4 +1,5 @@
 import { cloudDriftRad } from '../render/cloudField';
+import { interstellarReadouts } from '../sim/world/interstellarReadouts';
 import { heightAboveGroundM, terrainHeightM } from '../sim/bodies/terrain';
 import { massParts, type Assembly } from '../sim/vessel/assemble';
 import { nightFraction } from '../render/flightView/night';
@@ -34,11 +35,14 @@ import { timeToPeriapsis } from '../sim/orbit/elements';
 import { formatClock, formatDistance, formatSpeed } from '../ui/format';
 import { airAt, airFlow } from '../sim/bodies/atmosphere';
 import { bodyRotationAt, surfaceStateAt } from '../sim/bodies/rotation';
-import { bodyRootStateAt, getBody, starOf, type Body } from '../sim/bodies/system';
+import { bodyRootStateAt, bodyStarStateAt, getBody, starOf, type Body } from '../sim/bodies/system';
+import { farStarColor, farStarLook, starLightTint, type FarStar } from '../render/flightView/farStars';
 import { sunlightAt } from '../sim/power/sunlight';
 import { FIXED_DT_S } from '../sim/constants';
 import { TWO_PI, angleDelta, wrapPi } from '../sim/math/angles';
-import { vlerp, type Vec2 } from '../sim/math/vec2';
+import { vlerp, vscale, type Vec2 } from '../sim/math/vec2';
+
+const VEC_ZERO_2: Vec2 = { x: 0, y: 0 };
 import { massProps } from '../sim/vessel/massProps';
 import { drogueAreaM2, fullParachuteAreaM2, parachuteOpenFraction } from '../sim/flight/parachute';
 import { feedPlan, rcsThrusters } from '../sim/vessel/feed';
@@ -539,8 +543,12 @@ export class FlightScene {
 
     const vessels: FrameVessel[] = [];
     this.radiatorTemps.beginFrame();
-    // Milestone LF lighting: where the star is from this body, once per frame (its centre, in the body's frame).
-    const hostRoot = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
+    // Milestone LF lighting: where the star is from this body, once per frame (its centre, in the body's frame). Milestone N: the
+    // body's own star (Cinder for Gloam); between the stars, the nearest star.
+    const ownStar = body.isSpace ? this.nearestStar(activeVessel(this.world) ?? null) : starOf(this.sim.bodies, body.id);
+    const hostRoot = body.isSpace
+      ? (ownStar ? vscale(ownStar.fixedPositionM ?? VEC_ZERO_2, -1) : VEC_ZERO_2)
+      : bodyStarStateAt(this.sim.bodies, body.id, timeS).r;
     let focus: Vec2 | null = null;
     let flownAngleRad: number | null = null;
     for (const vessel of this.world.vessels) {
@@ -648,7 +656,7 @@ export class FlightScene {
 
     const camera = this.cameraFor(this.shaken(this.dockEased(focus)), body, screenWidth, screenHeight, flownAngleRad);
     // Milestone UX: flags planted here, and how dark it is at the focus (the star's direction from this body).
-    const star = body.isStar ? null : bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
+    const star = body.isStar || body.isSpace ? null : bodyStarStateAt(this.sim.bodies, body.id, timeS).r;
     const night = nightFraction(focus, star ? { x: -star.x, y: -star.y } : null, Math.hypot(focus.x, focus.y) - body.radiusM, Math.max(50_000, (body.atmosphere?.topAltitudeM ?? 0) * 0.7));
     const flags = (this.world.flags ?? []).filter((flag) => flag.bodyId === body.id);
     const frame: FlightFrame = {
@@ -662,9 +670,46 @@ export class FlightScene {
       ...(flags.length > 0 ? { flags } : {}),
       night,
       ...(star ? { sunFromBodyRad: Math.atan2(-star.y, -star.x) } : {}),
+      ...this.starSky(body, focus, ownStar, timeS),
     };
     this.view.update(frame);
     this.lastFrame = frame;
+  }
+
+  /** Milestone N: between the stars, the star nearest the vessel (or Halcyon's position as root, if none). */
+  private nearestStar(vessel: VesselState | null): Body | null {
+    const at = vessel ? vesselKinematics(vessel, this.world.timeS, this.sim).r : VEC_ZERO_2;
+    let best: Body | null = null;
+    for (const body of this.sim.bodies.list) {
+      if (!body.isStar) continue;
+      const p = body.fixedPositionM ?? VEC_ZERO_2;
+      const q = best?.fixedPositionM ?? VEC_ZERO_2;
+      if (!best || Math.hypot(p.x - at.x, p.y - at.y) < Math.hypot(q.x - at.x, q.y - at.y)) best = body;
+    }
+    return best;
+  }
+
+  /**
+   * Milestone N: the other stars as points in the sky (in their real direction, brighter when near and luminous), and the light of
+   * the vessel's own star. Around Halcyon its light is left as it was (no tint) so nothing there changes.
+   */
+  private starSky(body: Body, focus: Vec2, ownStar: Body | null, timeS: number): Pick<FlightFrame, 'farStars' | 'starLightTint' | 'starGlowColor'> {
+    const bodyRoot = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
+    const here = { x: bodyRoot.x + focus.x, y: bodyRoot.y + focus.y };
+    const farStars: FarStar[] = [];
+    for (const star of this.sim.bodies.list) {
+      if (!star.isStar || (star === ownStar && !body.isSpace)) continue;
+      const at = star.fixedPositionM ?? VEC_ZERO_2;
+      const dx = at.x - here.x;
+      const dy = at.y - here.y;
+      const look = farStarLook(star.luminosity, Math.hypot(dx, dy));
+      farStars.push({ directionRad: Math.atan2(dy, dx), color: farStarColor(star.temperatureK ?? 5_800), ...look });
+    }
+    const tinted = ownStar && !body.isSpace && ownStar.temperatureK !== undefined && ownStar.id !== 'halcyon';
+    return {
+      ...(farStars.length > 0 ? { farStars } : {}),
+      ...(tinted ? { starLightTint: starLightTint(ownStar.temperatureK!), starGlowColor: farStarColor(ownStar.temperatureK!) } : {}),
+    };
   }
 
   /** Everything the map should show right now. */
@@ -1370,6 +1415,7 @@ export class FlightScene {
       readouts,
       planning: vessel && readouts ? planningReadouts(vessel, this.world.timeS, readouts, this.sim) : null,
       target: targetReadouts(this.world, this.sim),
+      interstellar: vessel ? interstellarReadouts(vessel, this.world.timeS, this.sim) : null,
       gameTimeS: this.world.timeS,
       dayLengthS: TWO_PI / Math.abs(root.rotationRateRadS),
       sasModes: allowed(this.world.career, this.sim.catalog).sasModes,

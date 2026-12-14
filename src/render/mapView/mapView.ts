@@ -601,6 +601,7 @@ export class MapView {
       name: body.name,
       position: body.position,
       temperatureK: body.temperatureK ?? 5_800,
+      soiRadiusM: body.soiRadiusM,
       ...(body.target ? { target: true } : {}),
     }));
     const fromStar = viewStar ? (mapStars.find((star) => star.id === viewStar.id) ?? null) : null;

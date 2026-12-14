@@ -91,6 +91,8 @@ export function eventMessage(
   bodyName: (bodyId: string) => string,
   isChildOf: (bodyId: string, parentId: string) => boolean = () => true,
   onBooster: OnBooster = () => false,
+  /** Milestone N: whether a body is the space between the stars (so a change of sphere there is entering or leaving a system). */
+  isSpace: (bodyId: string) => boolean = () => false,
 ): EventMessage | null {
   switch (event.type) {
     case 'engineIgnited':
@@ -161,6 +163,9 @@ export function eventMessage(
       };
     case 'soiChanged':
       if (!concernsActive) return null;
+      // Milestone N: from or into the space between the stars, a star system is entered or left.
+      if (isSpace(event.fromBodyId)) return { text: `Entered ${bodyName(event.toBodyId)}'s system`, tone: 'info' };
+      if (isSpace(event.toBodyId)) return { text: `Left ${bodyName(event.fromBodyId)}'s system`, tone: 'info' };
       // Going down to a child body is an arrival; going up to the parent is a departure.
       return {
         text:

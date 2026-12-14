@@ -39,3 +39,22 @@ describe('the stellar map (Milestone N)', () => {
     expect(lightYears(LIGHT_YEAR_M * 12.34)).toBe('12.3 ly');
   });
 });
+
+import { farStarLook, starLightTint } from '../flightView/farStars';
+
+describe('the other stars in the flight view (Milestone N)', () => {
+  it('leaves Halcyon\'s light exactly white and warms a cooler star\'s', () => {
+    expect(starLightTint(5_800)).toEqual([1, 1, 1]);
+    const [r, g, b] = starLightTint(3_000);
+    expect(r).toBe(1);
+    expect(g).toBeLessThan(0.85);
+    expect(b).toBeLessThan(g);
+  });
+
+  it('shows Halcyon from Gloam far brighter than Cinder from Cradle', () => {
+    const halcyonFromGloam = farStarLook(1, 4e15);
+    const cinderFromCradle = farStarLook(0.0017, 4e15);
+    expect(halcyonFromGloam.radiusPx).toBeGreaterThan(cinderFromCradle.radiusPx);
+    expect(halcyonFromGloam.alpha).toBeGreaterThan(cinderFromCradle.alpha);
+  });
+});
