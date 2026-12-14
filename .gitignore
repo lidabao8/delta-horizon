@@ -16,3 +16,4 @@ science-table/
 !.env.example
 *.pem
 *.key
+fingerprint.json
