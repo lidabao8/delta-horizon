@@ -37,12 +37,14 @@ describe('the body figures in the Milestone 1 plan', () => {
     expect(lumen.soiRadiusM).toBe(soiRadius(11_500_000, lumen.mu, cradle.mu));
   });
 
-  it('Halcyon is the root with no sphere-of-influence limit; Cradle is home, orbits it and has a sphere of about 93,000 km', () => {
+  it('Halcyon sits fixed in the Neighborhood (Milestone N) with a 2×10¹² m sphere; Cradle is home, orbits it and has a sphere of about 93,000 km', () => {
     const halcyon = getBody(system, 'halcyon');
-    expect(halcyon.soiRadiusM).toBe(Infinity);
+    expect(halcyon.soiRadiusM).toBe(2e12);
     expect(halcyon.orbit).toBeNull();
+    expect(halcyon.fixedPositionM).toEqual({ x: 0, y: 0 });
+    expect(halcyon.parentId).toBe('neighborhood');
     expect(halcyon.childIds).toEqual(['ember', 'vesper', 'cradle', 'rust', 'tempest', 'titanus', 'aster']);
-    expect(system.rootId).toBe('halcyon');
+    expect(system.rootId).toBe('neighborhood');
     expect(system.homeId).toBe('cradle');
     expect(cradle.childIds).toEqual(['lumen', 'pip']);
     expect(relativeError(cradle.soiRadiusM, 93_000_000)).toBeLessThan(0.01);
@@ -95,6 +97,7 @@ describe('body motion', () => {
 
   it('places a body from an eccentric orbit and a mean anomaly', () => {
     const defs: BodyDef[] = [
+      testCatalog().bodies['neighborhood']!,
       testCatalog().bodies['halcyon']!,
       testCatalog().bodies['cradle']!,
       {

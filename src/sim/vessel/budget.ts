@@ -1,4 +1,4 @@
-import type { BodySystem } from '../bodies/system';
+import { starOf, type BodySystem } from '../bodies/system';
 
 /**
  * The Δv budget (Milestone 5 step A8): what each destination asks of a
@@ -78,7 +78,8 @@ export function deltaVBudget(system: BodySystem): BudgetLeg[] {
  * and the landing. Sunlight, phasing and plane changes are not counted, and the departure window is as good as a Hohmann one.
  */
 function planetLegs(system: BodySystem, cradleOrbitMS: number, r1: number): BudgetLeg[] {
-  const star = system.bodies[system.rootId]!;
+  // Halcyon, the home world's star (Milestone N: no longer the root, which is the space between the stars).
+  const star = starOf(system, system.homeId)!;
   const cradle = system.bodies['cradle']!;
   const orbitRadius = (id: string): number => {
     const state = system.bodies[id]!.orbit!.epochState;

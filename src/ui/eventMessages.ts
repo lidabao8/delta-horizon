@@ -325,6 +325,8 @@ export function burnProgramEndedMessage(kind: BurnProgramKind, reason: BurnProgr
       return { text: `${name} stopped: a solid motor cannot be throttled`, tone: 'bad' };
     case 'root':
       return { text: `${name}: choose a planet or moon, not the star`, tone: 'bad' };
+    case 'interstellar':
+      return { text: `${name}: interstellar flip and burn comes later. Choose a planet or moon of this star`, tone: 'bad' };
     case 'sameBody':
       return { text: `${name}: the ship is already at that body (use Circularize)`, tone: 'bad' };
     case 'starInWay':

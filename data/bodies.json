@@ -1,10 +1,23 @@
 {
   "bodies": [
     {
+      "id": "neighborhood",
+      "name": "the Neighborhood",
+      "parent": null,
+      "space": true,
+      "appearance": {
+        "groundColor": "#05060d",
+        "soilColor": "#05060d"
+      }
+    },
+    {
       "id": "halcyon",
       "name": "Halcyon",
-      "parent": null,
+      "parent": "neighborhood",
       "star": true,
+      "position": { "xM": 0, "yM": 0 },
+      "soiRadiusM": 2e12,
+      "temperatureK": 5800,
       "radiusM": 70000000,
       "gravParamM3S2": 1.327e+18,
       "rotationPeriodS": 2200000,
