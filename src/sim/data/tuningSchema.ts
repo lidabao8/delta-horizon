@@ -125,6 +125,11 @@ export const TuningSchema = z
         }),
         /** Boil-off never falls below this share of its home-distance rate, however far from the star (internal heat). */
         boilOffSunFloor: z.number().min(0).max(1),
+        /**
+         * Milestone R (the user, 2026-12-14): the floor in the space between the stars (no star's light at all), used only while the
+         * vessel's body is the Neighborhood. Absent: `boilOffSunFloor` there too, as before.
+         */
+        boilOffInterstellarFloor: z.number().min(0).max(1).optional(),
         burnWarp: z.strictObject({
           /** Steps per local orbital time scale √(r³/μ): the step is `stepOrbitFraction` × √(r³/μ) at most. */
           stepOrbitFraction: positive,
@@ -152,6 +157,21 @@ export const TuningSchema = z
           /** How far ahead the map's thrust path runs (s). */
           pathAheadS: positive,
         }),
+      })
+      .optional(),
+    /**
+     * Milestone R: relativity. Absent: none of it (every step Newtonian, as before). See `docs/milestone-r.md`.
+     */
+    relativity: z
+      .strictObject({
+        /** A step whose starting speed (relative to the parent body) is at least this share of c is relativistic. */
+        thresholdFractionOfC: z.number().positive().max(0.5),
+        /** Burn warp between the stars (no gravity): the fastest it may run (×), its longest step (s), the most of the vessel's mass
+         *  a step may burn, and the most rapidity a step may add. Inside a star's sphere burn warp keeps `fusion.burnWarp`. */
+        freeSpaceBurnMaxFactor: positive,
+        freeSpaceMaxStepS: positive,
+        freeSpaceMaxMassShare: z.number().positive().max(0.5),
+        freeSpaceMaxRapidityStep: positive,
       })
       .optional(),
     parachuteOpeningTimeS: positive,

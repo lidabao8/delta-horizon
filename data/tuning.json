@@ -55,6 +55,7 @@
       "helium3": { "densityKgM3": 60, "boilOffPerDay": 0.01 }
     },
     "boilOffSunFloor": 0.25,
+    "boilOffInterstellarFloor": 0.02,
     "burnWarp": {
       "stepOrbitFraction": 0.005,
       "maxStepS": 3600,
@@ -69,5 +70,12 @@
       "maxFactor": 100000,
       "pathAheadS": 5184000
     }
+  },
+  "relativity": {
+    "thresholdFractionOfC": 0.01,
+    "freeSpaceBurnMaxFactor": 100000000,
+    "freeSpaceMaxStepS": 86400,
+    "freeSpaceMaxMassShare": 0.01,
+    "freeSpaceMaxRapidityStep": 0.01
   }
 }
