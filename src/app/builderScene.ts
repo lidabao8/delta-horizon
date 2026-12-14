@@ -975,7 +975,7 @@ export class BuilderScene {
       engineerPanelOpen: this.engineerPanelOpen,
       engineerBodyId: this.engineerBodyId,
       structureNote: this.blank ? '' : structureNote(structurePreview(this.assemblyOf(this.design), getBody(this.sim.bodies, this.engineerBodyId), this.sim.catalog.tuning), this.sim.catalog.tuning),
-      engineerBodies: this.sim.bodies.list.filter((body) => !body.isStar).map((body) => ({ id: body.id, name: body.name })),
+      engineerBodies: this.sim.bodies.list.filter((body) => !body.isStar && !body.isSpace).map((body) => ({ id: body.id, name: body.name })),
       minThrustLimit: this.rules.minThrustLimit,
       lockedParts: this.rules.parts ? this.sim.catalog.partList.filter((part) => !this.rules.parts!.has(part.id)).map((part) => part.id) : [],
       newParts: this.newParts,

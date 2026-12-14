@@ -23,7 +23,7 @@ import { FlightView } from '../render/flightView/flightView';
 import { MapView } from '../render/mapView/mapView';
 import { createPixiApp } from '../render/pixiApp';
 import { bodyRootStateAt, getBody } from '../sim/bodies/system';
-import { boilOffRates } from '../sim/world/fuelUpkeep';
+import { boilOffRates, starDistance } from '../sim/world/fuelUpkeep';
 import { vesselKinematics } from '../sim/world/kinematics';
 import type { Blueprint } from '../sim/data/blueprintSchema';
 import { loadCatalog } from '../sim/data/catalog';
@@ -1263,7 +1263,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const fusionHeld = sim.catalog.tuning.fusion !== undefined && assembly.allParts.some((part) => part.fuel !== undefined && part.def.tank && (vessel.propellant[part.instanceId] ?? 0) > 0);
     const boiling =
       fusionHeld &&
-      [...boilOffRates(assembly, Math.hypot(bodyRootStateAt(sim.bodies, vessel.bodyId, scene.state.timeS).r.x, bodyRootStateAt(sim.bodies, vessel.bodyId, scene.state.timeS).r.y), sim)].some(
+      [...(() => {
+        // Milestone N: from the vessel's own star (none between the stars: boil-off at its floor).
+        const star = starDistance(sim.bodies, vessel.bodyId, { x: 0, y: 0 }, scene.state.timeS);
+        return boilOffRates(assembly, star.distanceM, sim, star.luminosity);
+      })()].some(
         ([id, rate]) => rate > 0 && (vessel.propellant[id] ?? 0) > 0,
       );
     return {
@@ -1547,7 +1551,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       readout: programReadout(vessel, scene.state.timeS, sim),
       hasNode: burnNode(vessel) !== null,
       landed: vessel.motion.kind === 'landed',
-      bodies: sim.bodies.list.filter((body) => body.id !== sim.bodies.rootId && body.id !== vessel.bodyId).map((body) => ({ id: body.id, name: body.name })),
+      bodies: sim.bodies.list.filter((body) => !body.isStar && !body.isSpace && body.id !== vessel.bodyId).map((body) => ({ id: body.id, name: body.name })),
       targetBodyId: target && target.kind === 'body' ? target.id : null,
       fuelCruiseMS: fuelCruise(vessel),
     });
