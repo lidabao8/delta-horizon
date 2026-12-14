@@ -1,8 +1,10 @@
 import { bodyStateAt, getBody } from '../bodies/system';
+import { addVelocities } from '../math/relativity';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
 import { nodesAfterSphereChange } from './nodes';
+import { relativisticSpeedMS } from './shipClock';
 import type { VesselState } from './state';
 
 /**
@@ -31,7 +33,13 @@ export function changeBody(vessel: VesselState, toBodyId: string, timeS: number,
     throw new Error(`${from.name} and ${to.name} are not parent and child.`);
   }
   const newR = { x: r.x + sign * shift.r.x, y: r.y + sign * shift.r.y };
-  const newV = { x: v.x + sign * shift.v.x, y: v.y + sign * shift.v.y };
+  let newV = { x: v.x + sign * shift.v.x, y: v.y + sign * shift.v.y };
+  // Milestone R: above the relativity threshold (before or after) velocities add as in special relativity, so a hand-off past a
+  // moving body can never reach c. Below it the line above is today's, unchanged.
+  const threshold = relativisticSpeedMS(sim.catalog.tuning);
+  if (Math.hypot(v.x, v.y) >= threshold || Math.hypot(newV.x, newV.y) >= threshold) {
+    newV = addVelocities({ x: sign * shift.v.x, y: sign * shift.v.y }, v);
+  }
 
   return {
     ...vessel,

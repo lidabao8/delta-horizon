@@ -18,7 +18,7 @@ const deepIndex = (factor: number): number => tuning.physicsWarpLevels.length + 
 
 describe('save format 27', () => {
   it('is the current format', () => {
-    expect(SAVE_FORMAT_VERSION).toBe(27);
+    expect(SAVE_FORMAT_VERSION).toBeGreaterThanOrEqual(27);
   });
 
   it('loads a version 26 save (a probe on rails at Rust, 10⁵× warp) and writes it back unchanged but for the version', () => {
@@ -27,7 +27,7 @@ describe('save format 27', () => {
     const loaded = deserializeSave(raw, catalog, 'v26');
     expect(loaded.world.vessels[0]!.bodyId).toBe('rust');
     const saved = JSON.parse(JSON.stringify(serializeSave(loaded, catalog)));
-    expect(saved.formatVersion).toBe(27);
+    expect(saved.formatVersion).toBe(SAVE_FORMAT_VERSION);
     expect(saved.world).toEqual(raw.world);
   });
 

@@ -929,6 +929,8 @@ function advanceFlying(
       velocityReference,
       propellant,
       parachute,
+      // Milestone R: the time its own clock fell behind in this step (only above the relativity threshold; absent otherwise).
+      ...(lagGainS > 0 ? { clockLagS: (vessel.clockLagS ?? 0) + lagGainS } : {}),
     },
     events,
   };

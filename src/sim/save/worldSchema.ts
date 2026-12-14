@@ -123,6 +123,8 @@ export const VesselSchema = z.strictObject({
   heat: z
     .strictObject({ timeS: finite, tempsK: z.record(z.string(), finite.positive()), ablatorKg: z.record(z.string(), finite.nonnegative()) })
     .optional(),
+  /** How far its own clock is behind home time, s (Milestone R, format 28); absent: 0. */
+  clockLagS: finite.nonnegative().optional(),
 });
 
 const RulesSchema = z.strictObject({

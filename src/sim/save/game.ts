@@ -22,7 +22,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 27;
+export const SAVE_FORMAT_VERSION = 28;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -340,6 +340,9 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   // Version 27 (Milestone N, 2026-12-13): a vessel may be in the Neighborhood (the space between the stars) or in Cinder's system,
   // and the warp may be a deep level (10⁷× or 10⁸×, saved as rails). Nothing an older save holds changes.
   26: (file) => file,
+  // Version 28 (Milestone R, 2026-12-14): a vessel's `clockLagS`, how far its own clock is behind home time. Optional, and absent
+  // in older saves, which means 0: no vessel could go fast enough for its clock to fall behind before.
+  27: (file) => file,
 };
 
 /** Each tank's capacity (kg) of a raw vessel and its docked partners, by the key its propellant is stored under. */

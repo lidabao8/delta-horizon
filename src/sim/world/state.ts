@@ -142,6 +142,11 @@ export interface VesselState {
   readonly fusion?: Readonly<Record<string, FusionEngineState>>;
   /** The burn program it is running (2026-12-05, format 22), only ever on the flown vessel; absent: none. */
   readonly burnProgram?: BurnProgram;
+  /**
+   * How far its own clock is behind home time, in seconds (Milestone R, format 28): ship time is the world's time minus this.
+   * It grows only above `relativity.thresholdFractionOfC` of c (see `world/shipClock.ts`). Absent: 0.
+   */
+  readonly clockLagS?: number;
 }
 
 /** One experiment's result: which part ran it, and the key `experiment@body:band[#region]`. */

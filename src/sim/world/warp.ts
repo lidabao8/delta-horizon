@@ -21,6 +21,7 @@ import { burnAdvanceFlown, burnSpanS, burnWarpBlocker } from './burnWarp';
 import { catchUpCharge } from './charge';
 import { catchUpLanded, landedHeatFailureInS } from './surfaceHeat';
 import { capDeepWarp, topOfferedWarpIndex, topRailsIndex } from './deepWarp';
+import { advanceRailsClocks } from './shipClock';
 
 /** Every warp level in order: the physics levels, then the rails levels, then the deep levels offered between the stars (Milestone N). */
 export const warpLevels = (tuning: Tuning): number[] => [...tuning.physicsWarpLevels, ...tuning.railsWarpLevels, ...tuning.deepSpaceWarpLevels];
@@ -337,7 +338,8 @@ function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepR
   const capped = capDeepWarp(ticked.world, sim);
   const rails = capped ? { world: capped.world, events: [...ticked.events, ...capped.events] } : ticked;
   const burned = burnAdvanceFlown({ ...rails.world, timeS: world.timeS }, rails.world.timeS, sim);
-  let next = burned.world;
+  // Milestone R: the clocks of the vessels on rails (the flown one's clock moves in its own steps).
+  let next = advanceRailsClocks(burned.world, world.timeS, sim);
   const out = [...events, ...rails.events, ...burned.events];
   const stopped = activeVessel(next);
   if (burned.ended === 'engines' && stopped && stopped.motion.kind === 'physics' && railsBlocker(stopped, sim) === null) {
@@ -397,8 +399,10 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     // Milestone N: into a star's system from between the stars, the deep levels end.
     const capped = capDeepWarp(ticked.world, sim);
     const result = capped ? { world: capped.world, events: [...ticked.events, ...capped.events] } : ticked;
+    // Milestone R: the clocks of the vessels on rails, before anything that runs on them.
+    const clocked = advanceRailsClocks(result.world, current.timeS, sim);
     // Heat and crush of a standing vessel's ground are caught up across the whole tick (Milestone 11d).
-    const ground = catchUpLanded(result.world, current.timeS, sim);
+    const ground = catchUpLanded(clocked, current.timeS, sim);
     // Charge is caught up across the whole tick too (Milestone 9), along each vessel's path at the start of the tick.
     const charged = catchUpCharge(current, ground.world, sim);
     // Fusion fuel boils off and scoops collect across the tick too (Milestone F).
@@ -408,6 +412,7 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
   }
 
   const steps = warpFactor(current, tuning);
+  const startS = current.timeS;
   // With nothing flown (the tracking station) every step runs, so the level shown is the speed delivered.
   const flownAtStart = activeVessel(current) !== undefined;
   for (let i = 0; i < steps; i += 1) {
@@ -439,6 +444,7 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
       break;
     }
   }
-  const career = updateCareer(current, sim);
+  // Milestone R: the clocks of the vessels on rails over the tick's steps.
+  const career = updateCareer(advanceRailsClocks(current, startS, sim), sim);
   return { world: career.world, events: [...events, ...career.events] };
 }

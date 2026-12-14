@@ -171,6 +171,8 @@ export function separateStage(world: WorldState, vessel: VesselState, decouplerI
       docked: [],
       controlPartId: null,
       disabledEngines: [],
+      // A dropped stage carries the clock of the vessel it came from (Milestone R); absent below the threshold, as on every vessel today.
+      ...(vessel.clockLagS !== undefined ? { clockLagS: vessel.clockLagS } : {}),
     };
   });
 

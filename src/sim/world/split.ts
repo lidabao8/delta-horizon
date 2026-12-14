@@ -8,6 +8,7 @@ import { rebuild, unitOf, unitsOf, type Edge, type Unit, type Units } from './do
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
 import { shareCharge } from './charge';
+import { inheritClock } from './shipClock';
 import { NO_TRANSLATE, scienceOf, type VesselState, type WorldState } from './state';
 import { isTargetMode } from '../flight/sas';
 
@@ -181,7 +182,8 @@ export function splitVessel(
       translate: flown ? vessel.translate : NO_TRANSLATE,
       sasMode: flown ? vessel.sasMode : restingMode,
     };
-    return rebuild(pieces, piece.root, base, flown ? vessel.controlPartId : null, (edge) => piece.members.includes(edge.a) && piece.members.includes(edge.b)).vessel;
+    // Every piece carries the clock of the vessel it came from (Milestone R): a partner undocked does not get back its old one.
+    return inheritClock(vessel, rebuild(pieces, piece.root, base, flown ? vessel.controlPartId : null, (edge) => piece.members.includes(edge.a) && piece.members.includes(edge.b)).vessel);
   });
   const inertias = records.map((record) => massProps(vesselAssembly(record, catalog), record.propellant).inertiaKgM2);
   const allPushes: Push[] = [...pushes];
