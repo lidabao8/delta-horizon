@@ -37,7 +37,10 @@ import { formatClock, formatDistance, formatSpeed } from '../ui/format';
 import { airAt, airFlow } from '../sim/bodies/atmosphere';
 import { bodyRotationAt, surfaceStateAt } from '../sim/bodies/rotation';
 import { bodyRootStateAt, bodyStarStateAt, getBody, starOf, type Body } from '../sim/bodies/system';
-import { farStarColor, farStarLook, starLightTint, type FarStar } from '../render/flightView/farStars';
+import { farStarColor, seenFarStar, starLightTint, type FarStar } from '../render/flightView/farStars';
+import type { SkyMotion } from '../render/flightView/aberration';
+import { relativisticVelocity } from '../sim/world/shipClock';
+import { SPEED_OF_LIGHT_MS } from '../sim/math/units';
 import { sunlightAt } from '../sim/power/sunlight';
 import { FIXED_DT_S } from '../sim/constants';
 import { TWO_PI, angleDelta, wrapPi } from '../sim/math/angles';
@@ -671,7 +674,7 @@ export class FlightScene {
       ...(flags.length > 0 ? { flags } : {}),
       night,
       ...(star ? { sunFromBodyRad: Math.atan2(-star.y, -star.x) } : {}),
-      ...this.starSky(body, focus, ownStar, timeS),
+      ...this.starSky(body, focus, ownStar, timeS, active ? this.skyMotion(active, timeS) : null),
     };
     this.view.update(frame);
     this.lastFrame = frame;
@@ -694,7 +697,13 @@ export class FlightScene {
    * Milestone N: the other stars as points in the sky (in their real direction, brighter when near and luminous), and the light of
    * the vessel's own star. Around Halcyon its light is left as it was (no tint) so nothing there changes.
    */
-  private starSky(body: Body, focus: Vec2, ownStar: Body | null, timeS: number): Pick<FlightFrame, 'farStars' | 'starLightTint' | 'starGlowColor'> {
+  private starSky(
+    body: Body,
+    focus: Vec2,
+    ownStar: Body | null,
+    timeS: number,
+    motion: SkyMotion | null,
+  ): Pick<FlightFrame, 'farStars' | 'starLightTint' | 'starGlowColor' | 'skyMotion'> {
     const bodyRoot = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
     const here = { x: bodyRoot.x + focus.x, y: bodyRoot.y + focus.y };
     const farStars: FarStar[] = [];
@@ -703,14 +712,24 @@ export class FlightScene {
       const at = star.fixedPositionM ?? VEC_ZERO_2;
       const dx = at.x - here.x;
       const dy = at.y - here.y;
-      const look = farStarLook(star.luminosity, Math.hypot(dx, dy));
-      farStars.push({ directionRad: Math.atan2(dy, dx), color: farStarColor(star.temperatureK ?? 5_800), ...look });
+      farStars.push(seenFarStar(Math.atan2(dy, dx), Math.hypot(dx, dy), star.luminosity, star.temperatureK ?? 5_800, motion));
     }
     const tinted = ownStar && !body.isSpace && ownStar.temperatureK !== undefined && ownStar.id !== 'halcyon';
     return {
       ...(farStars.length > 0 ? { farStars } : {}),
+      ...(motion ? { skyMotion: motion } : {}),
       ...(tinted ? { starLightTint: starLightTint(ownStar.temperatureK!), starGlowColor: farStarColor(ownStar.temperatureK!) } : {}),
     };
+  }
+
+  /**
+   * Milestone R: the flown vessel's motion as the sky sees it (direction and β), or null below the relativity threshold, where the
+   * sky is drawn exactly as before.
+   */
+  private skyMotion(vessel: VesselState, timeS: number): SkyMotion | null {
+    const v = relativisticVelocity(vessel, timeS, this.sim);
+    if (v === null) return null;
+    return { directionRad: Math.atan2(v.y, v.x), beta: Math.min(0.999_999_999, Math.hypot(v.x, v.y) / SPEED_OF_LIGHT_MS) };
   }
 
   /** Everything the map should show right now. */

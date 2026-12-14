@@ -31,6 +31,7 @@ import { terrainHeightM } from '../../sim/bodies/terrain';
 import { AMBIENT, PartLightingFilter, lightInDrawing, litShapes } from '../partLighting';
 import { StarLayer } from './stars';
 import type { FarStar } from './farStars';
+import type { SkyMotion } from './aberration';
 import { drawBell, engineKind } from '../parts/engines';
 import { smoothPen, tierFor, withTier, type Tier } from '../parts/kit';
 import { InflationTracker } from './inflation';
@@ -162,6 +163,8 @@ export interface FlightFrame {
   readonly farStars?: readonly FarStar[];
   readonly starLightTint?: readonly [number, number, number];
   readonly starGlowColor?: number;
+  /** Milestone R: the flown vessel's motion above the relativity threshold (stars aberrated and Doppler shifted); none: as before. */
+  readonly skyMotion?: SkyMotion;
 }
 
 /**
@@ -352,6 +355,7 @@ export class FlightView {
     const flown = frame.vessels.find((v) => v.label === null && !v.debris) ?? frame.vessels[0];
     const airHere = flown ? flown.pressureFraction : 0;
     // The sun's glow fades out as the map fades in (the map shows the star itself instead).
+    this.stars.setMotion(frame.skyMotion ?? null);
     this.stars.setFarStars(frame.farStars ?? [], camera.screenWidth, camera.screenHeight, frame.starGlowColor ?? 0xffffff);
     this.stars.setSun(flown?.sunRad ?? null, flown?.sunlit === false ? 0 : Math.max(0, 1 - airHere * 4), camera.screenWidth, camera.screenHeight, 1 - (frame.mapFade ?? 0));
 

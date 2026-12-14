@@ -40,18 +40,27 @@ export const clockRateAt = (speedMS: number, tuning: Tuning): number => 1 - lagR
  * game costs no orbit propagation.
  */
 export function relativisticGamma(vessel: VesselState, timeS: number, sim: SimContext): number | null {
+  const v = relativisticVelocity(vessel, timeS, sim);
+  if (v === null) return null;
+  const lag = lagRateAt(Math.hypot(v.x, v.y), sim.catalog.tuning);
+  return lag > 0 ? 1 / (1 - lag) : null;
+}
+
+/**
+ * A vessel's velocity relative to its body (m/s) when it moves above the threshold at home time `timeS`, or null below it, landed,
+ * or with no relativity in the tuning. The flight view's sky (aberration and Doppler) reads it.
+ */
+export function relativisticVelocity(vessel: VesselState, timeS: number, sim: SimContext): { x: number; y: number } | null {
   const tuning = sim.catalog.tuning;
   if (!tuning.relativity || vessel.motion.kind === 'landed') return null;
-  let speedMS: number;
+  let v: { x: number; y: number };
   if (vessel.motion.kind === 'rails') {
     if (!(railsTopSpeedMS(vessel, sim) >= relativisticSpeedMS(tuning))) return null;
-    const v = railsStateAt(vessel, timeS, sim).v;
-    speedMS = Math.hypot(v.x, v.y);
+    v = railsStateAt(vessel, timeS, sim).v;
   } else {
-    speedMS = Math.hypot(vessel.motion.v.x, vessel.motion.v.y);
+    v = vessel.motion.v;
   }
-  const lag = lagRateAt(speedMS, tuning);
-  return lag > 0 ? 1 / (1 - lag) : null;
+  return lagRateAt(Math.hypot(v.x, v.y), tuning) > 0 ? v : null;
 }
 
 /**
