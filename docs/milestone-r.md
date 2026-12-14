@@ -93,7 +93,7 @@ On every vessel above the threshold (flown or not), each of these gets the vesse
   - γ (for example "γ 1.218") and the speed as a fraction of c (Milestone N already shows the fraction between the stars; it now shows inside a system too, above the threshold)
   - "home days per ship day" (equal to γ, written as a rate)
   - the distance to the target star **as seen from the ship**: the part along the motion divided by γ, labeled "seen from the ship"
-- **The map stays in home measures** (it is the home chart): distances and times on the map are home ones. The trip planner shows both.
+- **The map shows both** (user, 2026-12-14): its distance readouts give the home distance and, for the flown vessel above the threshold, the distance as seen from the ship beside it. Map drawing and times stay in home measures. The trip planner shows both times.
 - All of this comes from `world/interstellarReadouts.ts` (extended) and a new `world/shipClock.ts`, so the HUD shows what the sim does.
 
 ### 1.8 The look
@@ -179,7 +179,7 @@ Each step ends with its tests passing (`VITEST_MAX_WORKERS=3 npx vitest run <fil
 - *Flight-sensitive.* Run flight-check.
 
 **R8. HUD and map readouts**
-- The readouts of section 1.7 (the distance "seen from the ship" only if the user says yes to C4), mission time in ship time, the warp indicator. Look once in the browser if one is available.
+- The readouts of section 1.7 (the distance "seen from the ship" on the HUD, and both distances on the map), mission time in ship time, the warp indicator. Look once in the browser if one is available.
 - *Readouts only.*
 
 **R9. The look**
@@ -204,7 +204,7 @@ Each step ends with its tests passing (`VITEST_MAX_WORKERS=3 npx vitest run <fil
 
 ## 5. Questions for the user (asked before building)
 
-**Answers (user, 2026-12-14):** Q8 yes (the 0.02 floor between the stars); C1 yes; C2 changed (every vessel keeps its own clock); C3 and C6 yes (they were in the same answer as the clocks); C4 open; C5 yes; C7 yes.
+**Answers (user, 2026-12-14):** Q8 yes (the 0.02 floor between the stars); C1 yes; C2 changed (every vessel keeps its own clock); C3 and C6 yes (they were in the same answer as the clocks); C4 the HUD shows the contracted distance and the map shows both; C5 yes; C7 yes.
 
 **Q8 from the umbrella plan: boil-off between the stars.** Today's floor (`boilOffSunFloor` 0.25) loses about 0.125% of deuterium a day. On the 1 g trip to Cinder that is about 44% of unprotected deuterium (counting ship time); on a slow multi-year coast nearly all of it.
 - *Recommended:* add a separate, lower floor between the stars, `boilOffInterstellarFloor` = 0.02, used only while the vessel is in the Neighborhood (no star's light at all). The 1 g trip then loses about 4.5%. Inside every star system the floor stays 0.25, so nothing round Halcyon changes. Milestone X's "Zero boil-off cryo" node can later take it to 0.
@@ -214,7 +214,7 @@ Each step ends with its tests passing (`VITEST_MAX_WORKERS=3 npx vitest run <fil
 - **C1. The threshold:** exactly 1% of c, judged on the speed relative to the parent body at the start of each step. *Recommended as written.*
 - **C2. Background ships' clocks:** **answered (user, 2026-12-14): every ship runs on its own clock all the time**, flown or not. (The recommendation had been home time for background vessels.)
 - **C3. Physics levels in ship time** (1× to 16× take γ times more fixed steps). *Recommended*, so that 1× is the crew's real time. The other choice is to apply ship time only at the rails and deep levels.
-- **C4. Contracted distance only on the HUD;** the map keeps home distances. *Recommended.* **Still open:** the user asked what it is (length contraction); the HUD distance readout waits for their answer.
+- **C4. Contracted distance:** **answered (user, 2026-12-14): the HUD shows the contracted distance; the map shows both** the home distance and the contracted one.
 - **C5. The look per star point instead of a full-screen filter** (a departure from the outline's "a Pixi filter"). *Recommended*: exact, cheap, and the sky is only points.
 - **C6. Mission time counts ship time.** *Recommended.*
 - **C7. Relativistic trips flown with infinite propellant in R** (no drive can do it before Milestone A), and the planner shows the real propellant need. *Recommended.*
