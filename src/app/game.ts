@@ -53,6 +53,7 @@ import { PumpPanel } from '../ui/pumpPanel';
 import { BurnProgramPanel } from '../ui/burnProgramPanel';
 import { programReadout } from '../sim/world/burnProgram';
 import { flipBurnCruiseMS } from '../sim/world/flipBurn';
+import { planTrip } from '../sim/world/relPlanner';
 import { deltaVLeft } from '../sim/world/flightPlanning';
 import { burnNode } from '../sim/world/nodes';
 import { ExperimentPanel } from '../ui/experimentPanel';
@@ -1566,6 +1567,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       bodies: sim.bodies.list.filter((body) => !body.isStar && !body.isSpace && body.id !== vessel.bodyId).map((body) => ({ id: body.id, name: body.name })),
       targetBodyId: target && target.kind === 'body' ? target.id : null,
       fuelCruiseMS: fuelCruise(vessel),
+      trip: (bodyId, accelMS2, cruiseMS) => planTrip(vessel, bodyId, scene.state.timeS, sim, accelMS2, cruiseMS, scene.state.rules.infinitePropellant === true),
     });
   };
   // The experiments panel (Milestone 8e): the flown vessel's instruments and their Run buttons.

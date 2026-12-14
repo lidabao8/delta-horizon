@@ -806,6 +806,11 @@ function validProgram(program: BurnProgram): boolean {
     case 'deltaV':
       return Number.isFinite(program.leftMS) && program.leftMS > 0;
     case 'flipBurn':
-      return program.cruiseMS === undefined || (Number.isFinite(program.cruiseMS) && program.cruiseMS > 0);
+      return (
+        (program.cruiseMS === undefined || (Number.isFinite(program.cruiseMS) && program.cruiseMS > 0)) &&
+        (program.accelMS2 === undefined || (Number.isFinite(program.accelMS2) && program.accelMS2 > 0)) &&
+        // Milestone R: set by the program itself on a trip to another star, never asked for.
+        program.interstellar === undefined
+      );
   }
 }

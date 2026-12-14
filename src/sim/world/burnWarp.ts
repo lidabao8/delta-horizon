@@ -211,7 +211,11 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
     const target = soiTarget(vessel, timeS, sim);
     if (target !== null) {
       events.push(soiChangedEvent(vessel, target, timeS));
+      const between = inFreeSpace(vessel, sim);
       vessel = changeBody(vessel, target, timeS, sim);
+      // Milestone R: into a star's system from between the stars the tick ends here, so the deep levels end there (the rest of a
+      // tick at 1e8× would otherwise be flown on among the planets).
+      if (between && !inFreeSpace(vessel, sim)) break;
     }
   }
   const vessels = vessel ? world.vessels.map((candidate) => (candidate.id === vessel!.id ? vessel! : candidate)) : world.vessels.filter((candidate) => candidate.id !== world.activeVesselId);

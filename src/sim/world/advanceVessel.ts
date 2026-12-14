@@ -560,6 +560,10 @@ function advanceFlying(
     events.push(...burnouts(vessel, burning, after, timeS + elapsedS));
     burning = after;
     next = { ...next, pools: poolAmounts(plan) };
+    // Milestone R: with infinite propellant the pools refill from nothing, so the mass is back to the whole vessel's (the fixed
+    // mass must not take the refilled pools out of itself). Only a step longer than a pool lasts gets here: the long steps between
+    // the stars; burn warp's steps elsewhere are far shorter than any pool, so every flight before this is unchanged.
+    if (flightRules.infinitePropellant) massKg = props.massKg;
   }
 
   let r = { x: next.rx, y: next.ry };

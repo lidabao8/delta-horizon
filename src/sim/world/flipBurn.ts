@@ -31,15 +31,22 @@ export interface FlipBurnProgram {
   readonly cruiseMS?: number;
   /** Coasting at the cruise speed, engines off: the vessel may go on rails. */
   readonly coasting?: true;
+  /** Milestone R: the proper acceleration chosen for a trip to another star (m/s²); absent: what the engines give. */
+  readonly accelMS2?: number;
+  /**
+   * Milestone R: the trip began in another star system (set by the program, never by a command). Arriving from that far, the
+   * star is often between the ship and a fast inner planet; the trip then flies on instead of ending (see `tripRefusal`).
+   */
+  readonly interstellar?: true;
 }
 
 /** Share of the full acceleration the stopping profile counts on: the rest is margin for gravity and mass change. */
-const PROFILE_SHARE = 0.8;
+export const PROFILE_SHARE = 0.8;
 /** Coasting begins within this of the wanted velocity (m/s, or share of the cruise speed, whichever is more)... */
-const COAST_ENTER_MS = 2;
-const COAST_ENTER_SHARE = 0.002;
+export const COAST_ENTER_MS = 2;
+export const COAST_ENTER_SHARE = 0.002;
 /** ...and ends (a correcting burn) when drift grows past this share of the cruise speed. */
-const COAST_EXIT_SHARE = 0.05;
+export const COAST_EXIT_SHARE = 0.05;
 /** A coast is begun only if it would last at least this long (s): deep in a planet's well it would not, and burning on is better than relighting. */
 const MIN_COAST_S = 600;
 const MIN_COAST_SAMPLES = 12;
@@ -47,9 +54,9 @@ const MIN_COAST_SAMPLES = 12;
 const ARRIVE_SLACK = 1.05;
 const ARRIVE_MS = 2;
 /** Departing a sphere: a planet's own surroundings where the push may not point at it, as a share of its sphere. */
-const NEAR_SHARE = 0.2;
+export const NEAR_SHARE = 0.2;
 /** Departing, the escape burn runs only while prograde lies within about 37° of the way the ship must go (cos). */
-const DEPART_LINED_COS = 0.8;
+export const DEPART_LINED_COS = 0.8;
 /** The share of the Δv on board the default cruise speed leaves spare (for the arrival's circle and corrections). */
 const CRUISE_SPARE = 0.25;
 
@@ -135,7 +142,7 @@ function meanPullMS2(bodyId: string, r: Vec2, targetId: string, timeS: number, s
 }
 
 /** Whether `targetId` is `bodyId` or lies within its sphere (a moon of it, say). */
-function holds(system: BodySystem, bodyId: string, targetId: string): boolean {
+export function holds(system: BodySystem, bodyId: string, targetId: string): boolean {
   for (let id: string | null = targetId; id !== null; id = getBody(system, id).parentId) if (id === bodyId) return true;
   return false;
 }
@@ -182,7 +189,7 @@ function relative(r: Vec2, v: Vec2, bodyId: string, targetId: string, timeS: num
 export type FlipRefusal = 'root' | 'interstellar' | 'sameBody' | 'starInWay' | 'planetInWay' | 'weakEngines' | 'notBurnWarp';
 
 /** The closest the straight line from `a` to `b` passes to the origin (m). */
-function lineMissM(a: Vec2, b: Vec2): number {
+export function lineMissM(a: Vec2, b: Vec2): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const lengthSq = dx * dx + dy * dy;
@@ -191,9 +198,9 @@ function lineMissM(a: Vec2, b: Vec2): number {
 }
 
 /** The straight line to the target must keep this many of the star's radii clear of it. */
-const STAR_CLEAR_RADII = 3;
+export const STAR_CLEAR_RADII = 3;
 /** The engines must push at least this many times the star's pull where the ship is. */
-const MIN_THRUST_TO_STAR_PULL = 10;
+export const MIN_THRUST_TO_STAR_PULL = 10;
 
 export function flipRefusal(vessel: VesselState, program: FlipBurnProgram, timeS: number, engines: readonly StackPart[], sim: SimContext): FlipRefusal | null {
   const system = sim.bodies;
@@ -339,7 +346,7 @@ export function flipGuidance(vessel: VesselState, program: FlipBurnProgram, time
   };
 }
 
-const withoutCoast = (program: FlipBurnProgram): FlipBurnProgram => {
+export const withoutCoast = (program: FlipBurnProgram): FlipBurnProgram => {
   if (!program.coasting) return program;
   const { coasting: _dropped, ...rest } = program;
   return rest;
