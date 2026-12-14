@@ -75,6 +75,16 @@ export const zoomByWheel = (zoom: number, wheelDeltaY: number): number =>
  * up); the alignment blends out by `noneAboveM`, above which the view holds
  * its orientation in non-rotating space.
  */
+/**
+ * 2026-12-13 (the user: "camera tilts to match planet when you enter atmosphere"): the altitudes between which the camera
+ * turns to the local horizon. A world with air: from its top (none) down to 70% of it (full), so the view levels as the
+ * vessel enters the air. An airless world keeps the tuning's fixed band.
+ */
+export function alignmentBand(atmosphereTopM: number | undefined, fallbackFullBelowM: number, fallbackNoneAboveM: number): { readonly fullBelowM: number; readonly noneAboveM: number } {
+  if (!(atmosphereTopM && atmosphereTopM > 0)) return { fullBelowM: fallbackFullBelowM, noneAboveM: fallbackNoneAboveM };
+  return { fullBelowM: atmosphereTopM * 0.7, noneAboveM: atmosphereTopM };
+}
+
 export class VerticalAlignment {
   /** How far local vertical has turned from world +y, tracked without wrapping so it never jumps. */
   private turnRad = 0;
@@ -101,4 +111,18 @@ export class VerticalAlignment {
     this.previousVerticalRad = null;
     this.turnRad = 0;
   }
+}
+
+/** How fast a wheel zoom eases to where it was sent, per second in log space: about 90% of the way in a quarter of a second. */
+export const ZOOM_EASE_PER_S = 9;
+
+/**
+ * 2026-12-12: one frame of a zoom easing toward its target (both px per m), in log space, so every wheel step glides in
+ * instead of jumping. After a long gap (a hidden tab) it lands on the target.
+ */
+export function easeZoom(zoom: number, target: number, dtS: number, ratePerS = ZOOM_EASE_PER_S): number {
+  if (zoom === target || !(dtS > 0)) return zoom;
+  if (dtS >= 0.5) return target;
+  const next = zoom * Math.pow(target / zoom, 1 - Math.exp(-ratePerS * dtS));
+  return Math.abs(Math.log(target / next)) < 1e-3 ? target : next;
 }

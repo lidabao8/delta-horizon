@@ -66,6 +66,11 @@ export interface LegShape {
   readonly strutM: number;
   readonly housingM: number;
   readonly padM: number;
+  /**
+   * The outer sleeve's length (m, 2026-12-13): fixed, the whole leg as it lies folded, so the rod slides out of it as the leg reaches
+   * out and the sleeve never stretches. Left out: the sleeve covers the upper part of the strut, whatever its length (as before).
+   */
+  readonly sleeveM?: number;
 }
 
 /**
@@ -90,12 +95,17 @@ export function drawLegShape(g: Pen, leg: LegShape): void {
     const by = hinge.y + uy * to * length;
     g.poly([ax + nx, ay + ny, bx + nx, by + ny, bx - nx, by - ny, ax - nx, ay - ny]).fill(color);
   };
-  // The rod, the sleeve over its upper part, and the collar between.
-  strip(0.5, 1, strutM * 0.55, PALETTE.metalLight);
-  if (lod(2)) strip(0.5, 0.98, strutM * 0.14, PALETTE.bolt);
-  strip(0, 0.56, strutM, PALETTE.metalMid);
-  if (lod(1)) strip(0.04, 0.54, strutM * 0.25, shade(PALETTE.metalMid, 1.2));
-  strip(0.52, 0.58, strutM * 1.25, PALETTE.metalDark);
+  // The rod, the sleeve over its upper part, and the collar at the sleeve's mouth. With a fixed sleeve (2026-12-13) the sleeve is
+  // always that long (never past the pad) and the rod shows only where it has slid out of it; folded, the sleeve is the whole leg.
+  const sleeveEnd = leg.sleeveM === undefined ? 0.56 : Math.min(1, leg.sleeveM / length);
+  const collar = leg.sleeveM === undefined ? 0.06 : Math.min(sleeveEnd, (strutM * 0.5) / length);
+  if (sleeveEnd < 1) {
+    strip(Math.max(0, sleeveEnd - 0.06), 1, strutM * 0.55, PALETTE.metalLight);
+    if (lod(2)) strip(sleeveEnd, 1 - Math.min(0.02, (1 - sleeveEnd) / 4), strutM * 0.14, PALETTE.bolt);
+  }
+  strip(0, sleeveEnd, strutM, PALETTE.metalMid);
+  if (lod(1)) strip(0.04 * sleeveEnd, sleeveEnd - collar, strutM * 0.25, shade(PALETTE.metalMid, 1.2));
+  strip(sleeveEnd - collar, Math.min(1, sleeveEnd + (leg.sleeveM === undefined ? 0.02 : 0)), strutM * 1.25, PALETTE.metalDark);
   // The foot pad: a sole wider than its top, with a light rim.
   g.poly([foot.x - half, foot.y, foot.x + half, foot.y, foot.x + half * 0.7, foot.y + padM, foot.x - half * 0.7, foot.y + padM]).fill(PALETTE.metalDark);
   g.rect(foot.x - half * 0.7, foot.y + padM * 0.72, padWidthM * 0.7, padM * 0.28).fill(PALETTE.metalMid);

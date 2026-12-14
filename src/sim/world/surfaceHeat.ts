@@ -30,7 +30,8 @@ export function landedEffects(vessel: VesselState, longitudeRad: number, fromS: 
     return { vessel: null, events };
   };
 
-  if (tuning.structure && structureFailure && body.atmosphere) {
+  // 2026-12-13 (the user): only gas giants crush, and nothing stands on one, so this is kept for a giant's floor alone.
+  if (tuning.structure && structureFailure && body.atmosphere && body.gasGiant) {
     const pressurePa = airAt(body, 0).pressurePa;
     // Most worlds' air is far below anything's limit: look at the parts only when it is not.
     const weakestPa = Math.min(tuning.structure.defaultMaxAmbientPressurePa ?? Infinity, ...Object.values(sim.catalog.parts).map((part) => part.maxAmbientPressurePa ?? Infinity));

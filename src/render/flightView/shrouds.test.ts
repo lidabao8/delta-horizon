@@ -35,7 +35,7 @@ describe('decoupler shrouds', () => {
 });
 
 describe('the shroud over a tucked engine', () => {
-  it('stands on the decoupler top face, not over the decoupler, and reaches the engine top', () => {
+  it('comes down to the tucked engine\'s bottom, so the overlap looks like the shroud, and reaches the engine top', () => {
     const engineH = catalog.parts['engine-a']!.heightM;
     const decouplerH = catalog.parts['decoupler']!.heightM;
     const depth = decouplerH / 2;
@@ -52,7 +52,10 @@ describe('the shroud over a tucked engine', () => {
     const engine = assembly.allParts.find((part) => part.instanceId === 'engine')!;
     const [shroud] = shroudsOf(assembly, false);
     expect(shroud).toBeDefined();
-    expect(shroud!.bottomY).toBeCloseTo(dec.bottomM + dec.heightM, 9);
+    expect(engine.bottomM).toBeLessThan(dec.bottomM + dec.heightM - 0.01);
+    expect(shroud!.bottomY).toBeCloseTo(engine.bottomM, 9);
+    expect(shroud!.bottomY).toBeGreaterThan(dec.bottomM);
+    expect(shroud!.diameterM).toBeCloseTo(dec.diameterM, 9);
     expect(shroud!.bottomY + shroud!.heightM).toBeCloseTo(engine.bottomM + engine.heightM, 9);
   });
 });

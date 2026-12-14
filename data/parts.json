@@ -231,7 +231,8 @@
       "sideMount": true,
       "leg": {
         "reachBelowM": 2.08,
-        "reachOutM": 0.64
+        "reachOutM": 0.64,
+        "suspension": { "strokeM": 0.4, "springNPerM": 160000, "damperNsPerM": 30000 }
       },
       "maxAmbientPressurePa": 3000000
     },
@@ -1080,7 +1081,7 @@
             "ispSlS": 2500
           },
           "ignitionKg": 10,
-          "ignitionJ": 1000000,
+          "ignitionJ": 0,
           "spoolS": 30,
           "powerW": 30000,
           "wasteW": 6000000
@@ -1113,7 +1114,7 @@
             "ispSlS": 1500
           },
           "ignitionKg": 40,
-          "ignitionJ": 4000000,
+          "ignitionJ": 0,
           "spoolS": 45,
           "powerW": 100000,
           "wasteW": 30000000

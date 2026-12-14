@@ -76,7 +76,8 @@ describe('SAS target and radial modes', () => {
       let world = overLumen(legLander(), LEGS_OUT);
       world = { ...world, vessels: world.vessels.map((v) => ({ ...v, sasMode: mode })) };
       world = apply(world, { type: 'setTarget', kind: 'body', id: 'cradle' });
-      for (let i = 0; i < 120 && activeVessel(world)!.motion.kind !== 'landed'; i += 1) world = stepWorld(world, [], sim).world;
+      // On sprung legs it lands once it has settled, which takes a few seconds (2026-12-12; it was 120 steps).
+      for (let i = 0; i < 600 && activeVessel(world)!.motion.kind !== 'landed'; i += 1) world = stepWorld(world, [], sim).world;
       const vessel = activeVessel(world)!;
       expect(vessel.motion.kind, mode).toBe('landed');
       expect(vessel.sasMode, mode).toBe('hold');

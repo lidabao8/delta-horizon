@@ -1,4 +1,4 @@
-import { bodyRootStateAt, getBody, type BodySystem } from '../bodies/system';
+import { bodyRootStateAt, getBody, starOf, type BodySystem } from '../bodies/system';
 import { timeToRadius } from '../orbit/events';
 import { propagateKepler, type StateVector } from '../orbit/kepler';
 
@@ -19,7 +19,8 @@ export function aimedTransferFromOrbit(
   missM: number,
 ): { readonly state: StateVector; readonly burnMS: number } {
   const cradle = getBody(bodies, 'cradle');
-  const sun = getBody(bodies, 'halcyon');
+  // The home world's star (Milestone N: no longer found as the root).
+  const sun = starOf(bodies, cradle.id)!;
   const r1 = cradle.radiusM + parkingAltitudeM;
   const vCircular = Math.sqrt(cradle.mu / r1);
   const target = bodyRootStateAt(bodies, targetId, startS + flightS).r;

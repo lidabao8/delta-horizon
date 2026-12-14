@@ -1,24 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   TITANUS_RINGS,
-  bandPolygon,
-  buildGasGiantStyle,
   darkenColor,
-  drawGasGiantDisc,
   drawPlanetRings,
   mixColor,
   ringArcPolygon,
+  ringGridSteps,
   ringShadowHalfAngle,
-  type GasGiantPalette,
   type MapGraphics,
 } from './gasGiantMap';
-
-const TEMPEST_PALETTE: GasGiantPalette = {
-  baseColor: 0xc99a6b,
-  beltColor: 0x7a5236,
-  zoneColor: 0xf0dcc0,
-  hazeColor: 0xd8b48a,
-};
 
 function mockGraphics(): {
   g: MapGraphics;
@@ -72,36 +62,6 @@ describe('gasGiantMap', () => {
     expect(darkenColor(0x804020, 0.5)).toBe(0x402010);
   });
 
-  it('builds contiguous latitude bands spanning [-1, 1] per gas giant', () => {
-    const tempest = buildGasGiantStyle('tempest', TEMPEST_PALETTE);
-    const aster = buildGasGiantStyle('aster', TEMPEST_PALETTE);
-    expect(tempest.bands.length).toBeGreaterThanOrEqual(6);
-    expect(tempest.bands[0]!.v0).toBe(-1);
-    expect(tempest.bands[tempest.bands.length - 1]!.v1).toBe(1);
-    for (let i = 0; i < tempest.bands.length; i += 1) {
-      const band = tempest.bands[i]!;
-      expect(band.v1).toBeGreaterThan(band.v0);
-      if (i > 0) expect(band.v0).toBeCloseTo(tempest.bands[i - 1]!.v1, 12);
-    }
-    expect(tempest.tiltRad).not.toBe(aster.tiltRad);
-  });
-
-  it('keeps every band polygon vertex strictly inside the planet disc', () => {
-    const style = buildGasGiantStyle('tempest', TEMPEST_PALETTE);
-    const cx = 320;
-    const cy = 240;
-    const radiusPx = 90;
-    for (const band of style.bands) {
-      const pts = bandPolygon(cx, cy, radiusPx, style.tiltRad, band);
-      expect(pts.length % 2).toBe(0);
-      expect(pts.length).toBeGreaterThanOrEqual(6);
-      for (let i = 0; i < pts.length; i += 2) {
-        const dist = Math.hypot(pts[i]! - cx, pts[i + 1]! - cy);
-        expect(dist).toBeLessThanOrEqual(radiusPx + 1e-6);
-      }
-    }
-  });
-
   it('places Titanus rings outside its atmosphere with a Cassini gap', () => {
     const titanusAtmoTopRatio = 1 + 600_000 / 4_200_000;
     expect(TITANUS_RINGS.innerRatio).toBeGreaterThan(titanusAtmoTopRatio);
@@ -121,12 +81,7 @@ describe('gasGiantMap', () => {
     expect(ringShadowHalfAngle(0.8)).toBe(Math.PI / 2);
   });
 
-  it('draws gas giant discs and shadowed rings without NaN coordinates', () => {
-    const rec = mockGraphics();
-    drawGasGiantDisc(rec.g, 'tempest', 100, 120, 60, TEMPEST_PALETTE);
-    expect(rec.circles.length).toBeGreaterThanOrEqual(1);
-    expect(rec.polys.length).toBeGreaterThanOrEqual(8);
-
+  it('draws shadowed rings without NaN coordinates', () => {
     const ringRec = mockGraphics();
     drawPlanetRings(ringRec.g, 100, 120, 60, TITANUS_RINGS, Math.PI / 4);
     // Each ring band draws a lit polygon and a shadowed polygon.
@@ -152,5 +107,28 @@ describe('gasGiantMap', () => {
     for (let i = 9; i < 18; i += 1) {
       expect(Math.hypot(poly[i * 2]! - 10, poly[i * 2 + 1]! - 20)).toBeCloseTo(50, 8);
     }
+  });
+});
+
+describe('map ring seams (2026-12-13)', () => {
+  it('gives neighbouring ring bands the very same corners on the circle they share', () => {
+    const rec = mockGraphics();
+    drawPlanetRings(rec.g, 100, 120, 200, TITANUS_RINGS, 0.7);
+    const onCircle = (poly: number[], r: number) => {
+      const pts: string[] = [];
+      for (let i = 0; i + 1 < poly.length; i += 2) if (Math.abs(Math.hypot(poly[i]! - 100, poly[i + 1]! - 120) - r) < 1e-6) pts.push(`${poly[i]!.toFixed(6)},${poly[i + 1]!.toFixed(6)}`);
+      return pts.sort();
+    };
+    // Bands 2 and 3 meet at 1.72 R: lit with lit, shadow with shadow.
+    const r = 1.72 * 200;
+    expect(onCircle(rec.polys[2]!, r)).toEqual(onCircle(rec.polys[4]!, r));
+    expect(onCircle(rec.polys[3]!, r)).toEqual(onCircle(rec.polys[5]!, r));
+    expect(onCircle(rec.polys[2]!, r).length).toBeGreaterThan(20);
+  });
+
+  it('keeps ring corners put as the map zooms (a power of two)', () => {
+    expect(ringGridSteps(10)).toBe(64);
+    expect(ringGridSteps(800)).toBe(256);
+    expect(ringGridSteps(1e6)).toBe(512);
   });
 });

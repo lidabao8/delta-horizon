@@ -30,28 +30,74 @@
         "lowSpaceBelowM": 250000,
         "regions": [
           {
+            "id": "coast",
+            "name": "Green coast",
+            "fromDeg": -2,
+            "toDeg": 45,
+            "look": {
+              "kind": "land",
+              "color": "#4f8a45"
+            }
+          },
+          {
             "id": "plains",
             "name": "Launch plains",
-            "fromDeg": -45,
-            "toDeg": 45
+            "fromDeg": 45,
+            "toDeg": 125,
+            "look": {
+              "kind": "land",
+              "color": "#567f3f"
+            }
           },
           {
             "id": "dunes",
             "name": "Dune seas",
-            "fromDeg": 45,
-            "toDeg": 135
+            "fromDeg": 125,
+            "toDeg": 170,
+            "look": {
+              "kind": "land",
+              "color": "#b9a46c"
+            }
           },
           {
             "id": "badlands",
             "name": "Badlands",
-            "fromDeg": 135,
-            "toDeg": 225
+            "fromDeg": 170,
+            "toDeg": 225,
+            "look": {
+              "kind": "land",
+              "color": "#8c6a4c"
+            }
+          },
+          {
+            "id": "polarSea",
+            "name": "Polar sea",
+            "fromDeg": 225,
+            "toDeg": 262,
+            "look": {
+              "kind": "sea",
+              "color": "#2c5878"
+            }
           },
           {
             "id": "crags",
             "name": "Cold crags",
-            "fromDeg": 225,
-            "toDeg": 315
+            "fromDeg": 262,
+            "toDeg": 290,
+            "look": {
+              "kind": "land",
+              "color": "#6b7563"
+            }
+          },
+          {
+            "id": "ocean",
+            "name": "Great ocean",
+            "fromDeg": 290,
+            "toDeg": 358,
+            "look": {
+              "kind": "sea",
+              "color": "#2a5f93"
+            }
           }
         ]
       },
@@ -68,25 +114,41 @@
             "id": "maria",
             "name": "Dark maria",
             "fromDeg": -45,
-            "toDeg": 45
+            "toDeg": 45,
+            "look": {
+              "kind": "land",
+              "color": "#8a8882"
+            }
           },
           {
             "id": "highlands",
             "name": "Highlands",
             "fromDeg": 45,
-            "toDeg": 135
+            "toDeg": 135,
+            "look": {
+              "kind": "land",
+              "color": "#b6b4ad"
+            }
           },
           {
             "id": "craters",
             "name": "Crater fields",
             "fromDeg": 135,
-            "toDeg": 225
+            "toDeg": 225,
+            "look": {
+              "kind": "land",
+              "color": "#a19f98"
+            }
           },
           {
             "id": "rilles",
             "name": "Rille valleys",
             "fromDeg": 225,
-            "toDeg": 315
+            "toDeg": 315,
+            "look": {
+              "kind": "land",
+              "color": "#95938c"
+            }
           }
         ]
       },
@@ -111,25 +173,41 @@
             "id": "noon",
             "name": "Noon plains",
             "fromDeg": -45,
-            "toDeg": 45
+            "toDeg": 45,
+            "look": {
+              "kind": "land",
+              "color": "#93684c"
+            }
           },
           {
             "id": "dusk",
             "name": "Dusk edge",
             "fromDeg": 45,
-            "toDeg": 135
+            "toDeg": 135,
+            "look": {
+              "kind": "land",
+              "color": "#7d6a5a"
+            }
           },
           {
             "id": "night",
             "name": "Night side",
             "fromDeg": 135,
-            "toDeg": 225
+            "toDeg": 225,
+            "look": {
+              "kind": "land",
+              "color": "#55505a"
+            }
           },
           {
             "id": "dawn",
             "name": "Dawn edge",
             "fromDeg": 225,
-            "toDeg": 315
+            "toDeg": 315,
+            "look": {
+              "kind": "land",
+              "color": "#77665a"
+            }
           }
         ]
       },
@@ -149,25 +227,41 @@
             "id": "lowlands",
             "name": "Lowlands",
             "fromDeg": -45,
-            "toDeg": 45
+            "toDeg": 45,
+            "look": {
+              "kind": "land",
+              "color": "#bb9645"
+            }
           },
           {
             "id": "plateau",
             "name": "Plateaus",
             "fromDeg": 45,
-            "toDeg": 135
+            "toDeg": 135,
+            "look": {
+              "kind": "land",
+              "color": "#d0b25e"
+            }
           },
           {
             "id": "rift",
             "name": "Rift valleys",
             "fromDeg": 135,
-            "toDeg": 225
+            "toDeg": 225,
+            "look": {
+              "kind": "land",
+              "color": "#a07a3a"
+            }
           },
           {
             "id": "peaks",
             "name": "High peaks",
             "fromDeg": 225,
-            "toDeg": 315
+            "toDeg": 315,
+            "look": {
+              "kind": "land",
+              "color": "#d9c287"
+            }
           }
         ]
       },
@@ -187,25 +281,41 @@
             "id": "dust",
             "name": "Dust plains",
             "fromDeg": -45,
-            "toDeg": 45
+            "toDeg": 45,
+            "look": {
+              "kind": "land",
+              "color": "#b5532f"
+            }
           },
           {
             "id": "canyon",
             "name": "Canyons",
             "fromDeg": 45,
-            "toDeg": 135
+            "toDeg": 135,
+            "look": {
+              "kind": "land",
+              "color": "#954429"
+            }
           },
           {
             "id": "poles",
-            "name": "Polar caps",
+            "name": "Frost plains",
             "fromDeg": 135,
-            "toDeg": 225
+            "toDeg": 225,
+            "look": {
+              "kind": "land",
+              "color": "#bf7a5c"
+            }
           },
           {
             "id": "mounts",
             "name": "Old volcanoes",
             "fromDeg": 225,
-            "toDeg": 315
+            "toDeg": 315,
+            "look": {
+              "kind": "land",
+              "color": "#843f28"
+            }
           }
         ]
       },
@@ -222,25 +332,41 @@
             "id": "flats",
             "name": "Salt flats",
             "fromDeg": -45,
-            "toDeg": 45
+            "toDeg": 45,
+            "look": {
+              "kind": "land",
+              "color": "#9b968e"
+            }
           },
           {
             "id": "ridges",
             "name": "Ice ridges",
             "fromDeg": 45,
-            "toDeg": 135
+            "toDeg": 135,
+            "look": {
+              "kind": "land",
+              "color": "#a9adb0"
+            }
           },
           {
             "id": "basin",
             "name": "Great basin",
             "fromDeg": 135,
-            "toDeg": 225
+            "toDeg": 225,
+            "look": {
+              "kind": "land",
+              "color": "#6a655e"
+            }
           },
           {
             "id": "lowlands",
             "name": "Frosted lowlands",
             "fromDeg": 225,
-            "toDeg": 315
+            "toDeg": 315,
+            "look": {
+              "kind": "land",
+              "color": "#8a8580"
+            }
           }
         ]
       },
@@ -257,25 +383,41 @@
             "id": "scarps",
             "name": "Scarps",
             "fromDeg": -45,
-            "toDeg": 45
+            "toDeg": 45,
+            "look": {
+              "kind": "land",
+              "color": "#7f7f7f"
+            }
           },
           {
             "id": "plains",
             "name": "Gray plains",
             "fromDeg": 45,
-            "toDeg": 135
+            "toDeg": 135,
+            "look": {
+              "kind": "land",
+              "color": "#999999"
+            }
           },
           {
             "id": "crater",
             "name": "Polar crater",
             "fromDeg": 135,
-            "toDeg": 225
+            "toDeg": 225,
+            "look": {
+              "kind": "land",
+              "color": "#717171"
+            }
           },
           {
             "id": "ridge",
             "name": "Long ridge",
             "fromDeg": 225,
-            "toDeg": 315
+            "toDeg": 315,
+            "look": {
+              "kind": "land",
+              "color": "#888888"
+            }
           }
         ]
       },
@@ -292,25 +434,361 @@
             "id": "cinder",
             "name": "Cinder fields",
             "fromDeg": -45,
-            "toDeg": 45
+            "toDeg": 45,
+            "look": {
+              "kind": "land",
+              "color": "#5f514b"
+            }
           },
           {
             "id": "vents",
             "name": "Old vents",
             "fromDeg": 45,
-            "toDeg": 135
+            "toDeg": 135,
+            "look": {
+              "kind": "land",
+              "color": "#7a5e50"
+            }
           },
           {
             "id": "dunes",
             "name": "Ash dunes",
             "fromDeg": 135,
-            "toDeg": 225
+            "toDeg": 225,
+            "look": {
+              "kind": "land",
+              "color": "#80736a"
+            }
           },
           {
             "id": "highlands",
             "name": "Highlands",
             "fromDeg": 225,
-            "toDeg": 315
+            "toDeg": 315,
+            "look": {
+              "kind": "land",
+              "color": "#6d5f58"
+            }
+          }
+        ]
+      },
+      "squall": {
+        "sponsorshipMultiplier": 5,
+        "situations": {
+          "landed": 9,
+          "lowSpace": 7,
+          "highSpace": 5.5
+        },
+        "lowSpaceBelowM": 60000,
+        "regions": [
+          {
+            "id": "lava",
+            "name": "Lava lakes",
+            "fromDeg": -45,
+            "toDeg": 45,
+            "look": {
+              "kind": "land",
+              "color": "#7a3420"
+            }
+          },
+          {
+            "id": "sulfur",
+            "name": "Sulfur plains",
+            "fromDeg": 45,
+            "toDeg": 135,
+            "look": {
+              "kind": "land",
+              "color": "#d4b845"
+            }
+          },
+          {
+            "id": "vents",
+            "name": "Vent fields",
+            "fromDeg": 135,
+            "toDeg": 225,
+            "look": {
+              "kind": "land",
+              "color": "#a8792e"
+            }
+          },
+          {
+            "id": "crust",
+            "name": "Cold crust",
+            "fromDeg": 225,
+            "toDeg": 315,
+            "look": {
+              "kind": "land",
+              "color": "#b9a06a"
+            }
+          }
+        ]
+      },
+      "gale": {
+        "sponsorshipMultiplier": 5,
+        "situations": {
+          "landed": 9.5,
+          "lowSpace": 7.5,
+          "highSpace": 6
+        },
+        "lowSpaceBelowM": 80000,
+        "regions": [
+          {
+            "id": "grooves",
+            "name": "Grooved terrain",
+            "fromDeg": -45,
+            "toDeg": 45,
+            "look": {
+              "kind": "land",
+              "color": "#a9adb2"
+            }
+          },
+          {
+            "id": "dark",
+            "name": "Dark plains",
+            "fromDeg": 45,
+            "toDeg": 135,
+            "look": {
+              "kind": "land",
+              "color": "#6f7176"
+            }
+          },
+          {
+            "id": "rays",
+            "name": "Bright rays",
+            "fromDeg": 135,
+            "toDeg": 225,
+            "look": {
+              "kind": "land",
+              "color": "#d2d5d8"
+            }
+          },
+          {
+            "id": "cliffs",
+            "name": "Ice cliffs",
+            "fromDeg": 225,
+            "toDeg": 315,
+            "look": {
+              "kind": "land",
+              "color": "#c4ccd2"
+            }
+          }
+        ]
+      },
+      "rime": {
+        "sponsorshipMultiplier": 5.5,
+        "situations": {
+          "landed": 11,
+          "lowSpace": 8,
+          "highSpace": 6.5
+        },
+        "lowSpaceBelowM": 20000,
+        "regions": [
+          {
+            "id": "frost",
+            "name": "Frost plains",
+            "fromDeg": -45,
+            "toDeg": 45,
+            "look": {
+              "kind": "land",
+              "color": "#e7eef2"
+            }
+          },
+          {
+            "id": "crater",
+            "name": "Great crater",
+            "fromDeg": 45,
+            "toDeg": 135,
+            "look": {
+              "kind": "land",
+              "color": "#b9c3c9"
+            }
+          },
+          {
+            "id": "ridges",
+            "name": "Ridges",
+            "fromDeg": 135,
+            "toDeg": 225,
+            "look": {
+              "kind": "land",
+              "color": "#ccd5db"
+            }
+          },
+          {
+            "id": "far",
+            "name": "Far side",
+            "fromDeg": 225,
+            "toDeg": 315,
+            "look": {
+              "kind": "land",
+              "color": "#d4dce1"
+            }
+          }
+        ]
+      },
+      "veil": {
+        "sponsorshipMultiplier": 6,
+        "situations": {
+          "landed": 12,
+          "lowAir": 9,
+          "highAir": 8,
+          "lowSpace": 8.5,
+          "highSpace": 7
+        },
+        "lowAirBelowM": 30000,
+        "lowSpaceBelowM": 150000,
+        "regions": [
+          {
+            "id": "lakes",
+            "name": "Methane lakes",
+            "fromDeg": -45,
+            "toDeg": 45,
+            "look": {
+              "kind": "sea",
+              "color": "#2e2f2a"
+            }
+          },
+          {
+            "id": "dunes",
+            "name": "Dune belt",
+            "fromDeg": 45,
+            "toDeg": 135,
+            "look": {
+              "kind": "land",
+              "color": "#a67238"
+            }
+          },
+          {
+            "id": "shores",
+            "name": "Shorelines",
+            "fromDeg": 135,
+            "toDeg": 225,
+            "look": {
+              "kind": "land",
+              "color": "#8c6638"
+            }
+          },
+          {
+            "id": "highlands",
+            "name": "Ice highlands",
+            "fromDeg": 225,
+            "toDeg": 315,
+            "look": {
+              "kind": "land",
+              "color": "#c2a57a"
+            }
+          }
+        ]
+      },
+      "glint": {
+        "sponsorshipMultiplier": 6.5,
+        "situations": {
+          "landed": 13,
+          "lowSpace": 10,
+          "highSpace": 8
+        },
+        "lowSpaceBelowM": 70000,
+        "regions": [
+          {
+            "id": "geysers",
+            "name": "Geyser fields",
+            "fromDeg": -45,
+            "toDeg": 45,
+            "look": {
+              "kind": "land",
+              "color": "#b8a09c"
+            }
+          },
+          {
+            "id": "pitted",
+            "name": "Pitted terrain",
+            "fromDeg": 45,
+            "toDeg": 135,
+            "look": {
+              "kind": "land",
+              "color": "#a8928e"
+            }
+          },
+          {
+            "id": "frost",
+            "name": "Nitrogen frost",
+            "fromDeg": 135,
+            "toDeg": 225,
+            "look": {
+              "kind": "land",
+              "color": "#ece0dc"
+            }
+          },
+          {
+            "id": "plains",
+            "name": "Smooth plains",
+            "fromDeg": 225,
+            "toDeg": 315,
+            "look": {
+              "kind": "land",
+              "color": "#d2bdb8"
+            }
+          }
+        ]
+      },
+      "cinder": {
+        "sponsorshipMultiplier": 4,
+        "situations": {
+          "lowSpace": 12,
+          "highSpace": 8
+        },
+        "lowSpaceBelowM": 10000000
+      },
+      "gloam": {
+        "sponsorshipMultiplier": 9,
+        "situations": {
+          "landed": 14,
+          "lowAir": 9,
+          "highAir": 9,
+          "lowSpace": 11,
+          "highSpace": 8
+        },
+        "lowAirBelowM": 20000,
+        "lowSpaceBelowM": 150000,
+        "regions": [
+          {
+            "id": "sunward",
+            "name": "Sunward Basin",
+            "fromDeg": -45,
+            "toDeg": 45,
+            "look": {
+              "kind": "land",
+              "color": "#8a4a36"
+            }
+          },
+          {
+            "id": "twilight",
+            "name": "Twilight Ring",
+            "fromDeg": 45,
+            "toDeg": 135,
+            "look": {
+              "kind": "land",
+              "color": "#5e3a3c"
+            }
+          },
+          {
+            "id": "nightside",
+            "name": "Nightside Ice",
+            "fromDeg": 135,
+            "toDeg": 225,
+            "look": {
+              "kind": "ice",
+              "color": "#b9c4d6"
+            }
+          },
+          {
+            "id": "twilight",
+            "name": "Twilight Ring",
+            "fromDeg": 225,
+            "toDeg": 315,
+            "look": {
+              "kind": "land",
+              "color": "#5e3a3c"
+            }
           }
         ]
       }

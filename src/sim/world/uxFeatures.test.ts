@@ -115,7 +115,8 @@ describe('sandbox cheats', () => {
     const fall = (noCrash: boolean): WorldState => {
       const body = sim.bodies.bodies['lumen']!;
       const world = spawnInFlight(emptyWorld(), rocket(), 'lumen', { r: { x: 0, y: body.radiusM + 200 }, v: { x: 0, y: -60 } }, Math.PI / 2, sim).world;
-      return run(noCrash ? { ...world, rules: { ...world.rules, noCrashDamage: true as const } } : world, 6);
+      // 2026-12-12: the hit is physical now, so with no crash damage it tumbles and slides a while before it comes to rest.
+      return run(noCrash ? { ...world, rules: { ...world.rules, noCrashDamage: true as const } } : world, 30);
     };
     expect(activeVessel(fall(false))).toBeUndefined();
     expect(activeVessel(fall(true))!.motion.kind).toBe('landed');

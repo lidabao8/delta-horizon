@@ -6,6 +6,7 @@ export type SoundId =
   | 'stage'
   | 'parachute'
   | 'parachuteTorn'
+  | 'crush'
   | 'inflate'
   | 'touchdown'
   | 'explosion'
@@ -58,9 +59,13 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
     case 'parachuteDestroyed':
       return active ? cue('parachuteTorn') : null;
     case 'partLost':
+      // 2026-12-13: a part crushed by a gas giant's air groans and crumples, then the warning.
+      if (event.cause === 'pressure') return active ? cue('crush') : inFlightView ? cue('crush', 0.4) : null;
+      return active ? cue('warning', 0.9) : null;
     case 'engineFailed':
       return active ? cue('warning', 0.9) : null;
     case 'landed':
+    case 'touchdown':
       if (!active || event.descentSpeedMS < SILENT_TOUCHDOWN_MS) return null;
       return cue('touchdown', Math.min(1, 0.3 + event.descentSpeedMS / HARD_TOUCHDOWN_MS));
     case 'destroyed':
@@ -77,6 +82,7 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
       return cue('warning', 0.6);
     case 'soiChanged':
     case 'nodeCompleted':
+    case 'nodeRefused':
     case 'burnProgramEnded':
     case 'firstLanding':
     case 'milestoneReached':
@@ -135,6 +141,7 @@ export function warpStoppedCue(reason: Extract<SimEvent, { type: 'warpStopped' }
     case 'parachute':
     case 'program':
     case 'flip':
+    case 'starSystem':
       return cue('chime');
   }
 }

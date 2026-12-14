@@ -1,23 +1,40 @@
 import { Container, Graphics, Text } from 'pixi.js';
-import { CLOUD_SECTORS, cloudRing, cloudTint } from '../cloudField';
+import { CloudRingView } from '../cloudField';
+import type { BiomeArc } from '../biomeSurface';
 import { drawAtmosphereBands, drawNight, drawPlanet, facetCount, pushRing, type PlanetFrame } from '../planetShape';
 import type { Vec2 } from '../../sim/math/vec2';
 import { atmosphereRings } from '../skyColour';
 import { StarLayer } from '../flightView/stars';
 import { asymptoteTrueAnomaly } from '../../sim/orbit/anomaly';
 import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements';
-import { drawGasGiantDisc, drawPlanetRings, type MapRings } from './gasGiantMap';
+import { drawPlanetRings, type MapRings } from './gasGiantMap';
+import { defaultFloorDepthM, drawGasGiant, gasGiantPiece } from '../gasGiant';
+import { fanFills } from './fanFill';
+import type { ArcView } from '../flightView/arc';
+import { faceSpinRad } from '../planetSpin';
 export { TITANUS_RINGS, type MapRingBand, type MapRings } from './gasGiantMap';
 import { sampleConic } from './conicPath';
 import { createThrustPathLayer } from './thrustPathLayer';
+import { dottedRingSegments } from './dottedRing';
+import { mouseShare, panAfterZoom } from './zoomAbout';
+import { easeZoom as easeZoomStep } from '../camera';
 import type { ThrustPathPoint } from '../../sim/world/thrustPath';
+import { MIN_MAP_ZOOM, NEIGHBORHOOD_ZOOM, mapScaleAt, scaleLabel, type MapScale } from './mapScale';
+import { StellarLayer, type MapStar, type MapStraightPath } from './stellarLayer';
+import { blackbodyHue } from '../blackbody';
+import { starDotColor } from './starfield';
+export type { MapStraightPath } from './stellarLayer';
 
 const TWO_PI_MAP = 2 * Math.PI;
 
-const MIN_ZOOM = 2e-9;
-const MAX_ZOOM = 4e-3;
+/** Milestone N: out to the galactic disk (was 2e-9, the whole of Halcyon's system). */
+const MIN_ZOOM = MIN_MAP_ZOOM;
+/** 2026-12-13: about 12 times closer than before (4e-3): the screen spans some 30 km of ground, not 400 km. */
+const MAX_ZOOM = 5e-2;
 /** The zoom the local scope starts at: a low orbit round a body fills the screen. */
 const LOCAL_ZOOM = 6e-5;
+/** 2026-12-13: zooming in this close (px, or a fifth of the screen's short side if more) to the flown vessel follows it. */
+const CRAFT_NEAR_PX = 80;
 /** Drawn things bigger than this many screens across are skipped: a line that long looks straight and only costs precision. */
 const HUGE_SCREENS = 20;
 const BODY_ORBIT_COLOR = 0x3a4a66;
@@ -48,6 +65,8 @@ export interface MapBody {
   /** Milestone LF: how the world looks from space (drawing only). */
   readonly surface?: 'grass' | 'rock' | 'sand' | 'regolith' | 'scorched';
   readonly seaColor?: number;
+  /** The world's biomes (`biomeSurface.ts`). */
+  readonly biomes?: readonly BiomeArc[];
   readonly cloudColor?: number;
   readonly rotationRad?: number;
   /** The soil under the surface, the sim's terrain and the launch site: the same faceted world as the flight view. */
@@ -58,8 +77,15 @@ export interface MapBody {
   readonly cloudTurnRad?: number;
   /** Gas giants are drawn with latitude cloud bands instead of a solid surface. */
   readonly gasGiant?: boolean;
+  /** A gas giant's crush floor below its cloud tops (m): sets the depth of its cloud layers, as in the flight view. */
+  readonly floorDepthM?: number;
   /** Concentric planetary rings (Titanus), in multiples of `radiusM`. */
   readonly rings?: MapRings;
+  /** Milestone N: a star, drawn in its blackbody colour; past the star systems, as a dot with its name and distance. */
+  readonly isStar?: boolean;
+  readonly temperatureK?: number;
+  /** Milestone N: where this world's own star is (relative to the root), for its night side; null for none (a star). */
+  readonly starPosition?: Vec2 | null;
 }
 
 export interface MapVessel {
@@ -130,6 +156,8 @@ export interface MapFrame {
   readonly thrustPath?: readonly ThrustPathPoint[];
   /** The coast after a burn program's path (2026-12-05), drawn fainter. */
   readonly thrustPathAfter?: readonly ThrustPathPoint[];
+  /** Milestone N: the path's straight stretches between the stars, relative to the root. */
+  readonly straightPaths?: readonly MapStraightPath[];
 }
 
 const HANDLE_DISTANCE_PX = 40;
@@ -198,6 +226,19 @@ export class MapView {
   /** Labels the player clicked away (Milestone LF): a small handle stays, which brings them back. */
   private readonly hiddenLabels = new Set<string>();
   private zoom = LOCAL_ZOOM;
+  /** 2026-12-12: where the wheel has sent the zoom; `zoom` glides there frame by frame (`easeZoom`). */
+  private zoomTarget = LOCAL_ZOOM;
+  /** The screen offset from the centre (px, y down) the glide zooms toward, so the spot under the mouse stays put; null: the centre. */
+  private zoomAnchor: Vec2 | null = null;
+  /**
+   * 2026-12-13: whether the zoom follows the flown vessel (the focus): near the flight view's scale it zooms about the vessel
+   * and eases it to the centre, farther out about the mouse, blended smoothly (`panAfterZoom`). Off once the view is dragged.
+   */
+  private followingCraft = false;
+  /** The zoom where the map meets the flight view, while a vessel is being flown (set by the game); null: none. */
+  private craftZoom: number | null = null;
+  /** The flown vessel in the frame last drawn: its id and where it was on screen. */
+  private flown: { id: string; position: Vec2 } | null = null;
   /** Whether the map shows the whole system (Halcyon in the middle) rather than the vessel's neighborhood. */
   private systemScope = false;
   private focus: MapFocus | null = null;
@@ -224,14 +265,52 @@ export class MapView {
   private readonly planets = new Graphics();
   /** Each world's ring of clouds (`cloudField`), over its night side, tinted slice by slice. */
   private readonly cloudLayer = new Container();
-  private readonly cloudRings = new Map<string, Container>();
+  private readonly cloudRings = new Map<string, CloudRingView>();
 
   /** Milestone F: the thrust path, over the orbit lines. */
   private readonly thrustPathLayer = createThrustPathLayer();
   private readonly thrustAfterLayer = createThrustPathLayer({ alpha: 0.45, dashPx: 4, gapPx: 6, widthPx: 1.5 });
 
+  /** Milestone N: the stars and the galactic disk past the star systems, and the scale's name in the corner. */
+  private readonly stellar = new StellarLayer();
+  private readonly scaleText = new Text({ text: '', style: { ...LABEL_STYLE, fontSize: 13, fill: 0x9aa6bb } });
+  private scale: MapScale = 'system';
+
   constructor() {
-    this.container.addChild(this.stars.container, this.lines, this.thrustAfterLayer.graphics, this.thrustPathLayer.graphics, this.planets, this.cloudLayer, this.icons, this.labelLayer);
+    this.container.addChild(this.stars.container, this.stellar.backdrop, this.lines, this.thrustAfterLayer.graphics, this.thrustPathLayer.graphics, this.planets, this.cloudLayer, this.stellar.overlay, this.icons, this.labelLayer, this.scaleText);
+  }
+
+  /** Milestone N: which of the three scales the map is at (the star systems, the Neighborhood, the galactic disk). */
+  get mapScale(): MapScale {
+    return this.scale;
+  }
+
+  /**
+   * Milestone N: a click on the galactic disk's "You are here" brings the view back to the Neighborhood around it.
+   * Returns whether the click was used.
+   */
+  clickBackdrop(x: number, y: number): boolean {
+    if (this.scale !== 'galactic' || !this.stellar.hitsHere(x, y)) return false;
+    this.pan = { x: 0, y: 0 };
+    this.zoomTarget = NEIGHBORHOOD_ZOOM;
+    this.zoomAnchor = null;
+    return true;
+  }
+
+  /** The star whose system holds a point (its sphere), or else the nearest star; null when there are none. */
+  private starAround(frame: MapFrame, point: Vec2): MapBody | null {
+    let best: MapBody | null = null;
+    let bestD = Infinity;
+    for (const body of frame.bodies) {
+      if (!body.isStar) continue;
+      const d = Math.hypot(body.position.x - point.x, body.position.y - point.y);
+      const score = d <= body.soiRadiusM ? d - 1e30 : d;
+      if (score < bestD) {
+        best = body;
+        bestD = score;
+      }
+    }
+    return best;
   }
 
   /** Where the pointer is (for showing an event's label on hover, KSP-style). */
@@ -270,6 +349,30 @@ export class MapView {
   setFocus(focus: MapFocus): void {
     this.focus = focus;
     this.pan = { x: 0, y: 0 };
+    this.zoomAnchor = null;
+    this.followingCraft = true;
+  }
+
+  /** 2026-12-13: the zoom where the map meets the flight view while a vessel is flown (null: none, so no zooming onto it). */
+  setCraftZoom(zoom: number | null): void {
+    this.craftZoom = zoom;
+  }
+
+  /** Whether the zoom follows the flown vessel now: zooming in on it carries on into the flight view. */
+  get followsCraft(): boolean {
+    return this.craftRule();
+  }
+
+  private craftRule(): boolean {
+    return this.followingCraft && this.craftZoom !== null && !this.systemScope && this.flown !== null && this.focus?.kind === 'vessel' && this.focus.id === this.flown.id;
+  }
+
+  /** How far (px) a vessel's marker was from a screen point in the frame last drawn; Infinity if it is not in it. */
+  screenDistanceToVessel(frame: MapFrame, vesselId: string, screenX: number, screenY: number): number {
+    const vessel = frame.vessels.find((candidate) => candidate.id === vesselId);
+    if (!vessel) return Infinity;
+    const at = this.toScreen(vessel.position);
+    return Math.hypot(at.x - screenX, at.y - screenY);
   }
 
   /** The body the map is centered on, or null when it follows a vessel (Milestone UX: the body panel). */
@@ -289,38 +392,79 @@ export class MapView {
   toggleScope(frame: MapFrame): void {
     this.systemScope = !this.systemScope;
     if (this.systemScope) {
-      const star = frame.bodies.find((body) => !body.orbit) ?? frame.bodies[0];
+      // Milestone N: the star of the system the flown vessel (or the view) is in, framed round its own planets.
+      const flown = frame.vessels.find((vessel) => vessel.active);
+      const star = this.starAround(frame, flown?.position ?? this.centre) ?? frame.bodies.find((body) => !body.orbit) ?? frame.bodies[0];
       if (!star) return;
       this.setFocus({ kind: 'body', id: star.id });
-      const reachM = Math.max(...frame.bodies.map((body) => (body.orbit ? body.orbit.semiLatusRectumM / Math.max(1e-6, 1 - body.orbit.eccentricity) : 0)), 1);
+      const inSystem = frame.bodies.filter((body) => body.orbit && Math.hypot(body.position.x - star.position.x, body.position.y - star.position.y) < star.soiRadiusM);
+      const reachM = Math.max(
+        ...inSystem.map((body) => Math.hypot(body.orbitCentre.x - star.position.x, body.orbitCentre.y - star.position.y) + body.orbit!.semiLatusRectumM / Math.max(1e-6, 1 - body.orbit!.eccentricity)),
+        1,
+      );
       this.frameRadius(reachM * 1.05, frame.screenWidth, frame.screenHeight);
     } else {
       const flown = frame.vessels.find((vessel) => vessel.active);
       const home = frame.bodies.find((body) => body.home) ?? frame.bodies[0];
       if (flown) this.setFocus({ kind: 'vessel', id: flown.id });
       else if (home) this.setFocus({ kind: 'body', id: home.id });
-      this.zoom = LOCAL_ZOOM;
+      this.zoom = this.zoomTarget = LOCAL_ZOOM;
     }
   }
 
   /** A world's clouds: the ring made once in its own frame, placed and scaled to the screen (y down), each slice tinted. */
-  private showClouds(body: MapBody, at: Vec2, k: number, sunRad: number): void {
+  private showClouds(body: MapBody, at: Vec2, k: number, sunRad: number, arc: { readonly fromRad: number; readonly toRad: number } | null): void {
     let ring = this.cloudRings.get(body.id);
     if (!ring) {
-      ring = new Container();
-      for (const context of cloudRing(`${body.id}:${body.radiusM}:${body.atmosphereM}`, body.radiusM, body.atmosphereM)) ring.addChild(new Graphics(context));
+      ring = new CloudRingView(`${body.id}:${body.radiusM}:${body.atmosphereM}`, body.radiusM, body.atmosphereM);
       this.cloudRings.set(body.id, ring);
-      this.cloudLayer.addChild(ring);
+      this.cloudLayer.addChild(ring.container);
     }
     const turn = body.cloudTurnRad ?? body.rotationRad ?? 0;
-    ring.visible = true;
-    ring.position.set(at.x, at.y);
+    ring.container.visible = true;
+    ring.container.position.set(at.x, at.y);
     // The world's y is up and the screen's down: flip, and turn the other way.
-    ring.scale.set(k, -k);
-    ring.rotation = -turn;
-    ring.children.forEach((slice, s) => {
-      (slice as Graphics).tint = cloudTint(body.cloudColor!, turn + ((s + 0.5) / CLOUD_SECTORS) * 2 * Math.PI, sunRad);
-    });
+    ring.container.scale.set(k, -k);
+    ring.container.rotation = -turn;
+    // Dusk and night change smoothly across the clouds (2026-12-13), not slice by slice.
+    ring.tint(body.cloudColor!, turn, sunRad);
+    ring.cull(arc, turn);
+  }
+
+  /**
+   * 2026-12-13: when a world is bigger than the screen, the wedge of it the screen can show (as `ground.ts` does in flight):
+   * from the world's centre, wide enough that its sides touch a circle round the whole screen. Null: the world's centre is
+   * on screen, so it is drawn whole; 'none': none of it, nor its air, can be on screen.
+   */
+  private planetPiece(body: MapBody): { view: ArcView; piece: { fromRad: number; toRad: number; deepRadiusM: number; box: { x0: number; y0: number; x1: number; y1: number } } } | null | 'none' {
+    const cxM = this.centre.x - body.position.x;
+    const cyM = this.centre.y - body.position.y;
+    const d = Math.hypot(cxM, cyM);
+    const screenRadiusPx = Math.hypot(this.size.width, this.size.height) / 2;
+    const viewRadiusM = screenRadiusPx / this.zoom;
+    if (d <= viewRadiusM * 1.02) return null;
+    // Room for mountains and the air, and for a ringed world's rings (drawn whole).
+    const outerM = Math.max(body.radiusM * 1.15 + body.atmosphereM, body.rings ? body.radiusM * body.rings.outerRatio : 0);
+    if (d - outerM > viewRadiusM * 1.1) return 'none';
+    const fill = Math.asin(Math.min(1, (viewRadiusM * 1.02) / d));
+    const angle = Math.atan2(cyM, cxM);
+    const half = screenRadiusPx * 1.1;
+    const box = { x0: this.size.width / 2 - half, y0: this.size.height / 2 - half, x1: this.size.width / 2 + half, y1: this.size.height / 2 + half };
+    return {
+      view: { centreX: -cxM, centreY: -cyM, focusAngleRad: angle, focusDistanceM: d, viewRadiusM, zoom: this.zoom },
+      // Closed at the centre, so each layer is star-shaped from it and filled as a fan (`fanFills`).
+      piece: { fromRad: angle - fill, toRad: angle + fill, deepRadiusM: 0, box },
+    };
+  }
+
+  /** A gas giant's piece for the screen (`gasGiantPiece`, whose box is in metres from the view's centre, here in pixels). */
+  private giantPiece(view: ArcView, body: MapBody): ReturnType<typeof gasGiantPiece> {
+    const piece = gasGiantPiece(view, body.radiusM, body.floorDepthM ?? defaultFloorDepthM(body.id, body.radiusM));
+    if (!piece?.box) return piece;
+    const { x0, y0, x1, y1 } = piece.box;
+    const cx = this.size.width / 2;
+    const cy = this.size.height / 2;
+    return { ...piece, box: { x0: cx + x0 * this.zoom, y0: cy - y1 * this.zoom, x1: cx + x1 * this.zoom, y1: cy - y0 * this.zoom } };
   }
 
   /** Whether something centered at a screen point with this radius is so far from the screen that it is not worth drawing. */
@@ -339,31 +483,74 @@ export class MapView {
     this.overlayHides = hiddenBodyId;
   }
 
-  /** The map's zoom (pixels per metre), for the smooth hand-over from and to the flight view (Milestone LF). */
+  /** The map's zoom as drawn now (pixels per metre), for the smooth hand-over from and to the flight view (Milestone LF). */
   get zoomLevel(): number {
     return this.zoom;
   }
 
-  setZoom(zoom: number): void {
+  /** Where the wheel has sent the map's zoom (pixels per metre). */
+  get zoomTargetLevel(): number {
+    return this.zoomTarget;
+  }
+
+  /** Sets the zoom at once. With a target, the zoom then glides on to it about the centre (a hand-over mid-glide). */
+  setZoom(zoom: number, target = zoom): void {
     this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+    this.zoomTarget = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, target));
+    this.zoomAnchor = null;
   }
 
-  /** Whether the map is centred on this vessel, not panned away from it: zooming in there hands back to the flight view. */
+  /**
+   * 2026-12-12: one frame of the zoom's glide toward where the wheel sent it, keeping the spot under the mouse in place
+   * as it goes, and sliding the view onto its focus while gliding onto a vessel.
+   */
+  easeZoom(dtS: number): void {
+    const before = this.zoom;
+    this.zoom = easeZoomStep(this.zoom, this.zoomTarget, dtS);
+    // 2026-12-13: one rule at every zoom, so the view never jumps between the mouse and the vessel (`panAfterZoom`).
+    if (this.zoom !== before) this.pan = panAfterZoom(this.pan, before, this.zoom, this.zoomAnchor, this.craftRule() ? this.craftZoom : null);
+  }
+
+  /** Whether the map follows this vessel and is centred on it: zooming in there hands back to the flight view. */
   followsVessel(id: string): boolean {
-    return !this.systemScope && this.focus?.kind === 'vessel' && this.focus.id === id && Math.hypot(this.pan.x, this.pan.y) * this.zoom < 40;
+    return this.craftRule() && this.focus?.kind === 'vessel' && this.focus.id === id && Math.hypot(this.pan.x, this.pan.y) * this.zoom < 1;
   }
 
-  zoomBy(wheelDeltaY: number): void {
-    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * Math.exp(-wheelDeltaY * 0.0015)));
+  /**
+   * Zooms by a wheel step. With a screen point (2026-12-12), toward that point: the spot under the mouse stays under it.
+   * Near the screen's centre it zooms about the centre, so zooming in on a followed vessel still hands back to the flight view.
+   */
+  zoomBy(wheelDeltaY: number, screenX?: number, screenY?: number): void {
+    // 2026-12-12: the step sets where the zoom glides to; `easeZoom` moves it there over the next frames.
+    this.zoomTarget = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoomTarget * Math.exp(-wheelDeltaY * 0.0015)));
+    this.zoomAnchor = screenX === undefined || screenY === undefined ? null : { x: screenX - this.size.width / 2, y: screenY - this.size.height / 2 };
+    // 2026-12-13: zooming in near the flown vessel follows it (made the focus where it stands, so nothing moves yet);
+    // zooming in elsewhere stops following it. Zooming out changes nothing.
+    if (wheelDeltaY < 0 && this.flown && !this.systemScope && this.craftZoom !== null) {
+      const at = this.toScreen(this.flown.position);
+      const pointer = screenX === undefined || screenY === undefined ? { x: this.size.width / 2, y: this.size.height / 2 } : { x: screenX, y: screenY };
+      const near = Math.max(CRAFT_NEAR_PX, 0.2 * Math.min(this.size.width, this.size.height));
+      if (Math.hypot(at.x - pointer.x, at.y - pointer.y) <= near) {
+        if (this.focus?.kind !== 'vessel' || this.focus.id !== this.flown.id) {
+          this.focus = { kind: 'vessel', id: this.flown.id };
+          this.pan = { x: this.centre.x - this.flown.position.x, y: this.centre.y - this.flown.position.y };
+        }
+        this.followingCraft = true;
+      } else if (!this.craftRule() || mouseShare(this.zoom, this.craftZoom) >= 1) {
+        // Already following and within the stretch where the zoom eases onto it, it carries on doing so.
+        this.followingCraft = false;
+      }
+    }
   }
 
   /** Chooses a zoom at which a circle of this radius fills most of the screen. */
   frameRadius(radiusM: number, screenWidth: number, screenHeight: number): void {
     const fit = (0.42 * Math.min(screenWidth, screenHeight)) / radiusM;
-    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, fit));
+    this.setZoom(fit);
   }
 
   panBy(dxPx: number, dyPx: number): void {
+    this.followingCraft = false;
     this.pan = { x: this.pan.x - dxPx / this.zoom, y: this.pan.y + dyPx / this.zoom };
   }
 
@@ -374,6 +561,8 @@ export class MapView {
       if (Math.hypot(at.x - screenX, at.y - screenY) <= 14) return { kind: 'vessel', id: vessel.id };
     }
     for (const body of frame.bodies) {
+      // Milestone N: past the star systems only the stars can be clicked (their planets sit on them).
+      if (this.scale !== 'system' && !body.isStar) continue;
       const at = this.toScreen(body.position);
       if (Math.hypot(at.x - screenX, at.y - screenY) <= Math.max(12, body.radiusM * this.zoom)) {
         return { kind: 'body', id: body.id };
@@ -391,6 +580,8 @@ export class MapView {
       frame.vessels.find((vessel) => vessel.active)?.position ??
       (frame.bodies.find((body) => body.home) ?? frame.bodies[0])?.position ?? { x: 0, y: 0 };
     this.centre = { x: focusPosition.x + this.pan.x, y: focusPosition.y + this.pan.y };
+    const active = frame.vessels.find((vessel) => vessel.active);
+    this.flown = active ? { id: active.id, position: active.position } : null;
 
     this.lines.clear();
     this.icons.clear();
@@ -400,8 +591,38 @@ export class MapView {
     this.stars.container.visible = this.overlayHides === null;
     this.stars.update(frame.screenWidth, frame.screenHeight, 0);
 
+    // Milestone N: past the star systems the planets, their orbits and the path's markers sit on their star: only the
+    // stars, the straight paths and the flown vessel are drawn there.
+    this.scale = mapScaleAt(this.zoom);
+    const inSystems = this.scale === 'system';
+    const viewStar = this.starAround(frame, this.centre);
+    const mapStars: MapStar[] = frame.bodies.filter((body) => body.isStar).map((body) => ({
+      id: body.id,
+      name: body.name,
+      position: body.position,
+      temperatureK: body.temperatureK ?? 5_800,
+      soiRadiusM: body.soiRadiusM,
+      ...(body.target ? { target: true } : {}),
+    }));
+    const fromStar = viewStar ? (mapStars.find((star) => star.id === viewStar.id) ?? null) : null;
+    this.stellar.update({
+      scale: this.scale,
+      zoom: this.zoom,
+      size: this.size,
+      toScreen: (point) => this.toScreen(point),
+      stars: mapStars,
+      fromStar,
+      here: this.flown?.position ?? focusPosition,
+      label: (text, x, y, anchorX, key) => this.label(text, x, y, anchorX, false, key),
+    });
+    const inStarSphere = viewStar !== null && Math.hypot(viewStar.position.x - this.centre.x, viewStar.position.y - this.centre.y) <= viewStar.soiRadiusM;
+    this.scaleText.text = scaleLabel(this.scale, inStarSphere ? viewStar.name : null);
+    this.scaleText.visible = this.overlayHides === null;
+    this.scaleText.anchor.set(0.5, 0);
+    this.scaleText.position.set(this.size.width / 2, 14);
+
     const screenPx = Math.max(this.size.width, this.size.height);
-    for (const body of frame.bodies) {
+    for (const body of inSystems ? frame.bodies : []) {
       if (body.orbit) {
         // An orbit many screens wide is a straight line to the eye (Cradle's round Halcyon, seen from low Cradle orbit): skip it.
         const orbitPx = (body.orbit.semiLatusRectumM / Math.max(1e-6, 1 - body.orbit.eccentricity)) * this.zoom;
@@ -413,7 +634,10 @@ export class MapView {
         const ringPx = body.soiRadiusM * this.zoom;
         const at = this.toScreen(body.position);
         if (this.filters.soi && ringPx > 5 && ringPx < 4 * screenPx && !this.farOff(at, ringPx)) {
-          this.lines.circle(at.x, at.y, ringPx).stroke({ width: 1, color: BODY_ORBIT_COLOR, alpha: 0.6 });
+          // Dotted (2026-12-12), so it reads as a boundary and not as another orbit.
+          const dots = dottedRingSegments(at.x, at.y, ringPx, this.size);
+          for (const dot of dots) this.lines.moveTo(dot.x0, dot.y0).lineTo(dot.x1, dot.y1);
+          if (dots.length > 0) this.lines.stroke({ width: 1.5, color: BODY_ORBIT_COLOR, alpha: 0.75, cap: 'round' });
         }
       }
     }
@@ -426,10 +650,14 @@ export class MapView {
       const pick = orbit.style === 'current' || orbit.style === 'later' ? index : null;
       this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, STYLE_COLORS[orbit.style], 2, orbit.range, pick, orbit.style === 'planned', fadeFrom);
     }
+    const margin = 100;
+    this.stellar.drawPaths(frame.straightPaths ?? [], { toScreen: (point) => this.toScreen(point), size: this.size }, (a, b) =>
+      clipToBox(a, b, -margin, -margin, this.size.width + margin, this.size.height + margin),
+    );
 
     this.planets.clear();
-    for (const ring of this.cloudRings.values()) ring.visible = false;
-    for (const body of frame.bodies) {
+    for (const ring of this.cloudRings.values()) ring.container.visible = false;
+    for (const body of inSystems ? frame.bodies : []) {
       const at = this.toScreen(body.position);
       const radiusPx = Math.max(3, body.radiusM * this.zoom);
       const outerPx = body.rings ? radiusPx * body.rings.outerRatio : radiusPx;
@@ -440,46 +668,75 @@ export class MapView {
         continue;
       }
       const k = radiusPx / body.radiusM;
+      // 2026-12-13: a world bigger than the screen is drawn only as the wedge the screen can show (as the flight view does),
+      // not whole: tessellating whole worlds every frame was what made the map slow when zoomed in.
+      // (The star is drawn whole as before: it has no layers to cut.)
+      const near = body.gasGiant || body.surface || body.orbit ? this.planetPiece(body) : null;
+      if (near === 'none') {
+        if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
+        this.label(body.name, at.x, at.y + outerPx + 6, 0.5, false, `body:${body.id}`);
+        continue;
+      }
+      const piece = near?.piece ?? null;
+      // 2026-12-13: the world's star-shaped layers filled as fans from its centre (`fanFills`): the same pixels, far less work.
+      const pg = fanFills(this.planets, at.x, at.y);
       const shape: PlanetFrame = {
         cx: at.x,
         cy: at.y,
         k,
         flip: true,
         rotationRad: body.rotationRad ?? 0,
+        // The face's slight extra turn, shared with the flight view.
+        faceSpinRad: faceSpinRad(body.id, body.rotationRad ?? 0, radiusPx),
         radiusM: body.radiusM,
-        n: facetCount(body.radiusM, k, 4096),
+        // As fine as the flight view's facets when only a piece is drawn, so zooming in stays as detailed and hands over cleanly.
+        n: piece ? facetCount(body.radiusM, k) : facetCount(body.radiusM, k, 4096),
         heightAt: body.heightAt,
       };
-      if (body.atmosphereM > 0) drawAtmosphereBands(this.planets, shape, atmosphereRings(body.atmosphereM, body.scaleHeightM, body.skyColor, body.skyHighColor));
+      if (body.atmosphereM > 0) {
+        const rings = atmosphereRings(body.atmosphereM, body.scaleHeightM, body.skyColor, body.skyHighColor);
+        if (piece) drawAtmospherePiece(pg, shape, rings, piece);
+        else drawAtmosphereBands(pg, shape, rings);
+      }
       if (body.gasGiant) {
-        drawGasGiantDisc(this.planets, body.id, at.x, at.y, radiusPx, {
-          baseColor: body.color,
-          beltColor: body.soilColor ?? body.color,
-          zoneColor: body.cloudColor ?? body.skyColor,
+        // The same giant as the flight view draws, at every zoom (bands, storm, cloud layers), with the map's own rings.
+        const giantPiece = near ? this.giantPiece(near.view, body) : null;
+        const giantShown = !near || giantPiece !== null;
+        if (giantShown) drawGasGiant(pg, pg, shape, {
+          groundColor: body.color,
+          soilColor: body.soilColor ?? body.color,
+          planetId: body.id,
+          gasGiant: true,
+          ...(body.cloudColor !== undefined ? { cloudColor: body.cloudColor } : {}),
           hazeColor: body.skyColor,
-        });
-        const lit = body.position.x !== 0 || body.position.y !== 0;
-        const sunRad = Math.atan2(-body.position.y, -body.position.x);
-        if (radiusPx >= 4 && lit) drawNight(this.planets, shape, sunRad);
-        if (body.rings) drawPlanetRings(this.planets, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
+          ...(body.floorDepthM !== undefined ? { floorDepthM: body.floorDepthM } : {}),
+        }, k, giantPiece);
+        // Milestone N: the night side faces away from the world's own star (Halcyon at the origin, or Cinder).
+        const sun = body.starPosition ?? { x: 0, y: 0 };
+        const lit = body.starPosition !== null && (body.position.x !== sun.x || body.position.y !== sun.y);
+        const sunRad = Math.atan2(sun.y - body.position.y, sun.x - body.position.x);
+        if (radiusPx >= 4 && lit && giantShown) drawNight(pg, shape, sunRad, giantPiece);
+        if (body.rings) drawPlanetRings(pg, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
       } else if (body.surface || body.orbit) {
-        drawPlanet(this.planets, shape, { groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null }, k, null);
+        drawPlanet(pg, shape, { planetId: body.id, groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null, biomes: body.biomes }, k, piece);
         // The night side, away from the root star (at the origin).
-        const lit = body.position.x !== 0 || body.position.y !== 0;
-        const sunRad = Math.atan2(-body.position.y, -body.position.x);
-        if (radiusPx >= 4 && lit) drawNight(this.planets, shape, sunRad);
-        if (body.cloudColor !== undefined && body.atmosphereM > 0 && radiusPx >= 12) this.showClouds(body, at, k, sunRad);
-        if (body.rings) drawPlanetRings(this.planets, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
+        // Milestone N: the night side faces away from the world's own star (Halcyon at the origin, or Cinder).
+        const sun = body.starPosition ?? { x: 0, y: 0 };
+        const lit = body.starPosition !== null && (body.position.x !== sun.x || body.position.y !== sun.y);
+        const sunRad = Math.atan2(sun.y - body.position.y, sun.x - body.position.x);
+        if (radiusPx >= 4 && lit) drawNight(pg, shape, sunRad, piece);
+        if (body.cloudColor !== undefined && body.atmosphereM > 0 && radiusPx >= 12) this.showClouds(body, at, k, sunRad, piece);
+        if (body.rings) drawPlanetRings(pg, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
       } else {
-        // The star: a bright polygon with a soft faceted corona.
-        for (const [scale, alpha] of [[1.6, 0.08], [1.3, 0.14]] as const) {
-          const corona: number[] = [];
-          pushRing(corona, shape, body.radiusM * scale);
-          this.planets.poly(corona).fill({ color: 0xffe9b0, alpha });
-        }
+        // The star: a bright polygon with a soft corona that fades out smoothly (the two old rings, blended into one gradient).
+        drawAtmosphereBands(pg, shape, [
+          { altitudeM: body.radiusM * 0.6, color: 0xffe9b0, alpha: 0.08 },
+          { altitudeM: body.radiusM * 0.3, color: 0xffe9b0, alpha: 0.14 },
+        ]);
         const disc: number[] = [];
         pushRing(disc, shape, body.radiusM);
-        this.planets.poly(disc).fill(0xfff4d6);
+        // Milestone N: in the star's own colour (Halcyon keeps its old warm white).
+        pg.poly(disc).fill(body.temperatureK !== undefined && body.id !== 'halcyon' ? starDotColor(blackbodyHue(body.temperatureK)) : 0xfff4d6);
       }
       if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
       this.label(body.name, at.x, at.y + outerPx + 6, 0.5, false, `body:${body.id}`);
@@ -512,7 +769,10 @@ export class MapView {
       this.thrustAfterLayer.clear();
     }
 
-    frame.orbits.forEach((orbit, index) => {
+    frame.straightPaths?.forEach((path, index) => {
+      if (path.endLabel) this.marker({ x: 0, y: 0 }, { kind: 'soi', local: path.to, label: path.endLabel }, `line:${index}`);
+    });
+    if (inSystems) frame.orbits.forEach((orbit, index) => {
       if (orbit.periapsis) this.apsis(orbit, 0, orbit.periapsis.label, false, `pe:${index}`);
       if (orbit.apoapsis) this.apsis(orbit, Math.PI, orbit.apoapsis.label, true, `ap:${index}`);
       orbit.markers.forEach((marker, m) => this.marker(orbit.centre, marker, `${marker.kind}:${index}:${m}`));
@@ -528,6 +788,8 @@ export class MapView {
 
     for (const vessel of frame.vessels) {
       if (vessel.debris ? !this.filters.debris : !vessel.active && !this.filters.vessels) continue;
+      // Milestone N: past the star systems only the flown vessel and the target.
+      if (!inSystems && !vessel.active && !vessel.target) continue;
       const at = this.toScreen(vessel.position);
       if (vessel.target) this.targetRing(at.x, at.y, 15);
       if (vessel.debris) {
@@ -562,8 +824,8 @@ export class MapView {
       this.icons.poly([at.x, at.y - 10, at.x + 7, at.y - 7.5, at.x, at.y - 5]).fill(0xd9743a);
       this.label(flag.label, at.x + 9, at.y - 8, 0);
     }
-    if (frame.approach) this.drawApproach(frame.approach);
-    if (frame.node) this.drawNode(frame.node);
+    if (frame.approach && inSystems) this.drawApproach(frame.approach);
+    if (frame.node && inSystems) this.drawNode(frame.node);
     for (let i = this.usedLabels; i < this.labels.length; i += 1) this.labels[i]!.visible = false;
   }
 
@@ -862,5 +1124,34 @@ export class MapView {
     label.position.set(Math.round(x), Math.round(top));
     label.visible = true;
     this.usedLabels += 1;
+  }
+}
+
+/**
+ * 2026-12-13: the air over only a wedge of a world (the map zoomed in close): the same smooth glow as the whole world's
+ * (`drawAtmosphereBands`), or, without a ramp, each band a filled slice of the same faceted ring, closed below the screen at
+ * the piece's deep radius.
+ */
+function drawAtmospherePiece(
+  g: Graphics,
+  frame: PlanetFrame,
+  rings: readonly { altitudeM: number; color: number; alpha: number }[],
+  piece: { fromRad: number; toRad: number; deepRadiusM: number },
+): void {
+  // The smooth glow, as the whole world's (2026-12-13, smooth gradients); the stepped bands only where no ramp can be made.
+  if (drawAtmosphereBands(g, frame, rings, piece)) return;
+  const step = TWO_PI_MAP / frame.n;
+  const sign = frame.flip ? -1 : 1;
+  for (const ring of rings) {
+    const r = (frame.radiusM + ring.altitudeM) * frame.k;
+    const points: number[] = [];
+    const at = (a: number) => points.push(frame.cx + r * Math.cos(a), frame.cy + sign * r * Math.sin(a));
+    // The ring's own facet corners (`pushRing`: at multiples of the step past the world's turn), with the wedge's ends.
+    at(piece.fromRad);
+    for (let i = Math.floor((piece.fromRad - frame.rotationRad) / step) + 1; i * step + frame.rotationRad < piece.toRad; i += 1) at(i * step + frame.rotationRad);
+    at(piece.toRad);
+    const deep = piece.deepRadiusM * frame.k;
+    for (const a of [piece.toRad, piece.fromRad]) points.push(frame.cx + deep * Math.cos(a), frame.cy + sign * deep * Math.sin(a));
+    g.poly(points).fill({ color: ring.color, alpha: ring.alpha });
   }
 }

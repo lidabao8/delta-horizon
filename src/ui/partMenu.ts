@@ -220,7 +220,7 @@ function ownerName(vessel: VesselState, mergedId: string): string {
  */
 export class PartMenu {
   readonly element = el('div', 'part-menus');
-  private readonly windows = new Map<string, { readonly win: GameWindow; lastKey: string }>();
+  private readonly windows = new Map<string, WindowEntry>();
 
   constructor(private readonly onAction: (action: PartMenuAction) => void) {}
 
@@ -248,7 +248,7 @@ export class PartMenu {
     }
     const win = new GameWindow({ id: `part-${partId}`, title: '', pinnable: true, onClose: () => this.close(partId), className: 'part-menu' });
     win.moveTo(screenX + 12, screenY + 12);
-    this.windows.set(partId, { win, lastKey: '' });
+    this.windows.set(partId, { win, lastKey: '', shapeKey: '', lines: [], actions: [] });
     this.element.append(win.element);
   }
 
@@ -275,31 +275,65 @@ export class PartMenu {
       const key = JSON.stringify(m);
       if (key === entry.lastKey) continue;
       entry.lastKey = key;
+      // 2026-12-13 (the user: "can't change thrust limit in flight"): a burning engine's figures change every frame. Rebuilding
+      // the window then replaced its buttons between a press and its release, so the click was lost. Now the window is only
+      // rebuilt when its rows change; otherwise the figures are set in place and the buttons act on the latest model.
+      entry.actions = m.actions;
+      const shape = partMenuShapeKey(m);
+      if (shape === entry.shapeKey) {
+        m.lines.forEach((line, index) => {
+          const row = entry.lines[index]!;
+          if (row instanceof ValueBar) row.set(line.fraction ?? 0, line.value);
+          else row.set(line.value);
+        });
+        continue;
+      }
+      entry.shapeKey = shape;
       entry.win.setTitle(m.title);
       entry.win.body.replaceChildren();
+      entry.lines = [];
       const section = entry.win.section('Part');
       for (const line of m.lines) {
         if (line.fraction !== undefined) {
           const bar = new ValueBar(line.label);
           bar.set(line.fraction, line.value);
           section.append(bar.element);
+          entry.lines.push(bar);
         } else {
           const row = statRow(line.label);
           row.set(line.value);
           section.append(row.element);
+          entry.lines.push(row);
         }
       }
       if (m.actions.length > 0) {
         const actions = entry.win.section('Actions');
-        for (const action of m.actions) {
-          const row = actionRow(action.label, () => this.onAction(action));
+        m.actions.forEach((action, index) => {
+          const row = actionRow(action.label, () => {
+            const latest = entry.actions[index];
+            if (latest && latest.refused === undefined) this.onAction(latest);
+          });
           row.element.tabIndex = -1;
           row.element.addEventListener('mousedown', (event) => event.preventDefault());
           row.element.dataset.tip = action.refused ?? action.title;
           if (action.refused !== undefined) row.element.disabled = true;
           actions.append(row.element);
-        }
+        });
       }
     }
   }
 }
+
+interface WindowEntry {
+  readonly win: GameWindow;
+  lastKey: string;
+  /** What decides the window's rows and buttons (not its figures). */
+  shapeKey: string;
+  lines: (ValueBar | ReturnType<typeof statRow>)[];
+  /** The latest model's actions, which the buttons carry out. */
+  actions: readonly PartMenuAction[];
+}
+
+/** The window's rows and buttons, without the figures that change every frame. */
+export const partMenuShapeKey = (m: PartMenuModel): string =>
+  JSON.stringify([m.title, m.lines.map((line) => [line.label, line.fraction !== undefined]), m.actions.map((action) => [action.label, action.title, action.refused ?? null])]);

@@ -19,10 +19,9 @@ A 2D rocketry sandbox for desktop: a side-view builder in the style of Spaceflig
 - `npm run test:golden`: the flight checks alone, without the comparison
 - `npm run golden:update`: re-record every golden record. **Only after the user agrees** that a change in flight is meant
 - `npm run flight-check -- --save-baseline`: make the current flight-check results the baseline. **Only after the user agrees**
-- `npm run sprites`: regenerate the part PNGs in `public/sprites/` (no part uses them now)
 - `DH_FLIGHT_CHECKS=1 UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts`: regenerate `docs/balance-table.md` after a data change
 - `npm run science-table`: write Science-mode balance spreadsheets (CSV) into `science-table/` from the game's own code
-- `npm run bundle`: pack the code into `gemini-bundle/` for a Gemini chat (`npm run bundle -- src/ui data` for chosen folders). Gemini jobs come in waves, one file each: `npm run bundle -- --job 3-1` writes `gemini-bundle/wave-3/job-3-1.md` (`--waves` writes them all, `--fix` adds the files changed since the last checkpoint); the list is `docs/gemini-waves.md`. The user's Gemini workflow is in `docs/gemini-gem.md`
+- `npm run bundle`: pack the code for a Gemini chat. Options and job waves: `docs/gemini-gem.md` and `docs/gemini-waves.md`
 - `npm run bench:warp`: time a warp tick (not part of `npm test`)
 
 ## Design rules
@@ -81,7 +80,6 @@ Tests sit next to the code as `*.test.ts`.
 - While working, run only the test files for the code being changed (`npx vitest run <file or folder>`), plus `npm run typecheck`. Add small tests for new logic.
 - Do not run the full `npm test` routinely. Run it only when a change spreads across many folders, or when the user asks.
 - For new features, also try them in the game: the browser pane, dev scenarios and `window.__dh`.
-- Say plainly which tests were run, which were not, and any that fail.
 - The flight checks are not part of `npm test`. They are covered by "Flight impact" below.
 - The physics tests that stay in `npm test` must keep passing: rocket equation, zero-gravity burn, energy conservation, vis-viva, hyperbolic orbits, rails ↔ physics switching, SOI continuity, prediction matching flight, the sim/render boundary, and save round-trips with old-version fixtures.
 
@@ -119,21 +117,21 @@ Also count shared helpers in `src/sim/math/`, and refactors of the code above, e
 - **Commit after each working feature** with a clear message. Don't commit a build that doesn't type-check.
 - **Stay in scope.** Don't add features from later milestones without asking.
 - **Decisions:** add each decision as one short dated line at the bottom of the log in `docs/decisions.md` (two or three sentences at most). Change this file only when a rule, the current state or the summary below changes.
-- **Look at the game in the browser after visual changes:** one look at the changed screen is enough, not a tour. Say what was not looked at.
+- **After visual changes,** one look at the changed screen in the browser is enough, not a tour.
 - **Before changing a system,** search `docs/decisions.md` for it (e.g. "staging", "docking", "warp", "parachute", "builder"). Many details are recorded only there. Search `docs/handoff.md` for the area too. Don't read either file whole.
 - **Finished milestone plans are in `docs/archive/`.** Open one only when a decision there matters to the task.
 
 ## Current state
 
-All planned milestones through Milestone KS are built; the list and what each holds are in `docs/handoff.md`. The transfer planner (Milestone 12p, `docs/milestone-12p.md`) is built. Not built: the rest of Milestone 12 (porkchop plot, aerocapture prediction), Milestones 13 and later (`docs/roadmap.md`). **Focus (2026-12-03): Science and Sandbox modes. No career work for now** (the balance-audit proposals in `docs/balance-audit.md` and the failing career checks wait). Every liquid engine already gimbals (solid, ion and resistojet do not), and RCS has an off switch (B, the HUD light, and a "No RCS" game option). **The fusion milestone** (`docs/milestone-fusion.md`: fusion fuels, burn warp, three gas giants) is built in its simplest working form; Gemini is doing the polish jobs in `docs/fusion-gemini-jobs.md`, then Claude wires them in. **Next work is the user's choice;** ask, don't pick.
+What is built and what is not: `docs/handoff.md`. **Focus (2026-12-03): Science and Sandbox modes. No career work for now** (the balance-audit proposals in `docs/balance-audit.md` and the failing career checks wait). Milestone N (the Neighborhood: Cinder, Gloam, the stellar map) is built on branch `claude/milestone-n`, not yet merged. **Next work is the user's choice;** ask, don't pick.
 
 ## Design decisions in brief
 
 The full list, with dates and reasons, is in `docs/decisions.md`.
 
-- **Scope:** Eras 0–4 only; inner system only (Halcyon the star; Ember, Vesper, Cradle with Lumen and Pip, Rust with Flint and Ash). The user declined the Shards and Hearth. Exception (2026-12-04): the fusion milestone adds the gas giants Tempest, Titanus and Aster.
+- **Scope:** Eras 0–4 only; inner system only (Halcyon the star; Ember, Vesper, Cradle with Lumen and Pip, Rust with Flint and Ash). The user declined the Shards and Hearth. Exception (2026-12-04): the fusion milestone adds the gas giants Tempest, Titanus and Aster; their moons (2026-12-13) are Squall and Gale (Tempest), Rime and Veil (Titanus) and Glint (Aster). Exception (2026-12-13): interstellar travel (Eras 8 and 9: antimatter, relativity, the stars) is planned in `docs/plan-interstellar.md`, one milestone at a time; star distances are 1/10 of real and the speed of light is real. Milestone N (built 2026-12-13) adds the Neighborhood with the red dwarf Cinder and its planet Gloam. Era 10 and later stay out.
 - **Removed:** N-body, wings, fins and lift (no spaceplanes, jets or runway), ullage, joints and flex, signal delay, dust storms, oceans. One chemical propellant; engines differ by Isp and thrust. The fusion milestone adds fusion fuels (D, He-3) as a separate family, with boil-off.
 - **Changed:** fun before realism; ~1/10 scale with real gravity; bodies rotate; Isp vs pressure is core. Reliability failures are off unless a game's rules switch them on. Sandbox is everything unlocked with no money.
-- **Saves:** save format 23; designs and blueprints format 5 (workbench 3). Every bump adds a migration and an old-version fixture. The design library is shared by all saves. History of the formats: search `docs/decisions.md` for "save format".
+- **Saves:** the design library is shared by all saves. Current format numbers are the `*_FORMAT_VERSION` constants in `src/sim/save/`; history: search `docs/decisions.md` for "save format".
 - **Text:** user-facing text uses American spelling; identifiers and saved names do not change.
 - **Dev tools:** the dev build exposes `window.__dh` (world, readouts, audio, dispatch, scenarios, advance); test scenarios are in `src/sim/world/scenarios.ts`.

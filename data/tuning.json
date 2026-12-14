@@ -12,6 +12,7 @@
   "velocityReferenceSwitchAltitudeM": 30000,
   "physicsWarpLevels": [1, 2, 3, 4, 8, 16],
   "railsWarpLevels": [100, 1000, 10000, 100000, 1000000],
+  "deepSpaceWarpLevels": [10000000, 100000000],
   "warpToFactor": 100000,
   "fastWarp": { "enginesUpToFactor": 4, "dropToFactor": 4, "dropWithinImpactS": 10, "dropBelowM": 500 },
   "maxPredictedPatches": 5,
@@ -36,7 +37,12 @@
   "parachuteOpeningTimeS": 2,
   "parachuteOpenBelowM": 1000,
   "turnAcceleration": { "minRadS2": 0.1, "maxRadS2": 1.0 },
-  "legs": { "deployTimeS": 1.5, "maxTiltRad": 0.6, "warnBelowM": 2000 },
+  "legs": {
+    "deployTimeS": 1.5,
+    "maxTiltRad": 0.6,
+    "warnBelowM": 2000,
+    "ground": { "frictionCoefficient": 0.8, "settleSpeedMS": 0.12, "settleRateRadS": 0.03, "settleAccelFraction": 0.1, "maxNaturalFrequencyRadS": 25, "leaveSpeedMS": 0.5, "leaveRateRadS": 0.15 }
+  },
   "thrustOffsetWarnFraction": 0.5,
   "autosaveIntervalS": 180,
   "camera": {

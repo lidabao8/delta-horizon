@@ -21,6 +21,11 @@ const AtmosphereSchema = z.strictObject({
    * so a vessel skimming the top of the atmosphere slowly loses speed. Below it nothing changes. Absent: thins to the top.
    */
   thinAirFromM: positive.optional(),
+  /**
+   * 2026-12-13 (the user: "tune reentry so that you need a heat shield more for Vesper and higher-atmosphere planets"): how much
+   * hotter this air makes re-entry than the common formula, a plain multiplier on the heat flux. Absent: 1.
+   */
+  heatFactor: positive.optional(),
   /** Air temperature (Milestone 10): sea-level value, how fast it falls with height, and the coldest it gets. It sets the speed of sound. */
   temperature: z
     .strictObject({
@@ -74,8 +79,21 @@ export const BodySchema = z
     name: z.string().min(1),
     /** The id of the body this one orbits, or null for the root body. */
     parent: z.string().min(1).nullable(),
-    radiusM: positive,
-    gravParamM3S2: positive,
+    /**
+     * Milestone N: the space between the stars (the Neighborhood). The root body, with no mass, size, surface or spin; stars sit
+     * in it at fixed positions. Only it may leave out `radiusM`, `gravParamM3S2` and the rotation (they read as zero).
+     */
+    space: z.literal(true).optional(),
+    radiusM: z.number().nonnegative().default(0),
+    gravParamM3S2: z.number().nonnegative().default(0),
+    /** Milestone N: a star whose parent is the space body sits here, fixed, instead of having an orbit. */
+    position: z.strictObject({ xM: z.number(), yM: z.number() }).optional(),
+    /** Milestone N: the sphere of influence of a fixed star, set here because the usual formula needs a parent with mass. */
+    soiRadiusM: positive.optional(),
+    /** Milestone N: a star's brightness relative to Halcyon (absent: 1). Flux = luminosity × (reference distance / distance)². */
+    luminosity: positive.optional(),
+    /** Milestone N: a star's surface temperature, which sets the color of its light. */
+    temperatureK: positive.optional(),
     rotationPeriodS: positive.optional(),
     rotationDirection: DirectionSchema.optional(),
     /** Rotates once per orbit, in the direction of the orbit. */
@@ -114,6 +132,23 @@ export const BodySchema = z
     appearance: AppearanceSchema,
   })
   .superRefine((body, ctx) => {
+    if (body.space) {
+      if (body.parent !== null) ctx.addIssue({ code: 'custom', path: ['space'], message: 'the space body must be the root (parent: null)' });
+      const extras = (['orbit', 'position', 'soiRadiusM', 'atmosphere', 'star', 'home', 'launchSite', 'tidallyLocked', 'rotationPeriodS', 'rotationDirection', 'terrain', 'gasGiant', 'surfaceHeat', 'luminosity', 'temperatureK'] as const).filter((key) => body[key] !== undefined);
+      for (const key of extras) ctx.addIssue({ code: 'custom', path: [key], message: 'the space body has no ' + key });
+      if (body.radiusM !== 0 || body.gravParamM3S2 !== 0) ctx.addIssue({ code: 'custom', path: ['radiusM'], message: 'the space body has no size or mass' });
+      return;
+    }
+    if (body.radiusM <= 0) ctx.addIssue({ code: 'custom', path: ['radiusM'], message: 'is missing or zero (only the space body has no size)' });
+    if (body.gravParamM3S2 <= 0) ctx.addIssue({ code: 'custom', path: ['gravParamM3S2'], message: 'is missing or zero (only the space body has no mass)' });
+    if ((body.luminosity !== undefined || body.temperatureK !== undefined) && !body.star) {
+      ctx.addIssue({ code: 'custom', path: ['luminosity'], message: 'only a star has a luminosity and a temperature' });
+    }
+    if (body.position && body.orbit) ctx.addIssue({ code: 'custom', path: ['position'], message: 'give either a position or an orbit, not both' });
+    if ((body.position === undefined) !== (body.soiRadiusM === undefined)) {
+      ctx.addIssue({ code: 'custom', path: ['soiRadiusM'], message: 'a body at a fixed position needs soiRadiusM, and only such a body has one' });
+    }
+    if (body.position && !body.star) ctx.addIssue({ code: 'custom', path: ['position'], message: 'only a star sits at a fixed position' });
     const hasSpin = body.rotationPeriodS !== undefined || body.rotationDirection !== undefined;
     if (body.tidallyLocked && hasSpin) {
       ctx.addIssue({
@@ -139,8 +174,11 @@ export const BodySchema = z
     if (body.parent === null && body.orbit) {
       ctx.addIssue({ code: 'custom', path: ['orbit'], message: 'the root body (parent: null) cannot have an orbit' });
     }
-    if (body.parent !== null && !body.orbit) {
-      ctx.addIssue({ code: 'custom', path: ['orbit'], message: 'is missing (a body with a parent needs an orbit)' });
+    if (body.parent !== null && !body.orbit && !body.position) {
+      ctx.addIssue({ code: 'custom', path: ['orbit'], message: 'is missing (a body with a parent needs an orbit, or a position in space)' });
+    }
+    if (body.parent === null && body.position) {
+      ctx.addIssue({ code: 'custom', path: ['position'], message: 'the root body sits at the origin and has no position' });
     }
     if (body.tidallyLocked && !body.orbit) {
       ctx.addIssue({ code: 'custom', path: ['tidallyLocked'], message: 'only a body with an orbit can be tidally locked' });
@@ -184,8 +222,27 @@ export const BodiesFileSchema = z
       });
     }
 
+    // Milestone N: the space body, if any, is the root; what sits in it directly is a star at a fixed position.
+    const spaces = file.bodies.filter((body) => body.space);
+    if (spaces.length > 1) ctx.addIssue({ code: 'custom', path: ['bodies'], message: `at most one body can be space, found ${spaces.length}` });
+    file.bodies.forEach((body, index) => {
+      const parent = body.parent === null ? undefined : byId.get(body.parent);
+      if (!parent) return;
+      if (parent.space && !body.position) ctx.addIssue({ code: 'custom', path: ['bodies', index, 'position'], message: `a body in space ("${parent.id}") needs a position, not an orbit` });
+      if (!parent.space && body.position) ctx.addIssue({ code: 'custom', path: ['bodies', index, 'position'], message: 'only a body whose parent is the space body has a fixed position' });
+    });
+    // Fixed stars' spheres must not touch.
+    const fixed = file.bodies.filter((body) => body.position && body.soiRadiusM);
+    fixed.forEach((a, i) => {
+      for (const b of fixed.slice(i + 1)) {
+        const apartM = Math.hypot(a.position!.xM - b.position!.xM, a.position!.yM - b.position!.yM);
+        if (apartM <= a.soiRadiusM! + b.soiRadiusM!) ctx.addIssue({ code: 'custom', path: ['bodies'], message: `the spheres of influence of "${a.id}" and "${b.id}" overlap` });
+      }
+    });
+
     // Every sphere of influence must be worth having and must fit inside its parent's (Milestone 11).
     const sphereOf = (body: z.infer<typeof BodySchema>): number => {
+      if (body.soiRadiusM !== undefined) return body.soiRadiusM;
       const parent = body.parent === null ? undefined : byId.get(body.parent);
       return parent && body.orbit ? soiRadius(body.orbit.semiMajorAxisM, body.gravParamM3S2, parent.gravParamM3S2) : Infinity;
     };

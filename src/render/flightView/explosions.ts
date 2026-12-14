@@ -49,7 +49,15 @@ export class ExplosionLayer {
     for (const explosion of this.explosions) explosion.graphic.destroy();
     this.explosions = [];
     this.scorchMarks.length = 0;
+    this.lit.length = 0;
   }
+
+  /**
+   * Where each explosion was drawn this frame (world metres relative to the camera's focus, a little above the ground for a crash),
+   * how long ago it went off and its size: for the light it throws (2026-12-12).
+   */
+  readonly lit: { x: number; y: number; ageS: number; sizeM: number }[] = [];
+  readonly durationS = DURATION_S;
 
   /** With reduced flashing the fireball is dimmer and has no bright core. */
   reducedFlashing = false;
@@ -57,6 +65,7 @@ export class ExplosionLayer {
   /** `surfacePoint` gives the position, relative to the camera focus, of the ground at a body-fixed longitude. */
   update(timeS: number, surfacePoint: (longitudeRad: number) => { position: Vec2; upRad: number }, centre?: Vec2): void {
     const marks = this.scorchLayer.clear();
+    this.lit.length = 0;
     for (const mark of this.scorchMarks) {
       const { position, upRad } = surfacePoint(mark.longitudeRad);
       const ax = -Math.sin(upRad);
@@ -86,6 +95,8 @@ export class ExplosionLayer {
           : surfacePoint(explosion.longitudeRad);
       const g = explosion.graphic;
       g.clear();
+      // The fireball's light comes from its middle, about its own size above the ground.
+      this.lit.push({ x: position.x + Math.cos(upRad) * explosion.sizeM * 0.8, y: position.y + Math.sin(upRad) * explosion.sizeM * 0.8, ageS: age, sizeM: explosion.sizeM });
       g.position.set(position.x, position.y);
       g.rotation = upRad - Math.PI / 2;
 

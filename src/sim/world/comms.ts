@@ -63,7 +63,8 @@ export function commNetwork(world: WorldState, sim: SimContext): CommNetwork {
   const timeS = world.timeS;
   const homeId = sim.bodies.homeId;
   const stationRangeM = sim.catalog.tuning.power?.stationRangeM ?? 1e12;
-  const occluders: Occluder[] = sim.bodies.list.map((body) => ({ bodyId: body.id, centre: bodyRootStateAt(sim.bodies, body.id, timeS).r, radiusM: body.radiusM }));
+  // Milestone N: the space between the stars blocks nothing.
+  const occluders: Occluder[] = sim.bodies.list.filter((body) => !body.isSpace).map((body) => ({ bodyId: body.id, centre: bodyRootStateAt(sim.bodies, body.id, timeS).r, radiusM: body.radiusM }));
   const station: CommNode = { id: STATION_ID, rootR: occluders.find((o) => o.bodyId === homeId)!.centre, rangeM: stationRangeM, relay: true };
 
   const nodes: CommNode[] = [];

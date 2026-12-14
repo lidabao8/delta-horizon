@@ -1,4 +1,5 @@
 import bodiesJson from '../../data/bodies.json';
+import { NEIGHBORHOOD_ZOOM } from '../render/mapView/mapScale';
 import partsJson from '../../data/parts.json';
 import starterRocketJson from '../../data/starter-rocket.json';
 import tuningJson from '../../data/tuning.json';
@@ -23,7 +24,7 @@ import { FlightView } from '../render/flightView/flightView';
 import { MapView } from '../render/mapView/mapView';
 import { createPixiApp } from '../render/pixiApp';
 import { bodyRootStateAt, getBody } from '../sim/bodies/system';
-import { boilOffRates } from '../sim/world/fuelUpkeep';
+import { boilOffRates, starDistance } from '../sim/world/fuelUpkeep';
 import { vesselKinematics } from '../sim/world/kinematics';
 import type { Blueprint } from '../sim/data/blueprintSchema';
 import { loadCatalog } from '../sim/data/catalog';
@@ -34,7 +35,8 @@ import { TWO_PI } from '../sim/math/angles';
 import { parseDesign } from '../sim/vessel/blueprint';
 import { applyCommand } from '../sim/world/commands';
 import { createSimContext } from '../sim/world/context';
-import { canRecover, leaveBlocker, vesselOnPad } from '../sim/world/fleet';
+import { canRecover, leaveBlocker, vesselOnPad, type StayReason } from '../sim/world/fleet';
+import { flightExits, type FlightExits } from './flightExits';
 import { flightReadouts, type FlightReadouts } from '../sim/world/readouts';
 import { activeVessel, emptyWorld, type VesselState, type WorldState } from '../sim/world/state';
 import { BuilderPanel } from '../ui/builderPanel';
@@ -42,6 +44,7 @@ import type { DevMenu } from '../ui/devMenu';
 import { el } from '../ui/dom';
 import { GuideCard } from '../ui/guide';
 import { describeLoss, eventMessage, type DestroyedEvent, type LandedEvent } from '../ui/eventMessages';
+import { TouchdownSpeeds } from './touchdownSpeeds';
 import { flightReport } from '../ui/flightReport';
 import { NodePanel, approachText } from '../ui/nodePanel';
 import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
@@ -130,6 +133,8 @@ import { vesselAssembly } from '../sim/vessel/merged';
 const MIN_FLIGHT_FOR_SUMMARY_S = 10;
 /** How long the warp indicator says why a level was refused. */
 const WARP_REFUSAL_SHOWN_MS = 4000;
+/** 2026-12-12: the map's farthest zoom (px per m). */
+const MAP_MIN_ZOOM = 2e-9;
 /** Messages left off the flight report's time axis. */
 const NOT_IN_REPORT: ReadonlySet<SimEvent['type']> = new Set(['warpRefused', 'warpStopped', 'legsRefused', 'vesselSwitched']);
 
@@ -146,10 +151,12 @@ const MOODS_BY_MODE: Readonly<Record<Mode, MusicMood>> = {
 };
 
 const STAY_REASONS = {
-  thrusting: 'You cannot leave a vessel while its engine is running or its RCS is firing.',
-  atmosphere: 'You cannot leave a vessel while it is flying inside an atmosphere.',
-  falling: 'You cannot leave a vessel while it is falling.',
+  thrusting: 'The engine is running or the RCS is firing, so this vessel cannot be left on its own: leaving now loses it. Cut the engine first to keep it.',
+  atmosphere: 'This vessel is flying inside an atmosphere, so it cannot be left on its own: leaving now loses it.',
+  falling: 'This vessel is falling, so it cannot be left on its own: leaving now loses it.',
 } as const;
+/** Buttons for the places a flight can be left for. */
+const PLACE_LABELS = { spaceCentre: 'Space center', tracking: 'Tracking station', builder: 'Go to builder' } as const;
 
 /**
  * Starts the game in `root`: validates the data files, builds the sim,
@@ -359,33 +366,31 @@ export async function startGame(root: HTMLElement): Promise<void> {
     input.releaseAll();
   };
 
-  /** Buttons for leaving the flight, or the reason it cannot be left yet. */
-  const leavingButtons = (): { note: string | null; buttons: OverlayButton[] } => {
+  /** The ways out of the flight right now, and why the flown vessel cannot be left on its own, if it cannot. */
+  const exitsNow = (): { blocker: StayReason | null; exits: FlightExits } => {
     const blocker = leaveBlocker(scene.state, sim);
-    if (blocker) {
-      return {
-        note: STAY_REASONS[blocker],
-        buttons: [{ label: 'Abandon flight', onClick: abandonFlight }],
-      };
-    }
+    return { blocker, exits: flightExits({ revertAllowed: scene.state.rules.revertAllowed, preLaunchKept: beforeLaunch !== null, leaveBlocked: blocker !== null }) };
+  };
+  /** Buttons for leaving the flight (the space center is always one), and a note when leaving now loses the vessel. */
+  const leavingButtons = (): { note: string | null; buttons: OverlayButton[] } => {
+    const { blocker, exits } = exitsNow();
     return {
-      note: null,
-      buttons: [
-        { label: 'Space center', onClick: () => leaveTo('spaceCentre') },
-        { label: 'Tracking station', onClick: () => leaveTo('tracking') },
-      ],
+      note: blocker ? STAY_REASONS[blocker] : null,
+      buttons: exits.leaveTo.map((place) => ({ label: PLACE_LABELS[place], onClick: () => leaveAsking(place) })),
     };
   };
-  const revertButtons = (): OverlayButton[] =>
-    scene.state.rules.revertAllowed
-      ? [
-          { label: 'Revert to launch', onClick: revertToLaunch },
-          ...(scene.canRevertBack(30) ? [{ label: 'Revert 30 s', onClick: () => revertBack(30) }] : []),
-          ...(scene.canRevertBack(180) ? [{ label: 'Revert 3 min', onClick: () => revertBack(180) }] : []),
-          ...(scene.canRevertBack('burn') ? [{ label: 'Revert to last burn', onClick: () => revertBack('burn') }] : []),
-          ...(beforeLaunch ? [{ label: 'Revert to builder', onClick: revertToBuilder }] : []),
-        ]
-      : [];
+  const revertButtons = (): OverlayButton[] => {
+    if (!scene.state.rules.revertAllowed) return [];
+    const { exits } = exitsNow();
+    return [
+      { label: 'Revert to launch', onClick: revertToLaunch },
+      ...(scene.canRevertBack(30) ? [{ label: 'Revert 30 s', onClick: () => revertBack(30) }] : []),
+      ...(scene.canRevertBack(180) ? [{ label: 'Revert 3 min', onClick: () => revertBack(180) }] : []),
+      ...(scene.canRevertBack('burn') ? [{ label: 'Revert to last burn', onClick: () => revertBack('burn') }] : []),
+      ...(exits.revertTo.includes('builder') ? [{ label: 'Revert to builder', onClick: () => revertToPreLaunch('builder') }] : []),
+      ...(exits.revertTo.includes('spaceCentre') ? [{ label: 'Revert to space center', onClick: () => revertToPreLaunch('spaceCentre') }] : []),
+    ];
+  };
 
   const openPauseMenu = (): void => {
     pauseMenuOpen = true;
@@ -459,7 +464,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       [
         ...(scene.state.rules.revertAllowed ? [{ label: 'Revert to launch', onClick: revertToLaunch, primary: true }] : []),
         ...revertButtons().slice(1),
-        { label: 'Space center', onClick: () => leaveTo('spaceCentre') },
+        ...leavingButtons().buttons,
       ],
     );
   };
@@ -482,7 +487,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
         { label: 'Continue', onClick: closeOverlay, primary: true },
         ...(vessel && canRecover(vessel, sim) ? [{ label: 'Recover vessel', onClick: () => recoverAndLeave(vessel.id) }] : []),
         ...revertButtons(),
-        { label: 'Space center', onClick: () => leaveTo('spaceCentre') },
+        ...leavingButtons().buttons,
       ],
     );
   };
@@ -494,14 +499,16 @@ export async function startGame(root: HTMLElement): Promise<void> {
       return vessel !== undefined && onBooster(vessel.blueprint, sim.catalog, partId);
     });
 
+  const touchdownSpeeds = new TouchdownSpeeds();
   const onEvents: EventListener = (events, activeVesselId) => {
     audio.play(cuesForEvents(events, activeVesselId, mode === 'flight' && !mapOpen));
     eventsForHints.push(...events);
     if (tutorial) eventsForTutorial.push(...events);
     let landing: LandedEvent | null = null;
-    for (const event of events) {
+    // A landing on sprung legs is told with its touchdown's speed, not the speed it came to rest at (2026-12-12).
+    for (const event of touchdownSpeeds.shown(events)) {
       const concernsActive = event.vesselId === activeVesselId;
-      const plain = eventMessage(event, concernsActive, bodyName, (id, parentId) => getBody(sim.bodies, id).parentId === parentId, partOnBooster);
+      const plain = eventMessage(event, concernsActive, bodyName, (id, parentId) => getBody(sim.bodies, id).parentId === parentId, partOnBooster, (id) => getBody(sim.bodies, id).isSpace);
       // Milestone KS: science messages name the subject as the Experiments panel does (biome names from the catalog).
       const message =
         plain && (event.type === 'experimentDone' || event.type === 'resultSent')
@@ -520,11 +527,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (event.type === 'warpRefused' && concernsActive) warpRefusal = { reason: event.reason, atMs: performance.now() };
       if (!concernsActive || mode !== 'flight') continue;
       // A small camera shake at lift-off and staging (Milestone UX), never under reduced flashing or the lowest graphics.
-      if ((event.type === 'liftoff' || event.type === 'stageSeparated') && !settings.reducedFlashing && settings.graphics !== 'low') scene.shake(event.type === 'liftoff' ? 6 : 4);
+      if ((event.type === 'liftoff' || event.type === 'stageSeparated') && settings.screenShake && !settings.reducedFlashing && settings.graphics !== 'low') scene.shake(event.type === 'liftoff' ? 3 : 2);
       if (event.type === 'destroyed') {
         touchdown = noTouchdown();
         // Milestone LF: the crash is seen first: a hard shake, then the end screen after a few seconds.
-        if (!settings.reducedFlashing && settings.graphics !== 'low') scene.shake(14);
+        if (settings.screenShake && !settings.reducedFlashing && settings.graphics !== 'low') scene.shake(7);
         pendingCrash = { event, waitedS: 0 };
       }
       // A landing after a real flight gets a summary; settling back onto the pad does not.
@@ -589,9 +596,22 @@ export async function startGame(root: HTMLElement): Promise<void> {
 
   // ---- Moving between places -------------------------------------------------------------
 
-  /** `handOverZoom`: the map opened (or closed) by zooming past the flight view's limit, at this zoom, on the flown vessel (Milestone LF). */
-  const setMapOpen = (open: boolean, handOverZoom?: number): void => {
+  /**
+   * 2026-12-12: the smooth zoom between the views. `mapAfterFlight`: the wheel went out past the flight view's farthest
+   * zoom, and the map takes over (gliding on to this zoom) once the flight view's glide reaches its farthest. `flightAfterMap`:
+   * the wheel went in on the flown vessel, and the flight view takes over once the map's glide reaches its scale, centred on it.
+   */
+  let mapAfterFlight: number | null = null;
+  let flightAfterMap = false;
+
+  /**
+   * `handOverZoom`: the map opened (or closed) by zooming past the flight view's limit, at this zoom, on the flown vessel
+   * (Milestone LF); `handOverTarget`: the zoom it then glides on to (2026-12-12).
+   */
+  const setMapOpen = (open: boolean, handOverZoom?: number, handOverTarget = handOverZoom): void => {
     mapOpen = open;
+    mapAfterFlight = null;
+    flightAfterMap = false;
     mapView.setOverlay(null);
     mapView.container.alpha = 1;
     if (!open) orbitMenu.hide();
@@ -602,14 +622,21 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (open && handOverZoom !== undefined && flown) {
       // Zoomed out of the flight view: the map carries on from the same spot at the same scale.
       mapView.setFocus({ kind: 'vessel', id: flown.id });
-      mapView.setZoom(handOverZoom);
+      mapView.setZoom(handOverZoom, handOverTarget);
     } else if (!open && handOverZoom !== undefined) {
-      scene.setZoom(handOverZoom);
+      scene.setZoom(handOverZoom, handOverTarget);
     } else if (open) {
       // Open on the body being flown around, framed to show the vessel's surroundings.
       const bodyId = flown?.bodyId ?? homeId;
-      mapView.setFocus({ kind: 'body', id: bodyId });
-      mapView.frameRadius(getBody(sim.bodies, bodyId).radiusM * 2.2, pixi.screen.width, pixi.screen.height);
+      const around = getBody(sim.bodies, bodyId);
+      if (around.isSpace && flown) {
+        // Milestone N: between the stars, the vessel in the middle of the Neighborhood, the nearby stars in view.
+        mapView.setFocus({ kind: 'vessel', id: flown.id });
+        mapView.setZoom(NEIGHBORHOOD_ZOOM);
+      } else {
+        mapView.setFocus({ kind: 'body', id: bodyId });
+        mapView.frameRadius(around.radiusM * 2.2, pixi.screen.width, pixi.screen.height);
+      }
       if (mode === 'flight' && !allowed(scene.state.career, sim.catalog).maneuverNodes) {
         messages.show('Planning burns with maneuver nodes needs the Orbital navigation research.');
       }
@@ -649,16 +676,25 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (andSave) autosave();
   };
 
-  /** Stops flying and goes to the space centre or the tracking station. */
-  const leaveTo = (place: 'spaceCentre' | 'tracking'): void => {
+  /** Stops flying and goes to the space centre, the tracking station or the builder; a vessel that cannot be left on its own is removed. */
+  const leaveTo = (place: 'spaceCentre' | 'tracking' | 'builder'): void => {
+    const vessel = activeVessel(scene.state);
+    if (vessel && leaveBlocker(scene.state, sim)) scene.applyNow({ type: 'removeVessel', vesselId: vessel.id });
     scene.applyNow({ type: 'leaveFlight' });
     beforeLaunch = null;
     setMode(place);
   };
-  const abandonFlight = (): void => {
-    const vessel = activeVessel(scene.state);
-    if (vessel) scene.applyNow({ type: 'removeVessel', vesselId: vessel.id });
-    leaveTo('spaceCentre');
+  /** Leaves for `place`, asking first when the flown vessel cannot be left on its own (leaving then loses it). */
+  const leaveAsking = (place: 'spaceCentre' | 'tracking' | 'builder'): void => {
+    const { blocker, exits } = exitsNow();
+    if (!blocker) {
+      leaveTo(place);
+      return;
+    }
+    const undo = exits.revertTo.length > 0 ? ' "Revert to space center" or "Revert to builder" undoes the launch instead.' : '';
+    void askConfirm(`${STAY_REASONS[blocker]}${undo}`, { title: 'Leave this flight?', confirmLabel: 'Leave and lose it', danger: true }).then((yes) => {
+      if (yes) leaveTo(place);
+    });
   };
   /** Says what a recovery paid, after a change of place has cleared the messages. */
   const announcePayout = (before: WorldState, after: WorldState): void => {
@@ -694,11 +730,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
     messages.clear();
     closeOverlay();
   };
-  /** Back to the builder with the design as it was, and the world as it was before the launch. */
-  const revertToBuilder = (): void => {
+  /** Back to the builder (with the design as it was) or the space center, with the world as it was before the launch. */
+  const revertToPreLaunch = (place: 'builder' | 'spaceCentre'): void => {
     if (beforeLaunch) scene.load(beforeLaunch);
     beforeLaunch = null;
-    setMode('builder');
+    setMode(place);
   };
 
   /** Why a launch was refused, in words. */
@@ -730,8 +766,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const go = (start: WorldState): void => {
       // The builder reopens with the rocket that was last launched.
       if (from !== 'builder' && !tutorial) builder.open(design);
-      // Reverting to the builder returns to the world as it was, money and all.
-      beforeLaunch = from === 'builder' ? world : null;
+      // Reverting to the builder or the space center returns to the world as it was, money and all, wherever the launch was made from.
+      beforeLaunch = world;
       scene.load(loaned ? launchLoaned(start, design, homeId, sim) : launchDesign(start, design, homeId, sim));
       if (loaned) messages.show('The starter rocket is on loan for the tutorial: this launch is free.', 'good');
       recordsAtLaunch = records;
@@ -1235,7 +1271,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const fusionHeld = sim.catalog.tuning.fusion !== undefined && assembly.allParts.some((part) => part.fuel !== undefined && part.def.tank && (vessel.propellant[part.instanceId] ?? 0) > 0);
     const boiling =
       fusionHeld &&
-      [...boilOffRates(assembly, Math.hypot(bodyRootStateAt(sim.bodies, vessel.bodyId, scene.state.timeS).r.x, bodyRootStateAt(sim.bodies, vessel.bodyId, scene.state.timeS).r.y), sim)].some(
+      [...(() => {
+        // Milestone N: from the vessel's own star (none between the stars: boil-off at its floor).
+        const star = starDistance(sim.bodies, vessel.bodyId, { x: 0, y: 0 }, scene.state.timeS);
+        return boilOffRates(assembly, star.distanceM, sim, star.luminosity);
+      })()].some(
         ([id, rate]) => rate > 0 && (vessel.propellant[id] ?? 0) > 0,
       );
     return {
@@ -1319,13 +1359,19 @@ export async function startGame(root: HTMLElement): Promise<void> {
       }
       // Milestone LF (SFS style): one continuous zoom. Out past the flight view's farthest, the map takes over at the same
       // scale on the flown vessel; back in on the vessel past that scale, the flight view takes over again.
+      // 2026-12-12: every step glides in over a few frames, and the views hand over when the glide reaches the meeting scale.
       const flown = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
       if (mapOpen) {
-        mapView.zoomBy(event.deltaY);
-        if (flown && event.deltaY < 0 && mapView.followsVessel(flown.id) && mapView.zoomLevel > MIN_ZOOM) setMapOpen(false, mapView.zoomLevel);
-      } else if (flown && event.deltaY > 0 && scene.atFarthestZoom) {
-        setMapOpen(true, MIN_ZOOM * Math.exp(-event.deltaY * 0.0015));
+        // Toward the mouse, like SFS's map; 2026-12-13: zooming in near the flown vessel follows it, and near the flight
+        // view's scale the zoom eases onto it, blended smoothly with the mouse, so the view never jumps between the two.
+        mapView.setCraftZoom(flown ? MIN_ZOOM : null);
+        mapView.zoomBy(event.deltaY, event.clientX, event.clientY);
+        flightAfterMap = settings.zoomIntoMap && Boolean(flown) && event.deltaY < 0 && mapView.followsCraft;
+      } else if (settings.zoomIntoMap && flown && event.deltaY > 0 && (scene.atFarthestZoom || mapAfterFlight !== null)) {
+        mapAfterFlight = Math.max(MAP_MIN_ZOOM, (mapAfterFlight ?? MIN_ZOOM) * Math.exp(-event.deltaY * 0.0015));
+        scene.zoomBy(event.deltaY);
       } else {
+        mapAfterFlight = null;
         scene.zoomBy(event.deltaY);
       }
     },
@@ -1513,7 +1559,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       readout: programReadout(vessel, scene.state.timeS, sim),
       hasNode: burnNode(vessel) !== null,
       landed: vessel.motion.kind === 'landed',
-      bodies: sim.bodies.list.filter((body) => body.id !== sim.bodies.rootId && body.id !== vessel.bodyId).map((body) => ({ id: body.id, name: body.name })),
+      bodies: sim.bodies.list.filter((body) => !body.isStar && !body.isSpace && body.id !== vessel.bodyId).map((body) => ({ id: body.id, name: body.name })),
       targetBodyId: target && target.kind === 'body' ? target.id : null,
       fuelCruiseMS: fuelCruise(vessel),
     });
@@ -1880,14 +1926,32 @@ export async function startGame(root: HTMLElement): Promise<void> {
       } else {
         if (mapOpen) {
           mapControls.pullHandle(frameS);
-          mapControls.frame = scene.mapFrame(width, height);
-          mapView.update(mapControls.frame);
+          // 2026-12-12: zoomed back in to the flight view's scale on the flown vessel: the flight view carries on from here.
+          const flown = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
+          mapView.setCraftZoom(flown ? MIN_ZOOM : null);
+          mapView.easeZoom(frameS);
+          if (flightAfterMap && flown && mapView.followsVessel(flown.id) && mapView.zoomLevel >= MIN_ZOOM) {
+            setMapOpen(false, mapView.zoomLevel, mapView.zoomTargetLevel);
+            scene.frame(pauseMenuOpen ? 1 : alpha, width, height);
+          } else {
+            mapControls.frame = scene.mapFrame(width, height);
+            mapView.update(mapControls.frame);
+          }
         } else {
           scene.frame(pauseMenuOpen ? 1 : alpha, width, height);
+          // 2026-12-12: zoomed out past the farthest, the map takes over once the flight view's glide gets there.
+          const flownNow = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
+          if (mapAfterFlight !== null && (!flownNow || !scene.atFarthestZoom)) mapAfterFlight = null;
+          if (mapAfterFlight !== null && scene.drawnAtFarthestZoom) setMapOpen(true, scene.zoomLevel, mapAfterFlight);
           // Milestone LF: zooming out toward the hand-over, the map's orbits, markers and labels fade in over the flight view.
-          const fade = mapFadeIn(scene.zoomLevel);
+          scene.separateMap = !settings.zoomIntoMap;
+          const fade = settings.zoomIntoMap ? mapFadeIn(scene.zoomLevel) : 0;
           const flown = mode === 'flight' ? activeVessel(scene.state) : undefined;
-          if (flown && fade > 0.01) {
+          if (mapOpen) {
+            // Just handed over to the map: it draws itself now, so no frame shows the overlay (no stars, no world) in its place.
+            mapControls.frame = scene.mapFrame(width, height);
+            mapView.update(mapControls.frame);
+          } else if (flown && fade > 0.01) {
             mapView.setOverlay(flown.bodyId);
             mapView.setFocus({ kind: 'vessel', id: flown.id });
             mapView.setZoom(scene.zoomLevel);

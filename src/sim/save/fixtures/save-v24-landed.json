@@ -1,0 +1,132 @@
+{
+  "kind": "delta-horizon-save",
+  "formatVersion": 24,
+  "world": {
+    "timeS": 0.11666666666666665,
+    "vessels": [
+      {
+        "id": "vessel-1",
+        "name": "Legged lander",
+        "blueprint": {
+          "formatVersion": 5,
+          "name": "Legged lander",
+          "parts": [
+            {
+              "id": "capsule",
+              "partId": "capsule",
+              "attachedTo": null
+            },
+            {
+              "id": "tank",
+              "partId": "tank",
+              "params": {
+                "diameterM": 1,
+                "lengthM": 1.6
+              },
+              "attachedTo": {
+                "instanceId": "capsule",
+                "node": "bottom"
+              }
+            },
+            {
+              "id": "engine",
+              "partId": "engine-a",
+              "params": {
+                "thrustLimit": 0.1
+              },
+              "attachedTo": {
+                "instanceId": "tank",
+                "node": "bottom"
+              },
+              "stage": 0
+            },
+            {
+              "id": "leg-l",
+              "partId": "landing-leg",
+              "attachedTo": {
+                "instanceId": "tank",
+                "node": "left",
+                "alongM": 1.6
+              },
+              "mirror": "leg-r"
+            },
+            {
+              "id": "leg-r",
+              "partId": "landing-leg",
+              "attachedTo": {
+                "instanceId": "tank",
+                "node": "right",
+                "alongM": 1.6
+              },
+              "mirror": "leg-l"
+            }
+          ]
+        },
+        "propellant": {
+          "tank": 1256.6370614359173
+        },
+        "bodyId": "lumen",
+        "motion": {
+          "kind": "landed",
+          "longitudeRad": 0.2999999999919858,
+          "tiltRad": 0.12
+        },
+        "angleRad": 3.441586656833713,
+        "angularRateRadS": -0.000051400697710811424,
+        "throttle": 0,
+        "steer": 0,
+        "translate": {
+          "along": 0,
+          "across": 0
+        },
+        "nextStage": 0,
+        "legs": {
+          "deployed": true,
+          "changedAtS": null
+        },
+        "launchedAtS": 0,
+        "isDebris": false,
+        "sasMode": "off",
+        "sasHoldAngleRad": 3.441586656833713,
+        "velocityReference": "surface",
+        "parachute": {
+          "status": "stowed"
+        },
+        "nodes": [],
+        "records": [],
+        "science": [],
+        "fundedShare": 1,
+        "docked": [],
+        "controlPartId": null,
+        "disabledEngines": []
+      }
+    ],
+    "activeVesselId": "vessel-1",
+    "nextVesselNumber": 2,
+    "warpTarget": null,
+    "target": null,
+    "landedOn": [
+      "lumen"
+    ],
+    "career": null,
+    "rules": {
+      "preset": "standard",
+      "fundsRewardMult": 1,
+      "scienceRewardMult": 1,
+      "partCostMult": 1,
+      "startFundsMult": 1,
+      "revertAllowed": true,
+      "quickloadAllowed": true,
+      "heatMultiplier": 1,
+      "structureFailure": true,
+      "engineHeat": true,
+      "scienceMode": false
+    },
+    "warp": {
+      "kind": "physics",
+      "factor": 1
+    }
+  },
+  "revertToLaunch": null,
+  "revertToBuilder": null
+}

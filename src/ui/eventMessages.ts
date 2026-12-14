@@ -91,6 +91,8 @@ export function eventMessage(
   bodyName: (bodyId: string) => string,
   isChildOf: (bodyId: string, parentId: string) => boolean = () => true,
   onBooster: OnBooster = () => false,
+  /** Milestone N: whether a body is the space between the stars (so a change of sphere there is entering or leaving a system). */
+  isSpace: (bodyId: string) => boolean = () => false,
 ): EventMessage | null {
   switch (event.type) {
     case 'engineIgnited':
@@ -142,6 +144,9 @@ export function eventMessage(
       return concernsActive
         ? { text: `Landed on ${bodyName(event.bodyId)} at ${formatSpeed(event.descentSpeedMS)}`, tone: 'good' }
         : null;
+    case 'touchdown':
+      // Feet on the ground, still settling (2026-12-12): the "landed" message comes when it stops.
+      return null;
     case 'partLost':
       return concernsActive ? { text: `${event.partName} ${event.cause === 'heat' ? 'burned away' : event.cause === 'pressure' ? 'was crushed by the air' : event.cause === 'impact' ? 'was destroyed on impact' : 'broke off under load'}`, tone: 'bad' } : null;
     case 'destroyed':
@@ -158,6 +163,9 @@ export function eventMessage(
       };
     case 'soiChanged':
       if (!concernsActive) return null;
+      // Milestone N: from or into the space between the stars, a star system is entered or left.
+      if (isSpace(event.fromBodyId)) return { text: `Entered ${bodyName(event.toBodyId)}'s system`, tone: 'info' };
+      if (isSpace(event.toBodyId)) return { text: `Left ${bodyName(event.fromBodyId)}'s system`, tone: 'info' };
       // Going down to a child body is an arrival; going up to the parent is a departure.
       return {
         text:
@@ -174,6 +182,8 @@ export function eventMessage(
       return { text: `${event.vesselName}: flight ended`, tone: 'info' };
     case 'nodeCompleted':
       return concernsActive ? { text: 'Maneuver complete', tone: 'good' } : null;
+    case 'nodeRefused':
+      return concernsActive ? { text: 'Maneuver nodes cannot be placed between the stars yet: there is no orbit to put them on', tone: 'bad' } : null;
     case 'burnProgramEnded':
       return concernsActive ? burnProgramEndedMessage(event.kind, event.reason) : null;
     case 'experimentDone': {
@@ -223,6 +233,7 @@ export function eventMessage(
     case 'warpRefused':
       return { text: warpRefusedText(event.reason), tone: 'info' };
     case 'warpStopped':
+      if (event.reason === 'starSystem') return { text: `Entered ${event.bodyId ? bodyName(event.bodyId) : 'a star'}'s system: timewarp slowed to ${(event.toFactor ?? 0).toLocaleString('en-US')}×`, tone: 'info' };
       return { text: warpStoppedText(event.reason, event.target, event.toFactor), tone: 'info' };
   }
 }
@@ -295,6 +306,8 @@ export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKi
       return 'Timewarp stopped: the burn program is done';
     case 'flip':
       return 'Timewarp stopped: the flip and burn fires its engines again (to leave orbit, correct the course or brake)';
+    case 'starSystem':
+      return `Timewarp slowed to ${toFactor.toLocaleString('en-US')}×: entered a star's system`;
   }
 }
 
@@ -320,8 +333,12 @@ export function burnProgramEndedMessage(kind: BurnProgramKind, reason: BurnProgr
       return { text: `${name} stopped: you took the controls`, tone: 'info' };
     case 'unreachable':
       return { text: `${name} stopped: a solid motor cannot be throttled`, tone: 'bad' };
+    case 'noOrbit':
+      return { text: `${name} needs an orbit. Between the stars only Burn for Δv works for now`, tone: 'bad' };
     case 'root':
       return { text: `${name}: choose a planet or moon, not the star`, tone: 'bad' };
+    case 'interstellar':
+      return { text: `${name}: interstellar flip and burn comes later. Choose a planet or moon of this star`, tone: 'bad' };
     case 'sameBody':
       return { text: `${name}: the ship is already at that body (use Circularize)`, tone: 'bad' };
     case 'starInWay':

@@ -19,6 +19,10 @@ export interface Settings {
   readonly snapTankSizes: boolean;
   /** A landing or a crash shows its end screen by itself (on, default); off, the flight goes on until the player chooses "End flight" in the pause menu. */
   readonly autoEndScreen: boolean;
+  /** The camera shakes at lift-off, staging and crashes (on, default). */
+  readonly screenShake: boolean;
+  /** Zooming out of the flight view glides into the map (on, default); off, the map is a separate screen opened with M or the Map button, as in KSP or SFS. */
+  readonly zoomIntoMap: boolean;
   /** Offer the guided first launch on a new game. */
   readonly tutorial: boolean;
   /** Show one-time hints. */
@@ -53,6 +57,8 @@ export const DEFAULT_SETTINGS: Settings = {
   reducedFlashing: false,
   snapTankSizes: true,
   autoEndScreen: true,
+  screenShake: true,
+  zoomIntoMap: true,
   tutorial: true,
   hints: true,
   hintsSeen: [],
@@ -115,6 +121,8 @@ export function parseSettings(raw: unknown): Settings {
     reducedFlashing: flag(raw['reducedFlashing'], DEFAULT_SETTINGS.reducedFlashing),
     snapTankSizes: flag(raw['snapTankSizes'], DEFAULT_SETTINGS.snapTankSizes),
     autoEndScreen: flag(raw['autoEndScreen'], DEFAULT_SETTINGS.autoEndScreen),
+    screenShake: flag(raw['screenShake'], DEFAULT_SETTINGS.screenShake),
+    zoomIntoMap: flag(raw['zoomIntoMap'], DEFAULT_SETTINGS.zoomIntoMap),
     tutorial: flag(raw['tutorial'], DEFAULT_SETTINGS.tutorial),
     hints: flag(raw['hints'], DEFAULT_SETTINGS.hints),
     hintsSeen: Array.isArray(raw['hintsSeen'])

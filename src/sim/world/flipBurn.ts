@@ -1,4 +1,4 @@
-import { bodyRootStateAt, getBody, type Body, type BodySystem } from '../bodies/system';
+import { bodyRootStateAt, bodyStarStateAt, getBody, starOf, type Body, type BodySystem } from '../bodies/system';
 import type { Vec2 } from '../math/vec2';
 import { propagateKepler } from '../orbit/kepler';
 import { enginesTogether } from '../vessel/deltaV';
@@ -179,7 +179,7 @@ function relative(r: Vec2, v: Vec2, bodyId: string, targetId: string, timeS: num
 }
 
 /** Why a flip and burn cannot be flown now, or null when it can ('sameBody' is judged when it is set, in the command). */
-export type FlipRefusal = 'root' | 'sameBody' | 'starInWay' | 'planetInWay' | 'weakEngines' | 'notBurnWarp';
+export type FlipRefusal = 'root' | 'interstellar' | 'sameBody' | 'starInWay' | 'planetInWay' | 'weakEngines' | 'notBurnWarp';
 
 /** The closest the straight line from `a` to `b` passes to the origin (m). */
 function lineMissM(a: Vec2, b: Vec2): number {
@@ -197,22 +197,27 @@ const MIN_THRUST_TO_STAR_PULL = 10;
 
 export function flipRefusal(vessel: VesselState, program: FlipBurnProgram, timeS: number, engines: readonly StackPart[], sim: SimContext): FlipRefusal | null {
   const system = sim.bodies;
-  if (program.bodyId === system.rootId) return 'root';
+  // A star, or the space between the stars (Milestone N), is no place to arrive at.
+  const goal = getBody(system, program.bodyId);
+  if (goal.isStar || goal.isSpace) return 'root';
+  // Milestone N: a trip to another star system (or from the space between them) waits for Milestone R's planner.
+  const star = starOf(system, vessel.bodyId);
+  if (!star || star.id !== starOf(system, program.bodyId)?.id) return 'interstellar';
   if (engines.length > 0 && !engines.every((engine) => engine.def.engine?.burnWarp === true)) return 'notBurnWarp';
   if (vessel.motion.kind !== 'physics') return null;
-  const parent = bodyRootStateAt(system, vessel.bodyId, timeS);
+  // Positions relative to the system's star (for Halcyon's system exactly the root-relative ones they always were).
+  const parent = bodyStarStateAt(system, vessel.bodyId, timeS);
   const ship = {
     x: parent.r.x + vessel.motion.r.x,
     y: parent.r.y + vessel.motion.r.y,
   };
-  const target = bodyRootStateAt(system, program.bodyId, timeS).r;
-  const star = getBody(system, system.rootId);
+  const target = bodyStarStateAt(system, program.bodyId, timeS).r;
   // Only while the ship is out among the planets (inside the target's sphere the line no longer matters).
   if (!holds(system, program.bodyId, vessel.bodyId) && lineMissM(ship, target) < STAR_CLEAR_RADII * star.radiusM) return 'starInWay';
   // To a moon of the planet the ship orbits: the line must clear that planet and its air.
   const here = getBody(system, vessel.bodyId);
-  if (vessel.bodyId !== system.rootId && vessel.bodyId !== program.bodyId && holds(system, vessel.bodyId, program.bodyId)) {
-    const moon = bodyRootStateAt(system, program.bodyId, timeS).r;
+  if (vessel.bodyId !== star.id && vessel.bodyId !== program.bodyId && holds(system, vessel.bodyId, program.bodyId)) {
+    const moon = bodyStarStateAt(system, program.bodyId, timeS).r;
     const local = { x: moon.x - parent.r.x, y: moon.y - parent.r.y };
     if (lineMissM(vessel.motion.r, local) < here.radiusM + (here.atmosphere?.topAltitudeM ?? 0) + 20_000) return 'planetInWay';
   }

@@ -174,7 +174,8 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
   const orbitalSpeedMS = Math.hypot(v.x, v.y);
 
   const landed = vessel.motion.kind === 'landed';
-  const elements = landed ? null : elementsFromState({ r, v }, body.mu);
+  // Milestone N: no conic in the space between the stars (no gravity), so no apoapsis or periapsis there.
+  const elements = landed || body.mu === 0 ? null : elementsFromState({ r, v }, body.mu);
   const closed = elements !== null && Number.isFinite(elements.apoapsisRadiusM);
   const burn = landed ? null : nodeInfo(vessel, timeS, sim);
   const air = airAt(body, radiusM - body.radiusM);
@@ -250,7 +251,7 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     plasmaBlackout:
       sim.catalog.tuning.heat?.blackoutFluxWm2 !== undefined &&
       air.densityKgM3 > 0 &&
-      heatMultiplier * heatFluxWm2(sim.catalog.tuning.heat, air.densityKgM3, surfaceSpeedMS) >= sim.catalog.tuning.heat.blackoutFluxWm2,
+      heatMultiplier * (body.atmosphere?.heatFactor ?? 1) * heatFluxWm2(sim.catalog.tuning.heat, air.densityKgM3, surfaceSpeedMS) >= sim.catalog.tuning.heat.blackoutFluxWm2,
   };
 }
 

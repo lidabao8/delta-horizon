@@ -19,7 +19,6 @@ import { tickWorld, warpLevels } from './warp';
  */
 const sim = testSim();
 const ember = getBody(sim.bodies, 'ember');
-const vesper = getBody(sim.bodies, 'vesper');
 const LAST = warpLevels(sim.catalog.tuning).length - 1;
 
 /** The longitude on Ember that faces Halcyon at time 0, and the one facing away. */
@@ -150,36 +149,26 @@ describe('Ember’s day side', () => {
 });
 
 describe('Vesper’s air', () => {
-  it('crushes the starter rocket’s tanks standing on the ground, but a capsule alone stands it', () => {
+  it('no longer crushes anything on Vesper (2026-12-13): the starter rocket stands on its ground', () => {
     const rocket = spawnLanded(emptyWorld(), starterRocket(), 'vesper', 0, sim).world;
-    expect(run(rocket, 5).events).toContainEqual(expect.objectContaining({ type: 'destroyed', bodyId: 'vesper', cause: 'pressure' }));
-    const pod = spawnLanded(emptyWorld(), capsuleOnly(), 'vesper', 0, sim).world;
-    const { world, events } = run(pod, 600);
-    expect(events.filter((event) => event.type === 'destroyed')).toEqual([]);
+    const { world, events } = run(rocket, 600);
+    expect(events.filter((event) => (event.type === 'destroyed' || event.type === 'partLost') && event.cause === 'pressure')).toEqual([]);
     expect(activeVessel(world)).toBeDefined();
   });
 
-  it('takes the tanks of a vessel falling through it at about 19 km, where the air passes 400 kPa, and not before', () => {
-    const state = surfaceStateAt(vesper, 0, 0, 40_000);
-    const start = spawnInFlight(emptyWorld(), starterRocket(), 'vesper', { r: state.r, v: { x: 0, y: 0 } }, Math.atan2(state.r.y, state.r.x), sim, false).world;
-    const events: SimEvent[] = [];
+  it('a gas giant still crushes: a vessel sinking below Tempest’s cloud tops loses its tanks once the air passes 400 kPa', () => {
+    const tempest = getBody(sim.bodies, 'tempest');
+    const state = surfaceStateAt(tempest, 0, 0, 2_000);
+    const start = spawnInFlight(emptyWorld(), starterRocket(), 'tempest', { r: state.r, v: { x: 0, y: 0 } }, Math.atan2(state.r.y, state.r.x), sim, false).world;
     let world = start;
-    let crushedAtM: number | null = null;
-    for (let i = 0; i < 60 * 600 && activeVessel(world) && crushedAtM === null; i += 1) {
+    let hit: SimEvent | undefined;
+    for (let i = 0; i < 60 * 900 && activeVessel(world) && !hit; i += 1) {
       const result = stepWorld(world, [], sim);
       world = result.world;
-      events.push(...result.events);
-      const hit = result.events.find((event) => (event.type === 'partLost' || event.type === 'destroyed') && event.cause === 'pressure');
-      if (hit) {
-        const v = activeVessel(world) ?? activeVessel(world);
-        crushedAtM = v ? flightReadouts(v, world.timeS, sim).altitudeM : -1;
-      }
+      hit = result.events.find((event) => (event.type === 'partLost' || event.type === 'destroyed') && event.cause === 'pressure');
     }
-    expect(events.some((event) => (event.type === 'partLost' || event.type === 'destroyed') && event.cause === 'pressure')).toBe(true);
-    if (crushedAtM !== null && crushedAtM > 0) {
-      expect(crushedAtM).toBeGreaterThan(17_000);
-      expect(crushedAtM).toBeLessThan(21_500);
-    }
+    expect(hit).toBeDefined();
+    if (hit?.type === 'partLost') expect(hit.partId).toBeDefined();
   });
 
   it('does nothing on Cradle or Rust: the same rocket stands on both', () => {
@@ -192,6 +181,7 @@ describe('Vesper’s air', () => {
 
   it('the rule switch (structure failure off) turns it off', () => {
     const world = { ...spawnLanded(emptyWorld(), starterRocket(), 'vesper', 0, sim).world };
+    // (Vesper no longer crushes at all; kept as a check that nothing else destroys a vessel standing there.)
     const off = { ...world, rules: { ...world.rules, structureFailure: false } };
     expect(run(off, 600).events.filter((event) => event.type === 'destroyed')).toEqual([]);
   });

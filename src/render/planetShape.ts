@@ -1,7 +1,11 @@
-import type { Graphics } from 'pixi.js';
+import type { FillGradient, Graphics, Matrix } from 'pixi.js';
+import { laidRamp, makeRamp, rampMatrix, sampledStops, smooth01, type RampStop } from './smoothShade';
 import { shade } from './palette';
 import { PAD_BLEND_M, PAD_FLAT_M } from '../sim/bodies/terrain';
-import { drawGasGiantArc, drawGasGiantDisc, drawGasGiantRings, isGasGiantLook, type RingLook } from './gasGiant';
+import { drawGasGiant, drawGasGiantRings, isGasGiantLook, type RingLook } from './gasGiant';
+import type { ClipBox } from './patternClip';
+import { drawRockyPattern } from './rockyPattern';
+import { biomeAt, biomeSeaIntervals, drawBasin, drawBiomes, type BiomeArc } from './biomeSurface';
 
 /**
  * One drawing of a world for every zoom (Milestone LF, SFS style): a flat-colored cross-section whose outline is a polygon
@@ -36,6 +40,8 @@ export interface PlanetFrame {
   readonly flip: boolean;
   /** How far the world has turned (rad): body-fixed longitude 0 points this way. */
   readonly rotationRad: number;
+  /** An extra turn of the face shapes only, for the look (`planetSpin.ts`): terrain, seas and the pad keep `rotationRad`. */
+  readonly faceSpinRad?: number | undefined;
   readonly radiusM: number;
   /** Vertices round the whole world (`facetCount`). */
   readonly n: number;
@@ -63,6 +69,8 @@ export interface PlanetLook {
   readonly rings?: RingLook | undefined;
   /** Crush-floor depth below cloud tops (m), for gas giant close-up strata. */
   readonly floorDepthM?: number | undefined;
+  /** The world's biomes (its science regions with their looks, `biomeSurface.ts`); seas then come from these, not from noise. */
+  readonly biomes?: readonly BiomeArc[] | undefined;
 }
 
 const TWO_PI = 2 * Math.PI;
@@ -143,6 +151,7 @@ const unsmooth = (s: number) => 0.5 - Math.sin(Math.asin(Math.max(-1, Math.min(1
  * shorelines solved exactly, so seas keep their size and place at every zoom and level of detail.
  */
 export function seaIntervals(look: PlanetLook, radiusM: number, lonFrom: number, lonTo: number): [number, number][] {
+  if (look.biomes && look.biomes.length > 0) return biomeSeaIntervals(look.biomes, lonFrom, lonTo);
   if (look.surface !== 'grass' || look.seaColor === undefined || lonTo <= lonFrom) return [];
   const period = seaPeriod(radiusM);
   const cellRad = TWO_PI / period;
@@ -189,6 +198,7 @@ export function seaIntervals(look: PlanetLook, radiusM: number, lonFrom: number,
 
 /** Whether a body-fixed longitude is sea, on a grass world with seas: broad stretches, never near the pad. Wraps round the world. */
 export function isSea(look: PlanetLook, radiusM: number, longitudeRad: number): boolean {
+  if (look.biomes && look.biomes.length > 0) return biomeAt(look.biomes, longitudeRad)?.kind === 'sea';
   if (look.surface !== 'grass' || look.seaColor === undefined) return false;
   const lon = ((longitudeRad % TWO_PI) + TWO_PI) % TWO_PI;
   if (look.padLongitudeRad !== undefined && look.padLongitudeRad !== null) {
@@ -211,13 +221,31 @@ export function mixColor(a: number, b: number, t: number): number {
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 
-/** The layers under the surface, as depths (m) at a zoom: a lit top strip, the ground, dirt, soil and the deep interior. */
+/** The ground layer (where the biomes show), the dirt under it and the deep interior, as shares of the radius. */
+export const GROUND_SHARE = 0.035;
+export const DIRT_SHARE = 0.07;
+export const CORE_SHARE = 0.11;
+
+/**
+ * The layers under the surface, as depths (m): a lit top strip, the ground, dirt, soil and the deep interior. The ground, dirt
+ * and interior are fixed shares of the radius (2026-12-13, the user: the ring of oceans and biomes "changes thickness when
+ * zooming, make it not"), so the ring keeps its size against the world at every zoom; only the lit strip, a line about 3 px
+ * thick, follows the zoom.
+ */
 export function layerDepths(radiusM: number, pxPerM: number): { topM: number; groundM: number; dirtM: number; coreM: number } {
-  const topM = Math.min(Math.max(0.5, 3 / pxPerM), 0.02 * radiusM);
-  const groundM = Math.min(Math.max(1.5, 6 / pxPerM), 0.04 * radiusM);
-  const dirtM = groundM + Math.min(Math.max(3, 18 / pxPerM), 0.08 * radiusM);
-  const coreM = Math.max(dirtM * 1.6, 0.06 * radiusM);
-  return { topM, groundM, dirtM, coreM };
+  const topM = Math.min(Math.max(0.5, 3 / pxPerM), 0.01 * radiusM);
+  return { topM, groundM: GROUND_SHARE * radiusM, dirtM: DIRT_SHARE * radiusM, coreM: CORE_SHARE * radiusM };
+}
+
+/**
+ * The thin strips at the very surface that follow the zoom (a lit line and a band a few pixels deep), for marks drawn along the
+ * ground close up, such as the speed bands. The world's layers themselves use `layerDepths`.
+ */
+export function surfaceStripDepths(radiusM: number, pxPerM: number): { topM: number; groundM: number } {
+  return {
+    topM: Math.min(Math.max(0.5, 3 / pxPerM), 0.01 * radiusM),
+    groundM: Math.min(Math.max(1.5, 6 / pxPerM), GROUND_SHARE * radiusM),
+  };
 }
 
 /** The colours of those layers. */
@@ -234,16 +262,23 @@ export function layerColors(look: PlanetLook): { top: number; ground: number; di
 
 /**
  * Draws a world's layers: the whole world when `arc` is null, or only the arc between two world angles, closed far below
- * at `arc.deepRadiusM` (the flight view close to the ground). Seas on the facets that are sea.
+ * at `arc.deepRadiusM` (the flight view close to the ground; `arc.box`, the view's box, keeps the face shapes near it).
+ * The face shapes of the world (`rockyPattern.ts`) in the crust, and seas on the facets that are sea.
  */
-export function drawPlanet(g: Graphics, frame: PlanetFrame, look: PlanetLook, pxPerM: number, arc: { fromRad: number; toRad: number; deepRadiusM: number } | null): void {
+export function drawPlanet(
+  g: Graphics,
+  frame: PlanetFrame,
+  look: PlanetLook,
+  pxPerM: number,
+  arc: { fromRad: number; toRad: number; deepRadiusM: number; box?: ClipBox | undefined } | null,
+): void {
   if (isGasGiantLook(look)) {
     if (arc) {
-      drawGasGiantArc(g, frame, look, arc);
+      drawGasGiant(g, g, frame, look, pxPerM, arc);
       return;
     }
     drawGasGiantRings(g, frame, look, 'back');
-    drawGasGiantDisc(g, frame, look);
+    drawGasGiant(g, g, frame, look, pxPerM, null);
     drawGasGiantRings(g, frame, look, 'front');
     return;
   }
@@ -268,26 +303,25 @@ export function drawPlanet(g: Graphics, frame: PlanetFrame, look: PlanetLook, px
     }
     g.poly(points).fill(color);
   }
-  drawSeas(g, frame, look, depths, arc);
+  // The world's face: its own plates, veins and craters, in the crust under the ground and dirt, at every zoom.
+  drawRockyPattern(g, frame, look, depths.dirtM, pxPerM, arc);
+  if (look.biomes && look.biomes.length > 0) {
+    const window = arc ? { fromLon: Math.min(arc.fromRad, arc.toRad) - frame.rotationRad, toLon: Math.max(arc.fromRad, arc.toRad) - frame.rotationRad } : null;
+    drawBiomes(g, frame, look.biomes, look.groundColor, depths, pxPerM, window);
+  } else {
+    drawSeas(g, frame, look, depths, pxPerM, arc);
+  }
 }
 
-/** Sea on its exact stretches of coast (`seaIntervals`): deep water over the ground and dirt, with a pale line at the top. */
-function drawSeas(g: Graphics, frame: PlanetFrame, look: PlanetLook, depths: ReturnType<typeof layerDepths>, arc: { fromRad: number; toRad: number } | null): void {
+/** Sea on its exact stretches of coast (`seaIntervals`), for a world without biomes: each a basin thinning to its shores. */
+function drawSeas(g: Graphics, frame: PlanetFrame, look: PlanetLook, depths: ReturnType<typeof layerDepths>, pxPerM: number, arc: { fromRad: number; toRad: number } | null): void {
   if (look.surface !== 'grass' || look.seaColor === undefined) return;
   const lonFrom = arc ? Math.min(arc.fromRad, arc.toRad) - frame.rotationRad : 0;
   const lonTo = arc ? Math.max(arc.fromRad, arc.toRad) - frame.rotationRad : TWO_PI;
-  const foam = mixColor(look.seaColor, 0xffffff, 0.3);
-  for (const [lonA, lonB] of seaIntervals(look, frame.radiusM, lonFrom, lonTo)) {
-    const a = lonA + frame.rotationRad;
-    const b = lonB + frame.rotationRad;
-    const water: number[] = [];
-    pushSurface(water, frame, a, b, 0);
-    pushSurface(water, frame, b, a, depths.dirtM);
-    g.poly(water).fill(look.seaColor);
-    const top: number[] = [];
-    pushSurface(top, frame, a, b, 0);
-    pushSurface(top, frame, b, a, depths.topM);
-    g.poly(top).fill(foam);
+  // Whole stretches, so each basin is shaped by its own shores even where the view cuts it.
+  const reach = 0.2;
+  for (const [lonA, lonB] of seaIntervals(look, frame.radiusM, lonFrom - reach, lonTo + reach)) {
+    drawBasin(g, frame, 'sea', lonA, lonB, look.seaColor, depths, pxPerM, lonFrom, lonTo);
   }
 }
 
@@ -299,19 +333,76 @@ export function nightShade(cosSun: number): number {
 
 export const NIGHT_COLOR = 0x040818;
 export const NIGHT_ALPHA = 0.62;
+/** Slices of the stepped night, kept only where no ramp can be made (the unit tests). */
 const NIGHT_STEPS = 28;
+/** Where dusk begins and night is full, as the cosine of the angle from the star (`nightShade`). */
+const DUSK_COS = 0.1;
+const NIGHT_COS = -0.2;
+
+let nightRamp: FillGradient | null | undefined;
+
+/** The night's ramp: clear at dusk's start, deepening along `nightShade` to full night. Made once. */
+function getNightRamp(): FillGradient | null {
+  if (nightRamp === undefined) {
+    nightRamp = makeRamp(sampledStops(24, (t) => ({ color: NIGHT_COLOR, alpha: NIGHT_ALPHA * smooth01(t) })));
+  }
+  return nightRamp;
+}
 
 /**
- * The night side: darkness that deepens smoothly across dusk into night (`nightShade`), drawn as thin slices across the
- * terminator, each a step darker than the last, so it reads as a continuous gradient. `sunRad` is the direction from the
+ * The night's ramp laid on a world (2026-12-13, the user: a smooth gradient between the dark and light sides, not steps):
+ * from the line where dusk begins to the line where night is full, both straight across the world square to the star, so
+ * every point is as dark as `nightShade` of its place. Exported for tests.
+ */
+export function nightRampMatrix(frame: PlanetFrame, sunRad: number): Matrix {
+  const R = frame.radiusM * frame.k;
+  const sx = Math.cos(sunRad);
+  const sy = (frame.flip ? -1 : 1) * Math.sin(sunRad);
+  return rampMatrix(frame.cx + sx * DUSK_COS * R, frame.cy + sy * DUSK_COS * R, -sx, -sy, (DUSK_COS - NIGHT_COS) * R);
+}
+
+/**
+ * The night side: darkness that deepens smoothly across dusk into night (`nightShade`). `sunRad` is the direction from the
  * world's centre to the star in the sim's axes (y up). With `arc`, only that piece of the world (the flight view near the
- * ground), each slice closed far below at `arc.deepRadiusM`.
+ * ground), closed far below at `arc.deepRadiusM`. One shape filled with a smooth ramp; where no ramp can be made, thin
+ * slices a step darker each.
  */
 export function drawNight(g: Graphics, frame: PlanetFrame, sunRad: number, arc: { fromRad: number; toRad: number; deepRadiusM: number } | null = null): void {
   const away = sunRad + Math.PI;
+  // Where dusk begins, as an angle either side of `away`: everything nearer `away` is in shade.
+  const reach = Math.acos(-DUSK_COS);
+  const ramp = getNightRamp();
+  if (ramp) {
+    const pieces: { from: number; to: number }[] = [];
+    if (!arc) pieces.push({ from: away - reach, to: away + reach });
+    else {
+      const lo = Math.min(arc.fromRad, arc.toRad);
+      const hi = Math.max(arc.fromRad, arc.toRad);
+      for (let turn = -2; turn <= 2; turn += 1) {
+        const from = Math.max(lo, away - reach + turn * TWO_PI);
+        const to = Math.min(hi, away + reach + turn * TWO_PI);
+        if (to > from) pieces.push({ from, to });
+      }
+    }
+    const r = arc ? arc.deepRadiusM * frame.k : 0;
+    for (const piece of pieces) {
+      const points: number[] = [];
+      pushSurface(points, frame, piece.from, piece.to, 0);
+      // Whole, the chord closes it; a piece of the world closes far below.
+      if (arc) for (const a of [piece.to, piece.from]) points.push(frame.cx + r * Math.cos(a), frame.cy + (frame.flip ? -r : r) * Math.sin(a));
+      g.poly(points).fill(laidRamp(ramp, nightRampMatrix(frame, sunRad)));
+    }
+    return;
+  }
+  drawSteppedNight(g, frame, sunRad, arc);
+}
+
+/** The night in thin slices (no ramp): each slice the band between two chords, a step darker than the last. */
+function drawSteppedNight(g: Graphics, frame: PlanetFrame, sunRad: number, arc: { fromRad: number; toRad: number; deepRadiusM: number } | null): void {
+  const away = sunRad + Math.PI;
   // Slice k covers cosines of the angle from the star between c0 and c1; its angles from `away` are acos(-c).
   const edges: number[] = [];
-  for (let k = 0; k <= NIGHT_STEPS; k += 1) edges.push(0.1 - (0.3 * k) / NIGHT_STEPS);
+  for (let k = 0; k <= NIGHT_STEPS; k += 1) edges.push(DUSK_COS - ((DUSK_COS - NIGHT_COS) * k) / NIGHT_STEPS);
   const pieces: { from: number; to: number; alpha: number }[] = [];
   for (let k = 0; k < NIGHT_STEPS; k += 1) {
     const c0 = edges[k]!;
@@ -323,7 +414,6 @@ export function drawNight(g: Graphics, frame: PlanetFrame, sunRad: number, arc: 
   }
   const deep = Math.acos(-edges[NIGHT_STEPS]!);
   if (!arc) {
-    // Whole: each slice is the band between two chords; the deep night the cap beyond the last.
     for (let k = 0; k < NIGHT_STEPS; k += 1) {
       const a = pieces[2 * k]!;
       const b = pieces[2 * k + 1]!;
@@ -338,7 +428,6 @@ export function drawNight(g: Graphics, frame: PlanetFrame, sunRad: number, arc: 
     g.poly(cap).fill({ color: NIGHT_COLOR, alpha: NIGHT_ALPHA });
     return;
   }
-  // A piece of the world: each slice's angles clipped to the arc (both ways round the world), closed down to the deep radius.
   pieces.push({ from: away - deep, to: away + deep, alpha: NIGHT_ALPHA });
   const lo = Math.min(arc.fromRad, arc.toRad);
   const hi = Math.max(arc.fromRad, arc.toRad);
@@ -357,11 +446,149 @@ export function drawNight(g: Graphics, frame: PlanetFrame, sunRad: number, arc: 
   }
 }
 
-/** The atmosphere seen from outside: bands of the same facets, each a little bigger and fainter. */
-export function drawAtmosphereBands(g: Graphics, frame: PlanetFrame, rings: readonly { altitudeM: number; color: number; alpha: number }[]): void {
-  for (const ring of rings) {
+/** One band of a world's atmosphere seen from outside (`atmosphereRings`): a disc out to `altitudeM`, drawn translucent. */
+export interface AtmosphereBand {
+  readonly altitudeM: number;
+  readonly color: number;
+  readonly alpha: number;
+}
+
+/**
+ * The atmosphere's look from the surface (offset 0) to its top (offset 1): what the nested bands add up to at each height,
+ * joined smoothly instead of in steps. Exported for tests.
+ */
+export function atmosphereStops(rings: readonly AtmosphereBand[]): RampStop[] {
+  // The glow fades out a little past the top band, so it looks as big as the stepped drawing's faint last step did.
+  const top = Math.max(1, ...rings.map((r) => r.altitudeM)) * ATMOSPHERE_FADE;
+  // The bands, outermost first (the order they were painted, each over the last).
+  const sorted = [...rings].sort((a, b) => b.altitudeM - a.altitudeM);
+  const atHeight = (h: number): { color: number; alpha: number } => {
+    let alpha = 0;
+    let r = 0;
+    let gr = 0;
+    let b = 0;
+    for (const ring of sorted) {
+      if (ring.altitudeM <= h) continue;
+      const a = ring.alpha;
+      const next = a + alpha * (1 - a);
+      if (next <= 0) continue;
+      const w = (alpha * (1 - a)) / next;
+      r = ((ring.color >> 16) & 255) * (a / next) + r * w;
+      gr = ((ring.color >> 8) & 255) * (a / next) + gr * w;
+      b = (ring.color & 255) * (a / next) + b * w;
+      alpha = next;
+    }
+    return { color: (Math.round(r) << 16) | (Math.round(gr) << 8) | Math.round(b), alpha };
+  };
+  // One stop in the middle of each step of the stepped drawing, the surface's value at the bottom, clear at the top.
+  const heights = sorted.map((ring) => ring.altitudeM).reverse();
+  const stops: RampStop[] = [{ offset: 0, ...atHeight(0) }];
+  let below = 0;
+  for (const h of heights) {
+    const mid = (below + h) / 2;
+    if (mid > 0) stops.push({ offset: mid / top, ...atHeight(mid) });
+    below = h;
+  }
+  const last = stops[stops.length - 1]!;
+  stops.push({ offset: 1, color: last.color, alpha: 0 });
+  return stops;
+}
+
+const atmosphereRamps = new Map<string, FillGradient | null>();
+/** How far past its top band the atmosphere's glow fades out (a share of the top's height). */
+const ATMOSPHERE_FADE = 1.08;
+/** Wedges round the atmosphere, each with the ramp laid along its middle (too few to see: the ramp bends 6° between them). */
+const ATMOSPHERE_WEDGES = 64;
+
+/**
+ * The atmosphere seen from outside: one smooth glow from the surface to its top (2026-12-13, the user: smooth gradients,
+ * not steps), on the same facets as the world's outline. Where no ramp can be made, nested bands each a little bigger and
+ * fainter.
+ */
+export function drawAtmosphereBands(
+  g: Graphics,
+  frame: PlanetFrame,
+  rings: readonly AtmosphereBand[],
+  arc: { fromRad: number; toRad: number } | null = null,
+): boolean {
+  const key = rings.map((r) => `${r.altitudeM}:${r.color}:${r.alpha.toFixed(4)}`).join('|');
+  let ramp = atmosphereRamps.get(key);
+  if (ramp === undefined) {
+    ramp = makeRamp(atmosphereStops(rings));
+    atmosphereRamps.set(key, ramp);
+  }
+  const topM = Math.max(0, ...rings.map((r) => r.altitudeM));
+  if (!ramp || topM <= 0) {
+    // A piece without a ramp is the caller's to draw (it closes its own bands below the screen).
+    if (arc) return false;
+    for (const ring of rings) {
+      const points: number[] = [];
+      pushRing(points, frame, frame.radiusM + ring.altitudeM);
+      g.poly(points).fill({ color: ring.color, alpha: ring.alpha });
+    }
+    return true;
+  }
+  const n = frame.n;
+  const per = Math.max(1, Math.ceil(n / ATMOSPHERE_WEDGES));
+  const step = TWO_PI / n;
+  if (arc) {
+    // 2026-12-13 (combined): only the wedge the screen shows (the map zoomed in close), with the same smooth ramp.
+    drawAtmosphereArc(g, frame, ramp, topM, arc, per * step);
+    return true;
+  }
+  const outer = (frame.radiusM + topM * ATMOSPHERE_FADE) * frame.k;
+  // The inner edge lies under the world (its lowest valleys included); the ramp starts at the surface.
+  const inner = frame.radiusM * 0.9 * frame.k;
+  const length = Math.max(1, topM) * ATMOSPHERE_FADE * frame.k;
+  const sy = frame.flip ? -1 : 1;
+  for (let i0 = 0; i0 < n; i0 += per) {
+    const i1 = Math.min(n, i0 + per);
     const points: number[] = [];
-    pushRing(points, frame, frame.radiusM + ring.altitudeM);
-    g.poly(points).fill({ color: ring.color, alpha: ring.alpha });
+    for (let i = i0; i <= i1; i += 1) {
+      const a = i * step + frame.rotationRad;
+      points.push(frame.cx + outer * Math.cos(a), frame.cy + sy * outer * Math.sin(a));
+    }
+    for (let i = i1; i >= i0; i -= 1) {
+      const a = i * step + frame.rotationRad;
+      points.push(frame.cx + inner * Math.cos(a), frame.cy + sy * inner * Math.sin(a));
+    }
+    const mid = ((i0 + i1) / 2) * step + frame.rotationRad;
+    const ex = Math.cos(mid);
+    const ey = sy * Math.sin(mid);
+    const R = frame.radiusM * frame.k;
+    g.poly(points).fill(laidRamp(ramp, rampMatrix(frame.cx + ex * R, frame.cy + ey * R, ex, ey, length)));
+  }
+  return true;
+}
+
+/** The smooth atmosphere glow over a wedge of a world only, in wedges about as wide as the whole glow's. */
+function drawAtmosphereArc(g: Graphics, frame: PlanetFrame, ramp: FillGradient, topM: number, arc: { fromRad: number; toRad: number }, spanRad: number): void {
+  const lo = Math.min(arc.fromRad, arc.toRad);
+  const hi = Math.max(arc.fromRad, arc.toRad);
+  const outer = (frame.radiusM + topM * ATMOSPHERE_FADE) * frame.k;
+  const inner = frame.radiusM * 0.9 * frame.k;
+  const length = Math.max(1, topM) * ATMOSPHERE_FADE * frame.k;
+  const sy = frame.flip ? -1 : 1;
+  const R = frame.radiusM * frame.k;
+  const pieces = Math.max(1, Math.ceil((hi - lo) / spanRad));
+  // Enough corners per wedge that its edges stay round at the screen's scale.
+  const facetRad = TWO_PI / frame.n;
+  for (let p = 0; p < pieces; p += 1) {
+    const a0 = lo + ((hi - lo) * p) / pieces;
+    const a1 = lo + ((hi - lo) * (p + 1)) / pieces;
+    const corners = Math.max(1, Math.min(512, Math.ceil((a1 - a0) / facetRad)));
+    const points: number[] = [];
+    for (let i = 0; i <= corners; i += 1) {
+      const a = a0 + ((a1 - a0) * i) / corners;
+      points.push(frame.cx + outer * Math.cos(a), frame.cy + sy * outer * Math.sin(a));
+    }
+    for (let i = corners; i >= 0; i -= 1) {
+      const a = a0 + ((a1 - a0) * i) / corners;
+      points.push(frame.cx + inner * Math.cos(a), frame.cy + sy * inner * Math.sin(a));
+    }
+    const mid = (a0 + a1) / 2;
+    const ex = Math.cos(mid);
+    const ey = sy * Math.sin(mid);
+    g.poly(points).fill(laidRamp(ramp, rampMatrix(frame.cx + ex * R, frame.cy + ey * R, ex, ey, length)));
   }
 }

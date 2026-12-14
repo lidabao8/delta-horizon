@@ -22,7 +22,7 @@ import { applyCommand, type Command } from './commands';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
-import { toPhysics, toRails } from './rails';
+import { pinLanded, toPhysics, toRails, unpinLanded } from './rails';
 import { splitVessel } from './split';
 import { changeBody, soiChangedEvent, soiTarget } from './soi';
 import { DOCK_SEPARATOR, type VesselState, type WorldState } from './state';
@@ -98,7 +98,10 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
       const holds = (piece: VesselState, id: string): boolean => piece.blueprint.parts.some((part) => part.id === id || id.endsWith(`${DOCK_SEPARATOR}${part.id}`));
       const brokenPiece = crashed === undefined ? undefined : pieces.find((piece) => holds(piece, crashed));
       if (brokenPiece) {
-        pieces = pieces.filter((piece) => piece !== brokenPiece).map((piece) => settleOnGround(piece, timeAfterS, sim));
+        // With feet and hull points on the ground (2026-12-12) the rest simply falls on and meets the ground itself: moving it down
+        // here would be a visible jump.
+        const rigidGround = Boolean(sim.catalog.tuning.legs.ground);
+        pieces = pieces.filter((piece) => piece !== brokenPiece).map((piece) => (rigidGround ? piece : settleOnGround(piece, timeAfterS, sim)));
         const body = getBody(sim.bodies, brokenPiece.bodyId);
         const at = vesselKinematics(brokenPiece, timeAfterS, sim);
         const flown = brokenPiece.id === activeVesselId;
@@ -248,7 +251,7 @@ function manageRange(
   const active = vessels.find((vessel) => vessel.id === activeVesselId);
   if (!active) {
     // Nobody is flying: everything is on rails or landed, and a vessel whose orbit dips into air or ground is lost.
-    return vessels.filter((vessel) => {
+    return vessels.map(pinLanded).filter((vessel) => {
       if (vessel.motion.kind !== 'rails') return true;
       const body = getBody(sim.bodies, vessel.bodyId);
       const { r } = vesselKinematics(vessel, timeS, sim);
@@ -265,7 +268,14 @@ function manageRange(
 
   const kept: VesselState[] = [];
   for (const vessel of vessels) {
-    if (vessel.id === activeVesselId || vessel.motion.kind === 'landed') {
+    if (vessel.motion.kind === 'landed') {
+      // Landed is only a label (save format 26): near the flown vessel (or flown itself) a landed vessel's physics runs on, and beyond
+      // the physics range it is pinned where it stands, as before. One never flown (on the pad) or held by a launch clamp stays pinned.
+      const near = vessel.id === activeVesselId || (vessel.bodyId === active.bodyId && Math.hypot(vesselKinematics(vessel, timeS, sim).r.x - activeR.x, vesselKinematics(vessel, timeS, sim).r.y - activeR.y) <= rangeM);
+      kept.push(near ? unpinLanded(vessel, timeS, sim) : pinLanded(vessel));
+      continue;
+    }
+    if (vessel.id === activeVesselId) {
       kept.push(vessel);
       continue;
     }

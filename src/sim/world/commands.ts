@@ -163,8 +163,9 @@ const updated = (world: WorldState, vessel: VesselState, events: readonly SimEve
 
 /** Whether a vessel has RCS blocks with propellant to draw on. */
 function canTranslate(vessel: VesselState | undefined, sim: SimContext): boolean {
-  // RCS never fires on a landed vessel, so its arrow keys change nothing there either.
-  if (!vessel || vessel.isDebris || vessel.motion.kind === 'landed' || vessel.rcsOff) return false;
+  // RCS never fires on a vessel pinned to the ground, so its arrow keys change nothing there either. Landed with its physics running
+  // (only a label, 2026-12-13) it fires as anywhere else.
+  if (!vessel || vessel.isDebris || (vessel.motion.kind === 'landed' && vessel.motion.r === undefined) || vessel.rcsOff) return false;
   const assembly = vesselAssembly(vessel, sim.catalog);
   if (rcsThrusters(assembly).length === 0) return false;
   return feedPlan(assembly, vessel.propellant, true).thrusters.some((thruster) => thruster.pool !== null);
@@ -222,6 +223,10 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
       // Already in the target's sphere: nothing to fly to (Circularize is the program for that).
       if (program.kind === 'flipBurn' && program.bodyId === vessel.bodyId) {
         return { world, events: [{ type: 'burnProgramEnded', timeS: world.timeS, vesselId: vessel.id, kind: 'flipBurn', reason: 'sameBody' }] };
+      }
+      // Milestone N: with no conic between the stars, only Burn for Δv (and flip and burn, which refuses there itself) can run.
+      if (program.kind !== 'deltaV' && program.kind !== 'flipBurn' && getBody(sim.bodies, vessel.bodyId).isSpace) {
+        return { world, events: [{ type: 'burnProgramEnded', timeS: world.timeS, vesselId: vessel.id, kind: program.kind, reason: 'noOrbit' }] };
       }
       if (vessel.motion.kind === 'landed' || !validProgram(program) || (program.kind === 'node' && !burnNode(vessel))) return unchanged(world);
       return updated(world, { ...vessel, burnProgram: program });
@@ -379,6 +384,8 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
 
     case 'setNode':
       if (!allowed(world.career, sim.catalog).maneuverNodes) return unchanged(world);
+      // Milestone N: no conic between the stars to put a node on.
+      if (getBody(sim.bodies, vessel.bodyId).isSpace) return { world, events: [{ type: 'nodeRefused', timeS: world.timeS, vesselId: vessel.id, reason: 'interstellar' }] };
       {
         const nodes = placeNode(vessel, command.index ?? 0, command, world.timeS, sim);
         return nodes ? updated(world, { ...vessel, nodes }) : unchanged(world);

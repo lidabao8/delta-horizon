@@ -113,7 +113,7 @@ describe('warp messages and sounds, one per reason (Milestone 4 step B3)', () =>
   const REFUSED: Record<WarpRefusedReason, true> = {
     thrusting: true, atmosphere: true, noNode: true, nodeBeyondSphere: true, noApoapsis: true, noPeriapsis: true, noSoiChange: true, notAhead: true, burnNow: true, landed: true, ground: true, parachute: true, lostFirst: true, flying: true,
   };
-  const STOPPED: Record<WarpStoppedReason, true> = { atmosphere: true, impact: true, maneuver: true, target: true, soiChanged: true, engines: true, ground: true, parachute: true, heat: true, program: true, flip: true };
+  const STOPPED: Record<WarpStoppedReason, true> = { atmosphere: true, impact: true, maneuver: true, target: true, soiChanged: true, engines: true, ground: true, parachute: true, heat: true, program: true, flip: true, starSystem: true };
 
   it('gives every refusal its own words, keeping the old ones', () => {
     const texts = (Object.keys(REFUSED) as WarpRefusedReason[]).map((reason) => warpRefusedText(reason));
@@ -140,5 +140,15 @@ describe('warp messages and sounds, one per reason (Milestone 4 step B3)', () =>
       const sound = warpStoppedCue(reason).id;
       expect(sound).toBe(reason === 'atmosphere' || reason === 'impact' || reason === 'ground' || reason === 'heat' ? 'warning' : 'chime');
     }
+  });
+});
+
+describe('changes of sphere between the stars (Milestone N)', () => {
+  const names = (id: string): string => ({ halcyon: 'Halcyon', cinder: 'Cinder', neighborhood: 'the Neighborhood' })[id] ?? id;
+  const isSpace = (id: string): boolean => id === 'neighborhood';
+  const change = (fromBodyId: string, toBodyId: string): SimEvent => ({ type: 'soiChanged', timeS: 1, vesselId: 'v', fromBodyId, toBodyId });
+  it('reads as leaving and entering a star system', () => {
+    expect(eventMessage(change('halcyon', 'neighborhood'), true, names, () => false, () => false, isSpace)?.text).toBe("Left Halcyon's system");
+    expect(eventMessage(change('neighborhood', 'cinder'), true, names, () => true, () => false, isSpace)?.text).toBe("Entered Cinder's system");
   });
 });

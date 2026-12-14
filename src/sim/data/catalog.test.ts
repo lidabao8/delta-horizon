@@ -15,7 +15,8 @@ function dataErrorFrom(load: () => unknown): DataError {
 }
 
 /** Lumen's place in data/bodies.json. */
-const LUMEN = 4;
+/** Lumen's index in data/bodies.json (the Neighborhood comes first since Milestone N). */
+const LUMEN = 5;
 
 describe('loadCatalog with the real data files', () => {
   const catalog = testCatalog();
@@ -87,8 +88,8 @@ describe('loadCatalog with the real data files', () => {
   });
 
   it('loads the system, parent first; Cradle is home', () => {
-    expect(catalog.bodyList.map((body) => body.id)).toEqual(['halcyon', 'ember', 'vesper', 'cradle', 'lumen', 'pip', 'rust', 'flint', 'ash', 'tempest', 'titanus', 'aster']);
-    expect(catalog.rootBodyId).toBe('halcyon');
+    expect(catalog.bodyList.map((body) => body.id)).toEqual(['neighborhood', 'halcyon', 'ember', 'vesper', 'cradle', 'lumen', 'pip', 'rust', 'flint', 'ash', 'tempest', 'titanus', 'aster', 'squall', 'gale', 'rime', 'veil', 'glint', 'cinder', 'gloam']);
+    expect(catalog.rootBodyId).toBe('neighborhood');
     expect(catalog.homeBodyId).toBe('cradle');
     expect(catalog.bodies['cradle']?.parent).toBe('halcyon');
     expect(catalog.bodies['lumen']?.parent).toBe('cradle');
@@ -116,9 +117,9 @@ describe('loadCatalog with the real data files', () => {
     const raw = readRawCatalog();
     raw.bodies.bodies.reverse();
     const ids = loadCatalog(raw).bodyList.map((body) => body.id);
-    expect(ids[0]).toBe('halcyon');
+    expect(ids[0]).toBe('neighborhood');
     for (const body of loadCatalog(raw).bodyList) if (body.parent) expect(ids.indexOf(body.parent)).toBeLessThan(ids.indexOf(body.id));
-    expect(ids).toHaveLength(12);
+    expect(ids).toHaveLength(20);
   });
 });
 
@@ -147,7 +148,7 @@ describe('loadCatalog rejects bad data with a readable message', () => {
     raw.bodies.bodies[LUMEN].parent = 'cradel';
     const error = dataErrorFrom(() => loadCatalog(raw));
     expect(error.source).toBe('data/bodies.json');
-    expect(error.issues).toEqual(['bodies[4] (lumen).parent: unknown parent body "cradel"']);
+    expect(error.issues).toEqual(['bodies[5] (lumen).parent: unknown parent body "cradel"']);
   });
 
   it('a wrong type and a misspelt key, reporting every problem at once', () => {
@@ -173,7 +174,7 @@ describe('loadCatalog rejects bad data with a readable message', () => {
     const raw = readRawCatalog();
     delete raw.bodies.bodies[LUMEN].tidallyLocked;
     const issues = dataErrorFrom(() => loadCatalog(raw)).issues.join('\n');
-    expect(issues).toMatch(/bodies\[4\] \(lumen\)\.rotationPeriodS: is missing/);
+    expect(issues).toMatch(/bodies\[5\] \(lumen\)\.rotationPeriodS: is missing/);
   });
 
   it('a body with both a rotation and a tidal lock', () => {

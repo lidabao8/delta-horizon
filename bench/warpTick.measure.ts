@@ -6,9 +6,10 @@ import { designIssues } from '../src/sim/vessel/blueprint';
 import type { Command } from '../src/sim/world/commands';
 import type { SimContext } from '../src/sim/world/context';
 import { findScenario } from '../src/sim/world/scenarios';
-import { spawnOnPad } from '../src/sim/world/spawn';
+import { spawnInFlight, spawnOnPad } from '../src/sim/world/spawn';
+import { toRails } from '../src/sim/world/rails';
 import { activeVessel, emptyWorld, type WorldState } from '../src/sim/world/state';
-import { tickWorld } from '../src/sim/world/warp';
+import { tickWorld, warpLevels } from '../src/sim/world/warp';
 
 /**
  * Milestone 4 step B4: what one loop tick costs at physics warp of 1, 4, 8
@@ -106,6 +107,44 @@ it('measures what a warp tick costs', () => {
         'per step µs': Number(((percentile(sorted, 0.5) / steps) * 1000).toFixed(1)),
       });
     }
+  }
+  console.table(rows);
+});
+
+/**
+ * Milestone N step N4: a tick at the deep warp levels (10⁷×, 10⁸×), with the flown vessel coasting between the stars and fleets
+ * left at home: every vessel of the crowd, rendezvous, relay and transfer scenes, on rails. Budget: under 5 ms a tick.
+ */
+it('measures a deep warp tick between the stars', () => {
+  const rows: Record<string, string | number>[] = [];
+  let fleet: WorldState = emptyWorld();
+  for (const id of ['crowd', 'rendezvous', 'relay-pair', 'transfer', 'transfer-rust', 'low-orbit', 'probe-sun']) {
+    const world = findScenario(id).build(sim, starterRocket());
+    fleet = { ...fleet, vessels: [...fleet.vessels, ...world.vessels.map((vessel, index) => ({ ...vessel, id: `${id}-${index}` }))] };
+  }
+  const away = spawnInFlight(fleet, starterRocket(), 'neighborhood', { r: { x: 2.2e12, y: 1e11 }, v: { x: 1.6e6, y: 1.2e6 } }, 0, sim).world;
+  const railed: WorldState = { ...away, vessels: away.vessels.map((vessel) => toRails(vessel, away.timeS)) };
+  for (const factor of [1e7, 1e8]) {
+    const index = warpLevels(sim.catalog.tuning).indexOf(factor);
+    let world = tickWorld(railed, [{ type: 'setWarp', index }], sim).world;
+    if (world.warpIndex !== index) throw new Error('the deep level was not offered');
+    for (let i = 0; i < 30; i += 1) world = tickWorld(world, [], sim).world;
+    const times: number[] = [];
+    const startS = world.timeS;
+    for (let i = 0; i < 300; i += 1) {
+      const start = performance.now();
+      world = tickWorld(world, [], sim).world;
+      times.push(performance.now() - start);
+    }
+    const sorted = [...times].sort((a, b) => a - b);
+    rows.push({
+      scene: `${world.vessels.length} vessels, the flown one between the stars`,
+      factor,
+      'median ms': Number(percentile(sorted, 0.5).toFixed(3)),
+      'p99 ms': Number(percentile(sorted, 0.99).toFixed(3)),
+      'worst ms': Number(sorted[sorted.length - 1]!.toFixed(3)),
+      'share of full span': Number(((world.timeS - startS) / ((300 * factor) / 60)).toFixed(4)),
+    });
   }
   console.table(rows);
 });

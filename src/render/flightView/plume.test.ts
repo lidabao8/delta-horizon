@@ -1,7 +1,7 @@
 import type { Graphics } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
-import { PALETTE } from '../palette';
-import { drawPlume, plumeColors } from './plume';
+import { PALETTE, mixColor } from '../palette';
+import { drawPlume, plumeColors, spoolEffect } from './plume';
 
 function fakeGraphics(): { g: Graphics; readonly fills: number[]; readonly cleared: number } {
   const state = { fills: [] as number[], cleared: 0 };
@@ -58,5 +58,30 @@ describe('exhaust plumes', () => {
     expect(fusion.fills).toContain(expected.core);
     expect(fusion.fills).toContain(expected.throat);
     expect(fusion.fills).not.toContain(PALETTE.plumeOuter);
+  });
+
+  it('starts a spooling fusion plume violet, with no rings, and turns blue-white at full power (2026-12-12)', () => {
+    expect(plumeColors(true, 1)).toEqual(plumeColors(true));
+    expect(plumeColors(true, 0).outer).not.toBe(plumeColors(true).outer);
+    expect(plumeColors(false, 0)).toEqual(plumeColors());
+    expect(spoolEffect({ fusion: true, spool: 0.25 })).toBeCloseTo(0.75, 9);
+    expect(spoolEffect({ fusion: true, spool: 1 })).toBe(0);
+    expect(spoolEffect({ fusion: true })).toBe(0);
+    expect(spoolEffect({ spool: 0 })).toBe(0);
+
+    const base = { output: 0.2, vacuum: 1, nozzleWidthM: 2, timeS: 0.1, clearanceM: Infinity, flicker: false, fusion: true };
+    const spooling = fakeGraphics();
+    drawPlume(spooling.g, { ...base, spool: 0.2 });
+    const full = fakeGraphics();
+    drawPlume(full.g, { ...base, spool: 1 });
+    // No shockwave rings while spooling (the user, 2026-12-12): the same flame shapes as at full power, only in other colors.
+    expect(spooling.fills.length).toBe(full.fills.length);
+    expect(spooling.fills).toContain(plumeColors(true, 0.2).outer);
+  });
+
+  it('mixes colors channel by channel', () => {
+    expect(mixColor(0x000000, 0xffffff, 0)).toBe(0x000000);
+    expect(mixColor(0x000000, 0xffffff, 1)).toBe(0xffffff);
+    expect(mixColor(0xff0000, 0x0000ff, 0.5)).toBe(0x800080);
   });
 });

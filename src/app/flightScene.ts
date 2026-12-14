@@ -1,8 +1,10 @@
 import { cloudDriftRad } from '../render/cloudField';
+import { interstellarReadouts } from '../sim/world/interstellarReadouts';
 import { heightAboveGroundM, terrainHeightM } from '../sim/bodies/terrain';
 import { massParts, type Assembly } from '../sim/vessel/assemble';
 import { nightFraction } from '../render/flightView/night';
-import { VerticalAlignment, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, mapFadeIn, northUpBlend, zoomByWheel, type Camera } from '../render/camera';
+import { VerticalAlignment, alignmentBand, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, easeZoom, mapFadeIn, northUpBlend, zoomByWheel, type Camera } from '../render/camera';
+import { CameraTurn } from '../render/cameraTurn';
 
 /** The flight camera's ways of turning (Milestone UX). */
 export type CameraMode = 'auto' | 'chase' | 'free';
@@ -11,8 +13,9 @@ import type { FlightFrame, FlightView, FrameVessel } from '../render/flightView/
 import { drawingToBody } from '../render/effects/emitters';
 import { drawnX } from '../render/flightView/vesselGraphic';
 import { legsOutFraction } from '../render/flightView/legs';
+import { legCompressionsM } from '../sim/world/standing';
 import { commNetwork, STATION_ID } from '../sim/world/comms';
-import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapVessel } from '../render/mapView/mapView';
+import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapStraightPath, MapVessel } from '../render/mapView/mapView';
 import { TITANUS_RINGS } from '../render/mapView/gasGiantMap';
 import { burnSpanS, burnWarpOnly } from '../sim/world/burnWarp';
 import { thrustPath, type ThrustPathPoint } from '../sim/world/thrustPath';
@@ -32,15 +35,23 @@ import { timeToPeriapsis } from '../sim/orbit/elements';
 import { formatClock, formatDistance, formatSpeed } from '../ui/format';
 import { airAt, airFlow } from '../sim/bodies/atmosphere';
 import { bodyRotationAt, surfaceStateAt } from '../sim/bodies/rotation';
-import { bodyRootStateAt, getBody, type Body } from '../sim/bodies/system';
+import { bodyRootStateAt, bodyStarStateAt, getBody, starOf, type Body } from '../sim/bodies/system';
+import { farStarColor, farStarLook, starLightTint, type FarStar } from '../render/flightView/farStars';
 import { sunlightAt } from '../sim/power/sunlight';
 import { FIXED_DT_S } from '../sim/constants';
 import { TWO_PI, angleDelta, wrapPi } from '../sim/math/angles';
-import { vlerp, type Vec2 } from '../sim/math/vec2';
+import { vlerp, vscale, type Vec2 } from '../sim/math/vec2';
+
+const VEC_ZERO_2: Vec2 = { x: 0, y: 0 };
 import { massProps } from '../sim/vessel/massProps';
 import { drogueAreaM2, fullParachuteAreaM2, parachuteOpenFraction } from '../sim/flight/parachute';
 import { feedPlan, rcsThrusters } from '../sim/vessel/feed';
 import { engineStatus, referenceVelocity, thrusting } from '../sim/world/advanceVessel';
+import { fusionShare } from '../sim/world/fusionEngine';
+import { panelFractions } from './panelMotion';
+import { extendedShapes, insideShape } from '../render/flightView/extendedShapes';
+import { radiatorLoad } from './radiatorLoad';
+import { RadiatorTemperatures } from './radiatorTemperature';
 import { applyCommand, type Command } from '../sim/world/commands';
 import { vesselsInRange } from '../sim/world/fleet';
 import type { SimContext } from '../sim/world/context';
@@ -48,7 +59,8 @@ import type { SimEvent } from '../sim/world/events';
 import { vesselKinematics } from '../sim/world/kinematics';
 import { flightReadouts, heatLook, partHeatFractions } from '../sim/world/readouts';
 import { activeVessel, findVessel, type VesselState, type WorldState } from '../sim/world/state';
-import { tickWorld, warpFactor, warpLevels } from '../sim/world/warp';
+import { isRailsWarp, tickWorld, warpFactor, warpLevels } from '../sim/world/warp';
+import { topOfferedWarpIndex } from '../sim/world/deepWarp';
 import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
 import type { Action } from './bindings';
@@ -67,6 +79,7 @@ import type { BodyAppearance } from '../sim/data/bodySchema';
 import { vesselAssembly } from '../sim/vessel/merged';
 import { screenToWorld } from '../render/camera';
 import { partBoxes } from '../sim/world/collision';
+import { biomeArcsOf } from '../render/biomeSurface';
 
 /** How often the map's thrust path is flown again while it is shown (ms of real time). */
 const THRUST_PATH_REFRESH_MS = 1000;
@@ -77,21 +90,6 @@ const PROGRAM_PATH_MAX_STEPS = 800;
 
 /** A step's events, with the vessel that was being flown when they happened. */
 export type EventListener = (events: readonly SimEvent[], activeVesselId: string | null) => void;
-
-/** Seconds a solar array or radiator takes to unfold or fold (drawing only). */
-const PANELS_MOVE_S = 3;
-
-/** How far out each moving array or radiator is drawn, by part id; none for a vessel that never moved one. */
-function panelFractions(panels: VesselState['panels'], timeS: number): Record<string, number> | undefined {
-  if (!panels) return undefined;
-  const out: Record<string, number> = {};
-  for (const [id, state] of Object.entries(panels)) {
-    const progress = Math.min(1, Math.max(0, (timeS - state.atS) / PANELS_MOVE_S));
-    // Rounded to a twentieth so the drawing is redone only as it visibly changes.
-    out[id] = Math.round((state.out ? progress : 1 - progress) * 20) / 20;
-  }
-  return out;
-}
 
 /** Where the camera looks once the vessel it was following is gone. */
 interface Wreck {
@@ -157,8 +155,18 @@ export class FlightScene {
   private dockEase: { offset: Vec2; atMs: number } | null = null;
   private queued: Command[] = [];
   private zoom = DEFAULT_ZOOM;
+  /** 2026-12-12: where the wheel has sent the zoom; `zoom` glides there frame by frame. */
+  private zoomTarget = DEFAULT_ZOOM;
+  /** 2026-12-12: the camera's turn eased with a little inertia, and when the last frame was drawn (ms). */
+  private readonly turn = new CameraTurn();
+  private lastFrameMs: number | null = null;
+  /** 2026-12-12: each vessel's radiator temperature, heating and cooling gradually, for the panels' glow (drawing only). */
+  private readonly radiatorTemps = new RadiatorTemperatures();
+  private frameDtS = 0;
   /** How the flight camera turns (Milestone UX): Auto (local vertical up near the ground), Chase (the nose up) or Free (north up). */
   private cameraMode: CameraMode = 'auto';
+  /** 2026-12-13 (the user): the map is a separate screen (setting "Zoom out into the map" off): zooming out never fades into it or turns north up. */
+  separateMap = false;
   /** Zoom to fit the flown vessel on the next frame (Milestone UX). */
   private fitPending = false;
   /** A short shake at lift-off and staging (Milestone UX): when it started (ms) and how big (pixels). Drawing only. */
@@ -246,6 +254,7 @@ export class FlightScene {
     this.queued = [];
     this.bodyId = activeVessel(world)?.bodyId ?? this.sim.bodies.homeId;
     this.alignment.reset();
+    this.turn.reset();
     this.highestAltitudeM = 0;
     this.topSpeedMS = 0;
     this.lastFlightTimeS = null;
@@ -366,22 +375,30 @@ export class FlightScene {
     this.viewVesselId = partId === null ? null : this.world.activeVesselId;
   }
 
+  /** A wheel step: the zoom glides to the new level over the next frames (2026-12-12). */
   zoomBy(wheelDeltaY: number): void {
-    this.zoom = zoomByWheel(this.zoom, wheelDeltaY);
+    this.zoomTarget = zoomByWheel(this.zoomTarget, wheelDeltaY);
   }
 
-  /** The flight camera's zoom (pixels per metre), for the smooth hand-over to the map (Milestone LF). */
+  /** The flight camera's zoom as drawn now (pixels per metre), for the smooth hand-over to the map (Milestone LF). */
   get zoomLevel(): number {
     return this.zoom;
   }
 
-  setZoom(zoom: number): void {
+  /** Sets the zoom at once. With a target, the zoom then glides on to it (a hand-over from the map mid-glide). */
+  setZoom(zoom: number, target = zoom): void {
     this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+    this.zoomTarget = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, target));
   }
 
-  /** Whether the flight camera is as far out as it goes: zooming out further hands over to the map. */
+  /** Whether the wheel has sent the flight camera as far out as it goes: zooming out further hands over to the map. */
   get atFarthestZoom(): boolean {
-    return this.zoom <= MIN_ZOOM * 1.0001;
+    return this.zoomTarget <= MIN_ZOOM * 1.0001;
+  }
+
+  /** Whether the zoom as drawn has reached the farthest, so the map can take over without a visible change. */
+  get drawnAtFarthestZoom(): boolean {
+    return this.zoom <= MIN_ZOOM * 1.001;
   }
 
   /** Advances the world by one fixed step, with the keys held and pressed during it. */
@@ -452,6 +469,22 @@ export class FlightScene {
         if (at) blewUpAt.set(event.vesselId, at);
         this.view.explode(event.longitudeRad, event.timeS, Math.max(3, sizeM * 0.55), at);
       }
+      // 2026-12-13: a part crushed by a gas giant's air caves in where it was.
+      if (event.type === 'partLost' && event.cause === 'pressure' && event.partId) {
+        const lost = findVessel(before, event.vesselId);
+        if (lost) {
+          const assembly = vesselAssembly(lost, this.sim.catalog);
+          const part = assembly.allParts.find((candidate) => candidate.instanceId === event.partId);
+          if (part) {
+            const props = massProps(assembly, lost.propellant);
+            const { r, angleRad } = vesselKinematics(lost, before.timeS, this.sim);
+            const alongM = part.centreM - props.comM;
+            const acrossM = part.acrossM - props.comAcrossM;
+            const at = { x: r.x + Math.cos(angleRad) * alongM - Math.sin(angleRad) * acrossM, y: r.y + Math.sin(angleRad) * alongM + Math.cos(angleRad) * acrossM };
+            this.view.crush(at, Math.max(part.diameterM, part.heightM * 0.6));
+          }
+        }
+      }
       if (event.vesselId !== before.activeVesselId) continue;
       if (event.type === 'liftoff' && !this.liftedOff) {
         // The moment just before lift-off is what "revert to launch" returns to.
@@ -482,7 +515,8 @@ export class FlightScene {
   showLaunchSite(bodyId: string): void {
     this.bodyId = bodyId;
     this.wreck = null;
-    this.zoom = 4.5;
+    this.zoom = this.zoomTarget = 4.5;
+    this.turn.reset();
   }
 
   /** Parts of the flown vessel outlined because the staging list points at them (2026-12-05). */
@@ -497,14 +531,24 @@ export class FlightScene {
 
   /** Draws the world as it is `alpha` of the way from the previous step to the current one. */
   frame(alpha: number, screenWidth: number, screenHeight: number): void {
+    // 2026-12-12: real time since the last drawn frame, for the zoom's glide and the camera's eased turn.
+    const nowMs = performance.now();
+    this.frameDtS = this.lastFrameMs === null ? 0 : (nowMs - this.lastFrameMs) / 1000;
+    this.lastFrameMs = nowMs;
+    this.zoom = easeZoom(this.zoom, this.zoomTarget, this.frameDtS);
     const timeS = this.previous.timeS + alpha * (this.world.timeS - this.previous.timeS);
     const active = activeVessel(this.world);
     if (active) this.bodyId = active.bodyId;
     const body = getBody(this.sim.bodies, this.wreck && !active ? this.wreck.bodyId : this.bodyId);
 
     const vessels: FrameVessel[] = [];
-    // Milestone LF lighting: where the star is from this body, once per frame (its centre, in the body's frame).
-    const hostRoot = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
+    this.radiatorTemps.beginFrame();
+    // Milestone LF lighting: where the star is from this body, once per frame (its centre, in the body's frame). Milestone N: the
+    // body's own star (Cinder for Gloam); between the stars, the nearest star.
+    const ownStar = body.isSpace ? this.nearestStar(activeVessel(this.world) ?? null) : starOf(this.sim.bodies, body.id);
+    const hostRoot = body.isSpace
+      ? (ownStar ? vscale(ownStar.fixedPositionM ?? VEC_ZERO_2, -1) : VEC_ZERO_2)
+      : bodyStarStateAt(this.sim.bodies, body.id, timeS).r;
     let focus: Vec2 | null = null;
     let flownAngleRad: number | null = null;
     for (const vessel of this.world.vessels) {
@@ -527,6 +571,7 @@ export class FlightScene {
       const air = referenceVelocity(body, now.r, now.v, 'surface');
       const props = massProps(assembly, vessel.propellant);
       const look = heatLook(vessel, assembly, timeS, this.sim);
+      const burningNow = engineStatus(vessel, assembly).burningEngines;
       // Lights (Milestone UX): the longest reach of its lights, while they are on.
       const lightRangeM = vessel.lightsOn ? Math.max(0, ...massParts(assembly).map((part) => part.def.light?.rangeM ?? 0)) : 0;
       vessels.push({
@@ -543,12 +588,27 @@ export class FlightScene {
         comM: props.comM,
         comAcrossM: props.comAcrossM,
         label: vessel.id !== this.world.activeVesselId && !vessel.isDebris ? vessel.name : null,
-        engines: engineStatus(vessel, assembly).burningEngines.map(({ engine, output }) => ({ id: engine.part.instanceId, output })),
+        engines: burningNow.map(({ engine, output }) => ({
+          id: engine.part.instanceId,
+          output,
+          // 2026-12-12: a fusion engine's spool-up, for the plume's spool-up look.
+          ...(engine.part.def.engine?.fusion ? { spool: fusionShare(vessel.fusion, engine.part.instanceId) } : {}),
+        })),
         gimbalCommand: earlier && earlier.motion.kind === 'physics' && vessel.motion.kind === 'physics' ? turnEffort(earlier, vessel, this.world.timeS - this.previous.timeS, this.sim.catalog.tuning.turnAcceleration.minRadS2 * 3) : 0,
         debris: vessel.isDebris,
         rcs: rcsIntent(vessel, assembly),
         legsOut: legsOutFraction(vessel.legs, timeS, this.sim.catalog.tuning.legs.deployTimeS),
+        // 2026-12-12: legs on the ground drawn squashed as far as their struts are pushed in.
+        ...((pushed) => (pushed ? { legCompression: pushed } : {}))(
+          legsOutFraction(vessel.legs, timeS, this.sim.catalog.tuning.legs.deployTimeS) === 1
+            ? legCompressionsM(body, assembly, props, true, r, before.angleRad + alpha * angleDelta(before.angleRad, now.angleRad), timeS, this.sim.catalog.tuning)
+            : undefined,
+        ),
         panels: panelFractions(vessel.panels, timeS),
+        // 2026-12-12: radiators glow with the heat they carry, warming and cooling gradually.
+        ...(vessel.panels
+          ? { radiatorTempK: this.radiatorTemps.sample(vessel.id, radiatorLoad(vessel, assembly, burningNow, body.atmosphere ? airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa : 0), timeS) }
+          : {}),
         sunRad: Math.atan2(-hostRoot.y - r.y, -hostRoot.x - r.x),
         airflowRad: Math.atan2(air.y, air.x),
         airSpeedMS: Math.hypot(air.x, air.y),
@@ -576,7 +636,7 @@ export class FlightScene {
           this.fitPending = false;
           const parts = assembly.allParts;
           const spanM = Math.max(4, Math.max(...parts.map((part) => part.bottomM + part.heightM)) - Math.min(...parts.map((part) => part.bottomM)), Math.max(...parts.map((part) => Math.abs(part.acrossM) * 2 + part.diameterM)));
-          this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (screenHeight * 0.5) / spanM));
+          this.zoom = this.zoomTarget = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (screenHeight * 0.5) / spanM));
         }
         // "Center view on this part": the camera follows one part instead of the center of mass (a drawing choice only).
         if (this.viewVesselId !== vessel.id) this.viewPartId = null;
@@ -596,12 +656,12 @@ export class FlightScene {
 
     const camera = this.cameraFor(this.shaken(this.dockEased(focus)), body, screenWidth, screenHeight, flownAngleRad);
     // Milestone UX: flags planted here, and how dark it is at the focus (the star's direction from this body).
-    const star = body.isStar ? null : bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
+    const star = body.isStar || body.isSpace ? null : bodyStarStateAt(this.sim.bodies, body.id, timeS).r;
     const night = nightFraction(focus, star ? { x: -star.x, y: -star.y } : null, Math.hypot(focus.x, focus.y) - body.radiusM, Math.max(50_000, (body.atmosphere?.topAltitudeM ?? 0) * 0.7));
     const flags = (this.world.flags ?? []).filter((flag) => flag.bodyId === body.id);
     const frame: FlightFrame = {
       camera,
-      mapFade: mapFadeIn(this.zoom),
+      mapFade: this.separateMap ? 0 : mapFadeIn(this.zoom),
       body,
       bodyRotationRad: bodyRotationAt(body, timeS),
       timeS,
@@ -610,16 +670,55 @@ export class FlightScene {
       ...(flags.length > 0 ? { flags } : {}),
       night,
       ...(star ? { sunFromBodyRad: Math.atan2(-star.y, -star.x) } : {}),
+      ...this.starSky(body, focus, ownStar, timeS),
     };
     this.view.update(frame);
     this.lastFrame = frame;
+  }
+
+  /** Milestone N: between the stars, the star nearest the vessel (or Halcyon's position as root, if none). */
+  private nearestStar(vessel: VesselState | null): Body | null {
+    const at = vessel ? vesselKinematics(vessel, this.world.timeS, this.sim).r : VEC_ZERO_2;
+    let best: Body | null = null;
+    for (const body of this.sim.bodies.list) {
+      if (!body.isStar) continue;
+      const p = body.fixedPositionM ?? VEC_ZERO_2;
+      const q = best?.fixedPositionM ?? VEC_ZERO_2;
+      if (!best || Math.hypot(p.x - at.x, p.y - at.y) < Math.hypot(q.x - at.x, q.y - at.y)) best = body;
+    }
+    return best;
+  }
+
+  /**
+   * Milestone N: the other stars as points in the sky (in their real direction, brighter when near and luminous), and the light of
+   * the vessel's own star. Around Halcyon its light is left as it was (no tint) so nothing there changes.
+   */
+  private starSky(body: Body, focus: Vec2, ownStar: Body | null, timeS: number): Pick<FlightFrame, 'farStars' | 'starLightTint' | 'starGlowColor'> {
+    const bodyRoot = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
+    const here = { x: bodyRoot.x + focus.x, y: bodyRoot.y + focus.y };
+    const farStars: FarStar[] = [];
+    for (const star of this.sim.bodies.list) {
+      if (!star.isStar || (star === ownStar && !body.isSpace)) continue;
+      const at = star.fixedPositionM ?? VEC_ZERO_2;
+      const dx = at.x - here.x;
+      const dy = at.y - here.y;
+      const look = farStarLook(star.luminosity, Math.hypot(dx, dy));
+      farStars.push({ directionRad: Math.atan2(dy, dx), color: farStarColor(star.temperatureK ?? 5_800), ...look });
+    }
+    const tinted = ownStar && !body.isSpace && ownStar.temperatureK !== undefined && ownStar.id !== 'halcyon';
+    return {
+      ...(farStars.length > 0 ? { farStars } : {}),
+      ...(tinted ? { starLightTint: starLightTint(ownStar.temperatureK!), starGlowColor: farStarColor(ownStar.temperatureK!) } : {}),
+    };
   }
 
   /** Everything the map should show right now. */
   mapFrame(screenWidth: number, screenHeight: number): MapFrame {
     const timeS = this.world.timeS;
     const target = liveTarget(this.world);
-    const bodies: MapBody[] = this.sim.bodies.list.map((body) => {
+    // Milestone N: the Neighborhood itself is no place on the map; its stars are.
+    const bodies: MapBody[] = this.sim.bodies.list.filter((body) => !body.isSpace).map((body) => {
+      const star = starOf(this.sim.bodies, body.id);
       const appearance = this.sim.catalog.bodies[body.id]!.appearance;
       const parentPosition = body.parentId ? bodyRootStateAt(this.sim.bodies, body.parentId, timeS).r : { x: 0, y: 0 };
       return {
@@ -640,6 +739,7 @@ export class FlightScene {
         // Milestone LF: the world's look from space.
         ...(appearance.surface ? { surface: appearance.surface } : {}),
         ...(appearance.seaColor ? { seaColor: hexToNumber(appearance.seaColor) } : {}),
+        biomes: biomeArcsOf(this.sim.catalog.career.science.bodies[body.id]?.regions),
         ...(appearance.clouds ? { cloudColor: hexToNumber(appearance.clouds) } : {}),
         rotationRad: bodyRotationAt(body, timeS),
         soilColor: hexToNumber(appearance.soilColor),
@@ -647,8 +747,11 @@ export class FlightScene {
         padLongitudeRad: body.launchSite?.longitudeRad ?? null,
         cloudTurnRad: bodyRotationAt(body, timeS) + cloudDriftRad(timeS, body.radiusM),
         // Gas giants (Milestone F): cloud bands instead of a surface, and Titanus's rings.
-        ...(body.gasGiant ? { gasGiant: true } : {}),
+        ...(body.gasGiant ? { gasGiant: true, floorDepthM: body.gasGiant.floorDepthM } : {}),
         ...(body.id === 'titanus' ? { rings: TITANUS_RINGS } : {}),
+        // Milestone N: stars in their own colour, and each world lit by its own star.
+        ...(body.isStar ? { isStar: true, temperatureK: body.temperatureK ?? 5_800 } : {}),
+        starPosition: body.isStar || !star ? null : bodyRootStateAt(this.sim.bodies, star.id, timeS).r,
       };
     });
 
@@ -658,6 +761,7 @@ export class FlightScene {
     let otherNodes: MapFrame['otherNodes'] = [];
     let approach: MapFrame['approach'] = null;
     let targetOrbit: MapFrame['targetOrbit'] = null;
+    let straightPaths: MapStraightPath[] = [];
     for (const vessel of this.world.vessels) {
       const body = getBody(this.sim.bodies, vessel.bodyId);
       const centre = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
@@ -672,7 +776,7 @@ export class FlightScene {
         debris: vessel.isDebris,
         target: target?.kind === 'vessel' && target.id === vessel.id,
       });
-      if (target?.kind === 'vessel' && target.id === vessel.id && vessel.motion.kind !== 'landed') {
+      if (target?.kind === 'vessel' && target.id === vessel.id && vessel.motion.kind !== 'landed' && body.mu > 0) {
         targetOrbit = { shape: elementsFromState({ r, v }, body.mu), centre, maxRadiusM: body.soiRadiusM };
       }
       if (!active || vessel.motion.kind === 'landed') continue;
@@ -688,6 +792,7 @@ export class FlightScene {
       }
       node = predicted.node;
       otherNodes = predicted.otherNodes;
+      straightPaths = predicted.straight;
       const closest = this.targetApproach;
       if (closest?.kind === 'approach') {
         const centre = bodyRootStateAt(this.sim.bodies, closest.bodyId, timeS).r;
@@ -719,6 +824,7 @@ export class FlightScene {
     const after = planned?.after ?? [];
     return {
       screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes, approach, targetOrbit, commLinks,
+      ...(straightPaths.length > 0 ? { straightPaths } : {}),
       ...(flags.length > 0 ? { flags } : {}),
       ...(thrust.length > 1 ? { thrustPath: thrust } : {}),
       ...(after.length > 1 ? { thrustPathAfter: after } : {}),
@@ -772,7 +878,11 @@ export class FlightScene {
    * prediction is the expensive part, so it is redone a few times a second
    * rather than every frame (and at once when the vessel's motion or node changes).
    */
-  private predictedOrbits(vessel: VesselState, state: StateVector, timeS: number): { orbits: MapOrbit[]; node: MapNode | null; otherNodes: NonNullable<MapFrame['otherNodes']> } {
+  private predictedOrbits(
+    vessel: VesselState,
+    state: StateVector,
+    timeS: number,
+  ): { orbits: MapOrbit[]; node: MapNode | null; otherNodes: NonNullable<MapFrame['otherNodes']>; straight: MapStraightPath[] } {
     const nodes = this.chainNodes(vessel);
     const key = `${vessel.id}/${vessel.bodyId}/${vessel.motion.kind}/${nodes.map((node) => `${node.timeS},${node.progradeMS},${node.radialMS},${node.remaining ? 1 : 0}`).join(';')}`;
     const age = performance.now() - this.patchesAtMs;
@@ -791,7 +901,7 @@ export class FlightScene {
       this.patchesFor = vessel.motion;
     }
     const chain = this.chain;
-    if (!chain) return { orbits: [], node: null, otherNodes: [] };
+    if (!chain) return { orbits: [], node: null, otherNodes: [], straight: [] };
     const prediction = chain.prediction;
 
     const timings: ((nu: number) => number | null)[] = [];
@@ -878,11 +988,19 @@ export class FlightScene {
 
     // Nothing is drawn after the path meets the ground: later patches of that leg, and the legs after it.
     const orbits: MapOrbit[] = [];
+    const straight: MapStraightPath[] = [];
     this.orbitTimings = [];
     let crashed = false;
     for (const [legIndex, leg] of prediction.legs.entries()) {
       if (crashed) break;
       for (const [index, patch] of leg.entries()) {
+        const style: MapOrbit['style'] = legIndex > 0 ? 'planned' : index === 0 ? 'current' : 'later';
+        if (getBody(this.sim.bodies, patch.bodyId).mu === 0) {
+          // Milestone N: between the stars a path is a straight line, from where it starts (or the vessel now) to where it enters
+          // a star's sphere, or on and on with no end.
+          straight.push(this.straightPath(patch, style, legIndex === 0 && index === 0 ? state : patch.state, leg[index + 1]?.bodyId ?? null, timeS));
+          continue;
+        }
         const orbit = toOrbit(patch, legIndex > 0 ? 'planned' : index === 0 ? 'current' : 'later', legIndex === 0 && index === 0);
         if (!orbit) {
           crashed = true;
@@ -915,7 +1033,29 @@ export class FlightScene {
         otherNodes.push({ position, label });
       }
     });
-    return { orbits, node: mapNode, otherNodes };
+    return { orbits, node: mapNode, otherNodes, straight };
+  }
+
+  /**
+   * Milestone N: a patch between the stars as a straight line on the map (relative to the root: the Neighborhood's centre is
+   * Halcyon's), with the time to the next star's sphere. A line with no end is drawn far past any screen (clipped when drawn).
+   */
+  private straightPath(patch: Patch, style: MapStraightPath['style'], from: StateVector, nextBodyId: string | null, timeS: number): MapStraightPath {
+    const startS = from === patch.state ? patch.startS : timeS;
+    const speed = Math.hypot(from.v.x, from.v.y);
+    let to: Vec2;
+    if (Number.isFinite(patch.endS)) {
+      to = propagateKepler(from, 0, patch.endS - startS).r;
+    } else {
+      const reachM = 1e20;
+      to = speed > 0 ? { x: from.r.x + (from.v.x / speed) * reachM, y: from.r.y + (from.v.y / speed) * reachM } : from.r;
+    }
+    let endLabel: string | null = null;
+    if (patch.end === 'soiEntry' && nextBodyId) {
+      const name = getBody(this.sim.bodies, nextBodyId).name;
+      endLabel = patch.endS > timeS ? `Enter ${name}'s system in ${formatClock(patch.endS - timeS)}` : `Enter ${name}'s system`;
+    }
+    return { from: from.r, to, style, endLabel };
   }
 
   /**
@@ -986,7 +1126,10 @@ export class FlightScene {
       const area = (box.alongMaxM - box.alongMinM) * (box.acrossMaxM - box.acrossMinM);
       if (!best || area < best.area) best = { id: box.partId, area };
     }
-    return best?.id ?? null;
+    if (best) return best.id;
+    // 2026-12-12: an open solar array, radiator, magnetic scoop or dish is found by its open shape too, not only by its base.
+    const drawn = { x: -across, y: along };
+    return extendedShapes(flown.assembly, flown.panels).find((shape) => insideShape(shape, drawn))?.partId ?? null;
   }
 
   /**
@@ -1272,6 +1415,7 @@ export class FlightScene {
       readouts,
       planning: vessel && readouts ? planningReadouts(vessel, this.world.timeS, readouts, this.sim) : null,
       target: targetReadouts(this.world, this.sim),
+      interstellar: vessel ? interstellarReadouts(vessel, this.world.timeS, this.sim) : null,
       gameTimeS: this.world.timeS,
       dayLengthS: TWO_PI / Math.abs(root.rotationRateRadS),
       sasModes: allowed(this.world.career, this.sim.catalog).sasModes,
@@ -1280,7 +1424,8 @@ export class FlightScene {
         ? atmosphereBarInput(getBody(this.sim.bodies, vessel.bodyId), this.sim.catalog.bodies[vessel.bodyId]!.appearance)
         : null,
       warp: {
-        levels: warpLevels(this.sim.catalog.tuning),
+        // Milestone N: the deep levels show only while they are offered (the flown vessel between the stars).
+        levels: warpLevels(this.sim.catalog.tuning).slice(0, topOfferedWarpIndex(this.world, this.sim) + 1),
         physicsCount: this.sim.catalog.tuning.physicsWarpLevels.length,
         index: this.world.warpIndex,
         target: this.world.warpTarget ? { kind: this.world.warpTarget.kind, inS: this.world.warpTarget.timeS - this.world.timeS } : null,
@@ -1304,19 +1449,20 @@ export class FlightScene {
   private cameraFor(focus: Vec2, body: Body, screenWidth: number, screenHeight: number, flownAngleRad: number | null): Camera {
     const tuning = this.sim.catalog.tuning.camera;
     // Auto keeps its alignment up to date in every mode, so switching back does not jump.
-    const autoRad = this.alignment.update(
-      Math.atan2(focus.y, focus.x),
-      Math.hypot(focus.x, focus.y) - body.radiusM,
-      tuning.alignToVerticalBelowM,
-      tuning.alignBlendOutByM,
-    );
+    const band = alignmentBand(body.atmosphere?.topAltitudeM, tuning.alignToVerticalBelowM, tuning.alignBlendOutByM);
+    const autoRad = this.alignment.update(Math.atan2(focus.y, focus.x), Math.hypot(focus.x, focus.y) - body.radiusM, band.fullBelowM, band.noneAboveM);
     // The world direction π/2 + rotationRad is up the screen: Chase puts the nose there, Free keeps world +y there.
     const turnedRad = this.cameraMode === 'chase' && flownAngleRad !== null ? flownAngleRad - Math.PI / 2 : this.cameraMode === 'free' ? 0 : autoRad;
     // Milestone LF: zoomed far out, the view turns north up, so it meets the map (which never turns) without a jump.
-    const t = northUpBlend(this.zoom);
-    // Blend the view's "up" toward north rather than scaling its angle, so nothing flips when the turn passes half a revolution.
-    const w = t * t * (3 - 2 * t);
-    const rotationRad = w === 0 ? turnedRad : Math.atan2((1 - w) * Math.sin(turnedRad), (1 - w) * Math.cos(turnedRad) + w);
+    const aimRad = this.separateMap ? turnedRad : towardNorth(turnedRad, northUpBlend(this.zoom));
+    // 2026-12-12: the turn follows its aim with a little inertia (easing in and out, no snap). Chase follows the nose more
+    // tightly so steering never feels slow. In rails warp the ground and the orbit can turn faster than any easing can follow,
+    // and in physics warp a spinning nose can, so there it is exact.
+    const tuningAll = this.sim.catalog.tuning;
+    const exact = isRailsWarp(this.world, tuningAll) || (this.cameraMode === 'chase' && warpFactor(this.world, tuningAll) > 1);
+    const easedRad = exact ? (this.turn.reset(), aimRad) : this.turn.update(aimRad, this.frameDtS, this.cameraMode === 'chase' ? CHASE_TURN_STIFFNESS : TURN_STIFFNESS);
+    // Right at the hand-over to the map the view is exactly north up, even if a fast scroll got there before the easing did.
+    const rotationRad = this.separateMap ? easedRad : towardNorth(easedRad, smooth01(Math.log((MIN_ZOOM * 3) / this.zoom) / Math.log(3)));
     return { focus, zoom: this.zoom, rotationRad, screenWidth, screenHeight };
   }
 
@@ -1343,6 +1489,21 @@ export class FlightScene {
     const metres = (this.shakeFrom.px * (1 - ageS / 0.6) ** 2) / this.zoom;
     return { x: focus.x + metres * Math.sin(ageS * 71), y: focus.y + metres * Math.cos(ageS * 53) };
   }
+}
+
+/** 2026-12-12: how quickly the eased camera turn catches up (per second): it settles in about a second, or a third of one in Chase. */
+const TURN_STIFFNESS = 5;
+const CHASE_TURN_STIFFNESS = 14;
+
+const smooth01 = (t: number): number => {
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * (3 - 2 * c);
+};
+
+/** A view turn blended toward north up by `t` (0 none, 1 fully, smoothstepped), along the short way so nothing flips past half a turn. */
+function towardNorth(turnRad: number, t: number): number {
+  const w = smooth01(t);
+  return w === 0 ? turnRad : Math.atan2((1 - w) * Math.sin(turnRad), (1 - w) * Math.cos(turnRad) + w);
 }
 
 /** The warp bar's words for a running burn program (2026-12-05): what it does and how long until it stops the warp. */

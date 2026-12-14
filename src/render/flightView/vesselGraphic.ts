@@ -5,7 +5,7 @@ import { portFacing } from '../../sim/vessel/ports';
 import { drawAdapter, drawCapsule, drawFairing, drawNoseCone, drawProbeCore } from '../parts/command';
 import { drawLongAntenna, drawDish, drawRelayDish, drawSmallRelay, drawWhip } from '../parts/comms';
 import { drawRcsBlock, drawReactionWheel } from '../parts/control';
-import { drawEngine, nozzleExitWidthM, swings } from '../parts/engines';
+import { drawEngine, engineKind, nozzleExitWidthM, swings } from '../parts/engines';
 import { drawAtmoScoop, drawCryoCooler, drawCryoTank, drawInflatableTank, drawMagneticScoop, drawSphereTank, type JoinedFaces } from '../parts/fusion';
 import { neighborFace } from '../../sim/vessel/inflatableRules';
 import { smoothPen, withTier, type Tier } from '../parts/kit';
@@ -34,8 +34,11 @@ export function drawVessel(
   panels: Readonly<Record<string, number>> = {},
   tier: Tier = 2,
   inflations: Readonly<Record<string, number>> = {},
+  radiatorTempK = 0,
+  /** How far each leg's shock strut is pushed in (m), by part id (2026-12-12): its foot is drawn that much closer. Absent: none. */
+  legCompression: Readonly<Record<string, number>> = {},
 ): void {
-  withTier(tier, () => drawVesselNow(g, assembly, legsOut, animatedBells, panels, inflations));
+  withTier(tier, () => drawVesselNow(g, assembly, legsOut, animatedBells, panels, inflations, radiatorTempK, legCompression));
 }
 
 /**
@@ -51,6 +54,8 @@ function drawVesselNow(
   animatedBells: boolean,
   panels: Readonly<Record<string, number>>,
   inflations: Readonly<Record<string, number>>,
+  radiatorTempK: number,
+  legCompression: Readonly<Record<string, number>>,
 ): void {
   graphics.clear();
   // Every part is drawn through a pen that keeps small circles round (Milestone PA).
@@ -61,7 +66,7 @@ function drawVesselNow(
   // A part lying on its side (Milestone SFS) is drawn upright about its own centre, then every point is turned a quarter about it.
   const drawTurned = (part: StackPart, fold = 0): void => {
     const upright: StackPart = { ...part, turns: undefined, bottomM: part.centreM - part.heightM / 2 };
-    drawPart(quarterTurned(g, drawnX(part), part.centreM, part.turns === 1 ? 1 : 3) as unknown as Graphics, upright, assembly, false, fold, inflations[part.instanceId]);
+    drawPart(quarterTurned(g, drawnX(part), part.centreM, part.turns === 1 ? 1 : 3) as unknown as Graphics, upright, assembly, false, fold, inflations[part.instanceId], radiatorTempK);
   };
   // Engines under an opaque shroud keep their nozzle in the hull drawing (a shroud hides the swing).
   const covered = new Set(animatedBells ? shroudsOf(assembly, true).flatMap((shroud) => shroud.engineIds) : []);
@@ -72,10 +77,10 @@ function drawVesselNow(
     return lean ? (smoothPen(leanGraphics(graphics, lean)) as unknown as Graphics) : pen(part);
   };
   for (const part of assembly.sideParts) {
-    if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true));
+    if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true, legCompression[part.instanceId] ?? 0));
     // A side part turned a quarter (2026-12-04), like a Radial Mount on top of a lying tank.
     else if (isSideways(part)) drawTurned(part, panels[part.instanceId] ?? 0);
-    else drawPart(placedPen(part), part, assembly, animatedBells && swings(part.def) && !part.reversed && !leanOf(assembly, part), panels[part.instanceId] ?? 0, inflations[part.instanceId]);
+    else drawPart(placedPen(part), part, assembly, animatedBells && swings(part.def) && !part.reversed && !leanOf(assembly, part), panels[part.instanceId] ?? 0, inflations[part.instanceId], radiatorTempK);
   }
   for (const column of [...assembly.columns].reverse()) {
     for (let index = column.length - 1; index >= 0; index -= 1) {
@@ -194,7 +199,7 @@ function quarterTurned(g: Graphics, cx: number, cy: number, turns: 1 | 3) {
 
 /** A landing leg: the hinge housing at the top of its mount, the shock strut, and the foot pad. */
 function drawLeg(g: Graphics, pose: LegPose): void {
-  drawLegShape(g, { hinge: pose.hinge, foot: pose.foot, padWidthM: pose.padWidthM, strutM: pose.strutM, housingM: LEG_HOUSING_M, padM: LEG_PAD_M });
+  drawLegShape(g, { hinge: pose.hinge, foot: pose.foot, padWidthM: pose.padWidthM, strutM: pose.strutM, housingM: LEG_HOUSING_M, padM: LEG_PAD_M, sleeveM: pose.sleeveM });
 }
 
 /**
@@ -225,7 +230,7 @@ function joinedFaces(part: StackPart, assembly: Assembly): JoinedFaces {
  * The side of a part away from its parent, in the part's own drawing (−1 or +1 along x; the sim's positive across is the
  * drawing's −x). A part turned a quarter (drawn upright, then turned) is looked up by id so its turn counts.
  */
-function outwardOf(part: StackPart, assembly: Assembly): -1 | 1 {
+export function outwardOf(part: StackPart, assembly: Assembly): -1 | 1 {
   const own = assembly.allParts.find((candidate) => candidate.instanceId === part.instanceId) ?? part;
   const parent = own.parentId === null ? undefined : assembly.allParts.find((candidate) => candidate.instanceId === own.parentId);
   const fallback = part.acrossM > 0 ? -1 : 1;
@@ -241,7 +246,7 @@ function outwardOf(part: StackPart, assembly: Assembly): -1 | 1 {
 /** Where a part is drawn across: the sim's positive across is the drawing's −x. */
 export const drawnX = (part: { readonly acrossM: number }): number => -part.acrossM;
 
-function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = false, fold = 0, inflationElapsedS?: number): void {
+function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = false, fold = 0, inflationElapsedS?: number, radiatorTempK = 0): void {
   const y = part.bottomM;
   const h = part.heightM;
   const d = part.diameterM;
@@ -285,7 +290,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   else if (def.radiator || def.solar) {
     const kind = def.radiator ? 'radiator' : 'solar';
     drawWingHousing(g, cx, y, h, d, outward, def.radiator ? 'radiator' : (def.solar?.wattsAtHome ?? 0) > 500 ? 'solar-large' : 'solar');
-    if (fold > 0) drawFoldingWing(g, cx + outward * half, y, h, outward, fold, kind);
+    if (fold > 0) drawFoldingWing(g, cx + outward * half, y, h, outward, fold, kind, def.radiator ? radiatorTempK : 0);
   } else if (def.generator) drawRtg(g, cx, y, h, d);
   else if (def.reactor) drawReactor(g, cx, y, h, d);
   else if (def.scoop) drawAtmoScoop(g, cx, y, h, d);
@@ -316,6 +321,8 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
 export interface BurningEngine {
   readonly id: string;
   readonly output: number;
+  /** A fusion engine's spool-up, 0 to 1 (absent for other engines). */
+  readonly spool?: number;
 }
 
 /** Where a plume starts, in drawing metres, and how big it is. */
@@ -331,6 +338,10 @@ export interface PlumeSource {
   readonly nozzleWidthM: number;
   /** A fusion engine: its plume is drawn blue-white (Milestone F). */
   readonly fusion?: boolean;
+  /** A fusion engine's spool-up, 0 to 1 (2026-12-12): its plume is drawn spooling below 1. */
+  readonly spool?: number;
+  /** An ion thruster (2026-12-12): a faint blue beam and blue light. */
+  readonly electric?: true;
   readonly output: number;
 }
 
@@ -341,7 +352,7 @@ export interface PlumeSource {
  */
 export function plumeSources(assembly: Assembly, burning: readonly BurningEngine[]): PlumeSource[] {
   const sources: PlumeSource[] = [];
-  for (const { id, output } of burning) {
+  for (const { id, output, spool } of burning) {
     const engine = assembly.allParts.find((part) => part.instanceId === id);
     if (!engine?.def.engine || output <= 0) continue;
     // A turned engine's nozzle is at its top in the merged vessel, and its flame points toward the nose.
@@ -349,9 +360,9 @@ export function plumeSources(assembly: Assembly, burning: readonly BurningEngine
       // Lying on its side: the nozzle is on the side its top is not, and the flame leaves that way.
       const dir = { x: partUp(engine).across, y: -partUp(engine).along };
       const reach = engine.heightM / 2;
-      sources.push({ id, up: true, turnRad: Math.atan2(dir.x, -dir.y), x: drawnX(engine) + dir.x * reach, y: engine.centreM + dir.y * reach, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true } : {}) });
-    } else if (engine.reversed) sources.push({ id, up: true, x: drawnX(engine), y: engine.bottomM + engine.heightM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true } : {}) });
-    else sources.push({ id, x: drawnX(engine), y: engine.bottomM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true } : {}) });
+      sources.push({ id, up: true, turnRad: Math.atan2(dir.x, -dir.y), x: drawnX(engine) + dir.x * reach, y: engine.centreM + dir.y * reach, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}), ...(engineKind(engine.def) === 'ion' ? { electric: true as const } : {}) });
+    } else if (engine.reversed) sources.push({ id, up: true, x: drawnX(engine), y: engine.bottomM + engine.heightM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}), ...(engineKind(engine.def) === 'ion' ? { electric: true as const } : {}) });
+    else sources.push({ id, x: drawnX(engine), y: engine.bottomM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}), ...(engineKind(engine.def) === 'ion' ? { electric: true as const } : {}) });
   }
   return sources;
 }

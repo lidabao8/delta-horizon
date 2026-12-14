@@ -22,7 +22,11 @@ Short on purpose. **Search this file for the area you're working on; don't read 
 
 **12p (2026-12-03):** the transfer planner: target any moon or planet on the map; the panel shows the window, Δv, flight time and a capture estimate; Place node aims the node against the real prediction; Warp to window (`docs/milestone-12p.md`).
 
-**Not built:** the rest of Milestone 12 (porkchop plot, aerocapture prediction), Milestones 13 and later (`docs/roadmap.md`). Every liquid engine gimbals (2–6°; the solid motor, ion engine and resistojet don't), and RCS has an off switch (B key, HUD light, "No RCS" game option). Proposed next: the transfer planner (`docs/milestone-12p.md`).
+**Not built:** the rest of Milestone 12 (porkchop plot, aerocapture prediction), Milestones 13 and later (`docs/roadmap.md`). Every liquid engine gimbals (2–6°; the solid motor, ion engine and resistojet don't), and RCS has an off switch (B key, HUD light, "No RCS" game option).
+
+**Fusion (2026-12-04):** the fusion milestone (`docs/milestone-fusion.md`: fusion fuels D and He-3 with boil-off, burn warp, the gas giants Tempest, Titanus and Aster, and their moons from 2026-12-13) is built in its simplest working form. Gemini is doing the polish jobs in `docs/fusion-gemini-jobs.md`; Claude wires them in afterwards.
+
+**N, the Neighborhood (2026-12-13, branch `claude/milestone-n`):** a massless root body `neighborhood` (`space: true`) holds the stars at fixed positions: Halcyon at the origin (sphere 2×10¹² m) and Cinder, a red dwarf 0.42 ly away, with its tidally locked planet Gloam (air, a hot Sunward Basin, an icy night side). Between the stars a path is a straight line (`propagateKepler` with μ = 0, exact line–sphere entry in `orbit/spaceEvents.ts`); warp adds 10⁷× and 10⁸× there only (`world/deepWarp.ts`), dropping to 1,000,000× on entering a system. Light, heat and boil-off come from the vessel's own star (`starOf`, `bodyStarStateAt`). The map zooms out to the Neighborhood and the galactic disk (`render/mapView/mapScale.ts`, `stellarLayer.ts`, `starfield.ts`); the HUD shows the nearest star, speed and share of c (`world/interstellarReadouts.ts`); other stars are points in the sky (`render/flightView/farStars.ts`). Save format 27. Dev group "Interstellar" (five scenarios). Maneuver nodes, burn programs other than "Burn for Δv" and interstellar flip-and-burn are refused between the stars (Milestone R adds the planner). Plan: `docs/milestone-n.md`; handoff for continuing it: `docs/milestone-n-handoff.md`.
 
 ## Waiting for the user
 
@@ -42,6 +46,8 @@ Short on purpose. **Search this file for the area you're working on; don't read 
 - No separate waste-heat state: radiators set the reactor's output and cool the nuclear engine.
 - Vesper aerocapture has no corridor (F12).
 - Sound has never been heard by a person; most hand checks have never been done by the user.
+- **Milestone N:** an exactly radial escape (zero sideways motion) breaks the orbital elements, so warp stops as "impact"; only a hand-made state can do this. Fast near-radial passes by a star are solved (2026-12-13 fix in `orbit/kepler.ts`). Long times count Cradle years (464 game days, about 116 Earth days): "12 y 140 d".
+- **Milestone N boil-off between the stars** (floor 0.25, unchanged): deuterium about 0.125% a day, helium-3 about 0.25% a day, so a decades-long coast loses nearly all unprotected fusion fuel.
 
 ## Most likely to feel wrong to a human
 

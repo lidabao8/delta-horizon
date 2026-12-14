@@ -18,6 +18,10 @@ describe('readout formatting', () => {
     expect(formatDistance(1_234_560)).toBe('1,234.6 km');
     expect(formatDistance(11_500_000)).toBe('11,500 km');
     expect(formatDistance(-42)).toBe('-42.0 m');
+    expect(formatDistance(4e15)).toBe('0.42 ly');
+    expect(formatDistance(9.4607e13)).toBe('0.01 ly');
+    expect(formatDistance(9e13)).toBe('90,000,000,000 km');
+    expect(formatDistance(9.4607e16 * 2)).toBe('20.0 ly');
   });
 
   it('formats speeds, never showing a negative zero', () => {
@@ -41,6 +45,9 @@ describe('readout formatting', () => {
     expect(formatClock(450_007)).toBe('125:00:07');
     expect(formatClock(7_084_800)).toBe('328d 00:00:00');
     expect(formatClock(7_084_800 + 3_661)).toBe('328d 01:01:01');
+    expect(formatClock(464 * 21_600 - 1)).toBe('463d 05:59:59');
+    expect(formatClock(464 * 21_600)).toBe('1 y 0 d');
+    expect(formatClock((12 * 464 + 140) * 21_600 + 999)).toBe('12 y 140 d');
     expect(formatMissionTime(null)).toBe('T− --:--:--');
     expect(formatMissionTime(61)).toBe('T+ 00:01:01');
   });

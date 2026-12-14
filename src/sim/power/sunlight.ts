@@ -1,10 +1,11 @@
-import { bodyRootStateAt, bodyStateAt, getBody, type BodySystem } from '../bodies/system';
+import { bodyStarStateAt, bodyStateAt, getBody, starOf, type BodySystem } from '../bodies/system';
 import { vlen, type Vec2 } from '../math/vec2';
 
 /**
- * Sunlight at a place (Milestone 9). The star is the root body at the origin. A vessel is in shadow when a body stands on the
- * straight line from it to the star's centre: the body it is at, that body's moons, and (for a moon's vessel) its parent planet.
- * Light falls with the square of the distance from the star: 1 at the reference distance (the home world's orbit).
+ * Sunlight at a place (Milestone 9). The star is the one whose system the place is in (Milestone N: `starOf`; between the stars
+ * there is none, so no light). A vessel is in shadow when a body stands on the straight line from it to the star's centre: the
+ * body it is at, that body's moons, and (for a moon's vessel) its parent planet. Light falls with the square of the distance from
+ * the star: the star's luminosity (Halcyon's is 1) at the reference distance (the home world's orbit).
  */
 export interface Sunlight {
   /** (reference distance / distance from the star)², whether or not the vessel is in shadow. */
@@ -32,9 +33,13 @@ export function segmentHitsSphere(p: Vec2, q: Vec2, c: Vec2, radiusM: number): b
 /** The light a vessel at `r` (relative to body `bodyId`'s centre) gets at world time `timeS`. */
 export function sunlightAt(system: BodySystem, bodyId: string, r: Vec2, timeS: number, referenceDistanceM: number): Sunlight {
   const host = getBody(system, bodyId);
-  const hostRoot = bodyRootStateAt(system, bodyId, timeS).r;
+  const star = starOf(system, bodyId);
+  // Milestone N: between the stars nothing lights a vessel (the stars are points far away).
+  if (!star) return { flux: 0, lit: false };
+  const hostRoot = bodyStarStateAt(system, bodyId, timeS).r;
   const distanceM = vlen({ x: hostRoot.x + r.x, y: hostRoot.y + r.y });
-  const flux = distanceM > 0 ? (referenceDistanceM / distanceM) ** 2 : 0;
+  const fromHalcyon = distanceM > 0 ? (referenceDistanceM / distanceM) ** 2 : 0;
+  const flux = star.luminosity === 1 ? fromHalcyon : star.luminosity * fromHalcyon;
   // The star's own surroundings are never shadowed.
   if (host.isStar) return { flux, lit: true };
   // The star's centre, in the host's frame.

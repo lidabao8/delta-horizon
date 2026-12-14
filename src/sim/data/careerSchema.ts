@@ -40,6 +40,16 @@ const RegionSchema = z.strictObject({
   name: z.string().min(1),
   fromDeg: z.number(),
   toDeg: z.number(),
+  /**
+   * How the biome is drawn (2026-12-13, drawing only; the sim never reads it): land recolours the ground, sea fills a basin of
+   * water and ice a cap, each fading into its neighbours at the arc's ends, so what the player sees is the biome science reports.
+   */
+  look: z
+    .strictObject({
+      kind: z.enum(['land', 'sea', 'ice']),
+      color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a color like "#3fa9f5"'),
+    })
+    .optional(),
 });
 
 /** A multiplier for each situation where science can be done at a body (KSP's per-body values); a band left out has none. */

@@ -37,7 +37,7 @@ describe('the retracted-legs warning', () => {
   it('is off without legs, and once landed', () => {
     expect(read(overLumen(legLander(false), LEGS_STOWED, { gapM: 500, descentMS: 20 })).legsWarning).toBe(false);
     let world = overLumen(legLander(), LEGS_STOWED, { gapM: 0.05, descentMS: 1 });
-    for (let step = 0; step < 120 && activeVessel(world)!.motion.kind !== 'landed'; step += 1) world = stepWorld(world, [], sim).world;
+    for (let step = 0; step < 60 * 30 && activeVessel(world)!.motion.kind !== 'landed'; step += 1) world = stepWorld(world, [], sim).world;
     expect(activeVessel(world)!.motion.kind).toBe('landed');
     expect(read(world).legsWarning).toBe(false);
   });

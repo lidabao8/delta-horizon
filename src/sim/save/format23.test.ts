@@ -8,8 +8,8 @@ const catalog = testSim().catalog;
 const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 
 describe('save format 23', () => {
-  it('is the current format', () => {
-    expect(SAVE_FORMAT_VERSION).toBe(23);
+  it('is the current format or older', () => {
+    expect(SAVE_FORMAT_VERSION).toBeGreaterThanOrEqual(23);
   });
 
   it('loads a version 22 save with its burn program and vessels as they were', () => {
@@ -24,7 +24,7 @@ describe('save format 23', () => {
     const vessel = base.world.vessels[0]!;
     for (const burnProgram of [{ kind: 'flipBurn' as const, bodyId: 'rust' }, { kind: 'flipBurn' as const, bodyId: 'rust', cruiseMS: 40_000, coasting: true as const }]) {
       const saved = serializeSave({ ...base, world: { ...base.world, vessels: [{ ...vessel, burnProgram }] } }, catalog);
-      expect(saved.formatVersion).toBe(23);
+      expect(saved.formatVersion).toBe(SAVE_FORMAT_VERSION);
       expect(deserializeSave(JSON.parse(JSON.stringify(saved)), catalog, 'again').world.vessels[0]!.burnProgram).toEqual(burnProgram);
     }
   });

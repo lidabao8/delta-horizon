@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ZOOM, MIN_ZOOM, VerticalAlignment, mapFadeIn, northUpBlend, viewRadiusM, worldToScreen, zoomByWheel, type Camera } from './camera';
+import { alignmentBand, easeZoom, MAX_ZOOM, MIN_ZOOM, VerticalAlignment, mapFadeIn, northUpBlend, viewRadiusM, worldToScreen, zoomByWheel, type Camera } from './camera';
 
 const camera = (overrides: Partial<Camera> = {}): Camera => ({
   focus: { x: 0, y: 640_000 },
@@ -115,5 +115,36 @@ describe('northUpBlend', () => {
   it('finishes before the map starts fading in', () => {
     expect(mapFadeIn(MIN_ZOOM * 21)).toBe(0);
     expect(northUpBlend(MIN_ZOOM * 6)).toBe(1);
+  });
+});
+
+describe('easeZoom (2026-12-12)', () => {
+  it('glides toward the target in log space without passing it', () => {
+    let zoom = 1;
+    const seen: number[] = [];
+    for (let i = 0; i < 10; i++) {
+      zoom = easeZoom(zoom, 8, 1 / 60);
+      seen.push(zoom);
+    }
+    expect(seen[0]).toBeGreaterThan(1);
+    expect(seen.every((z, i) => z <= 8 && (i === 0 || z >= seen[i - 1]!))).toBe(true);
+    // About 90% of the way (in log terms) in a quarter of a second.
+    for (let i = 0; i < 5; i++) zoom = easeZoom(zoom, 8, 1 / 60);
+    expect(Math.log(zoom) / Math.log(8)).toBeGreaterThan(0.85);
+  });
+
+  it('lands on the target when close, after a long gap, and stays put with no time', () => {
+    expect(easeZoom(7.9999, 8, 1 / 60)).toBe(8);
+    expect(easeZoom(1, 8, 2)).toBe(8);
+    expect(easeZoom(1, 8, 0)).toBe(1);
+  });
+});
+
+describe('alignmentBand (2026-12-13)', () => {
+  it('levels the view as the vessel enters a world\'s air', () => {
+    expect(alignmentBand(70_000, 30_000, 60_000)).toEqual({ fullBelowM: 49_000, noneAboveM: 70_000 });
+  });
+  it('keeps the fixed band on an airless world', () => {
+    expect(alignmentBand(undefined, 30_000, 60_000)).toEqual({ fullBelowM: 30_000, noneAboveM: 60_000 });
   });
 });

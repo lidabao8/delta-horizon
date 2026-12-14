@@ -18,7 +18,35 @@ import { STANDARD_RULES, type GameRules } from '../career/rules';
 export type Motion =
   | { readonly kind: 'physics'; readonly r: Vec2; readonly v: Vec2 }
   | { readonly kind: 'rails'; readonly r0: Vec2; readonly v0: Vec2; readonly t0: number }
-  | { readonly kind: 'landed'; readonly longitudeRad: number };
+  | {
+      readonly kind: 'landed';
+      readonly longitudeRad: number;
+      /**
+       * Save format 24 (2026-12-12): the turn from local vertical it touched down with (rad, counter-clockwise positive), kept while
+       * it stands. Absent means upright: older saves, and vessels spawned on the ground.
+       */
+      readonly tiltRad?: number;
+      /**
+       * Save format 25 (2026-12-12): the height of its centre of mass above the ground under it (m) when it came to rest, so it
+       * stands exactly there and landing moves it not at all. Absent: placed standing on its legs or lowest corner, as before
+       * (older saves, and vessels spawned on the ground).
+       */
+      readonly heightM?: number;
+      /**
+       * Save format 26 (2026-12-13): landed is only a label. A vessel near the flown one that came to rest under its own physics keeps
+       * flying it, exactly as before it was called landed (the user: "shouldnt be a no physics state, it shouldnt change anything about
+       * physics"); these are its position and velocity, and its landed fields above are kept up to date from them. Absent: pinned to
+       * the ground at its landed fields (rails warp, far from the flown vessel, a launch clamp, or never launched).
+       */
+      readonly r?: Vec2;
+      readonly v?: Vec2;
+    };
+
+/** A landed vessel still flown by its physics (save format 26), with its position and velocity. */
+export type LiveLanded = Extract<Motion, { kind: 'landed' }> & { readonly r: Vec2; readonly v: Vec2 };
+
+/** Whether a vessel's landed label sits over physics that still runs, rather than a pose pinned to the ground. */
+export const isLiveLanded = (motion: Motion): motion is LiveLanded => motion.kind === 'landed' && motion.r !== undefined && motion.v !== undefined;
 
 /**
  * The landing legs, all moved together. They swing out or in over the tuned

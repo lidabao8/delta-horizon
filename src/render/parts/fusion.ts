@@ -235,8 +235,11 @@ export function drawAtmoScoop(g: Pen, cx: number, y: number, h: number, d: numbe
   band(g, cx, y + h * 0.42, y + h * 0.92, waist, half, 0x58626e);
   band(g, cx, y + h * 0.44, y + h * 0.9, waist * 0.62, half * 0.66, 0x737f8e);
   band(g, cx, y + h * 0.86, y + h * 0.94, half * 0.97, half, PALETTE.metalDark);
-  g.ellipse(cx, y + h * 0.88, half * 0.86, h * 0.11).fill(PALETTE.metalBlack);
-  g.ellipse(cx, y + h * 0.88, half * 0.86, h * 0.11).stroke({ color: PALETTE.metalLight, width: Math.max(0.02, d * 0.022) });
+  // The intake mouth, its outline kept inside the part's top (2026-12-12).
+  const rimW = Math.max(0.02, d * 0.022);
+  const mouthRy = Math.min(h * 0.11, h * 0.12 - rimW / 2);
+  g.ellipse(cx, y + h * 0.88, half * 0.86, mouthRy).fill(PALETTE.metalBlack);
+  g.ellipse(cx, y + h * 0.88, half * 0.86, mouthRy).stroke({ color: PALETTE.metalLight, width: rimW });
   if (lod(1)) {
     const vaneW = Math.max(0.02, d * 0.02);
     for (const k of [-0.62, -0.3, 0.3, 0.62]) {
@@ -267,7 +270,8 @@ export function magScoopLayout(cx: number, h: number, d: number, outward: number
   const u = Math.max(0, Math.min(1, unfold));
   const ease = u * u * (3 - 2 * u);
   const span = Math.max(h, d * 3);
-  const stowedRx = d * 0.34;
+  // Stowed, the ring and the clamp on its outer edge stay inside the part's width (2026-12-12: was d * 0.34).
+  const stowedRx = d * 0.32;
   const stowedRy = h * 0.44;
   const deployedRx = span * 3.2;
   const deployedRy = span * 3.8;

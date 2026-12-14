@@ -181,8 +181,9 @@ describe('the inflatable heat shield (Milestone 12t)', () => {
     expect(after.dryMassKg).toBe(before.dryMassKg);
   });
 
-  it('a capsule entering Vesper at 2,700 m/s lands behind it, within its limit (its ablator wears over a wider face)', () => {
-    const { events, peakHeat, landed } = enter('inflatable-shield', 'vesper', 2700, 500, 139_000);
+  // 2026-12-13: Vesper's air heats 150 times harder (`heatFactor`); the inflatable now copes up to about 2,200 m/s (was 2,700).
+  it('a capsule entering Vesper at 2,200 m/s lands behind it, within its limit (its ablator wears over a wider face)', () => {
+    const { events, peakHeat, landed } = enter('inflatable-shield', 'vesper', 2200, 400, 139_000);
     expect(events.some((event) => event.type === 'destroyed' || event.type === 'partLost')).toBe(false);
     expect(peakHeat).toBeLessThan(0.9);
     expect(landed).toBe(true);

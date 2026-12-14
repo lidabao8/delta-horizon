@@ -50,7 +50,8 @@ export function drawDecouplerCage(g: Pen, cx: number, y: number, h: number, d: n
   drawRibs(g, (_t, k) => cx + half * k, cageY, cageH, 6, 0xdce7f2);
   g.rect(cx - half, y, d, foot).fill(0x59606b);
   g.rect(cx - half, y + foot * 0.78, d, foot * 0.22).fill(0x8a93a0);
-  for (let i = 0; i < 15; i += 1) g.circle(cx - half + (d * (i + 0.5)) / 15, y + foot * 0.42, Math.min(0.03, d / 50)).fill(0xdfe4ea);
+  // The studs stay inside the foot ring, so nothing drawn reaches below the part (2026-12-12).
+  for (let i = 0; i < 15; i += 1) g.circle(cx - half + (d * (i + 0.5)) / 15, y + foot * 0.42, Math.min(0.03, d / 50, foot * 0.4)).fill(0xdfe4ea);
   g.rect(cx - half, y + h - collar, d, collar).fill(PALETTE.decouplerStripe);
   g.poly([cx - half * 0.2, y + h - collar * 0.85, cx + half * 0.2, y + h - collar * 0.85, cx, y + h - collar * 0.12]).fill(0x2d3139);
 }
@@ -62,7 +63,7 @@ export function drawTaperedDecoupler(g: Pen, cx: number, y: number, h: number, h
   band(g, cx, y, y + h, half, topHalf, 0x8ea3b9);
   stringers(g, cx, at(0.13), at(0.76), halfAt(0.13), halfAt(0.76), 6, 0xdce7f2, Math.min(0.05, half * 0.08), 0);
   band(g, cx, y, at(0.13), half, halfAt(0.13), 0x59606b);
-  rivets(g, cx, at(0.065), halfAt(0.065), Math.min(0.03, half / 25), 0xdfe4ea, 0.14, 1);
+  rivets(g, cx, at(0.065), halfAt(0.065), Math.min(0.03, half / 25, h * 0.06), 0xdfe4ea, 0.14, 1);
   band(g, cx, at(0.76), at(1), halfAt(0.76), topHalf, PALETTE.decouplerStripe);
   g.poly([cx - topHalf * 0.2, at(0.8), cx + topHalf * 0.2, at(0.8), cx, at(0.97)]).fill(0x2d3139);
 }

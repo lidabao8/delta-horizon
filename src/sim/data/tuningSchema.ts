@@ -11,6 +11,7 @@ export const TuningSchema = z
   .strictObject({
     /** Drag coefficient for air meeting a vessel side-on, applied to its side area. */
     sideDragCoefficient: positive,
+    /** The old all-at-once touchdown's limits: since 2026-12-12 used only where `legs.ground` is absent, or on a star. */
     touchdown: z.strictObject({
       maxHorizontalSpeedMS: positive,
       maxTiltRad: positive,
@@ -25,6 +26,11 @@ export const TuningSchema = z
     /** Whole numbers of fixed steps per frame. The first must be 1 (normal speed). */
     physicsWarpLevels: z.array(z.number().int().positive()).min(1),
     railsWarpLevels: z.array(positive).min(1),
+    /**
+     * Milestone N: the deep warp levels (10⁷×, 10⁸×), rails levels offered only between the stars. They come after the rails
+     * levels in the list, so every saved level keeps its meaning.
+     */
+    deepSpaceWarpLevels: z.array(positive),
     /** The rails level "warp to" and the scripted pilot use (Milestone 11c: the faster interplanetary level above it is chosen by hand). */
     warpToFactor: positive,
     /**
@@ -166,12 +172,43 @@ export const TuningSchema = z
     /**
      * Crashes break a vessel up part by part (2026-12-01, as in KSP): a touchdown too hard for the part that touches destroys that
      * part, which takes `absorbFraction` × its crash tolerance off the speed against the ground, and the rest is brought down onto
-     * the ground to meet it with its next part. A touchdown faster than `wholeVesselSpeedMS` destroys everything at once, as does tilt
-     * alone; debris always breaks whole. Absent: any unsafe touchdown destroys the whole vessel, as before.
+     * the ground to meet it with its next part. A touchdown faster than `wholeVesselSpeedMS` destroys everything at once; debris always
+     * breaks whole. With `legs.ground` (2026-12-12) every part's corners meet the ground physically, and a part breaks only when its
+     * corner hits faster than its own crash tolerance (a fresh hit by its whole speed against the ground, a sliding one by its speed
+     * into the ground); tilt alone breaks nothing. Absent: any unsafe touchdown destroys the whole vessel, as before.
      */
     crashBreakup: z.strictObject({ wholeVesselSpeedMS: positive, absorbFraction: positive }).optional(),
     /** Landing legs: how long they take to swing out or in, the most tilt a touchdown on them survives, and the height below which a descent with them stowed is warned about. */
-    legs: z.strictObject({ deployTimeS: positive, maxTiltRad: positive, warnBelowM: positive }),
+    legs: z.strictObject({
+      deployTimeS: positive,
+      maxTiltRad: positive,
+      warnBelowM: positive,
+      /**
+       * Feet on the ground (2026-12-12, KSP-like landings), for legs with a shock strut: the friction between a foot and the ground,
+       * when a vessel on its feet counts as at rest and stands (slower than `settleSpeedMS`, turning slower than `settleRateRadS`
+       * against the ground, and its speed changing by less than `settleAccelFraction` of gravity in a step), and the fastest a leg's
+       * spring may make the vessel bounce (rad/s; very light vessels are given a softer spring so the fixed step stays stable).
+       * Since 2026-12-12 it applies to every part's corners too, not only feet (friction raised 0.3 → 0.4 then, the user: "when sliding
+       * sideways on the ground have more friction"), raised again 0.4 → 0.8 on 2026-12-13 ("Still not enough friction between landing feet
+       * and ground"), and a vessel counts as at rest only while points pushing on it from the ground
+       * reach both sides of its center of mass. Absent: a touchdown on legs settles at once, as before.
+       */
+      ground: z
+        .strictObject({
+          frictionCoefficient: nonNegative,
+          settleSpeedMS: positive,
+          settleRateRadS: positive,
+          settleAccelFraction: positive,
+          maxNaturalFrequencyRadS: positive,
+          /**
+           * Landed is only a label (2026-12-13): it comes off once the vessel moves faster than this against the ground (m/s), or
+           * turns faster than `leaveRateRadS`, or nothing touches the ground. Absent: 4 × the settle speed and rate.
+           */
+          leaveSpeedMS: positive.optional(),
+          leaveRateRadS: positive.optional(),
+        })
+        .optional(),
+    }),
     /** The engineer's panel warns when a stage's thrust turns the vessel with more than this fraction of the control torque. */
     thrustOffsetWarnFraction: positive,
     autosaveIntervalS: positive,
@@ -197,6 +234,9 @@ export const TuningSchema = z
     const topPhysics = Math.max(...tuning.physicsWarpLevels);
     if (tuning.railsWarpLevels.some((level) => level <= topPhysics)) {
       ctx.addIssue({ code: 'custom', path: ['railsWarpLevels'], message: `must all be faster than the top physics level (${topPhysics})` });
+    }
+    if (!ascending(tuning.deepSpaceWarpLevels) || tuning.deepSpaceWarpLevels.some((level) => level <= Math.max(...tuning.railsWarpLevels))) {
+      ctx.addIssue({ code: 'custom', path: ['deepSpaceWarpLevels'], message: 'must be in ascending order and faster than every rails level' });
     }
     if (!tuning.railsWarpLevels.includes(tuning.warpToFactor)) {
       ctx.addIssue({ code: 'custom', path: ['warpToFactor'], message: 'must be one of the rails warp levels' });

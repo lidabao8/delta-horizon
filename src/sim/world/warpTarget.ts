@@ -42,6 +42,8 @@ export function warpTargetTime(vessel: VesselState, kind: Exclude<WarpTargetKind
     return { timeS: nowS + event.inS };
   }
 
+  // Milestone N: a straight line between the stars has neither apsis.
+  if (body.mu === 0) return { refused: kind === 'apoapsis' ? 'noApoapsis' : 'noPeriapsis' };
   const elements = elementsFromState({ r, v }, body.mu);
   if (kind === 'apoapsis') {
     // No apoapsis on an escape path, nor one at or beyond the edge of the sphere (the map shows none there).

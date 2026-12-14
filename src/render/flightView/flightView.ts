@@ -10,6 +10,9 @@ import { hexToNumber } from '../palette';
 import type { ArcView } from './arc';
 import { GroundLayer, mixColor } from './ground';
 import { nightShade } from '../planetShape';
+import { fillRadialRamp, makeRamp, sampledStops } from '../smoothShade';
+import type { FillGradient } from 'pixi.js';
+import { biomeArcsOf } from '../biomeSurface';
 import { CloudLayer } from './clouds';
 import { ExplosionLayer } from './explosions';
 import { Emitters, drawingToBody, type EmitterVessel, type RcsIntent } from '../effects/emitters';
@@ -17,23 +20,54 @@ import { particleCap, type Quality } from '../effects/exhaust';
 import { ParticleLayer } from '../effects/particles';
 import { drawParachute } from './parachute';
 import { drawPlume } from './plume';
+import { plumeVisible, stepPlumeEase, type PlumeEase } from './plumeEase';
 import { SkyLayer } from './sky';
 import { placeOutline, vesselOutline } from './reentry';
 import { aeroTargets } from './aero';
 import { drawAeroFx, drawReentryFx, flowRotation, flowShape, type FlowShape } from './flowFx';
 import { FlowFadeTracker } from './flowFade';
 import { terrainHeightM } from '../../sim/bodies/terrain';
-import { PartLightingFilter, lightInDrawing, litShapes } from '../partLighting';
+import { AMBIENT, PartLightingFilter, lightInDrawing, litShapes } from '../partLighting';
 import { StarLayer } from './stars';
+import type { FarStar } from './farStars';
 import { drawBell, engineKind } from '../parts/engines';
 import { smoothPen, tierFor, withTier, type Tier } from '../parts/kit';
 import { InflationTracker } from './inflation';
 import { drawVessel, drawnX, plumeSources, swingingEngines, type BurningEngine, type PlumeSource } from './vesselGraphic';
+import { GroundGlowLayer, type GroundUnder } from './groundGlow';
+import { emissionPen, withEmissionPass } from '../parts/emissive';
+import { radiatorGlowColor, radiatorGlows, radiatorTubeColor } from '../parts/power';
+import { glowWeight } from '../blackbody';
+import { ambientColors, drawingToWorld, explosionLight, exhaustLight, flameFlicker, lightsForVessel, moveLight, plasmaLight, sunColor, type DrawingPlace, type PointLight } from '../sceneLights';
 
 /**
  * The tint of a vessel's hull (Milestone 10): white when cold, darkened by up to a third as its heat shield wears away, and
  * pushed toward glowing orange-red as its hottest part nears its limit.
  */
+
+/** The dusk glow's colors up through its shell (orange at the ground, then coral, then pink) and its fade, as one smooth gradient. */
+export function duskGlowStop(t: number): { color: number; alpha: number } {
+  const color = mixColor(mixColor(0xff8a3c, 0xff7a5a, smoothstep(0.15, 0.35, t)), 0xc8648c, smoothstep(0.5, 0.75, t));
+  return { color, alpha: (1 - t) ** 1.6 };
+}
+
+/** A vessel light's halo, from the middle (0) to its edge (1); peak alpha scaled down so the night boost never takes it past 1. */
+export const HALO_PEAK_SCALE = 1.4;
+export function haloStop(t: number): { color: number; alpha: number } {
+  return { color: 0xfff1c4, alpha: 0.21 * HALO_PEAK_SCALE * (1 - t) ** 1.2 };
+}
+
+let duskRampMade: FillGradient | null | undefined;
+let haloRampMade: FillGradient | null | undefined;
+function duskRamp(): FillGradient | null {
+  if (duskRampMade === undefined) duskRampMade = makeRamp(sampledStops(24, duskGlowStop));
+  return duskRampMade;
+}
+function haloRamp(): FillGradient | null {
+  if (haloRampMade === undefined) haloRampMade = makeRamp(sampledStops(24, haloStop));
+  return haloRampMade;
+}
+
 export function heatTint(glow: number, scorch: number): number {
   const dark = 1 - 0.35 * Math.min(1, Math.max(0, scorch));
   const g = Math.min(1, Math.max(0, glow * 1.5));
@@ -64,8 +98,12 @@ export interface FrameVessel {
   readonly engines: readonly BurningEngine[];
   /** How far out the landing legs are, 0 (folded) to 1 (out), for drawing them. */
   readonly legsOut: number;
+  /** How far each leg's shock strut is pushed in by the ground (m), by part id (2026-12-12). Absent: none. */
+  readonly legCompression?: Readonly<Record<string, number>>;
   /** How far unfolded each solar array and radiator is, by part id (0 to 1); absent parts are folded. */
   readonly panels?: Readonly<Record<string, number>>;
+  /** Its radiator panels' temperature (K, 2026-12-12), changing gradually with their load: they glow dull red to orange. Absent: cool. */
+  readonly radiatorTempK?: number;
   /** The hottest part against its limit, 0–1: the re-entry glow (Milestone 10). Absent: cold. */
   readonly heatGlow?: number;
   /** How far a heat shield's ablator has worn, 0–1: the scorched look. Absent: none. */
@@ -119,6 +157,10 @@ export interface FlightFrame {
   readonly night?: number;
   /** Milestone LF: direction from the body's centre to its star (rad, body frame), for the night side seen from space. */
   readonly sunFromBodyRad?: number;
+  /** Milestone N: the other stars in the sky, and the vessel's own star's light (tint of lit faces, color of its glow); none: Halcyon's. */
+  readonly farStars?: readonly FarStar[];
+  readonly starLightTint?: readonly [number, number, number];
+  readonly starGlowColor?: number;
 }
 
 /**
@@ -151,6 +193,10 @@ interface VesselSprite {
   readonly container: Container;
   /** The hull and the swinging nozzles, lit together by the part-lighting filter (Milestone LF). */
   readonly lit: Container;
+  /** What of the hull glows by itself (hot radiator panels), drawn unlit over it (2026-12-12). */
+  readonly emission: Graphics;
+  /** This frame's burning engines, for the light they throw (2026-12-12). */
+  sources: readonly PlumeSource[];
   readonly lighting: PartLightingFilter;
   /** The sunlight factor drawn, eased toward lit or shadow so entering a planet's shadow is not a jump. */
   sun: number;
@@ -158,6 +204,10 @@ interface VesselSprite {
   /** The plumes, behind the hull: one per burning engine, by engine id. */
   readonly plumeLayer: Container;
   readonly plumes: Map<string, Graphics>;
+  /** 2026-12-13: each flame's eased size, and the engine it was last drawn for (so a cut flame can fade off its nozzle). */
+  readonly plumeEase: Map<string, { ease: PlumeEase; source: PlumeSource }>;
+  /** When the plumes were last eased (ms, performance.now). */
+  plumeClockMs: number | null;
   readonly parachute: Graphics;
   /** The nozzles of gimbal engines, drawn apart from the hull so they can swing, by engine id. */
   readonly bellLayer: Container;
@@ -173,6 +223,8 @@ interface VesselSprite {
   assembly: Assembly | null;
   /** How far out the legs were drawn. */
   legsOut: number;
+  /** How far the legs' struts were drawn pushed in, as a key (2026-12-12). */
+  legsKey: string;
   /** The unfolding the hull was last drawn with (as text). */
   panelsKey: string;
   /** Draw-only inflation animation of Inflatable Spheres: when each was first seen inflated. */
@@ -221,9 +273,16 @@ export class FlightView {
   private readonly plasmaCore = new Container();
   /** Each vessel's effect shapes (2026-12-01, SFS style), drawn in its flow frame: glow, core and aero. */
   private readonly fx = new Map<string, { glow: Graphics; core: Graphics; aero: Graphics }>();
+  /** Light from engines and explosions on the ground and in the air (2026-12-12). */
+  private readonly groundGlow = new GroundGlowLayer();
+  /** Each vessel's re-entry glow this frame, for the light it throws on the hull: strength and the way it moves through the air. */
+  private readonly plasmaGlow = new Map<string, { strength: number; flowX: number; flowY: number }>();
+  /** The sky's and the ground's colour on the body flown over, for the ambient's tints. */
+  private skyHue = 0xffffff;
+  private groundHue = 0xffffff;
 
   constructor(private readonly catalog: Catalog) {
-    this.world.addChild(this.sky.mesh, this.nightLayer, this.ground.container, this.clouds.container, this.flagLayer, this.particles.container, this.vesselLayer, this.aeroLayer, this.plasmaLayer, this.plasmaCore, this.lightLayer, this.explosions.container);
+    this.world.addChild(this.sky.mesh, this.nightLayer, this.ground.container, this.groundGlow.container, this.clouds.container, this.flagLayer, this.particles.container, this.vesselLayer, this.aeroLayer, this.plasmaLayer, this.plasmaCore, this.lightLayer, this.explosions.container);
     this.plasmaCore.blendMode = 'add';
     this.plasmaLayer.blendMode = 'add';
     this.plasmaLayer.filters = [new BlurFilter({ strength: 5, quality: 3, resolution: 'inherit' })];
@@ -255,6 +314,8 @@ export class FlightView {
     };
     const appearance: BodyAppearance = this.catalog.bodies[body.id]!.appearance;
     const groundColor = hexToNumber(appearance.groundColor);
+    this.groundHue = groundColor;
+    this.skyHue = hexToNumber(appearance.skyLowColor ?? appearance.groundColor);
     this.sky.update(
       view,
       body.radiusM,
@@ -275,6 +336,7 @@ export class FlightView {
         planetId: body.id,
         ...(body.gasGiant ? { gasGiant: true, floorDepthM: body.gasGiant.floorDepthM } : {}),
         ...(appearance.seaColor ? { seaColor: hexToNumber(appearance.seaColor) } : {}),
+        biomes: biomeArcsOf(this.catalog.career.science.bodies[body.id]?.regions),
         ...(body.atmosphere && appearance.skyLowColor ? { hazeColor: hexToNumber(appearance.skyLowColor) } : {}),
         ...(appearance.clouds ? { cloudColor: hexToNumber(appearance.clouds) } : {}),
         ...(frame.sunFromBodyRad !== undefined ? { sunRad: frame.sunFromBodyRad } : {}),
@@ -289,6 +351,7 @@ export class FlightView {
     const flown = frame.vessels.find((v) => v.label === null && !v.debris) ?? frame.vessels[0];
     const airHere = flown ? flown.pressureFraction : 0;
     // The sun's glow fades out as the map fades in (the map shows the star itself instead).
+    this.stars.setFarStars(frame.farStars ?? [], camera.screenWidth, camera.screenHeight, frame.starGlowColor ?? 0xffffff);
     this.stars.setSun(flown?.sunRad ?? null, flown?.sunlit === false ? 0 : Math.max(0, 1 - airHere * 4), camera.screenWidth, camera.screenHeight, 1 - (frame.mapFade ?? 0));
 
     // Game time since the last frame: particles live in game time (one frame's step is capped at a quarter second), so they hold still when paused and are cleared when warping fast.
@@ -315,6 +378,7 @@ export class FlightView {
     const cos = Math.cos(rotation);
     const sin = Math.sin(rotation);
     if (this.particleDtS > 0) {
+      this.emitCrushes(frame.bodyRotationRad);
       this.particles.update(this.particleDtS, (x, y) => ({ x: x * cos - y * sin - camera.focus.x, y: x * sin + y * cos - camera.focus.y }), viewRadiusM(camera) * 1.2, (id, x, y) => {
         const pose = this.poses.get(id);
         if (!pose) return null;
@@ -334,6 +398,74 @@ export class FlightView {
         upRad,
       };
     }, { x: view.centreX, y: view.centreY });
+    this.applySceneLights(frame, view);
+  }
+
+  /** Where a vessel's drawing is in the world this frame (relative to the camera's focus) and how far it is turned. */
+  private placeOf(vessel: FrameVessel, frame: FlightFrame): DrawingPlace {
+    const rotationRad = vessel.angleRad - Math.PI / 2;
+    const c = Math.cos(rotationRad);
+    const s = Math.sin(rotationRad);
+    const lx = vessel.comAcrossM;
+    const ly = -vessel.comM;
+    return { originX: vessel.r.x - frame.camera.focus.x + lx * c - ly * s, originY: vessel.r.y - frame.camera.focus.y + lx * s + ly * c, rotationRad };
+  }
+
+  /**
+   * Light from burning engines, explosions and re-entry plasma (2026-12-12): gathered in the world, then given to each vessel's part
+   * lighting in its own frame (so a stage's flame lights the stage it just dropped too), and laid on the ground and the air.
+   */
+  private applySceneLights(frame: FlightFrame, view: ArcView): void {
+    const world: PointLight[] = [];
+    for (const vessel of frame.vessels) {
+      const sprite = this.sprites.get(vessel.id);
+      if (!sprite || !sprite.container.visible || !sprite.lit.visible) continue;
+      const place = this.placeOf(vessel, frame);
+      const vacuum = 1 - Math.min(1, vessel.pressureFraction);
+      sprite.sources.forEach((source, index) => {
+        const turn = (source.turnRad ?? (source.up ? Math.PI : 0)) + (sprite.bells.get(source.id)?.swingRad || 0);
+        const light = exhaustLight(
+          { x: source.x, y: source.y, dirX: Math.sin(turn), dirY: -Math.cos(turn), nozzleWidthM: source.nozzleWidthM, output: source.output, kind: source.fusion ? 'fusion' : source.electric ? 'electric' : 'chemical', ...(source.spool !== undefined ? { spool: source.spool } : {}) },
+          vacuum,
+          flameFlicker(frame.timeS + index * 0.37, this.flicker),
+        );
+        if (light) world.push(moveLight(light, place));
+      });
+      const plasma = this.plasmaGlow.get(vessel.id);
+      if (plasma) {
+        const reach = Math.max(1, sprite.heightM * 0.55);
+        const light = plasmaLight(vessel.r.x - frame.camera.focus.x + plasma.flowX * reach, vessel.r.y - frame.camera.focus.y + plasma.flowY * reach, plasma.strength, sprite.heightM);
+        if (light) world.push(light);
+      }
+    }
+    for (const blast of this.explosions.lit) {
+      const light = explosionLight(blast.x, blast.y, blast.ageS, blast.sizeM, this.explosions.durationS, this.flicker);
+      // Reduced flashing: no blinding flash, only the fire's glow.
+      if (light) world.push(this.explosions.reducedFlashing ? { ...light, intensity: Math.min(light.intensity, 0.8) } : light);
+    }
+    for (const vessel of frame.vessels) {
+      const sprite = this.sprites.get(vessel.id);
+      if (!sprite || !sprite.container.visible || !sprite.lit.visible) continue;
+      const place = this.placeOf(vessel, frame);
+      const centre = drawingToWorld(place, -vessel.comAcrossM, sprite.heightM / 2);
+      sprite.lighting.setPointLights(world.length > 0 ? lightsForVessel(world, place, centre, sprite.heightM / 2 + 2) : []);
+    }
+    // On the ground and in the air: how dark it is where the camera is, and the air there.
+    const sunRad = frame.sunFromBodyRad;
+    const dark = sunRad === undefined ? 0 : nightShade(Math.cos(view.focusAngleRad - sunRad));
+    const flown = frame.vessels.find((v) => v.label === null && !v.debris) ?? frame.vessels[0];
+    const body = frame.body;
+    const under = (light: PointLight): GroundUnder | null => {
+      if (body.gasGiant) return null;
+      const bx = light.x - view.centreX;
+      const by = light.y - view.centreY;
+      const upRad = Math.atan2(by, bx);
+      const groundR = body.radiusM + terrainHeightM(body, upRad - frame.bodyRotationRad);
+      const heightM = Math.hypot(bx, by) - groundR;
+      if (heightM > light.reachM * 8 || heightM < -light.reachM) return null;
+      return { x: view.centreX + groundR * Math.cos(upRad), y: view.centreY + groundR * Math.sin(upRad), upRad, heightM };
+    };
+    this.groundGlow.update(world, under, dark, flown?.pressureFraction ?? 0);
   }
 
   /**
@@ -367,8 +499,11 @@ export class FlightView {
       if (!vessel.lightRangeM) continue;
       const x = vessel.r.x + view.centreX;
       const y = vessel.r.y + view.centreY;
-      // A soft halo a fixed size on screen (about 60, 35 and 18 pixels), not the light's reach in metres, so it never fills the view.
-      for (const [px, alpha] of [[60, 0.05], [35, 0.07], [18, 0.09]] as const) lights.circle(x, y, px / view.zoom).fill({ color: 0xfff1c4, alpha: alpha * (0.4 + night) });
+      // A soft halo a fixed size on screen (about 60 pixels), not the light's reach in metres, so it never fills the view. It fades
+      // smoothly from the middle out; without a canvas for the gradient, three nested circles as before.
+      const halo = haloRamp();
+      if (halo) fillRadialRamp(lights, halo, x, y, 0, 60 / view.zoom, 48, (0.4 + night) / HALO_PEAK_SCALE);
+      else for (const [px, alpha] of [[60, 0.05], [35, 0.07], [18, 0.09]] as const) lights.circle(x, y, px / view.zoom).fill({ color: 0xfff1c4, alpha: alpha * (0.4 + night) });
     }
   }
 
@@ -400,6 +535,13 @@ export class FlightView {
     const span = view.focusDistanceM > view.viewRadiusM ? Math.min(Math.PI, Math.asin(view.viewRadiusM / view.focusDistanceM) * 1.1 + 1e-6) : Math.PI;
     // Which way along the ground the star lies from here: the glow is strongest on that side.
     const toward = Math.sign(Math.sin(sunRad - view.focusAngleRad)) || 1;
+    const sideAt = (across: number): number => 0.3 + 0.7 * Math.min(1, Math.max(0, 0.5 + 0.5 * across * toward));
+    const ramp = duskRamp();
+    if (ramp) {
+      // One gradient from the ground up through the shell, in thin wedges across the view, each a little stronger toward the star.
+      fillRadialRamp(glow, ramp, view.centreX, view.centreY, radiusM, radiusM + heightM, 96, 0.3 * dusk, view.focusAngleRad - span, view.focusAngleRad + span, (u) => sideAt(2 * u - 1));
+      return;
+    }
     const bands = 8;
     const segments = 24;
     for (let k = 0; k < bands; k += 1) {
@@ -410,7 +552,7 @@ export class FlightView {
         const a0 = view.focusAngleRad - span + (2 * span * i) / segments;
         const a1 = a0 + (2 * span) / segments;
         const across = ((a0 + a1) / 2 - view.focusAngleRad) / span; // −1 to 1 across the view
-        const side = 0.3 + 0.7 * Math.min(1, Math.max(0, 0.5 + 0.5 * across * toward));
+        const side = sideAt(across);
         const alpha = 0.3 * dusk * fade * side;
         if (alpha < 0.005) continue;
         glow
@@ -478,6 +620,8 @@ export class FlightView {
         drawAeroFx(fx.aero, placed, { mach: this.lastMach.get(vessel.id) ?? vessel.mach ?? 1, vapor, shock, streaks, timeS: frame.timeS, flicker: this.flicker, seed: vessel.id.length * 2.11 });
       }
       const strength = fade.reentry;
+      if (strength > 0.02) this.plasmaGlow.set(vessel.id, { strength, flowX: flow.x, flowY: flow.y });
+      else this.plasmaGlow.delete(vessel.id);
       if (strength < 0.004) continue;
       placed ??= shape();
       drawReentryFx(fx.glow, fx.core, placed, { strength, timeS: frame.timeS, flicker: this.flicker, seed: vessel.id.length * 1.37 });
@@ -485,6 +629,7 @@ export class FlightView {
     this.flowFade.prune(seen);
     for (const id of this.lastMach.keys()) if (!seen.has(id)) this.lastMach.delete(id);
     for (const id of this.lastReentry.keys()) if (!seen.has(id)) this.lastReentry.delete(id);
+    for (const id of this.plasmaGlow.keys()) if (!seen.has(id)) this.plasmaGlow.delete(id);
     for (const [id, fx] of this.fx) {
       if (seen.has(id)) continue;
       fx.glow.destroy();
@@ -583,6 +728,43 @@ export class FlightView {
     this.particles.setCap(particleCap(quality, reducedFlashing));
   }
 
+  /**
+   * 2026-12-13 (the user: "there should be an effect when they get crushed"): a part crushed by a gas giant's air, at `at`
+   * (body-centred, non-rotating, m), `sizeM` across. Drawn on the next frame: the part's grey hull caving in on itself,
+   * a ring of dust and vapour drawn inward, then fragments and a puff of spilled propellant thrown out.
+   */
+  crush(at: Vec2, sizeM: number): void {
+    this.pendingCrushes.push({ at, sizeM });
+  }
+
+  private readonly pendingCrushes: { readonly at: Vec2; readonly sizeM: number }[] = [];
+
+  private emitCrushes(bodyRotationRad: number): void {
+    const cos = Math.cos(-bodyRotationRad);
+    const sin = Math.sin(-bodyRotationRad);
+    for (const { at, sizeM } of this.pendingCrushes.splice(0)) {
+      if (this.particles.capacity === 0) continue;
+      const x = at.x * cos - at.y * sin;
+      const y = at.x * sin + at.y * cos;
+      const s = Math.max(1, sizeM);
+      // The hull caving in: a large grey blob that shrinks fast.
+      this.particles.emit({ x, y, vx: 0, vy: 0, lifeS: 0.35, startSizeM: s * 1.1, endSizeM: s * 0.15, startColor: 0xb8bcc4, endColor: 0x3a3c42, alpha: 0.9 });
+      for (let i = 0; i < 10; i += 1) {
+        const a = (i / 10) * Math.PI * 2 + 0.3;
+        // Dust drawn inward from all round the part...
+        this.particles.emit({ x: x + Math.cos(a) * s, y: y + Math.sin(a) * s, vx: -Math.cos(a) * s * 3, vy: -Math.sin(a) * s * 3, lifeS: 0.3, startSizeM: s * 0.35, endSizeM: s * 0.1, startColor: 0xd8d4cc, endColor: 0x8a8a90, alpha: 0.6 });
+        // ...then fragments of hull thrown out.
+        const speed = s * (1.5 + ((i * 37) % 7) / 4);
+        this.particles.emit({ x, y, vx: Math.cos(a + 0.2) * speed, vy: Math.sin(a + 0.2) * speed, lifeS: 1.1, startSizeM: s * 0.12, endSizeM: s * 0.06, startColor: 0x9a9ea6, endColor: 0x2a2c30, alpha: 0.95 });
+      }
+      // Spilled propellant flashing to vapour.
+      for (let i = 0; i < 4; i += 1) {
+        const a = (i / 4) * Math.PI * 2;
+        this.particles.emit({ x, y, vx: Math.cos(a) * s * 0.8, vy: Math.sin(a) * s * 0.8, lifeS: 1.6, startSizeM: s * 0.4, endSizeM: s * 2.2, startColor: 0xf2efe8, endColor: 0x9a9890, alpha: 0.5 });
+      }
+    }
+  }
+
   /** Starts an explosion on the ground at a body-fixed longitude. */
   explode(longitudeRad: number, timeS: number, sizeM: number, at?: Vec2): void {
     this.explosions.add(longitudeRad, timeS, sizeM, at);
@@ -591,15 +773,67 @@ export class FlightView {
   /** Removes effects left over from a world that has been replaced. */
   clearEffects(): void {
     this.explosions.clear();
+    this.groundGlow.clear();
+    this.plasmaGlow.clear();
     this.particles.clear();
     this.emitters.reset();
+  }
+
+  /**
+   * The colours of a vessel's light (2026-12-12, realistic lighting): the sun warmer the lower it stands in the air over the vessel;
+   * the ambient tinted by the sky above and by the sunlit world below; and a red-hot hull glowing by itself, so it shows in shadow too.
+   */
+  private lightColours(sprite: VesselSprite, vessel: FrameVessel, frame: FlightFrame): void {
+    const dist = Math.hypot(vessel.r.x, vessel.r.y) || 1;
+    const upX = vessel.r.x / dist;
+    const upY = vessel.r.y / dist;
+    const sinElevation = vessel.sunRad === undefined ? 1 : upX * Math.cos(vessel.sunRad) + upY * Math.sin(vessel.sunRad);
+    const sun = sunColor(sinElevation, vessel.pressureFraction);
+    // Milestone N: a cooler star's light is warmer (Halcyon's tint is exactly white, so nothing changes there).
+    const tint = frame.starLightTint;
+    sprite.lighting.setSunColor(tint ? [sun[0] * tint[0], sun[1] * tint[1], sun[2] * tint[2]] : sun);
+    const altitudeM = dist - frame.body.radiusM;
+    const near = 1 - Math.min(1, Math.max(0, altitudeM / (frame.body.radiusM * 0.6)));
+    const daylight = sprite.sun * smoothstep(-0.08, 0.25, sinElevation);
+    const { up, down } = ambientColors(AMBIENT, this.skyHue, this.groundHue, daylight, vessel.pressureFraction, near);
+    // "Up" (away from the world) in the drawing's frame: the world's up turned back by the drawing's turn.
+    const rot = -(vessel.angleRad - Math.PI / 2);
+    sprite.lighting.setAmbient(up, down, [upX * Math.cos(rot) - upY * Math.sin(rot), upX * Math.sin(rot) + upY * Math.cos(rot)]);
+    const glow = Math.min(1, Math.max(0, (vessel.heatGlow ?? 0) * 1.5));
+    sprite.lighting.setGlow(0.65 * smoothstep(0.25, 1, glow));
   }
 
   /** One plume per burning engine, each at its own nozzle; plumes of engines that stopped are removed. */
   private updatePlumes(sprite: VesselSprite, vessel: FrameVessel, frame: FlightFrame): void {
     const sources = sprite.assembly && vessel.engines.length > 0 ? plumeSources(sprite.assembly, vessel.engines) : [];
+    // 2026-12-13: each flame eases toward its engine's output; a cut one lets go of its nozzle and fades (`plumeEase.ts`).
+    const nowMs = performance.now();
+    const dtS = sprite.plumeClockMs === null ? 0 : (nowMs - sprite.plumeClockMs) / 1000;
+    sprite.plumeClockMs = nowMs;
+    const burningNow = new Map(sources.map((source) => [source.id, source]));
+    const stillHere = new Set((sprite.assembly?.allParts ?? []).map((part) => part.instanceId));
+    const drawn: { source: PlumeSource; ease: PlumeEase }[] = [];
+    for (const id of new Set([...sprite.plumeEase.keys(), ...burningNow.keys()])) {
+      const current = burningNow.get(id);
+      const before = sprite.plumeEase.get(id);
+      // An engine that left the vessel (staged away) takes its flame with it.
+      if (!current && !stillHere.has(id)) {
+        sprite.plumeEase.delete(id);
+        continue;
+      }
+      const source = current ?? before!.source;
+      const ease = stepPlumeEase(before?.ease, current?.output ?? 0, dtS);
+      if (!current && !plumeVisible(ease)) {
+        sprite.plumeEase.delete(id);
+        continue;
+      }
+      sprite.plumeEase.set(id, { ease, source });
+      if (ease.shown > 1e-3) drawn.push({ source, ease });
+    }
+    // The light follows the flame as drawn.
+    sprite.sources = drawn.map(({ source, ease }) => ({ ...source, output: ease.shown * (1 - ease.detach) }));
     const lit = new Set<string>();
-    sources.forEach((source, index) => {
+    drawn.forEach(({ source, ease }, index) => {
       lit.add(source.id);
       let plume = sprite.plumes.get(source.id);
       if (!plume) {
@@ -620,7 +854,8 @@ export class FlightView {
       // A turned engine's flame points toward the nose (the drawing's flames point toward its tail).
       plume.rotation = (source.turnRad ?? (source.up ? Math.PI : 0)) + (sprite.bells.get(source.id)?.swingRad ?? 0);
       drawPlume(plume, {
-        output: source.output,
+        output: ease.shown,
+        detach: ease.detach,
         vacuum: 1 - Math.min(1, vessel.pressureFraction),
         nozzleWidthM: source.nozzleWidthM,
         // Each engine's flame flickers out of step with the others.
@@ -629,6 +864,8 @@ export class FlightView {
         flicker: this.flicker,
         diamonds: this.quality === 'high',
         fusion: source.fusion,
+        spool: source.spool,
+        electric: source.electric,
       });
       // An engine fired against the ground leaves a scorch mark there (Milestone LF).
       if (!source.up && source.output > 0.3 && nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y) < source.nozzleWidthM * 3) {
@@ -637,13 +874,16 @@ export class FlightView {
       const glow = plume.children[0] as Graphics | undefined;
       if (glow) {
         drawPlume(glow, {
-          output: source.output,
+          output: ease.shown,
+          detach: ease.detach,
           vacuum: 1 - Math.min(1, vessel.pressureFraction),
           nozzleWidthM: source.nozzleWidthM * 1.6,
           timeS: frame.timeS + index * 0.37,
           clearanceM: source.up ? Infinity : nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y),
           flicker: this.flicker,
           fusion: source.fusion,
+          spool: source.spool,
+          electric: source.electric,
         });
       }
     });
@@ -741,28 +981,45 @@ export class FlightView {
           if (list.length > 16) list.shift();
         }
         lit.filters = [lighting];
-        container.addChild(parachute, plumeLayer, lit, marker);
+        const emission = new Graphics();
+        container.addChild(parachute, plumeLayer, lit, emission, marker);
         this.vesselLayer.addChild(container);
-        sprite = { container, lit, lighting, sun: 1, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, panelsKey: '', inflation: new InflationTracker(), inflating: false, tier: 2, heightM: 0 };
+        sprite = { container, lit, emission, sources: [], lighting, sun: 1, hull, plumeLayer, plumes: new Map(), plumeEase: new Map(), plumeClockMs: null, parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, legsKey: '', panelsKey: '', inflation: new InflationTracker(), inflating: false, tier: 2, heightM: 0 };
         // A sphere already inflated when first seen (a load, a vessel coming into view) is drawn settled; only a change seen later animates.
         sprite.inflation.seedSettled(vessel.assembly, performance.now() / 1000);
         this.sprites.set(vessel.id, sprite);
       }
       // Redrawn when the parts change (a stage drops, a partner docks or undocks) or the legs move.
-      const panelsKey = vessel.panels ? JSON.stringify(vessel.panels) : '';
+      // The glow changes smoothly (2026-12-12); the hull is redrawn only when a glowing colour moves by at least one shade.
+      const radiatorTempK = vessel.radiatorTempK ?? 0;
+      const glows = radiatorGlows(radiatorTempK);
+      const glowKey = glows ? `${radiatorGlowColor(radiatorTempK)}|${radiatorTubeColor(radiatorTempK)}|${Math.round(glowWeight(radiatorTempK * 1.06) * 255)}` : 'cool';
+      const panelsKey = vessel.panels ? `${JSON.stringify(vessel.panels)}|${glowKey}` : '';
       const tier = tierFor(frame.camera.zoom);
       const inflationStep = sprite.inflation.sample(vessel.assembly, performance.now() / 1000);
-      if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut || sprite.panelsKey !== panelsKey || sprite.tier !== tier || inflationStep.animating || sprite.inflating) {
+      // Struts pushed in by the ground (2026-12-12), kept to centimetres so the hull is redrawn only as they visibly move.
+      const legsKey = vessel.legCompression ? Object.entries(vessel.legCompression).map(([id, m]) => `${id}:${Math.round(m * 100)}`).join(',') : '';
+      if (sprite.assembly !== vessel.assembly || sprite.legsOut !== vessel.legsOut || sprite.legsKey !== legsKey || sprite.panelsKey !== panelsKey || sprite.tier !== tier || inflationStep.animating || sprite.inflating) {
         sprite.inflating = inflationStep.animating;
         sprite.assembly = vessel.assembly;
         sprite.tier = tier;
-        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true, vessel.panels ?? {}, tier, inflationStep.inflations);
+        drawVessel(sprite.hull, vessel.assembly, vessel.legsOut, true, vessel.panels ?? {}, tier, inflationStep.inflations, radiatorTempK, vessel.legCompression ?? {});
+        // Hot radiator panels glow by themselves: the same drawing, keeping only what glows, in the light they give off, over the
+        // lit hull (2026-12-12).
+        const glowing = glows && vessel.assembly.allParts.some((part) => part.def.radiator && (vessel.panels?.[part.instanceId] ?? 0) > 0);
+        if (glowing) {
+          sprite.emission.clear();
+          withEmissionPass(() => drawVessel(emissionPen(sprite!.emission), vessel.assembly, vessel.legsOut, true, vessel.panels ?? {}, tier, inflationStep.inflations, radiatorTempK, vessel.legCompression ?? {}));
+        } else sprite.emission.clear();
+        // Self-lit, it shows its glow even in shadow; it fades in with the glow (led by the hotter tubes), with no step.
+        sprite.emission.alpha = 0.9 * glowWeight(radiatorTempK * 1.06);
         sprite.panelsKey = panelsKey;
         sprite.lighting.setShapes(litShapes(vessel.assembly, true));
         this.rebuildBells(sprite, vessel.assembly);
         sprite.heightM = vessel.assembly.heightM;
         sprite.blueprint = vessel.blueprint;
         sprite.legsOut = vessel.legsOut;
+        sprite.legsKey = legsKey;
       }
 
       sprite.lastR = vessel.r;
@@ -787,6 +1044,8 @@ export class FlightView {
       // The drawing's origin is the base of the core; the vessel's position is its centre of mass,
       // drawn at (−comAcrossM, comM) since the sim's left is the drawing's −x.
       sprite.lit.position.set(vessel.comAcrossM, -vessel.comM);
+      sprite.emission.position.set(vessel.comAcrossM, -vessel.comM);
+      sprite.emission.visible = !tiny;
       sprite.plumeLayer.position.set(vessel.comAcrossM, -vessel.comM);
       // Lighting (Milestone LF): the sun's direction in the drawing's own frame, and sunlight eased toward lit or shadow.
       const sunTarget = vessel.sunlit === false ? 0 : 1;
@@ -796,6 +1055,7 @@ export class FlightView {
         // The dev build can turn the sun by `window.__dhSunOffset` radians, to check the lighting follows it.
         const offset = import.meta.env.DEV ? ((window as unknown as { __dhSunOffset?: number }).__dhSunOffset ?? 0) : 0;
         sprite.lighting.setLight(sprite.lit, lightInDrawing((vessel.sunRad ?? Math.PI / 2 + vessel.angleRad + 0.6) + offset, vessel.angleRad), sprite.sun);
+        this.lightColours(sprite, vessel, frame);
       }
       // The parachute hangs from the nose and trails away from the oncoming air.
       sprite.parachute.visible = !tiny && vessel.parachute !== null;

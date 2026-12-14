@@ -137,9 +137,9 @@ export function hazard(g: Pen, x: number, y: number, w: number, h: number, strip
   if (!lod(1)) return;
   for (let s = x - h; s < x + w; s += stripeM * 2) {
     // A stripe leaning right, clipped to the box.
-    const a0 = Math.max(x, s);
+    const a0 = Math.min(x + w, Math.max(x, s));
     const a1 = Math.min(x + w, s + stripeM);
-    const b0 = Math.max(x, s + h);
+    const b0 = Math.min(x + w, Math.max(x, s + h));
     const b1 = Math.min(x + w, s + h + stripeM);
     if (a1 <= a0 && b1 <= b0) continue;
     g.poly([a0, y, Math.max(a0, a1), y, Math.max(b0, b1), y + h, b0, y + h]).fill(PALETTE.hazardBlack);

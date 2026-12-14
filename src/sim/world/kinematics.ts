@@ -1,9 +1,9 @@
 import { getBody } from '../bodies/system';
-import { landedPose } from '../flight/contact';
 import type { Vec2 } from '../math/vec2';
 import { propagateKepler } from '../orbit/kepler';
-import { hasLegs, massProps, contactShape, standingHeightM } from '../vessel/massProps';
+import { hasLegs, massProps } from '../vessel/massProps';
 import { legsOut } from './legs';
+import { restingPose } from './standing';
 import type { SimContext } from './context';
 import type { VesselState } from './state';
 import { vesselAssembly } from '../vessel/merged';
@@ -27,6 +27,10 @@ export function vesselKinematics(vessel: VesselState, timeS: number, sim: SimCon
       angularRateRadS: vessel.angularRateRadS,
     };
   }
+  // Landed with its physics still running (save format 26): where its physics has it, like any flying vessel.
+  if (vessel.motion.kind === 'landed' && vessel.motion.r !== undefined && vessel.motion.v !== undefined) {
+    return { r: vessel.motion.r, v: vessel.motion.v, angleRad: vessel.angleRad, angularRateRadS: vessel.angularRateRadS };
+  }
   const body = getBody(sim.bodies, vessel.bodyId);
   if (vessel.motion.kind === 'rails') {
     const state = propagateKepler({ r: vessel.motion.r0, v: vessel.motion.v0 }, body.mu, timeS - vessel.motion.t0);
@@ -34,5 +38,5 @@ export function vesselKinematics(vessel: VesselState, timeS: number, sim: SimCon
   }
   const assembly = vesselAssembly(vessel, sim.catalog);
   const legsAreOut = hasLegs(assembly) && legsOut(vessel.legs, timeS, sim.catalog.tuning);
-  return landedPose(body, vessel.motion.longitudeRad, standingHeightM(assembly, massProps(assembly, vessel.propellant), legsAreOut), timeS, contactShape(assembly, massProps(assembly, vessel.propellant), legsAreOut));
+  return restingPose(body, assembly, massProps(assembly, vessel.propellant), legsAreOut, vessel.motion.longitudeRad, timeS, sim.catalog.tuning, vessel.motion.tiltRad, vessel.motion.heightM);
 }

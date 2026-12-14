@@ -46,8 +46,8 @@ const coasting = (bodyId: string, r: { x: number; y: number }, v: { x: number; y
   spawnInFlight(emptyWorld(), capsuleOnly(), bodyId, { r, v }, 0, sim).world;
 
 describe('warp levels', () => {
-  it('are the physics levels followed by the rails levels', () => {
-    expect(warpLevels(tuning)).toEqual([1, 2, 3, 4, 8, 16, 100, 1000, 10000, 100000, 1000000]);
+  it('are the physics levels followed by the rails levels, then the deep levels of Milestone N', () => {
+    expect(warpLevels(tuning)).toEqual([1, 2, 3, 4, 8, 16, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000]);
     expect(warpFactor(lowOrbit(), tuning)).toBe(1);
     expect(isRailsWarp(lowOrbit(), tuning)).toBe(false);
   });
@@ -62,8 +62,8 @@ describe('warp levels', () => {
     expect(isRailsWarp(up, tuning)).toBe(true);
   });
 
-  it('are clamped to the list', () => {
-    expect(ticks(lowOrbit(), 1, warpTo(99)).world.warpIndex).toBe(warpLevels(tuning).length - 1);
+  it('are clamped to the list, which at home ends at the top rails level (the deep levels are offered only between the stars)', () => {
+    expect(ticks(lowOrbit(), 1, warpTo(99)).world.warpIndex).toBe(warpLevels(tuning).length - 1 - tuning.deepSpaceWarpLevels.length);
     expect(ticks(lowOrbit(), 1, warpTo(-5)).world.warpIndex).toBe(0);
   });
 });

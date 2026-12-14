@@ -8,8 +8,8 @@ import { fuelOf, fullPropellant } from '../sim/vessel/assemble';
 import { cooledTo, fullAblatorKg, maxTempK } from '../sim/flight/heat';
 import { powerReadout } from '../sim/world/charge';
 import { airAt } from '../sim/bodies/atmosphere';
-import { bodyRootStateAt, getBody } from '../sim/bodies/system';
-import { boilOffRates, collectionKgS } from '../sim/world/fuelUpkeep';
+import { getBody } from '../sim/bodies/system';
+import { boilOffRates, collectionKgS, starDistance } from '../sim/world/fuelUpkeep';
 import { vesselKinematics } from '../sim/world/kinematics';
 import { stackGroups, type StackGroup } from '../ui/hud/stagingStack';
 import type { ResourceLine } from '../ui/hud/flightHud';
@@ -97,8 +97,8 @@ export class HudExtrasSource {
     if (sim.catalog.tuning.fusion) {
       harvest = collectionKgS(vessel, assembly, timeS, sim);
       if (hasFusionTanks) {
-        const bodyAt = bodyRootStateAt(sim.bodies, vessel.bodyId, timeS).r;
-        const rates = boilOffRates(assembly, Math.hypot(bodyAt.x + r.x, bodyAt.y + r.y), sim);
+        const star = starDistance(sim.bodies, vessel.bodyId, r, timeS);
+        const rates = boilOffRates(assembly, star.distanceM, sim, star.luminosity);
         boilOffKgPerDay = totalBoilOffKgPerDay(vessel.propellant, rates);
       }
     }

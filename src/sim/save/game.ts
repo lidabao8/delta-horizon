@@ -22,7 +22,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 23;
+export const SAVE_FORMAT_VERSION = 27;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -67,17 +67,20 @@ const VERSION_6_WARP_LEVELS: readonly SavedWarp[] = [
   { kind: 'rails', factor: 100000 },
 ];
 
-/** The warp level a world is at, by kind and factor. */
+/** The rails levels of the list: the ordinary ones, then the deep ones offered between the stars (Milestone N, format 27). */
+const allRailsLevels = (tuning: Tuning): number[] => [...tuning.railsWarpLevels, ...tuning.deepSpaceWarpLevels];
+
+/** The warp level a world is at, by kind and factor. A deep level (Milestone N) is a rails level. */
 export function savedWarp(warpIndex: number, tuning: Tuning): SavedWarp {
   const physics = tuning.physicsWarpLevels.length;
   return warpIndex < physics
     ? { kind: 'physics', factor: tuning.physicsWarpLevels[warpIndex]! }
-    : { kind: 'rails', factor: tuning.railsWarpLevels[warpIndex - physics]! };
+    : { kind: 'rails', factor: allRailsLevels(tuning)[warpIndex - physics]! };
 }
 
 /** The index of a saved warp level in the current list, or null if the list has no such level. */
 export function warpIndexFor(warp: SavedWarp, tuning: Tuning): number | null {
-  const index = (warp.kind === 'physics' ? tuning.physicsWarpLevels : tuning.railsWarpLevels).indexOf(warp.factor);
+  const index = (warp.kind === 'physics' ? tuning.physicsWarpLevels : allRailsLevels(tuning)).indexOf(warp.factor);
   if (index < 0) return null;
   return warp.kind === 'physics' ? index : tuning.physicsWarpLevels.length + index;
 }
@@ -325,6 +328,18 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   21: (file) => file,
   // Version 23 (2026-12-05): the flip and burn program (a body, an optional cruise speed, whether it coasts). Older saves have none.
   22: (file) => file,
+  // Version 24 (2026-12-12): a landed vessel's `tiltRad`, the tilt it touched down with. Optional, and absent in older saves, which
+  // means upright, as every landed vessel stood before.
+  23: (file) => file,
+  // Version 25 (2026-12-12): a landed vessel's `heightM`, the height it came to rest at, so landing no longer moves it. Optional,
+  // and absent in older saves, which means standing where it was placed before.
+  24: (file) => file,
+  // Version 26 (2026-12-13): a landed vessel's `r` and `v`, its physics state while its physics still runs (landed is only a label).
+  // Optional, and absent in older saves, which means pinned to the ground at its landed fields, as every landed vessel stood before.
+  25: (file) => file,
+  // Version 27 (Milestone N, 2026-12-13): a vessel may be in the Neighborhood (the space between the stars) or in Cinder's system,
+  // and the warp may be a deep level (10⁷× or 10⁸×, saved as rails). Nothing an older save holds changes.
+  26: (file) => file,
 };
 
 /** Each tank's capacity (kg) of a raw vessel and its docked partners, by the key its propellant is stored under. */

@@ -96,3 +96,10 @@ export function shade(color: number, factor: number): number {
     Math.min(255, Math.max(0, Math.round(((color >> shift) & 0xff) * factor)));
   return (channel(16) << 16) | (channel(8) << 8) | channel(0);
 }
+
+/** Mixes two 0xRRGGBB colours: `t` 0 gives `a`, 1 gives `b`. */
+export function mixColor(a: number, b: number, t: number): number {
+  const k = Math.min(1, Math.max(0, t));
+  const channel = (shift: number): number => Math.round(((a >> shift) & 0xff) * (1 - k) + ((b >> shift) & 0xff) * k) << shift;
+  return channel(16) | channel(8) | channel(0);
+}

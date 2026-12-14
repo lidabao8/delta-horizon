@@ -1,5 +1,6 @@
 import { Container, Graphics, GraphicsContext, Sprite, Texture } from 'pixi.js';
 import { PALETTE } from '../palette';
+import type { FarStar } from './farStars';
 
 /** Side of the square the stars are scattered over (px). Larger than any screen's diagonal. */
 const FIELD_PX = 4096;
@@ -79,12 +80,27 @@ export class StarLayer {
     this.sun.anchor.set(0.5);
     this.sun.blendMode = 'add';
     this.sun.visible = false;
-    this.container.addChild(this.sun);
+    this.container.addChild(this.farStars, this.sun);
     // Sky coordinates are y-up like the world.
     this.container.scale.set(1, -1);
   }
 
   private readonly sun: Sprite;
+  /** Milestone N: the other stars, as points in their own direction. */
+  private readonly farStars = new Graphics();
+
+  /** Milestone N: draws the other stars (directions in the sky's y-up frame), and tints the star's glow with its own color. */
+  setFarStars(stars: readonly FarStar[], screenWidth: number, screenHeight: number, sunTint = 0xffffff): void {
+    this.farStars.clear();
+    const reach = Math.hypot(screenWidth, screenHeight) * 0.36;
+    for (const star of stars) {
+      const x = Math.cos(star.directionRad) * reach;
+      const y = Math.sin(star.directionRad) * reach;
+      this.farStars.circle(x, y, star.radiusPx * 2.6).fill({ color: star.color, alpha: star.alpha * 0.12 });
+      this.farStars.circle(x, y, star.radiusPx).fill({ color: star.color, alpha: star.alpha });
+    }
+    this.sun.tint = sunTint;
+  }
 
   /**
    * Where the star is (direction in the body's frame, rad) and how strongly it shows (0 hidden, e.g. behind a planet or

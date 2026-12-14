@@ -5,6 +5,7 @@ import { engineKind, engineProfile } from './parts/engines';
 import { SHIELD_RIM, shieldHalf } from './parts/recovery';
 import { shroudsOf } from './flightView/shrouds';
 import { leaned, leanOf } from './flightView/lean';
+import { MAX_POINT_LIGHTS, WRAP, type PointLight } from './sceneLights';
 
 /**
  * Dynamic part lighting (Milestone LF, the user's lighting requirement of 2026-11-29).
@@ -15,6 +16,11 @@ import { leaned, leanOf } from './flightView/lean';
  * rebuilds the surface normal there in three dimensions (the part's round side bulging toward the viewer), and shades it:
  * ambient + diffuse (Lambert) + a small specular highlight. The light direction is given in the vessel's own drawing frame,
  * so turning the vessel, or the sun moving, changes which side is lit; in a planet's shadow only the ambient remains.
+ *
+ * 2026-12-12 (the user: engine light, "realistic lighting"): the same normals also take the light of point lights (burning engines,
+ * explosions, re-entry plasma; `sceneLights.ts`), each by the true 3D direction from the surface to the light and falling off with
+ * distance, and not dimmed by the planet's shadow. The sun has a colour (warm when low in the air), the ambient two (a touch of the
+ * sky's hue on faces turned up, of the planet's on faces turned down), and a hot hull glows by itself (`setGlow`), in shadow too.
  *
  * What this is not: it lights each surface by its own orientation only. Parts do not cast shadows on one another (a booster
  * does not darken the core beside it), and nothing self-shadows. The planet's shadow is one factor for the whole vessel (lit or
@@ -202,6 +208,11 @@ uniform vec4 uLight;
 uniform vec4 uTerms;
 uniform int uCount;
 uniform vec4 uShapes[${MAX_SHAPES * 2}];
+uniform vec4 uSunColor;
+uniform vec4 uAmbUp;
+uniform vec4 uAmbDown;
+uniform int uLightCount;
+uniform vec4 uLights[${MAX_POINT_LIGHTS * 3}];
 
 void main(void) {
   vec4 c = texture(uTexture, vTextureCoord);
@@ -211,6 +222,8 @@ void main(void) {
   vec3 n = vec3(0.0, 0.0, 1.0);
   // Depth cues painted whatever the sun does (SFS's look): the round sides fall off dark, and each solid's ends hold a thin contact shadow.
   float depth = 1.0;
+  // How far the surface stands in front of the drawing's plane (m): a round part bulges toward the viewer by its radius.
+  float zs = 0.0;
   for (int i = 0; i < ${MAX_SHAPES}; i++) {
     if (i >= uCount) break;
     vec4 a = uShapes[i * 2];
@@ -229,6 +242,7 @@ void main(void) {
     float slope = (b.z - b.y) / len;
     vec3 nl = normalize(vec3(u, -slope, sqrt(max(0.0, 1.0 - u * u))));
     n = vec3(across * nl.x + axis * nl.y, nl.z);
+    zs = r * nl.z;
     // Vertical bands only: the sides fall off dark by their distance from the middle line, whatever the height, so a shadow never
     // curves round a part's corners.
     depth = 1.0 - 0.32 * pow(abs(u), 3.0);
@@ -240,8 +254,37 @@ void main(void) {
   float diffuse = max(dot(n, L), 0.0) * sun * uTerms.y;
   vec3 h = normalize(L + vec3(0.0, 0.0, 1.0));
   float spec = pow(max(dot(n, h), 0.0), 30.0) * uTerms.z * sun;
-  // Colours arrive premultiplied by alpha.
-  finalColor = vec4(c.rgb * (uTerms.x + diffuse) * depth + vec3(spec) * c.a, c.a);
+  // Ambient: the sky's tint on faces turned up (away from the planet), the planet's on faces turned down. uAmbUp.w is the "up" x,
+  // uAmbDown.w its y, in this drawing's frame.
+  float up = 0.5 + 0.5 * dot(n.xy, vec2(uAmbUp.w, uAmbDown.w));
+  vec3 ambient = mix(uAmbDown.rgb, uAmbUp.rgb, up) * (uTerms.x / ${AMBIENT.toFixed(4)});
+  vec3 lit = (ambient + uSunColor.rgb * diffuse) * depth;
+  // Point lights (engines, explosions, plasma): wrapped Lambert from the true direction to each, 1 / (1 + (d / reach)^2), and an
+  // engine's own body hiding its flame from what stands straight above its nozzle.
+  vec3 P = vec3(p, zs);
+  vec3 emit = vec3(0.0);
+  for (int i = 0; i < ${MAX_POINT_LIGHTS}; i++) {
+    if (i >= uLightCount) break;
+    vec4 la = uLights[i * 3];
+    vec4 lb = uLights[i * 3 + 1];
+    vec4 ld = uLights[i * 3 + 2];
+    vec3 lv = la.xyz - P;
+    float d2 = max(dot(lv, lv), 1e-6);
+    float lambert = max((dot(n, lv * inversesqrt(d2)) + ${WRAP.toFixed(3)}) / ${(1 + WRAP).toFixed(3)}, 0.0);
+    float fall = 1.0 / (1.0 + d2 / (la.w * la.w));
+    float shadow = 1.0;
+    if (ld.w > 0.0) {
+      vec2 q = p - (la.xy - ld.xy * ld.z);
+      float alongFlame = dot(q, ld.xy);
+      float sideways = abs(dot(q, vec2(-ld.y, ld.x)));
+      shadow = 1.0 - 0.55 * smoothstep(0.0, 0.3 * ld.w, -alongFlame) * (1.0 - smoothstep(ld.w * 0.85, ld.w * 1.3, sideways));
+    }
+    emit += lb.rgb * (lb.w * lambert * fall * shadow);
+  }
+  // A soft shoulder, so a face right beside a flame glows hot without clipping to flat white.
+  emit = emit / (1.0 + 0.3 * emit);
+  // Colours arrive premultiplied by alpha. The hull's own glow (heat) shows its tinted colour whatever lights it.
+  finalColor = vec4(c.rgb * (lit + emit + uSunColor.w) + uSunColor.rgb * spec * c.a, c.a);
 }
 `;
 
@@ -267,6 +310,13 @@ export class PartLightingFilter extends Filter {
           uTerms: { value: new Float32Array([AMBIENT, DIFFUSE, SPECULAR, 0]), type: 'vec4<f32>' },
           uCount: { value: 0, type: 'i32' },
           uShapes: { value: new Float32Array(MAX_SHAPES * 8), type: 'vec4<f32>', size: MAX_SHAPES * 2 },
+          // The sun's colour; w is the hull's own glow (heat).
+          uSunColor: { value: new Float32Array([1, 1, 1, 0]), type: 'vec4<f32>' },
+          // The ambient's two colours; w holds the drawing's "up" (away from the planet), x in uAmbUp and y in uAmbDown.
+          uAmbUp: { value: new Float32Array([AMBIENT, AMBIENT, AMBIENT, 0]), type: 'vec4<f32>' },
+          uAmbDown: { value: new Float32Array([AMBIENT, AMBIENT, AMBIENT, 1]), type: 'vec4<f32>' },
+          uLightCount: { value: 0, type: 'i32' },
+          uLights: { value: new Float32Array(MAX_POINT_LIGHTS * 12), type: 'vec4<f32>', size: MAX_POINT_LIGHTS * 3 },
         },
       },
     });
@@ -298,6 +348,38 @@ export class PartLightingFilter extends Filter {
     const u = this.uniforms;
     (u.uShapes as Float32Array).set(data);
     u.uCount = count;
+  }
+
+  /**
+   * Point lights this frame, in the lit container's coordinates (metres, the drawing's frame); beyond the shader's limit the rest are
+   * left out (merge them first with `mergeLights`).
+   */
+  setPointLights(lights: readonly PointLight[]): void {
+    const u = this.uniforms;
+    const out = u.uLights as Float32Array;
+    const count = Math.min(MAX_POINT_LIGHTS, lights.length);
+    for (let i = 0; i < count; i += 1) {
+      const l = lights[i]!;
+      out.set([l.x, l.y, l.z, Math.max(1e-3, l.reachM), l.r, l.g, l.b, l.intensity, l.dirX, l.dirY, l.offsetM, l.halfWidthM], i * 12);
+    }
+    u.uLightCount = count;
+  }
+
+  /** The sun's colour (white in space, warmer low in the air). */
+  setSunColor(color: readonly [number, number, number]): void {
+    (this.uniforms.uSunColor as Float32Array).set([color[0], color[1], color[2]], 0);
+  }
+
+  /** The ambient's colour on faces turned up and down, and which way is up in the drawing (unit; away from the planet). */
+  setAmbient(up: readonly [number, number, number], down: readonly [number, number, number], upDir: readonly [number, number]): void {
+    const u = this.uniforms;
+    (u.uAmbUp as Float32Array).set([up[0], up[1], up[2], upDir[0]]);
+    (u.uAmbDown as Float32Array).set([down[0], down[1], down[2], upDir[1]]);
+  }
+
+  /** The hull glowing by itself (heat): how strongly, 0 for none. Its colour is the hull's own tinted colour. */
+  setGlow(strength: number): void {
+    (this.uniforms.uSunColor as Float32Array)[3] = Math.max(0, strength);
   }
 
   /**

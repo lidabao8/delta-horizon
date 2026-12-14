@@ -22,9 +22,9 @@ const HIGHLIGHT_COLOR = 0xffc23a;
 /** The dashed outline of an Inflatable Sphere's inflated size (Milestone F). */
 const INFLATED_OUTLINE_COLOR = 0xbfe6ff;
 const HANDLE_PX = 7;
-/** The carried part is drawn fully shaded (2026-12-11); its mirror twin's preview is a little faded. */
+/** The carried part and, in mirror mode, its twin's preview are drawn fully shaded, never faded (2026-12-11, 2026-12-12). */
 const GHOST_ALPHA = 1;
-const TWIN_GHOST_ALPHA = 0.6;
+const TWIN_GHOST_ALPHA = 1;
 /** The mirror axis line (table x = 0), shown in mirror mode. */
 const AXIS_COLOR = 0x6fb3ff;
 
@@ -281,7 +281,8 @@ export class BuilderView {
       g.rect(x - 3 * px, part.bottomM - 3 * px, acrossSpanM(part) + 6 * px, alongSpanM(part) + 6 * px).fill({ color: HIGHLIGHT_COLOR, alpha: 0.18 }).stroke({ width: 2.5 * px, color: HIGHLIGHT_COLOR });
     }
     for (const box of frame.multiBoxes ?? []) {
-      g.rect(box.x0 - 2 * px, box.y0 - 2 * px, box.x1 - box.x0 + 4 * px, box.y1 - box.y0 + 4 * px).fill({ color: SELECT_COLOR, alpha: 0.12 }).stroke({ width: 2 * px, color: SELECT_COLOR });
+      // Outline only (2026-12-12, the user: "make them not gray out when selected"): no wash over the part.
+      g.rect(box.x0 - 2 * px, box.y0 - 2 * px, box.x1 - box.x0 + 4 * px, box.y1 - box.y0 + 4 * px).stroke({ width: 2 * px, color: SELECT_COLOR });
     }
     for (const mark of frame.portMarks) {
       if (mark.kind === 'align') {

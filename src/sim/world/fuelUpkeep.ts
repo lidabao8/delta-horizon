@@ -1,5 +1,6 @@
 import { airAt } from '../bodies/atmosphere';
-import { bodyRootStateAt, getBody } from '../bodies/system';
+import { bodyStarStateAt, getBody, starOf, type BodySystem } from '../bodies/system';
+import type { Vec2 } from '../math/vec2';
 import { vesselAssembly } from '../vessel/merged';
 import { massParts, type Assembly, type FusionFuel, type PropellantState } from '../vessel/assemble';
 import { extendedSet } from '../power/summary';
@@ -19,11 +20,26 @@ const DAY_S = 86_400;
 /** The fusion tanks of an assembly, in assembly order. */
 const fusionTanks = (assembly: Assembly) => assembly.allParts.filter((part) => part.fuel !== undefined && part.def.tank);
 
-/** Each fusion tank's share boiled off per second (1/s): its fuel's rate × the tank's factor × the sunlight, none if cooled. */
-export function boilOffRates(assembly: Assembly, starDistanceM: number, sim: SimContext): Map<string, number> {
+/**
+ * Milestone N: how far a place (`r` around `bodyId`) is from its star and how bright that star is. Between the stars the distance
+ * is infinite (no sunlight: boil-off falls to its floor). For Halcyon's system these are the numbers boil-off always used.
+ */
+export function starDistance(system: BodySystem, bodyId: string, r: Vec2, timeS: number): { distanceM: number; luminosity: number } {
+  const star = starOf(system, bodyId);
+  if (!star) return { distanceM: Infinity, luminosity: 1 };
+  const bodyAt = bodyStarStateAt(system, bodyId, timeS).r;
+  return { distanceM: Math.hypot(bodyAt.x + r.x, bodyAt.y + r.y), luminosity: star.luminosity };
+}
+
+/**
+ * Each fusion tank's share boiled off per second (1/s): its fuel's rate × the tank's factor × the sunlight, none if cooled. The
+ * sunlight is the star's luminosity (Milestone N; Halcyon's is 1) × (reference / distance)², never below `boilOffSunFloor`.
+ */
+export function boilOffRates(assembly: Assembly, starDistanceM: number, sim: SimContext, luminosity = 1): Map<string, number> {
   const fusion = sim.catalog.tuning.fusion!;
   const referenceM = sim.catalog.tuning.power?.solarReferenceDistanceM ?? starDistanceM;
-  const sun = Math.max(fusion.boilOffSunFloor, (referenceM / Math.max(starDistanceM, 1)) ** 2);
+  const light = (referenceM / Math.max(starDistanceM, 1)) ** 2;
+  const sun = Math.max(fusion.boilOffSunFloor, luminosity === 1 ? light : luminosity * light);
   let coolerM3 = massParts(assembly).reduce((sum, part) => sum + (part.def.cryoCooler?.volumeM3 ?? 0), 0);
   const rates = new Map<string, number>();
   for (const tank of fusionTanks(assembly)) {
@@ -98,8 +114,8 @@ export function upkeepFuel(vessel: VesselState, fromS: number, toS: number, sim:
   if (tanks.length === 0) return vessel;
   let propellant: PropellantState = vessel.propellant;
   const { r } = vesselKinematics(vessel, fromS, sim);
-  const bodyAt = bodyRootStateAt(sim.bodies, vessel.bodyId, fromS).r;
-  const rates = boilOffRates(assembly, Math.hypot(bodyAt.x + r.x, bodyAt.y + r.y), sim);
+  const star = starDistance(sim.bodies, vessel.bodyId, r, fromS);
+  const rates = boilOffRates(assembly, star.distanceM, sim, star.luminosity);
   const next: Record<string, number> = { ...propellant };
   let changed = false;
   for (const [id, rate] of rates) {

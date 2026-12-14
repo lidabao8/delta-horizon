@@ -278,7 +278,7 @@ describe('the first landing on Lumen', () => {
       world = result.world;
       events.push(...result.events);
     }
-    expect(events.map((event) => event.type)).toEqual(['landed']);
+    expect(events.map((event) => event.type).filter((type) => type !== 'touchdown')).toEqual(['landed']);
     expect(world.landedOn).toEqual([]);
   });
 });

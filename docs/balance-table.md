@@ -151,12 +151,19 @@ KSP-style (Milestone KS): a subject is experiment × body × situation (× biome
 
 | Body | Landed | Flying low | Flying high | Space low | Space high | Biomes | Sponsorship × |
 |---|---:|---:|---:|---:|---:|---|---:|
-| cradle | 0.6 | 0.8 | 1 | 1.2 | 1.5 | Launch plains, Dune seas, Badlands, Cold crags | 1 |
+| cradle | 0.6 | 0.8 | 1 | 1.2 | 1.5 | Green coast, Launch plains, Dune seas, Badlands, Polar sea, Cold crags, Great ocean | 1 |
 | lumen | 4 | — | — | 3 | 2 | Dark maria, Highlands, Crater fields, Rille valleys | 4 |
 | halcyon | — | — | — | 25 | 2 | — | 2 |
 | ember | 13 | — | — | 10 | 8 | Noon plains, Dusk edge, Night side, Dawn edge | 3 |
 | vesper | 6 | 4.5 | 4.5 | 5 | 4 | Lowlands, Plateaus, Rift valleys, High peaks | 4 |
-| rust | 7 | 4.5 | 4.5 | 5.5 | 4 | Dust plains, Canyons, Polar caps, Old volcanoes | 4.5 |
+| rust | 7 | 4.5 | 4.5 | 5.5 | 4 | Dust plains, Canyons, Frost plains, Old volcanoes | 4.5 |
 | pip | 3.5 | — | — | 2.5 | 2 | Salt flats, Ice ridges, Great basin, Frosted lowlands | 3 |
 | flint | 5 | — | — | 4 | 3 | Scarps, Gray plains, Polar crater, Long ridge | 3 |
 | ash | 5.5 | — | — | 4.5 | 3.5 | Cinder fields, Old vents, Ash dunes, Highlands | 3.5 |
+| squall | 9 | — | — | 7 | 5.5 | Lava lakes, Sulfur plains, Vent fields, Cold crust | 5 |
+| gale | 9.5 | — | — | 7.5 | 6 | Grooved terrain, Dark plains, Bright rays, Ice cliffs | 5 |
+| rime | 11 | — | — | 8 | 6.5 | Frost plains, Great crater, Ridges, Far side | 5.5 |
+| veil | 12 | 9 | 8 | 8.5 | 7 | Methane lakes, Dune belt, Shorelines, Ice highlands | 6 |
+| glint | 13 | — | — | 10 | 8 | Geyser fields, Pitted terrain, Nitrogen frost, Smooth plains | 6.5 |
+| cinder | — | — | — | 12 | 8 | — | 4 |
+| gloam | 14 | 9 | 9 | 11 | 8 | Sunward Basin, Twilight Ring, Nightside Ice, Twilight Ring | 9 |

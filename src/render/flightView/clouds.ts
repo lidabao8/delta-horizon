@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { ArcView } from './arc';
-import { CLOUD_SECTORS, cloudAt, cloudDriftRad, cloudPeriod, cloudRing, cloudTint, drawCloud, underColor } from '../cloudField';
+import { CloudRingView, cloudAt, cloudDriftRad, cloudPeriod, cloudTint, drawCloud, underColor } from '../cloudField';
 
 /** Closer than this (pixels per metre) the clouds in sight are drawn each frame; farther out, the ring made once. */
 const RING_BELOW_ZOOM = 0.05;
@@ -8,21 +8,22 @@ const RING_BELOW_ZOOM = 0.05;
 /**
  * Clouds in the flight view (Milestone LF, SFS style): flat low-poly cumulus at a few kilometres, the same at every zoom
  * (`cloudField`). Close up, the few in sight are drawn each frame (exact at any zoom); from farther out, the whole ring of
- * the world's clouds is drawn from geometry made once, slice by slice tinted for dusk and night. Drawing only.
+ * the world's clouds is drawn from geometry made once, shaded smoothly for dusk and night. Drawing only.
  */
 export class CloudLayer {
   readonly container = new Container();
   private readonly near = new Graphics();
-  private readonly ring = new Container();
+  private readonly ringHolder = new Container();
+  private ring: CloudRingView | null = null;
   private ringKey = '';
 
   constructor() {
-    this.container.addChild(this.near, this.ring);
+    this.container.addChild(this.near, this.ringHolder);
   }
 
   update(view: ArcView, radiusM: number, rotationRad: number, timeS: number, color: number | null, topAltitudeM: number, sunRad?: number, bodyId = ''): void {
     const g = this.near.clear();
-    this.ring.visible = false;
+    this.ringHolder.visible = false;
     if (color === null || topAltitudeM <= 0) return;
     const driftRad = cloudDriftRad(timeS, radiusM);
     if (view.zoom < RING_BELOW_ZOOM) {
@@ -51,16 +52,16 @@ export class CloudLayer {
 
   private showRing(view: ArcView, radiusM: number, turnRad: number, color: number, topAltitudeM: number, sunRad: number | undefined, bodyId: string): void {
     const key = `${bodyId}:${radiusM}:${topAltitudeM}`;
-    if (key !== this.ringKey) {
-      this.ring.removeChildren().forEach((child) => child.destroy());
-      for (const context of cloudRing(key, radiusM, topAltitudeM)) this.ring.addChild(new Graphics(context));
+    if (key !== this.ringKey || !this.ring) {
+      this.ring?.destroy();
+      this.ring = new CloudRingView(key, radiusM, topAltitudeM);
+      this.ringHolder.addChild(this.ring.container);
       this.ringKey = key;
     }
-    this.ring.visible = true;
-    this.ring.position.set(view.centreX, view.centreY);
-    this.ring.rotation = turnRad;
-    this.ring.children.forEach((slice, s) => {
-      (slice as Graphics).tint = cloudTint(color, turnRad + ((s + 0.5) / CLOUD_SECTORS) * 2 * Math.PI, sunRad);
-    });
+    this.ringHolder.visible = true;
+    this.ring.container.position.set(view.centreX, view.centreY);
+    this.ring.container.rotation = turnRad;
+    // Dusk and night change smoothly across the clouds (2026-12-13), not slice by slice.
+    this.ring.tint(color, turnRad, sunRad);
   }
 }

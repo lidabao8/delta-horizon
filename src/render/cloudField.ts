@@ -1,5 +1,6 @@
-import { GraphicsContext, type Graphics } from 'pixi.js';
+import { Container, Graphics, GraphicsContext, type FillGradient } from 'pixi.js';
 import { mixColor, nightShade } from './planetShape';
+import { laidRamp, makeRamp, rampMatrix, sampledStops } from './smoothShade';
 
 /**
  * A world's clouds (Milestone LF, SFS style): flat low-poly cumulus at fixed body-fixed longitudes, drifting slowly. The same
@@ -124,9 +125,117 @@ export function multiplyColor(a: number, b: number): number {
 /** A cloud's colour where it stands: its world's cloud colour, pink at dusk, grey-blue at night. `angleRad` and `sunRad` in the same axes. */
 export function cloudTint(color: number, angleRad: number, sunRad: number | undefined): number {
   if (sunRad === undefined) return color;
-  const dark = nightShade(Math.cos(angleRad - sunRad));
-  const dusk = Math.sin(Math.PI * Math.min(1, dark * 1.15));
-  return mixColor(mixColor(color, 0xffa88a, 0.7 * dusk), 0x3a4568, dark);
+  const { duskMix, nightMix } = cloudShadeMix(Math.cos(angleRad - sunRad));
+  return mixColor(mixColor(color, DUSK_PINK, duskMix), NIGHT_BLUE, nightMix);
+}
+
+const DUSK_PINK = 0xffa88a;
+const NIGHT_BLUE = 0x3a4568;
+
+/** How far a cloud's colour is mixed toward dusk pink, then toward night blue, where the star stands at `cosSun`. */
+export function cloudShadeMix(cosSun: number): { duskMix: number; nightMix: number } {
+  const dark = nightShade(cosSun);
+  return { duskMix: 0.7 * Math.sin(Math.PI * Math.min(1, dark * 1.15)), nightMix: dark };
+}
+
+/**
+ * The two mixes of `cloudTint` as one see-through colour laid over the cloud (2026-12-13, the user: smooth gradients, not
+ * steps): mixing toward pink by a, then toward blue by b, is the same as laying one colour over it at 1 − (1 − a)(1 − b).
+ */
+export function cloudShadeOverlay(cosSun: number): { color: number; alpha: number } {
+  const { duskMix: a, nightMix: b } = cloudShadeMix(cosSun);
+  const alpha = 1 - (1 - a) * (1 - b);
+  if (alpha <= 1e-9) return { color: DUSK_PINK, alpha: 0 };
+  const wPink = (a * (1 - b)) / alpha;
+  const ch = (shift: number) => Math.round(((DUSK_PINK >> shift) & 255) * wPink + ((NIGHT_BLUE >> shift) & 255) * (1 - wPink));
+  return { color: (ch(16) << 16) | (ch(8) << 8) | ch(0), alpha };
+}
+
+/** Where dusk begins and night is full on the clouds, as the cosine of the angle from the star. */
+const SHADE_FROM_COS = 0.1;
+const SHADE_TO_COS = -0.2;
+let shadeRamp: FillGradient | null | undefined;
+
+function cloudShadeRamp(): FillGradient | null {
+  if (shadeRamp === undefined) shadeRamp = makeRamp(sampledStops(32, (t) => cloudShadeOverlay(SHADE_FROM_COS + (SHADE_TO_COS - SHADE_FROM_COS) * t)));
+  return shadeRamp;
+}
+
+/**
+ * A world's whole ring of clouds, drawn from the geometry made once (`cloudRing`). Its container's own frame is the
+ * world's, turned: y up, body-fixed longitude 0 along +x. Dusk and night are one smooth ramp laid over the clouds alone
+ * (masked by a second copy of their shapes), so the colour changes smoothly from cloud to cloud and not in slices; where
+ * no ramp can be made, each slice is tinted as a whole.
+ */
+export class CloudRingView {
+  readonly container = new Container();
+  private readonly slices: Graphics[];
+  private readonly shade = new Graphics();
+  private readonly shapes = new Container();
+
+  constructor(key: string, private readonly radiusM: number, topAltitudeM: number) {
+    const contexts = cloudRing(key, radiusM, topAltitudeM);
+    this.slices = contexts.map((context) => new Graphics(context));
+    this.container.addChild(...this.slices);
+    this.reachM = radiusM + Math.min(5000, topAltitudeM * 0.1) + 4000;
+    if (cloudShadeRamp()) {
+      for (const context of contexts) this.shapes.addChild(new Graphics(context));
+      this.container.addChild(this.shapes, this.shade);
+      this.shade.mask = this.shapes;
+    }
+  }
+
+  private readonly reachM: number;
+
+  /**
+   * 2026-12-13 (the user: "still low fps when zooming in on map"): shows only the slices (and their mask shapes) that fall in
+   * the world's wedge `arc` (radians in the world's axes, from its centre) when only a piece of the world is on screen; null
+   * shows the whole ring. `turnRad` as for `tint`.
+   */
+  cull(arc: { readonly fromRad: number; readonly toRad: number } | null, turnRad: number): void {
+    const shapes = this.shapes.children;
+    const half = Math.PI / CLOUD_SECTORS;
+    const mid = arc ? (arc.fromRad + arc.toRad) / 2 : 0;
+    const reach = arc ? Math.abs(arc.toRad - arc.fromRad) / 2 + half * 2 : 0;
+    this.slices.forEach((slice, s) => {
+      let shown = true;
+      if (arc) {
+        const centre = turnRad + ((s + 0.5) / CLOUD_SECTORS) * 2 * Math.PI;
+        const off = Math.abs(Math.atan2(Math.sin(centre - mid), Math.cos(centre - mid)));
+        shown = off <= reach;
+      }
+      slice.visible = shown;
+      const shape = shapes[s];
+      if (shape) shape.visible = shown;
+    });
+  }
+
+  /** Colours the clouds: `turnRad` is how far the ring is turned, `sunRad` the star's direction (both in the world's axes). */
+  tint(color: number, turnRad: number, sunRad: number | undefined): void {
+    const ramp = cloudShadeRamp();
+    this.shade.clear();
+    if (!ramp || sunRad === undefined) {
+      this.slices.forEach((slice, s) => {
+        slice.tint = cloudTint(color, turnRad + ((s + 0.5) / CLOUD_SECTORS) * 2 * Math.PI, sunRad);
+      });
+      return;
+    }
+    for (const slice of this.slices) slice.tint = color;
+    // The star's direction in the ring's own frame.
+    const sx = Math.cos(sunRad - turnRad);
+    const sy = Math.sin(sunRad - turnRad);
+    const points: number[] = [];
+    for (let i = 0; i < 96; i += 1) {
+      const a = (i / 96) * 2 * Math.PI;
+      points.push(this.reachM * Math.cos(a), this.reachM * Math.sin(a));
+    }
+    const R = this.radiusM;
+    this.shade.poly(points).fill(laidRamp(ramp, rampMatrix(sx * SHADE_FROM_COS * R, sy * SHADE_FROM_COS * R, -sx, -sy, (SHADE_FROM_COS - SHADE_TO_COS) * R)));
+  }
+
+  destroy(): void {
+    this.container.destroy({ children: true });
+  }
 }
 
 const rings = new Map<string, GraphicsContext[]>();

@@ -84,7 +84,7 @@ describe('subjects and the payout formula', () => {
 describe('situations and biomes', () => {
   it('a crew report is biome-dependent flying low, not flying high; a thermometer flying low is not', () => {
     const low = fly([], 'cradle', 5000, Math.PI / 2);
-    expect(doneKey(run(low, crewReportId(low)))).toBe(subjectKey('crewReport', 'cradle:lowAir', 'dunes'));
+    expect(doneKey(run(low, crewReportId(low)))).toBe(subjectKey('crewReport', 'cradle:lowAir', 'plains'));
     const high = fly([], 'cradle', 30_000, Math.PI / 2);
     expect(doneKey(run(high, crewReportId(high)))).toBe('crewReport@cradle:highAir');
     expect(doneKey(run(fly(['thermometer'], 'cradle', 5000, Math.PI / 2), 'thermometer-1'))).toBe('thermometer@cradle:lowAir');
