@@ -92,13 +92,17 @@ describe('boil-off from the vessel’s own star', () => {
     }
   });
 
-  it('between the stars sits at the floor: a quarter of the rate at the reference distance', () => {
+  it('between the stars sits at the interstellar floor (Milestone R, user 2026-12-14: 0.02, not the 0.25 floor inside a system)', () => {
     const star = starDistance(sim.bodies, 'neighborhood', { x: 2e15, y: 0 }, 0);
     expect(star.distanceM).toBe(Infinity);
     const rates = boilOffRates(tanks, star.distanceM, sim, star.luminosity);
-    expect(rates.get('d')).toBeCloseTo((fusion.fuels.deuterium.boilOffPerDay * fusion.boilOffSunFloor) / 86_400, 15);
-    expect(rates.get('he3')).toBeCloseTo((fusion.fuels.helium3.boilOffPerDay * fusion.boilOffSunFloor) / 86_400, 15);
+    expect(rates.get('d')).toBeCloseTo((fusion.fuels.deuterium.boilOffPerDay * fusion.boilOffInterstellarFloor!) / 86_400, 15);
+    expect(rates.get('he3')).toBeCloseTo((fusion.fuels.helium3.boilOffPerDay * fusion.boilOffInterstellarFloor!) / 86_400, 15);
+    expect(fusion.boilOffInterstellarFloor).toBe(0.02);
+    // Inside a system the floor is today's.
     expect(fusion.boilOffSunFloor).toBe(0.25);
+    const far = boilOffRates(tanks, 1e30, sim).get('d')!;
+    expect(far).toBeCloseTo((fusion.fuels.deuterium.boilOffPerDay * fusion.boilOffSunFloor) / 86_400, 15);
   });
 
   it('at a dim star’s planet as at Cradle: the same light, so the same rate', () => {

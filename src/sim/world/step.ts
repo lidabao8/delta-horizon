@@ -26,6 +26,7 @@ import { pinLanded, toPhysics, toRails, unpinLanded } from './rails';
 import { splitVessel } from './split';
 import { changeBody, soiChangedEvent, soiTarget } from './soi';
 import { DOCK_SEPARATOR, type VesselState, type WorldState } from './state';
+import { clockRateNow, spanClockRate } from './shipClock';
 
 export interface StepResult {
   readonly world: WorldState;
@@ -66,16 +67,18 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
     if (programmed) events.push(...programmed.events);
     const unlit = programmed ? programmed.vessel : unlocked;
     // Fusion engines light, spool up and go cold (Milestone F) before the step burns them; a vessel without one is the same object.
-    const lit = stepFusionEngines(unlit, vesselAssembly(unlit, sim.catalog), current.timeS, current.rules.infinitePropellant === true);
+    const lit = stepFusionEngines(unlit, vesselAssembly(unlit, sim.catalog), current.timeS, current.rules.infinitePropellant === true, clockRateNow(unlit, current.timeS, sim));
     events.push(...lit.events);
     const given = lit.vessel;
     const moved = advanceVessel(given, current.timeS, FIXED_DT_S, sim, aim, current.rules);
     // Fusion fuel boils off and scoops collect (Milestone F); a vessel without fusion tanks comes back the same object.
     const counted = moved.vessel && moved.vessel.burnProgram ? { ...moved, vessel: countProgramStep(given, moved.vessel, FIXED_DT_S, sim) } : moved;
-    const stepped = counted.vessel ? { ...counted, vessel: upkeepFuel(counted.vessel, current.timeS, current.timeS + FIXED_DT_S, sim) } : counted;
+    // Milestone R: fuel, charge and power run on the vessel's own clock over the step (rate 1 below the threshold).
+    const rate = counted.vessel ? spanClockRate(given, counted.vessel, FIXED_DT_S) : 1;
+    const stepped = counted.vessel ? { ...counted, vessel: upkeepFuel(counted.vessel, current.timeS, current.timeS + FIXED_DT_S, sim, rate) } : counted;
     // Charge (Milestone 9): every vessel with power parts brings its pool up to the end of the step; others come back untouched.
     const steppedAssembly = stepped.vessel ? vesselAssembly(stepped.vessel, sim.catalog) : null;
-    const powered = stepped.vessel ? advanceCharge(stepped.vessel, steppedAssembly!, current.timeS, current.timeS + FIXED_DT_S, sim, engineChargeDrawW(stepped.vessel, steppedAssembly!)) : null;
+    const powered = stepped.vessel ? advanceCharge(stepped.vessel, steppedAssembly!, current.timeS, current.timeS + FIXED_DT_S, sim, engineChargeDrawW(stepped.vessel, steppedAssembly!), rate) : null;
     // A probe that has just gone dark turns its SAS off, so that its wheels stop costing what the sun cannot cover; the player turns it on again (Milestone 9).
     const charged = powered && powered.sasMode !== 'off' && controlLost(powered, vesselAssembly(powered, sim.catalog)) ? { ...powered, sasMode: 'off' as const } : powered;
     // Random engine shutdowns (a rule chosen at creation): a burning engine may switch itself off this step.

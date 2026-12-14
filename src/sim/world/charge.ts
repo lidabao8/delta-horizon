@@ -9,6 +9,7 @@ import { vesselAssembly } from '../vessel/merged';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
 import type { VesselState, WorldState } from './state';
+import { spanClockRate } from './shipClock';
 
 /**
  * Charge (Milestone 9). A vessel's batteries hold `chargeJ` (absent: full). Over any stretch of time the pool gains what the
@@ -102,6 +103,8 @@ export function advanceCharge(
   sim: SimContext,
   /** What burning electric engines draw over the stretch (W) (Milestone 12t): only a step of physics passes it; engines never burn on rails. */
   engineDrawW = 0,
+  /** Milestone R: the vessel's clock rate dτ/dt over the stretch; below 1 only above the relativity threshold. Charge runs on ship time. */
+  clockRate = 1,
 ): VesselState {
   const power = sim.catalog.tuning.power;
   if (!power || vessel.isDebris || toS <= fromS) return vessel;
@@ -116,7 +119,8 @@ export function advanceCharge(
   const drawW = summary.baseDrawW + (steering && !(summary.probeOnly && startJ <= 0) ? summary.sasDrawW : 0) + engineDrawW;
   if (drawW === 0 && startJ >= capacityJ) return vessel;
 
-  const dtS = toS - fromS;
+  // Milestone R: power is made and used over the crew's time; the sunlight is still looked up at home times.
+  const dtS = clockRate < 1 ? (toS - fromS) * clockRate : toS - fromS;
   const sun = summary.solarFixedW > 0 || summary.solarArrayW > 0 ? meanLight(vessel, fromS, toS, sim, power.solarReferenceDistanceM, power.sunSamples) : { light: 0, vacuum: false };
   // RTGs and reactors (Milestone 12t) need no sun: their output is a constant of the design.
   const solarW = (summary.solarFixedW + (sun.vacuum ? summary.solarArrayW : 0)) * sun.light + summary.generatorW;
@@ -153,7 +157,9 @@ export function catchUpCharge(before: WorldState, after: WorldState, sim: SimCon
   after.vessels.forEach((vessel, index) => {
     const old = before.vessels.find((candidate) => candidate.id === vessel.id);
     if (!old) return;
-    const moved = advanceCharge(old, vesselAssembly(old, sim.catalog), before.timeS, after.timeS, sim);
+    // Milestone R: over its own clock's span, from the lag it gained this tick (1 below the threshold).
+    const rate = spanClockRate(old, vessel, after.timeS - before.timeS);
+    const moved = advanceCharge(old, vesselAssembly(old, sim.catalog), before.timeS, after.timeS, sim, 0, rate);
     if (moved === old) return;
     const { chargeJ: _old, ...rest } = vessel;
     vessels ??= [...after.vessels];

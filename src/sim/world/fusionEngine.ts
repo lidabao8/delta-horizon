@@ -23,12 +23,18 @@ export function ignitionCost(def: PartDef): IgnitionCost {
  * `litAtS`: ramps linearly from 0 to 1 over `spoolS`. Returns 0 if unlit
  * (`litAtS` null/undefined) or at/before ignition, and 1 for non-fusion engines.
  */
-export function thrustShare(litAtS: number | null | undefined, nowS: number, def: PartDef): number {
+export function thrustShare(
+  litAtS: number | null | undefined,
+  nowS: number,
+  def: PartDef,
+  /** Milestone R: the crew's clock rate (the spool-up runs on ship time); below 1 only above the relativity threshold. */
+  clockRate = 1,
+): number {
   const fusion = def.engine?.fusion;
   if (!fusion) return 1;
   if (litAtS === null || litAtS === undefined) return 0;
   if (fusion.spoolS <= 0) return 1;
-  return clamp((nowS - litAtS) / fusion.spoolS, 0, 1);
+  return clamp((clockRate < 1 ? (nowS - litAtS) * clockRate : nowS - litAtS) / fusion.spoolS, 0, 1);
 }
 
 /**

@@ -22,6 +22,8 @@ export function stepFusionEngines(
   assembly: Assembly,
   timeS: number,
   infinitePropellant = false,
+  /** Milestone R: the crew's clock rate now (spool-up runs on ship time); 1 below the relativity threshold. */
+  clockRate = 1,
 ): { readonly vessel: VesselState; readonly events: readonly SimEvent[] } {
   const engines = assembly.allParts.filter((part) => part.def.engine?.fusion);
   if (engines.length === 0) {
@@ -50,7 +52,7 @@ export function stepFusionEngines(
         events.push({ type: 'fusionShutDown', timeS, vesselId: vessel.id, partId: id, reason: !wanted ? 'off' : fuelKg <= 0 ? 'fuel' : 'throttle' });
         continue;
       }
-      next[id] = { status: 'hot', litAtS: state.litAtS, share: thrustShare(state.litAtS, timeS, part.def) };
+      next[id] = { status: 'hot', litAtS: state.litAtS, share: thrustShare(state.litAtS, timeS, part.def, clockRate) };
       continue;
     }
 

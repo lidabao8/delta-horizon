@@ -54,6 +54,21 @@ export function relativisticGamma(vessel: VesselState, timeS: number, sim: SimCo
   return lag > 0 ? 1 / (1 - lag) : null;
 }
 
+/**
+ * The clock rate dτ/dt a vessel had over a stretch of `dtS` home seconds, from its lag before and after: 1 when it gained none
+ * (every vessel below the threshold), so callers keep today's arithmetic exactly.
+ */
+export function spanClockRate(before: Pick<VesselState, 'clockLagS'>, after: Pick<VesselState, 'clockLagS'>, dtS: number): number {
+  const gainS = (after.clockLagS ?? 0) - (before.clockLagS ?? 0);
+  return gainS > 0 && dtS > 0 ? Math.max(0, 1 - gainS / dtS) : 1;
+}
+
+/** A vessel's clock rate at home time `timeS` from its speed now: 1 below the threshold. */
+export function clockRateNow(vessel: VesselState, timeS: number, sim: SimContext): number {
+  const gamma = relativisticGamma(vessel, timeS, sim);
+  return gamma === null ? 1 : 1 / gamma;
+}
+
 /** The vessel with `gainS` more lag. A zero gain returns the vessel itself, so no field appears on today's vessels. */
 export function withLagGain(vessel: VesselState, gainS: number): VesselState {
   if (!(gainS > 0)) return vessel;

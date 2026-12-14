@@ -15,6 +15,7 @@ import type { SimEvent } from './events';
 import { railsBlocker } from './rails';
 import { changeBody, soiChangedEvent, soiTarget } from './soi';
 import { NO_TRANSLATE, type VesselState, type WorldState } from './state';
+import { clockRateNow, spanClockRate } from './shipClock';
 
 /**
  * Burn warp (Milestone F): the flown vessel keeps thrusting while time runs faster than the engines' 4× limit, as long as
@@ -148,7 +149,7 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
     const dtS = Math.min(toS - timeS, burnStepAtS(program ? { ...aimed, throttle: 1 } : vessel, timeS, sim));
     // The program's throttle for this step's length: the step that would pass the target is throttled back to land on it.
     const given = program ? steerProgram(vessel, timeS, dtS, sim, true).vessel : vessel;
-    const lit = stepFusionEngines(given, vesselAssembly(given, sim.catalog), timeS, world.rules.infinitePropellant === true);
+    const lit = stepFusionEngines(given, vesselAssembly(given, sim.catalog), timeS, world.rules.infinitePropellant === true, clockRateNow(given, timeS, sim));
     events.push(...lit.events);
     const advanced = advanceVessel(heldAttitude(lit.vessel), timeS, dtS, sim, null, world.rules);
     const stepped = advanced.vessel && advanced.vessel.burnProgram ? { ...advanced, vessel: countProgramStep(lit.vessel, advanced.vessel, dtS, sim) } : advanced;
@@ -160,8 +161,10 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
       break;
     }
     const assembly = vesselAssembly(stepped.vessel, sim.catalog);
-    vessel = advanceCharge(stepped.vessel, assembly, timeS, timeS + dtS, sim, engineChargeDrawW(stepped.vessel, assembly));
-    vessel = upkeepFuel(vessel, timeS, timeS + dtS, sim);
+    // Milestone R: charge and fuel run on the vessel's own clock over the step (rate 1 below the threshold).
+    const rate = spanClockRate(lit.vessel, stepped.vessel, dtS);
+    vessel = advanceCharge(stepped.vessel, assembly, timeS, timeS + dtS, sim, engineChargeDrawW(stepped.vessel, assembly), rate);
+    vessel = upkeepFuel(vessel, timeS, timeS + dtS, sim, rate);
     timeS += dtS;
     const target = soiTarget(vessel, timeS, sim);
     if (target !== null) {
