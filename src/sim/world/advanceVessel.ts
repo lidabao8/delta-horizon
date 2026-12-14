@@ -10,7 +10,7 @@ import { heatFluxWm2, leadingParts, stepHeat, surfaceHeatFluxWm2 } from '../flig
 import { landedEffects } from './surfaceHeat';
 import { crushedPart, jointLoads, overPressure, partThrusts, worstJoint } from '../flight/structure';
 import { dragAreaAt, enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
-import { integrateSegment } from '../flight/integrator';
+import { integrateFlightSegment } from '../flight/flightSegment';
 import { parachutePull, drogueAreaM2, drogueOpenBelowM, drogueSafeSpeedMS, fullParachuteAreaM2, parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type ParachuteState, type ParachuteWait } from '../flight/parachute';
 import { attitudeControl, type SasMode, type VelocityReference } from '../flight/sas';
 import type { Tuning } from '../data/tuningSchema';
@@ -523,6 +523,8 @@ function advanceFlying(
   let elapsedS = 0;
   let nodeGainMS = 0;
   let nodeGainAcrossMS = 0;
+  // Milestone R: how far the ship's clock falls behind home time this step (only relativistic segments add to it).
+  let lagGainS = 0;
   let next: FlightVars = {
     rx: r0.x,
     ry: r0.y,
@@ -539,7 +541,8 @@ function advanceFlying(
       thrusters.length > 0
         ? { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM, props.comM), thrusters }
         : { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM, props.comM) };
-    const segment = integrateSegment(next, params, dtS - elapsedS);
+    const segment = integrateFlightSegment(next, params, dtS - elapsedS, tuning.relativity);
+    if (segment.lagGainS !== undefined) lagGainS += segment.lagGainS;
     next = segment.vars;
     if ((burning.length > 0 || thrusters.length > 0) && !flightRules.infinitePropellant) propellant = drainPools(propellant, plan.pools, next.pools);
     if (burning.length > 0) {
