@@ -1,3 +1,4 @@
+import { shipTimeS } from './shipClock';
 import { airAt, airFlow } from '../bodies/atmosphere';
 import { cooledTo, fullAblatorKg, heatFluxWm2, maxTempK } from '../flight/heat';
 import { bodyRotationAt, rotatingFrameVelocity } from '../bodies/rotation';
@@ -242,7 +243,8 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     timeToApoapsisS: elements ? timeToApoapsis(elements) : null,
     timeToPeriapsisS: elements ? timeToPeriapsis(elements) : null,
     node: burn ? { ...burn, directionFromVerticalRad: angleDelta(verticalRad, Math.atan2(burn.deltaV.y, burn.deltaV.x)) } : null,
-    missionTimeS: vessel.launchedAtS === null ? null : timeS - vessel.launchedAtS,
+    // Milestone R: in the ship's own time (the same as home time for every vessel whose clock never fell behind).
+    missionTimeS: vessel.launchedAtS === null ? null : shipTimeS(vessel, timeS) - vessel.launchedAtS,
     airDensityKgM3: air.densityKgM3,
     dynamicPressurePa: 0.5 * air.densityKgM3 * surfaceSpeedMS * surfaceSpeedMS,
     machNumber: airFlow(body, radiusM - body.radiusM, surfaceSpeedMS).machNumber,

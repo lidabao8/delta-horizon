@@ -1,6 +1,6 @@
 import { cachedTerrainHeight } from '../render/terrainCache';
 import { cloudDriftRad } from '../render/cloudField';
-import { interstellarReadouts } from '../sim/world/interstellarReadouts';
+import { interstellarReadouts, relativityReadouts } from '../sim/world/interstellarReadouts';
 import { heightAboveGroundM, terrainHeightM } from '../sim/bodies/terrain';
 import { massParts, type Assembly } from '../sim/vessel/assemble';
 import { nightFraction } from '../render/flightView/night';
@@ -823,7 +823,12 @@ export class FlightScene {
     const planned = this.programPathNow();
     const thrust = planned ? planned.burn : this.thrustPathNow();
     const after = planned?.after ?? [];
+    // Milestone R: above 1% of c, the distance to the trip's star both ways (home measure, and as seen from the ship).
+    const flownNow = activeVessel(this.world);
+    const relativity = flownNow ? relativityReadouts(flownNow, timeS, this.sim) : null;
+    const seenStar = relativity?.star && relativity.gamma > 1 ? { starId: relativity.star.id, homeM: relativity.star.homeM, seenM: relativity.star.seenM } : null;
     return {
+      ...(seenStar ? { seenStar } : {}),
       screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes, approach, targetOrbit, commLinks,
       ...(straightPaths.length > 0 ? { straightPaths } : {}),
       ...(flags.length > 0 ? { flags } : {}),
@@ -1417,6 +1422,7 @@ export class FlightScene {
       planning: vessel && readouts ? planningReadouts(vessel, this.world.timeS, readouts, this.sim) : null,
       target: targetReadouts(this.world, this.sim),
       interstellar: vessel ? interstellarReadouts(vessel, this.world.timeS, this.sim) : null,
+      relativity: vessel ? relativityReadouts(vessel, this.world.timeS, this.sim) : null,
       gameTimeS: this.world.timeS,
       dayLengthS: TWO_PI / Math.abs(root.rotationRateRadS),
       sasModes: allowed(this.world.career, this.sim.catalog).sasModes,

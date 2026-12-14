@@ -39,6 +39,8 @@ export interface StellarDraw {
   readonly stars: readonly MapStar[];
   /** The star distances are measured from (the one whose system the view is in, or the nearest): null for none. */
   readonly fromStar: MapStar | null;
+  /** Milestone R: the flown vessel's distance to one star, home and as seen from the ship (above 1% of c); null otherwise. */
+  readonly seenStar?: { readonly starId: string; readonly homeM: number; readonly seenM: number } | null;
   /** Where "You are here" is (the flown vessel, or the view's focus). */
   readonly here: Vec2;
   readonly label: (text: string, x: number, y: number, anchorX: number, key?: string) => void;
@@ -143,7 +145,10 @@ export class StellarLayer {
       if (star.target) g.circle(at.x, at.y, 12).stroke({ width: 2, color: TARGET_COLOR });
       const from = draw.fromStar;
       const distance = from && from.id !== star.id ? `  ${lightYears(Math.hypot(star.position.x - from.position.x, star.position.y - from.position.y))}` : '';
-      draw.label(`${star.name}${distance}`, at.x, at.y + 12, 0.5, `body:${star.id}`);
+      const seen = draw.seenStar && draw.seenStar.starId === star.id ? draw.seenStar : null;
+      // Milestone R: both distances from the ship to the star of its trip (the map itself stays in home measure).
+      const text = seen ? `${star.name}  ${lightYears(seen.homeM)} · ${lightYears(seen.seenM)} seen from the ship` : `${star.name}${distance}`;
+      draw.label(text, at.x, at.y + 12, 0.5, `body:${star.id}`);
     }
   }
 }

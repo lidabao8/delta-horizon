@@ -159,6 +159,11 @@ export interface MapFrame {
   readonly thrustPathAfter?: readonly ThrustPathPoint[];
   /** Milestone N: the path's straight stretches between the stars, relative to the root. */
   readonly straightPaths?: readonly MapStraightPath[];
+  /**
+   * Milestone R: above 1% of c, the flown vessel's distance to the star its trip is about, in home measure and as seen from the
+   * ship (user, 2026-12-14: the map shows both); null or left out otherwise.
+   */
+  readonly seenStar?: { readonly starId: string; readonly homeM: number; readonly seenM: number } | null;
 }
 
 const HANDLE_DISTANCE_PX = 40;
@@ -619,6 +624,7 @@ export class MapView {
       toScreen: (point) => this.toScreen(point),
       stars: mapStars,
       fromStar,
+      seenStar: frame.seenStar ?? null,
       here: this.flown?.position ?? focusPosition,
       label: (text, x, y, anchorX, key) => this.label(text, x, y, anchorX, false, key),
     });
