@@ -26,6 +26,8 @@ Short on purpose. **Search this file for the area you're working on; don't read 
 
 **Fusion (2026-12-04):** the fusion milestone (`docs/milestone-fusion.md`: fusion fuels D and He-3 with boil-off, burn warp, the gas giants Tempest, Titanus and Aster, and their moons from 2026-12-13) is built in its simplest working form. Gemini is doing the polish jobs in `docs/fusion-gemini-jobs.md`; Claude wires them in afterwards.
 
+**N, the Neighborhood (2026-12-13, branch `claude/milestone-n`):** a massless root body `neighborhood` (`space: true`) holds the stars at fixed positions: Halcyon at the origin (sphere 2×10¹² m) and Cinder, a red dwarf 0.42 ly away, with its tidally locked planet Gloam (air, a hot Sunward Basin, an icy night side). Between the stars a path is a straight line (`propagateKepler` with μ = 0, exact line–sphere entry in `orbit/spaceEvents.ts`); warp adds 10⁷× and 10⁸× there only (`world/deepWarp.ts`), dropping to 1,000,000× on entering a system. Light, heat and boil-off come from the vessel's own star (`starOf`, `bodyStarStateAt`). The map zooms out to the Neighborhood and the galactic disk (`render/mapView/mapScale.ts`, `stellarLayer.ts`, `starfield.ts`); the HUD shows the nearest star, speed and share of c (`world/interstellarReadouts.ts`); other stars are points in the sky (`render/flightView/farStars.ts`). Save format 27. Dev group "Interstellar" (five scenarios). Maneuver nodes, burn programs other than "Burn for Δv" and interstellar flip-and-burn are refused between the stars (Milestone R adds the planner). Plan: `docs/milestone-n.md`.
+
 ## Waiting for the user
 
 - The balance-audit proposals P1–P8 and five open questions (`docs/balance-audit.md`).
@@ -44,6 +46,8 @@ Short on purpose. **Search this file for the area you're working on; don't read 
 - No separate waste-heat state: radiators set the reactor's output and cool the nuclear engine.
 - Vesper aerocapture has no corridor (F12).
 - Sound has never been heard by a person; most hand checks have never been done by the user.
+- **Milestone N:** the Kepler solver throws ("could not bracket the solution") on a near-radial hyperbola at interstellar speeds (2,000 km/s passing within about 10⁹ m of Cinder), and an exactly radial escape from Halcyon warp-stops as "impact". The scenarios aim 2×10¹⁰ m to the side; a fix in `orbit/kepler.ts` waits for the user. Long times count Cradle years (464 game days, about 116 Earth days): "12 y 140 d".
+- **Milestone N boil-off between the stars** (floor 0.25, unchanged): deuterium about 0.125% a day, helium-3 about 0.25% a day, so a decades-long coast loses nearly all unprotected fusion fuel.
 
 ## Most likely to feel wrong to a human
 

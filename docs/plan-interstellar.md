@@ -1,6 +1,6 @@
 # Plan: antimatter, relativity and the stars (Eras 8 and 9)
 
-**Status:** umbrella plan, written 2026-12-13, revised the same day after the user asked for more ambition ("flip and burn with constant thrust like antimatter", "far future tech", "a bigger tech tree", "include relativity"). **Approved in outline (user, 2026-12-13).** Nothing is built. Each milestone gets its own detailed plan (data tables, files, tests) before it starts, as the fusion milestone did. Milestone N's plan: `docs/milestone-n.md`, build prompt `docs/milestone-n-prompt.md`.
+**Status:** umbrella plan, written 2026-12-13, revised the same day after the user asked for more ambition ("flip and burn with constant thrust like antimatter", "far future tech", "a bigger tech tree", "include relativity"). **Approved in outline (user, 2026-12-13).** Milestone N is built (2026-12-13); the rest is not. Each milestone gets its own detailed plan (data tables, files, tests) before it starts, as the fusion milestone did. Milestone N's plan: `docs/milestone-n.md`, build prompt `docs/milestone-n-prompt.md`.
 
 **Scope lifted (user, 2026-12-13).** The "Eras 0–4" limit in `CLAUDE.md` no longer applies to Eras 8 and 9 and the Era 6–7 pieces the tech tree needs to bridge to them. Era 10 and later stay out. Logged in `docs/decisions.md`.
 
@@ -58,6 +58,8 @@ What this means for play, and why the tech tree has the shape it does:
 Order: **N → R → A → I → T**, with tech nodes added inside each milestone, and a final tech-tree pass (**X**). Each is flight-sensitive except where stated.
 
 ### N. The Neighborhood (space between the stars)
+**Built 2026-12-13** on branch `claude/milestone-n` (`docs/milestone-n.md`; state in `docs/handoff.md`).
+
 - **A massless root, the Neighborhood.** Halcyon becomes its child, fixed at the origin (every Halcyon-relative number unchanged). Stars sit at fixed positions (`fixedPositionM` in `bodies.json`), each with a sphere of influence set in data (Halcyon ≈ 2×10¹² m).
 - **Straight-line space.** Outside every star's sphere there is no gravity; the propagator gets a zero-mass case. The event finder gains "leave a star's sphere" and "enter a star's sphere" (exact line–sphere test).
 - **Stellar map:** a third and fourth map scale. The neighborhood (targets as stars with names, distance and light-years), and a 2D slice of the galactic disk drawn in code (spiral arms, the core, "you are here"). Background stars are scenery; only the targets can be visited.

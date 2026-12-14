@@ -123,13 +123,13 @@ Also count shared helpers in `src/sim/math/`, and refactors of the code above, e
 
 ## Current state
 
-What is built and what is not: `docs/handoff.md`. **Focus (2026-12-03): Science and Sandbox modes. No career work for now** (the balance-audit proposals in `docs/balance-audit.md` and the failing career checks wait). **Next work is the user's choice;** ask, don't pick.
+What is built and what is not: `docs/handoff.md`. **Focus (2026-12-03): Science and Sandbox modes. No career work for now** (the balance-audit proposals in `docs/balance-audit.md` and the failing career checks wait). Milestone N (the Neighborhood: Cinder, Gloam, the stellar map) is built on branch `claude/milestone-n`, not yet merged. **Next work is the user's choice;** ask, don't pick.
 
 ## Design decisions in brief
 
 The full list, with dates and reasons, is in `docs/decisions.md`.
 
-- **Scope:** Eras 0–4 only; inner system only (Halcyon the star; Ember, Vesper, Cradle with Lumen and Pip, Rust with Flint and Ash). The user declined the Shards and Hearth. Exception (2026-12-04): the fusion milestone adds the gas giants Tempest, Titanus and Aster; their moons (2026-12-13) are Squall and Gale (Tempest), Rime and Veil (Titanus) and Glint (Aster). Exception (2026-12-13): interstellar travel (Eras 8 and 9: antimatter, relativity, the stars) is planned in `docs/plan-interstellar.md`, one milestone at a time; star distances are 1/10 of real and the speed of light is real. Era 10 and later stay out.
+- **Scope:** Eras 0–4 only; inner system only (Halcyon the star; Ember, Vesper, Cradle with Lumen and Pip, Rust with Flint and Ash). The user declined the Shards and Hearth. Exception (2026-12-04): the fusion milestone adds the gas giants Tempest, Titanus and Aster; their moons (2026-12-13) are Squall and Gale (Tempest), Rime and Veil (Titanus) and Glint (Aster). Exception (2026-12-13): interstellar travel (Eras 8 and 9: antimatter, relativity, the stars) is planned in `docs/plan-interstellar.md`, one milestone at a time; star distances are 1/10 of real and the speed of light is real. Milestone N (built 2026-12-13) adds the Neighborhood with the red dwarf Cinder and its planet Gloam. Era 10 and later stay out.
 - **Removed:** N-body, wings, fins and lift (no spaceplanes, jets or runway), ullage, joints and flex, signal delay, dust storms, oceans. One chemical propellant; engines differ by Isp and thrust. The fusion milestone adds fusion fuels (D, He-3) as a separate family, with boil-off.
 - **Changed:** fun before realism; ~1/10 scale with real gravity; bodies rotate; Isp vs pressure is core. Reliability failures are off unless a game's rules switch them on. Sandbox is everything unlocked with no money.
 - **Saves:** the design library is shared by all saves. Current format numbers are the `*_FORMAT_VERSION` constants in `src/sim/save/`; history: search `docs/decisions.md` for "save format".
