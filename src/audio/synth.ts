@@ -111,6 +111,20 @@ export function playSound(kit: Kit, id: SoundId, intensity: number): void {
       noiseBurst(kit, at + 0.75, 0.15, filter(kit, 'lowpass', 1200), pop);
       return;
     }
+    case 'crush': {
+      // 2026-12-13: a hull giving way under the air: a low metal groan sliding down, a crumpling crackle, a dull thump.
+      const groan = envelope(kit, at, 0.4 * k, 0.06, 0.7);
+      const groanBand = filter(kit, 'bandpass', 260, 6);
+      groanBand.frequency.setValueAtTime(260, at);
+      groanBand.frequency.exponentialRampToValueAtTime(90, at + 0.7);
+      sweep(kit, at, 140, 55, 0.75, groanBand, 'sawtooth');
+      groanBand.connect(groan);
+      const crackle = envelope(kit, at + 0.12, 0.5 * k, 0.005, 0.35);
+      noiseBurst(kit, at + 0.12, 0.4, filter(kit, 'bandpass', 1400, 0.9), crackle);
+      const thump = envelope(kit, at + 0.14, 0.6 * k, 0.005, 0.45);
+      sweep(kit, at + 0.14, 90, 30, 0.45, thump);
+      return;
+    }
     case 'parachuteTorn': {
       const rip = envelope(kit, at, 0.45 * k, 0.01, 0.4);
       noiseBurst(kit, at, 0.45, filter(kit, 'highpass', 1500), rip);

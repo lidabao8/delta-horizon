@@ -526,11 +526,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (event.type === 'warpRefused' && concernsActive) warpRefusal = { reason: event.reason, atMs: performance.now() };
       if (!concernsActive || mode !== 'flight') continue;
       // A small camera shake at lift-off and staging (Milestone UX), never under reduced flashing or the lowest graphics.
-      if ((event.type === 'liftoff' || event.type === 'stageSeparated') && !settings.reducedFlashing && settings.graphics !== 'low') scene.shake(event.type === 'liftoff' ? 6 : 4);
+      if ((event.type === 'liftoff' || event.type === 'stageSeparated') && settings.screenShake && !settings.reducedFlashing && settings.graphics !== 'low') scene.shake(event.type === 'liftoff' ? 3 : 2);
       if (event.type === 'destroyed') {
         touchdown = noTouchdown();
         // Milestone LF: the crash is seen first: a hard shake, then the end screen after a few seconds.
-        if (!settings.reducedFlashing && settings.graphics !== 'low') scene.shake(14);
+        if (settings.screenShake && !settings.reducedFlashing && settings.graphics !== 'low') scene.shake(7);
         pendingCrash = { event, waitedS: 0 };
       }
       // A landing after a real flight gets a summary; settling back onto the pad does not.
@@ -1354,8 +1354,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
         // view's scale the zoom eases onto it, blended smoothly with the mouse, so the view never jumps between the two.
         mapView.setCraftZoom(flown ? MIN_ZOOM : null);
         mapView.zoomBy(event.deltaY, event.clientX, event.clientY);
-        flightAfterMap = Boolean(flown) && event.deltaY < 0 && mapView.followsCraft;
-      } else if (flown && event.deltaY > 0 && (scene.atFarthestZoom || mapAfterFlight !== null)) {
+        flightAfterMap = settings.zoomIntoMap && Boolean(flown) && event.deltaY < 0 && mapView.followsCraft;
+      } else if (settings.zoomIntoMap && flown && event.deltaY > 0 && (scene.atFarthestZoom || mapAfterFlight !== null)) {
         mapAfterFlight = Math.max(MAP_MIN_ZOOM, (mapAfterFlight ?? MIN_ZOOM) * Math.exp(-event.deltaY * 0.0015));
         scene.zoomBy(event.deltaY);
       } else {
@@ -1932,7 +1932,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
           if (mapAfterFlight !== null && (!flownNow || !scene.atFarthestZoom)) mapAfterFlight = null;
           if (mapAfterFlight !== null && scene.drawnAtFarthestZoom) setMapOpen(true, scene.zoomLevel, mapAfterFlight);
           // Milestone LF: zooming out toward the hand-over, the map's orbits, markers and labels fade in over the flight view.
-          const fade = mapFadeIn(scene.zoomLevel);
+          scene.separateMap = !settings.zoomIntoMap;
+          const fade = settings.zoomIntoMap ? mapFadeIn(scene.zoomLevel) : 0;
           const flown = mode === 'flight' ? activeVessel(scene.state) : undefined;
           if (mapOpen) {
             // Just handed over to the map: it draws itself now, so no frame shows the overlay (no stars, no world) in its place.

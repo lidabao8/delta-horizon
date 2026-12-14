@@ -6,6 +6,7 @@ export type SoundId =
   | 'stage'
   | 'parachute'
   | 'parachuteTorn'
+  | 'crush'
   | 'inflate'
   | 'touchdown'
   | 'explosion'
@@ -58,6 +59,9 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
     case 'parachuteDestroyed':
       return active ? cue('parachuteTorn') : null;
     case 'partLost':
+      // 2026-12-13: a part crushed by a gas giant's air groans and crumples, then the warning.
+      if (event.cause === 'pressure') return active ? cue('crush') : inFlightView ? cue('crush', 0.4) : null;
+      return active ? cue('warning', 0.9) : null;
     case 'engineFailed':
       return active ? cue('warning', 0.9) : null;
     case 'landed':

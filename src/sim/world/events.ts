@@ -164,6 +164,8 @@ export type SimEvent =
       readonly vesselId: string;
       readonly vesselName: string;
       readonly partName: string;
+      /** The part that gave way (2026-12-13: for the crush effect's place). */
+      readonly partId?: string;
       readonly cause: 'structure' | 'heat' | 'pressure' | 'impact';
     }
   | {

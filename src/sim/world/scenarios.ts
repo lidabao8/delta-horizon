@@ -165,7 +165,7 @@ function otherWorldScenarios(): Scenario[] {
       name: `Landed on ${id[0]!.toUpperCase()}${id.slice(1)}`,
       description:
         id === 'vesper'
-          ? "A capsule with a parachute standing on Vesper's ground (the air crushes tanks and engines, so the rocket itself cannot stand there)."
+          ? "A capsule with a parachute standing on Vesper's ground."
           : id === 'ember'
             ? "The whole rocket standing on Ember's night side (longitude 180° from the point facing Halcyon): safe from the day side's heat."
             : 'The whole rocket standing on the ground, fueled.',

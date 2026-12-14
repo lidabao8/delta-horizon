@@ -818,7 +818,7 @@ function advanceFlying(
       if (surface) blueprintNow = { ...blueprintNow, parts: blueprintNow.parts.filter((instance) => instance.id !== partId) };
       else if (part.parentId === null) return destroyAll();
       else cutAt = partId;
-      events.push({ type: 'partLost', timeS: endTimeS, vesselId: vessel.id, vesselName: vessel.name, partName: part.def.name, cause });
+      events.push({ type: 'partLost', timeS: endTimeS, vesselId: vessel.id, vesselName: vessel.name, partName: part.def.name, partId, cause });
     }
     return 'lost';
   };
@@ -840,8 +840,9 @@ function advanceFlying(
       const sound = speedOfSoundAt(body, endAltitudeM);
       if (sound !== null) areaM2 = fixedParams.drag.fixedM2 + (areaM2 - fixedParams.drag.fixedM2) * machMultiplier(tuning.transonicDrag, speedMS / sound);
     }
-    // Thick air crushes hollow parts (Milestone 11d: Vesper): the part furthest over its limit goes, with what hangs beyond it.
-    const crushed = crushedPart(massParts(assembly), air.pressurePa, tuning.structure);
+    // Thick air crushes hollow parts (Milestone 11d): the part furthest over its limit goes, with what hangs beyond it.
+    // 2026-12-13 (the user): only deep in a gas giant's air; Vesper's ground no longer crushes anything.
+    const crushed = body.gasGiant ? crushedPart(massParts(assembly), air.pressurePa, tuning.structure) : null;
     if (crushed && lose(crushed.instanceId, 'pressure') === 'destroyed') return { vessel: null, events };
     const loads = jointLoads(assembly, propellant, partThrusts(burning, air.pressurePa), q * areaM2, cosAttack, tuning.structure);
     const worst = worstJoint(loads);
@@ -863,7 +864,7 @@ function advanceFlying(
     const relY = v.y - body.rotationRateRadS * r.x;
     const speedMS = Math.hypot(relX, relY);
     const density = airAt(body, endAltitudeM).densityKgM3;
-    const flux = density > 0 && speedMS > 0 ? heatMultiplier * heatFluxWm2(tuning.heat, density, speedMS) : 0;
+    const flux = density > 0 && speedMS > 0 ? heatMultiplier * (body.atmosphere?.heatFactor ?? 1) * heatFluxWm2(tuning.heat, density, speedMS) : 0;
     const noseFirst = relX * Math.cos(next.angleRad) + relY * Math.sin(next.angleRad) >= 0;
     // A burning engine heats its own part by a small share of its jet power (thrust × exhaust speed / 2).
     let engineWatts: Record<string, number> | undefined;
@@ -1043,6 +1044,8 @@ function advanceLanded(
 /** Whether any foot could be on the ground: the centre of mass within the feet's reach (and a few metres) of the ground below it. */
 function nearGround(body: Body, r: Vec2, timeS: number, feet: readonly Foot[]): boolean {
   const reachM = feet.reduce((most, foot) => Math.max(most, Math.hypot(foot.alongM, foot.acrossM) + foot.strokeM), 0) + 5;
+  // 2026-12-13: a gas giant's ground is its floor (`surfaceRadiusM`).
+  if (body.gasGiant) return Math.hypot(r.x, r.y) - (body.radiusM - body.gasGiant.floorDepthM) < reachM;
   return Math.hypot(r.x, r.y) - body.radiusM - terrainHeightM(body, longitudeOf(body, r, timeS)) < reachM;
 }
 

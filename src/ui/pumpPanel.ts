@@ -82,6 +82,7 @@ export class PumpPanel {
   private from: string | null = null;
   private to: string | null = null;
   private lastKey = '';
+  private lastShape = '';
   private input: PumpPanelInput | null = null;
 
   constructor(onPump: (fromId: string, toId: string, amountKg: number) => void, onClose: () => void) {
@@ -134,6 +135,21 @@ export class PumpPanel {
     const key = `${rows.map((row) => `${row.id}:${Math.round(row.amountKg)}`).join('|')}/${this.from}/${this.to}/${refusal}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
+    // 2026-12-13: amounts change every frame while propellant flows; only a change of tanks, choice or refusal rebuilds the
+    // buttons (a rebuild between press and release lost the click), otherwise their labels are set in place.
+    const shape = `${rows.map((row) => row.id).join('|')}/${this.from}/${this.to}/${refusal}`;
+    const labelOf = (row: (typeof rows)[number]): string =>
+      `${row.id === this.from ? 'From · ' : row.id === this.to ? 'To · ' : ''}${row.label}  ${formatMass(row.amountKg)} / ${formatMass(row.capacityKg)}`;
+    if (shape === this.lastShape && this.list.children.length === rows.length) {
+      rows.forEach((row, index) => {
+        const item = this.list.children[index] as HTMLElement;
+        const label = labelOf(row);
+        if (item.textContent !== label) item.textContent = label;
+      });
+      this.status.set(refusal ?? '');
+      return;
+    }
+    this.lastShape = shape;
     this.list.replaceChildren(
       ...rows.map((row) => {
         const role = row.id === this.from ? ' pump-from' : row.id === this.to ? ' pump-to' : '';

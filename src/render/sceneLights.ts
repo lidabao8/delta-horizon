@@ -54,9 +54,10 @@ export function exhaustLightColor(kind: ExhaustKind, spool = 1): [number, number
 
 /** How bright, at full output, each kind of exhaust is, and how far its light reaches in nozzle widths. */
 const KIND_LIGHT: Readonly<Record<ExhaustKind, { readonly intensity: number; readonly reachWidths: number }>> = {
-  chemical: { intensity: 1.6, reachWidths: 2.4 },
-  fusion: { intensity: 2.2, reachWidths: 3.4 },
-  electric: { intensity: 0.45, reachWidths: 1.6 },
+  // 2026-12-13 (the user: "make light from engines more noticeable"): about 1.75× brighter and 1.6× the reach.
+  chemical: { intensity: 2.8, reachWidths: 3.9 },
+  fusion: { intensity: 3.6, reachWidths: 5.2 },
+  electric: { intensity: 0.7, reachWidths: 2.4 },
 };
 
 /** One burning engine as the light needs it, in the vessel's drawing frame (metres, y toward the nose). */
@@ -96,8 +97,9 @@ export function exhaustLight(source: ExhaustSource, vacuum: number, flicker = 1)
     g,
     b,
     // 2026-12-12: falls off with throttle as steeply as the flame does (same at full output).
+    // 2026-12-13: and more clearly with throttle: bright at full, dim at low (a tenth of full near 17% output).
     intensity: kind.intensity * out ** 1.3 * spool * thin * flicker,
-    reachM: w * kind.reachWidths * (0.55 + 0.45 * out ** 1.2) * (1 + 0.25 * vacuum),
+    reachM: w * kind.reachWidths * (0.4 + 0.6 * out ** 1.2) * (1 + 0.25 * vacuum),
     dirX: source.dirX,
     dirY: source.dirY,
     offsetM,
@@ -242,7 +244,8 @@ export function nozzleShadow(light: PointLight, x: number, y: number): number {
   const h = light.halfWidthM;
   const behind = smoothstep(0, 0.3 * h, -along);
   const inside = 1 - smoothstep(h * 0.85, h * 1.3, across);
-  return 1 - behind * inside;
+  // 2026-12-13: the flame's glow spills round the nozzle onto the part above, so the shadow keeps 45% of the light.
+  return 1 - 0.55 * behind * inside;
 }
 
 /**

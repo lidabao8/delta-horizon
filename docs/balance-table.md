@@ -151,17 +151,17 @@ KSP-style (Milestone KS): a subject is experiment × body × situation (× biome
 
 | Body | Landed | Flying low | Flying high | Space low | Space high | Biomes | Sponsorship × |
 |---|---:|---:|---:|---:|---:|---|---:|
-| cradle | 0.6 | 0.8 | 1 | 1.2 | 1.5 | Green coast, North pole, Launch plains, Dune seas, Badlands, South pole, Polar sea, Cold crags, Great ocean | 1 |
-| lumen | 4 | — | — | 3 | 2 | Dark maria, North pole, Highlands, Crater fields, South pole, Rille valleys | 4 |
+| cradle | 0.6 | 0.8 | 1 | 1.2 | 1.5 | Green coast, Launch plains, Dune seas, Badlands, Polar sea, Cold crags, Great ocean | 1 |
+| lumen | 4 | — | — | 3 | 2 | Dark maria, Highlands, Crater fields, Rille valleys | 4 |
 | halcyon | — | — | — | 25 | 2 | — | 2 |
-| ember | 13 | — | — | 10 | 8 | Noon plains, North pole, Dusk edge, Night side, South pole, Dawn edge | 3 |
-| vesper | 6 | 4.5 | 4.5 | 5 | 4 | Lowlands, North pole, Plateaus, Rift valleys, South pole, High peaks | 4 |
-| rust | 7 | 4.5 | 4.5 | 5.5 | 4 | Dust plains, North pole, Canyons, Frost plains, South pole, Old volcanoes | 4.5 |
-| pip | 3.5 | — | — | 2.5 | 2 | Salt flats, North pole, Ice ridges, Great basin, South pole, Frosted lowlands | 3 |
-| flint | 5 | — | — | 4 | 3 | Scarps, North pole, Gray plains, Polar crater, South pole, Long ridge | 3 |
-| ash | 5.5 | — | — | 4.5 | 3.5 | Cinder fields, North pole, Old vents, Ash dunes, South pole, Highlands | 3.5 |
-| squall | 9 | — | — | 7 | 5.5 | Lava lakes, North pole, Sulfur plains, Vent fields, South pole, Cold crust | 5 |
-| gale | 9.5 | — | — | 7.5 | 6 | Grooved terrain, North pole, Dark plains, Bright rays, South pole, Ice cliffs | 5 |
-| rime | 11 | — | — | 8 | 6.5 | Frost plains, North pole, Great crater, Ridges, South pole, Far side | 5.5 |
-| veil | 12 | 9 | 8 | 8.5 | 7 | Methane lakes, North pole, Dune belt, Shorelines, South pole, Ice highlands | 6 |
-| glint | 13 | — | — | 10 | 8 | Geyser fields, North pole, Pitted terrain, Nitrogen frost, South pole, Smooth plains | 6.5 |
+| ember | 13 | — | — | 10 | 8 | Noon plains, Dusk edge, Night side, Dawn edge | 3 |
+| vesper | 6 | 4.5 | 4.5 | 5 | 4 | Lowlands, Plateaus, Rift valleys, High peaks | 4 |
+| rust | 7 | 4.5 | 4.5 | 5.5 | 4 | Dust plains, Canyons, Frost plains, Old volcanoes | 4.5 |
+| pip | 3.5 | — | — | 2.5 | 2 | Salt flats, Ice ridges, Great basin, Frosted lowlands | 3 |
+| flint | 5 | — | — | 4 | 3 | Scarps, Gray plains, Polar crater, Long ridge | 3 |
+| ash | 5.5 | — | — | 4.5 | 3.5 | Cinder fields, Old vents, Ash dunes, Highlands | 3.5 |
+| squall | 9 | — | — | 7 | 5.5 | Lava lakes, Sulfur plains, Vent fields, Cold crust | 5 |
+| gale | 9.5 | — | — | 7.5 | 6 | Grooved terrain, Dark plains, Bright rays, Ice cliffs | 5 |
+| rime | 11 | — | — | 8 | 6.5 | Frost plains, Great crater, Ridges, Far side | 5.5 |
+| veil | 12 | 9 | 8 | 8.5 | 7 | Methane lakes, Dune belt, Shorelines, Ice highlands | 6 |
+| glint | 13 | — | — | 10 | 8 | Geyser fields, Pitted terrain, Nitrogen frost, Smooth plains | 6.5 |

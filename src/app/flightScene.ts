@@ -2,7 +2,7 @@ import { cloudDriftRad } from '../render/cloudField';
 import { heightAboveGroundM, terrainHeightM } from '../sim/bodies/terrain';
 import { massParts, type Assembly } from '../sim/vessel/assemble';
 import { nightFraction } from '../render/flightView/night';
-import { VerticalAlignment, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, easeZoom, mapFadeIn, northUpBlend, zoomByWheel, type Camera } from '../render/camera';
+import { VerticalAlignment, alignmentBand, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, easeZoom, mapFadeIn, northUpBlend, zoomByWheel, type Camera } from '../render/camera';
 import { CameraTurn } from '../render/cameraTurn';
 
 /** The flight camera's ways of turning (Milestone UX). */
@@ -160,6 +160,8 @@ export class FlightScene {
   private frameDtS = 0;
   /** How the flight camera turns (Milestone UX): Auto (local vertical up near the ground), Chase (the nose up) or Free (north up). */
   private cameraMode: CameraMode = 'auto';
+  /** 2026-12-13 (the user): the map is a separate screen (setting "Zoom out into the map" off): zooming out never fades into it or turns north up. */
+  separateMap = false;
   /** Zoom to fit the flown vessel on the next frame (Milestone UX). */
   private fitPending = false;
   /** A short shake at lift-off and staging (Milestone UX): when it started (ms) and how big (pixels). Drawing only. */
@@ -462,6 +464,22 @@ export class FlightScene {
         if (at) blewUpAt.set(event.vesselId, at);
         this.view.explode(event.longitudeRad, event.timeS, Math.max(3, sizeM * 0.55), at);
       }
+      // 2026-12-13: a part crushed by a gas giant's air caves in where it was.
+      if (event.type === 'partLost' && event.cause === 'pressure' && event.partId) {
+        const lost = findVessel(before, event.vesselId);
+        if (lost) {
+          const assembly = vesselAssembly(lost, this.sim.catalog);
+          const part = assembly.allParts.find((candidate) => candidate.instanceId === event.partId);
+          if (part) {
+            const props = massProps(assembly, lost.propellant);
+            const { r, angleRad } = vesselKinematics(lost, before.timeS, this.sim);
+            const alongM = part.centreM - props.comM;
+            const acrossM = part.acrossM - props.comAcrossM;
+            const at = { x: r.x + Math.cos(angleRad) * alongM - Math.sin(angleRad) * acrossM, y: r.y + Math.sin(angleRad) * alongM + Math.cos(angleRad) * acrossM };
+            this.view.crush(at, Math.max(part.diameterM, part.heightM * 0.6));
+          }
+        }
+      }
       if (event.vesselId !== before.activeVesselId) continue;
       if (event.type === 'liftoff' && !this.liftedOff) {
         // The moment just before lift-off is what "revert to launch" returns to.
@@ -634,7 +652,7 @@ export class FlightScene {
     const flags = (this.world.flags ?? []).filter((flag) => flag.bodyId === body.id);
     const frame: FlightFrame = {
       camera,
-      mapFade: mapFadeIn(this.zoom),
+      mapFade: this.separateMap ? 0 : mapFadeIn(this.zoom),
       body,
       bodyRotationRad: bodyRotationAt(body, timeS),
       timeS,
@@ -1341,16 +1359,12 @@ export class FlightScene {
   private cameraFor(focus: Vec2, body: Body, screenWidth: number, screenHeight: number, flownAngleRad: number | null): Camera {
     const tuning = this.sim.catalog.tuning.camera;
     // Auto keeps its alignment up to date in every mode, so switching back does not jump.
-    const autoRad = this.alignment.update(
-      Math.atan2(focus.y, focus.x),
-      Math.hypot(focus.x, focus.y) - body.radiusM,
-      tuning.alignToVerticalBelowM,
-      tuning.alignBlendOutByM,
-    );
+    const band = alignmentBand(body.atmosphere?.topAltitudeM, tuning.alignToVerticalBelowM, tuning.alignBlendOutByM);
+    const autoRad = this.alignment.update(Math.atan2(focus.y, focus.x), Math.hypot(focus.x, focus.y) - body.radiusM, band.fullBelowM, band.noneAboveM);
     // The world direction π/2 + rotationRad is up the screen: Chase puts the nose there, Free keeps world +y there.
     const turnedRad = this.cameraMode === 'chase' && flownAngleRad !== null ? flownAngleRad - Math.PI / 2 : this.cameraMode === 'free' ? 0 : autoRad;
     // Milestone LF: zoomed far out, the view turns north up, so it meets the map (which never turns) without a jump.
-    const aimRad = towardNorth(turnedRad, northUpBlend(this.zoom));
+    const aimRad = this.separateMap ? turnedRad : towardNorth(turnedRad, northUpBlend(this.zoom));
     // 2026-12-12: the turn follows its aim with a little inertia (easing in and out, no snap). Chase follows the nose more
     // tightly so steering never feels slow. In rails warp the ground and the orbit can turn faster than any easing can follow,
     // and in physics warp a spinning nose can, so there it is exact.
@@ -1358,7 +1372,7 @@ export class FlightScene {
     const exact = isRailsWarp(this.world, tuningAll) || (this.cameraMode === 'chase' && warpFactor(this.world, tuningAll) > 1);
     const easedRad = exact ? (this.turn.reset(), aimRad) : this.turn.update(aimRad, this.frameDtS, this.cameraMode === 'chase' ? CHASE_TURN_STIFFNESS : TURN_STIFFNESS);
     // Right at the hand-over to the map the view is exactly north up, even if a fast scroll got there before the easing did.
-    const rotationRad = towardNorth(easedRad, smooth01(Math.log((MIN_ZOOM * 3) / this.zoom) / Math.log(3)));
+    const rotationRad = this.separateMap ? easedRad : towardNorth(easedRad, smooth01(Math.log((MIN_ZOOM * 3) / this.zoom) / Math.log(3)));
     return { focus, zoom: this.zoom, rotationRad, screenWidth, screenHeight };
   }
 

@@ -26,6 +26,11 @@ export interface PlumeState {
   readonly spool?: number;
   /** An electric (ion) thruster (2026-12-12): its beam of ionised xenon glows a faint blue, not like a chemical flame. */
   readonly electric?: boolean;
+  /**
+   * 2026-12-13: a cut flame letting go of the nozzle, 0 attached to 1 gone (`plumeEase.ts`): its near end drifts down toward
+   * the tail with a rounded end, the tail runs on a little, and it fades.
+   */
+  readonly detach?: number;
 }
 
 export interface PlumeColors {
@@ -74,39 +79,51 @@ export function drawPlume(g: Graphics, plume: PlumeState): void {
       // A spooling fusion plume surges and sputters as the plasma settles.
       spooling * (0.12 * Math.sin(plume.timeS * 23) + 0.08 * Math.sin(plume.timeS * 59 + 2.1));
   const w = plume.nozzleWidthM;
+  const detach = Math.min(1, Math.max(0, plume.detach ?? 0));
+  if (detach >= 1) return;
   const shape = plumeShape(plume.output, plume.vacuum, w);
-  const fullLengthM = shape.lengthM * flicker;
+  const fullLengthM = shape.lengthM * flicker * (1 + 0.35 * detach);
   // The flame stops at the ground and spreads out along it instead.
   const lengthM = Math.min(fullLengthM, Math.max(0.15, plume.clearanceM));
   const blocked = 1 - lengthM / fullLengthM;
   const bulgeM = shape.bulgeM * (1 + 1.2 * blocked);
 
-  const flame = (length: number, exit: number, bulge: number): number[] => [
-    -exit / 2,
-    0,
-    -bulge / 2,
-    -length * 0.22,
-    -bulge * 0.28,
-    -length * 0.62,
-    0,
-    -length,
-    bulge * 0.28,
-    -length * 0.62,
-    bulge / 2,
-    -length * 0.22,
-    exit / 2,
-    0,
-  ];
+  // The near end of a cut flame (m below the nozzle), the same for every layer, so the inner ones go first.
+  const startM = detach * lengthM * 0.8;
+  const fade = 1 - detach;
+  const flame = (length: number, exit: number, bulge: number): number[] => {
+    if (startM <= 0) {
+      return [-exit / 2, 0, -bulge / 2, -length * 0.22, -bulge * 0.28, -length * 0.62, 0, -length, bulge * 0.28, -length * 0.62, bulge / 2, -length * 0.22, exit / 2, 0];
+    }
+    if (startM >= length * 0.92) return [];
+    const y = (f: number): number => -(startM + (length - startM) * f);
+    // Off the nozzle, the near end rounds into a cap as wide as the flame's body.
+    const e = exit + (bulge * 0.7 - exit) * Math.min(1, detach * 2.5);
+    return [
+      -e / 2, y(0),
+      -bulge / 2, y(0.22),
+      -bulge * 0.28, y(0.62),
+      0, y(1),
+      bulge * 0.28, y(0.62),
+      bulge / 2, y(0.22),
+      e / 2, y(0),
+      e * 0.3, y(0) + e * 0.32,
+      -e * 0.3, y(0) + e * 0.32,
+    ];
+  };
+  const fill = (g2: Graphics, points: number[], color: number, alpha: number): void => {
+    if (points.length > 0 && alpha * fade > 0.005) g2.poly(points).fill({ color, alpha: alpha * fade });
+  };
 
   const colors = plumeColors(plume.fusion, plume.spool, plume.electric);
 
-  g.poly(flame(lengthM, w, bulgeM)).fill({ color: colors.outer, alpha: shape.outerAlpha });
-  g.poly(flame(lengthM * 0.62, w * 0.7, bulgeM * 0.55)).fill({ color: colors.outer, alpha: 0.75 });
-  g.poly(flame(lengthM * 0.34, w * 0.45, bulgeM * 0.3)).fill({ color: colors.core, alpha: 0.95 });
+  fill(g, flame(lengthM, w, bulgeM), colors.outer, shape.outerAlpha);
+  fill(g, flame(lengthM * 0.62, w * 0.7, bulgeM * 0.55), colors.outer, 0.75);
+  fill(g, flame(lengthM * 0.34, w * 0.45, bulgeM * 0.3), colors.core, 0.95);
   // Milestone LF: a white-hot throat just below the nozzle.
-  g.poly(flame(lengthM * 0.14, w * 0.6, bulgeM * 0.22)).fill({ color: colors.throat, alpha: 0.9 });
+  fill(g, flame(lengthM * 0.14, w * 0.6, bulgeM * 0.22), colors.throat, 0.9);
 
-  if (plume.diamonds && blocked === 0) {
+  if (plume.diamonds && blocked === 0 && detach === 0) {
     for (const diamond of shockDiamonds(plume.output, plume.vacuum, w, lengthM)) {
       g.poly([0, -diamond.y + w * 0.3, diamond.widthM, -diamond.y, 0, -diamond.y - w * 0.3, -diamond.widthM, -diamond.y]).fill({ color: colors.core, alpha: 0.55 });
     }
@@ -114,7 +131,7 @@ export function drawPlume(g: Graphics, plume: PlumeState): void {
 
   if (blocked > 0) {
     const spreadM = w * (1.2 + 5 * blocked) * flicker;
-    g.ellipse(0, -lengthM, spreadM, w * 0.3).fill({ color: colors.outer, alpha: 0.45 });
-    g.ellipse(0, -lengthM, spreadM * 0.5, w * 0.16).fill({ color: colors.core, alpha: 0.7 });
+    g.ellipse(0, -lengthM, spreadM, w * 0.3).fill({ color: colors.outer, alpha: 0.45 * fade });
+    g.ellipse(0, -lengthM, spreadM * 0.5, w * 0.16).fill({ color: colors.core, alpha: 0.7 * fade });
   }
 }

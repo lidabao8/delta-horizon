@@ -356,7 +356,7 @@ export class MapView {
   }
 
   /** A world's clouds: the ring made once in its own frame, placed and scaled to the screen (y down), each slice tinted. */
-  private showClouds(body: MapBody, at: Vec2, k: number, sunRad: number): void {
+  private showClouds(body: MapBody, at: Vec2, k: number, sunRad: number, arc: { readonly fromRad: number; readonly toRad: number } | null): void {
     let ring = this.cloudRings.get(body.id);
     if (!ring) {
       ring = new CloudRingView(`${body.id}:${body.radiusM}:${body.atmosphereM}`, body.radiusM, body.atmosphereM);
@@ -371,6 +371,7 @@ export class MapView {
     ring.container.rotation = -turn;
     // Dusk and night change smoothly across the clouds (2026-12-13), not slice by slice.
     ring.tint(body.cloudColor!, turn, sunRad);
+    ring.cull(arc, turn);
   }
 
   /**
@@ -627,7 +628,7 @@ export class MapView {
         const lit = body.position.x !== 0 || body.position.y !== 0;
         const sunRad = Math.atan2(-body.position.y, -body.position.x);
         if (radiusPx >= 4 && lit) drawNight(pg, shape, sunRad, piece);
-        if (body.cloudColor !== undefined && body.atmosphereM > 0 && radiusPx >= 12) this.showClouds(body, at, k, sunRad);
+        if (body.cloudColor !== undefined && body.atmosphereM > 0 && radiusPx >= 12) this.showClouds(body, at, k, sunRad, piece);
         if (body.rings) drawPlanetRings(pg, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
       } else {
         // The star: a bright polygon with a soft corona that fades out smoothly (the two old rings, blended into one gradient).

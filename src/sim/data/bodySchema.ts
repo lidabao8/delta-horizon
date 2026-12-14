@@ -21,6 +21,11 @@ const AtmosphereSchema = z.strictObject({
    * so a vessel skimming the top of the atmosphere slowly loses speed. Below it nothing changes. Absent: thins to the top.
    */
   thinAirFromM: positive.optional(),
+  /**
+   * 2026-12-13 (the user: "tune reentry so that you need a heat shield more for Vesper and higher-atmosphere planets"): how much
+   * hotter this air makes re-entry than the common formula, a plain multiplier on the heat flux. Absent: 1.
+   */
+  heatFactor: positive.optional(),
   /** Air temperature (Milestone 10): sea-level value, how fast it falls with height, and the coldest it gets. It sets the speed of sound. */
   temperature: z
     .strictObject({

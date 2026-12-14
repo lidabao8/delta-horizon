@@ -250,7 +250,7 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     plasmaBlackout:
       sim.catalog.tuning.heat?.blackoutFluxWm2 !== undefined &&
       air.densityKgM3 > 0 &&
-      heatMultiplier * heatFluxWm2(sim.catalog.tuning.heat, air.densityKgM3, surfaceSpeedMS) >= sim.catalog.tuning.heat.blackoutFluxWm2,
+      heatMultiplier * (body.atmosphere?.heatFactor ?? 1) * heatFluxWm2(sim.catalog.tuning.heat, air.densityKgM3, surfaceSpeedMS) >= sim.catalog.tuning.heat.blackoutFluxWm2,
   };
 }
 

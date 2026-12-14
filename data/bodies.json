@@ -53,6 +53,7 @@
         "scaleHeightM": 12000,
         "topAltitudeM": 140000,
         "thinAirFromM": 129000,
+        "heatFactor": 150,
         "temperature": {
           "seaLevelK": 400,
           "lapseKPerM": 0.0008,

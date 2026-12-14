@@ -177,6 +177,8 @@ export function showSettings(overlay: Overlay, host: SettingsHost): void {
       row('Color-vision-safe colors', checkbox(settings.colorSafe, (colorSafe) => change({ colorSafe })), 'Markers also differ by shape.'),
       row('Snap tank sizes', checkbox(settings.snapTankSizes, (snapTankSizes) => change({ snapTankSizes })), 'In the builder, tank handles move in fixed steps. Off: any size to 0.01 m.'),
       row('End screen after a landing or crash', checkbox(settings.autoEndScreen, (autoEndScreen) => change({ autoEndScreen })), 'On: the flight report opens by itself. Off: keep looking around, then choose End flight in the pause menu.'),
+      row('Screen shake', checkbox(settings.screenShake, (screenShake) => change({ screenShake })), 'A small shake at lift-off and staging, a harder one when a vessel crashes.'),
+      row('Zoom out into the map', checkbox(settings.zoomIntoMap, (zoomIntoMap) => change({ zoomIntoMap })), 'On: zooming out of the flight view glides into the map. Off: the map is its own screen, opened with M or the Map button.'),
       row('Reduce flashing', checkbox(settings.reducedFlashing, (reducedFlashing) => change({ reducedFlashing })), 'Steadier flames and gentler explosions.'),
     ),
     section(

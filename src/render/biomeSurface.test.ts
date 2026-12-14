@@ -27,10 +27,10 @@ class Recorder {
 }
 
 describe('biome data', () => {
-  it('every rocky world has biomes that cover its whole surface once, each with a look, and a north and a south pole', () => {
+  it('every rocky world has biomes that cover its whole surface once, each with a look, and no pole biomes (removed 2026-12-13)', () => {
     for (const id of ROCKY) {
       const arcs = biomeArcsOf(regionsOf(id));
-      expect(arcs.length, id).toBeGreaterThanOrEqual(6);
+      expect(arcs.length, id).toBeGreaterThanOrEqual(4);
       let total = 0;
       arcs.forEach((arc, i) => {
         total += arc.toRad - arc.fromRad;
@@ -41,8 +41,8 @@ describe('biome data', () => {
       });
       expect(total, id).toBeCloseTo(2 * Math.PI, 9);
       const ids = arcs.map((arc) => arc.id);
-      expect(ids, id).toContain('northPole');
-      expect(ids, id).toContain('southPole');
+      expect(ids, id).not.toContain('northPole');
+      expect(ids, id).not.toContain('southPole');
     }
   });
 

@@ -277,7 +277,7 @@ void main(void) {
       vec2 q = p - (la.xy - ld.xy * ld.z);
       float alongFlame = dot(q, ld.xy);
       float sideways = abs(dot(q, vec2(-ld.y, ld.x)));
-      shadow = 1.0 - smoothstep(0.0, 0.3 * ld.w, -alongFlame) * (1.0 - smoothstep(ld.w * 0.85, ld.w * 1.3, sideways));
+      shadow = 1.0 - 0.55 * smoothstep(0.0, 0.3 * ld.w, -alongFlame) * (1.0 - smoothstep(ld.w * 0.85, ld.w * 1.3, sideways));
     }
     emit += lb.rgb * (lb.w * lambert * fall * shadow);
   }

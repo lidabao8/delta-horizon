@@ -139,6 +139,10 @@ export function lowestCorner(
   rotationRad?: number,
 ): { readonly altitudeM: number; readonly partId: string } {
   const hills = body.terrain !== null && rotationRad !== undefined;
+  // 2026-12-13: a gas giant has no ground at its cloud tops: its floor lies `floorDepthM` below (as rails warp and prediction
+  // already had it, `surfaceRadiusM`). Measured against the radius, a vessel crashed at the cloud tops and never reached the
+  // depths where the air crushes it.
+  const groundRadiusM = body.gasGiant ? body.radiusM - body.gasGiant.floorDepthM : body.radiusM;
   const axisX = Math.cos(angleRad);
   const axisY = Math.sin(angleRad);
   let lowest = Infinity;
@@ -149,7 +153,7 @@ export function lowestCorner(
         // `across` runs a quarter turn counter-clockwise from the axis.
         const x = r.x + axisX * along - axisY * across;
         const y = r.y + axisY * along + axisX * across;
-        const altitudeM = Math.hypot(x, y) - (hills ? body.radiusM + terrainHeightM(body, Math.atan2(y, x) - rotationRad!) : body.radiusM);
+        const altitudeM = Math.hypot(x, y) - (hills ? body.radiusM + terrainHeightM(body, Math.atan2(y, x) - rotationRad!) : groundRadiusM);
         if (altitudeM < lowest) {
           lowest = altitudeM;
           partId = rect.bottomPartId;

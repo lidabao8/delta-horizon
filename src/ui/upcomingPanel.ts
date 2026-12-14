@@ -53,6 +53,8 @@ export class UpcomingPanel {
   readonly element: HTMLElement;
   private readonly list = el('div', 'upcoming-list');
   private lastKey = '';
+  private lastShape = '';
+  private rows: readonly UpcomingRow[] = [];
 
   constructor(
     private readonly onWarp: (row: UpcomingRow) => void,
@@ -72,17 +74,32 @@ export class UpcomingPanel {
     const key = JSON.stringify(shown.map((row) => [row.vesselId, row.kind, Math.floor(row.atS - nowS), row.canWarp]));
     if (key === this.lastKey) return;
     this.lastKey = key;
+    // 2026-12-13: the countdowns tick each second; the rows (and their "Warp to" buttons) are only rebuilt when the events
+    // change, so a click is never lost to a rebuild between press and release.
+    const shape = JSON.stringify(shown.map((row) => [row.vesselId, row.kind, row.canWarp]));
+    this.rows = shown;
+    if (shape === this.lastShape && shown.length > 0) {
+      shown.forEach((row, index) => {
+        const item = this.list.children[index];
+        const when = item?.querySelector('.upcoming-when');
+        const what = item?.querySelector('.upcoming-what');
+        if (when) when.textContent = `in ${formatClock(Math.max(0, row.atS - nowS))}`;
+        if (what) what.textContent = `${row.vesselName}: ${upcomingWhat(row, bodyName)}`;
+      });
+      return;
+    }
+    this.lastShape = shape;
     if (shown.length === 0) {
       this.list.replaceChildren(el('div', 'upcoming-empty', 'Nothing ahead.'));
       return;
     }
     this.list.replaceChildren(
-      ...shown.map((row) => {
+      ...shown.map((row, index) => {
         const item = el('div', 'upcoming-item');
         const text = el('div', 'upcoming-text');
         text.append(el('div', 'upcoming-when', `in ${formatClock(Math.max(0, row.atS - nowS))}`), el('div', 'upcoming-what', `${row.vesselName}: ${upcomingWhat(row, bodyName)}`));
         item.append(text);
-        if (row.canWarp) item.append(button('Warp to', 'Warp until just before this', () => this.onWarp(row)));
+        if (row.canWarp) item.append(button('Warp to', 'Warp until just before this', () => this.onWarp(this.rows[index] ?? row)));
         return item;
       }),
     );

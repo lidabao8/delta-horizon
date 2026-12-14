@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easeZoom, MAX_ZOOM, MIN_ZOOM, VerticalAlignment, mapFadeIn, northUpBlend, viewRadiusM, worldToScreen, zoomByWheel, type Camera } from './camera';
+import { alignmentBand, easeZoom, MAX_ZOOM, MIN_ZOOM, VerticalAlignment, mapFadeIn, northUpBlend, viewRadiusM, worldToScreen, zoomByWheel, type Camera } from './camera';
 
 const camera = (overrides: Partial<Camera> = {}): Camera => ({
   focus: { x: 0, y: 640_000 },
@@ -137,5 +137,14 @@ describe('easeZoom (2026-12-12)', () => {
     expect(easeZoom(7.9999, 8, 1 / 60)).toBe(8);
     expect(easeZoom(1, 8, 2)).toBe(8);
     expect(easeZoom(1, 8, 0)).toBe(1);
+  });
+});
+
+describe('alignmentBand (2026-12-13)', () => {
+  it('levels the view as the vessel enters a world\'s air', () => {
+    expect(alignmentBand(70_000, 30_000, 60_000)).toEqual({ fullBelowM: 49_000, noneAboveM: 70_000 });
+  });
+  it('keeps the fixed band on an airless world', () => {
+    expect(alignmentBand(undefined, 30_000, 60_000)).toEqual({ fullBelowM: 30_000, noneAboveM: 60_000 });
   });
 });

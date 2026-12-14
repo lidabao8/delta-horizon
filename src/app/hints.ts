@@ -249,10 +249,10 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
       };
     case 'vesperAir':
       return {
-        title: 'Vesper: crushing air',
+        title: 'Vesper: thick, hot air',
         body:
-          "Vesper's air is twenty times thicker than Cradle's and gets heavier as you sink. It brakes a capsule very well (a parachute or even just drag), " +
-          'but it crushes hollow parts: tanks first, from about 19 km up, then engines. Drop them before you go deep, and land the capsule on its parachute.',
+          "Vesper's air is twenty times thicker than Cradle's. It brakes a capsule very well (a parachute or even just drag), " +
+          'but coming in fast it heats the leading part hard: bring a heat shield and keep it facing forward. Then land the capsule on its parachute.',
       };
     case 'rustAir':
       return {

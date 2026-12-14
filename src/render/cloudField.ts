@@ -187,6 +187,29 @@ export class CloudRingView {
 
   private readonly reachM: number;
 
+  /**
+   * 2026-12-13 (the user: "still low fps when zooming in on map"): shows only the slices (and their mask shapes) that fall in
+   * the world's wedge `arc` (radians in the world's axes, from its centre) when only a piece of the world is on screen; null
+   * shows the whole ring. `turnRad` as for `tint`.
+   */
+  cull(arc: { readonly fromRad: number; readonly toRad: number } | null, turnRad: number): void {
+    const shapes = this.shapes.children;
+    const half = Math.PI / CLOUD_SECTORS;
+    const mid = arc ? (arc.fromRad + arc.toRad) / 2 : 0;
+    const reach = arc ? Math.abs(arc.toRad - arc.fromRad) / 2 + half * 2 : 0;
+    this.slices.forEach((slice, s) => {
+      let shown = true;
+      if (arc) {
+        const centre = turnRad + ((s + 0.5) / CLOUD_SECTORS) * 2 * Math.PI;
+        const off = Math.abs(Math.atan2(Math.sin(centre - mid), Math.cos(centre - mid)));
+        shown = off <= reach;
+      }
+      slice.visible = shown;
+      const shape = shapes[s];
+      if (shape) shape.visible = shown;
+    });
+  }
+
   /** Colours the clouds: `turnRad` is how far the ring is turned, `sunRad` the star's direction (both in the world's axes). */
   tint(color: number, turnRad: number, sunRad: number | undefined): void {
     const ramp = cloudShadeRamp();

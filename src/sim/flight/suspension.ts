@@ -129,6 +129,8 @@ export function groundAt(body: Body, p: Vec2, rotationRad?: number): GroundAt {
   const radiusM = Math.hypot(p.x, p.y);
   const upX = p.x / radiusM;
   const upY = p.y / radiusM;
+  // 2026-12-13: a gas giant's ground is its floor, far below the cloud tops (as `surfaceRadiusM`).
+  if (body.gasGiant) return { depthM: body.radiusM - body.gasGiant.floorDepthM - radiusM, normal: { x: upX, y: upY } };
   if (body.terrain === null || rotationRad === undefined) return { depthM: body.radiusM - radiusM, normal: { x: upX, y: upY } };
   const longitudeRad = Math.atan2(p.y, p.x) - rotationRad;
   const groundM = body.radiusM + terrainHeightM(body, longitudeRad);

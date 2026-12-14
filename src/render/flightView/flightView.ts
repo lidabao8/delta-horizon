@@ -20,6 +20,7 @@ import { particleCap, type Quality } from '../effects/exhaust';
 import { ParticleLayer } from '../effects/particles';
 import { drawParachute } from './parachute';
 import { drawPlume } from './plume';
+import { plumeVisible, stepPlumeEase, type PlumeEase } from './plumeEase';
 import { SkyLayer } from './sky';
 import { placeOutline, vesselOutline } from './reentry';
 import { aeroTargets } from './aero';
@@ -198,6 +199,10 @@ interface VesselSprite {
   /** The plumes, behind the hull: one per burning engine, by engine id. */
   readonly plumeLayer: Container;
   readonly plumes: Map<string, Graphics>;
+  /** 2026-12-13: each flame's eased size, and the engine it was last drawn for (so a cut flame can fade off its nozzle). */
+  readonly plumeEase: Map<string, { ease: PlumeEase; source: PlumeSource }>;
+  /** When the plumes were last eased (ms, performance.now). */
+  plumeClockMs: number | null;
   readonly parachute: Graphics;
   /** The nozzles of gimbal engines, drawn apart from the hull so they can swing, by engine id. */
   readonly bellLayer: Container;
@@ -367,6 +372,7 @@ export class FlightView {
     const cos = Math.cos(rotation);
     const sin = Math.sin(rotation);
     if (this.particleDtS > 0) {
+      this.emitCrushes(frame.bodyRotationRad);
       this.particles.update(this.particleDtS, (x, y) => ({ x: x * cos - y * sin - camera.focus.x, y: x * sin + y * cos - camera.focus.y }), viewRadiusM(camera) * 1.2, (id, x, y) => {
         const pose = this.poses.get(id);
         if (!pose) return null;
@@ -716,6 +722,43 @@ export class FlightView {
     this.particles.setCap(particleCap(quality, reducedFlashing));
   }
 
+  /**
+   * 2026-12-13 (the user: "there should be an effect when they get crushed"): a part crushed by a gas giant's air, at `at`
+   * (body-centred, non-rotating, m), `sizeM` across. Drawn on the next frame: the part's grey hull caving in on itself,
+   * a ring of dust and vapour drawn inward, then fragments and a puff of spilled propellant thrown out.
+   */
+  crush(at: Vec2, sizeM: number): void {
+    this.pendingCrushes.push({ at, sizeM });
+  }
+
+  private readonly pendingCrushes: { readonly at: Vec2; readonly sizeM: number }[] = [];
+
+  private emitCrushes(bodyRotationRad: number): void {
+    const cos = Math.cos(-bodyRotationRad);
+    const sin = Math.sin(-bodyRotationRad);
+    for (const { at, sizeM } of this.pendingCrushes.splice(0)) {
+      if (this.particles.capacity === 0) continue;
+      const x = at.x * cos - at.y * sin;
+      const y = at.x * sin + at.y * cos;
+      const s = Math.max(1, sizeM);
+      // The hull caving in: a large grey blob that shrinks fast.
+      this.particles.emit({ x, y, vx: 0, vy: 0, lifeS: 0.35, startSizeM: s * 1.1, endSizeM: s * 0.15, startColor: 0xb8bcc4, endColor: 0x3a3c42, alpha: 0.9 });
+      for (let i = 0; i < 10; i += 1) {
+        const a = (i / 10) * Math.PI * 2 + 0.3;
+        // Dust drawn inward from all round the part...
+        this.particles.emit({ x: x + Math.cos(a) * s, y: y + Math.sin(a) * s, vx: -Math.cos(a) * s * 3, vy: -Math.sin(a) * s * 3, lifeS: 0.3, startSizeM: s * 0.35, endSizeM: s * 0.1, startColor: 0xd8d4cc, endColor: 0x8a8a90, alpha: 0.6 });
+        // ...then fragments of hull thrown out.
+        const speed = s * (1.5 + ((i * 37) % 7) / 4);
+        this.particles.emit({ x, y, vx: Math.cos(a + 0.2) * speed, vy: Math.sin(a + 0.2) * speed, lifeS: 1.1, startSizeM: s * 0.12, endSizeM: s * 0.06, startColor: 0x9a9ea6, endColor: 0x2a2c30, alpha: 0.95 });
+      }
+      // Spilled propellant flashing to vapour.
+      for (let i = 0; i < 4; i += 1) {
+        const a = (i / 4) * Math.PI * 2;
+        this.particles.emit({ x, y, vx: Math.cos(a) * s * 0.8, vy: Math.sin(a) * s * 0.8, lifeS: 1.6, startSizeM: s * 0.4, endSizeM: s * 2.2, startColor: 0xf2efe8, endColor: 0x9a9890, alpha: 0.5 });
+      }
+    }
+  }
+
   /** Starts an explosion on the ground at a body-fixed longitude. */
   explode(longitudeRad: number, timeS: number, sizeM: number, at?: Vec2): void {
     this.explosions.add(longitudeRad, timeS, sizeM, at);
@@ -754,9 +797,34 @@ export class FlightView {
   /** One plume per burning engine, each at its own nozzle; plumes of engines that stopped are removed. */
   private updatePlumes(sprite: VesselSprite, vessel: FrameVessel, frame: FlightFrame): void {
     const sources = sprite.assembly && vessel.engines.length > 0 ? plumeSources(sprite.assembly, vessel.engines) : [];
-    sprite.sources = sources;
+    // 2026-12-13: each flame eases toward its engine's output; a cut one lets go of its nozzle and fades (`plumeEase.ts`).
+    const nowMs = performance.now();
+    const dtS = sprite.plumeClockMs === null ? 0 : (nowMs - sprite.plumeClockMs) / 1000;
+    sprite.plumeClockMs = nowMs;
+    const burningNow = new Map(sources.map((source) => [source.id, source]));
+    const stillHere = new Set((sprite.assembly?.allParts ?? []).map((part) => part.instanceId));
+    const drawn: { source: PlumeSource; ease: PlumeEase }[] = [];
+    for (const id of new Set([...sprite.plumeEase.keys(), ...burningNow.keys()])) {
+      const current = burningNow.get(id);
+      const before = sprite.plumeEase.get(id);
+      // An engine that left the vessel (staged away) takes its flame with it.
+      if (!current && !stillHere.has(id)) {
+        sprite.plumeEase.delete(id);
+        continue;
+      }
+      const source = current ?? before!.source;
+      const ease = stepPlumeEase(before?.ease, current?.output ?? 0, dtS);
+      if (!current && !plumeVisible(ease)) {
+        sprite.plumeEase.delete(id);
+        continue;
+      }
+      sprite.plumeEase.set(id, { ease, source });
+      if (ease.shown > 1e-3) drawn.push({ source, ease });
+    }
+    // The light follows the flame as drawn.
+    sprite.sources = drawn.map(({ source, ease }) => ({ ...source, output: ease.shown * (1 - ease.detach) }));
     const lit = new Set<string>();
-    sources.forEach((source, index) => {
+    drawn.forEach(({ source, ease }, index) => {
       lit.add(source.id);
       let plume = sprite.plumes.get(source.id);
       if (!plume) {
@@ -777,7 +845,8 @@ export class FlightView {
       // A turned engine's flame points toward the nose (the drawing's flames point toward its tail).
       plume.rotation = (source.turnRad ?? (source.up ? Math.PI : 0)) + (sprite.bells.get(source.id)?.swingRad ?? 0);
       drawPlume(plume, {
-        output: source.output,
+        output: ease.shown,
+        detach: ease.detach,
         vacuum: 1 - Math.min(1, vessel.pressureFraction),
         nozzleWidthM: source.nozzleWidthM,
         // Each engine's flame flickers out of step with the others.
@@ -796,7 +865,8 @@ export class FlightView {
       const glow = plume.children[0] as Graphics | undefined;
       if (glow) {
         drawPlume(glow, {
-          output: source.output,
+          output: ease.shown,
+          detach: ease.detach,
           vacuum: 1 - Math.min(1, vessel.pressureFraction),
           nozzleWidthM: source.nozzleWidthM * 1.6,
           timeS: frame.timeS + index * 0.37,
@@ -905,7 +975,7 @@ export class FlightView {
         const emission = new Graphics();
         container.addChild(parachute, plumeLayer, lit, emission, marker);
         this.vesselLayer.addChild(container);
-        sprite = { container, lit, emission, sources: [], lighting, sun: 1, hull, plumeLayer, plumes: new Map(), parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, legsKey: '', panelsKey: '', inflation: new InflationTracker(), inflating: false, tier: 2, heightM: 0 };
+        sprite = { container, lit, emission, sources: [], lighting, sun: 1, hull, plumeLayer, plumes: new Map(), plumeEase: new Map(), plumeClockMs: null, parachute, bellLayer, bells: new Map(), gimbal: 0, lastR: null, debris: false, marker, blueprint: null, assembly: null, legsOut: -1, legsKey: '', panelsKey: '', inflation: new InflationTracker(), inflating: false, tier: 2, heightM: 0 };
         // A sphere already inflated when first seen (a load, a vessel coming into view) is drawn settled; only a change seen later animates.
         sprite.inflation.seedSettled(vessel.assembly, performance.now() / 1000);
         this.sprites.set(vessel.id, sprite);

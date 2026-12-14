@@ -24,8 +24,8 @@ describe('landing on the new worlds with only a player’s controls', () => {
 });
 
 /**
- * Vesper (Milestone 11d): its thick air stops a capsule fast, but crushes tanks and engines, so what lands is the capsule with
- * its parachute (and a heat shield for a fast entry). Flown with only the controls a player has: SAS prograde, the stage key.
+ * Vesper (Milestone 11d): its thick air stops a capsule fast; since 2026-12-13 it no longer crushes tanks and engines, and it heats
+ * an entry hard, so what lands is a capsule with its parachute and a heat shield. Flown with only the controls a player has: SAS prograde, the stage key.
  */
 describe('entering Vesper’s air', () => {
   const sim2 = sim;
@@ -50,19 +50,19 @@ describe('entering Vesper’s air', () => {
     return { events, peakHeat, landed };
   }
 
-  it('a capsule with a heat shield entering at 2,700 m/s comes down under its parachute, well within the shield’s limit', () => {
-    const { events, peakHeat, landed } = enter(true, 2700, 500);
+  // 2026-12-13 (the user: "you need a heat shield more for Vesper"): Vesper's air heats 150 times harder (`heatFactor`), so a
+  // shield is needed coming down from orbit, and it copes up to about 2,300 m/s (was 2,700 m/s before).
+  it('a capsule with a heat shield entering at 2,300 m/s comes down under its parachute, well within the shield’s limit', () => {
+    const { events, peakHeat, landed } = enter(true, 2300, 450);
     expect(events.some((event) => event.type === 'destroyed')).toBe(false);
     expect(events.some((event) => event.type === 'partLost')).toBe(false);
     expect(peakHeat).toBeLessThan(0.9);
     expect(landed).toBe(true);
   }, 120_000);
 
-  it('a slower entry (2,000 m/s) needs no shield at all: the air does the braking', () => {
-    const { events, peakHeat, landed } = enter(false, 2000, 400);
-    expect(events.some((event) => event.type === 'destroyed')).toBe(false);
-    expect(peakHeat).toBeLessThan(0.2);
-    expect(landed).toBe(true);
+  it('without a shield, even a slower entry from orbit (2,000 m/s) burns the capsule (2026-12-13; it used to need none)', () => {
+    const { events } = enter(false, 2000, 400);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'destroyed', cause: 'heat' }));
   }, 120_000);
 
   it('known limit: the direct arrival speed of a Hohmann transfer (about 3,000 m/s) on a steep path burns the capsule even with a shield, so a capture burn or a shallow pass comes first', () => {

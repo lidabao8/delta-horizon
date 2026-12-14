@@ -17,7 +17,7 @@ export const MILESTONE_HOW: Readonly<Record<MilestoneId, string>> = {
   halcyonOrbit: 'Leave Cradle’s sphere of influence and coast around Halcyon, the star.',
   pipVisit: 'Reach Pip’s sphere of influence.',
   emberLanding: 'Land on Ember, the hot world nearest Halcyon.',
-  vesperLanding: 'Land on Vesper, under its crushing air.',
+  vesperLanding: 'Land on Vesper, under its thick air.',
   rustLanding: 'Land on Rust, the red world.',
   rustMoonLanding: 'Land on Flint or Ash, the moons of Rust.',
   firstSatellite: 'Put a probe (no capsule) with charge into orbit.',

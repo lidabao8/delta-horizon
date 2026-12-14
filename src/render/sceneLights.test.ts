@@ -41,6 +41,13 @@ describe('engine light', () => {
     expect(exhaustLight(engine({ kind: 'electric' }), 1)!.intensity).toBeLessThan(exhaustLight(engine(), 1)!.intensity);
   });
 
+  it('is bright at full throttle and dim at low throttle', () => {
+    const full = exhaustLight(engine(), 0)!;
+    const low = exhaustLight({ ...engine(), output: 0.2 }, 0)!;
+    expect(low.intensity).toBeLessThan(full.intensity * 0.15);
+    expect(low.reachM).toBeLessThan(full.reachM * 0.6);
+  });
+
   it('lights a face turned toward the flame, not one turned away, and less the farther it is', () => {
     const light = exhaustLight(engine(), 0)!;
     // A booster's side beside the flame, facing it (normal toward −x from x = 1.5).
@@ -49,17 +56,18 @@ describe('engine light', () => {
     const far = pointLightAt(light, [8, -0.5, 0.3], [-1, 0, 0]);
     expect(facing).toBeGreaterThan(0.4);
     expect(away).toBeLessThan(facing * 0.3);
-    expect(far).toBeLessThan(facing * 0.2);
+    expect(far).toBeLessThan(facing * 0.3);
   });
 
-  it('is hidden by its own engine from what stands straight above the nozzle, but not from what is beside it', () => {
+  it('is partly hidden by its own engine from what stands straight above the nozzle, but not from what is beside it', () => {
     const light = exhaustLight(engine(), 0)!;
-    expect(nozzleShadow(light, 0, 1)).toBeLessThan(0.05);
+    // 2026-12-13: the flame's glow spills round the nozzle, so the part above keeps 45% of the light.
+    expect(nozzleShadow(light, 0, 1)).toBeCloseTo(0.45, 2);
     expect(nozzleShadow(light, 1.2, 1)).toBeGreaterThan(0.95);
     expect(nozzleShadow(light, 0, -1)).toBe(1);
-    // A tank straight above its own engine gets next to nothing from the flame; the same tank off to the side does.
-    expect(pointLightAt(light, [0, 2, 0.5], [0, 0, 1])).toBeLessThan(0.02);
-    expect(pointLightAt(light, [1.6, 2, 0.5], [0, 0, 1])).toBeGreaterThan(0.05);
+    // A tank straight above its own engine gets less from the flame than the same tank off to the side.
+    expect(pointLightAt(light, [0, 2, 0.5], [0, 0, 1])).toBeLessThan(pointLightAt(light, [1.6, 2, 0.5], [0, 0, 1]));
+    expect(pointLightAt(light, [0, 2, 0.5], [0, 0, 1])).toBeGreaterThan(0.02);
   });
 });
 
