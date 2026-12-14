@@ -12,6 +12,7 @@
   "velocityReferenceSwitchAltitudeM": 30000,
   "physicsWarpLevels": [1, 2, 3, 4, 8, 16],
   "railsWarpLevels": [100, 1000, 10000, 100000, 1000000],
+  "deepSpaceWarpLevels": [10000000, 100000000],
   "warpToFactor": 100000,
   "fastWarp": { "enginesUpToFactor": 4, "dropToFactor": 4, "dropWithinImpactS": 10, "dropBelowM": 500 },
   "maxPredictedPatches": 5,

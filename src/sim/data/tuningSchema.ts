@@ -26,6 +26,11 @@ export const TuningSchema = z
     /** Whole numbers of fixed steps per frame. The first must be 1 (normal speed). */
     physicsWarpLevels: z.array(z.number().int().positive()).min(1),
     railsWarpLevels: z.array(positive).min(1),
+    /**
+     * Milestone N: the deep warp levels (10⁷×, 10⁸×), rails levels offered only between the stars. They come after the rails
+     * levels in the list, so every saved level keeps its meaning.
+     */
+    deepSpaceWarpLevels: z.array(positive),
     /** The rails level "warp to" and the scripted pilot use (Milestone 11c: the faster interplanetary level above it is chosen by hand). */
     warpToFactor: positive,
     /**
@@ -229,6 +234,9 @@ export const TuningSchema = z
     const topPhysics = Math.max(...tuning.physicsWarpLevels);
     if (tuning.railsWarpLevels.some((level) => level <= topPhysics)) {
       ctx.addIssue({ code: 'custom', path: ['railsWarpLevels'], message: `must all be faster than the top physics level (${topPhysics})` });
+    }
+    if (!ascending(tuning.deepSpaceWarpLevels) || tuning.deepSpaceWarpLevels.some((level) => level <= Math.max(...tuning.railsWarpLevels))) {
+      ctx.addIssue({ code: 'custom', path: ['deepSpaceWarpLevels'], message: 'must be in ascending order and faster than every rails level' });
     }
     if (!tuning.railsWarpLevels.includes(tuning.warpToFactor)) {
       ctx.addIssue({ code: 'custom', path: ['warpToFactor'], message: 'must be one of the rails warp levels' });
