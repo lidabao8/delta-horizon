@@ -45,7 +45,8 @@ const NEWTON_STEP_TOLERANCE = 1e-11;
 /**
  * Advances a two-body orbit by `dtS` seconds (which may be negative) using
  * universal variables, so ellipses, parabolas and hyperbolas share one path.
- * A zero `dtS` returns the input state untouched, bit for bit.
+ * A zero `dtS` returns the input state untouched, bit for bit. With `mu` zero
+ * (Milestone N, the Neighborhood) the path is the straight line r + v·dt.
  */
 export const propagateKepler = (state: StateVector, mu: number, dtS: number): StateVector =>
   propagate(state, mu, dtS, 'newton');
@@ -64,6 +65,8 @@ function propagate(
   solver: 'newton' | 'bracketed',
 ): StateVector {
   if (dtS === 0) return state;
+  // Milestone N: no gravity (the space between the stars) is a straight line. No caller before it passed μ = 0.
+  if (mu === 0) return { r: vaddScaled(state.r, state.v, dtS), v: state.v };
 
   const r0 = vlen(state.r);
   const sqrtMu = Math.sqrt(mu);

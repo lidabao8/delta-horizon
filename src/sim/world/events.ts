@@ -85,6 +85,8 @@ export type SimEvent =
   | { readonly type: 'vesselRecovered'; readonly timeS: number; readonly vesselId: string; readonly vesselName: string }
   | { readonly type: 'flightEnded'; readonly timeS: number; readonly vesselId: string; readonly vesselName: string }
   | { readonly type: 'nodeCompleted'; readonly timeS: number; readonly vesselId: string }
+  /** Milestone N: a maneuver node cannot be placed between the stars (no conic to place it on) until Milestone R's planner. */
+  | { readonly type: 'nodeRefused'; readonly timeS: number; readonly vesselId: string; readonly reason: 'interstellar' }
   /** A burn program ended (2026-12-05): its target reached, no engine to burn, taken over by the player, or out of reach. */
   | { readonly type: 'burnProgramEnded'; readonly timeS: number; readonly vesselId: string; readonly kind: BurnProgramKind; readonly reason: BurnProgramEnd }
   | {

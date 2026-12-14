@@ -52,7 +52,8 @@ export type BurnProgram =
 export type BurnProgramKind = BurnProgram['kind'];
 
 /** Why a program ended. */
-export type BurnProgramEnd = 'done' | 'noEngine' | 'takenOver' | 'unreachable' | FlipRefusal;
+/** `noOrbit` (Milestone N): between the stars only Burn for Δv (and flip and burn's own refusal) applies; the rest need a conic. */
+export type BurnProgramEnd = 'done' | 'noEngine' | 'takenOver' | 'unreachable' | 'noOrbit' | FlipRefusal;
 
 /** A program is done with less than this left (m/s). */
 export const PROGRAM_DONE_MS = 0.1;

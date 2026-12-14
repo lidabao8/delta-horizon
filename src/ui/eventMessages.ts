@@ -177,6 +177,8 @@ export function eventMessage(
       return { text: `${event.vesselName}: flight ended`, tone: 'info' };
     case 'nodeCompleted':
       return concernsActive ? { text: 'Maneuver complete', tone: 'good' } : null;
+    case 'nodeRefused':
+      return concernsActive ? { text: 'Maneuver nodes cannot be placed between the stars yet: there is no orbit to put them on', tone: 'bad' } : null;
     case 'burnProgramEnded':
       return concernsActive ? burnProgramEndedMessage(event.kind, event.reason) : null;
     case 'experimentDone': {
@@ -323,6 +325,8 @@ export function burnProgramEndedMessage(kind: BurnProgramKind, reason: BurnProgr
       return { text: `${name} stopped: you took the controls`, tone: 'info' };
     case 'unreachable':
       return { text: `${name} stopped: a solid motor cannot be throttled`, tone: 'bad' };
+    case 'noOrbit':
+      return { text: `${name} needs an orbit. Between the stars only Burn for Δv works for now`, tone: 'bad' };
     case 'root':
       return { text: `${name}: choose a planet or moon, not the star`, tone: 'bad' };
     case 'interstellar':

@@ -13,7 +13,7 @@ import { staysUpright, type PartDef } from '../sim/data/partSchema';
 import type { Vec2 } from '../sim/math/vec2';
 import { blankWorkbench, emptyWorkbench, type LoosePiece, type Workbench } from '../sim/save/workbench';
 import { structureNote, structurePreview } from '../sim/vessel/structurePreview';
-import { getBody } from '../sim/bodies/system';
+import { getBody, surfaceGravityMS2 } from '../sim/bodies/system';
 import { acrossSpanM, alongSpanM, assemble, massParts, type Assembly, type StackPart } from '../sim/vessel/assemble';
 import { designIssues } from '../sim/vessel/blueprint';
 import {
@@ -994,7 +994,7 @@ export class BuilderScene {
     const tuning = this.sim.catalog.tuning;
     try {
       return vesselStats(staged(this.design, this.sim.catalog), this.sim.catalog, {
-        gravityMS2: body.mu / body.radiusM ** 2,
+        gravityMS2: surfaceGravityMS2(body),
         seaLevelPressurePa: body.atmosphere?.seaLevelPressurePa ?? 0,
         control: { minRadS2: tuning.turnAcceleration.minRadS2, maxRadS2: tuning.turnAcceleration.maxRadS2, warnFraction: tuning.thrustOffsetWarnFraction },
       });

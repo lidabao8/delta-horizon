@@ -82,6 +82,7 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
       return cue('warning', 0.6);
     case 'soiChanged':
     case 'nodeCompleted':
+    case 'nodeRefused':
     case 'burnProgramEnded':
     case 'firstLanding':
     case 'milestoneReached':

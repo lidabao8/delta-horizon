@@ -206,5 +206,8 @@ export function bodyStarStateAt(system: BodySystem, bodyId: string, timeS: numbe
   return { r, v };
 }
 
+/** Gravity at a body's surface (μ / R²); zero for the space between the stars (Milestone N), which has neither. */
+export const surfaceGravityMS2 = (body: Body): number => (body.isSpace ? 0 : body.mu / body.radiusM ** 2);
+
 /** Milestone N: whether a body is a place (anything but the space between the stars). */
 export const isVisitable = (body: Body): boolean => !body.isSpace;

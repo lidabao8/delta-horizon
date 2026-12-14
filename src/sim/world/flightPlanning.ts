@@ -1,6 +1,6 @@
 import { airAt } from '../bodies/atmosphere';
 import { maxTerrainM, surfaceRadiusM } from '../bodies/terrain';
-import { getBody } from '../bodies/system';
+import { getBody, surfaceGravityMS2 } from '../bodies/system';
 import type { Blueprint } from '../data/blueprintSchema';
 import { timeToRadius } from '../orbit/events';
 import { staged, vesselStats, type VesselStats } from '../vessel/deltaV';
@@ -51,7 +51,7 @@ export function remainingDesign(vessel: VesselState, sim: SimContext): Blueprint
 export function remainingStats(vessel: VesselState, pressurePa: number, sim: SimContext): VesselStats {
   const body = getBody(sim.bodies, vessel.bodyId);
   return vesselStats(remainingDesign(vessel, sim), sim.catalog, {
-    gravityMS2: body.mu / body.radiusM ** 2,
+    gravityMS2: surfaceGravityMS2(body),
     seaLevelPressurePa: pressurePa,
     propellant: vessel.propellant,
   });
@@ -136,6 +136,8 @@ export interface ImpactTime {
 export function timeToImpact(vessel: VesselState, timeS: number, sim: SimContext): ImpactTime | null {
   if (vessel.motion.kind === 'landed') return null;
   const body = getBody(sim.bodies, vessel.bodyId);
+  // Milestone N: nothing to hit between the stars.
+  if (body.isSpace) return null;
   const { r, v } = vesselKinematics(vessel, timeS, sim);
   // Milestone LF: around an airless body, the top of the highest hills, exactly what the event finder (rails warp's
   // impact stop) uses; in air, the ground below now (hills further along the path are not looked ahead to).
@@ -235,6 +237,7 @@ export function brakingStart(
 ): BrakingStart | null {
   if (vessel.motion.kind === 'landed' || vessel.isDebris || verticalSpeedMS >= 0) return null;
   const body = getBody(sim.bodies, vessel.bodyId);
+  if (body.isSpace) return null;
   const assembly = vesselAssembly(vessel, sim.catalog);
   const plan = feedPlan(assembly, vessel.propellant);
   const { r } = vesselKinematics(vessel, timeS, sim);

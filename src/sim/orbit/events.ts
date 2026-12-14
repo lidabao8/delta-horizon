@@ -4,6 +4,7 @@ import { findRoot } from '../math/roots';
 import { timeSincePeriapsis } from './anomaly';
 import { elementsFromState, type OrbitElements } from './elements';
 import { propagateKepler, type StateVector } from './kepler';
+import { findNextEventInSpace } from './spaceEvents';
 
 /**
  * Seconds until an orbit next crosses the circle of radius `radiusM` around
@@ -166,6 +167,8 @@ export function findNextEvent(
   system: BodySystem,
   options: EventOptions,
 ): EventSearch {
+  // Milestone N: with no gravity there is no conic, only a straight line to a star's sphere (or nothing).
+  if (body.mu === 0) return { event: findNextEventInSpace(state, body, timeS, system), closest: null };
   const candidates: OrbitEvent[] = [];
 
   if (body.atmosphere) {

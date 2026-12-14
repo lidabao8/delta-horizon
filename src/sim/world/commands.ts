@@ -224,6 +224,10 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
       if (program.kind === 'flipBurn' && program.bodyId === vessel.bodyId) {
         return { world, events: [{ type: 'burnProgramEnded', timeS: world.timeS, vesselId: vessel.id, kind: 'flipBurn', reason: 'sameBody' }] };
       }
+      // Milestone N: with no conic between the stars, only Burn for Δv (and flip and burn, which refuses there itself) can run.
+      if (program.kind !== 'deltaV' && program.kind !== 'flipBurn' && getBody(sim.bodies, vessel.bodyId).isSpace) {
+        return { world, events: [{ type: 'burnProgramEnded', timeS: world.timeS, vesselId: vessel.id, kind: program.kind, reason: 'noOrbit' }] };
+      }
       if (vessel.motion.kind === 'landed' || !validProgram(program) || (program.kind === 'node' && !burnNode(vessel))) return unchanged(world);
       return updated(world, { ...vessel, burnProgram: program });
     }
@@ -380,6 +384,8 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
 
     case 'setNode':
       if (!allowed(world.career, sim.catalog).maneuverNodes) return unchanged(world);
+      // Milestone N: no conic between the stars to put a node on.
+      if (getBody(sim.bodies, vessel.bodyId).isSpace) return { world, events: [{ type: 'nodeRefused', timeS: world.timeS, vesselId: vessel.id, reason: 'interstellar' }] };
       {
         const nodes = placeNode(vessel, command.index ?? 0, command, world.timeS, sim);
         return nodes ? updated(world, { ...vessel, nodes }) : unchanged(world);
