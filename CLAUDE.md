@@ -123,7 +123,7 @@ Also count shared helpers in `src/sim/math/`, and refactors of the code above, e
 
 ## Current state
 
-What is built and what is not: `docs/handoff.md`. **Focus (2026-12-03): Science and Sandbox modes. No career work for now** (the balance-audit proposals in `docs/balance-audit.md` and the failing career checks wait). Milestone N (the Neighborhood: Cinder, Gloam, the stellar map) is built on branch `claude/milestone-n`, not yet merged. **Next work is the user's choice;** ask, don't pick.
+What is built and what is not: `docs/handoff.md`. **Focus (2026-12-03): Science and Sandbox modes. No career work for now** (the balance-audit proposals in `docs/balance-audit.md` and the failing career checks wait). Milestone N (the Neighborhood: Cinder, Gloam, the stellar map) is built and merged into `main` (2026-12-14); the game is published from `main` to GitHub Pages. Milestone R's cloud-session prompt: `docs/milestone-r-prompt.md`. **Next work is the user's choice;** ask, don't pick.
 
 ## Design decisions in brief
 
