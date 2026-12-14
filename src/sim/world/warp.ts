@@ -21,7 +21,7 @@ import { burnAdvanceFlown, burnSpanS, burnWarpBlocker } from './burnWarp';
 import { catchUpCharge } from './charge';
 import { catchUpLanded, landedHeatFailureInS } from './surfaceHeat';
 import { capDeepWarp, topOfferedWarpIndex, topRailsIndex } from './deepWarp';
-import { advanceRailsClocks } from './shipClock';
+import { advanceRailsClocks, relativisticGamma } from './shipClock';
 
 /** Every warp level in order: the physics levels, then the rails levels, then the deep levels offered between the stars (Milestone N). */
 export const warpLevels = (tuning: Tuning): number[] => [...tuning.physicsWarpLevels, ...tuning.railsWarpLevels, ...tuning.deepSpaceWarpLevels];
@@ -31,6 +31,15 @@ export const warpToIndex = (tuning: Tuning): number => tuning.physicsWarpLevels.
 
 /** How many times faster than real time the world is running. */
 export const warpFactor = (world: WorldState, tuning: Tuning): number => warpLevels(tuning)[world.warpIndex] ?? 1;
+
+/**
+ * Milestone R: γ of the flown vessel while it moves above the relativity threshold, else null. Warp then follows the crew's
+ * clock: a level is a rate of ship time, and the tick covers γ times as much home time.
+ */
+export function crewGamma(world: WorldState, sim: SimContext): number | null {
+  const flown = activeVessel(world);
+  return flown ? relativisticGamma(flown, world.timeS, sim) : null;
+}
 
 /** True when the warp level is one of the rails levels. */
 export const isRailsWarp = (world: WorldState, tuning: Tuning): boolean =>
@@ -332,7 +341,9 @@ function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepR
   const tuning = sim.catalog.tuning;
   const flown = activeVessel(world)!;
   const factor = Math.min(warpFactor(world, tuning), tuning.fusion!.burnWarp.maxFactor);
-  const spanS = burnSpanS(flown, world.timeS, factor * FIXED_DT_S, sim);
+  // Milestone R: above the threshold the level is a rate of the crew's time (γ at the start of the tick).
+  const gamma = crewGamma(world, sim);
+  const spanS = burnSpanS(flown, world.timeS, gamma === null ? factor * FIXED_DT_S : factor * FIXED_DT_S * gamma, sim);
   const ticked = railsTick(world, spanS, sim);
   // Milestone N: into a star's system from between the stars, the deep levels end.
   const capped = capDeepWarp(ticked.world, sim);
@@ -395,7 +406,10 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
   }
 
   if (isRailsWarp(current, tuning)) {
-    const ticked = railsTick(current, warpFactor(current, tuning) * FIXED_DT_S, sim);
+    // Milestone R: above the threshold the level is a rate of the crew's time (γ at the start of the tick; exact on a straight coast).
+    const gamma = crewGamma(current, sim);
+    const spanS = gamma === null ? warpFactor(current, tuning) * FIXED_DT_S : warpFactor(current, tuning) * FIXED_DT_S * gamma;
+    const ticked = railsTick(current, spanS, sim);
     // Milestone N: into a star's system from between the stars, the deep levels end.
     const capped = capDeepWarp(ticked.world, sim);
     const result = capped ? { world: capped.world, events: [...ticked.events, ...capped.events] } : ticked;
@@ -411,8 +425,19 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     return { world: career.world, events: [...events, ...result.events, ...ground.events, ...career.events] };
   }
 
-  const steps = warpFactor(current, tuning);
+  let steps = warpFactor(current, tuning);
   const startS = current.timeS;
+  // Milestone R: above the threshold a tick takes level × γ fixed steps, the fraction carried to the next tick (never saved).
+  const gamma = crewGamma(current, sim);
+  if (gamma !== null) {
+    const total = steps * gamma + (current.crewStepCarry ?? 0);
+    // A carry within 10⁻⁹ of a whole step counts as one, so rounding in γ never drops a step.
+    steps = Math.floor(total + 1e-9);
+    current = { ...current, crewStepCarry: Math.max(0, total - steps) };
+  } else if (current.crewStepCarry !== undefined) {
+    const { crewStepCarry: _carry, ...rest } = current;
+    current = rest;
+  }
   // With nothing flown (the tracking station) every step runs, so the level shown is the speed delivered.
   const flownAtStart = activeVessel(current) !== undefined;
   for (let i = 0; i < steps; i += 1) {

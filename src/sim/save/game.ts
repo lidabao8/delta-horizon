@@ -86,7 +86,8 @@ export function warpIndexFor(warp: SavedWarp, tuning: Tuning): number | null {
 }
 
 const toSaved = (world: WorldState, tuning: Tuning): SavedWorld => {
-  const { warpIndex, ...rest } = world;
+  // The step carried by warp in ship time (Milestone R) is not saved.
+  const { warpIndex, crewStepCarry: _carry, ...rest } = world;
   return { ...rest, warp: savedWarp(warpIndex, tuning) };
 };
 
@@ -225,7 +226,8 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   // Version 7 (Milestone 4) saves the warp level as kind and factor, read through version 6's list of levels, and adds the "warp to" target.
   6: (file) =>
     eachWorld(file, (world) => {
-      const { warpIndex, ...rest } = world;
+      // The step carried by warp in ship time (Milestone R) is not saved.
+  const { warpIndex, crewStepCarry: _carry, ...rest } = world;
       const level = typeof warpIndex === 'number' ? VERSION_6_WARP_LEVELS[warpIndex] : undefined;
       // An index outside the old list is passed on as it was, so the validation afterwards reports it.
       return { ...rest, warp: level ?? warpIndex, warpTarget: null };

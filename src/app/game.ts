@@ -71,7 +71,7 @@ import { nodePanelFigures, nodeStepMS, nudgeNode, periodAtNode, shiftNode, type 
 import type { WarpRefusalReason } from '../ui/hud/warpIndicator';
 import { noTouchdown, touchedDown, waitAfterTouchdown } from './touchdownPause';
 import { emptyMeter, readMeter } from './warpMeter';
-import { isRailsWarp, warpFactor } from '../sim/world/warp';
+import { crewGamma, isRailsWarp, warpFactor } from '../sim/world/warp';
 import { FIXED_DT_S } from '../sim/constants';
 import { formatDistance, formatFunds, formatGameDate, formatMass, formatMissionTime, formatScience, formatSpeed } from '../ui/format';
 import { FlightHud } from '../ui/hud/flightHud';
@@ -1099,7 +1099,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
   };
   const clockText = (): string => {
     const tuning = sim.catalog.tuning;
-    const warp = `${warpFactor(scene.state, tuning).toLocaleString('en-US')}×${isRailsWarp(scene.state, tuning) ? ' rails' : ''}`;
+    const factor = warpFactor(scene.state, tuning);
+    // Milestone R: above 1% of c the level is a rate of the crew's time; home time runs γ times faster, and both are shown.
+    const gamma = crewGamma(scene.state, sim);
+    const rate = gamma === null ? `${factor.toLocaleString('en-US')}×` : `${factor.toLocaleString('en-US')}× ship · ${Math.round(factor * gamma).toLocaleString('en-US')}× home`;
+    const warp = `${rate}${isRailsWarp(scene.state, tuning) ? ' rails' : ''}`;
     return `${formatGameDate(scene.state.timeS, dayLengthS)}\nTimewarp ${warp}`;
   };
 

@@ -60,7 +60,7 @@ import type { SimEvent } from '../sim/world/events';
 import { vesselKinematics } from '../sim/world/kinematics';
 import { flightReadouts, heatLook, partHeatFractions } from '../sim/world/readouts';
 import { activeVessel, findVessel, type VesselState, type WorldState } from '../sim/world/state';
-import { isRailsWarp, tickWorld, warpFactor, warpLevels } from '../sim/world/warp';
+import { crewGamma, isRailsWarp, tickWorld, warpFactor, warpLevels } from '../sim/world/warp';
 import { topOfferedWarpIndex } from '../sim/world/deepWarp';
 import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
@@ -1443,7 +1443,9 @@ export class FlightScene {
   private burnWarpDelivered(vessel: VesselState): number | null {
     const tuning = this.sim.catalog.tuning;
     const asked = Math.min(warpFactor(this.world, tuning), tuning.fusion!.burnWarp.maxFactor);
-    const delivered = burnSpanS(vessel, this.world.timeS, asked * FIXED_DT_S, this.sim) / FIXED_DT_S;
+    // Milestone R: above 1% of c the level is a rate of the crew's time, so the delivered rate is read in ship time too.
+    const gamma = crewGamma(this.world, this.sim) ?? 1;
+    const delivered = burnSpanS(vessel, this.world.timeS, asked * FIXED_DT_S * gamma, this.sim) / FIXED_DT_S / gamma;
     return delivered < asked * 0.9 ? delivered : null;
   }
 

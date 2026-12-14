@@ -34,6 +34,26 @@ export function lagRateAt(speedMS: number, tuning: Tuning): number {
 /** A vessel's clock rate dτ/dt at `speedMS`: exactly 1 below the threshold. */
 export const clockRateAt = (speedMS: number, tuning: Tuning): number => 1 - lagRateAt(speedMS, tuning);
 
+/**
+ * γ of a vessel moving above the threshold at home time `timeS` (relative to its body), or null below it, landed, or with no
+ * relativity in the tuning. A vessel on rails is judged first by the fastest it can go on its orbit, so that a vessel of today's
+ * game costs no orbit propagation.
+ */
+export function relativisticGamma(vessel: VesselState, timeS: number, sim: SimContext): number | null {
+  const tuning = sim.catalog.tuning;
+  if (!tuning.relativity || vessel.motion.kind === 'landed') return null;
+  let speedMS: number;
+  if (vessel.motion.kind === 'rails') {
+    if (!(railsTopSpeedMS(vessel, sim) >= relativisticSpeedMS(tuning))) return null;
+    const v = railsStateAt(vessel, timeS, sim).v;
+    speedMS = Math.hypot(v.x, v.y);
+  } else {
+    speedMS = Math.hypot(vessel.motion.v.x, vessel.motion.v.y);
+  }
+  const lag = lagRateAt(speedMS, tuning);
+  return lag > 0 ? 1 / (1 - lag) : null;
+}
+
 /** The vessel with `gainS` more lag. A zero gain returns the vessel itself, so no field appears on today's vessels. */
 export function withLagGain(vessel: VesselState, gainS: number): VesselState {
   if (!(gainS > 0)) return vessel;

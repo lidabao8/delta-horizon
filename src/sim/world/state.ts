@@ -252,6 +252,11 @@ export interface WorldState {
   readonly rules: GameRules;
   /** Flags planted on other worlds (Milestone UX); absent: none. */
   readonly flags?: readonly PlantedFlag[];
+  /**
+   * Milestone R: the part of a fixed step carried to the next tick while physics warp follows a relativistic crew's clock
+   * (a tick takes level × γ steps). Never saved (a reload loses under one step); absent otherwise.
+   */
+  readonly crewStepCarry?: number;
 }
 
 /** A flag planted where a vessel stood (Milestone UX). */

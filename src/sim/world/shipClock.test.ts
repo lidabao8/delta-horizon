@@ -34,7 +34,8 @@ describe('the ship clock', () => {
   it('falls behind by (1 − 1/γ)·t on a vessel coasting at half of c in physics', () => {
     const end = run(coasting(0.5 * C), 120);
     const homeS = end.timeS;
-    expect(homeS).toBeCloseTo(120 * FIXED_DT_S, 12);
+    // Warp follows the crew (R4): 120 ticks at 1× are 120 steps of ship time, γ times as many of home time.
+    expect(homeS).toBeGreaterThan(120 * FIXED_DT_S);
     const lag = end.vessels[0]!.clockLagS!;
     expect(lag / homeS).toBeCloseTo(1 - 1 / gammaOf(0.5 * C), 12);
     expect(shipTimeS(end.vessels[0]!, end.timeS)).toBeCloseTo(homeS / gammaOf(0.5 * C), 12);
