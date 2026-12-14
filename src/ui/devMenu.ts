@@ -30,6 +30,7 @@ export const DEV_GROUPS: readonly { readonly title: string; readonly ids: readon
     ids: ['orbit-squall', 'landed-squall', 'orbit-gale', 'landed-gale', 'orbit-rime', 'landed-rime', 'orbit-veil', 'landed-veil', 'orbit-glint', 'landed-glint'],
   },
   { title: 'Interstellar', ids: ['interstellar-leaving', 'interstellar-between', 'interstellar-arriving', 'orbit-gloam', 'landed-gloam'] },
+  { title: 'Relativity', ids: ['relativity-gloam', 'relativity-crossing', 'relativity-coasting', 'relativity-braking'] },
   { title: 'Fusion', ids: ['fusion-torch-cradle', 'fusion-tempest', 'fusion-titanus', 'fusion-aster'] },
   { title: 'Rendezvous and docking', ids: ['rendezvous', 'rcs-pair', 'bump', 'docked-pair'] },
   { title: 'Power and link', ids: ['probe-sun', 'probe-shadow', 'probe-dark', 'relay-pair'] },

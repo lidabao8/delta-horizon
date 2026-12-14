@@ -12,6 +12,11 @@ import { newCareer } from '../career/state';
 import { blueprintFromStack } from '../vessel/blueprint';
 import { withStoredPlaces } from '../vessel/placement';
 import { probeDesign } from '../vessel/probeDesign';
+import { staged } from '../vessel/deltaV';
+import { G0_MS2 } from '../constants';
+import { SPEED_OF_LIGHT_MS } from '../math/units';
+import { applyCommand } from './commands';
+import { REL_ARRIVAL_SHARE, REL_PROFILE_SHARE } from './relPlanner';
 
 /**
  * A ready-made world for tests and for the dev-only scenario menu. Each one
@@ -254,6 +259,104 @@ function interstellarScenarios(): Scenario[] {
         const toStar = bodyStateAt(body, 0).r;
         const noonRad = longitudeAt(body, { x: -toStar.x, y: -toStar.y }, 0);
         return spawnLanded(emptyWorld(), rocket, 'gloam', noonRad, sim).world;
+      },
+    },
+  ];
+}
+
+/**
+ * Milestone R: the "Relativity" dev group, all with infinite propellant. The ship is a Fusion Torch of about 150 t (just over 1 g at
+ * full thrust) with enough radiators for its waste heat, out, and its engine hot.
+ */
+function relativityScenarios(): Scenario[] {
+  const C = SPEED_OF_LIGHT_MS;
+  const torch = (sim: SimContext): Blueprint => {
+    const blueprint = staged(
+      blueprintFromStack('Light Chaser', [
+        { id: 'capsule', partId: 'capsule' },
+        { id: 'ballast', partId: 'tank', params: { diameterM: 4, lengthM: 8.5 } },
+        { id: 'tank', partId: 'cryo-tank', params: { diameterM: 2, lengthM: 4 } },
+        { id: 'engine', partId: 'fusion-torch' },
+      ]),
+      sim.catalog,
+    );
+    const wasteW = sim.catalog.parts['fusion-torch']?.engine?.fusion?.wasteW ?? 0;
+    const count = Math.ceil(wasteW / (sim.catalog.parts['radiator']?.radiator?.rejectW ?? Infinity));
+    const radiators = Array.from({ length: count }, (_, index) => ({
+      id: `radiator-${index}`,
+      partId: 'radiator',
+      attachedTo: { instanceId: 'tank', node: index % 2 === 0 ? ('left' as const) : ('right' as const), alongM: 0.4 + Math.floor(index / 2) * 0.8 },
+    }));
+    return { ...blueprint, parts: [...blueprint.parts, ...radiators] };
+  };
+  /** The torch ship flying at `r`, `v` round `bodyId`, pointing at `headingRad`: radiators out, engine hot, infinite propellant. */
+  const torchAt = (sim: SimContext, bodyId: string, state: { r: { x: number; y: number }; v: { x: number; y: number } }, headingRad: number): WorldState => {
+    const blueprint = torch(sim);
+    const world = spawnInFlight(emptyWorld(), blueprint, bodyId, state, headingRad, sim).world;
+    const vessel = world.vessels[0]!;
+    const panels = Object.fromEntries(blueprint.parts.filter((part) => part.partId === 'radiator').map((part) => [part.id, { out: true, atS: -1000 }]));
+    return {
+      ...world,
+      rules: { ...world.rules, infinitePropellant: true as const },
+      vessels: [{ ...vessel, panels, fusion: { engine: { status: 'hot' as const, litAtS: -1000, share: 1 } } }],
+    };
+  };
+  /** The engine lit (its stage fired) and the 1 g flip and burn to Gloam set, as the player would from the burn program panel. */
+  const flyingToGloam = (world: WorldState, sim: SimContext): WorldState => {
+    const lit = applyCommand(world, { type: 'stage' }, sim).world;
+    return applyCommand(lit, { type: 'setBurnProgram', program: { kind: 'flipBurn', bodyId: 'gloam', accelMS2: G0_MS2 } }, sim).world;
+  };
+  /** From Halcyon toward Cinder (unit vector), Cinder's place, and a point `fromCinderM` short of Cinder on that line. */
+  const route = (sim: SimContext, fromCinderM: number) => {
+    const cinder = bodyRootStateAt(sim.bodies, 'cinder', 0).r;
+    const d = Math.hypot(cinder.x, cinder.y);
+    const dir = { x: cinder.x / d, y: cinder.y / d };
+    return { dir, at: { x: cinder.x - dir.x * fromCinderM, y: cinder.y - dir.y * fromCinderM }, heading: Math.atan2(dir.y, dir.x) };
+  };
+  const along = (dir: { x: number; y: number }, speedMS: number) => ({ x: dir.x * speedMS, y: dir.y * speedMS });
+  return [
+    {
+      id: 'relativity-gloam',
+      name: '1 g to Gloam',
+      description:
+        "A Fusion Torch ship (infinite propellant) in a 400 km Cradle orbit with the 1 g flip and burn to Gloam set: about 1.3 years of ship time and 1.4 of home time. Warp up and watch the ship and home clocks part above 1% of c.",
+      build: (sim) => {
+        const body = getBody(sim.bodies, 'cradle');
+        const radiusM = body.radiusM + 400_000;
+        const world = torchAt(sim, 'cradle', { r: { x: 0, y: radiusM }, v: { x: -Math.sqrt(body.mu / radiusM), y: 0 } }, Math.PI);
+        return flyingToGloam(world, sim);
+      },
+    },
+    {
+      id: 'relativity-crossing',
+      name: 'Crossing 1% of c',
+      description: 'The torch ship between the stars, a quarter of the way to Cinder, at 0.99% of c and burning at 1 g toward Gloam: it passes 1% of c in under an hour, when the clocks start to part.',
+      build: (sim) => {
+        const { dir, at, heading } = route(sim, 3e15);
+        return flyingToGloam(torchAt(sim, 'neighborhood', { r: at, v: along(dir, 0.0099 * C) }, heading), sim);
+      },
+    },
+    {
+      id: 'relativity-coasting',
+      name: 'Coasting at half c',
+      description: "The torch ship coasting at half the speed of light toward Cinder, halfway there, engine off: γ is 1.155, so the ship's clock runs 13% slow, the HUD shows the distance seen from the ship, and the stars crowd ahead, blue, and fade behind, red.",
+      build: (sim) => {
+        const { dir, at, heading } = route(sim, 2e15);
+        // Aimed 2×10¹⁰ m to the side of Cinder, so the path swings past the star rather than into it.
+        const r = { x: at.x - dir.y * 2e10, y: at.y + dir.x * 2e10 };
+        return torchAt(sim, 'neighborhood', { r, v: along(dir, 0.5 * C) }, heading);
+      },
+    },
+    {
+      id: 'relativity-braking',
+      name: 'Braking into Cinder',
+      description: "The torch ship at 0.3c, turned round and braking toward Cinder's system on the 1 g flip and burn to Gloam: it slows to the arrival point just inside Cinder's sphere in about four and a half months of ship time, then flies on to an orbit of Gloam.",
+      build: (sim) => {
+        // Where the braking burn (at the planner's share of the push) is at 0.3c: c²/a·(cosh φ − 1) short of the arrival point.
+        const brakeMS2 = REL_PROFILE_SHARE * G0_MS2;
+        const shortM = ((C * C) / brakeMS2) * (Math.cosh(Math.atanh(0.3)) - 1);
+        const { dir, at, heading } = route(sim, shortM + REL_ARRIVAL_SHARE * getBody(sim.bodies, 'cinder').soiRadiusM);
+        return flyingToGloam(torchAt(sim, 'neighborhood', { r: at, v: along(dir, 0.3 * C) }, heading + Math.PI), sim);
       },
     },
   ];
@@ -641,6 +744,7 @@ export const SCENARIOS: readonly Scenario[] = [
   ...otherWorldScenarios(),
   ...fusionScenarios(),
   ...interstellarScenarios(),
+  ...relativityScenarios(),
   {
     id: 'transfer-rust',
     name: 'On the way to Rust',
