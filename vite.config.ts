@@ -14,6 +14,9 @@ const flightChecks = [
 const runFlightChecks = Boolean(process.env.DH_FLIGHT_CHECKS);
 
 export default defineConfig({
+  // Relative paths, so the built game runs from any folder: GitHub Pages serves it
+  // under /delta-horizon/, and a plain copy of dist/ works too.
+  base: './',
   server: {
     // Fixed so .claude/launch.json and the docs can name one address.
     port: 5173,
