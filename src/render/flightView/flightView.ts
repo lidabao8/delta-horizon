@@ -1,3 +1,4 @@
+import { cachedTerrainHeight } from '../terrainCache';
 import { BlurFilter, Container, Graphics, Text } from 'pixi.js';
 import type { Body } from '../../sim/bodies/system';
 import type { BodyAppearance } from '../../sim/data/bodySchema';
@@ -340,7 +341,7 @@ export class FlightView {
         ...(body.atmosphere && appearance.skyLowColor ? { hazeColor: hexToNumber(appearance.skyLowColor) } : {}),
         ...(appearance.clouds ? { cloudColor: hexToNumber(appearance.clouds) } : {}),
         ...(frame.sunFromBodyRad !== undefined ? { sunRad: frame.sunFromBodyRad } : {}),
-        ...(body.terrain ? { heightAt: (lon: number) => terrainHeightM(body, lon), terrainMaxM: body.terrain.amplitudeM } : {}),
+        ...(body.terrain ? { heightAt: cachedTerrainHeight(body), terrainMaxM: body.terrain.amplitudeM } : {}),
       },
       body.launchSite ? { longitudeRad: body.launchSite.longitudeRad } : null,
     );

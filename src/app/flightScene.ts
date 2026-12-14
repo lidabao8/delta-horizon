@@ -1,3 +1,4 @@
+import { cachedTerrainHeight } from '../render/terrainCache';
 import { cloudDriftRad } from '../render/cloudField';
 import { interstellarReadouts } from '../sim/world/interstellarReadouts';
 import { heightAboveGroundM, terrainHeightM } from '../sim/bodies/terrain';
@@ -743,7 +744,7 @@ export class FlightScene {
         ...(appearance.clouds ? { cloudColor: hexToNumber(appearance.clouds) } : {}),
         rotationRad: bodyRotationAt(body, timeS),
         soilColor: hexToNumber(appearance.soilColor),
-        ...(body.terrain ? { heightAt: (lon: number) => terrainHeightM(body, lon) } : {}),
+        ...(body.terrain ? { heightAt: cachedTerrainHeight(body) } : {}),
         padLongitudeRad: body.launchSite?.longitudeRad ?? null,
         cloudTurnRad: bodyRotationAt(body, timeS) + cloudDriftRad(timeS, body.radiusM),
         // Gas giants (Milestone F): cloud bands instead of a surface, and Titanus's rings.
