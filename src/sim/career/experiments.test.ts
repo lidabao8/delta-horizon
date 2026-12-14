@@ -90,8 +90,9 @@ describe('situations and biomes', () => {
     expect(doneKey(run(fly(['thermometer'], 'cradle', 5000, Math.PI / 2), 'thermometer-1'))).toBe('thermometer@cradle:lowAir');
   });
 
-  it('gas giants pay for flying low and flying high, split at a third of the air’s top, and for nothing else yet', () => {
+  it('gas giants pay for flying low and high, split at a third of the air’s top, and for space low and high', () => {
     const splits = { tempest: 120_000, titanus: 200_000, aster: 150_000 } as const;
+    const spaceSplits: Record<string, number> = { tempest: 3_000_000, titanus: 2_500_000, aster: 1_500_000 };
     for (const [id, splitM] of Object.entries(splits)) {
       const top = body(id).atmosphere!.topAltitudeM;
       expect(splitM / top, id).toBeGreaterThan(0.25);
@@ -106,13 +107,19 @@ describe('situations and biomes', () => {
       const high = fly([], id, splitM + 10_000);
       expect(placeOf(activeVessel(high)!, high, sim)?.band, id).toBe('highAir');
       expect(subjectValues(`crewReport@${id}:highAir`, catalog).cap).toBeGreaterThan(0);
-      // Space around a gas giant pays nothing (not asked for).
-      const space = fly([], id, top + 100_000);
-      expect(placeOf(activeVessel(space)!, space, sim), id).toBeNull();
+      // Space above the air: low, then high (measured from the cloud tops too).
+      const lowOrbit = fly(['thermometer'], id, top + 100_000);
+      expect(placeOf(activeVessel(lowOrbit)!, lowOrbit, sim)?.band, id).toBe('lowSpace');
+      expect(doneKey(run(lowOrbit, 'thermometer-1'))).toBe(`thermometer@${id}:lowSpace`);
+      const highOrbit = fly([], id, spaceSplits[id]! + 100_000);
+      expect(placeOf(activeVessel(highOrbit)!, highOrbit, sim)?.band, id).toBe('highSpace');
+      expect(doneKey(run(highOrbit, crewReportId(highOrbit)))).toBe(`crewReport@${id}:highSpace`);
     }
     const rows = scienceList({ scienceCollected: {} }, catalog);
     expect(rows.filter((row) => row.bodyId === 'tempest').map((row) => row.where)).toContain('Flying low');
     expect(rows.filter((row) => row.bodyId === 'tempest').map((row) => row.where)).toContain('Flying high');
+    expect(rows.filter((row) => row.bodyId === 'tempest').map((row) => row.where)).toContain('In space low');
+    expect(rows.filter((row) => row.bodyId === 'tempest').map((row) => row.where)).toContain('In space high');
   });
 
   it('landed on the home world counts (as at KSP’s space center)', () => {
