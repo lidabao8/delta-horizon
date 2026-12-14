@@ -1,6 +1,6 @@
 # Milestone R: Relativity
 
-**Status:** detailed plan, written 2026-12-14 from the umbrella plan `docs/plan-interstellar.md` (milestone R). **Not yet approved.** Not built. The build prompt is `docs/milestone-r-prompt.md`.
+**Status:** detailed plan, written 2026-12-14 from the umbrella plan `docs/plan-interstellar.md` (milestone R). **Approved (user, 2026-12-14)** with the answers in section 5: every vessel keeps its own clock (not only the flown one), a lower boil-off floor between the stars, and the other recommendations. Not built. The build prompt is `docs/milestone-r-prompt.md`.
 
 **What it adds:**
 - relativistic motion above 1% of the speed of light: thrust changes momentum (p = γmv), so a ship gets ever closer to c but never reaches it
@@ -15,7 +15,7 @@
 
 **Already decided:**
 - the speed of light is real and star distances are 1/10 of real (user, 2026-12-13)
-- "relativity follows the crew, not the player: time only runs slower while the player is focused on that ship" (existing ruling in `docs/decisions.md`)
+- warp follows the flown ship's crew (from the older ruling "relativity follows the crew"), but **every vessel keeps its own clock all the time**, flown or not (user, 2026-12-14; this replaces the older ruling's "time only runs slower while the player is focused on that ship")
 - the hard rule: every flight that exists today stays **bit-for-bit the same**
 
 ---
@@ -40,7 +40,7 @@
 ### 1.2 The ship clock (proper time)
 - Every vessel keeps **`clockLagS`**: how far its own clock is behind home time (s). Ship time = home time − lag. It is optional in the state and in the save, and absent means 0. Storing the lag, not the ship time, keeps full precision: home time is about 10⁹ s, and adding dτ to it step by step would lose the small differences.
 - The lag grows by (1 − 1/γ)·dt, computed as β²/(1 + √(1 − β²)) so that it is accurate at low speed.
-- It grows **only on the flown vessel above the threshold** (the relativistic segment, and rails or deep warp coasts at that speed). Below 1% of c, γ − 1 is under 5×10⁻⁵ and is not counted, the same switch as the motion. Background vessels keep home time, following the ruling "time only runs slower while the player is focused on that ship" (open question C2).
+- It grows on **every vessel above the threshold, flown or not** (user, 2026-12-14): in the relativistic segment, and on rails or deep-warp coasts (a straight coast between the stars is exact; on a Kepler arc inside a system the rate is averaged over the tick from the speeds at its start and end). Below 1% of c, γ − 1 is under 5×10⁻⁵ and is not counted, the same switch as the motion, so no existing vessel's clock or systems change.
 - **Gravitational slowing** (near Lantern and the Maw) is left to Milestone T. The clock code has one place where it would be added.
 - **Joining and splitting:** a stage dropped or a piece split off keeps the lag of the vessel it came from; two vessels that dock keep the lag of the one controlled (the host), and the readout of the other is lost. Recorded as a decision.
 - **Mission time** (the HUD's elapsed time since launch, and the flight report) counts ship time, because it is the crew's time.
@@ -55,13 +55,13 @@
 - The warp indicator shows both rates when they differ, for example "1,000× ship · 1,218× home".
 
 ### 1.4 Ship systems on ship time
-On the flown vessel above the threshold, each of these gets the ship-time span (home span ÷ γ) instead of the home span:
+On every vessel above the threshold (flown or not), each of these gets the vessel's ship-time span (its clock's advance over the span) instead of the home span:
 - **batteries:** charge and draw (`world/charge.ts`)
 - **boil-off and scoops** (`world/fuelUpkeep.ts`; scoops never run between the stars anyway)
 - **fusion ignition and spool-up timers** (`world/fusionIgnition.ts`)
 - **crew aging**: shown only as the ship clock (the game has no crew ages)
 - Each function gets an optional `clockRate` (dτ/dt). Absent or 1 means today's code path; the rate is only applied when it is below 1. Penning traps (Milestone A) will use the same rate.
-- **Warp catch-up:** each of these already has a per-tick closed form over a span; the span passed in is now the ship span for the flown relativistic vessel, so every catch-up stays exact.
+- **Warp catch-up:** each of these already has a per-tick closed form over a span; the span passed in is now the vessel's own ship span for any relativistic vessel, so every catch-up stays exact. A background vessel's ship span comes from its rails clock (section 1.2).
 - Sunlight and solar panels still look up the star's position at home times (light arrives in home time).
 
 ### 1.5 Burn warp between the stars
@@ -155,7 +155,7 @@ Each step ends with its tests passing (`VITEST_MAX_WORKERS=3 npx vitest run <fil
 **R3. The ship clock and save format 28**
 - `clockLagS` on `VesselState`, accumulated in the relativistic segment and on rails coasts of the flown vessel above the threshold; `world/shipClock.ts` (ship time, the rate, joining and splitting rules); relativistic velocity addition in `world/soi.ts` above the threshold.
 - Save format 28, the empty migration, the `save-v27-*.json` fixture and the round-trip tests of section 1.9.
-- **Tests:** proper time over a constant burn matches τ = (c/a)·asinh(at/c); the lag never grows below the threshold; a split keeps the lag; a hand-off at 0.9999c past a moving planet stays below c.
+- **Tests:** proper time over a constant burn matches τ = (c/a)·asinh(at/c); the lag never grows below the threshold; a split keeps the lag; a hand-off at 0.9999c past a moving planet stays below c; a background vessel coasting at 0.5c on rails gains lag (1 − 1/γ)·t exactly.
 - *Flight-sensitive (save, soi).* Run flight-check.
 
 **R4. Warp follows the crew**
@@ -179,7 +179,7 @@ Each step ends with its tests passing (`VITEST_MAX_WORKERS=3 npx vitest run <fil
 - *Flight-sensitive.* Run flight-check.
 
 **R8. HUD and map readouts**
-- The readouts of section 1.7, mission time in ship time, the warp indicator. Look once in the browser if one is available.
+- The readouts of section 1.7 (the distance "seen from the ship" only if the user says yes to C4), mission time in ship time, the warp indicator. Look once in the browser if one is available.
 - *Readouts only.*
 
 **R9. The look**
@@ -204,15 +204,17 @@ Each step ends with its tests passing (`VITEST_MAX_WORKERS=3 npx vitest run <fil
 
 ## 5. Questions for the user (asked before building)
 
+**Answers (user, 2026-12-14):** Q8 yes (the 0.02 floor between the stars); C1 yes; C2 changed (every vessel keeps its own clock); C3 and C6 yes (they were in the same answer as the clocks); C4 open; C5 yes; C7 yes.
+
 **Q8 from the umbrella plan: boil-off between the stars.** Today's floor (`boilOffSunFloor` 0.25) loses about 0.125% of deuterium a day. On the 1 g trip to Cinder that is about 44% of unprotected deuterium (counting ship time); on a slow multi-year coast nearly all of it.
 - *Recommended:* add a separate, lower floor between the stars, `boilOffInterstellarFloor` = 0.02, used only while the vessel is in the Neighborhood (no star's light at all). The 1 g trip then loses about 4.5%. Inside every star system the floor stays 0.25, so nothing round Halcyon changes. Milestone X's "Zero boil-off cryo" node can later take it to 0.
 - Other choices: keep 0.25 everywhere, or leave it as is until the cryo node.
 
 **Choices the outline leaves open (each with a recommendation):**
 - **C1. The threshold:** exactly 1% of c, judged on the speed relative to the parent body at the start of each step. *Recommended as written.*
-- **C2. Background ships' clocks:** follow the ruling, so a ship you are not flying keeps home time even if it coasts at 0.5c. *Recommended*: simple, and matches "time only runs slower while the player is focused on that ship". The other choice is to give every relativistic vessel its own clock (more correct, more code).
+- **C2. Background ships' clocks:** **answered (user, 2026-12-14): every ship runs on its own clock all the time**, flown or not. (The recommendation had been home time for background vessels.)
 - **C3. Physics levels in ship time** (1× to 16× take γ times more fixed steps). *Recommended*, so that 1× is the crew's real time. The other choice is to apply ship time only at the rails and deep levels.
-- **C4. Contracted distance only on the HUD;** the map keeps home distances. *Recommended.*
+- **C4. Contracted distance only on the HUD;** the map keeps home distances. *Recommended.* **Still open:** the user asked what it is (length contraction); the HUD distance readout waits for their answer.
 - **C5. The look per star point instead of a full-screen filter** (a departure from the outline's "a Pixi filter"). *Recommended*: exact, cheap, and the sky is only points.
 - **C6. Mission time counts ship time.** *Recommended.*
 - **C7. Relativistic trips flown with infinite propellant in R** (no drive can do it before Milestone A), and the planner shows the real propellant need. *Recommended.*
