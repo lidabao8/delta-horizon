@@ -90,6 +90,31 @@ describe('situations and biomes', () => {
     expect(doneKey(run(fly(['thermometer'], 'cradle', 5000, Math.PI / 2), 'thermometer-1'))).toBe('thermometer@cradle:lowAir');
   });
 
+  it('gas giants pay for flying low and flying high, split at a third of the air’s top, and for nothing else yet', () => {
+    const splits = { tempest: 120_000, titanus: 200_000, aster: 150_000 } as const;
+    for (const [id, splitM] of Object.entries(splits)) {
+      const top = body(id).atmosphere!.topAltitudeM;
+      expect(splitM / top, id).toBeGreaterThan(0.25);
+      expect(splitM / top, id).toBeLessThan(0.4);
+      const low = fly(['barometer'], id, splitM - 10_000);
+      expect(placeOf(activeVessel(low)!, low, sim)?.band, id).toBe('lowAir');
+      expect(doneKey(run(low, crewReportId(low)))).toBe(`crewReport@${id}:lowAir`);
+      expect(doneKey(run(low, 'barometer-1'))).toBe(`barometer@${id}:lowAir`);
+      // Below the cloud tops (the body's radius) is still flying low.
+      const deep = fly([], id, -20_000);
+      expect(placeOf(activeVessel(deep)!, deep, sim)?.band, id).toBe('lowAir');
+      const high = fly([], id, splitM + 10_000);
+      expect(placeOf(activeVessel(high)!, high, sim)?.band, id).toBe('highAir');
+      expect(subjectValues(`crewReport@${id}:highAir`, catalog).cap).toBeGreaterThan(0);
+      // Space around a gas giant pays nothing (not asked for).
+      const space = fly([], id, top + 100_000);
+      expect(placeOf(activeVessel(space)!, space, sim), id).toBeNull();
+    }
+    const rows = scienceList({ scienceCollected: {} }, catalog);
+    expect(rows.filter((row) => row.bodyId === 'tempest').map((row) => row.where)).toContain('Flying low');
+    expect(rows.filter((row) => row.bodyId === 'tempest').map((row) => row.where)).toContain('Flying high');
+  });
+
   it('landed on the home world counts (as at KSP’s space center)', () => {
     const world = fly([], 'cradle', 5000);
     const vessel = activeVessel(world)!;

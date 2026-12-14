@@ -679,6 +679,33 @@
           }
         ]
       },
+      "tempest": {
+        "sponsorshipMultiplier": 5,
+        "situations": {
+          "lowAir": 10,
+          "highAir": 8
+        },
+        "lowAirBelowM": 120000,
+        "lowSpaceBelowM": 3000000
+      },
+      "titanus": {
+        "sponsorshipMultiplier": 6,
+        "situations": {
+          "lowAir": 12,
+          "highAir": 9.5
+        },
+        "lowAirBelowM": 200000,
+        "lowSpaceBelowM": 2500000
+      },
+      "aster": {
+        "sponsorshipMultiplier": 6.5,
+        "situations": {
+          "lowAir": 14,
+          "highAir": 11
+        },
+        "lowAirBelowM": 150000,
+        "lowSpaceBelowM": 1500000
+      },
       "glint": {
         "sponsorshipMultiplier": 6.5,
         "situations": {
