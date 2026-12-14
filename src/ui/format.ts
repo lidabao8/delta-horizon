@@ -3,12 +3,19 @@
  * digits are grouped with thin commas so long numbers stay readable.
  */
 
+import { LIGHT_YEAR_M } from '../sim/math/units';
+
 const grouped = (value: number, decimals: number): string =>
   value.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 
-/** A distance in metres: "12.4 m", "850 m", "12.35 km", "1,234.5 km", "11,500 km". */
+
+/** A distance in metres: "12.4 m", "850 m", "12.35 km", "1,234.5 km", "11,500 km"; from 0.01 light-years up, "0.42 ly". */
 export function formatDistance(meters: number): string {
   const size = Math.abs(meters);
+  if (size >= 0.01 * LIGHT_YEAR_M) {
+    const ly = meters / LIGHT_YEAR_M;
+    return `${grouped(ly, Math.abs(ly) < 10 ? 2 : Math.abs(ly) < 1000 ? 1 : 0)} ly`;
+  }
   if (size < 100) return `${grouped(meters, 1)} m`;
   if (size < 1000) return `${grouped(meters, 0)} m`;
   if (size < 100_000) return `${grouped(meters / 1000, 2)} km`;
@@ -38,9 +45,17 @@ const two = (value: number): string => String(value).padStart(2, '0');
 /** A game day, as the date shows it: one turn of the home world, Cradle (6 hours: `rotationPeriodS` in data/bodies.json, checked by a test). A Cradle year is about 464 of them, a transfer to Rust about 328 (82 days of 24 hours). */
 export const GAME_DAY_S = 21_600;
 
-/** Past a thousand hours (a transfer between planets is months) a duration counts game days: "324d 04:00:00". */
+/** A Cradle year in game days (Milestone N): Cradle's orbit takes about 464 of them. */
+export const GAME_YEAR_DAYS = 464;
+
+/**
+ * Past a thousand hours (a transfer between planets is months) a duration counts game days: "324d 04:00:00". Past a Cradle year
+ * (Milestone N: the trips between the stars) it counts years and days: "12 y 140 d".
+ */
 export function formatClock(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
+  const days = Math.floor(whole / GAME_DAY_S);
+  if (days >= GAME_YEAR_DAYS) return `${grouped(Math.floor(days / GAME_YEAR_DAYS), 0)} y ${days % GAME_YEAR_DAYS} d`;
   if (whole >= 1000 * 3600) return `${grouped(Math.floor(whole / GAME_DAY_S), 0)}d ${formatClock(whole % GAME_DAY_S)}`;
   return `${two(Math.floor(whole / 3600))}:${two(Math.floor(whole / 60) % 60)}:${two(whole % 60)}`;
 }

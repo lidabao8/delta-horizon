@@ -19,10 +19,16 @@ import { dottedRingSegments } from './dottedRing';
 import { mouseShare, panAfterZoom } from './zoomAbout';
 import { easeZoom as easeZoomStep } from '../camera';
 import type { ThrustPathPoint } from '../../sim/world/thrustPath';
+import { MIN_MAP_ZOOM, NEIGHBORHOOD_ZOOM, mapScaleAt, scaleLabel, type MapScale } from './mapScale';
+import { StellarLayer, type MapStar, type MapStraightPath } from './stellarLayer';
+import { blackbodyHue } from '../blackbody';
+import { starDotColor } from './starfield';
+export type { MapStraightPath } from './stellarLayer';
 
 const TWO_PI_MAP = 2 * Math.PI;
 
-const MIN_ZOOM = 2e-9;
+/** Milestone N: out to the galactic disk (was 2e-9, the whole of Halcyon's system). */
+const MIN_ZOOM = MIN_MAP_ZOOM;
 /** 2026-12-13: about 12 times closer than before (4e-3): the screen spans some 30 km of ground, not 400 km. */
 const MAX_ZOOM = 5e-2;
 /** The zoom the local scope starts at: a low orbit round a body fills the screen. */
@@ -75,6 +81,11 @@ export interface MapBody {
   readonly floorDepthM?: number;
   /** Concentric planetary rings (Titanus), in multiples of `radiusM`. */
   readonly rings?: MapRings;
+  /** Milestone N: a star, drawn in its blackbody colour; past the star systems, as a dot with its name and distance. */
+  readonly isStar?: boolean;
+  readonly temperatureK?: number;
+  /** Milestone N: where this world's own star is (relative to the root), for its night side; null for none (a star). */
+  readonly starPosition?: Vec2 | null;
 }
 
 export interface MapVessel {
@@ -145,6 +156,8 @@ export interface MapFrame {
   readonly thrustPath?: readonly ThrustPathPoint[];
   /** The coast after a burn program's path (2026-12-05), drawn fainter. */
   readonly thrustPathAfter?: readonly ThrustPathPoint[];
+  /** Milestone N: the path's straight stretches between the stars, relative to the root. */
+  readonly straightPaths?: readonly MapStraightPath[];
 }
 
 const HANDLE_DISTANCE_PX = 40;
@@ -258,8 +271,46 @@ export class MapView {
   private readonly thrustPathLayer = createThrustPathLayer();
   private readonly thrustAfterLayer = createThrustPathLayer({ alpha: 0.45, dashPx: 4, gapPx: 6, widthPx: 1.5 });
 
+  /** Milestone N: the stars and the galactic disk past the star systems, and the scale's name in the corner. */
+  private readonly stellar = new StellarLayer();
+  private readonly scaleText = new Text({ text: '', style: { ...LABEL_STYLE, fontSize: 13, fill: 0x9aa6bb } });
+  private scale: MapScale = 'system';
+
   constructor() {
-    this.container.addChild(this.stars.container, this.lines, this.thrustAfterLayer.graphics, this.thrustPathLayer.graphics, this.planets, this.cloudLayer, this.icons, this.labelLayer);
+    this.container.addChild(this.stars.container, this.stellar.backdrop, this.lines, this.thrustAfterLayer.graphics, this.thrustPathLayer.graphics, this.planets, this.cloudLayer, this.stellar.overlay, this.icons, this.labelLayer, this.scaleText);
+  }
+
+  /** Milestone N: which of the three scales the map is at (the star systems, the Neighborhood, the galactic disk). */
+  get mapScale(): MapScale {
+    return this.scale;
+  }
+
+  /**
+   * Milestone N: a click on the galactic disk's "You are here" brings the view back to the Neighborhood around it.
+   * Returns whether the click was used.
+   */
+  clickBackdrop(x: number, y: number): boolean {
+    if (this.scale !== 'galactic' || !this.stellar.hitsHere(x, y)) return false;
+    this.pan = { x: 0, y: 0 };
+    this.zoomTarget = NEIGHBORHOOD_ZOOM;
+    this.zoomAnchor = null;
+    return true;
+  }
+
+  /** The star whose system holds a point (its sphere), or else the nearest star; null when there are none. */
+  private starAround(frame: MapFrame, point: Vec2): MapBody | null {
+    let best: MapBody | null = null;
+    let bestD = Infinity;
+    for (const body of frame.bodies) {
+      if (!body.isStar) continue;
+      const d = Math.hypot(body.position.x - point.x, body.position.y - point.y);
+      const score = d <= body.soiRadiusM ? d - 1e30 : d;
+      if (score < bestD) {
+        best = body;
+        bestD = score;
+      }
+    }
+    return best;
   }
 
   /** Where the pointer is (for showing an event's label on hover, KSP-style). */
@@ -341,10 +392,16 @@ export class MapView {
   toggleScope(frame: MapFrame): void {
     this.systemScope = !this.systemScope;
     if (this.systemScope) {
-      const star = frame.bodies.find((body) => !body.orbit) ?? frame.bodies[0];
+      // Milestone N: the star of the system the flown vessel (or the view) is in, framed round its own planets.
+      const flown = frame.vessels.find((vessel) => vessel.active);
+      const star = this.starAround(frame, flown?.position ?? this.centre) ?? frame.bodies.find((body) => !body.orbit) ?? frame.bodies[0];
       if (!star) return;
       this.setFocus({ kind: 'body', id: star.id });
-      const reachM = Math.max(...frame.bodies.map((body) => (body.orbit ? body.orbit.semiLatusRectumM / Math.max(1e-6, 1 - body.orbit.eccentricity) : 0)), 1);
+      const inSystem = frame.bodies.filter((body) => body.orbit && Math.hypot(body.position.x - star.position.x, body.position.y - star.position.y) < star.soiRadiusM);
+      const reachM = Math.max(
+        ...inSystem.map((body) => Math.hypot(body.orbitCentre.x - star.position.x, body.orbitCentre.y - star.position.y) + body.orbit!.semiLatusRectumM / Math.max(1e-6, 1 - body.orbit!.eccentricity)),
+        1,
+      );
       this.frameRadius(reachM * 1.05, frame.screenWidth, frame.screenHeight);
     } else {
       const flown = frame.vessels.find((vessel) => vessel.active);
@@ -504,6 +561,8 @@ export class MapView {
       if (Math.hypot(at.x - screenX, at.y - screenY) <= 14) return { kind: 'vessel', id: vessel.id };
     }
     for (const body of frame.bodies) {
+      // Milestone N: past the star systems only the stars can be clicked (their planets sit on them).
+      if (this.scale !== 'system' && !body.isStar) continue;
       const at = this.toScreen(body.position);
       if (Math.hypot(at.x - screenX, at.y - screenY) <= Math.max(12, body.radiusM * this.zoom)) {
         return { kind: 'body', id: body.id };
@@ -532,8 +591,37 @@ export class MapView {
     this.stars.container.visible = this.overlayHides === null;
     this.stars.update(frame.screenWidth, frame.screenHeight, 0);
 
+    // Milestone N: past the star systems the planets, their orbits and the path's markers sit on their star: only the
+    // stars, the straight paths and the flown vessel are drawn there.
+    this.scale = mapScaleAt(this.zoom);
+    const inSystems = this.scale === 'system';
+    const viewStar = this.starAround(frame, this.centre);
+    const mapStars: MapStar[] = frame.bodies.filter((body) => body.isStar).map((body) => ({
+      id: body.id,
+      name: body.name,
+      position: body.position,
+      temperatureK: body.temperatureK ?? 5_800,
+      ...(body.target ? { target: true } : {}),
+    }));
+    const fromStar = viewStar ? (mapStars.find((star) => star.id === viewStar.id) ?? null) : null;
+    this.stellar.update({
+      scale: this.scale,
+      zoom: this.zoom,
+      size: this.size,
+      toScreen: (point) => this.toScreen(point),
+      stars: mapStars,
+      fromStar,
+      here: this.flown?.position ?? focusPosition,
+      label: (text, x, y, anchorX, key) => this.label(text, x, y, anchorX, false, key),
+    });
+    const inStarSphere = viewStar !== null && Math.hypot(viewStar.position.x - this.centre.x, viewStar.position.y - this.centre.y) <= viewStar.soiRadiusM;
+    this.scaleText.text = scaleLabel(this.scale, inStarSphere ? viewStar.name : null);
+    this.scaleText.visible = this.overlayHides === null;
+    this.scaleText.anchor.set(0.5, 0);
+    this.scaleText.position.set(this.size.width / 2, 14);
+
     const screenPx = Math.max(this.size.width, this.size.height);
-    for (const body of frame.bodies) {
+    for (const body of inSystems ? frame.bodies : []) {
       if (body.orbit) {
         // An orbit many screens wide is a straight line to the eye (Cradle's round Halcyon, seen from low Cradle orbit): skip it.
         const orbitPx = (body.orbit.semiLatusRectumM / Math.max(1e-6, 1 - body.orbit.eccentricity)) * this.zoom;
@@ -561,10 +649,14 @@ export class MapView {
       const pick = orbit.style === 'current' || orbit.style === 'later' ? index : null;
       this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, STYLE_COLORS[orbit.style], 2, orbit.range, pick, orbit.style === 'planned', fadeFrom);
     }
+    const margin = 100;
+    this.stellar.drawPaths(frame.straightPaths ?? [], { toScreen: (point) => this.toScreen(point), size: this.size }, (a, b) =>
+      clipToBox(a, b, -margin, -margin, this.size.width + margin, this.size.height + margin),
+    );
 
     this.planets.clear();
     for (const ring of this.cloudRings.values()) ring.container.visible = false;
-    for (const body of frame.bodies) {
+    for (const body of inSystems ? frame.bodies : []) {
       const at = this.toScreen(body.position);
       const radiusPx = Math.max(3, body.radiusM * this.zoom);
       const outerPx = body.rings ? radiusPx * body.rings.outerRatio : radiusPx;
@@ -618,15 +710,19 @@ export class MapView {
           hazeColor: body.skyColor,
           ...(body.floorDepthM !== undefined ? { floorDepthM: body.floorDepthM } : {}),
         }, k, giantPiece);
-        const lit = body.position.x !== 0 || body.position.y !== 0;
-        const sunRad = Math.atan2(-body.position.y, -body.position.x);
+        // Milestone N: the night side faces away from the world's own star (Halcyon at the origin, or Cinder).
+        const sun = body.starPosition ?? { x: 0, y: 0 };
+        const lit = body.starPosition !== null && (body.position.x !== sun.x || body.position.y !== sun.y);
+        const sunRad = Math.atan2(sun.y - body.position.y, sun.x - body.position.x);
         if (radiusPx >= 4 && lit && giantShown) drawNight(pg, shape, sunRad, giantPiece);
         if (body.rings) drawPlanetRings(pg, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
       } else if (body.surface || body.orbit) {
         drawPlanet(pg, shape, { planetId: body.id, groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null, biomes: body.biomes }, k, piece);
         // The night side, away from the root star (at the origin).
-        const lit = body.position.x !== 0 || body.position.y !== 0;
-        const sunRad = Math.atan2(-body.position.y, -body.position.x);
+        // Milestone N: the night side faces away from the world's own star (Halcyon at the origin, or Cinder).
+        const sun = body.starPosition ?? { x: 0, y: 0 };
+        const lit = body.starPosition !== null && (body.position.x !== sun.x || body.position.y !== sun.y);
+        const sunRad = Math.atan2(sun.y - body.position.y, sun.x - body.position.x);
         if (radiusPx >= 4 && lit) drawNight(pg, shape, sunRad, piece);
         if (body.cloudColor !== undefined && body.atmosphereM > 0 && radiusPx >= 12) this.showClouds(body, at, k, sunRad, piece);
         if (body.rings) drawPlanetRings(pg, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
@@ -638,7 +734,8 @@ export class MapView {
         ]);
         const disc: number[] = [];
         pushRing(disc, shape, body.radiusM);
-        pg.poly(disc).fill(0xfff4d6);
+        // Milestone N: in the star's own colour (Halcyon keeps its old warm white).
+        pg.poly(disc).fill(body.temperatureK !== undefined && body.id !== 'halcyon' ? starDotColor(blackbodyHue(body.temperatureK)) : 0xfff4d6);
       }
       if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
       this.label(body.name, at.x, at.y + outerPx + 6, 0.5, false, `body:${body.id}`);
@@ -671,7 +768,10 @@ export class MapView {
       this.thrustAfterLayer.clear();
     }
 
-    frame.orbits.forEach((orbit, index) => {
+    frame.straightPaths?.forEach((path, index) => {
+      if (path.endLabel) this.marker({ x: 0, y: 0 }, { kind: 'soi', local: path.to, label: path.endLabel }, `line:${index}`);
+    });
+    if (inSystems) frame.orbits.forEach((orbit, index) => {
       if (orbit.periapsis) this.apsis(orbit, 0, orbit.periapsis.label, false, `pe:${index}`);
       if (orbit.apoapsis) this.apsis(orbit, Math.PI, orbit.apoapsis.label, true, `ap:${index}`);
       orbit.markers.forEach((marker, m) => this.marker(orbit.centre, marker, `${marker.kind}:${index}:${m}`));
@@ -687,6 +787,8 @@ export class MapView {
 
     for (const vessel of frame.vessels) {
       if (vessel.debris ? !this.filters.debris : !vessel.active && !this.filters.vessels) continue;
+      // Milestone N: past the star systems only the flown vessel and the target.
+      if (!inSystems && !vessel.active && !vessel.target) continue;
       const at = this.toScreen(vessel.position);
       if (vessel.target) this.targetRing(at.x, at.y, 15);
       if (vessel.debris) {
@@ -721,8 +823,8 @@ export class MapView {
       this.icons.poly([at.x, at.y - 10, at.x + 7, at.y - 7.5, at.x, at.y - 5]).fill(0xd9743a);
       this.label(flag.label, at.x + 9, at.y - 8, 0);
     }
-    if (frame.approach) this.drawApproach(frame.approach);
-    if (frame.node) this.drawNode(frame.node);
+    if (frame.approach && inSystems) this.drawApproach(frame.approach);
+    if (frame.node && inSystems) this.drawNode(frame.node);
     for (let i = this.usedLabels; i < this.labels.length; i += 1) this.labels[i]!.visible = false;
   }
 

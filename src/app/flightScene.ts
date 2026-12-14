@@ -14,7 +14,7 @@ import { drawnX } from '../render/flightView/vesselGraphic';
 import { legsOutFraction } from '../render/flightView/legs';
 import { legCompressionsM } from '../sim/world/standing';
 import { commNetwork, STATION_ID } from '../sim/world/comms';
-import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapVessel } from '../render/mapView/mapView';
+import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapStraightPath, MapVessel } from '../render/mapView/mapView';
 import { TITANUS_RINGS } from '../render/mapView/gasGiantMap';
 import { burnSpanS, burnWarpOnly } from '../sim/world/burnWarp';
 import { thrustPath, type ThrustPathPoint } from '../sim/world/thrustPath';
@@ -34,7 +34,7 @@ import { timeToPeriapsis } from '../sim/orbit/elements';
 import { formatClock, formatDistance, formatSpeed } from '../ui/format';
 import { airAt, airFlow } from '../sim/bodies/atmosphere';
 import { bodyRotationAt, surfaceStateAt } from '../sim/bodies/rotation';
-import { bodyRootStateAt, getBody, type Body } from '../sim/bodies/system';
+import { bodyRootStateAt, getBody, starOf, type Body } from '../sim/bodies/system';
 import { sunlightAt } from '../sim/power/sunlight';
 import { FIXED_DT_S } from '../sim/constants';
 import { TWO_PI, angleDelta, wrapPi } from '../sim/math/angles';
@@ -671,7 +671,9 @@ export class FlightScene {
   mapFrame(screenWidth: number, screenHeight: number): MapFrame {
     const timeS = this.world.timeS;
     const target = liveTarget(this.world);
-    const bodies: MapBody[] = this.sim.bodies.list.map((body) => {
+    // Milestone N: the Neighborhood itself is no place on the map; its stars are.
+    const bodies: MapBody[] = this.sim.bodies.list.filter((body) => !body.isSpace).map((body) => {
+      const star = starOf(this.sim.bodies, body.id);
       const appearance = this.sim.catalog.bodies[body.id]!.appearance;
       const parentPosition = body.parentId ? bodyRootStateAt(this.sim.bodies, body.parentId, timeS).r : { x: 0, y: 0 };
       return {
@@ -702,6 +704,9 @@ export class FlightScene {
         // Gas giants (Milestone F): cloud bands instead of a surface, and Titanus's rings.
         ...(body.gasGiant ? { gasGiant: true, floorDepthM: body.gasGiant.floorDepthM } : {}),
         ...(body.id === 'titanus' ? { rings: TITANUS_RINGS } : {}),
+        // Milestone N: stars in their own colour, and each world lit by its own star.
+        ...(body.isStar ? { isStar: true, temperatureK: body.temperatureK ?? 5_800 } : {}),
+        starPosition: body.isStar || !star ? null : bodyRootStateAt(this.sim.bodies, star.id, timeS).r,
       };
     });
 
@@ -711,6 +716,7 @@ export class FlightScene {
     let otherNodes: MapFrame['otherNodes'] = [];
     let approach: MapFrame['approach'] = null;
     let targetOrbit: MapFrame['targetOrbit'] = null;
+    let straightPaths: MapStraightPath[] = [];
     for (const vessel of this.world.vessels) {
       const body = getBody(this.sim.bodies, vessel.bodyId);
       const centre = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
@@ -725,7 +731,7 @@ export class FlightScene {
         debris: vessel.isDebris,
         target: target?.kind === 'vessel' && target.id === vessel.id,
       });
-      if (target?.kind === 'vessel' && target.id === vessel.id && vessel.motion.kind !== 'landed') {
+      if (target?.kind === 'vessel' && target.id === vessel.id && vessel.motion.kind !== 'landed' && body.mu > 0) {
         targetOrbit = { shape: elementsFromState({ r, v }, body.mu), centre, maxRadiusM: body.soiRadiusM };
       }
       if (!active || vessel.motion.kind === 'landed') continue;
@@ -741,6 +747,7 @@ export class FlightScene {
       }
       node = predicted.node;
       otherNodes = predicted.otherNodes;
+      straightPaths = predicted.straight;
       const closest = this.targetApproach;
       if (closest?.kind === 'approach') {
         const centre = bodyRootStateAt(this.sim.bodies, closest.bodyId, timeS).r;
@@ -772,6 +779,7 @@ export class FlightScene {
     const after = planned?.after ?? [];
     return {
       screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes, approach, targetOrbit, commLinks,
+      ...(straightPaths.length > 0 ? { straightPaths } : {}),
       ...(flags.length > 0 ? { flags } : {}),
       ...(thrust.length > 1 ? { thrustPath: thrust } : {}),
       ...(after.length > 1 ? { thrustPathAfter: after } : {}),
@@ -825,7 +833,11 @@ export class FlightScene {
    * prediction is the expensive part, so it is redone a few times a second
    * rather than every frame (and at once when the vessel's motion or node changes).
    */
-  private predictedOrbits(vessel: VesselState, state: StateVector, timeS: number): { orbits: MapOrbit[]; node: MapNode | null; otherNodes: NonNullable<MapFrame['otherNodes']> } {
+  private predictedOrbits(
+    vessel: VesselState,
+    state: StateVector,
+    timeS: number,
+  ): { orbits: MapOrbit[]; node: MapNode | null; otherNodes: NonNullable<MapFrame['otherNodes']>; straight: MapStraightPath[] } {
     const nodes = this.chainNodes(vessel);
     const key = `${vessel.id}/${vessel.bodyId}/${vessel.motion.kind}/${nodes.map((node) => `${node.timeS},${node.progradeMS},${node.radialMS},${node.remaining ? 1 : 0}`).join(';')}`;
     const age = performance.now() - this.patchesAtMs;
@@ -844,7 +856,7 @@ export class FlightScene {
       this.patchesFor = vessel.motion;
     }
     const chain = this.chain;
-    if (!chain) return { orbits: [], node: null, otherNodes: [] };
+    if (!chain) return { orbits: [], node: null, otherNodes: [], straight: [] };
     const prediction = chain.prediction;
 
     const timings: ((nu: number) => number | null)[] = [];
@@ -931,11 +943,19 @@ export class FlightScene {
 
     // Nothing is drawn after the path meets the ground: later patches of that leg, and the legs after it.
     const orbits: MapOrbit[] = [];
+    const straight: MapStraightPath[] = [];
     this.orbitTimings = [];
     let crashed = false;
     for (const [legIndex, leg] of prediction.legs.entries()) {
       if (crashed) break;
       for (const [index, patch] of leg.entries()) {
+        const style: MapOrbit['style'] = legIndex > 0 ? 'planned' : index === 0 ? 'current' : 'later';
+        if (getBody(this.sim.bodies, patch.bodyId).mu === 0) {
+          // Milestone N: between the stars a path is a straight line, from where it starts (or the vessel now) to where it enters
+          // a star's sphere, or on and on with no end.
+          straight.push(this.straightPath(patch, style, legIndex === 0 && index === 0 ? state : patch.state, leg[index + 1]?.bodyId ?? null, timeS));
+          continue;
+        }
         const orbit = toOrbit(patch, legIndex > 0 ? 'planned' : index === 0 ? 'current' : 'later', legIndex === 0 && index === 0);
         if (!orbit) {
           crashed = true;
@@ -968,7 +988,29 @@ export class FlightScene {
         otherNodes.push({ position, label });
       }
     });
-    return { orbits, node: mapNode, otherNodes };
+    return { orbits, node: mapNode, otherNodes, straight };
+  }
+
+  /**
+   * Milestone N: a patch between the stars as a straight line on the map (relative to the root: the Neighborhood's centre is
+   * Halcyon's), with the time to the next star's sphere. A line with no end is drawn far past any screen (clipped when drawn).
+   */
+  private straightPath(patch: Patch, style: MapStraightPath['style'], from: StateVector, nextBodyId: string | null, timeS: number): MapStraightPath {
+    const startS = from === patch.state ? patch.startS : timeS;
+    const speed = Math.hypot(from.v.x, from.v.y);
+    let to: Vec2;
+    if (Number.isFinite(patch.endS)) {
+      to = propagateKepler(from, 0, patch.endS - startS).r;
+    } else {
+      const reachM = 1e20;
+      to = speed > 0 ? { x: from.r.x + (from.v.x / speed) * reachM, y: from.r.y + (from.v.y / speed) * reachM } : from.r;
+    }
+    let endLabel: string | null = null;
+    if (patch.end === 'soiEntry' && nextBodyId) {
+      const name = getBody(this.sim.bodies, nextBodyId).name;
+      endLabel = patch.endS > timeS ? `Enter ${name}'s system in ${formatClock(patch.endS - timeS)}` : `Enter ${name}'s system`;
+    }
+    return { from: from.r, to, style, endLabel };
   }
 
   /**

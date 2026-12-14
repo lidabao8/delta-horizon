@@ -1,4 +1,5 @@
 import bodiesJson from '../../data/bodies.json';
+import { NEIGHBORHOOD_ZOOM } from '../render/mapView/mapScale';
 import partsJson from '../../data/parts.json';
 import starterRocketJson from '../../data/starter-rocket.json';
 import tuningJson from '../../data/tuning.json';
@@ -627,8 +628,15 @@ export async function startGame(root: HTMLElement): Promise<void> {
     } else if (open) {
       // Open on the body being flown around, framed to show the vessel's surroundings.
       const bodyId = flown?.bodyId ?? homeId;
-      mapView.setFocus({ kind: 'body', id: bodyId });
-      mapView.frameRadius(getBody(sim.bodies, bodyId).radiusM * 2.2, pixi.screen.width, pixi.screen.height);
+      const around = getBody(sim.bodies, bodyId);
+      if (around.isSpace && flown) {
+        // Milestone N: between the stars, the vessel in the middle of the Neighborhood, the nearby stars in view.
+        mapView.setFocus({ kind: 'vessel', id: flown.id });
+        mapView.setZoom(NEIGHBORHOOD_ZOOM);
+      } else {
+        mapView.setFocus({ kind: 'body', id: bodyId });
+        mapView.frameRadius(around.radiusM * 2.2, pixi.screen.width, pixi.screen.height);
+      }
       if (mode === 'flight' && !allowed(scene.state.career, sim.catalog).maneuverNodes) {
         messages.show('Planning burns with maneuver nodes needs the Orbital navigation research.');
       }

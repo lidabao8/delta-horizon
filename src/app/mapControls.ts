@@ -100,6 +100,8 @@ export class MapControls {
     if (gesture?.kind !== 'pan' || gesture.moved || !this.frame) return;
     // Milestone LF: a click on an event icon (Ap, Pe, SOI, impact...) pins or unpins its label.
     if (this.mapView.togglePinAt(event.clientX, event.clientY)) return;
+    // Milestone N: "You are here" on the galactic disk zooms back to the Neighborhood.
+    if (this.mapView.clickBackdrop(event.clientX, event.clientY)) return;
     const picked = this.mapView.pick(this.frame, event.clientX, event.clientY);
     if (picked) {
       this.onPick(picked, event.clientX, event.clientY);
