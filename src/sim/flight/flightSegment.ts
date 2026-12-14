@@ -18,7 +18,9 @@ export function integrateFlightSegment(
   params: FlightParams,
   dtS: number,
   relativity: Tuning['relativity'],
+  /** Infinite propellant: a relativistic segment keeps the mass as it is (a Newtonian one is today's, unchanged). */
+  holdPools = false,
 ): FlightSegmentOutcome {
   if (!relativity || !isRelativisticSpeed(Math.hypot(y.vx, y.vy), relativity.thresholdFractionOfC)) return integrateSegment(y, params, dtS);
-  return integrateRelativisticSegment(y, params, dtS);
+  return integrateRelativisticSegment(y, params, dtS, holdPools);
 }

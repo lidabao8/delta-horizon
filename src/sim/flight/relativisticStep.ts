@@ -9,7 +9,7 @@
  * Gravity stays Newtonian, as a force on momentum (dp/dt = m·g). Everything on board (propellant flow, turning) runs on the
  * ship's own clock. Only `integrateFlightSegment` calls this, and only above the speed threshold.
  */
-import { clockLagRate, fromProper, gammaOfProper, toProper } from '../math/relativity';
+import { capProper, clockLagRate, fromProper, gammaOfProper, toProper } from '../math/relativity';
 import { SPEED_OF_LIGHT_MS } from '../math/units';
 import { flightDerivative, poolFlowsKgS, type FlightParams, type FlightVars } from './forces';
 import type { SegmentOutcome } from './integrator';
@@ -31,7 +31,7 @@ const toFlight = (y: RelVars): FlightVars => {
   return { rx: y.rx, ry: y.ry, vx, vy, angleRad: y.angleRad, angularRateRadS: y.angularRateRadS, pools: y.pools };
 };
 
-function relDerivative(y: RelVars, params: FlightParams): RelVars {
+function relDerivative(y: RelVars, params: FlightParams, holdPools: boolean): RelVars {
   const u2 = y.ux * y.ux + y.uy * y.uy;
   const gamma = gammaOfProper(Math.sqrt(u2));
   const flight = toFlight(y);
@@ -63,7 +63,7 @@ function relDerivative(y: RelVars, params: FlightParams): RelVars {
     uy: duy,
     angleRad: y.angularRateRadS / gamma,
     angularRateRadS: newtonian.angularRateRadS / gamma,
-    pools: newtonian.pools.map((rate) => rate / gamma),
+    pools: holdPools ? newtonian.pools.map(() => 0) : newtonian.pools.map((rate) => rate / gamma),
     lagS: clockLagRate(Math.hypot(flight.vx, flight.vy)),
   };
 }
@@ -79,11 +79,11 @@ const advance = (y: RelVars, k: RelVars, h: number): RelVars => ({
   lagS: y.lagS + k.lagS * h,
 });
 
-function relRk4(y: RelVars, params: FlightParams, dtS: number): RelVars {
-  const k1 = relDerivative(y, params);
-  const k2 = relDerivative(advance(y, k1, dtS / 2), params);
-  const k3 = relDerivative(advance(y, k2, dtS / 2), params);
-  const k4 = relDerivative(advance(y, k3, dtS), params);
+function relRk4(y: RelVars, params: FlightParams, dtS: number, holdPools = false): RelVars {
+  const k1 = relDerivative(y, params, holdPools);
+  const k2 = relDerivative(advance(y, k1, dtS / 2), params, holdPools);
+  const k3 = relDerivative(advance(y, k2, dtS / 2), params, holdPools);
+  const k4 = relDerivative(advance(y, k3, dtS), params, holdPools);
   const sixth = dtS / 6;
   const mix = (a: number, b: number, c: number, d: number): number => sixth * (a + 2 * b + 2 * c + d);
   return {
@@ -111,12 +111,18 @@ const BURNOUT_TOLERANCE_KG = 1e-9;
  * Integrates for up to `dtS` of home time at a relativistic speed. As `integrateSegment`, it stops at the moment a pool runs dry
  * (found by Newton's method on the pool, since its drain depends on γ) and sets that pool to exactly 0.
  */
-export function integrateRelativisticSegment(y: FlightVars, params: FlightParams, dtS: number): RelSegmentOutcome {
+export function integrateRelativisticSegment(
+  y: FlightVars,
+  params: FlightParams,
+  dtS: number,
+  /** Infinite propellant (a Sandbox rule): the engines burn but no pool drains, so the mass stays as it is through the segment. */
+  holdPools = false,
+): RelSegmentOutcome {
   const { ux, uy } = toProper(y.vx, y.vy);
   const start: RelVars = { rx: y.rx, ry: y.ry, ux, uy, angleRad: y.angleRad, angularRateRadS: y.angularRateRadS, pools: y.pools, lagS: 0 };
   const flows = poolFlowsKgS(params, y.pools.length);
   const finish = (end: RelVars, elapsedS: number, emptied: readonly number[]): RelSegmentOutcome => {
-    const flight = toFlight(end);
+    const flight = toFlight({ ...end, ...capProper(end.ux, end.uy) });
     return {
       vars: emptied.length === 0 ? flight : { ...flight, pools: flight.pools.map((kg, index) => (emptied.includes(index) ? 0 : kg)) },
       elapsedS,
@@ -124,6 +130,7 @@ export function integrateRelativisticSegment(y: FlightVars, params: FlightParams
       lagGainS: end.lagS,
     };
   };
+  if (holdPools) return finish(relRk4(start, params, dtS, true), dtS, []);
   const full = relRk4(start, params, dtS);
   // The pool that runs dry first, judged at the end of the full step (its drain is flow/γ, so γ at the start only estimates it).
   const gamma0 = gammaOfProper(Math.hypot(ux, uy));

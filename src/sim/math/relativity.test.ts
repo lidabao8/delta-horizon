@@ -93,3 +93,17 @@ describe('relativity math (Milestone R)', () => {
     expect(trip.homeS).toBeGreaterThan(flipBurnTimes(CINDER_M, G, null).homeS);
   });
 });
+
+describe('the γ limit', () => {
+  it('holds a proper velocity to γ ≤ MAX_GAMMA, so v stays below c and γ finite', async () => {
+    const { MAX_GAMMA, capProper, fromProper, gammaOf, toProper } = await import('./relativity');
+    const c = 299_792_458;
+    const { ux, uy } = capProper(3e30, 4e30);
+    const { vx, vy } = fromProper(ux, uy);
+    expect(Math.hypot(vx, vy)).toBeLessThan(c);
+    expect(gammaOf(Math.hypot(vx, vy)) / MAX_GAMMA).toBeCloseTo(1, 3);
+    expect(vy / vx).toBeCloseTo(4 / 3, 12);
+    expect(capProper(1e8, 2e8)).toEqual({ ux: 1e8, uy: 2e8 });
+    expect(Number.isFinite(toProper(c, 0).ux)).toBe(true);
+  });
+});

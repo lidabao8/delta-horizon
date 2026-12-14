@@ -18,7 +18,7 @@ import { legCompressionsM } from '../sim/world/standing';
 import { commNetwork, STATION_ID } from '../sim/world/comms';
 import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapStraightPath, MapVessel } from '../render/mapView/mapView';
 import { TITANUS_RINGS } from '../render/mapView/gasGiantMap';
-import { burnSpanS, burnWarpOnly } from '../sim/world/burnWarp';
+import { burnSpanS, burnWarpMaxFactor, burnWarpOnly } from '../sim/world/burnWarp';
 import { thrustPath, type ThrustPathPoint } from '../sim/world/thrustPath';
 import { programPath, type ProgramPath } from '../sim/world/programPath';
 import { programReadout } from '../sim/world/burnProgram';
@@ -1442,10 +1442,10 @@ export class FlightScene {
   /** The warp burn warp delivers this tick (×), or null when it keeps up with the level (within 10%, as the warp meter reads it). */
   private burnWarpDelivered(vessel: VesselState): number | null {
     const tuning = this.sim.catalog.tuning;
-    const asked = Math.min(warpFactor(this.world, tuning), tuning.fusion!.burnWarp.maxFactor);
+    const asked = Math.min(warpFactor(this.world, tuning), burnWarpMaxFactor(vessel, this.sim));
     // Milestone R: above 1% of c the level is a rate of the crew's time, so the delivered rate is read in ship time too.
     const gamma = crewGamma(this.world, this.sim) ?? 1;
-    const delivered = burnSpanS(vessel, this.world.timeS, asked * FIXED_DT_S * gamma, this.sim) / FIXED_DT_S / gamma;
+    const delivered = burnSpanS(vessel, this.world.timeS, asked * FIXED_DT_S * gamma, this.sim, this.world.rules.infinitePropellant === true) / FIXED_DT_S / gamma;
     return delivered < asked * 0.9 ? delivered : null;
   }
 

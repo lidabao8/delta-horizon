@@ -541,7 +541,7 @@ function advanceFlying(
       thrusters.length > 0
         ? { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM, props.comM), thrusters }
         : { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM, props.comM) };
-    const segment = integrateFlightSegment(next, params, dtS - elapsedS, tuning.relativity);
+    const segment = integrateFlightSegment(next, params, dtS - elapsedS, tuning.relativity, flightRules.infinitePropellant === true);
     if (segment.lagGainS !== undefined) lagGainS += segment.lagGainS;
     next = segment.vars;
     if ((burning.length > 0 || thrusters.length > 0) && !flightRules.infinitePropellant) propellant = drainPools(propellant, plan.pools, next.pools);

@@ -16,6 +16,9 @@ import { railsBlocker } from './rails';
 import { changeBody, soiChangedEvent, soiTarget } from './soi';
 import { NO_TRANSLATE, type VesselState, type WorldState } from './state';
 import { clockRateNow, spanClockRate } from './shipClock';
+import { gammaOf } from '../math/relativity';
+import { SPEED_OF_LIGHT_MS } from '../math/units';
+import { fullMassFlowKgS } from '../vessel/engine';
 
 /**
  * Burn warp (Milestone F): the flown vessel keeps thrusting while time runs faster than the engines' 4× limit, as long as
@@ -50,10 +53,49 @@ export function burnWarpBlocker(vessel: VesselState, sim: SimContext): 'engines'
   return null;
 }
 
+/** Milestone R: between the stars (the space body, no gravity) burn warp follows the free-space rules of `tuning.relativity`. */
+export const inFreeSpace = (vessel: VesselState, sim: SimContext): boolean =>
+  sim.catalog.tuning.relativity !== undefined && getBody(sim.bodies, vessel.bodyId).isSpace;
+
+/** The fastest burn warp may run for this vessel (×): today's cap, or the free-space one between the stars (Milestone R). */
+export function burnWarpMaxFactor(vessel: VesselState, sim: SimContext): number {
+  return inFreeSpace(vessel, sim) ? sim.catalog.tuning.relativity!.freeSpaceBurnMaxFactor : sim.catalog.tuning.fusion!.burnWarp.maxFactor;
+}
+
+/**
+ * Milestone R: the step between the stars. With no gravity the path is a function of the push alone, so a step only has to follow
+ * the change of mass (at most `freeSpaceMaxMassShare` of it burned; none with infinite propellant, where the mass does not change)
+ * and of speed (at most `freeSpaceMaxRapidityStep` of rapidity), up to `freeSpaceMaxStepS` of the crew's time.
+ */
+function freeSpaceStepS(vessel: VesselState, sim: SimContext, infinitePropellant: boolean): number {
+  const relativity = sim.catalog.tuning.relativity!;
+  if (vessel.motion.kind !== 'physics') return FIXED_DT_S;
+  const { v } = vessel.motion;
+  const gamma = gammaOf(Math.hypot(v.x, v.y));
+  // The cap is a day of the crew's time (dτ = dt/γ), as warp follows the crew's clock (R4).
+  let stepS = relativity.freeSpaceMaxStepS * gamma;
+  const assembly = vesselAssembly(vessel, sim.catalog);
+  const burning = engineStatus(vessel, assembly).burningEngines;
+  const thrustN = Math.abs(netThrustN(burning, 0));
+  if (thrustN > 0) {
+    const massKg = massProps(assembly, vessel.propellant).massKg;
+    // Rapidity grows by (F/m)·dτ/c, and dτ = dt/γ.
+    stepS = Math.min(stepS, (relativity.freeSpaceMaxRapidityStep * SPEED_OF_LIGHT_MS * gamma * massKg) / thrustN);
+    if (!infinitePropellant) {
+      let flowKgS = 0;
+      for (const { engine, output } of burning) flowKgS += fullMassFlowKgS(engine.part.def.engine!) * output;
+      // The pools drain at flow/γ in home time.
+      if (flowKgS > 0) stepS = Math.min(stepS, (relativity.freeSpaceMaxMassShare * massKg * gamma) / flowKgS);
+    }
+  }
+  return Math.max(FIXED_DT_S, stepS);
+}
+
 /** The step burn warp takes from this state (s): never past what keeps the path and the boundaries ahead accurate. */
-export function burnStepS(vessel: VesselState, sim: SimContext): number {
+export function burnStepS(vessel: VesselState, sim: SimContext, infinitePropellant = false): number {
   const tuning = sim.catalog.tuning.fusion!.burnWarp;
   if (vessel.motion.kind !== 'physics') return FIXED_DT_S;
+  if (inFreeSpace(vessel, sim)) return freeSpaceStepS(vessel, sim, infinitePropellant);
   const { r, v } = vessel.motion;
   const body = getBody(sim.bodies, vessel.bodyId);
   const distanceM = Math.hypot(r.x, r.y);
@@ -82,9 +124,9 @@ export function thrustStepS(vessel: VesselState, sim: SimContext): number {
 }
 
 /** The step, with the children's spheres and the top of the atmosphere taken into account at `timeS`. */
-export function burnStepAtS(vessel: VesselState, timeS: number, sim: SimContext): number {
+export function burnStepAtS(vessel: VesselState, timeS: number, sim: SimContext, infinitePropellant = false): number {
   const tuning = sim.catalog.tuning.fusion!.burnWarp;
-  let stepS = burnStepS(vessel, sim);
+  let stepS = burnStepS(vessel, sim, infinitePropellant);
   if (vessel.motion.kind !== 'physics') return stepS;
   const { r, v } = vessel.motion;
   const body = getBody(sim.bodies, vessel.bodyId);
@@ -146,7 +188,7 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
       break;
     }
     // The step is chosen at full throttle, as for a burn without a program.
-    const dtS = Math.min(toS - timeS, burnStepAtS(program ? { ...aimed, throttle: 1 } : vessel, timeS, sim));
+    const dtS = Math.min(toS - timeS, burnStepAtS(program ? { ...aimed, throttle: 1 } : vessel, timeS, sim, world.rules.infinitePropellant === true));
     // The program's throttle for this step's length: the step that would pass the target is throttled back to land on it.
     const given = program ? steerProgram(vessel, timeS, dtS, sim, true).vessel : vessel;
     const lit = stepFusionEngines(given, vesselAssembly(given, sim.catalog), timeS, world.rules.infinitePropellant === true, clockRateNow(given, timeS, sim));
@@ -177,9 +219,9 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
 }
 
 /** How long a span (s) the flown vessel can be burn-warped through in one tick, at most `spanS`. */
-export function burnSpanS(vessel: VesselState, timeS: number, spanS: number, sim: SimContext): number {
+export function burnSpanS(vessel: VesselState, timeS: number, spanS: number, sim: SimContext, infinitePropellant = false): number {
   const tuning = sim.catalog.tuning.fusion!.burnWarp;
-  const stepS = burnStepAtS(vessel, timeS, sim);
+  const stepS = burnStepAtS(vessel, timeS, sim, infinitePropellant);
   // A hard burn's short steps are held to fewer a tick, so a frame stays cheap: its warp runs slower than asked instead.
   const most = thrustStepS(vessel, sim) <= stepS ? tuning.maxThrustStepsPerTick : tuning.maxStepsPerTick;
   return Math.min(spanS, most * stepS);

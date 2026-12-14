@@ -148,3 +148,59 @@ it('measures a deep warp tick between the stars', () => {
   }
   console.table(rows);
 });
+
+/**
+ * Milestone R step R6: a burn-warp tick between the stars at 10⁷× and 10⁸×, a fusion torch burning prograde from 0.02c. With
+ * infinite propellant the steps are up to a day long; with a real tank the 1%-of-mass rule shortens them (and the tick then
+ * covers less time than asked) and the torch, burning 13 kg/s, runs dry within a few ticks. Budget: under 5 ms a tick.
+ */
+it('measures a burn warp tick between the stars', () => {
+  const rows: Record<string, string | number>[] = [];
+  const blueprint = parseBlueprint(
+    {
+      formatVersion: 2,
+      name: 'Torch',
+      parts: [
+        { id: 'capsule', partId: 'capsule', attachedTo: null },
+        { id: 'tank', partId: 'cryo-tank', params: { diameterM: 4, lengthM: 9.5 }, attachedTo: { instanceId: 'capsule', node: 'bottom' } },
+        { id: 'engine', partId: 'fusion-torch', attachedTo: { instanceId: 'tank', node: 'bottom' } },
+        ...Array.from({ length: 10 }, (_, index) => ({ id: `radiator-${index}`, partId: 'radiator', attachedTo: { instanceId: 'tank', node: index % 2 === 0 ? 'left' : 'right', alongM: 0.4 + Math.floor(index / 2) * 0.8 } })),
+      ],
+    },
+    'bench',
+  );
+  const levels = warpLevels(sim.catalog.tuning);
+  for (const infinite of [true, false]) {
+    for (const index of [levels.length - 2, levels.length - 1]) {
+      let world = spawnInFlight(emptyWorld(), blueprint, 'neighborhood', { r: { x: 1.5e15, y: 4e15 }, v: { x: 0.02 * 299_792_458, y: 0 } }, 0, sim).world;
+      const vessel = world.vessels[0]!;
+      const panels = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`radiator-${i}`, { out: true, atS: -1000 }]));
+      world = { ...world, rules: { ...world.rules, ...(infinite ? { infinitePropellant: true as const } : {}) }, vessels: [{ ...vessel, panels, fusion: { engine: { status: 'hot' as const, litAtS: -1000, share: 1 } } }] };
+      world = fly(world, 1, [{ type: 'stage' }, { type: 'setThrottle', value: 1 }, { type: 'setSasMode', mode: 'prograde' } as Command]);
+      const times: number[] = [];
+      let covered = 0;
+      // The first tick sets the level; a tick is timed while the torch burn-warps at it.
+      for (let i = 0; i < 200 && (i === 0 || (world.warpIndex === index && activeVessel(world)?.motion.kind === 'physics')); i += 1) {
+        const before = world.timeS;
+        const start = performance.now();
+        world = tickWorld(world, i === 0 ? [{ type: 'setWarp', index }] : [], sim).world;
+        times.push(performance.now() - start);
+        covered += world.timeS - before;
+      }
+      const sorted = [...times].sort((a, b) => a - b);
+      const flown = activeVessel(world);
+      const speed = flown && flown.motion.kind === 'physics' ? Math.hypot(flown.motion.v.x, flown.motion.v.y) / 299_792_458 : NaN;
+      rows.push({
+        propellant: infinite ? 'infinite' : 'real',
+        'warp ×': levels[index]!,
+        ticks: times.length,
+        'median ms': Number((percentile(sorted, 0.5) ?? NaN).toFixed(3)),
+        'p99 ms': Number((percentile(sorted, 0.99) ?? NaN).toFixed(3)),
+        'worst ms': Number((sorted[sorted.length - 1] ?? NaN).toFixed(3)),
+        'home days a tick': Number((covered / Math.max(times.length, 1) / 86_400).toFixed(3)),
+        'end speed (c)': Number(speed.toFixed(4)),
+      });
+    }
+  }
+  console.table(rows);
+});

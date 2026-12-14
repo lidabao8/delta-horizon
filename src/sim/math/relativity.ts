@@ -8,6 +8,12 @@ import { SPEED_OF_LIGHT_MS } from './units';
 const C = SPEED_OF_LIGHT_MS;
 const C2 = C * C;
 
+/**
+ * The largest γ the sim holds (about 14.5 of rapidity, 14 ship years at 1 g). A speed is stored as v, and a double can only keep
+ * v so close to c: past this, v would round to c itself. A push past it adds no more speed (a numerical limit, not tuning).
+ */
+export const MAX_GAMMA = 1e6;
+
 /** γ for a speed (m/s). Infinity at or above c. */
 export function gammaOf(speedMS: number): number {
   const beta2 = (speedMS * speedMS) / C2;
@@ -27,9 +33,9 @@ export function clockLagRate(speedMS: number): number {
 /** γ from the size of a proper velocity u (m/s): √(1 + u²/c²). */
 export const gammaOfProper = (properMS: number): number => Math.sqrt(1 + (properMS * properMS) / C2);
 
-/** Velocity (x, y) → proper velocity u = γv. */
+/** Velocity (x, y) → proper velocity u = γv (γ at most `MAX_GAMMA`). */
 export function toProper(vx: number, vy: number): { ux: number; uy: number } {
-  const gamma = gammaOf(Math.hypot(vx, vy));
+  const gamma = Math.min(gammaOf(Math.hypot(vx, vy)), MAX_GAMMA);
   return { ux: gamma * vx, uy: gamma * vy };
 }
 
@@ -37,6 +43,14 @@ export function toProper(vx: number, vy: number): { ux: number; uy: number } {
 export function fromProper(ux: number, uy: number): { vx: number; vy: number } {
   const gamma = gammaOfProper(Math.hypot(ux, uy));
   return { vx: ux / gamma, vy: uy / gamma };
+}
+
+/** A proper velocity held to γ ≤ `MAX_GAMMA` (unchanged below it). */
+export function capProper(ux: number, uy: number): { ux: number; uy: number } {
+  const size = Math.hypot(ux, uy);
+  const most = C * Math.sqrt(MAX_GAMMA * MAX_GAMMA - 1);
+  if (size <= most) return { ux, uy };
+  return { ux: (ux / size) * most, uy: (uy / size) * most };
 }
 
 /** Rapidity φ = atanh(β) of a speed (m/s). */

@@ -17,7 +17,7 @@ import { fastWarpBlocker, isFastPhysicsWarp, physicsIndexAtMost } from './fastWa
 import { withLiveWorldTarget } from './target';
 import { catchUpFuel } from './fuelUpkeep';
 import { programBrakeAtS } from './burnProgram';
-import { burnAdvanceFlown, burnSpanS, burnWarpBlocker } from './burnWarp';
+import { burnAdvanceFlown, burnSpanS, burnWarpBlocker, burnWarpMaxFactor } from './burnWarp';
 import { catchUpCharge } from './charge';
 import { catchUpLanded, landedHeatFailureInS } from './surfaceHeat';
 import { capDeepWarp, topOfferedWarpIndex, topRailsIndex } from './deepWarp';
@@ -340,10 +340,11 @@ function physicsTargetStop(world: WorldState, stepEvents: readonly SimEvent[]): 
 function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepResult {
   const tuning = sim.catalog.tuning;
   const flown = activeVessel(world)!;
-  const factor = Math.min(warpFactor(world, tuning), tuning.fusion!.burnWarp.maxFactor);
+  // Milestone R: between the stars the free-space cap (up to the deep levels); everywhere else today's.
+  const factor = Math.min(warpFactor(world, tuning), burnWarpMaxFactor(flown, sim));
   // Milestone R: above the threshold the level is a rate of the crew's time (γ at the start of the tick).
   const gamma = crewGamma(world, sim);
-  const spanS = burnSpanS(flown, world.timeS, gamma === null ? factor * FIXED_DT_S : factor * FIXED_DT_S * gamma, sim);
+  const spanS = burnSpanS(flown, world.timeS, gamma === null ? factor * FIXED_DT_S : factor * FIXED_DT_S * gamma, sim, world.rules.infinitePropellant === true);
   const ticked = railsTick(world, spanS, sim);
   // Milestone N: into a star's system from between the stars, the deep levels end.
   const capped = capDeepWarp(ticked.world, sim);
