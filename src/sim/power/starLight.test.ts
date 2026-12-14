@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyRootStateAt, bodyStateAt, buildBodySystem, getBody, type BodySystem } from '../bodies/system';
+import { bodyRootStateAt, bodyStateAt, buildBodySystem, getBody, starOf, type BodySystem } from '../bodies/system';
 import type { BodyDef } from '../data/bodySchema';
 import { vlen, type Vec2 } from '../math/vec2';
 import { testSim } from '../testing/sim';
@@ -51,7 +51,7 @@ const sim: SimContext = { catalog: base.catalog, bodies: buildBodySystem([...bas
 describe('sunlight from the vessel’s own star', () => {
   it('is bit for bit what it was everywhere in Halcyon’s system', () => {
     for (const body of base.bodies.list) {
-      if (body.isSpace) continue;
+      if (starOf(base.bodies, body.id)?.id !== 'halcyon') continue;
       for (const timeS of [0, 4321.5, 8.7e6, 2.2e9]) {
         for (const r of [{ x: body.radiusM * 1.3, y: 0 }, { x: -body.radiusM * 2, y: body.radiusM * 0.7 }, { x: 0, y: -body.radiusM - 120_000 }]) {
           expect(sunlightAt(base.bodies, body.id, r, timeS, REF)).toEqual(oldSunlight(base.bodies, body.id, r, timeS, REF));

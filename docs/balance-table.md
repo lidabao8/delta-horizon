@@ -165,3 +165,5 @@ KSP-style (Milestone KS): a subject is experiment × body × situation (× biome
 | rime | 11 | — | — | 8 | 6.5 | Frost plains, Great crater, Ridges, Far side | 5.5 |
 | veil | 12 | 9 | 8 | 8.5 | 7 | Methane lakes, Dune belt, Shorelines, Ice highlands | 6 |
 | glint | 13 | — | — | 10 | 8 | Geyser fields, Pitted terrain, Nitrogen frost, Smooth plains | 6.5 |
+| cinder | — | — | — | 12 | 8 | — | 4 |
+| gloam | 14 | 9 | 9 | 11 | 8 | Sunward Basin, Twilight Ring, Nightside Ice, Twilight Ring | 9 |

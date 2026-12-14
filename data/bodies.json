@@ -376,6 +376,58 @@
         "soilColor": "#7c6466",
         "surface": "rock"
       }
+    },
+    {
+      "id": "cinder",
+      "name": "Cinder",
+      "parent": "neighborhood",
+      "star": true,
+      "position": { "xM": 3.2e15, "yM": 2.4e15 },
+      "soiRadiusM": 5e11,
+      "luminosity": 0.0017,
+      "temperatureK": 3000,
+      "radiusM": 10500000,
+      "gravParamM3S2": 1.6e17,
+      "rotationPeriodS": 1200000,
+      "rotationDirection": "ccw",
+      "appearance": {
+        "groundColor": "#ff6a3a",
+        "soilColor": "#c0381c"
+      }
+    },
+    {
+      "id": "gloam",
+      "name": "Gloam",
+      "parent": "cinder",
+      "radiusM": 700000,
+      "gravParamM3S2": 5400000000000,
+      "tidallyLocked": true,
+      "atmosphere": {
+        "seaLevelDensityKgM3": 0.7,
+        "seaLevelPressurePa": 50000,
+        "scaleHeightM": 5000,
+        "topAltitudeM": 60000,
+        "thinAirFromM": 55000,
+        "heatFactor": 3,
+        "temperature": { "seaLevelK": 250, "lapseKPerM": 0.004, "minK": 180 }
+      },
+      "orbit": {
+        "semiMajorAxisM": 600000000,
+        "eccentricity": 0.01,
+        "argPeriapsisRad": 1.2,
+        "meanAnomalyAtEpochRad": 0.4,
+        "direction": "ccw"
+      },
+      "terrain": { "amplitudeM": 450, "wavelengthM": 16000, "seed": 23 },
+      "surfaceHeat": { "fluxWm2": 4000, "reachM": 2000 },
+      "appearance": {
+        "groundColor": "#6b3b32",
+        "soilColor": "#3d2320",
+        "skyLowColor": "#c46a4e",
+        "skyHighColor": "#3a1a2a",
+        "surface": "rock",
+        "clouds": "#e0a08a"
+      }
     }
   ]
 }

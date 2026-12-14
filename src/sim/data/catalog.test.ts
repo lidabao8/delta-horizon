@@ -88,7 +88,7 @@ describe('loadCatalog with the real data files', () => {
   });
 
   it('loads the system, parent first; Cradle is home', () => {
-    expect(catalog.bodyList.map((body) => body.id)).toEqual(['neighborhood', 'halcyon', 'ember', 'vesper', 'cradle', 'lumen', 'pip', 'rust', 'flint', 'ash', 'tempest', 'titanus', 'aster', 'squall', 'gale', 'rime', 'veil', 'glint']);
+    expect(catalog.bodyList.map((body) => body.id)).toEqual(['neighborhood', 'halcyon', 'ember', 'vesper', 'cradle', 'lumen', 'pip', 'rust', 'flint', 'ash', 'tempest', 'titanus', 'aster', 'squall', 'gale', 'rime', 'veil', 'glint', 'cinder', 'gloam']);
     expect(catalog.rootBodyId).toBe('neighborhood');
     expect(catalog.homeBodyId).toBe('cradle');
     expect(catalog.bodies['cradle']?.parent).toBe('halcyon');
@@ -119,7 +119,7 @@ describe('loadCatalog with the real data files', () => {
     const ids = loadCatalog(raw).bodyList.map((body) => body.id);
     expect(ids[0]).toBe('neighborhood');
     for (const body of loadCatalog(raw).bodyList) if (body.parent) expect(ids.indexOf(body.parent)).toBeLessThan(ids.indexOf(body.id));
-    expect(ids).toHaveLength(18);
+    expect(ids).toHaveLength(20);
   });
 });
 

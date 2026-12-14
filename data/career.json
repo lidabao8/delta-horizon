@@ -729,6 +729,68 @@
             }
           }
         ]
+      },
+      "cinder": {
+        "sponsorshipMultiplier": 4,
+        "situations": {
+          "lowSpace": 12,
+          "highSpace": 8
+        },
+        "lowSpaceBelowM": 10000000
+      },
+      "gloam": {
+        "sponsorshipMultiplier": 9,
+        "situations": {
+          "landed": 14,
+          "lowAir": 9,
+          "highAir": 9,
+          "lowSpace": 11,
+          "highSpace": 8
+        },
+        "lowAirBelowM": 20000,
+        "lowSpaceBelowM": 150000,
+        "regions": [
+          {
+            "id": "sunward",
+            "name": "Sunward Basin",
+            "fromDeg": -45,
+            "toDeg": 45,
+            "look": {
+              "kind": "land",
+              "color": "#8a4a36"
+            }
+          },
+          {
+            "id": "twilight",
+            "name": "Twilight Ring",
+            "fromDeg": 45,
+            "toDeg": 135,
+            "look": {
+              "kind": "land",
+              "color": "#5e3a3c"
+            }
+          },
+          {
+            "id": "nightside",
+            "name": "Nightside Ice",
+            "fromDeg": 135,
+            "toDeg": 225,
+            "look": {
+              "kind": "ice",
+              "color": "#b9c4d6"
+            }
+          },
+          {
+            "id": "twilight",
+            "name": "Twilight Ring",
+            "fromDeg": 225,
+            "toDeg": 315,
+            "look": {
+              "kind": "land",
+              "color": "#5e3a3c"
+            }
+          }
+        ]
       }
     }
   },
