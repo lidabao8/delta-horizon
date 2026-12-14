@@ -45,3 +45,28 @@ describe('the Interstellar scenarios (Milestone N)', () => {
     expect(activeVessel(arrived.world)!.bodyId).toBe('cinder');
   });
 });
+
+describe('flying straight at Cinder (the fast-hyperbola fix, 2026-12-13)', () => {
+  it('predicts and warps into the star without the solver failing', async () => {
+    const { predictPatches } = await import('../orbit/patches');
+    const { spawnInFlight } = await import('./spawn');
+    const { emptyWorld } = await import('./state');
+    const { capsuleOnly } = await import('../testing/sim');
+    const cinder = { x: 3.2e15, y: 2.4e15 };
+    const dir = { x: 0.8, y: 0.6 };
+    const outM = 5e11 + 2e6 * 600;
+    const state = { r: { x: cinder.x - dir.x * outM, y: cinder.y - dir.y * outM }, v: { x: dir.x * 2e6, y: dir.y * 2e6 } };
+    const patches = predictPatches(state, 'neighborhood', 0, sim.bodies, { maxPatches: 4, clearanceM: 0, searchOrbits: 2 });
+    expect(patches.map((patch) => patch.bodyId)).toEqual(['neighborhood', 'cinder']);
+    expect(patches[1]!.end).toBe('impact');
+    let world = spawnInFlight(emptyWorld(), capsuleOnly(), 'neighborhood', state, 0, sim).world;
+    const events: SimEvent[] = [];
+    for (let tick = 0; tick < 3000 && activeVessel(world); tick += 1) {
+      const result = tickWorld(world, [{ type: 'setWarp', index: TOP }], sim);
+      world = result.world;
+      events.push(...result.events);
+    }
+    expect(events).toContainEqual(expect.objectContaining({ type: 'soiChanged', toBodyId: 'cinder' }));
+    expect(events.some((event) => event.type === 'warpStopped' && event.reason === 'impact')).toBe(true);
+  });
+});

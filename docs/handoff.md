@@ -46,7 +46,7 @@ Short on purpose. **Search this file for the area you're working on; don't read 
 - No separate waste-heat state: radiators set the reactor's output and cool the nuclear engine.
 - Vesper aerocapture has no corridor (F12).
 - Sound has never been heard by a person; most hand checks have never been done by the user.
-- **Milestone N:** the Kepler solver throws ("could not bracket the solution") on a near-radial hyperbola at interstellar speeds (2,000 km/s passing within about 10⁹ m of Cinder), and an exactly radial escape from Halcyon warp-stops as "impact". The scenarios aim 2×10¹⁰ m to the side; a fix in `orbit/kepler.ts` waits for the user. Long times count Cradle years (464 game days, about 116 Earth days): "12 y 140 d".
+- **Milestone N:** an exactly radial escape (zero sideways motion) breaks the orbital elements, so warp stops as "impact"; only a hand-made state can do this. Fast near-radial passes by a star are solved (2026-12-13 fix in `orbit/kepler.ts`). Long times count Cradle years (464 game days, about 116 Earth days): "12 y 140 d".
 - **Milestone N boil-off between the stars** (floor 0.25, unchanged): deuterium about 0.125% a day, helium-3 about 0.25% a day, so a decades-long coast loses nearly all unprotected fusion fuel.
 
 ## Most likely to feel wrong to a human

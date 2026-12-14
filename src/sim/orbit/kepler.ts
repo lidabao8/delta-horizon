@@ -162,5 +162,32 @@ function solveBracketed(universalKepler: (chi: number) => number, dt: number, r0
     }
     far *= 2;
   }
+  // Milestone N (2026-12-13): only reached where the search above fails, so every orbit it solves keeps its exact result.
+  const found = bracketBelowOverflow(universalKepler, sign, Math.sqrt(r0));
+  if (found !== null) return found;
   throw new Error('propagateKepler: could not bracket the solution.');
+}
+
+/**
+ * The fallback's fallback (Milestone N). On a very fast hyperbola round a light body (2,000 km/s past a red dwarf) the root is a
+ * tiny chi, while the search above starts at √r0, where the hyperbolic functions already overflow (NaN), and only widens.
+ * Here the search first shrinks until the function is finite, then widens, bisecting between the last finite point and the first
+ * that overflows, until the sign changes; Brent's method then solves inside that bracket.
+ */
+function bracketBelowOverflow(universalKepler: (chi: number) => number, sign: number, start: number): number | null {
+  let far = sign * start;
+  for (let i = 0; i < 2000 && !Number.isFinite(universalKepler(far)); i += 1) far /= 2;
+  if (!Number.isFinite(universalKepler(far))) return null;
+  let low = 0;
+  for (let i = 0; i < 4000; i += 1) {
+    const value = universalKepler(far);
+    if (Number.isFinite(value)) {
+      if (value * sign > 0) return findRoot(universalKepler, low, far, { tolerance: 0 });
+      low = far;
+      far *= 2;
+    } else {
+      far = (low + far) / 2;
+    }
+  }
+  return null;
 }
