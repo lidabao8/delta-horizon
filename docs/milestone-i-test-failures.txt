@@ -1,0 +1,87 @@
+# Tests failing at the start of Milestone I (I0, 2026-12-15, base claude/milestone-a 107ae44).
+# A later full run is compared with this list: anything not here is new.
+ src/sim/boundary.test.ts > sim boundary > nothing under src/sim imports PixiJS, leaves src/sim, uses Node or touches the DOM
+ src/sim/career/career.test.ts > a new career > allows only what the starting node unlocks; Sandbox allows everything
+ src/sim/career/career.test.ts > a new career > refuses a launch it cannot afford, or one too heavy for the launchpad
+ src/sim/career/career.test.ts > research > is refused without the science or the earlier nodes, and changes nothing
+ src/sim/career/career.test.ts > research > spends science and unlocks what the node gives
+ src/sim/career/careerSave3b.test.ts > a career saved before Milestone 3b > loads with the new nodes unresearched and everything else as saved
+ src/sim/career/scienceMode.test.ts > Science mode (8f) > research still costs science
+ src/sim/data/blueprintSchema.test.ts > parseBlueprint > accepts a valid stack and returns it unchanged
+ src/sim/data/blueprintSchema.test.ts > parseBlueprint > rejects an unknown format version
+ src/sim/data/catalog.test.ts > loadCatalog with the real data files > loads the five Milestone 1 parts, the two Milestone 2 engines, the three Milestone 3 parts, the Milestone 7 parts and the gimbal engine
+ src/sim/data/catalog.test.ts > loadCatalog with the real data files > loads the tuning constants
+ src/sim/mergedAssembly.test.ts > every flying vessel is read through its merged assembly > calls assemble( only where a design is meant
+ src/sim/save/format11.test.ts > design format 3 > a format 2 design file loads as the same design, format 3
+ src/sim/save/format11.test.ts > save format 11 > a format 10 save with a docked pair loads, every blueprint (partners too) format 3, and saves as format 11
+ src/sim/save/format11.test.ts > save format 11 > goes on exactly as recorded from the format 10 save
+ src/sim/save/format12.test.ts > design format 4 > a format 3 design loads with every place equal to the stacking rules' and the same figures
+ src/sim/save/format12.test.ts > save format 12 > a format 11 save with a docked pair gets places on every vessel, partner and revert world, and saves as format 12
+ src/sim/save/format12.test.ts > save format 12 > goes on exactly as recorded from the format 11 save
+ src/sim/save/format13.test.ts > save format 13 > save-v11-docked.json loads with Standard rules and empty science, and saves in the current format (16)
+ src/sim/save/format13.test.ts > save format 13 > save-v12-career.json loads with Standard rules and empty science, and saves in the current format (16)
+ src/sim/save/format14.test.ts > save format 14 > save-v11-docked.json loads with Standard heat rules and saves in the current format (16)
+ src/sim/save/format14.test.ts > save format 14 > save-v12-career.json loads with Standard heat rules and saves in the current format (16)
+ src/sim/save/format15.test.ts > save format 15 > a format 14 save loads with every vessel at full charge and saves in the current format (16) unchanged otherwise
+ src/sim/save/format16.test.ts > save format 16 > a format 15 save loads with no flags, lights off, no cheats and no records, and saves as format 16 otherwise unchanged
+ src/sim/save/format18.test.ts > save format 18 > turns the career’s paid experiments into science collected per subject
+ src/sim/save/format9.test.ts > save format 9 > a vessel with nothing docked saves its new fields empty, controlled from its own capsule
+ src/sim/save/game.test.ts > corrupt saves > are rejected for numbers that are not finite
+ src/sim/save/game.test.ts > corrupt saves > are rejected when the active vessel does not exist or ids repeat
+ src/sim/save/game.test.ts > corrupt saves > are rejected when they name a body or part the game does not have
+ src/sim/save/game.test.ts > corrupt saves > say what is wrong and where
+ src/sim/save/game.test.ts > old save versions > the version 2 fixture migrates to the current format as a Sandbox game
+ src/sim/save/game.test.ts > old save versions > the version 3 fixture migrates to the current format as a Sandbox game
+ src/sim/save/game.test.ts > saving and loading > gives back an identical world
+ src/sim/vessel/assembly2d.test.ts > contact with side parts > stands on the lowest part: the boosters hang below the core
+ src/sim/vessel/assembly2d.test.ts > drag of side columns > adds each column’s end-on drag as if it flew alone, plus each side part’s face
+ src/sim/vessel/assembly2d.test.ts > drag of side columns > keeps legs’ faces apart, to be counted only while they are deployed
+ src/sim/vessel/assembly2d.test.ts > placing parts in two dimensions > adds the across-axis distance to the parallel-axis inertia
+ src/sim/vessel/assembly2d.test.ts > placing parts in two dimensions > moves the centre of mass sideways by the hand-worked amount for a one-sided booster
+ src/sim/vessel/assembly2d.test.ts > placing parts in two dimensions > puts a side part flush against its parent, a side column flush against the decoupler, centred on it
+ src/sim/vessel/builder.test.ts > builder operations > adds parts at a position, with fresh ids and default parameters
+ src/sim/vessel/builder.test.ts > builder operations > resizes a tank within its limits and leaves other parts alone
+ src/sim/vessel/builder.test.ts > the design file format > a design survives a save and load unchanged
+ src/sim/vessel/builderRecord.test.ts > the builder operations, as they were before Milestone 5 > give the recorded designs
+ src/sim/vessel/decouplerSize.test.ts > resizable, tapering stack decouplers > keeps the catalog figures at its catalog size and scales its mass with its volume away from it
+ src/sim/vessel/decouplerSize.test.ts > resizable, tapering stack decouplers > survives saving and loading, and refuses a taper on a part that is not a stack decoupler
+ src/sim/vessel/drag.test.ts > dragProfile > a bare capsule is streamlined nose-first and blunt base-first
+ src/sim/vessel/drag.test.ts > dragProfile > a wider part behind a narrower one adds a shoulder; a narrower one adds nothing
+ src/sim/vessel/drag.test.ts > dragProfile > gives the starter rocket its figures
+ src/sim/vessel/drag.test.ts > dragProfile > nose-first, a same-width stack shows only the face of its leading part
+ src/sim/vessel/drag.test.ts > dragProfile > side-on, it shows diameter × height of every part
+ src/sim/vessel/drag.test.ts > dragProfile > tail-first, the same stack shows the flat end of its engine
+ src/sim/vessel/fairingStrut.test.ts > fairings (Milestone 10) > show the air the fairing, not what it covers: its face and its own drag coefficient
+ src/sim/vessel/fairingStrut.test.ts > struts (Milestone 10) > a strut touching the core and the booster adds its strength to that joint
+ src/sim/vessel/freeBuilder.test.ts > the free builder: sizes, side parts, overlap and saving > never accepts an overlap the launch check would refuse, and its designs save and reload
+ src/sim/vessel/freeBuilderOldDesigns.test.ts > every existing design in the free builder > lumen opens, is a sound design, and lifts and drops back unchanged
+ src/sim/vessel/sideParts.test.ts > design files > a version 1 design file migrates to the starter rocket as it is now
+ src/sim/vessel/sideParts.test.ts > design files > a version 5 save loads with every vessel staged and its engine state kept
+ src/sim/vessel/stageStats.test.ts > thrust that misses the centre of mass > puts the centre of thrust between the engines, weighted by thrust
+ src/sim/vessel/surfaceColumns.test.ts > the nose cone sizes like a tank > scales mass and price with volume, and is range-checked
+ src/sim/vessel/touchReport.test.ts > geometric touches that are not tree edges, for every existing design > prints and records them
+ src/sim/vessel/vessel.test.ts > assemble > places parts along the axis from the bottom up
+ src/sim/vessel/vessel.test.ts > assemble > uses the part’s default size when a tank has no parameters
+ src/sim/vessel/vessel.test.ts > blueprints > rejects unknown parts, tank sizes out of range and misplaced parameters
+ src/sim/vessel/vessel.test.ts > massProps > measures the bounding rectangle from the centre of mass
+ src/sim/vessel/vessel.test.ts > staging > splits a blueprint at a decoupler, which goes with the lower half
+ src/sim/vessel/vessel.test.ts > vesselStats > gives the starter rocket the figures in the Milestone 1 plan
+ src/sim/world/capture.test.ts > capture > two ports meeting at 0.3 m/s dock: one vessel, the flown one, momentum kept
+ src/sim/world/comms.test.ts > the comm network > a probe core reaches Cradle space but not Rust with its built-in radio; a dish reaches Rust
+ src/sim/world/contact.test.ts > flightReadouts > reads zero altitude and speed on the pad, with no mission time yet
+ src/sim/world/contact.test.ts > ground contact in the world > lands a gentle, upright touchdown and holds it on the surface
+ src/sim/world/flightPlanning.test.ts > the braking start on a shallow descent > is not given while the vessel moves sideways faster than half its fall, where a vertical model would cry "too late"
+ src/sim/world/groundHazards.test.ts > Ember’s day side > heats a capsule at noon: the Heat readout climbs, and in time the capsule is lost
+ src/sim/world/groundHazards.test.ts > Ember’s day side > under rails warp on the day side, warp stops before the heat can destroy the vessel; the same at the night side runs on
+ src/sim/world/legs.test.ts > deploying and stowing > adds the legs’ faces to the end-on drag only while they are out
+ src/sim/world/legs.test.ts > landing legs and ground contact > touches first with its feet when the legs are out, and with its engine when they are stowed
+ src/sim/world/newTech.test.ts > the inflatable heat shield (Milestone 12t) > inflates with the stage key: the part is 4 m across, with the same mass
+ src/sim/world/newTech.test.ts > the nuclear engine’s heat (Milestone 12t) > overheats in a long burn without radiators (about 7 minutes), and stays cool with one mirrored pair
+ src/sim/world/nodes.test.ts > rails warp with a node planned around Lumen > carries on through the change of sphere, keeps the node, and stops before its burn
+ src/sim/world/probeBalance.test.ts > a probe in its first days > an array carries SAS as well, even in a third of a lap of shadow
+ src/sim/world/rcs.test.ts > the RCS Block part > has a specific impulse below every engine, in vacuum and at sea level
+ src/sim/world/refuel.test.ts > the career > the Docking node: ports, RCS and the target modes, after Orbital navigation and a first orbit; nothing else needs it
+ src/sim/world/staging.test.ts > stage separation > drops the mass of the discarded stage and pushes the halves apart along the axis
+ src/sim/world/target.test.ts > a format 8 save with every new field > round-trips exactly
+ src/sim/world/warpTarget.test.ts > save format 7 > and the Milestone 4 warp records come out the same with more physics levels
+ src/sim/world/world.test.ts > the launch pad > holds the rocket down while thrust is below its weight, draining the tanks
