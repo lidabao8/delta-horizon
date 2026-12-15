@@ -919,3 +919,14 @@
 .dialog-danger:hover {
   background: var(--danger);
 }
+/* Milestone X: the name of an interstellar-era branch, above its first node on the research tree. */
+.tech-era {
+  position: absolute;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  line-height: 1;
+}
