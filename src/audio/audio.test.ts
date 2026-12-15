@@ -191,6 +191,26 @@ describe('event sounds', () => {
     expect(ids([debrisLoss], 'a', false)).toEqual([]);
   });
 
+  it('plays its own sound for a trap blast, louder for a bigger one (Milestone A, A10)', () => {
+    const blast = (radiusM: number): SimEvent => ({
+      ...base,
+      type: 'trapFailed',
+      vesselName: 'X',
+      partId: 'trap',
+      partName: 'Penning trap',
+      kg: 1e-3,
+      radiusM,
+      cause: 'power',
+      bodyId: 'cradle',
+      r: { x: 0, y: 7e5 },
+    });
+    expect(ids([blast(1000)])).toEqual(['annihilation']);
+    const loud = (radiusM: number) => cuesForEvents([blast(radiusM)], 'a', true)[0]!.intensity;
+    expect(loud(20_000)).toBe(1);
+    expect(loud(1000)).toBeLessThan(loud(10_000));
+    expect(ids([{ ...blast(1000), vesselId: 'other' }], 'a', false)).toEqual([]);
+  });
+
   it('plays each sound once per step, and the stage bang covers the next engine lighting', () => {
     const events: SimEvent[] = [
       { ...base, type: 'stageSeparated', debrisId: 'b', decouplerId: 'd', debrisIds: ['b'], decouplerIds: ['d'] },

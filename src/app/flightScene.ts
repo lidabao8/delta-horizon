@@ -459,6 +459,8 @@ export class FlightScene {
     /** Where each vessel destroyed this step blew up, when that was in the air rather than on the ground. */
     const blewUpAt = new Map<string, Vec2>();
     for (const event of result.events) {
+      // Milestone A (A10): a trap's blast, drawn where it happened, out to its reach (only round the body in view).
+      if (event.type === 'trapFailed') this.view.blast(event.r, event.timeS, event.radiusM);
       if (event.type === 'destroyed') {
         const lost = findVessel(before, event.vesselId);
         const sizeM = lost ? vesselAssembly(lost, this.sim.catalog).heightM : 4;

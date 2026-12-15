@@ -6,6 +6,7 @@ import { drawAdapter, drawCapsule, drawFairing, drawNoseCone, drawProbeCore } fr
 import { drawLongAntenna, drawDish, drawRelayDish, drawSmallRelay, drawWhip } from '../parts/comms';
 import { drawRcsBlock, drawReactionWheel } from '../parts/control';
 import { drawEngine, engineKind, nozzleExitWidthM, swings } from '../parts/engines';
+import { drawAntimatterReactor, drawPowerPlant, drawRing, drawTrap } from '../parts/antimatter';
 import { drawAtmoScoop, drawCryoCooler, drawCryoTank, drawInflatableTank, drawMagneticScoop, drawSphereTank, type JoinedFaces } from '../parts/fusion';
 import { neighborFace } from '../../sim/vessel/inflatableRules';
 import { smoothPen, withTier, type Tier } from '../parts/kit';
@@ -270,6 +271,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
       drawInflatableTank(g, cx, y, h, d, inflated);
     }
   }
+  else if (def.tank?.trap) drawTrap(g, cx, y, h, d);
   else if (def.tank?.sphere) drawSphereTank(g, cx, y, h, d, part.skin, joinedFaces(part, assembly));
   else if (def.tank?.fusion) drawCryoTank(g, cx, y, h, d, part.skin);
   else if (def.tank) drawTank(g, cx, y, h, d, part.skin);
@@ -293,6 +295,10 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
     if (fold > 0) drawFoldingWing(g, cx + outward * half, y, h, outward, fold, kind, def.radiator ? radiatorTempK : 0);
   } else if (def.generator) drawRtg(g, cx, y, h, d);
   else if (def.reactor) drawReactor(g, cx, y, h, d);
+  // Milestone A.
+  else if (def.accelerator) drawRing(g, cx, y, h, d);
+  else if (def.powerPlant) drawPowerPlant(g, cx, y, h, d);
+  else if (def.antimatterReactor) drawAntimatterReactor(g, cx, y, h, d);
   else if (def.scoop) drawAtmoScoop(g, cx, y, h, d);
   else if (def.magneticScoop) drawMagneticScoop(g, cx, y, h, d, outward, fold);
   else if (def.cryoCooler) drawCryoCooler(g, cx, y, h, d, outward);

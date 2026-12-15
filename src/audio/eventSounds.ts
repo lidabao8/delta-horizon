@@ -11,6 +11,8 @@ export type SoundId =
   | 'touchdown'
   | 'explosion'
   | 'distantExplosion'
+  /** Milestone A: a trap letting its antimatter go (a sharp white crack, then a long deep roll). */
+  | 'annihilation'
   | 'warning'
   | 'denied'
   | 'chime'
@@ -72,8 +74,8 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
       if (!active) return null;
       return event.reason === 'noStartCharge' ? cue('denied') : cue('warning', 0.6);
     case 'trapFailed':
-      // Milestone A: a placeholder until its own sound (step A10): the explosion, heard from the flight view.
-      return active || inFlightView ? cue('explosion') : null;
+      // Milestone A (A10): its own sound, heard from the flight view; louder for a bigger blast (a gram is about 1 km).
+      return active || inFlightView ? cue('annihilation', Math.min(1, 0.5 + event.radiusM / 20_000)) : null;
     case 'destroyed':
       if (active) return cue('explosion');
       // Debris is only heard when it can be seen go.

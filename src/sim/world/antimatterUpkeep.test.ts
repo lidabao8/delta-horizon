@@ -153,4 +153,45 @@ describe('the part menu for machines and drives (Milestone A)', () => {
     const switched = applyCommand(world, { type: 'toggleFusionFuel', partId: 'plant' }, sim);
     expect(vesselAssembly(vesselOf(switched.world, id), sim.catalog).allParts.find((part) => part.instanceId === 'plant')!.fuel).toBe('helium3');
   });
+
+  it('shows a trap in antimatter units with its draw, blast reach and how long its power lasts (A10)', async () => {
+    const { partMenuModel } = await import('../../ui/partMenu');
+    const { world, id } = station([], 0);
+    const emptyVessel = withState(vesselOf(world, id), { trap: 0 }, []);
+    const empty = partMenuModel({ ...world, vessels: [emptyVessel] }, emptyVessel, 'trap', sim)!;
+    const lineOf = (model: typeof empty, label: string) => model.lines.find((line) => line.label === label)?.value;
+    expect(lineOf(empty, 'Antimatter')).toMatch(/^0 ng \/ /);
+    expect(lineOf(empty, 'Holding draws')).toBe('Nothing while empty');
+    expect(lineOf(empty, 'Power lasts')).toBeUndefined();
+    const held = { ...vesselOf(world, id), propellant: { ...vesselOf(world, id).propellant, trap: 1e-3 } };
+    const model = partMenuModel({ ...world, vessels: [held] }, held, 'trap', sim)!;
+    expect(lineOf(model, 'Antimatter')).toMatch(/^1\.00 g \/ /);
+    expect(lineOf(model, 'Holding draws')).toMatch(/W$/);
+    // A gram reaches 10 km × 0.1 = 1 km.
+    expect(lineOf(model, 'Blast if it fails')).toMatch(/^1(\.0+)? km$/);
+    expect(lineOf(model, 'Power lasts')).toMatch(/ (s|min|h|days)$|Not running down/);
+    expect(model.actions.map((action) => action.label)).toEqual(expect.arrayContaining(['Pump from here', 'Pump into here']));
+  });
+
+  it('shows what the rings make now, when the traps fill and how long the plant fuel lasts (A10)', async () => {
+    const { partMenuModel, formatSpan } = await import('../../ui/partMenu');
+    const { world, id } = station([{ id: 'plant', partId: 'fusion-power-plant' }, { id: 'ring', partId: 'accelerator-ring-1' }], 9);
+    const vessel = withState(vesselOf(world, id), { fuel: 10_000, trap: 0 }, ['plant', 'ring']);
+    const lineOf = (partId: string, label: string) => partMenuModel({ ...world, vessels: [vessel] }, vessel, partId, sim)!.lines.find((line) => line.label === label)?.value;
+    expect(lineOf('ring', 'All rings now')).toBe('1.00 ng a day');
+    expect(lineOf('ring', 'Traps full in')).toMatch(/days$/);
+    expect(lineOf('plant', 'Fuel left')).toContain(`lasts ${formatSpan(10_000 / plantKgS)}`);
+    // Switched off: no rates.
+    const off = withState(vesselOf(world, id), { fuel: 10_000, trap: 0 }, []);
+    expect(partMenuModel({ ...world, vessels: [off] }, off, 'ring', sim)!.lines.some((line) => line.label === 'All rings now')).toBe(false);
+  });
+
+  it('formats spans from seconds to days', async () => {
+    const { formatSpan } = await import('../../ui/partMenu');
+    expect(formatSpan(40)).toBe('40 s');
+    expect(formatSpan(600)).toBe('10 min');
+    expect(formatSpan(5 * 3600)).toBe('5.0 h');
+    expect(formatSpan(3.1 * DAY)).toBe('3.1 days');
+    expect(formatSpan(365 * DAY)).toBe('365 days');
+  });
 });

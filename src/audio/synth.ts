@@ -165,6 +165,19 @@ export function playSound(kit: Kit, id: SoundId, intensity: number): void {
       sweep(kit, at, 70, 22, 1.2, boom);
       return;
     }
+    case 'annihilation': {
+      // A white crack (bright, short noise), then a deep roll that falls a long way and lasts.
+      const crack = envelope(kit, at, 0.9 * k, 0.002, 0.25);
+      noiseBurst(kit, at, 0.3, filter(kit, 'highpass', 1800), crack);
+      const roll = envelope(kit, at + 0.05, 0.6 * k, 0.05, 3.2);
+      const low = filter(kit, 'lowpass', 1200);
+      low.frequency.setValueAtTime(1200, at + 0.05);
+      low.frequency.exponentialRampToValueAtTime(90, at + 3);
+      noiseBurst(kit, at + 0.05, 3.3, low, roll);
+      const boom = envelope(kit, at, 0.85 * k, 0.01, 2.6);
+      sweep(kit, at, 55, 14, 2.6, boom);
+      return;
+    }
     case 'warning':
       beep(kit, at, 880, 0.12, 0.18 * k, 'square');
       beep(kit, at + 0.18, 880, 0.12, 0.18 * k, 'square');

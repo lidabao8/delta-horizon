@@ -775,6 +775,11 @@ export class FlightView {
     this.explosions.add(longitudeRad, timeS, sizeM, at);
   }
 
+  /** Milestone A (A10): a trap's blast at `at` (relative to the body's center), out to `radiusM`. */
+  blast(at: Vec2, timeS: number, radiusM: number): void {
+    this.explosions.blast(at, timeS, radiusM);
+  }
+
   /** Removes effects left over from a world that has been replaced. */
   clearEffects(): void {
     this.explosions.clear();
