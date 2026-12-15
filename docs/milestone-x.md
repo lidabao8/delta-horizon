@@ -1,6 +1,6 @@
 # Milestone X: The bigger tech tree
 
-**Status:** plan, written 2026-12-15 from `docs/milestone-x-prompt.md` and `docs/plan-interstellar.md` (milestone X). **Waiting for the user's answers (section 6).** Branch `claude/milestone-x`, **based on `claude/milestone-t` at 705fee5** (T is not merged into `main`: `docs/milestone-t.md` is absent from `main`).
+**Status:** plan, written 2026-12-15 from `docs/milestone-x-prompt.md` and `docs/plan-interstellar.md` (milestone X). **Approved 2026-12-15: the user chose all 9 suggested answers (section 9), Stellar cartography kept.** Branch `claude/milestone-x`, **based on `claude/milestone-t` at 705fee5** (T is not merged into `main`: `docs/milestone-t.md` is absent from `main`).
 
 **What it adds:**
 - the **Fusion era** branch: today's single Fusion node split into four (Fusion drives, Fusion reactors, Droplet radiators, Zero boil-off cryo)

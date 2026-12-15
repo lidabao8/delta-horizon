@@ -3,7 +3,7 @@
 > Generated from `data/*.json` by `src/sim/career/balanceTable.ts`. Do not edit by hand: run
 > `UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts` after a data change. The test fails while this file is stale.
 
-**80 parts, 55 tech nodes (60043 science in all), 17 milestones.**
+**82 parts, 60 tech nodes (68543 science in all), 17 milestones.**
 
 ## Parts
 
@@ -57,14 +57,14 @@
 | Dish Antenna | 20 | ₣1,500 | 0.375 × 0.375 | radio 20 Gm | Dish antennas |
 | Relay Dish | 45 | ₣4,000 | 0.75 × 0.75 | radio 80 Gm, relay | Relays and fuel cells |
 | Small Relay | 30 | ₣1,800 | 0.5 × 0.5 | radio 12 Gm, relay | Relays and fuel cells |
-| Cryo Tank | — | ₣150/m³ | 2 × 3 | dry 12% of propellant; 0.5–4 m wide | Fusion propulsion |
-| Sphere Tank | — | ₣150/m³ | 3 × 3 | dry 7.000000000000001% of propellant; 1–6 m wide | Fusion propulsion |
-| Inflatable Sphere | — | ₣150/m³ | 1.25 × 1 | dry 2.5% of propellant; 1.25–1.25 m wide | Fusion propulsion |
-| Fusion Drive | 8000 | ₣60,000 | 2 × 3 | 300 kN, Isp 20000/1000 s; gimbal 1° | Fusion propulsion |
-| Fusion Torch | 25000 | ₣150,000 | 3.5 × 5 | 1.5k kN, Isp 12000/600 s; gimbal 1° | Fusion propulsion |
-| Atmospheric Scoop | 1200 | ₣20,000 | 2 × 1.5 |  | Fusion propulsion |
-| Magnetic Scoop | 600 | ₣15,000 | 0.5 × 1.5 |  | Fusion propulsion |
-| Cryo-Cooler | 300 | ₣8,000 | 0.5 × 1 |  | Fusion propulsion |
+| Cryo Tank | — | ₣150/m³ | 2 × 3 | dry 12% of propellant; 0.5–4 m wide | Fusion drives |
+| Sphere Tank | — | ₣150/m³ | 3 × 3 | dry 7.000000000000001% of propellant; 1–6 m wide | Fusion drives |
+| Inflatable Sphere | — | ₣150/m³ | 1.25 × 1 | dry 2.5% of propellant; 1.25–1.25 m wide | Fusion drives |
+| Fusion Drive | 8000 | ₣60,000 | 2 × 3 | 300 kN, Isp 20000/1000 s; gimbal 1° | Fusion drives |
+| Fusion Torch | 25000 | ₣150,000 | 3.5 × 5 | 1.5k kN, Isp 12000/600 s; gimbal 1° | Fusion drives |
+| Atmospheric Scoop | 1200 | ₣20,000 | 2 × 1.5 |  | Fusion drives |
+| Magnetic Scoop | 600 | ₣15,000 | 0.5 × 1.5 |  | Fusion drives |
+| Cryo-Cooler | 300 | ₣8,000 | 0.5 × 1 |  | Zero boil-off cryo |
 | Penning Trap I | — | ₣150/m³ | 0.625 × 0.75 | dry 0% of propellant; 0.625–0.625 m wide | Antimatter physics |
 | Penning Trap II | — | ₣150/m³ | 1.25 × 1.5 | dry 0% of propellant; 1.25–1.25 m wide | Penning traps II |
 | Penning Trap III | — | ₣150/m³ | 2.5 × 4 | dry 5% of propellant; 1–5 m wide | Penning traps III |
@@ -74,7 +74,7 @@
 | Accelerator Ring IV | 300000 | ₣30,000,000 | 25 × 2.5 |  | Production: grams |
 | Accelerator Ring V | 800000 | ₣120,000,000 | 40 × 3 |  | Production: kilograms |
 | Accelerator Ring VI | 2000000 | ₣500,000,000 | 60 × 4 |  | Production: tons |
-| Fusion Power Plant | 60000 | ₣3,000,000 | 4 × 3 |  | Antimatter physics |
+| Fusion Power Plant | 60000 | ₣3,000,000 | 4 × 3 |  | Fusion reactors |
 | Antimatter Reactor | 15000 | ₣5,000,000 | 2.5 × 2.5 |  | Antimatter reactors |
 | Catalyzed Fusion Drive | 30000 | ₣8,000,000 | 3.5 × 5 | 2k kN, Isp 60000/1000 s; gimbal 1° | Catalyzed fusion drive |
 | Beam-Core Drive | 40000 | ₣40,000,000 | 4 × 8 | 8k kN, Isp 18342193.797/1000 s; gimbal 1° | Beam-core drive |
@@ -89,6 +89,8 @@
 | Whipple Shield L | 21000 | ₣6,000,000 | 5 × 0.75 |  | Whipple shields |
 | Active Dust Shield | 3000 | ₣25,000,000 | 2.5 × 1 |  | Active dust shields |
 | Interstellar Probe Core | 0.4 | ₣500,000 | 0.625 × 0.25 | probe, 0.01 W (+0 W SAS); battery 20 kJ; radio 30 Mm | Relativistic navigation |
+| Droplet Radiator | 200 | ₣40,000 | 0.25 × 2.5 | radiator 30 MW | Droplet radiators |
+| Deep Space Dish | 250 | ₣60,000 | 1.5 × 1.5 | radio 30000 Tm | Deep space network |
 
 Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propellant left (of the share the career paid itself).
 
@@ -126,12 +128,17 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Nuclear propulsion | 650 | Vacuum engine, Heavy lifters | halcyonOrbit | Nuclear Engine, Radiator |
 | Fission power | 750 | Radioisotope power | rustLanding | Fission Reactor, Radiator |
 | Aerobraking | 300 | Re-entry | halcyonOrbit | Inflatable Heat Shield |
-| Fusion propulsion | 1200 | Nuclear propulsion, Fission power | — | Cryo Tank, Sphere Tank, Inflatable Sphere, Fusion Drive, Fusion Torch, Atmospheric Scoop, Magnetic Scoop, Cryo-Cooler |
+| Fusion drives | 1200 | Nuclear propulsion, Fission power | — | Cryo Tank, Sphere Tank, Inflatable Sphere, Fusion Drive, Fusion Torch, Atmospheric Scoop, Magnetic Scoop |
+| Fusion reactors | 1800 | Fusion drives | — | Fusion Power Plant |
+| Droplet radiators | 1500 | Fusion drives | — | Droplet Radiator |
+| Zero boil-off cryo | 1200 | Fusion drives | — | Cryo-Cooler |
+| Deep space network | 2500 | Relays and fuel cells, Fusion drives | — | Deep Space Dish |
+| Stellar cartography | 1500 | Deep space network | — |  |
 | Bigger launchpad | 20 | Sounding rockets | — |  |
 | Heavy launchpad | 90 | Bigger launchpad | — |  |
 | Super-heavy launchpad | 300 | Heavy launchpad | — |  |
 | Unlimited launch complex | 750 | Super-heavy launchpad | — |  |
-| Antimatter physics | 1500 | Fusion propulsion | — | Penning Trap I, Accelerator Ring I, Fusion Power Plant |
+| Antimatter physics | 1500 | Fusion reactors | — | Penning Trap I, Accelerator Ring I |
 | Production: micrograms | 1000 | Antimatter physics | — | Accelerator Ring II |
 | Penning traps II | 1500 | Antimatter physics | — | Penning Trap II |
 | Production: milligrams | 1500 | Production: micrograms | — | Accelerator Ring III |
@@ -144,10 +151,10 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Production: tons | 2000 | Production: kilograms | — | Accelerator Ring VI |
 | Relativistic navigation | 2800 | Beam-core drive | — | Interstellar Probe Core |
 | Whipple shields | 2800 | Beam-core drive | — | Whipple Shield, Whipple Shield L |
-| Magnetic sails | 3200 | Relativistic navigation | — | Magnetic Sail Coil |
+| Magnetic sails | 3200 | Relativistic navigation, Deep space network | — | Magnetic Sail Coil |
 | Light sails | 3200 | Relativistic navigation | — | Light Sail |
 | Laser arrays I | 3600 | Light sails | — | Laser Array I |
-| Interstellar probes | 3600 | Light sails | — | Light Sail L |
+| Interstellar probes | 3600 | Light sails, Deep space network | — | Light Sail L |
 | Active dust shields | 4000 | Whipple shields | — | Active Dust Shield |
 | Bussard ramjet | 4500 | Magnetic sails | — | Bussard Ramjet, Ramjet Field Coil |
 | Laser arrays II | 5000 | Laser arrays I | — | Laser Array II |

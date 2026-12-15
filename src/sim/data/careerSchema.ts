@@ -156,6 +156,10 @@ export const CareerFileSchema = z.strictObject({
 
 export type CareerData = z.infer<typeof CareerFileSchema>;
 
+/** Milestone X: the era branches of the tech tree (the tree screen colors and labels them). */
+export const TECH_BRANCHES = ['fusion-era', 'deep-space', 'antimatter', 'interstellar'] as const;
+export type TechBranch = (typeof TECH_BRANCHES)[number];
+
 const UnlocksSchema = z.strictObject({
   parts: z.array(z.string().min(1)).optional(),
   tankMaxDiameterM: positive.optional(),
@@ -168,6 +172,8 @@ const UnlocksSchema = z.strictObject({
   launchMassLimitKg: positive.optional(),
   /** The launchpad takes any weight. */
   unlimitedLaunchMass: z.literal(true).optional(),
+  /** Milestone X (Stellar cartography): another star, or a world round one, may be the map target. Without it only the home system can. */
+  starTargets: z.literal(true).optional(),
 });
 
 export const TechNodeSchema = z.strictObject({
@@ -180,6 +186,8 @@ export const TechNodeSchema = z.strictObject({
   requiresMilestones: z.array(z.enum(MILESTONE_IDS)).optional(),
   /** At least one of these milestones must be reached too (Milestone 12t: a landing on any planet). */
   requiresAnyMilestone: z.array(z.enum(MILESTONE_IDS)).min(1).optional(),
+  /** Milestone X: the era branch the node belongs to, for the tree screen's colors and labels. Absent: drawn as before. */
+  branch: z.enum(TECH_BRANCHES).optional(),
   unlocks: UnlocksSchema,
 });
 

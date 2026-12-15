@@ -1641,6 +1641,41 @@
       "antenna": {
         "rangeM": 30000000
       }
+    },
+    {
+      "id": "droplet-radiator",
+      "name": "Droplet Radiator",
+      "dryMassKg": 200,
+      "diameterM": 0.25,
+      "heightM": 2.5,
+      "crashToleranceMS": 8,
+      "costFunds": 40000,
+      "drag": {
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
+      },
+      "sideMount": true,
+      "radiator": {
+        "rejectW": 30000000
+      }
+    },
+    {
+      "id": "deep-space-dish",
+      "name": "Deep Space Dish",
+      "dryMassKg": 250,
+      "diameterM": 1.5,
+      "heightM": 1.5,
+      "crashToleranceMS": 8,
+      "costFunds": 60000,
+      "drag": {
+        "topCd": 0.625,
+        "bottomCd": 0.625
+      },
+      "sideMount": true,
+      "antenna": {
+        "rangeM": 30000000000000000,
+        "deploys": true
+      }
     }
   ]
 }

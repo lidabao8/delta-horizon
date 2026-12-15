@@ -516,13 +516,14 @@
     },
     {
       "id": "fusion",
-      "name": "Fusion propulsion",
-      "description": "Fusion drives and cryogenic fuel tanks: deuterium and helium-3 skimmed from the gas giants, burned at tens of thousands of seconds of Isp. Opens: thrusting the whole way to the outer planets.",
+      "name": "Fusion drives",
+      "description": "Fusion drives and cryogenic fuel tanks: deuterium and helium-3 skimmed from the gas giants, burned at tens of thousands of seconds of Isp. The fuel slowly boils away until Zero boil-off cryo. Opens: thrusting the whole way to the outer planets.",
       "costScience": 1200,
       "requires": [
         "nuclear",
         "fission"
       ],
+      "branch": "fusion-era",
       "unlocks": {
         "parts": [
           "cryo-tank",
@@ -531,9 +532,82 @@
           "fusion-drive",
           "fusion-torch",
           "atmo-scoop",
-          "mag-scoop",
+          "mag-scoop"
+        ]
+      }
+    },
+    {
+      "id": "fusion-reactors",
+      "name": "Fusion reactors",
+      "description": "The Fusion Power Plant: 250 MW from deuterium or helium-3, for stations, factories and big ships. Opens: power far beyond solar panels and fission.",
+      "costScience": 1800,
+      "requires": [
+        "fusion"
+      ],
+      "branch": "fusion-era",
+      "unlocks": {
+        "parts": [
+          "fusion-power-plant"
+        ]
+      }
+    },
+    {
+      "id": "droplet-radiators",
+      "name": "Droplet radiators",
+      "description": "A sheet of hot liquid droplets sprayed across open space and caught again: ten times the heat of a panel radiator for about three times its mass. Opens: cooling fusion torches and power plants.",
+      "costScience": 1500,
+      "requires": [
+        "fusion"
+      ],
+      "branch": "fusion-era",
+      "unlocks": {
+        "parts": [
+          "droplet-radiator"
+        ]
+      }
+    },
+    {
+      "id": "zero-boiloff-cryo",
+      "name": "Zero boil-off cryo",
+      "description": "The Cryo-Cooler: powered refrigeration that keeps deuterium and helium-3 from boiling away. Opens: storing fusion fuel for long trips.",
+      "costScience": 1200,
+      "requires": [
+        "fusion"
+      ],
+      "branch": "fusion-era",
+      "unlocks": {
+        "parts": [
           "cryo-cooler"
         ]
+      }
+    },
+    {
+      "id": "deep-space-network",
+      "name": "Deep space network",
+      "description": "The Deep Space Dish and a bigger dish at home: a link that reaches about 3 light-years, as far as Lantern. Opens: sending science home from the space between the stars and from Cinder, the Twins and Lantern.",
+      "costScience": 2500,
+      "requires": [
+        "relays",
+        "fusion"
+      ],
+      "branch": "deep-space",
+      "unlocks": {
+        "parts": [
+          "deep-space-dish"
+        ]
+      }
+    },
+    {
+      "id": "stellar-cartography",
+      "name": "Stellar cartography",
+      "description": "Measured distances and motions of the nearby stars. Opens: choosing another star, or a world round one, as the map target.",
+      "costScience": 1500,
+      "requires": [
+        "deep-space-network"
+      ],
+      "branch": "deep-space",
+      "unlocks": {
+        "starTargets": true
       }
     },
     {
@@ -587,16 +661,16 @@
     {
       "id": "antimatter-physics",
       "name": "Antimatter physics",
-      "description": "Penning traps hold a few grams of antimatter in a magnetic bottle, as long as their power never stops. The first accelerator ring makes a nanogram a day, and the Fusion Power Plant burns deuterium or helium-3 to run it. Opens: making antimatter.",
+      "description": "Penning traps hold a few grams of antimatter in a magnetic bottle, as long as their power never stops. The first accelerator ring makes a nanogram a day, run by the Fusion Power Plant. Opens: making antimatter.",
       "costScience": 1500,
       "requires": [
-        "fusion"
+        "fusion-reactors"
       ],
+      "branch": "antimatter",
       "unlocks": {
         "parts": [
           "penning-trap-1",
-          "accelerator-ring-1",
-          "fusion-power-plant"
+          "accelerator-ring-1"
         ]
       }
     },
@@ -608,6 +682,7 @@
       "requires": [
         "antimatter-physics"
       ],
+      "branch": "antimatter",
       "unlocks": {
         "parts": [
           "accelerator-ring-2"
@@ -622,6 +697,7 @@
       "requires": [
         "antimatter-physics"
       ],
+      "branch": "antimatter",
       "unlocks": {
         "parts": [
           "penning-trap-2"
@@ -636,6 +712,7 @@
       "requires": [
         "antimatter-micrograms"
       ],
+      "branch": "antimatter",
       "unlocks": {
         "parts": [
           "accelerator-ring-3"
@@ -651,6 +728,7 @@
         "antimatter-milligrams",
         "penning-traps-2"
       ],
+      "branch": "antimatter",
       "unlocks": {
         "parts": [
           "catalyzed-fusion-drive"
@@ -665,6 +743,7 @@
       "requires": [
         "antimatter-milligrams"
       ],
+      "branch": "antimatter",
       "unlocks": {
         "parts": [
           "accelerator-ring-4"
@@ -680,6 +759,7 @@
         "antimatter-grams",
         "penning-traps-2"
       ],
+      "branch": "antimatter",
       "unlocks": {
         "parts": [
           "antimatter-reactor"
@@ -695,6 +775,7 @@
         "penning-traps-2",
         "antimatter-grams"
       ],
+      "branch": "antimatter",
       "unlocks": {
         "parts": [
           "penning-trap-3"
@@ -709,6 +790,7 @@
       "requires": [
         "antimatter-grams"
       ],
+      "branch": "antimatter",
       "unlocks": {
         "parts": [
           "accelerator-ring-5"
@@ -724,6 +806,7 @@
         "penning-traps-3",
         "antimatter-kilograms"
       ],
+      "branch": "antimatter",
       "unlocks": {
         "parts": [
           "beam-core-drive"
@@ -738,6 +821,7 @@
       "requires": [
         "antimatter-kilograms"
       ],
+      "branch": "antimatter",
       "unlocks": {
         "parts": [
           "accelerator-ring-6"
@@ -752,6 +836,7 @@
       "requires": [
         "beam-core"
       ],
+      "branch": "interstellar",
       "unlocks": {
         "parts": [
           "interstellar-probe-core"
@@ -766,6 +851,7 @@
       "requires": [
         "beam-core"
       ],
+      "branch": "interstellar",
       "unlocks": {
         "parts": [
           "whipple-shield",
@@ -779,8 +865,10 @@
       "description": "A superconducting loop whose field reaches 2,000 km and brakes against the gas between the stars: up to 2 g with no fuel.",
       "costScience": 3200,
       "requires": [
-        "relativistic-navigation"
+        "relativistic-navigation",
+        "deep-space-network"
       ],
+      "branch": "deep-space",
       "unlocks": {
         "parts": [
           "magnetic-sail-coil"
@@ -795,6 +883,7 @@
       "requires": [
         "relativistic-navigation"
       ],
+      "branch": "interstellar",
       "unlocks": {
         "parts": [
           "light-sail"
@@ -809,6 +898,7 @@
       "requires": [
         "light-sails"
       ],
+      "branch": "interstellar",
       "unlocks": {
         "parts": [
           "laser-array-1"
@@ -821,8 +911,10 @@
       "description": "A larger light sail, for probes that carry instruments to another star.",
       "costScience": 3600,
       "requires": [
-        "light-sails"
+        "light-sails",
+        "deep-space-network"
       ],
+      "branch": "deep-space",
       "unlocks": {
         "parts": [
           "light-sail-large"
@@ -837,6 +929,7 @@
       "requires": [
         "whipple-shields"
       ],
+      "branch": "interstellar",
       "unlocks": {
         "parts": [
           "active-dust-shield"
@@ -851,6 +944,7 @@
       "requires": [
         "magnetic-sails"
       ],
+      "branch": "interstellar",
       "unlocks": {
         "parts": [
           "bussard-ramjet",
@@ -866,6 +960,7 @@
       "requires": [
         "laser-arrays-1"
       ],
+      "branch": "interstellar",
       "unlocks": {
         "parts": [
           "laser-array-2"
