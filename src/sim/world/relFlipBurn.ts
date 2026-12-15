@@ -20,6 +20,7 @@ import {
   NEAR_SHARE,
   PROFILE_SHARE,
   STAR_CLEAR_RADII,
+  arrivesAtStar,
   withoutCoast,
   type FlipBurnProgram,
   type FlipGuidance,
@@ -345,7 +346,7 @@ export function relFlipRefusal(vessel: VesselState, program: FlipBurnProgram, ti
   if (!interstellarTrip(system, vessel.bodyId, program.bodyId)) return undefined;
   if (!sim.catalog.tuning.relativity) return 'interstellar';
   const goal = getBody(system, program.bodyId);
-  if (goal.isStar || goal.isSpace) return 'root';
+  if ((goal.isStar && !arrivesAtStar(goal)) || goal.isSpace) return 'root';
   if (engines.length > 0 && !engines.every((engine) => engine.def.engine?.burnWarp === true)) return 'notBurnWarp';
   if (vessel.motion.kind !== 'physics') return null;
   const home = starOf(system, vessel.bodyId);

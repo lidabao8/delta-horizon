@@ -22,7 +22,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 30;
+export const SAVE_FORMAT_VERSION = 31;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -134,6 +134,12 @@ const ContentsSchema = z.strictObject({
       /** Milestone I (format 30): the first ramjet and the first sail trips to another star. */
       firstRamjetTrip: z.strictObject({ starId: z.string().min(1), shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
       firstSailTrip: z.strictObject({ starId: z.string().min(1), shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
+      /** Milestone T (format 31): the first visits to the Twins, Lantern and the Maw, the closest to the Maw, the largest clock gap. */
+      firstTwins: z.strictObject({ shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
+      firstLantern: z.strictObject({ shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
+      firstMaw: z.strictObject({ shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
+      closestMawRatio: z.number().finite().positive().optional(),
+      largestClockGapS: z.number().finite().nonnegative().optional(),
     })
     .optional(),
 });
@@ -360,6 +366,9 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   // `laserLit`, and the first ramjet and sail trips among the records. Optional, and absent in older saves, which means no dust
   // met, no beam lighting the sails and no such trips: nothing could meet dust or fly a sail before.
   29: (file) => file,
+  // Version 31 (Milestone T, 2026-12-15): the first visits to the Twins, Lantern and the Maw, the closest approach to the Maw and
+  // the largest clock gap among the records. Optional, and absent in older saves, which means none: none of these places existed.
+  30: (file) => file,
 };
 
 /** Each tank's capacity (kg) of a raw vessel and its docked partners, by the key its propellant is stored under. */

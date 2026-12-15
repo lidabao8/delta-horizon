@@ -80,7 +80,8 @@ import { showLibrary } from '../ui/libraryDialog';
 import { designOutlineSvg } from '../ui/designCard';
 import { BodyPanel } from '../ui/bodyPanel';
 import { recordsElement } from '../ui/recordsScreen';
-import { emptyRecords, firstsReached, recordsBeaten, withAntimatterMade, withGiantArrival, withLanding, withSample, withStarArrival, withDriveArrival, type GameRecords } from '../sim/world/records';
+import { emptyRecords, firstsReached, recordsBeaten, withAntimatterMade, withGiantArrival, withLanding, withSample, withStarArrival, withDriveArrival, withFirstVisit, type GameRecords } from '../sim/world/records';
+import { schwarzschildRadiusM } from '../sim/math/gravDilation';
 import { carriesSail } from '../sim/world/fieldParams';
 import { antimatterMadeKg } from '../sim/world/antimatterRecords';
 import { distanceTravelledM } from './flightLog';
@@ -553,6 +554,14 @@ export async function startGame(root: HTMLElement): Promise<void> {
           fromStarId: starOf(sim.bodies, event.fromBodyId)?.id ?? null,
           toStarId: starOf(sim.bodies, event.toBodyId)?.id ?? null,
           homeStarId: starOf(sim.bodies, homeId)?.id ?? homeId,
+          homeS,
+          shipS: homeS === null ? null : homeS - (arriving?.clockLagS ?? 0),
+          infinitePropellant: scene.state.rules.infinitePropellant === true,
+        });
+        // Milestone T: the first visits to the Twins, Lantern and the Maw.
+        records = withFirstVisit(records, {
+          fromBodyId: event.fromBodyId,
+          toBodyId: event.toBodyId,
           homeS,
           shipS: homeS === null ? null : homeS - (arriving?.clockLagS ?? 0),
           infinitePropellant: scene.state.rules.infinitePropellant === true,
@@ -2057,6 +2066,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
               orbitalSpeedMS: hudState.readouts.orbitalSpeedMS,
               fromHomeM: Math.hypot(bodyAt.x + here.x - homeAt.x, bodyAt.y + here.y - homeAt.y),
               missionTimeS: hudState.readouts.missionTimeS,
+              // Milestone T: how close to the Maw (in horizon radii), and how far a crewed ship's clock is behind home.
+              mawRatio: getBody(sim.bodies, flown.bodyId).compact?.kind === 'blackHole' ? Math.hypot(here.x, here.y) / schwarzschildRadiusM(getBody(sim.bodies, flown.bodyId).mu) : null,
+              clockGapS: vesselAssembly(flown, sim.catalog).allParts.some((part) => part.def.command && !part.def.command.uncrewed) ? (flown.clockLagS ?? 0) : null,
             });
           }
         } else {

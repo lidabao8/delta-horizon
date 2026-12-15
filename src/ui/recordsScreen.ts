@@ -21,6 +21,14 @@ export function recordRows(records: GameRecords, bodyName: (id: string) => strin
   }
   const trip = records.firstStarTrip;
   if (trip) rows.push({ label: `First trip to ${bodyName(trip.starId)}`, value: `${formatClock(trip.shipS)} ship, ${formatClock(trip.homeS)} home` });
+  // Milestone T.
+  const visits: readonly [keyof GameRecords & ('firstTwins' | 'firstLantern' | 'firstMaw'), string][] = [['firstTwins', 'the Twins'], ['firstLantern', 'Lantern'], ['firstMaw', 'the Maw']];
+  for (const [key, name] of visits) {
+    const visit = records[key];
+    if (visit) rows.push({ label: `First visit to ${name}`, value: `${formatClock(visit.shipS)} ship, ${formatClock(visit.homeS)} home` });
+  }
+  if (records.closestMawRatio !== undefined) rows.push({ label: 'Closest to the Maw', value: `${records.closestMawRatio.toFixed(3)} horizon radii` });
+  if ((records.largestClockGapS ?? 0) > 0) rows.push({ label: 'Largest clock gap', value: `${formatClock(records.largestClockGapS!)} behind home` });
   return rows;
 }
 

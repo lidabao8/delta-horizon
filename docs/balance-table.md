@@ -212,3 +212,9 @@ KSP-style (Milestone KS): a subject is experiment × body × situation (× biome
 | cinder | — | — | — | 12 | 8 | — | 4 |
 | gloam | 14 | 9 | 9 | 11 | 8 | Sunward Basin, Twilight Ring, Nightside Ice, Twilight Ring | 9 |
 | neighborhood | — | — | — | 500 | 900 | — | 6 |
+| kindle | — | — | — | 30 | 15 | — | 6 |
+| spark | — | — | — | 30 | 15 | — | 6 |
+| tinder | 40 | 25 | 25 | 25 | 18 | — | 12 |
+| soot | 45 | — | — | 28 | 18 | — | 12 |
+| lantern | — | — | — | 1500 | 1100 | — | 15 |
+| maw | — | — | — | 4000 | 1800 | — | 20 |

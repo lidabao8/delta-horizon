@@ -1,0 +1,127 @@
+{
+  "kind": "delta-horizon-save",
+  "formatVersion": 30,
+  "world": {
+    "timeS": 22000000,
+    "vessels": [
+      {
+        "id": "vessel-1",
+        "name": "Cruiser",
+        "blueprint": {
+          "formatVersion": 5,
+          "name": "Cruiser",
+          "parts": [
+            {
+              "id": "core",
+              "partId": "probe-core",
+              "attachedTo": null
+            },
+            {
+              "id": "shield",
+              "partId": "whipple-shield",
+              "attachedTo": {
+                "instanceId": "core",
+                "node": "bottom"
+              }
+            },
+            {
+              "id": "pack",
+              "partId": "battery-pack",
+              "attachedTo": {
+                "instanceId": "shield",
+                "node": "bottom"
+              }
+            }
+          ]
+        },
+        "propellant": {},
+        "bodyId": "neighborhood",
+        "motion": {
+          "kind": "physics",
+          "r": {
+            "x": -4100000000000000,
+            "y": 3200000000000000
+          },
+          "v": {
+            "x": -15000000,
+            "y": 11000000
+          }
+        },
+        "angleRad": 2.5,
+        "angularRateRadS": 0,
+        "throttle": 0,
+        "steer": 0,
+        "translate": {
+          "along": 0,
+          "across": 0
+        },
+        "nextStage": 0,
+        "legs": {
+          "deployed": true,
+          "changedAtS": null
+        },
+        "launchedAtS": 0,
+        "isDebris": false,
+        "sasMode": "hold",
+        "sasHoldAngleRad": 2.5,
+        "velocityReference": "orbit",
+        "parachute": {
+          "status": "stowed"
+        },
+        "nodes": [],
+        "records": [],
+        "science": [],
+        "fundedShare": 1,
+        "docked": [],
+        "controlPartId": null,
+        "disabledEngines": [],
+        "clockLagS": 9876.5,
+        "dust": {
+          "usedKg": {
+            "shield": 3.25
+          },
+          "doseJM2": {},
+          "pathM": 1500000000000000
+        }
+      }
+    ],
+    "activeVesselId": "vessel-1",
+    "nextVesselNumber": 2,
+    "warpTarget": null,
+    "target": null,
+    "landedOn": [],
+    "career": null,
+    "rules": {
+      "preset": "standard",
+      "fundsRewardMult": 1,
+      "scienceRewardMult": 1,
+      "partCostMult": 1,
+      "startFundsMult": 1,
+      "revertAllowed": true,
+      "quickloadAllowed": true,
+      "heatMultiplier": 1,
+      "structureFailure": true,
+      "engineHeat": true,
+      "scienceMode": false
+    },
+    "warp": {
+      "kind": "physics",
+      "factor": 1
+    }
+  },
+  "revertToLaunch": null,
+  "revertToBuilder": null,
+  "records": {
+    "highestM": {},
+    "fastestMS": {},
+    "farthestFromHomeM": 0,
+    "longestFlightS": 0,
+    "landings": {},
+    "fastestTripS": {},
+    "firstSailTrip": {
+      "starId": "cinder",
+      "shipS": 30000000,
+      "homeS": 33000000
+    }
+  }
+}

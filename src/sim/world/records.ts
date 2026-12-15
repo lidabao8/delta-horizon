@@ -25,7 +25,22 @@ export interface GameRecords {
   readonly firstRamjetTrip?: { readonly starId: string; readonly shipS: number; readonly homeS: number };
   /** Milestone I (format 30): the first such arrival by a vessel carrying a light sail. Absent: none yet. */
   readonly firstSailTrip?: { readonly starId: string; readonly shipS: number; readonly homeS: number };
+  /** Milestone T (format 31): the first flown vessel into the Twins' system (Kindle's sphere), ship and home time since launch (s). */
+  readonly firstTwins?: { readonly shipS: number; readonly homeS: number };
+  /** Milestone T (format 31): the first flown vessel into Lantern's sphere. */
+  readonly firstLantern?: { readonly shipS: number; readonly homeS: number };
+  /** Milestone T (format 31): the first flown vessel into the Maw's sphere. */
+  readonly firstMaw?: { readonly shipS: number; readonly homeS: number };
+  /** Milestone T (format 31): the closest a flown vessel has been to the Maw's centre, in horizon radii. Absent: never there. */
+  readonly closestMawRatio?: number;
+  /** Milestone T (format 31): the most a flown crewed vessel's clock has fallen behind home time (s). Absent: none yet. */
+  readonly largestClockGapS?: number;
 }
+
+/** Milestone T: the targets whose first visit is kept, by the body whose sphere a vessel enters to get there. */
+export const FIRST_VISITS = { kindle: 'firstTwins', lantern: 'firstLantern', maw: 'firstMaw' } as const;
+type FirstVisit = (typeof FIRST_VISITS)[keyof typeof FIRST_VISITS];
+const VISIT_WORDS: Readonly<Record<FirstVisit, string>> = { firstTwins: 'the Twins', firstLantern: 'Lantern', firstMaw: 'the Maw' };
 
 /** The amounts of antimatter made that the records mark the first time (kg). */
 export const ANTIMATTER_MARKS = { ng: 1e-12, g: 1e-3, t: 1000 } as const;
@@ -41,6 +56,10 @@ export interface RecordSample {
   readonly orbitalSpeedMS: number;
   readonly fromHomeM: number;
   readonly missionTimeS: number | null;
+  /** Milestone T: distance from the Maw's centre in horizon radii, when the vessel is in its sphere. */
+  readonly mawRatio?: number | null;
+  /** Milestone T: how far the vessel's clock is behind home time (s), when it carries crew. */
+  readonly clockGapS?: number | null;
 }
 
 /** The records with the sample counted; the same object when nothing is beaten, so callers can tell. */
@@ -49,9 +68,15 @@ export function withSample(records: GameRecords, sample: RecordSample): GameReco
   const fast = Math.max(records.fastestMS[sample.bodyId] ?? 0, sample.orbitalSpeedMS);
   const far = Math.max(records.farthestFromHomeM, sample.fromHomeM);
   const long = Math.max(records.longestFlightS, sample.missionTimeS ?? 0);
-  if (high === (records.highestM[sample.bodyId] ?? 0) && fast === (records.fastestMS[sample.bodyId] ?? 0) && far === records.farthestFromHomeM && long === records.longestFlightS) return records;
+  const ratio = sample.mawRatio;
+  const closer = ratio !== undefined && ratio !== null && Number.isFinite(ratio) && ratio > 0 && !(ratio >= (records.closestMawRatio ?? Infinity));
+  const gap = sample.clockGapS;
+  const wider = gap !== undefined && gap !== null && Number.isFinite(gap) && gap > (records.largestClockGapS ?? 0);
+  if (!closer && !wider && high === (records.highestM[sample.bodyId] ?? 0) && fast === (records.fastestMS[sample.bodyId] ?? 0) && far === records.farthestFromHomeM && long === records.longestFlightS) return records;
   return {
     ...records,
+    ...(closer ? { closestMawRatio: ratio! } : {}),
+    ...(wider ? { largestClockGapS: gap! } : {}),
     highestM: high > (records.highestM[sample.bodyId] ?? 0) ? { ...records.highestM, [sample.bodyId]: high } : records.highestM,
     fastestMS: fast > (records.fastestMS[sample.bodyId] ?? 0) ? { ...records.fastestMS, [sample.bodyId]: fast } : records.fastestMS,
     farthestFromHomeM: far,
@@ -117,6 +142,12 @@ export function recordsBeaten(before: GameRecords | null, after: GameRecords, bo
     const hours = after.longestFlightS / 3600;
     out.push(`Record: longest flight, ${hours >= 1 ? `${hours.toFixed(1)} h` : `${Math.round(after.longestFlightS / 60)} min`}`);
   }
+  if (before.closestMawRatio !== undefined && after.closestMawRatio !== undefined && after.closestMawRatio < before.closestMawRatio * 0.999) {
+    out.push(`Record: closest to the Maw, ${after.closestMawRatio.toFixed(3)} horizon radii (was ${before.closestMawRatio.toFixed(3)})`);
+  }
+  if ((before.largestClockGapS ?? 0) > 0 && (after.largestClockGapS ?? 0) > before.largestClockGapS! + 1) {
+    out.push(`Record: largest clock gap, ${duration(after.largestClockGapS!)} behind home (was ${duration(before.largestClockGapS!)})`);
+  }
   for (const [bodyId, value] of Object.entries(after.fastestTripS ?? {})) {
     const old = before.fastestTripS?.[bodyId];
     if (old !== undefined && old > 0 && value < old - 1) {
@@ -180,5 +211,24 @@ export function firstsReached(before: GameRecords | null, after: GameRecords, da
   if (ramjet && !before?.firstRamjetTrip) out.push(`First ramjet trip to another star: ${bodyName(ramjet.starId)}, ${durationOf(ramjet.shipS)} ship time`);
   const sail = after.firstSailTrip;
   if (sail && !before?.firstSailTrip) out.push(`First sail trip to another star: ${bodyName(sail.starId)}, ${durationOf(sail.shipS)} ship time`);
+  for (const key of Object.values(FIRST_VISITS)) {
+    const visit = after[key];
+    if (visit && !before?.[key]) out.push(`First visit to ${VISIT_WORDS[key]}: ${durationOf(visit.shipS)} ship time, ${durationOf(visit.homeS)} home time`);
+  }
   return out;
+}
+
+/**
+ * Milestone T: a flown vessel entering Kindle's, Lantern's or the Maw's sphere from another body. The first visit to each is kept,
+ * with the ship and home time since launch, under the same rule as the first star trip (real propellant only).
+ */
+export function withFirstVisit(
+  records: GameRecords,
+  arrival: { readonly fromBodyId: string | null; readonly toBodyId: string; readonly homeS: number | null; readonly shipS: number | null; readonly infinitePropellant: boolean },
+): GameRecords {
+  const key = (FIRST_VISITS as Readonly<Record<string, FirstVisit>>)[arrival.toBodyId];
+  if (!key || records[key] || arrival.infinitePropellant || arrival.fromBodyId === null || arrival.fromBodyId === arrival.toBodyId) return records;
+  const { homeS, shipS } = arrival;
+  if (homeS === null || shipS === null || !(homeS > 0) || !(shipS > 0)) return records;
+  return { ...records, [key]: { shipS, homeS } };
 }

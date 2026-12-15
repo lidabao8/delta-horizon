@@ -162,7 +162,9 @@ export interface TripPlan extends RelTrip {
  */
 export function planTrip(vessel: VesselState, targetId: string, timeS: number, sim: SimContext, accelMS2: number, cruiseMS: number | null, infinitePropellant: boolean): TripPlan | null {
   const system = sim.bodies;
-  if (!interstellarTrip(system, vessel.bodyId, targetId) || getBody(system, targetId).isStar) return null;
+  // Milestone T: Lantern and the Maw (a star with an arrival orbit) can be planned for; other stars cannot be arrived at.
+  const goal = getBody(system, targetId);
+  if (!interstellarTrip(system, vessel.bodyId, targetId) || (goal.isStar && goal.compact?.arrivalOrbitM === undefined)) return null;
   const ship = shipRootPosition(vessel, timeS, sim);
   const arrive = arrivalPoint(system, targetId, ship, timeS);
   const distanceM = Math.hypot(arrive.x - ship.x, arrive.y - ship.y);
