@@ -11,6 +11,7 @@ import { landedEffects } from './surfaceHeat';
 import { crushedPart, jointLoads, overPressure, partThrusts, worstJoint } from '../flight/structure';
 import { dragAreaAt, enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
 import { integrateFlightSegment } from '../flight/flightSegment';
+import { compactSchwarzschildM } from './shipClock';
 import type { FlightField, LaserBeam } from '../flight/fieldForces';
 import { flightField, fieldPushing } from './fieldParams';
 import { wearDust } from './dust';
@@ -537,6 +538,8 @@ function advanceFlying(
   let nodeGainAcrossMS = 0;
   // Milestone R: how far the ship's clock falls behind home time this step (only relativistic segments add to it).
   let lagGainS = 0;
+  // Milestone T: inside a compact body's sphere the motion is plain Newton and the clock runs slow at every speed.
+  const compactRs = compactSchwarzschildM(body);
   let next: FlightVars = {
     rx: r0.x,
     ry: r0.y,
@@ -553,7 +556,7 @@ function advanceFlying(
       thrusters.length > 0
         ? { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM, props.comM), thrusters }
         : { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM, props.comM) };
-    const segment = integrateFlightSegment(next, params, dtS - elapsedS, tuning.relativity, flightRules.infinitePropellant === true);
+    const segment = integrateFlightSegment(next, params, dtS - elapsedS, tuning.relativity, flightRules.infinitePropellant === true, compactRs);
     if (segment.lagGainS !== undefined) lagGainS += segment.lagGainS;
     next = segment.vars;
     if ((burning.length > 0 || thrusters.length > 0) && !flightRules.infinitePropellant) propellant = drainPools(propellant, plan.pools, next.pools);

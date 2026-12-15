@@ -33,6 +33,9 @@ export const warpLevels = (tuning: Tuning): number[] => [...tuning.physicsWarpLe
 export const warpToIndex = (tuning: Tuning): number => tuning.physicsWarpLevels.length + tuning.railsWarpLevels.indexOf(tuning.warpToFactor);
 
 /** How many times faster than real time the world is running. */
+/** Milestone T: the most physics steps a tick takes near a compact body, however slow the crew's clock runs (10 s of home time). */
+const COMPACT_MAX_STEPS = 600;
+
 export const warpFactor = (world: WorldState, tuning: Tuning): number => warpLevels(tuning)[world.warpIndex] ?? 1;
 
 /**
@@ -466,6 +469,13 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     // A carry within 10⁻⁹ of a whole step counts as one, so rounding in γ never drops a step.
     steps = Math.floor(total + 1e-9);
     current = { ...current, crewStepCarry: Math.max(0, total - steps) };
+    // Milestone T: close to the Maw's horizon the crew's clock can run thousands of times slow. A physics tick there takes no more
+    // than `COMPACT_MAX_STEPS` steps (the crew's time then runs slower than the level); rails warp is not held back.
+    const flown = activeVessel(current);
+    if (steps > COMPACT_MAX_STEPS && flown && getBody(sim.bodies, flown.bodyId).compact) {
+      steps = Math.max(warpFactor(current, tuning), COMPACT_MAX_STEPS);
+      current = { ...current, crewStepCarry: 0 };
+    }
   } else if (current.crewStepCarry !== undefined) {
     const { crewStepCarry: _carry, ...rest } = current;
     current = rest;

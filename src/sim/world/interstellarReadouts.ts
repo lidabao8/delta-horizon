@@ -7,7 +7,7 @@ import { SPEED_OF_LIGHT_MS } from '../math/units';
 import { findNextEventInSpace } from '../orbit/spaceEvents';
 import { bodyRootStateAt, bodyStateAt, getBody, starOf } from '../bodies/system';
 import { gammaOf } from '../math/relativity';
-import { relativisticGamma, shipTimeS } from './shipClock';
+import { realSpeedMS, relativisticGamma, shipTimeS } from './shipClock';
 import type { SimContext } from './context';
 import type { VesselState } from './state';
 import { vesselKinematics } from './kinematics';
@@ -77,7 +77,8 @@ export function relativityReadouts(vessel: VesselState, timeS: number, sim: SimC
   const lagS = vessel.clockLagS ?? 0;
   if (gamma === null && !(lagS > 0)) return null;
   const { r, v } = vesselKinematics(vessel, timeS, sim);
-  const speedMS = Math.hypot(v.x, v.y);
+  // Milestone T: near a compact body the state velocity is proper velocity; the share of c shown is of the real speed.
+  const speedMS = realSpeedMS(vessel, Math.hypot(v.x, v.y), sim);
   const system = sim.bodies;
   const own = starOf(system, vessel.bodyId);
   const program = vessel.burnProgram;

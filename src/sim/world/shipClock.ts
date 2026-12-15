@@ -1,8 +1,10 @@
-import { getBody } from '../bodies/system';
+import { getBody, type Body } from '../bodies/system';
 import type { Tuning } from '../data/tuningSchema';
-import { clockLagRate } from '../math/relativity';
+import { compactLagRate, schwarzschildRadiusM, speedOfProperMS } from '../math/gravDilation';
+import { clockLagRate, fromProper } from '../math/relativity';
 import { SPEED_OF_LIGHT_MS } from '../math/units';
 import type { SimContext } from './context';
+import { compactArcLagS } from './compactClock';
 import { railsStateAt } from './rails';
 import type { VesselState, WorldState } from './state';
 
@@ -14,8 +16,10 @@ import type { VesselState, WorldState } from './state';
  * γ − 1 is under 5×10⁻⁵ and is not counted, so no vessel of today's game
  * ever gains a lag and nothing about it changes.
  *
- * Gravitational slowing (near Lantern and the Maw, Milestone T) would be added
- * in `lagRateAt`, the one place a vessel's clock rate is worked out.
+ * Milestone T: inside the sphere of a `compact` body (Lantern, the Maw) the
+ * rate is `compactLagAt` instead, gravity's slowing times the speed's, and it
+ * counts at every speed (`docs/milestone-t.md` 1.3). There the vessel's state
+ * velocity is its proper velocity (1.4). No other body's clocks change.
  */
 
 /** The speed above which motion and clocks are relativistic (m/s), or Infinity when the tuning has no relativity block. */
@@ -31,6 +35,18 @@ export function lagRateAt(speedMS: number, tuning: Tuning): number {
   return clockLagRate(speedMS);
 }
 
+/** The Schwarzschild radius of a vessel's body when that body is `compact`, else null (every body of the game before Milestone T). */
+export const compactSchwarzschildM = (body: Pick<Body, 'compact' | 'mu'>): number | null =>
+  body.compact ? schwarzschildRadiusM(body.mu) : null;
+
+/**
+ * Milestone T: 1 − dτ/dt for a vessel at `r` with state velocity `v` (its proper velocity) inside a `compact` body's sphere.
+ * Counted at every speed: near the Maw nothing is slow enough to skip, and near Lantern it is what the clocks are for.
+ */
+export function compactLagAt(schwarzschildM: number, r: { x: number; y: number }, v: { x: number; y: number }): number {
+  return compactLagRate(Math.hypot(r.x, r.y), Math.hypot(v.x, v.y), schwarzschildM);
+}
+
 /** A vessel's clock rate dτ/dt at `speedMS`: exactly 1 below the threshold. */
 export const clockRateAt = (speedMS: number, tuning: Tuning): number => 1 - lagRateAt(speedMS, tuning);
 
@@ -40,6 +56,14 @@ export const clockRateAt = (speedMS: number, tuning: Tuning): number => 1 - lagR
  * game costs no orbit propagation.
  */
 export function relativisticGamma(vessel: VesselState, timeS: number, sim: SimContext): number | null {
+  // Milestone T: near a compact body the clock always runs slow; this is home time per ship time, gravity's part included.
+  const rs = compactRadiusOf(vessel, sim);
+  if (rs !== null) {
+    if (vessel.motion.kind === 'landed') return null;
+    const state = vessel.motion.kind === 'rails' ? railsStateAt(vessel, timeS, sim) : vessel.motion;
+    const lag = compactLagAt(rs, state.r, state.v);
+    return lag >= 1 ? Infinity : 1 / (1 - lag);
+  }
   const v = relativisticVelocity(vessel, timeS, sim);
   if (v === null) return null;
   const lag = lagRateAt(Math.hypot(v.x, v.y), sim.catalog.tuning);
@@ -54,13 +78,29 @@ export function relativisticVelocity(vessel: VesselState, timeS: number, sim: Si
   const tuning = sim.catalog.tuning;
   if (!tuning.relativity || vessel.motion.kind === 'landed') return null;
   let v: { x: number; y: number };
-  if (vessel.motion.kind === 'rails') {
+  if (compactRadiusOf(vessel, sim) !== null) {
+    // Milestone T: the state velocity there is proper velocity; the sky sees the real velocity.
+    const u = vessel.motion.kind === 'rails' ? railsStateAt(vessel, timeS, sim).v : vessel.motion.v;
+    const real = fromProper(u.x, u.y);
+    v = { x: real.vx, y: real.vy };
+  } else if (vessel.motion.kind === 'rails') {
     if (!(railsTopSpeedMS(vessel, sim) >= relativisticSpeedMS(tuning))) return null;
     v = railsStateAt(vessel, timeS, sim).v;
   } else {
     v = vessel.motion.v;
   }
   return lagRateAt(Math.hypot(v.x, v.y), tuning) > 0 ? v : null;
+}
+
+/** The Schwarzschild radius of the vessel's body when it is `compact` and the tuning has relativity, else null. */
+function compactRadiusOf(vessel: VesselState, sim: SimContext): number | null {
+  if (!sim.catalog.tuning.relativity) return null;
+  return compactSchwarzschildM(getBody(sim.bodies, vessel.bodyId));
+}
+
+/** The real speed (m/s) a vessel's state velocity stands for: itself, or below c near a compact body (state = proper velocity). */
+export function realSpeedMS(vessel: VesselState, stateSpeedMS: number, sim: SimContext): number {
+  return compactRadiusOf(vessel, sim) === null ? stateSpeedMS : speedOfProperMS(stateSpeedMS);
 }
 
 /**
@@ -108,6 +148,13 @@ function railsTopSpeedMS(vessel: VesselState, sim: SimContext): number {
 export function railsLagGainS(vessel: VesselState, fromS: number, toS: number, sim: SimContext): number {
   if (vessel.motion.kind !== 'rails' || !(toS > fromS)) return 0;
   const tuning = sim.catalog.tuning;
+  // Milestone T: near a compact body, integrated along the arc (every speed counts there).
+  const rs = compactRadiusOf(vessel, sim);
+  if (rs !== null) {
+    const body = getBody(sim.bodies, vessel.bodyId);
+    const start = railsStateAt(vessel, fromS, sim);
+    return compactArcLagS(start, body.mu, rs, toS - fromS);
+  }
   const threshold = relativisticSpeedMS(tuning);
   if (!(railsTopSpeedMS(vessel, sim) >= threshold)) return 0;
   const body = getBody(sim.bodies, vessel.bodyId);

@@ -1,3 +1,4 @@
+import { fromProper, toProper } from '../math/relativity';
 import { bodyStateAt, getBody, type BodySystem } from '../bodies/system';
 import { findNextEvent, type ClosestApproach, type EventOptions, type OrbitEventKind } from './events';
 import { propagateKepler, type StateVector } from './kepler';
@@ -61,17 +62,20 @@ export function predictPatches(
     const atEnd = propagateKepler(current, body.mu, event.inS);
     if (event.kind === 'soiExit') {
       const shift = bodyStateAt(body, endS);
+      // Milestone T: a compact body's state velocity is proper velocity; it leaves as velocity (as `changeBody` does).
+      const out = body.compact ? properToVelocity(atEnd.v) : atEnd.v;
       current = {
         r: { x: atEnd.r.x + shift.r.x, y: atEnd.r.y + shift.r.y },
-        v: { x: atEnd.v.x + shift.v.x, y: atEnd.v.y + shift.v.y },
+        v: { x: out.x + shift.v.x, y: out.y + shift.v.y },
       };
       currentBodyId = body.parentId!;
     } else {
       const child = getBody(system, event.childId!);
       const shift = bodyStateAt(child, endS);
+      const inV = { x: atEnd.v.x - shift.v.x, y: atEnd.v.y - shift.v.y };
       current = {
         r: { x: atEnd.r.x - shift.r.x, y: atEnd.r.y - shift.r.y },
-        v: { x: atEnd.v.x - shift.v.x, y: atEnd.v.y - shift.v.y },
+        v: child.compact ? velocityToProper(inV) : inV,
       };
       currentBodyId = child.id;
     }
@@ -194,3 +198,13 @@ export function predictChain(
   legs.push(path);
   return { legs, nodes: reached };
 }
+
+const properToVelocity = (u: { x: number; y: number }): { x: number; y: number } => {
+  const { vx, vy } = fromProper(u.x, u.y);
+  return { x: vx, y: vy };
+};
+
+const velocityToProper = (v: { x: number; y: number }): { x: number; y: number } => {
+  const { ux, uy } = toProper(v.x, v.y);
+  return { x: ux, y: uy };
+};
