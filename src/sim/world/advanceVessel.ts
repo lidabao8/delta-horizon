@@ -12,6 +12,7 @@ import { crushedPart, jointLoads, overPressure, partThrusts, worstJoint } from '
 import { dragAreaAt, enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
 import { integrateFlightSegment } from '../flight/flightSegment';
 import { compactSchwarzschildM } from './shipClock';
+import { beamFluxOverStepWm2 } from './pulsarBeam';
 import type { FlightField, LaserBeam } from '../flight/fieldForces';
 import { flightField, fieldPushing } from './fieldParams';
 import { wearDust } from './dust';
@@ -908,7 +909,9 @@ function advanceFlying(
       }
     }
     // The day side of a body with surface heat (Ember) heats every part, near the ground (Milestone 11d).
-    const ambient = heatMultiplier * surfaceHeatFluxWm2(body, r, endAltitudeM, endTimeS);
+    let ambient = heatMultiplier * surfaceHeatFluxWm2(body, r, endAltitudeM, endTimeS);
+    // Milestone T: Lantern's beam heats every part for the share of the step a beam is on the vessel (zero round any other body).
+    if (body.compact?.pulsar) ambient += heatMultiplier * beamFluxOverStepWm2(body, r, endTimeS - dtS, endTimeS);
     const result = stepHeat(vessel.heat, endTimeS, dtS, flux > 0 ? leadingParts(assembly, noseFirst) : [], flux, assembly, tuning.heat, engineWatts, ambient);
     heat = result.heat;
     if (result.failedPartId !== null && heatMultiplier > 0) {

@@ -23,6 +23,7 @@ import { burnAdvanceFlown, burnSpanS, burnWarpBlocker, burnWarpMaxFactor } from 
 import { catchUpCharge } from './charge';
 import { catchUpAntimatter, trapPowerOutAtS } from './antimatterCatchUp';
 import { catchUpLanded, landedHeatFailureInS } from './surfaceHeat';
+import { catchUpPulsar, pulsarHeatFailureInS } from './pulsarBeam';
 import { capDeepWarp, topOfferedWarpIndex, topRailsIndex } from './deepWarp';
 import { advanceRailsClocks, clockRateNow, relativisticGamma } from './shipClock';
 
@@ -32,10 +33,10 @@ export const warpLevels = (tuning: Tuning): number[] => [...tuning.physicsWarpLe
 /** The index of the rails level "warp to" aims for (`warpToFactor`): the top level before the interplanetary one. */
 export const warpToIndex = (tuning: Tuning): number => tuning.physicsWarpLevels.length + tuning.railsWarpLevels.indexOf(tuning.warpToFactor);
 
-/** How many times faster than real time the world is running. */
 /** Milestone T: the most physics steps a tick takes near a compact body, however slow the crew's clock runs (10 s of home time). */
 const COMPACT_MAX_STEPS = 600;
 
+/** How many times faster than real time the world is running. */
 export const warpFactor = (world: WorldState, tuning: Tuning): number => warpLevels(tuning)[world.warpIndex] ?? 1;
 
 /**
@@ -247,8 +248,12 @@ function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResul
   // A vessel standing on a day side (Ember) must not be left to melt under warp: stop a little before the first part would go (Milestone 11d).
   const standing = activeVessel(world);
   let heatStop = false;
-  if (standing && standing.motion.kind === 'landed') {
-    const failsInS = landedHeatFailureInS(standing, standing.motion.longitudeRad, world.timeS, sim, world.rules.heatMultiplier);
+  if (standing && (standing.motion.kind === 'landed' || getBody(sim.bodies, standing.bodyId).compact?.pulsar)) {
+    // Milestone T: the same for a vessel on rails round Lantern, in its beam.
+    const failsInS =
+      standing.motion.kind === 'landed'
+        ? landedHeatFailureInS(standing, standing.motion.longitudeRad, world.timeS, sim, world.rules.heatMultiplier)
+        : pulsarHeatFailureInS(standing, world.timeS, sim, world.rules.heatMultiplier);
     const stopAtS = world.timeS + failsInS - tuning.warpStopBeforeEventS;
     if (Number.isFinite(failsInS) && stopAtS <= endS) {
       endS = Math.max(world.timeS, stopAtS);
@@ -393,6 +398,13 @@ function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepR
 }
 
 /** Milestone I: dust that broke a part or wore through a shield on the flown vessel stops warp. */
+/** Milestone T: as `withDustStop`, for a flown vessel the beam took over a part's limit in the tick. */
+function withHeatStop(heated: { world: WorldState; events: SimEvent[]; stopFlown: boolean }, sim: SimContext): { world: WorldState; events: SimEvent[] } {
+  if (!heated.stopFlown || heated.world.warpIndex === 0 || heated.world.activeVesselId === null) return heated;
+  const dropped = setWarp(heated.world, 0, sim);
+  return { world: dropped.world, events: [...heated.events, ...dropped.events, { type: 'warpStopped', timeS: dropped.world.timeS, vesselId: heated.world.activeVesselId, reason: 'heat' }] };
+}
+
 function withDustStop(dusted: { world: WorldState; events: SimEvent[]; stopFlown: boolean }, sim: SimContext): { world: WorldState; events: SimEvent[] } {
   if (!dusted.stopFlown || dusted.world.warpIndex === 0 || dusted.world.activeVesselId === null) return dusted;
   const dropped = setWarp(dusted.world, 0, sim);
@@ -447,7 +459,10 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     // Milestone R: the clocks of the vessels on rails, before anything that runs on them.
     const clocked = advanceRailsClocks(result.world, current.timeS, sim);
     // Heat and crush of a standing vessel's ground are caught up across the whole tick (Milestone 11d).
-    const ground = catchUpLanded(clocked, current.timeS, sim);
+    const landedGround = catchUpLanded(clocked, current.timeS, sim);
+    // Milestone T: Lantern's beam on the vessels on rails round it.
+    const beam = withHeatStop(catchUpPulsar(current, landedGround.world, sim), sim);
+    const ground = { world: beam.world, events: [...landedGround.events, ...beam.events] };
     // Charge is caught up across the whole tick too (Milestone 9), along each vessel's path at the start of the tick.
     const charged = catchUpCharge(current, ground.world, sim);
     // Fusion fuel boils off and scoops collect across the tick too (Milestone F).
