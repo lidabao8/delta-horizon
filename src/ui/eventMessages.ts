@@ -328,6 +328,8 @@ export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKi
       return 'Timewarp stopped: the flip and burn fires its engines again (to leave orbit, correct the course or brake)';
     case 'starSystem':
       return `Timewarp slowed to ${toFactor.toLocaleString('en-US')}×: entered a star's system`;
+    case 'trapPower':
+      return 'Timewarp stopped: the antimatter traps are about to lose power';
   }
 }
 

@@ -139,6 +139,7 @@ export function warpStoppedCue(reason: Extract<SimEvent, { type: 'warpStopped' }
     case 'impact':
     case 'heat':
     case 'ground':
+    case 'trapPower':
       return cue('warning');
     case 'maneuver':
     case 'target':

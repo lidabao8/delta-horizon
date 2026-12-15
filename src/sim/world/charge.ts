@@ -1,5 +1,6 @@
 import { airAt } from '../bodies/atmosphere';
-import { trapDrawW } from './annihilation';
+import { carriesTraps, trapDrawW } from './annihilation';
+import { carriesMachines } from './antimatterUpkeep';
 import { getBody } from '../bodies/system';
 import { TWO_PI } from '../math/angles';
 import { vlen } from '../math/vec2';
@@ -158,6 +159,8 @@ export function catchUpCharge(before: WorldState, after: WorldState, sim: SimCon
   after.vessels.forEach((vessel, index) => {
     const old = before.vessels.find((candidate) => candidate.id === vessel.id);
     if (!old) return;
+    // Milestone A: a vessel with traps or machines is followed by `catchUpAntimatter`, its charge included.
+    if (carriesTraps(old, sim) || carriesMachines(old, sim)) return;
     // Milestone R: over its own clock's span, from the lag it gained this tick (1 below the threshold).
     const rate = spanClockRate(old, vessel, after.timeS - before.timeS);
     const moved = advanceCharge(old, vesselAssembly(old, sim.catalog), before.timeS, after.timeS, sim, 0, rate);

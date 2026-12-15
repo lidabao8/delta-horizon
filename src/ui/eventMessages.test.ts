@@ -113,7 +113,7 @@ describe('warp messages and sounds, one per reason (Milestone 4 step B3)', () =>
   const REFUSED: Record<WarpRefusedReason, true> = {
     thrusting: true, atmosphere: true, noNode: true, nodeBeyondSphere: true, noApoapsis: true, noPeriapsis: true, noSoiChange: true, notAhead: true, burnNow: true, landed: true, ground: true, parachute: true, lostFirst: true, flying: true,
   };
-  const STOPPED: Record<WarpStoppedReason, true> = { atmosphere: true, impact: true, maneuver: true, target: true, soiChanged: true, engines: true, ground: true, parachute: true, heat: true, program: true, flip: true, starSystem: true };
+  const STOPPED: Record<WarpStoppedReason, true> = { atmosphere: true, impact: true, maneuver: true, target: true, soiChanged: true, engines: true, ground: true, parachute: true, heat: true, program: true, flip: true, starSystem: true, trapPower: true };
 
   it('gives every refusal its own words, keeping the old ones', () => {
     const texts = (Object.keys(REFUSED) as WarpRefusedReason[]).map((reason) => warpRefusedText(reason));
@@ -135,10 +135,10 @@ describe('warp messages and sounds, one per reason (Milestone 4 step B3)', () =>
     expect(warpStoppedText('parachute', undefined, 4)).toBe('Timewarp slowed to 4×: the parachute is open');
   });
 
-  it('warns for the air and the ground, chimes for an arrival', () => {
+  it('warns for the air, the ground and failing trap power (Milestone A), chimes for an arrival', () => {
     for (const reason of Object.keys(STOPPED) as WarpStoppedReason[]) {
       const sound = warpStoppedCue(reason).id;
-      expect(sound).toBe(reason === 'atmosphere' || reason === 'impact' || reason === 'ground' || reason === 'heat' ? 'warning' : 'chime');
+      expect(sound).toBe(reason === 'atmosphere' || reason === 'impact' || reason === 'ground' || reason === 'heat' || reason === 'trapPower' ? 'warning' : 'chime');
     }
   });
 });

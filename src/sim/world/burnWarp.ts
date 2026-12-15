@@ -7,7 +7,9 @@ import { massProps } from '../vessel/massProps';
 import { engineChargeDrawW, stepFusionEngines } from './fusionIgnition';
 import { fusionShare, hotFusionEngines, radiatorThrottleLimit } from './fusionEngine';
 import { extendedSet } from '../power/summary';
-import { advanceCharge } from './charge';
+import { advanceCharge, powerReadout } from './charge';
+import { carriesTraps, trapDrawW } from './annihilation';
+import { advanceMachines, carriesMachines } from './antimatterUpkeep';
 import { upkeepFuel } from './fuelUpkeep';
 import { countProgramStep, steerProgram, withoutProgram } from './burnProgram';
 import type { SimContext } from './context';
@@ -156,7 +158,7 @@ export interface BurnAdvance {
   readonly world: WorldState;
   readonly events: readonly SimEvent[];
   /** Why burn warp ended during the advance (the world is then at that moment), or null if it ran to the end. */
-  readonly ended: 'engines' | 'atmosphere' | 'parachute' | 'destroyed' | 'program' | null;
+  readonly ended: 'engines' | 'atmosphere' | 'parachute' | 'destroyed' | 'program' | 'trapPower' | null;
 }
 
 /**
@@ -169,6 +171,8 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
   if (!vessel) return { world: { ...world, timeS: toS }, events, ended: null };
   let timeS = world.timeS;
   let ended: BurnAdvance['ended'] = null;
+  // Milestone A: what the machines put on the bus in the last step (W), for the check on the traps' power.
+  let busW = 0;
   while (timeS < toS) {
     // A burn program (2026-12-05) aims and opens the throttle first; it may end here, its target reached.
     const program = vessel.burnProgram ? steerProgram(vessel, timeS, FIXED_DT_S, sim, true) : null;
@@ -189,6 +193,16 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
     }
     // The step is chosen at full throttle, as for a burn without a program.
     const dtS = Math.min(toS - timeS, burnStepAtS(program ? { ...aimed, throttle: 1 } : vessel, timeS, sim, world.rules.infinitePropellant === true));
+    // Milestone A: burn warp stops a little before the traps would lose power (at the rate the batteries run down now).
+    if (carriesTraps(vessel, sim)) {
+      const assembly = vesselAssembly(vessel, sim.catalog);
+      const readout = powerReadout(vessel, timeS, sim, engineChargeDrawW(vessel, assembly));
+      const netW = readout ? readout.netW + busW : 0;
+      if (trapDrawW(vessel, assembly) > 0 && readout && netW < 0 && readout.chargeJ / -netW <= dtS + sim.catalog.tuning.warpStopBeforeEventS) {
+        ended = 'trapPower';
+        break;
+      }
+    }
     // The program's throttle for this step's length: the step that would pass the target is throttled back to land on it.
     const given = program ? steerProgram(vessel, timeS, dtS, sim, true).vessel : vessel;
     const lit = stepFusionEngines(given, vesselAssembly(given, sim.catalog), timeS, world.rules.infinitePropellant === true, clockRateNow(given, timeS, sim));
@@ -205,7 +219,13 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
     const assembly = vesselAssembly(stepped.vessel, sim.catalog);
     // Milestone R: charge and fuel run on the vessel's own clock over the step (rate 1 below the threshold).
     const rate = spanClockRate(lit.vessel, stepped.vessel, dtS);
-    vessel = advanceCharge(stepped.vessel, assembly, timeS, timeS + dtS, sim, engineChargeDrawW(stepped.vessel, assembly), rate);
+    // Milestone A: machines run over the step and the traps draw on the bus, as in a step of physics.
+    const machined = carriesMachines(stepped.vessel, sim) ? advanceMachines(stepped.vessel, assembly, timeS + dtS, dtS * rate, sim) : null;
+    if (machined) events.push(...machined.events);
+    busW = machined ? machined.busW : 0;
+    const base = machined ? machined.vessel : stepped.vessel;
+    const trapW = carriesTraps(base, sim) ? trapDrawW(base, assembly) : 0;
+    vessel = advanceCharge(base, assembly, timeS, timeS + dtS, sim, engineChargeDrawW(base, assembly) + trapW - busW, rate);
     vessel = upkeepFuel(vessel, timeS, timeS + dtS, sim, rate);
     timeS += dtS;
     const target = soiTarget(vessel, timeS, sim);

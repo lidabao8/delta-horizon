@@ -324,7 +324,7 @@ export type WarpRefusedReason =
  * parachute open.
  */
 /** `starSystem` (Milestone N): the flown vessel entered a star's sphere, where the deep warp levels are not offered. */
-export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged' | 'engines' | 'ground' | 'parachute' | 'heat' | 'program' | 'flip' | 'starSystem';
+export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged' | 'engines' | 'ground' | 'parachute' | 'heat' | 'program' | 'flip' | 'starSystem' | 'trapPower';
 
 /** Why an inflatable tank could not be inflated (Milestone F). */
 export type InflateRefusedReason = 'atmosphere' | 'dynamicPressure';

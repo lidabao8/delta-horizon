@@ -19,9 +19,10 @@ import { catchUpFuel } from './fuelUpkeep';
 import { programBrakeAtS } from './burnProgram';
 import { burnAdvanceFlown, burnSpanS, burnWarpBlocker, burnWarpMaxFactor } from './burnWarp';
 import { catchUpCharge } from './charge';
+import { catchUpAntimatter, trapPowerOutAtS } from './antimatterCatchUp';
 import { catchUpLanded, landedHeatFailureInS } from './surfaceHeat';
 import { capDeepWarp, topOfferedWarpIndex, topRailsIndex } from './deepWarp';
-import { advanceRailsClocks, relativisticGamma } from './shipClock';
+import { advanceRailsClocks, clockRateNow, relativisticGamma } from './shipClock';
 
 /** Every warp level in order: the physics levels, then the rails levels, then the deep levels offered between the stars (Milestone N). */
 export const warpLevels = (tuning: Tuning): number[] => [...tuning.physicsWarpLevels, ...tuning.railsWarpLevels, ...tuning.deepSpaceWarpLevels];
@@ -251,6 +252,17 @@ function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResul
     }
   }
 
+  // Milestone A: warp stops a little before the flown vessel's traps would lose power.
+  const holder = activeVessel(world);
+  if (holder) {
+    const outAtS = trapPowerOutAtS(holder, world.timeS, endS, clockRateNow(holder, world.timeS, sim), sim);
+    if (outAtS !== null) {
+      const stopAtS = Math.max(world.timeS, outAtS - tuning.warpStopBeforeEventS);
+      const dropped = setWarp({ ...world, timeS: stopAtS }, 0, sim);
+      return { world: dropped.world, events: [...dropped.events, { type: 'warpStopped', timeS: stopAtS, vesselId: holder.id, reason: 'trapPower' }] };
+    }
+  }
+
   let next: WorldState = { ...world, timeS: endS };
   const events: SimEvent[] = [];
   if (heatStop && standing) {
@@ -360,15 +372,17 @@ function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepR
   } else if (burned.ended && burned.ended !== 'destroyed' && isRailsWarp(next, tuning)) {
     const dropped = setWarp(next, 0, sim);
     next = dropped.world;
-    const reason = burned.ended === 'atmosphere' ? 'atmosphere' : burned.ended === 'parachute' ? 'parachute' : burned.ended === 'program' ? 'program' : 'engines';
+    const reason = burned.ended === 'atmosphere' ? 'atmosphere' : burned.ended === 'parachute' ? 'parachute' : burned.ended === 'program' ? 'program' : burned.ended === 'trapPower' ? 'trapPower' : 'engines';
     out.push(...dropped.events, { type: 'warpStopped', timeS: next.timeS, vesselId: flown.id, reason });
   }
   // If the burn stopped short, the clock stays where it stopped: the rails vessels are functions of time and simply read
   // there (a change of sphere railsTick applied a moment later is still exact, Kepler runs both ways).
   const charged = catchUpCharge(world, next, sim);
   const fuelled = { ...charged, vessels: catchUpFuel(world, charged, sim, flown.id) };
-  const career = updateCareer(fuelled, sim);
-  return { world: career.world, events: [...out, ...career.events] };
+  // Milestone A: machines and traps of the other vessels (the flown one ran them in each burn step).
+  const antimatter = catchUpAntimatter(world, fuelled, sim, flown.id);
+  const career = updateCareer(antimatter.world, sim);
+  return { world: career.world, events: [...out, ...antimatter.events, ...career.events] };
 }
 
 /**
@@ -422,8 +436,10 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     const charged = catchUpCharge(current, ground.world, sim);
     // Fusion fuel boils off and scoops collect across the tick too (Milestone F).
     const fuelled = { ...charged, vessels: catchUpFuel(current, charged, sim) };
-    const career = updateCareer(fuelled, sim);
-    return { world: career.world, events: [...events, ...result.events, ...ground.events, ...career.events] };
+    // Milestone A: rings, power plants, antimatter reactors and trap power across the tick.
+    const antimatter = catchUpAntimatter(current, fuelled, sim);
+    const career = updateCareer(antimatter.world, sim);
+    return { world: career.world, events: [...events, ...result.events, ...ground.events, ...antimatter.events, ...career.events] };
   }
 
   let steps = warpFactor(current, tuning);
