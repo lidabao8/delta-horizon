@@ -152,6 +152,8 @@ export interface VesselState {
    * docked vessel). Absent, or a part not listed: switched off. A machine that cannot run switches itself off.
    */
   readonly machines?: Readonly<Record<string, true>>;
+  /** Milestone I: laser light from a switched-on array is on this vessel's light sail (set by the world each tick). Absent: none. */
+  readonly laserLit?: true;
 }
 
 /** One experiment's result: which part ran it, and the key `experiment@body:band[#region]`. */

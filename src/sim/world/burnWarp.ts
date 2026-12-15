@@ -1,4 +1,6 @@
 import { getBody, bodyStateAt } from '../bodies/system';
+import { beamsOn } from './laserLight';
+import { fieldPushing, fieldPushN } from './fieldParams';
 import { FIXED_DT_S } from '../constants';
 import { sasTarget } from '../flight/sas';
 import { vesselAssembly } from '../vessel/merged';
@@ -39,7 +41,9 @@ export function burnWarpOnly(vessel: VesselState, sim: SimContext): boolean {
   if (vessel.motion.kind !== 'physics' || vessel.isDebris) return false;
   const assembly = vesselAssembly(vessel, sim.catalog);
   const status = engineStatus(vessel, assembly);
-  if (!status.burning || rcsFiring(vessel, assembly, sim.catalog.tuning)) return false;
+  // Milestone I: with no engine burning, a ramjet or magnetic sail between the stars, or light on a sail, may be burn-warped.
+  if (!status.burning) return !rcsFiring(vessel, assembly, sim.catalog.tuning) && fieldPushing(vessel, sim);
+  if (rcsFiring(vessel, assembly, sim.catalog.tuning)) return false;
   if (!status.burningEngines.every((burning) => burning.engine.part.def.engine?.burnWarp === true)) return false;
   if (!status.burningEngines.some((burning) => burning.engine.part.def.engine?.fusion)) return true;
   if (status.burningEngines.some((burning) => burning.engine.part.def.engine?.fusion && fusionShare(vessel.fusion, burning.engine.part.instanceId) < 1)) return false;
@@ -78,7 +82,7 @@ function freeSpaceStepS(vessel: VesselState, sim: SimContext, infinitePropellant
   let stepS = relativity.freeSpaceMaxStepS * gamma;
   const assembly = vesselAssembly(vessel, sim.catalog);
   const burning = engineStatus(vessel, assembly).burningEngines;
-  const thrustN = Math.abs(netThrustN(burning, 0));
+  const thrustN = Math.abs(netThrustN(burning, 0)) + fieldPushN(vessel, assembly, sim);
   if (thrustN > 0) {
     const massKg = massProps(assembly, vessel.propellant).massKg;
     // Rapidity grows by (F/m)·dτ/c, and dτ = dt/γ.
@@ -118,7 +122,7 @@ export function thrustStepS(vessel: VesselState, sim: SimContext): number {
   const tuning = sim.catalog.tuning.fusion!.burnWarp;
   const assembly = vesselAssembly(vessel, sim.catalog);
   // Its size: a burn on a partner turned end for end pushes the other way, as hard.
-  const thrustN = Math.abs(netThrustN(engineStatus(vessel, assembly).burningEngines, 0));
+  const thrustN = Math.abs(netThrustN(engineStatus(vessel, assembly).burningEngines, 0)) + fieldPushN(vessel, assembly, sim);
   if (thrustN <= 0) return Infinity;
   const { v } = vessel.motion;
   const stepDvMS = Math.max(tuning.maxStepDvMS, tuning.stepDvSpeedFraction * Math.hypot(v.x, v.y));
@@ -207,7 +211,9 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
     const given = program ? steerProgram(vessel, timeS, dtS, sim, true).vessel : vessel;
     const lit = stepFusionEngines(given, vesselAssembly(given, sim.catalog), timeS, world.rules.infinitePropellant === true, clockRateNow(given, timeS, sim));
     events.push(...lit.events);
-    const advanced = advanceVessel(heldAttitude(lit.vessel), timeS, dtS, sim, null, world.rules);
+    // Milestone I: laser light on a light sail, from the arrays as they stand (the rest of the world is held while burn warp runs).
+    const beams = lit.vessel.laserLit ? beamsOn(lit.vessel, world, timeS, sim) : [];
+    const advanced = advanceVessel(heldAttitude(lit.vessel), timeS, dtS, sim, null, world.rules, beams);
     const stepped = advanced.vessel && advanced.vessel.burnProgram ? { ...advanced, vessel: countProgramStep(lit.vessel, advanced.vessel, dtS, sim) } : advanced;
     events.push(...stepped.events);
     if (!stepped.vessel) {

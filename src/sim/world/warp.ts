@@ -1,4 +1,5 @@
 import { getBody } from '../bodies/system';
+import { markLitSails } from './laserLight';
 import { FIXED_DT_S } from '../constants';
 import type { Tuning } from '../data/tuningSchema';
 import { findNextEvent, type OrbitEvent } from '../orbit/events';
@@ -400,6 +401,8 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     events.push(...result.events);
   }
   current = withLiveWorldTarget(withLiveTarget(current));
+  // Milestone I: which light sails have laser light on them this tick (a world without a sail comes back as it is).
+  current = markLitSails(current, sim);
   // A command may have lit an engine (or the throttle opened one) above 4×: drop before stepping.
   const dropped = dropFastWarp(current, sim);
   if (dropped) {

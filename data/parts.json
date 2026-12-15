@@ -1511,7 +1511,7 @@
       "name": "Light Sail",
       "dryMassKg": 0.5,
       "diameterM": 0.625,
-      "heightM": 0.2,
+      "heightM": 0.25,
       "crashToleranceMS": 2,
       "costFunds": 200000,
       "drag": {
@@ -1525,7 +1525,7 @@
       "name": "Light Sail L",
       "dryMassKg": 8,
       "diameterM": 1.25,
-      "heightM": 0.3,
+      "heightM": 0.25,
       "crashToleranceMS": 2,
       "costFunds": 800000,
       "drag": {
@@ -1623,7 +1623,7 @@
       "name": "Interstellar Probe Core",
       "dryMassKg": 0.4,
       "diameterM": 0.625,
-      "heightM": 0.3,
+      "heightM": 0.25,
       "crashToleranceMS": 4,
       "costFunds": 500000,
       "drag": {

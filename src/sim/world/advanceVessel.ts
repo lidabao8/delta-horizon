@@ -11,6 +11,8 @@ import { landedEffects } from './surfaceHeat';
 import { crushedPart, jointLoads, overPressure, partThrusts, worstJoint } from '../flight/structure';
 import { dragAreaAt, enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
 import { integrateFlightSegment } from '../flight/flightSegment';
+import type { FlightField, LaserBeam } from '../flight/fieldForces';
+import { flightField, fieldPushing } from './fieldParams';
 import { parachutePull, drogueAreaM2, drogueOpenBelowM, drogueSafeSpeedMS, fullParachuteAreaM2, parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type ParachuteState, type ParachuteWait } from '../flight/parachute';
 import { attitudeControl, type SasMode, type VelocityReference } from '../flight/sas';
 import type { Tuning } from '../data/tuningSchema';
@@ -253,11 +255,12 @@ export function rcsFiring(vessel: VesselState, assembly: Assembly, tuning: Tunin
 
 /**
  * The one rule for "thrusting" that rails warp, physics warp above 4× and
- * leaving a vessel use: its engines burning, or its RCS firing.
+ * leaving a vessel use: its engines burning, or its RCS firing, or (Milestone I)
+ * a ramjet or magnetic sail working between the stars, or light on its sail.
  */
 export function thrusting(vessel: VesselState, sim: SimContext): boolean {
   const assembly = vesselAssembly(vessel, sim.catalog);
-  return engineStatus(vessel, assembly).burning || rcsFiring(vessel, assembly, sim.catalog.tuning);
+  return engineStatus(vessel, assembly).burning || rcsFiring(vessel, assembly, sim.catalog.tuning) || fieldPushing(vessel, sim);
 }
 
 /** Reaction-wheel torque a vessel has available (N·m): command parts' own and reaction wheels' (Milestone 12t). Debris has none. */
@@ -377,6 +380,8 @@ export function advanceVessel(
   targetDirectionRad: number | null = null,
   /** The game rules that bear on flight (Milestone 10): the heat multiplier (0 puts no heat into the vessel) and whether overloads break things. */
   flightRules: FlightRules = DEFAULT_FLIGHT_RULES,
+  /** Milestone I: laser beams on the vessel's light sail, in its parent body's frame (none when left out). */
+  beams: readonly LaserBeam[] = [],
 ): VesselAdvance {
   const assembly = vesselAssembly(vessel, sim.catalog);
   const status = engineStatus(vessel, assembly);
@@ -384,11 +389,11 @@ export function advanceVessel(
   if (vessel.motion.kind === 'rails') return { vessel, events: [] };
   // Landed is only a label (save format 26): while its physics runs it is flown exactly as when flying, label and all.
   if (vessel.motion.kind === 'landed' && vessel.motion.r !== undefined && vessel.motion.v !== undefined) {
-    return advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad, flightRules, true);
+    return advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad, flightRules, true, beams);
   }
   return vessel.motion.kind === 'landed'
     ? advanceLanded(vessel, vessel.motion.longitudeRad, assembly, status, timeS, dtS, sim, targetDirectionRad, flightRules)
-    : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad, flightRules);
+    : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad, flightRules, false, beams);
 }
 
 /**
@@ -424,6 +429,7 @@ function advanceFlying(
   flightRules: FlightRules = DEFAULT_FLIGHT_RULES,
   /** Whether it starts the step labelled landed with its physics running (save format 26): the label is then kept or dropped. */
   landedLabel = false,
+  beams: readonly LaserBeam[] = [],
 ): VesselAdvance {
   const heatMultiplier = flightRules.heatMultiplier;
   const body = getBody(sim.bodies, vessel.bodyId);
@@ -508,6 +514,10 @@ function advanceFlying(
       ? chuteAnchor(props, parachutePull(assembly, parachute, timeS, tuning.parachuteOpeningTimeS), tuning.parachuteTorque)
       : {}),
     control: offsetRad !== 0 && sasControl.kind === 'sas' ? { ...sasControl, targetRad: sasControl.targetRad - offsetRad } : sasControl,
+    ...((): { field?: FlightField } => {
+      const field = flightField(vessel, assembly, body, tuning, beams);
+      return field ? { field } : {};
+    })(),
   };
 
   // The step runs in segments: up to the moment a pool runs dry, then the feed is planned

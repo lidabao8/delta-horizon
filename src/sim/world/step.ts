@@ -1,4 +1,5 @@
 import { inAtmosphere } from '../bodies/atmosphere';
+import { beamsOn } from './laserLight';
 import { heightAboveGroundM } from '../bodies/terrain';
 import { getBody } from '../bodies/system';
 import { FIXED_DT_S } from '../constants';
@@ -78,7 +79,9 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
     const given = lit.vessel;
     const traps: readonly HeldTrap[] | null = carriesTraps(given, sim) ? heldTraps(given, vesselAssembly(given, sim.catalog)) : null;
     if (traps && traps.length > 0) trapVesselsBefore.set(given.id, given);
-    const moved = advanceVessel(given, current.timeS, FIXED_DT_S, sim, aim, current.rules);
+    // Milestone I: laser light on a light sail (none for every other vessel).
+    const beams = given.laserLit ? beamsOn(given, current, current.timeS, sim) : [];
+    const moved = advanceVessel(given, current.timeS, FIXED_DT_S, sim, aim, current.rules, beams);
     // Fusion fuel boils off and scoops collect (Milestone F); a vessel without fusion tanks comes back the same object.
     const counted = moved.vessel && moved.vessel.burnProgram ? { ...moved, vessel: countProgramStep(given, moved.vessel, FIXED_DT_S, sim) } : moved;
     // Milestone R: fuel, charge and power run on the vessel's own clock over the step (rate 1 below the threshold).

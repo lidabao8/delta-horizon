@@ -3,6 +3,7 @@ import type { Body } from '../bodies/system';
 import type { EngineDef } from '../data/partSchema';
 import { fullMassFlowKgS, thrustAt } from '../vessel/engine';
 import { angularAcceleration, type AttitudeControl } from './attitude';
+import { fieldAcceleration, type FlightField } from './fieldForces';
 
 /**
  * The quantities RK4 integrates for one vessel: position and velocity
@@ -87,6 +88,8 @@ export interface FlightParams {
    * `acrossM` to its left), and the turning limits from the tuning. Absent: the chute turns nothing (as before).
    */
   readonly chute?: { readonly alongM: number; readonly acrossM: number; readonly maxNaturalFrequencyRadS: number; readonly dampingRatio: number };
+  /** Milestone I: the interstellar medium's push and laser light on a sail. Absent: none (every other vessel, exactly as before). */
+  readonly field?: FlightField;
 }
 
 /**
@@ -252,6 +255,12 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
       ay += (thrustN * (thruster.along * sin + thruster.across * cos)) / massKg;
       poolRates[thruster.pool] = poolRates[thruster.pool]! - thrusterFlowKgS(thruster);
     }
+  }
+
+  if (params.field) {
+    const push = fieldAcceleration(vars.rx, vars.ry, vars.vx, vars.vy, vars.angleRad, massKg, params.field);
+    ax += push.x;
+    ay += push.y;
   }
 
   let chuteAccelRadS2 = 0;

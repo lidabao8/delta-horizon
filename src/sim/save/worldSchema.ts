@@ -127,6 +127,8 @@ export const VesselSchema = z.strictObject({
   clockLagS: finite.nonnegative().optional(),
   /** Rings, power plants and antimatter reactors switched on, by part id (Milestone A, format 29); absent: all off. */
   machines: z.record(z.string(), z.literal(true)).optional(),
+  /** Laser light on its light sail (Milestone I, format 30); absent: none. */
+  laserLit: z.literal(true).optional(),
 });
 
 const RulesSchema = z.strictObject({
