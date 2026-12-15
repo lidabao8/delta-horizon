@@ -174,3 +174,32 @@ Asked 2026-12-15. **Answered the same day:** "dont add tides, add everything els
 8. **Pulsar beam:** 1 s spin, two 10° beams, 1×10⁸ W/m² at 1,000 km. *Recommended: yes*, tuned in T6 against part heat limits if needed (said in the report).
 9. **The Maw's mass:** 10⁸ Halcyons (horizon 2.95 million km), so ships survive the dive and only the clock suffers. *Recommended: yes.*
 10. **Motion near compact bodies:** plain Newtonian orbits there, with the speed shown as proper velocity (1.4), so rails and flight agree. *Recommended: yes.*
+
+## 7. As built (2026-12-15)
+
+Built on `claude/milestone-t` (from `claude/milestone-i` at 6eca53f) in steps T0–T10, one commit each (T3 and T4 together; T5, tides, left out by the user). Where the build differs from sections 1–4:
+
+- **No tides** (the user: "dont add tides, add everything else"): no tidal loads, no tidal trap failures, no tidal scenario.
+- **No science cap to remove.** The experiments test never capped the whole game's science; it has only a floor (the whole game must hold more than 1.25 × the tree). Nothing was taken out. After T9 the game offers about 370,000 science against a tree of about 60,000 (Lantern 84,800 and the Maw 194,400 of it).
+- **Speed at the sphere's edge:** entering Lantern's or the Maw's sphere, the state velocity is converted to proper velocity (and back on leaving), so the shown speed does not jump (section 1.4 said the same number would be used).
+- **Rails clock catch-up** near compact bodies samples the arc with 64 or more points evenly in anomaly, not 8 (8 was not close enough to the fine integral on eccentric orbits).
+- **Physics near compact bodies** is capped at 600 steps a tick (the crew's clock is very slow near the horizon, and warp follows the crew).
+- **Lensing:** drawn with plain shapes, not a Pixi filter: the Maw's shadow (2.6 r_s), the photon ring, a faint ring of starlight and the disk bands (3 to 12 r_s); Lantern's two beams as faint wedges (hidden when the frame step is over 0.1 s or flashing is reduced). No bent images of the starfield or the disk's far side. The plain shapes avoid a new shader (the engine light shader has never been compiled, and a shader that fails to compile can blank the screen).
+- **Arrival circle at Lantern and the Maw** (`flipBurn.ts arrivalM`): the larger of the data `arrivalOrbitM` and √(10 μ / a) for the ship's push a, at most half the sphere. A 1 g ship ends at about 1.4×10⁹ m from Lantern and 1.2×10¹³ m from the Maw (not 10⁸ m and 10 r_s): a straight-line approach cannot brake against a pull stronger than about a tenth of its push, and a test ship that tried was roasted by Lantern's beams. Stars with an arrival orbit can now be targets of the trip program; Soot's trip aims at Spark's sphere first.
+- **Records** as planned, plus the save format 31 fixture `save-v30-shielded-cruise.json`.
+- **Dev group "Other targets"** (five scenarios, the dev rocket with its first stage gone):
+  - Arriving at the Twins: 2,000 km/s, enters Kindle's sphere after about 13.5 minutes.
+  - Orbit round Lantern: 20,000 km out (not "low"), one turn in 7 minutes at 305 km/s, the clock 0.134 s slow each day; at 6,000 km and below the beams take the dev rocket's Decoupler, so a low orbit cannot be held by it.
+  - In Lantern's beam: 6,000 km; at top rails warp the warp stops for the heat after 8.6 minutes; at 1× the Decoupler is lost after 8.8 minutes.
+  - Tight orbit round the Maw: 2 r_s, 0.447c as shown (proper velocity c/2), one turn in 248 s of home time, 1 day aboard is 1.58 days at home.
+  - Falling into the Maw: from rest at 3 r_s, lost at the horizon after 73 s of home time (51.5 s on the ship).
+
+**Results:** full tests: 85 failing, the same 85 as the T0 list (`docs/milestone-t-test-failures.txt`); one more failed in the first full run (British "centre" in two new scenario texts) and was fixed. `npm run build` and `npm run typecheck` pass. Fingerprint: 0 of the 910 existing runs changed at every step; T10 adds 70 runs for the new scenarios. `npm run flight-check`: no change at T1–T8; from T9, 74 of 107 failing instead of 75: `treePacing` ("the tree outgrows Cradle and Lumen") now passes because the new bodies add science. No new failure. No baseline was saved.
+
+**Limits** (also in `docs/handoff.md`):
+- Nothing of T has been seen in a browser: the Twins' second light, the Maw's look, Lantern's beams on the map and in flight, the info cards, the records screen and the new scenarios.
+- Inside Lantern's and the Maw's spheres, batteries, boil-off and other pools drain on home time, not ship time (the Newtonian segment does not pass the clock rate on).
+- Only rails warp stops for the pulsar's heat; the slower physics warps (and 1×) do not, so a part can be lost without a stop.
+- Burn warp's tick does not run the pulsar catch-up for other vessels on rails.
+- While a ship was roasting near Lantern, the same part's `partLost` event fired on many steps before the vessel was destroyed; not looked into.
+- Lantern's low-space science (below 2,000 km) is inside the beams' danger zone: a crewed capsule lasts about 22 minutes at 2,000 km.
