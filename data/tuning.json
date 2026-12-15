@@ -83,5 +83,21 @@
     "freeSpaceMaxStepS": 86400,
     "freeSpaceMaxMassShare": 0.01,
     "freeSpaceMaxRapidityStep": 0.01
+  },
+  "interstellar": {
+    "mediumDensityKgM3": 1.7e-21,
+    "dustToGasRatio": 0.01,
+    "ramjetMinSpeedFraction": 0.03,
+    "ramjetFusionShare": 0.007,
+    "ramjetPushShare": 0.9,
+    "magSailMaxBrakeG": 2,
+    "dustMinSpeedFraction": 0.05,
+    "whippleJPerKg": 10000000,
+    "frontPartLimitJPerM2": 100000000,
+    "activeShieldPassShare": 0.01,
+    "largeHitMinSpeedFraction": 0.1,
+    "largeHitSlotM": 10000000000000,
+    "largeHitPerM2PerLy": 0.005,
+    "largeHitAblatorKg": 200
   }
 }

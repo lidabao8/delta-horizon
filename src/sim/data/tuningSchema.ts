@@ -169,6 +169,30 @@ export const TuningSchema = z
     antimatter: z
       .strictObject({ blastRadiusPerCbrtKgM: positive, blastMaxRadiusM: positive, reactorJPerKg: positive, reactorStartJ: nonNegative })
       .optional(),
+    /**
+     * Milestone I: the interstellar medium and what flies through it (`docs/milestone-i.md`). Absent: none of it. Used only while a
+     * vessel's parent body is the space between the stars. Densities in kg/m³; a ramjet fuses `ramjetFusionShare` of the gas's rest
+     * mass, of which `ramjetPushShare` leaves in its exhaust; a magnetic sail brakes at most `magSailMaxBrakeG` g. Dust wears the
+     * front above `dustMinSpeedFraction` of c; large hits come above `largeHitMinSpeedFraction`.
+     */
+    interstellar: z
+      .strictObject({
+        mediumDensityKgM3: positive,
+        dustToGasRatio: positive,
+        ramjetMinSpeedFraction: positive.max(0.5),
+        ramjetFusionShare: positive.max(0.1),
+        ramjetPushShare: positive.max(1),
+        magSailMaxBrakeG: positive,
+        dustMinSpeedFraction: positive.max(0.5),
+        whippleJPerKg: positive,
+        frontPartLimitJPerM2: positive,
+        activeShieldPassShare: z.number().min(0).max(1),
+        largeHitMinSpeedFraction: positive.max(0.9),
+        largeHitSlotM: positive,
+        largeHitPerM2PerLy: positive,
+        largeHitAblatorKg: positive,
+      })
+      .optional(),
     relativity: z
       .strictObject({
         /** A step whose starting speed (relative to the parent body) is at least this share of c is relativistic. */
