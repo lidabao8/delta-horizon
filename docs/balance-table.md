@@ -81,14 +81,14 @@
 | Bussard Ramjet | 40000 | ₣60,000,000 | 5 × 6 |  | Bussard ramjet |
 | Ramjet Field Coil | 8000 | ₣15,000,000 | 2.5 × 3 |  | Bussard ramjet |
 | Magnetic Sail Coil | 12000 | ₣20,000,000 | 3.75 × 2 |  | Magnetic sails |
-| Light Sail | 0.5 | ₣200,000 | 0.625 × 0.2 |  | Light sails |
-| Light Sail L | 8 | ₣800,000 | 1.25 × 0.3 |  | Interstellar probes |
+| Light Sail | 0.5 | ₣200,000 | 0.625 × 0.25 |  | Light sails |
+| Light Sail L | 8 | ₣800,000 | 1.25 × 0.25 |  | Interstellar probes |
 | Laser Array I | 600000 | ₣400,000,000 | 10 × 12 |  | Laser arrays I |
 | Laser Array II | 4000000 | ₣2,000,000,000 | 15 × 15 |  | Laser arrays II |
 | Whipple Shield | 5250 | ₣2,000,000 | 2.5 × 0.5 |  | Whipple shields |
 | Whipple Shield L | 21000 | ₣6,000,000 | 5 × 0.75 |  | Whipple shields |
 | Active Dust Shield | 3000 | ₣25,000,000 | 2.5 × 1 |  | Active dust shields |
-| Interstellar Probe Core | 0.4 | ₣500,000 | 0.625 × 0.3 | probe, 0.01 W (+0 W SAS); battery 20 kJ; radio 30 Mm | Relativistic navigation |
+| Interstellar Probe Core | 0.4 | ₣500,000 | 0.625 × 0.25 | probe, 0.01 W (+0 W SAS); battery 20 kJ; radio 30 Mm | Relativistic navigation |
 
 Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propellant left (of the share the career paid itself).
 
