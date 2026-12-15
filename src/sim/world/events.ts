@@ -182,7 +182,15 @@ export type SimEvent =
       readonly partName: string;
       /** The part that gave way (2026-12-13: for the crush effect's place). */
       readonly partId?: string;
-      readonly cause: 'structure' | 'heat' | 'pressure' | 'impact';
+      readonly cause: 'structure' | 'heat' | 'pressure' | 'impact' | 'dust';
+    }
+  | {
+      /** Milestone I: a Whipple Shield's ablator is worn through by dust; the part behind it now takes the dust. */
+      readonly type: 'dustShieldWorn';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly vesselName: string;
+      readonly partName: string;
     }
   | {
       /**
@@ -212,7 +220,7 @@ export type SimEvent =
       /** Body-fixed longitude of the wreck. */
       readonly longitudeRad: number;
       /** Why the touchdown check failed, or `collision` with another vessel (Milestone 7b). */
-      readonly cause: 'vertical speed' | 'horizontal speed' | 'tilt' | 'collision' | 'heat' | 'structure' | 'pressure' | 'star' | 'antimatter';
+      readonly cause: 'vertical speed' | 'horizontal speed' | 'tilt' | 'collision' | 'heat' | 'structure' | 'pressure' | 'star' | 'antimatter' | 'dust';
       readonly descentSpeedMS: number;
       readonly horizontalSpeedMS: number;
       readonly tiltRad: number;
@@ -324,7 +332,7 @@ export type WarpRefusedReason =
  * parachute open.
  */
 /** `starSystem` (Milestone N): the flown vessel entered a star's sphere, where the deep warp levels are not offered. */
-export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged' | 'engines' | 'ground' | 'parachute' | 'heat' | 'program' | 'flip' | 'starSystem' | 'trapPower';
+export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged' | 'engines' | 'ground' | 'parachute' | 'heat' | 'program' | 'flip' | 'starSystem' | 'trapPower' | 'dust';
 
 /** Why an inflatable tank could not be inflated (Milestone F). */
 export type InflateRefusedReason = 'atmosphere' | 'dynamicPressure';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SPEED_OF_LIGHT_MS } from '../math/units';
-import { testSim } from '../testing/sim';
+import { testSimWithoutMedium } from '../testing/sim';
 import { blueprintFromStack } from '../vessel/blueprint';
 import { staged } from '../vessel/deltaV';
 import { vesselAssembly } from '../vessel/merged';
@@ -14,7 +14,8 @@ import { emptyWorld, type WorldState } from './state';
 import { tickWorld } from './warp';
 
 /** Milestone R step R5: batteries, boil-off and fusion timers run on each vessel's own clock above 1% of c. */
-const sim = testSim();
+// Milestone I: these flights measure time and propellant only; the medium (dust on an unshielded front) is left out.
+const sim = testSimWithoutMedium();
 const C = SPEED_OF_LIGHT_MS;
 const DEEP = { x: 1.5e15, y: 4e15 };
 const GAMMA_2 = (Math.sqrt(3) / 2) * C;

@@ -53,6 +53,8 @@ export function describeLoss(event: DestroyedEvent, bodyName: string): string {
       return `${event.vesselName} fell into ${bodyName} and burned up.`;
     case 'antimatter':
       return `${event.vesselName} was destroyed by an antimatter blast.`;
+    case 'dust':
+      return `${event.vesselName} was worn away by dust between the stars.`;
   }
 }
 
@@ -151,7 +153,7 @@ export function eventMessage(
       // Feet on the ground, still settling (2026-12-12): the "landed" message comes when it stops.
       return null;
     case 'partLost':
-      return concernsActive ? { text: `${event.partName} ${event.cause === 'heat' ? 'burned away' : event.cause === 'pressure' ? 'was crushed by the air' : event.cause === 'impact' ? 'was destroyed on impact' : 'broke off under load'}`, tone: 'bad' } : null;
+      return concernsActive ? { text: `${event.partName} ${event.cause === 'heat' ? 'burned away' : event.cause === 'pressure' ? 'was crushed by the air' : event.cause === 'impact' ? 'was destroyed on impact' : event.cause === 'dust' ? 'was worn away by dust' : 'broke off under load'}`, tone: 'bad' } : null;
     case 'productionStopped': {
       if (!concernsActive) return null;
       const text =
@@ -164,6 +166,8 @@ export function eventMessage(
               : `${event.partName} needs 1 MJ in the batteries to start`;
       return { text, tone: event.reason === 'trapsFull' ? 'info' : 'bad' };
     }
+    case 'dustShieldWorn':
+      return concernsActive ? { text: `${event.partName} is worn through: dust now reaches the part behind it`, tone: 'bad' } : null;
     case 'trapFailed': {
       // Milestone A: always shown, flown vessel or not: a blast can reach other vessels.
       const why = event.cause === 'power' ? 'lost power' : event.cause === 'load' ? 'was loaded past its limit' : 'was destroyed';
@@ -330,6 +334,8 @@ export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKi
       return `Timewarp slowed to ${toFactor.toLocaleString('en-US')}×: entered a star's system`;
     case 'trapPower':
       return 'Timewarp stopped: the antimatter traps are about to lose power';
+    case 'dust':
+      return 'Timewarp stopped: dust between the stars broke a part or wore through a shield';
   }
 }
 

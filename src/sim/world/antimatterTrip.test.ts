@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getBody, starOf } from '../bodies/system';
 import { G0_MS2 } from '../constants';
 import { SPEED_OF_LIGHT_MS } from '../math/units';
-import { testSim } from '../testing/sim';
+import { testSimWithoutMedium } from '../testing/sim';
 import { massProps } from '../vessel/massProps';
 import { vesselAssembly } from '../vessel/merged';
 import { beamCoreShip } from './antimatterShips';
@@ -16,7 +16,8 @@ import { activeVessel, emptyWorld, type VesselState, type WorldState } from './s
 import { tickWorld, warpLevels } from './warp';
 
 /** Milestone A step A7: the reference beam-core ship flies to Cinder's system on real propellant, as the planner says. */
-const sim = testSim();
+// Milestone I: these flights measure time and propellant only; the medium (dust on an unshielded front) is left out.
+const sim = testSimWithoutMedium();
 const C = SPEED_OF_LIGHT_MS;
 const YEAR_S = 365.25 * 86_400;
 const TOP = warpLevels(sim.catalog.tuning).length - 1;

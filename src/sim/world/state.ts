@@ -1,4 +1,5 @@
 import type { Blueprint } from '../data/blueprintSchema';
+import type { DustState } from './dust';
 import type { Vec2 } from '../math/vec2';
 import type { ParachuteState } from '../flight/parachute';
 import type { ManeuverNode } from '../orbit/maneuver';
@@ -154,6 +155,8 @@ export interface VesselState {
   readonly machines?: Readonly<Record<string, true>>;
   /** Milestone I: laser light from a switched-on array is on this vessel's light sail (set by the world each tick). Absent: none. */
   readonly laserLit?: true;
+  /** Milestone I: what the dust between the stars has done to it (ablator worn, dose on front parts, path for large hits). */
+  readonly dust?: DustState;
 }
 
 /** One experiment's result: which part ran it, and the key `experiment@body:band[#region]`. */

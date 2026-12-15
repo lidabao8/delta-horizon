@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FIXED_DT_S } from '../constants';
 import { gammaOf } from '../math/relativity';
 import { SPEED_OF_LIGHT_MS } from '../math/units';
-import { capsuleOnly, testSim } from '../testing/sim';
+import { capsuleOnly, testSimWithoutMedium } from '../testing/sim';
 import { serializeSave } from '../save/game';
 import { toRails } from './rails';
 import { shipTimeS } from './shipClock';
@@ -11,7 +11,8 @@ import { emptyWorld, type WorldState } from './state';
 import { crewGamma, tickWorld, warpLevels } from './warp';
 
 /** Milestone R step R4: warp follows the crew's clock above 1% of c. */
-const sim = testSim();
+// Milestone I: these flights measure time and propellant only; the medium (dust on an unshielded front) is left out.
+const sim = testSimWithoutMedium();
 const tuning = sim.catalog.tuning;
 const C = SPEED_OF_LIGHT_MS;
 const TOP = warpLevels(tuning).length - 1;

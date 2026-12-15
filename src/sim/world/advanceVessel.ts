@@ -13,6 +13,7 @@ import { dragAreaAt, enginesBySide, type BurningEngine, type DragAreas, type Fli
 import { integrateFlightSegment } from '../flight/flightSegment';
 import type { FlightField, LaserBeam } from '../flight/fieldForces';
 import { flightField, fieldPushing } from './fieldParams';
+import { wearDust } from './dust';
 import { parachutePull, drogueAreaM2, drogueOpenBelowM, drogueSafeSpeedMS, fullParachuteAreaM2, parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type ParachuteState, type ParachuteWait } from '../flight/parachute';
 import { attitudeControl, type SasMode, type VelocityReference } from '../flight/sas';
 import type { Tuning } from '../data/tuningSchema';
@@ -820,7 +821,7 @@ function advanceFlying(
   // any other part leaves with what hangs beyond it, as the caller's split. The first loss in a step is the one that counts.
   let cutAt: string | undefined;
   let blueprintNow = vessel.blueprint;
-  const lose = (partId: string, cause: 'structure' | 'heat' | 'pressure' | 'impact'): 'destroyed' | 'lost' => {
+  const lose = (partId: string, cause: 'structure' | 'heat' | 'pressure' | 'impact' | 'dust'): 'destroyed' | 'lost' => {
     const part = massParts(assembly).find((candidate) => candidate.instanceId === partId);
     const isDocked = partId.includes(DOCK_SEPARATOR);
     const destroyAll = (): 'destroyed' => {
@@ -912,6 +913,23 @@ function advanceFlying(
     }
   }
 
+  // Milestone I: dust between the stars wears whatever faces the motion (nothing without the tuning or inside a star's system).
+  let dust = vessel.dust;
+  if (tuning.interstellar && body.isSpace) {
+    const speedMS = Math.hypot(v.x, v.y);
+    const noseFirst = v.x * Math.cos(next.angleRad) + v.y * Math.sin(next.angleRad) >= 0;
+    const shielded = vessel.machines !== undefined && assembly.allParts.some((part) => part.def.activeDustShield !== undefined && vessel.machines![part.instanceId] === true);
+    // A burning drive pointed into the motion (flying tail first) clears the way: question 5.
+    const driveForward = burning.length > 0 && !noseFirst;
+    const worn = wearDust(dust, assembly, speedMS, noseFirst, dtS - lagGainS, speedMS * dtS, shielded, driveForward, vessel.id, tuning.interstellar);
+    dust = worn.dust;
+    if (worn.wornThroughPartId !== null) {
+      const part = assembly.allParts.find((candidate) => candidate.instanceId === worn.wornThroughPartId);
+      events.push({ type: 'dustShieldWorn', timeS: endTimeS, vesselId: vessel.id, vesselName: vessel.name, partName: part?.def.name ?? '' });
+    }
+    if (worn.destroyedPartId !== null && lose(worn.destroyedPartId, 'dust') === 'destroyed') return { vessel: null, events };
+  }
+
   return {
     ...(cutAt !== undefined ? { cutAt } : {}),
     ...(crashedAt !== undefined ? { crashedAt } : {}),
@@ -919,6 +937,7 @@ function advanceFlying(
       ...vessel,
       ...(blueprintNow !== vessel.blueprint ? { blueprint: blueprintNow } : {}),
       ...(heat ? { heat } : vessel.heat ? { heat: undefined } : {}),
+      ...(dust !== vessel.dust ? { dust } : {}),
       // Legs caught mid-swing when the vessel touches the ground stay where they count (stowed: a swinging leg holds nothing up), as at
       // a touchdown before 2026-12-13, so they never spring out under a vessel resting on the ground and throw it up.
       ...(touchingPoints > 0 && hasLegs(assembly) && legsMoving(vessel.legs, endTimeS, tuning) ? { legs: settledLegs(legsAreOut) } : {}),

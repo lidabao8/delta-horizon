@@ -3,7 +3,7 @@ import { getBody, starOf } from '../bodies/system';
 import { G0_MS2 } from '../constants';
 import { SPEED_OF_LIGHT_MS } from '../math/units';
 import { flipBurnTimes } from '../math/relativity';
-import { testSim } from '../testing/sim';
+import { testSimWithoutMedium } from '../testing/sim';
 import { staged } from '../vessel/deltaV';
 import { blueprintFromStack } from '../vessel/blueprint';
 import type { Command } from './commands';
@@ -17,7 +17,8 @@ import { activeVessel, emptyWorld, type WorldState } from './state';
 import { tickWorld, warpLevels } from './warp';
 
 /** Milestone R step R7: the relativistic planner and the flip and burn to another star. */
-const sim = testSim();
+// Milestone I: these flights measure time and propellant only; the medium (dust on an unshielded front) is left out.
+const sim = testSimWithoutMedium();
 const tuning = sim.catalog.tuning;
 const C = SPEED_OF_LIGHT_MS;
 const YEAR_S = 365.25 * 86_400;

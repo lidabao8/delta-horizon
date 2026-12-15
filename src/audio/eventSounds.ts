@@ -65,6 +65,7 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
       if (event.cause === 'pressure') return active ? cue('crush') : inFlightView ? cue('crush', 0.4) : null;
       return active ? cue('warning', 0.9) : null;
     case 'engineFailed':
+    case 'dustShieldWorn':
       return active ? cue('warning', 0.9) : null;
     case 'landed':
     case 'touchdown':
@@ -142,6 +143,7 @@ export function warpStoppedCue(reason: Extract<SimEvent, { type: 'warpStopped' }
     case 'heat':
     case 'ground':
     case 'trapPower':
+    case 'dust':
       return cue('warning');
     case 'maneuver':
     case 'target':

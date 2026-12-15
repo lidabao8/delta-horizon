@@ -41,3 +41,17 @@ export const singleStageRocket = (thrustLimit = 1): Blueprint =>
 
 /** A capsule on its own: no engine, no propellant. */
 export const capsuleOnly = (): Blueprint => blueprintFromStack('Pod', [{ id: 'capsule', partId: 'capsule' }]);
+
+let withoutDust: SimContext | undefined;
+
+/**
+ * Milestone I: the sim context for the real data files with the interstellar medium taken out (no ramjet, sail push or dust), for
+ * the relativity tests of Milestones R and A that fly unshielded ships between the stars and measure only time and propellant.
+ */
+export function testSimWithoutMedium(): SimContext {
+  if (withoutDust) return withoutDust;
+  const base = testSim();
+  const { interstellar: _medium, ...tuning } = base.catalog.tuning;
+  withoutDust = { ...base, catalog: { ...base.catalog, tuning } };
+  return withoutDust;
+}

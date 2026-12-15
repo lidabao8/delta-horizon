@@ -129,6 +129,10 @@ export const VesselSchema = z.strictObject({
   machines: z.record(z.string(), z.literal(true)).optional(),
   /** Laser light on its light sail (Milestone I, format 30); absent: none. */
   laserLit: z.literal(true).optional(),
+  /** What dust between the stars has done to it (Milestone I, format 30); absent: nothing. */
+  dust: z
+    .strictObject({ usedKg: z.record(z.string(), finite.nonnegative()), doseJM2: z.record(z.string(), finite.nonnegative()), pathM: finite.nonnegative() })
+    .optional(),
 });
 
 const RulesSchema = z.strictObject({

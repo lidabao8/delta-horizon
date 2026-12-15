@@ -4,7 +4,7 @@ import { FIXED_DT_S } from '../constants';
 import { gammaOf } from '../math/relativity';
 import { SPEED_OF_LIGHT_MS } from '../math/units';
 import { starterRocket } from '../testing/catalog';
-import { capsuleOnly, testSim } from '../testing/sim';
+import { capsuleOnly, testSimWithoutMedium } from '../testing/sim';
 import { toRails } from './rails';
 import { inheritClock, shipTimeS } from './shipClock';
 import { changeBody } from './soi';
@@ -13,7 +13,8 @@ import { emptyWorld, type WorldState } from './state';
 import { tickWorld, warpLevels } from './warp';
 
 /** Milestone R step R3: the ship clock on every vessel, flown or not. */
-const sim = testSim();
+// Milestone I: these flights measure time and propellant only; the medium (dust on an unshielded front) is left out.
+const sim = testSimWithoutMedium();
 const tuning = sim.catalog.tuning;
 const C = SPEED_OF_LIGHT_MS;
 const TOP = warpLevels(tuning).length - 1;

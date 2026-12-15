@@ -1,4 +1,5 @@
 import { getBody } from '../bodies/system';
+import { catchUpDust } from './dust';
 import { markLitSails } from './laserLight';
 import { FIXED_DT_S } from '../constants';
 import type { Tuning } from '../data/tuningSchema';
@@ -373,7 +374,7 @@ function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepR
   } else if (burned.ended && burned.ended !== 'destroyed' && isRailsWarp(next, tuning)) {
     const dropped = setWarp(next, 0, sim);
     next = dropped.world;
-    const reason = burned.ended === 'atmosphere' ? 'atmosphere' : burned.ended === 'parachute' ? 'parachute' : burned.ended === 'program' ? 'program' : burned.ended === 'trapPower' ? 'trapPower' : 'engines';
+    const reason = burned.ended === 'atmosphere' ? 'atmosphere' : burned.ended === 'parachute' ? 'parachute' : burned.ended === 'program' ? 'program' : burned.ended === 'trapPower' ? 'trapPower' : burned.ended === 'dust' ? 'dust' : 'engines';
     out.push(...dropped.events, { type: 'warpStopped', timeS: next.timeS, vesselId: flown.id, reason });
   }
   // If the burn stopped short, the clock stays where it stopped: the rails vessels are functions of time and simply read
@@ -382,8 +383,17 @@ function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepR
   const fuelled = { ...charged, vessels: catchUpFuel(world, charged, sim, flown.id) };
   // Milestone A: machines and traps of the other vessels (the flown one ran them in each burn step).
   const antimatter = catchUpAntimatter(world, fuelled, sim, flown.id);
-  const career = updateCareer(antimatter.world, sim);
-  return { world: career.world, events: [...out, ...antimatter.events, ...career.events] };
+  // Milestone I: dust on the vessels on rails (the flown one took its dust in each burn step).
+  const dusted = catchUpDust(world, antimatter.world, sim);
+  const career = updateCareer(dusted.world, sim);
+  return { world: career.world, events: [...out, ...antimatter.events, ...dusted.events, ...career.events] };
+}
+
+/** Milestone I: dust that broke a part or wore through a shield on the flown vessel stops warp. */
+function withDustStop(dusted: { world: WorldState; events: SimEvent[]; stopFlown: boolean }, sim: SimContext): { world: WorldState; events: SimEvent[] } {
+  if (!dusted.stopFlown || dusted.world.warpIndex === 0 || dusted.world.activeVesselId === null) return dusted;
+  const dropped = setWarp(dusted.world, 0, sim);
+  return { world: dropped.world, events: [...dusted.events, ...dropped.events, { type: 'warpStopped', timeS: dropped.world.timeS, vesselId: dusted.world.activeVesselId, reason: 'dust' }] };
 }
 
 /**
@@ -441,8 +451,10 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     const fuelled = { ...charged, vessels: catchUpFuel(current, charged, sim) };
     // Milestone A: rings, power plants, antimatter reactors and trap power across the tick.
     const antimatter = catchUpAntimatter(current, fuelled, sim);
-    const career = updateCareer(antimatter.world, sim);
-    return { world: career.world, events: [...events, ...result.events, ...ground.events, ...antimatter.events, ...career.events] };
+    // Milestone I: dust between the stars on the vessels on rails.
+    const dusted = withDustStop(catchUpDust(current, antimatter.world, sim), sim);
+    const career = updateCareer(dusted.world, sim);
+    return { world: career.world, events: [...events, ...result.events, ...ground.events, ...antimatter.events, ...dusted.events, ...career.events] };
   }
 
   let steps = warpFactor(current, tuning);
@@ -460,6 +472,7 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
   }
   // With nothing flown (the tracking station) every step runs, so the level shown is the speed delivered.
   const flownAtStart = activeVessel(current) !== undefined;
+  const beforeSteps = current;
   for (let i = 0; i < steps; i += 1) {
     const result = stepPhysics(current, sim);
     current = result.world;
@@ -490,6 +503,9 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     }
   }
   // Milestone R: the clocks of the vessels on rails over the tick's steps.
-  const career = updateCareer(advanceRailsClocks(current, startS, sim), sim);
-  return { world: career.world, events: [...events, ...career.events] };
+  const clocked = advanceRailsClocks(current, startS, sim);
+  // Milestone I: dust on the vessels on rails over the tick's steps.
+  const dusted = withDustStop(catchUpDust(beforeSteps, clocked, sim), sim);
+  const career = updateCareer(dusted.world, sim);
+  return { world: career.world, events: [...events, ...dusted.events, ...career.events] };
 }

@@ -162,7 +162,7 @@ export interface BurnAdvance {
   readonly world: WorldState;
   readonly events: readonly SimEvent[];
   /** Why burn warp ended during the advance (the world is then at that moment), or null if it ran to the end. */
-  readonly ended: 'engines' | 'atmosphere' | 'parachute' | 'destroyed' | 'program' | 'trapPower' | null;
+  readonly ended: 'engines' | 'atmosphere' | 'parachute' | 'destroyed' | 'program' | 'trapPower' | 'dust' | null;
 }
 
 /**
@@ -214,6 +214,11 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
     // Milestone I: laser light on a light sail, from the arrays as they stand (the rest of the world is held while burn warp runs).
     const beams = lit.vessel.laserLit ? beamsOn(lit.vessel, world, timeS, sim) : [];
     const advanced = advanceVessel(heldAttitude(lit.vessel), timeS, dtS, sim, null, world.rules, beams);
+    // Milestone I: dust that would break a part off ends burn warp before the step, so the physics steps that follow make the cut.
+    if (advanced.cutAt !== undefined && advanced.events.some((event) => event.type === 'partLost' && event.cause === 'dust')) {
+      ended = 'dust';
+      break;
+    }
     const stepped = advanced.vessel && advanced.vessel.burnProgram ? { ...advanced, vessel: countProgramStep(lit.vessel, advanced.vessel, dtS, sim) } : advanced;
     events.push(...stepped.events);
     if (!stepped.vessel) {
@@ -234,6 +239,11 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
     vessel = advanceCharge(base, assembly, timeS, timeS + dtS, sim, engineChargeDrawW(base, assembly) + trapW - busW, rate);
     vessel = upkeepFuel(vessel, timeS, timeS + dtS, sim, rate);
     timeS += dtS;
+    // Milestone I: a shield worn through ends burn warp after the step.
+    if (stepped.events.some((event) => event.type === 'dustShieldWorn')) {
+      ended = 'dust';
+      break;
+    }
     const target = soiTarget(vessel, timeS, sim);
     if (target !== null) {
       events.push(soiChangedEvent(vessel, target, timeS));
