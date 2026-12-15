@@ -3,7 +3,8 @@ import { G0_MS2 } from '../constants';
 import { SPEED_OF_LIGHT_MS } from '../math/units';
 import { hyperbolicLeg, massRatioFor, rapidityOf, speedOfRapidity } from '../math/relativity';
 import { enginesTogether } from '../vessel/deltaV';
-import { feedPlan } from '../vessel/feed';
+import { fullMassFlowKgS } from '../vessel/engine';
+import { feedPlan, type FeedPlan } from '../vessel/feed';
 import { massProps } from '../vessel/massProps';
 import { vesselAssembly } from '../vessel/merged';
 import type { StackPart } from '../vessel/assemble';
@@ -126,6 +127,28 @@ export function tripEngines(vessel: VesselState, sim: SimContext): StackPart[] {
   return plan.engines.filter((engine) => engine.pool !== null && engine.part.def.engine?.burnWarp === true).map((engine) => engine.part);
 }
 
+/**
+ * The propellant the trip's engines can burn (kg): what their pools hold. Milestone A: engines that burn antimatter too take it in
+ * a fixed share σ of their flow (σ weighted by flow over all the trip's engines), so they can burn no more than the fuel ÷ (1 − σ)
+ * or the antimatter ÷ σ, whichever runs out first.
+ */
+export function burnableKg(plan: FeedPlan, engines: readonly StackPart[]): number {
+  const planned = plan.engines.filter((engine) => engine.pool !== null && engines.includes(engine.part));
+  const total = (indices: Set<number>) => [...indices].reduce((sum, index) => sum + plan.pools[index]!.amountKg, 0);
+  const fuelKg = total(new Set(planned.map((engine) => engine.pool!)));
+  const traps = new Set(planned.flatMap((engine) => (engine.antimatterPool == null ? [] : [engine.antimatterPool])));
+  if (traps.size === 0) return fuelKg;
+  let flowKgS = 0;
+  let antimatterKgS = 0;
+  for (const engine of planned) {
+    const flow = fullMassFlowKgS(engine.part.def.engine!) * engine.part.thrustLimit;
+    flowKgS += flow;
+    antimatterKgS += flow * (engine.part.def.engine?.antimatter?.share ?? 0);
+  }
+  const share = flowKgS > 0 ? antimatterKgS / flowKgS : 0;
+  return Math.min(fuelKg / (1 - share), total(traps) / share);
+}
+
 export interface TripPlan extends RelTrip {
   /** The most proper acceleration the engines give at the present mass (m/s²). */
   readonly maxAccelMS2: number;
@@ -155,9 +178,7 @@ export function planTrip(vessel: VesselState, targetId: string, timeS: number, s
   if (engines.length === 0 || maxAccelMS2 <= 0) propellant = { kind: 'noEngine' };
   else if (infinitePropellant) propellant = { kind: 'infinite' };
   else {
-    const plan = feedPlan(assembly, vessel.propellant);
-    const pools = new Set(plan.engines.filter((engine) => engines.includes(engine.part)).map((engine) => engine.pool!));
-    const haveKg = [...pools].reduce((sum, index) => sum + plan.pools[index]!.amountKg, 0);
+    const haveKg = burnableKg(feedPlan(assembly, vessel.propellant), engines);
     const neededKg = tripPropellantKg(massKg, trip.topRapidity, exhaustMS);
     propellant = { kind: neededKg <= haveKg ? 'enough' : 'short', neededKg, haveKg };
   }
