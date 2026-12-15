@@ -1,6 +1,6 @@
 # Plan: antimatter, relativity and the stars (Eras 8 and 9)
 
-**Status:** umbrella plan, written 2026-12-13, revised the same day after the user asked for more ambition ("flip and burn with constant thrust like antimatter", "far future tech", "a bigger tech tree", "include relativity"). **Approved in outline (user, 2026-12-13).** Milestone N is built (2026-12-13). Milestone R is built (2026-12-14, branch `claude/milestone-r`, not yet merged; plan `docs/milestone-r.md`). Milestone A is built (2026-12-15, branch `claude/milestone-a` from `claude/milestone-r`, not yet merged; plan `docs/milestone-a.md`). Milestone I is built (2026-12-15, branch `claude/milestone-i` from `claude/milestone-a`, not yet merged; plan `docs/milestone-i.md`). Milestone T is built (2026-12-15, branch `claude/milestone-t` from `claude/milestone-i`, not yet merged; plan `docs/milestone-t.md`). The rest (X) is not. Each milestone gets its own detailed plan (data tables, files, tests) before it starts, as the fusion milestone did. Milestone N's plan: `docs/milestone-n.md`, build prompt `docs/milestone-n-prompt.md`.
+**Status:** umbrella plan, written 2026-12-13, revised the same day after the user asked for more ambition ("flip and burn with constant thrust like antimatter", "far future tech", "a bigger tech tree", "include relativity"). **Approved in outline (user, 2026-12-13).** Milestone N is built (2026-12-13). Milestone R is built (2026-12-14, branch `claude/milestone-r`, not yet merged; plan `docs/milestone-r.md`). Milestone A is built (2026-12-15, branch `claude/milestone-a` from `claude/milestone-r`, not yet merged; plan `docs/milestone-a.md`). Milestone I is built (2026-12-15, branch `claude/milestone-i` from `claude/milestone-a`, not yet merged; plan `docs/milestone-i.md`). Milestone T is built (2026-12-15, branch `claude/milestone-t` from `claude/milestone-i`, not yet merged; plan `docs/milestone-t.md`). Milestone X is built (2026-12-15, branch `claude/milestone-x` from `claude/milestone-t`, not yet merged; plan `docs/milestone-x.md`). Every milestone of this plan is built. Each milestone gets its own detailed plan (data tables, files, tests) before it starts, as the fusion milestone did. Milestone N's plan: `docs/milestone-n.md`, build prompt `docs/milestone-n-prompt.md`.
 
 **Scope lifted (user, 2026-12-13).** The "Eras 0–4" limit in `CLAUDE.md` no longer applies to Eras 8 and 9 and the Era 6–7 pieces the tech tree needs to bridge to them. Era 10 and later stay out. Logged in `docs/decisions.md`.
 
@@ -51,7 +51,7 @@ What this means for play, and why the tech tree has the shape it does:
 7. **Names** (decided 2026-12-13, as proposed): red dwarf **Cinder** with tidally locked eyeball planet **Gloam**; binary **the Twins** (Castor-like pair, named later); neutron star **Lantern** (a pulsar); black hole **the Maw**. **The Twins' stars named (user, 2026-12-15, Milestone T): Kindle and Spark, with planets Tinder and Soot.**
 
 8. **Boil-off between the stars** (before R). Today's floor (`boilOffSunFloor` 0.25) boils off about 46% of unprotected deuterium on a 1.35-year coast. Keep it, lower it between the stars, or leave it to a cryo tech node?
-9. **Tech costs** (before X). New nodes also appear in Career, which is on hold. *Recommended:* tune costs for Science mode and leave Career's economy alone. **Decided (user, 2026-12-15) for Milestone A's 11 nodes: 20,000 science in all.**
+9. **Tech costs** (before X). New nodes also appear in Career, which is on hold. *Recommended:* tune costs for Science mode and leave Career's economy alone. **Decided (user, 2026-12-15) for Milestone A's 11 nodes: 20,000 science in all.** **Decided (user, 2026-12-15, Milestone X): tune for Science mode, keep A's and I's prices; the tree is 68,543 science.**
 
 ## 3. Milestones
 
@@ -126,6 +126,8 @@ Order: **N → R → A → I → T**, with tech nodes added inside each mileston
 - Each target has science subjects with high multipliers, so the expensive nodes can be paid for.
 
 ### X. The bigger tech tree
+**Built (2026-12-15, `claude/milestone-x`; details in `docs/milestone-x.md`, "As built").** 60 nodes, 68,543 science. Stellar cartography sits after Deep space network; the station's reach was raised to 3×10¹⁶ m for the Deep Space Dish.
+
 Today the tree has 35 nodes, topped by Fusion (1,200 science). Proposed new branches, about 22 nodes, costs rising from ~1,500 to ~25,000 science (final numbers in each milestone's plan, checked with `npm run science-table`):
 
 | Branch | Nodes (in order) |

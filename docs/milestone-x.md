@@ -115,3 +115,27 @@ The new nodes show in Career at the same costs (as A and I did); the new parts g
 7. Magnetic sails and Interstellar probes move into Deep space (they gain Deep space network as a requirement). **Yes.**
 8. Lantern's and the Maw's science stay as large as they are (no multiplier changes). **Yes.**
 9. Tree screen: color and label the four new-era branches. **Yes.**
+
+## 10. As built (2026-12-15)
+
+Built on `claude/milestone-x` as planned, with the user's nine answers. Commits X1 to X7.
+
+**What it holds:** 60 tech nodes and 68,543 science; the Fusion era split (Fusion drives keeps the id `fusion`); the Deep space branch with Deep space network and Stellar cartography; the Droplet Radiator (30 MW, 200 kg) and the Deep Space Dish (3×10¹⁶ m, folds); the station's reach 3×10¹⁶ m; the `starTargets` unlock and the `targetRefused` event; era colors and labels on the research screen (`ERA_BRANCHES`, `eraLabels` in `src/ui/techTree.ts`); save format 32.
+
+**Pacing (caps of every subject, `treeX.test.ts`):**
+
+| Stage | Science on offer | Tree due | Share |
+|---|---:|---:|---:|
+| First fusion ship (inner system) | 14,265 | 7,343 | 51% |
+| Fusion era done | 29,429 | 11,843 | 40% |
+| First star trip | 47,429 | 35,843 | 76% |
+| Before Lantern and the Maw | 90,847 | 68,543 | 75% |
+| Whole game | 370,047 | 68,543 | 19% |
+
+**Changes from the plan:**
+- Stellar cartography covers another star **and every body of its system** (a planet of Cinder or the Twins too); the space between the stars is not counted. The plan said "another star".
+- The two parts' data and the station's reach came in X1 with the tech data; X3 and X4 are one commit of tests. Both parts draw and fold with the existing radiator and dish code; no drawing code was added.
+- The balance table was regenerated in X1, not X7, so every later flight-check had no stale table.
+- `bench:fingerprint`: only the 15 `career-late` runs changed, because that scenario researches every node outside the antimatter branch and so now holds the five new nodes in `career.researched`. With `researched` left out of the hash, all 15 match `claude/milestone-t` exactly: no flight changed.
+
+**Checks:** `npm test` 85 failing (the same 85 as the baseline in `docs/milestone-x-test-failures.txt`), 2,113 passing; `npm run build` passes; `npm run flight-check` 107 run, 74 failing, no change (tree pacing passes since T). **Not seen in a browser** (no browser in this session that can open the local server).
