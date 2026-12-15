@@ -1,6 +1,6 @@
 # Milestone A: Antimatter
 
-**Status:** detailed plan, written 2026-12-15 from the umbrella plan `docs/plan-interstellar.md` (milestone A) and the build prompt (`docs/milestone-a-prompt.md`). **Not yet approved:** the questions in section 6 wait for the user. Built on branch `claude/milestone-a`, **based on `claude/milestone-r`** (Milestone R is not merged into `main` as of 2026-12-15; `docs/milestone-r.md` is absent from `main`). The branch `claude/atmosphere-science` (gas giant flying and orbit science, two commits on top of R) is **not** in this base; section 4.4 says what that changes.
+**Status:** approved by the user on 2026-12-15 (all recommended answers in section 6); being built. Detailed plan written 2026-12-15 from the umbrella plan `docs/plan-interstellar.md` (milestone A) and the build prompt (`docs/milestone-a-prompt.md`). Built on branch `claude/milestone-a`, **based on `claude/milestone-r`** (Milestone R is not merged into `main` as of 2026-12-15; `docs/milestone-r.md` is absent from `main`). The branch `claude/atmosphere-science` (gas giant flying and orbit science, two commits on top of R) is **not** in this base; section 4.4 says what that changes.
 
 **What it adds:**
 - antimatter, a third fuel family beside chemical propellant and fusion fuel, held only in **Penning traps** (by mass, in kg)
