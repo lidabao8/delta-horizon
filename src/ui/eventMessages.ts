@@ -3,7 +3,8 @@ import type { WarpRefusedReason, WarpStoppedReason } from '../sim/world/events';
 import type { WarpTargetKind } from '../sim/world/state';
 import type { SimEvent } from '../sim/world/events';
 import { MILESTONE_LABELS } from '../sim/career/tech';
-import { formatFunds, formatScience, formatSpeed } from './format';
+import { formatDistance, formatFunds, formatScience, formatSpeed } from './format';
+import { formatAntimatter } from '../sim/math/antimatter';
 import type { MessageTone } from './messages';
 
 /** Milestone names as the player sees them. */
@@ -50,6 +51,8 @@ export function describeLoss(event: DestroyedEvent, bodyName: string): string {
       return `${event.vesselName} was crushed by the air of ${bodyName}.`;
     case 'star':
       return `${event.vesselName} fell into ${bodyName} and burned up.`;
+    case 'antimatter':
+      return `${event.vesselName} was destroyed by an antimatter blast.`;
   }
 }
 
@@ -149,6 +152,11 @@ export function eventMessage(
       return null;
     case 'partLost':
       return concernsActive ? { text: `${event.partName} ${event.cause === 'heat' ? 'burned away' : event.cause === 'pressure' ? 'was crushed by the air' : event.cause === 'impact' ? 'was destroyed on impact' : 'broke off under load'}`, tone: 'bad' } : null;
+    case 'trapFailed': {
+      // Milestone A: always shown, flown vessel or not: a blast can reach other vessels.
+      const why = event.cause === 'power' ? 'lost power' : event.cause === 'load' ? 'was loaded past its limit' : 'was destroyed';
+      return { text: `${event.partName} on ${event.vesselName} ${why}: ${formatAntimatter(event.kg)} of antimatter went off, reaching ${formatDistance(event.radiusM)}`, tone: 'bad' };
+    }
     case 'destroyed':
       return { text: describeLoss(event, bodyName(event.bodyId)), tone: concernsActive ? 'bad' : 'info' };
     case 'debrisRemoved':

@@ -5,7 +5,9 @@ import { FIXED_DT_S } from '../constants';
 import { isTargetMode } from '../flight/sas';
 import { advanceVessel } from './advanceVessel';
 import { engineChargeDrawW, stepFusionEngines } from './fusionIgnition';
-import { advanceCharge, controlLost } from './charge';
+import { advanceCharge, chargeOf, controlLost } from './charge';
+import { allTrapsFail, annihilate, carriesTraps, heldTraps, lostTraps, overloadedTraps, trapDrawW, type HeldTrap, type TrapFailure } from './annihilation';
+import { powerSummary } from '../power/summary';
 import { upkeepFuel } from './fuelUpkeep';
 import { countProgramStep, steerProgram, withoutProgram } from './burnProgram';
 import { vesselAssembly } from '../vessel/merged';
@@ -57,6 +59,9 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
   const vessels: VesselState[] = [];
   let activeVesselId = current.activeVesselId;
   let nextVesselNumber = current.nextVesselNumber;
+  // Milestone A: traps that fail this step, and the vessels with filled traps as they were before it (for the load check).
+  const failures: TrapFailure[] = [];
+  const trapVesselsBefore = new Map<string, VesselState>();
   for (const vessel of current.vessels) {
     // Only the flown vessel has a target, and only its target modes look for it.
     const aim = vessel.id === activeVesselId && isTargetMode(vessel.sasMode) ? (targetReadouts(current, sim)?.bearingRad ?? null) : null;
@@ -70,6 +75,8 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
     const lit = stepFusionEngines(unlit, vesselAssembly(unlit, sim.catalog), current.timeS, current.rules.infinitePropellant === true, clockRateNow(unlit, current.timeS, sim));
     events.push(...lit.events);
     const given = lit.vessel;
+    const traps: readonly HeldTrap[] | null = carriesTraps(given, sim) ? heldTraps(given, vesselAssembly(given, sim.catalog)) : null;
+    if (traps && traps.length > 0) trapVesselsBefore.set(given.id, given);
     const moved = advanceVessel(given, current.timeS, FIXED_DT_S, sim, aim, current.rules);
     // Fusion fuel boils off and scoops collect (Milestone F); a vessel without fusion tanks comes back the same object.
     const counted = moved.vessel && moved.vessel.burnProgram ? { ...moved, vessel: countProgramStep(given, moved.vessel, FIXED_DT_S, sim) } : moved;
@@ -78,7 +85,14 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
     const stepped = counted.vessel ? { ...counted, vessel: upkeepFuel(counted.vessel, current.timeS, current.timeS + FIXED_DT_S, sim, rate) } : counted;
     // Charge (Milestone 9): every vessel with power parts brings its pool up to the end of the step; others come back untouched.
     const steppedAssembly = stepped.vessel ? vesselAssembly(stepped.vessel, sim.catalog) : null;
-    const powered = stepped.vessel ? advanceCharge(stepped.vessel, steppedAssembly!, current.timeS, current.timeS + FIXED_DT_S, sim, engineChargeDrawW(stepped.vessel, steppedAssembly!), rate) : null;
+    // Milestone A: filled traps draw on the bus too, even on debris (whose charge otherwise stands still); they fail when it is empty.
+    const trapW = traps && stepped.vessel ? trapDrawW(stepped.vessel, steppedAssembly!) : 0;
+    const powered = stepped.vessel
+      ? trapW > 0
+        ? chargeTraps(stepped.vessel, steppedAssembly!, current.timeS, sim, engineChargeDrawW(stepped.vessel, steppedAssembly!) + trapW, rate)
+        : advanceCharge(stepped.vessel, steppedAssembly!, current.timeS, current.timeS + FIXED_DT_S, sim, engineChargeDrawW(stepped.vessel, steppedAssembly!), rate)
+      : null;
+    if (powered && trapW > 0 && chargeOf(powered, powerSummary(steppedAssembly!).capacityJ) <= 0) failures.push(...allTrapsFail(powered, 'power', current.timeS + FIXED_DT_S, sim));
     // A probe that has just gone dark turns its SAS off, so that its wheels stop costing what the sun cannot cover; the player turns it on again (Milestone 9).
     const charged = powered && powered.sasMode !== 'off' && controlLost(powered, vesselAssembly(powered, sim.catalog)) ? { ...powered, sasMode: 'off' as const } : powered;
     // Random engine shutdowns (a rule chosen at creation): a burning engine may switch itself off this step.
@@ -123,18 +137,31 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
         });
         if (flown) activeVesselId = null;
       }
+      if (traps && traps.length > 0) failures.push(...lostTraps(given, traps, pieces, current.timeS, sim));
       vessels.push(...pieces);
       // A break is not a staging: no "stage separated" message.
       events.push(...split.events.filter((event) => event.type !== 'stageSeparated'));
-    } else if (advanced.vessel) vessels.push(advanced.vessel);
-    else if (vessel.id === activeVesselId) activeVesselId = null;
+    } else if (advanced.vessel) {
+      if (traps && traps.length > 0) failures.push(...lostTraps(given, traps, [advanced.vessel], current.timeS, sim));
+      vessels.push(advanced.vessel);
+    } else {
+      if (traps && traps.length > 0) failures.push(...lostTraps(given, traps, [], current.timeS, sim));
+      if (vessel.id === activeVesselId) activeVesselId = null;
+    }
   }
 
   const timeS = current.timeS + FIXED_DT_S;
   // Two ports meeting slowly and straight dock (Milestone 7b); then vessels touching each other are answered.
   attract(vessels, activeVesselId, FIXED_DT_S, sim);
   capture(vessels, activeVesselId, timeS, sim, events);
+  const beforeCollide = trapVesselsBefore.size > 0 ? vessels.filter((vessel) => trapVesselsBefore.has(vessel.id)) : [];
   activeVesselId = collide(vessels, activeVesselId, timeS, sim, events);
+  for (const vessel of beforeCollide) {
+    const after = vessels.find((candidate) => candidate.id === vessel.id);
+    // Destroyed in a collision: its traps go with it; otherwise the step's load may have been too much for them.
+    if (!after) failures.push(...allTrapsFail(vessel, 'destroyed', timeS, sim));
+    else failures.push(...overloadedTraps(trapVesselsBefore.get(vessel.id)!, after, FIXED_DT_S, timeS, sim));
+  }
   // The first landing on each body away from home is announced once.
   let landedOn = current.landedOn;
   for (const event of [...events]) {
@@ -153,10 +180,28 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
     vessels[index] = changeBody(vessel, target, timeS, sim);
   }
 
+  const managed = manageRange(vessels, activeVesselId, timeS, sim, events);
+  // A vessel with filled traps lost unattended (into air or ground) sets them off where it was.
+  if (managed.length < vessels.length) {
+    const kept = new Set(managed.map((vessel) => vessel.id));
+    for (const vessel of vessels) if (!kept.has(vessel.id) && carriesTraps(vessel, sim)) failures.push(...allTrapsFail(vessel, 'destroyed', timeS, sim));
+  }
+  activeVesselId = failures.length > 0 ? annihilate(managed, activeVesselId, failures, timeS, sim, events) : activeVesselId;
+
   return {
-    world: { ...current, vessels: manageRange(vessels, activeVesselId, timeS, sim, events), activeVesselId, timeS, landedOn, nextVesselNumber },
+    world: { ...current, vessels: managed, activeVesselId, timeS, landedOn, nextVesselNumber },
     events,
   };
+}
+
+/**
+ * Charge over one step for a vessel whose filled traps draw on it (Milestone A): as `advanceCharge`, but debris is counted too
+ * (a dropped trap still drains its battery).
+ */
+function chargeTraps(vessel: VesselState, assembly: ReturnType<typeof vesselAssembly>, fromS: number, sim: SimContext, drawW: number, rate: number): VesselState {
+  if (!vessel.isDebris) return advanceCharge(vessel, assembly, fromS, fromS + FIXED_DT_S, sim, drawW, rate);
+  const charged = advanceCharge({ ...vessel, isDebris: false }, assembly, fromS, fromS + FIXED_DT_S, sim, drawW, rate);
+  return { ...charged, isDebris: true };
 }
 
 /**

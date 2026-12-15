@@ -173,6 +173,24 @@ export type SimEvent =
       readonly cause: 'structure' | 'heat' | 'pressure' | 'impact';
     }
   | {
+      /**
+       * Milestone A: a Penning trap let its antimatter go (it lost power, was loaded past its limit, or was destroyed with its
+       * vessel). The blast reaches `radiusM` from `r` (relative to the body): the vessel that held it and everything within reach
+       * are destroyed (their own `destroyed` events follow).
+       */
+      readonly type: 'trapFailed';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly vesselName: string;
+      readonly partId: string;
+      readonly partName: string;
+      readonly kg: number;
+      readonly radiusM: number;
+      readonly cause: 'power' | 'load' | 'destroyed';
+      readonly bodyId: string;
+      readonly r: { readonly x: number; readonly y: number };
+    }
+  | {
       readonly type: 'destroyed';
       readonly timeS: number;
       readonly vesselId: string;
@@ -182,7 +200,7 @@ export type SimEvent =
       /** Body-fixed longitude of the wreck. */
       readonly longitudeRad: number;
       /** Why the touchdown check failed, or `collision` with another vessel (Milestone 7b). */
-      readonly cause: 'vertical speed' | 'horizontal speed' | 'tilt' | 'collision' | 'heat' | 'structure' | 'pressure' | 'star';
+      readonly cause: 'vertical speed' | 'horizontal speed' | 'tilt' | 'collision' | 'heat' | 'structure' | 'pressure' | 'star' | 'antimatter';
       readonly descentSpeedMS: number;
       readonly horizontalSpeedMS: number;
       readonly tiltRad: number;

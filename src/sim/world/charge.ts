@@ -1,4 +1,5 @@
 import { airAt } from '../bodies/atmosphere';
+import { trapDrawW } from './annihilation';
 import { getBody } from '../bodies/system';
 import { TWO_PI } from '../math/angles';
 import { vlen } from '../math/vec2';
@@ -236,7 +237,9 @@ export function powerReadout(
   const solarParts = summary.solarFixedW > 0 || summary.solarArrayW > 0;
   // A vessel that neither makes nor spends charge has nothing to show (a capsule with its battery only); electric engines, RTGs,
   // reactors and reaction wheels (Milestone 12t) count as making or spending it.
-  if (!solarParts && summary.fuelW === 0 && !summary.probeOnly && summary.generatorW === 0 && !summary.electric && summary.sasDrawW === 0) return null;
+  // Milestone A: filled Penning traps draw too.
+  const trapW = trapDrawW(vessel, assembly);
+  if (!solarParts && summary.fuelW === 0 && !summary.probeOnly && summary.generatorW === 0 && !summary.electric && summary.sasDrawW === 0 && trapW === 0) return null;
   const body = getBody(sim.bodies, vessel.bodyId);
   const { r } = vesselKinematics(vessel, timeS, sim);
   const sun = sunlightAt(sim.bodies, vessel.bodyId, r, timeS, power.solarReferenceDistanceM);
@@ -245,7 +248,7 @@ export function powerReadout(
   const solarW = (summary.solarFixedW + (vacuum ? summary.solarArrayW : 0)) * light + summary.generatorW;
   const steering = vessel.motion.kind === 'physics' && (vessel.sasMode !== 'off' || vessel.steer !== 0 || vessel.translate.along !== 0 || vessel.translate.across !== 0);
   const chargeJ = chargeOf(vessel, summary.capacityJ);
-  const drawW = summary.baseDrawW + (steering && !(summary.probeOnly && chargeJ <= 0) ? summary.sasDrawW : 0) + engineDrawW;
+  const drawW = summary.baseDrawW + (steering && !(summary.probeOnly && chargeJ <= 0) ? summary.sasDrawW : 0) + engineDrawW + trapW;
   const fuelW = summary.fuelW > 0 && Object.values(vessel.propellant).some((kg) => kg > 0) ? Math.min(summary.fuelW, Math.max(0, drawW - solarW)) : 0;
   const generationW = solarW + fuelW;
   const netW = generationW - drawW;

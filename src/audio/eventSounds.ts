@@ -68,6 +68,9 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
     case 'touchdown':
       if (!active || event.descentSpeedMS < SILENT_TOUCHDOWN_MS) return null;
       return cue('touchdown', Math.min(1, 0.3 + event.descentSpeedMS / HARD_TOUCHDOWN_MS));
+    case 'trapFailed':
+      // Milestone A: a placeholder until its own sound (step A10): the explosion, heard from the flight view.
+      return active || inFlightView ? cue('explosion') : null;
     case 'destroyed':
       if (active) return cue('explosion');
       // Debris is only heard when it can be seen go.
