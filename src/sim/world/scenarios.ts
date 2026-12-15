@@ -15,6 +15,7 @@ import { probeDesign } from '../vessel/probeDesign';
 import { staged } from '../vessel/deltaV';
 import { G0_MS2 } from '../constants';
 import { SPEED_OF_LIGHT_MS } from '../math/units';
+import { schwarzschildRadiusM } from '../math/gravDilation';
 import { applyCommand } from './commands';
 
 /** Milestone A: whether a tech node is in the antimatter branch (it needs Antimatter physics, or is it). */
@@ -517,6 +518,66 @@ function probeScenario(sim: SimContext, extras: readonly string[], bodyId: strin
   return spawnInFlight(world, probeDesign(sim, extras), bodyId, { r: { x: radiusM * Math.cos(phase), y: radiusM * Math.sin(phase) }, v: { x: -speedMS * Math.sin(phase), y: speedMS * Math.cos(phase) } }, phase + Math.PI / 2, sim).world;
 }
 
+/**
+ * Milestone T (T10): the "Other targets" dev group: the Twins, Lantern (the pulsar) and the Maw (the black hole). Each flies the
+ * dev rocket with its first stage gone; the numbers in the descriptions are checked in `otherTargetScenarios.test.ts`.
+ */
+function otherTargetScenarios(): Scenario[] {
+  const CRUISE_MS = 2e6;
+  /** A circular orbit `radiusM` from the centre of `bodyId`, flying counterclockwise from the +x side. */
+  const circle = (sim: SimContext, rocket: Blueprint, bodyId: string, radiusM: number): WorldState => {
+    const body = getBody(sim.bodies, bodyId);
+    const speedMS = Math.sqrt(body.mu / radiusM);
+    return spawnInFlight(emptyWorld(), withoutFirstStage(rocket, sim), bodyId, { r: { x: radiusM, y: 0 }, v: { x: 0, y: speedMS } }, Math.PI / 2, sim).world;
+  };
+  const horizonM = (sim: SimContext): number => schwarzschildRadiusM(getBody(sim.bodies, 'maw').mu);
+  return [
+    {
+      id: 'twins-arriving',
+      name: 'Arriving at the Twins',
+      description:
+        "First stage gone, just outside the Twins' system (Kindle, the white star, with orange Spark round it) and coming in at 2,000 km/s from Halcyon's side, aimed 5×10¹⁰ m to one side of Kindle: it enters the system in about 13 minutes. Tinder circles Kindle; Soot circles Spark.",
+      build: (sim, rocket) => {
+        const kindle = bodyRootStateAt(sim.bodies, 'kindle', 0).r;
+        const d = Math.hypot(kindle.x, kindle.y);
+        const dir = { x: kindle.x / d, y: kindle.y / d };
+        const outM = getBody(sim.bodies, 'kindle').soiRadiusM + CRUISE_MS * 600;
+        const r = { x: kindle.x - dir.x * outM - dir.y * 5e10, y: kindle.y - dir.y * outM + dir.x * 5e10 };
+        return spawnInFlight(emptyWorld(), withoutFirstStage(rocket, sim), 'neighborhood', { r, v: { x: dir.x * CRUISE_MS, y: dir.y * CRUISE_MS } }, Math.atan2(dir.y, dir.x), sim).world;
+      },
+    },
+    {
+      id: 'lantern-orbit',
+      name: 'Orbit round Lantern',
+      description:
+        "First stage gone, in a circular orbit 20,000 km from Lantern (a 10 km neutron star): one turn every 7 minutes at about 305 km/s. This far out the beams' heat stays below every part's limit, even over years of warp. Lantern's pull and the speed slow the ship's clock against home, by about 0.13 s each day: compare ship time with home time as you warp up.",
+      build: (sim, rocket) => circle(sim, rocket, 'lantern', 20_000_000),
+    },
+    {
+      id: 'lantern-beam',
+      name: "In Lantern's beam",
+      description:
+        "First stage gone, in a circular orbit 6,000 km from Lantern, where its beams are too strong for the rocket: each beam sweeps over the ship twice a second and heats every part, and the Decoupler is the first to give. Warp up to the on-rails speeds and the warp stops for the heat, about 9 minutes in, before a part is lost; at the slower warps nothing stops it. Raise the orbit to get away.",
+      build: (sim, rocket) => circle(sim, rocket, 'lantern', 6_000_000),
+    },
+    {
+      id: 'maw-orbit',
+      name: 'Tight orbit round the Maw',
+      description:
+        "First stage gone, in a circular orbit at twice the Maw's horizon radius (5.9 million km from its centre): half the speed of light, one turn in about 4 minutes. Here the ship's clock runs slow: 1 day aboard is about 1.58 days at home. The disk is drawn only (no heat, no drag).",
+      build: (sim, rocket) => circle(sim, rocket, 'maw', 2 * horizonM(sim)),
+    },
+    {
+      id: 'maw-falling',
+      name: 'Falling into the Maw',
+      description:
+        "First stage gone, at rest three horizon radii from the Maw's centre and falling straight in. No engine can save it: about 73 seconds of home time later (some 50 seconds on its own clock) it crosses the event horizon and is lost. The loss message shows both clocks.",
+      build: (sim, rocket) =>
+        spawnInFlight(emptyWorld(), withoutFirstStage(rocket, sim), 'maw', { r: { x: 3 * horizonM(sim), y: 0 }, v: { x: 0, y: 0 } }, Math.PI, sim).world,
+    },
+  ];
+}
+
 export const SCENARIOS: readonly Scenario[] = [
   {
     id: 'pad',
@@ -893,6 +954,7 @@ export const SCENARIOS: readonly Scenario[] = [
   ...relativityScenarios(),
   ...antimatterScenarios(),
   ...driveScenarios(),
+  ...otherTargetScenarios(),
   {
     id: 'transfer-rust',
     name: 'On the way to Rust',

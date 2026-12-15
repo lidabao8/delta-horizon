@@ -33,6 +33,7 @@ export const DEV_GROUPS: readonly { readonly title: string; readonly ids: readon
   { title: 'Relativity', ids: ['relativity-gloam', 'relativity-crossing', 'relativity-coasting', 'relativity-braking'] },
   { title: 'Antimatter', ids: ['antimatter-station', 'antimatter-beam-core', 'antimatter-catalyzed-rust', 'antimatter-trap-power'] },
   { title: 'Interstellar drives', ids: ['drive-ramjet', 'drive-sail-probe', 'drive-magsail-brake', 'drive-dust-pair'] },
+  { title: 'Other targets', ids: ['twins-arriving', 'lantern-orbit', 'lantern-beam', 'maw-orbit', 'maw-falling'] },
   { title: 'Fusion', ids: ['fusion-torch-cradle', 'fusion-tempest', 'fusion-titanus', 'fusion-aster'] },
   { title: 'Rendezvous and docking', ids: ['rendezvous', 'rcs-pair', 'bump', 'docked-pair'] },
   { title: 'Power and link', ids: ['probe-sun', 'probe-shadow', 'probe-dark', 'relay-pair'] },
