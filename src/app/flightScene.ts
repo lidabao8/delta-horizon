@@ -37,6 +37,8 @@ import { formatClock, formatDistance, formatSpeed } from '../ui/format';
 import { airAt, airFlow } from '../sim/bodies/atmosphere';
 import { bodyRotationAt, surfaceStateAt } from '../sim/bodies/rotation';
 import { bodyRootStateAt, bodyStarStateAt, getBody, starOf, type Body } from '../sim/bodies/system';
+import { schwarzschildRadiusM } from '../sim/math/gravDilation';
+import { beamAxisRad, pulsarOf } from '../sim/world/pulsarBeam';
 import { farStarColor, seenFarStar, starLightTint, type FarStar } from '../render/flightView/farStars';
 import type { SkyMotion } from '../render/flightView/aberration';
 import { relativisticVelocity } from '../sim/world/shipClock';
@@ -209,6 +211,8 @@ export class FlightScene {
   private plannedNodes: EditedNode[] | null = null;
   /** Which node of the chain the map's handles and the node panel edit. */
   private selected = 0;
+  /** Milestone T: the game time of the last map frame, so a pulsar's beams are drawn only when time runs slowly enough to see them turn. */
+  private lastMapTimeS = Number.NaN;
   private patchesKey = '';
   /** The last frame drawn, for picking a part under the mouse (the part menu, Milestone 7b). */
   private lastFrame: FlightFrame | null = null;
@@ -553,7 +557,7 @@ export class FlightScene {
     // body's own star (Cinder for Gloam); between the stars, the nearest star.
     const ownStar = body.isSpace ? this.nearestStar(activeVessel(this.world) ?? null) : starOf(this.sim.bodies, body.id);
     const hostRoot = body.isSpace
-      ? (ownStar ? vscale(ownStar.fixedPositionM ?? VEC_ZERO_2, -1) : VEC_ZERO_2)
+      ? (ownStar ? vscale(bodyRootStateAt(this.sim.bodies, ownStar.id, timeS).r, -1) : VEC_ZERO_2)
       : bodyStarStateAt(this.sim.bodies, body.id, timeS).r;
     let focus: Vec2 | null = null;
     let flownAngleRad: number | null = null;
@@ -688,8 +692,9 @@ export class FlightScene {
     let best: Body | null = null;
     for (const body of this.sim.bodies.list) {
       if (!body.isStar) continue;
-      const p = body.fixedPositionM ?? VEC_ZERO_2;
-      const q = best?.fixedPositionM ?? VEC_ZERO_2;
+      // Milestone T: Spark moves round Kindle, so a star's place is worked out (the fixed stars' is their fixed position).
+      const p = bodyRootStateAt(this.sim.bodies, body.id, this.world.timeS).r;
+      const q = best ? bodyRootStateAt(this.sim.bodies, best.id, this.world.timeS).r : VEC_ZERO_2;
       if (!best || Math.hypot(p.x - at.x, p.y - at.y) < Math.hypot(q.x - at.x, q.y - at.y)) best = body;
     }
     return best;
@@ -711,7 +716,7 @@ export class FlightScene {
     const farStars: FarStar[] = [];
     for (const star of this.sim.bodies.list) {
       if (!star.isStar || (star === ownStar && !body.isSpace)) continue;
-      const at = star.fixedPositionM ?? VEC_ZERO_2;
+      const at = bodyRootStateAt(this.sim.bodies, star.id, timeS).r;
       const dx = at.x - here.x;
       const dy = at.y - here.y;
       farStars.push(seenFarStar(Math.atan2(dy, dx), Math.hypot(dx, dy), star.luminosity, star.temperatureK ?? 5_800, motion));
@@ -739,7 +744,22 @@ export class FlightScene {
     const timeS = this.world.timeS;
     const target = liveTarget(this.world);
     // Milestone N: the Neighborhood itself is no place on the map; its stars are.
+    // Milestone T: a pulsar's beams turn once a second, so they are drawn only while time runs slowly enough to see them turn
+    // (less than about a tenth of a turn a frame); at warp they would only flash about.
+    const beamsSeen = Number.isFinite(this.lastMapTimeS) && Math.abs(timeS - this.lastMapTimeS) < 0.1;
+    const compactLook = (body: Body): MapBody['compact'] | undefined => {
+      if (!body.compact) return undefined;
+      if (body.compact.kind === 'blackHole') return { kind: 'blackHole', schwarzschildM: schwarzschildRadiusM(body.mu) };
+      const pulsar = pulsarOf(body);
+      return {
+        kind: 'neutronStar',
+        beamAxisRad: pulsar && beamsSeen ? beamAxisRad(body, pulsar, timeS) : null,
+        beamHalfWidthRad: pulsar ? pulsar.beamHalfWidthDeg * (Math.PI / 180) : 0,
+        beamReachM: pulsar ? pulsar.reachM : 0,
+      };
+    };
     const bodies: MapBody[] = this.sim.bodies.list.filter((body) => !body.isSpace).map((body) => {
+      const compactLookOf = compactLook(body);
       const star = starOf(this.sim.bodies, body.id);
       const appearance = this.sim.catalog.bodies[body.id]!.appearance;
       const parentPosition = body.parentId ? bodyRootStateAt(this.sim.bodies, body.parentId, timeS).r : { x: 0, y: 0 };
@@ -774,8 +794,10 @@ export class FlightScene {
         // Milestone N: stars in their own colour, and each world lit by its own star.
         ...(body.isStar ? { isStar: true, temperatureK: body.temperatureK ?? 5_800 } : {}),
         starPosition: body.isStar || !star ? null : bodyRootStateAt(this.sim.bodies, star.id, timeS).r,
+        ...(compactLookOf ? { compact: compactLookOf } : {}),
       };
     });
+    this.lastMapTimeS = timeS;
 
     const vessels: MapVessel[] = [];
     const orbits: MapOrbit[] = [];

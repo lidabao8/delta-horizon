@@ -26,3 +26,17 @@ describe('the map’s body panel and the Δv map (Milestone UX)', () => {
     }
   });
 });
+
+describe('the body panel for compact bodies (Milestone T)', () => {
+  it('gives Lantern its beams and slow clock, and the Maw its horizon, and says orbits there are Newtonian', () => {
+    const lantern = bodyFacts(sim.bodies.bodies['lantern']!, legs);
+    expect(lantern.find((row) => row.label === 'Kind')!.value).toBe('Neutron star (pulsar)');
+    expect(lantern.find((row) => row.label === 'Clock in a low orbit')!.value).toBe('268 s slow each day');
+    const maw = bodyFacts(sim.bodies.bodies['maw']!, legs);
+    expect(maw.find((row) => row.label === 'Event horizon')!.value).toMatch(/lost/);
+    // At 2 r_s: √(1/2) / √(1 + 1/4) = 0.632, so a day aboard is 1.58 days at home.
+    expect(maw.find((row) => row.label === 'Clock at 2 horizon radii')!.value).toBe('1 day aboard is 1.58 days at home');
+    for (const rows of [lantern, maw]) expect(rows.find((row) => row.label === 'Orbits')!.value).toMatch(/Newton/);
+    expect(bodyFacts(sim.bodies.bodies['halcyon']!, legs).some((row) => row.label === 'Orbits')).toBe(false);
+  });
+});
