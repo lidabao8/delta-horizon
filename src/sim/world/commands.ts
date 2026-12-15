@@ -11,7 +11,7 @@ import { controlTorqueNm, partOwner, thrusting } from './advanceVessel';
 import { pump, pumpBlocker } from '../vessel/pump';
 import { feedPlan, fireableEngines, rcsThrusters } from '../vessel/feed';
 import { failedIgnitions } from './reliability';
-import { getBody } from '../bodies/system';
+import { getBody, isOtherStarsBody } from '../bodies/system';
 import { findNextEvent } from '../orbit/events';
 import { vesselKinematics } from './kinematics';
 import { groundClearanceM } from './rails';
@@ -398,6 +398,10 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
       if (command.kind === null) return unchanged(world.target ? { ...world, target: null } : world);
       const id = command.id ?? '';
       const exists = command.kind === 'vessel' ? id !== vessel.id && findVessel(world, id) !== undefined : sim.bodies.bodies[id] !== undefined;
+      // Milestone X: another star, or a body of its system, waits for the Stellar cartography research (Science and Career).
+      if (exists && command.kind === 'body' && isOtherStarsBody(sim.bodies, id) && !allowed(world.career, sim.catalog).starTargets) {
+        return { world, events: [{ type: 'targetRefused', timeS: world.timeS, vesselId: vessel.id, bodyId: id, reason: 'starTargets' }] };
+      }
       return exists ? unchanged({ ...world, target: { vesselId: vessel.id, kind: command.kind, id } }) : unchanged(world);
     }
 

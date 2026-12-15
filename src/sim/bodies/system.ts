@@ -196,6 +196,16 @@ export function starOf(system: BodySystem, bodyId: string): Body | null {
 }
 
 /**
+ * Milestone X: whether a body belongs to a star other than the home star (the star itself or anything that circles it). The
+ * space between the stars belongs to no star and is not counted. Choosing such a body as the target waits for Stellar
+ * cartography in Science and Career.
+ */
+export function isOtherStarsBody(system: BodySystem, bodyId: string): boolean {
+  const star = starOf(system, bodyId);
+  return star !== null && star.id !== starOf(system, system.homeId)?.id;
+}
+
+/**
  * Milestone N: a body's position and velocity relative to its star's centre (`starOf`), or relative to the root for the space
  * body. For every body in Halcyon's system this is exactly `bodyRootStateAt` (the same additions in the same order).
  */

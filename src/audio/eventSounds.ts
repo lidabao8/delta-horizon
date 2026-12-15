@@ -86,6 +86,7 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
     case 'warpStopped':
       return warpStoppedCue(event.reason);
     case 'warpRefused':
+    case 'targetRefused':
       return cue('denied');
     case 'lostUnattended':
       return cue('warning', 0.6);

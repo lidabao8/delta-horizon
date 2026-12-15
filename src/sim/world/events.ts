@@ -100,6 +100,8 @@ export type SimEvent =
   | { readonly type: 'nodeCompleted'; readonly timeS: number; readonly vesselId: string }
   /** Milestone N: a maneuver node cannot be placed between the stars (no conic to place it on) until Milestone R's planner. */
   | { readonly type: 'nodeRefused'; readonly timeS: number; readonly vesselId: string; readonly reason: 'interstellar' }
+  /** Milestone X: another star (or a body of its system) cannot be the target before the Stellar cartography research. */
+  | { readonly type: 'targetRefused'; readonly timeS: number; readonly vesselId: string; readonly bodyId: string; readonly reason: 'starTargets' }
   /** A burn program ended (2026-12-05): its target reached, no engine to burn, taken over by the player, or out of reach. */
   | { readonly type: 'burnProgramEnded'; readonly timeS: number; readonly vesselId: string; readonly kind: BurnProgramKind; readonly reason: BurnProgramEnd }
   | {

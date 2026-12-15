@@ -214,6 +214,8 @@ export function eventMessage(
       return concernsActive ? { text: 'Maneuver complete', tone: 'good' } : null;
     case 'nodeRefused':
       return concernsActive ? { text: 'Maneuver nodes cannot be placed between the stars yet: there is no orbit to put them on', tone: 'bad' } : null;
+    case 'targetRefused':
+      return concernsActive ? { text: `Choosing ${bodyName(event.bodyId)} as the target needs the Stellar cartography research`, tone: 'bad' } : null;
     case 'burnProgramEnded':
       return concernsActive ? burnProgramEndedMessage(event.kind, event.reason) : null;
     case 'experimentDone': {
