@@ -22,7 +22,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 29;
+export const SAVE_FORMAT_VERSION = 30;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -131,6 +131,9 @@ const ContentsSchema = z.strictObject({
       antimatterMadeKg: z.number().finite().nonnegative().optional(),
       firstAntimatterS: z.strictObject({ ng: z.number().finite().optional(), g: z.number().finite().optional(), t: z.number().finite().optional() }).optional(),
       firstStarTrip: z.strictObject({ starId: z.string().min(1), shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
+      /** Milestone I (format 30): the first ramjet and the first sail trips to another star. */
+      firstRamjetTrip: z.strictObject({ starId: z.string().min(1), shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
+      firstSailTrip: z.strictObject({ starId: z.string().min(1), shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
     })
     .optional(),
 });
@@ -353,6 +356,10 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   // antimatter records. Optional, and absent in older saves, which means everything off and nothing made. Traps' contents ride in
   // `propellant`, and a plant's fuel in its part's params, which older saves already carry.
   28: (file) => file,
+  // Version 30 (Milestone I, 2026-12-15): a vessel's `dust` (shield ablator used, front-part dose, path flown through dust) and
+  // `laserLit`, and the first ramjet and sail trips among the records. Optional, and absent in older saves, which means no dust
+  // met, no beam lighting the sails and no such trips: nothing could meet dust or fly a sail before.
+  29: (file) => file,
 };
 
 /** Each tank's capacity (kg) of a raw vessel and its docked partners, by the key its propellant is stored under. */

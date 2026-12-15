@@ -21,6 +21,10 @@ export interface GameRecords {
   readonly firstAntimatterS?: Readonly<Partial<Record<AntimatterMark, number>>>;
   /** Milestone A: the first flown arrival in another star's system with real propellant: ship and home time since launch (s). */
   readonly firstStarTrip?: { readonly starId: string; readonly shipS: number; readonly homeS: number };
+  /** Milestone I (format 30): the first such arrival by a vessel carrying a ramjet. Absent: none yet. */
+  readonly firstRamjetTrip?: { readonly starId: string; readonly shipS: number; readonly homeS: number };
+  /** Milestone I (format 30): the first such arrival by a vessel carrying a light sail. Absent: none yet. */
+  readonly firstSailTrip?: { readonly starId: string; readonly shipS: number; readonly homeS: number };
 }
 
 /** The amounts of antimatter made that the records mark the first time (kg). */
@@ -147,6 +151,22 @@ export function withStarArrival(
   return { ...records, firstStarTrip: { starId: toStarId, shipS, homeS } };
 }
 
+/**
+ * Milestone I: the same arrival as {@link withStarArrival}, kept as the first ramjet trip and the first sail trip when the vessel
+ * carries that drive. The fastest speed between the stars needs nothing new: it is `fastestMS` of the space body.
+ */
+export function withDriveArrival(
+  records: GameRecords,
+  arrival: Parameters<typeof withStarArrival>[1] & { readonly ramjet: boolean; readonly sail: boolean },
+): GameRecords {
+  const trip = withStarArrival({ ...records, firstStarTrip: undefined }, arrival).firstStarTrip;
+  if (!trip) return records;
+  const ramjet = arrival.ramjet && !records.firstRamjetTrip;
+  const sail = arrival.sail && !records.firstSailTrip;
+  if (!ramjet && !sail) return records;
+  return { ...records, ...(ramjet ? { firstRamjetTrip: trip } : {}), ...(sail ? { firstSailTrip: trip } : {}) };
+}
+
 /** Milestone A: the firsts `after` has that `before` did not, in words, for the flight report. */
 export function firstsReached(before: GameRecords | null, after: GameRecords, dateOf: (timeS: number) => string, bodyName: (id: string) => string, durationOf: (s: number) => string): string[] {
   const out: string[] = [];
@@ -156,5 +176,9 @@ export function firstsReached(before: GameRecords | null, after: GameRecords, da
   }
   const trip = after.firstStarTrip;
   if (trip && !before?.firstStarTrip) out.push(`First trip to another star: ${bodyName(trip.starId)}, ${durationOf(trip.shipS)} ship time, ${durationOf(trip.homeS)} home time`);
+  const ramjet = after.firstRamjetTrip;
+  if (ramjet && !before?.firstRamjetTrip) out.push(`First ramjet trip to another star: ${bodyName(ramjet.starId)}, ${durationOf(ramjet.shipS)} ship time`);
+  const sail = after.firstSailTrip;
+  if (sail && !before?.firstSailTrip) out.push(`First sail trip to another star: ${bodyName(sail.starId)}, ${durationOf(sail.shipS)} ship time`);
   return out;
 }

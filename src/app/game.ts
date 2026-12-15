@@ -80,7 +80,8 @@ import { showLibrary } from '../ui/libraryDialog';
 import { designOutlineSvg } from '../ui/designCard';
 import { BodyPanel } from '../ui/bodyPanel';
 import { recordsElement } from '../ui/recordsScreen';
-import { emptyRecords, firstsReached, recordsBeaten, withAntimatterMade, withGiantArrival, withLanding, withSample, withStarArrival, type GameRecords } from '../sim/world/records';
+import { emptyRecords, firstsReached, recordsBeaten, withAntimatterMade, withGiantArrival, withLanding, withSample, withStarArrival, withDriveArrival, type GameRecords } from '../sim/world/records';
+import { carriesSail } from '../sim/world/fieldParams';
 import { antimatterMadeKg } from '../sim/world/antimatterRecords';
 import { distanceTravelledM } from './flightLog';
 import { deltaVBudget } from '../sim/vessel/budget';
@@ -556,6 +557,20 @@ export async function startGame(root: HTMLElement): Promise<void> {
           shipS: homeS === null ? null : homeS - (arriving?.clockLagS ?? 0),
           infinitePropellant: scene.state.rules.infinitePropellant === true,
         });
+        // Milestone I: the first ramjet trip and the first sail trip to another star, kept the same way.
+        if (arriving && records.firstStarTrip) {
+          const driven = vesselAssembly(arriving, sim.catalog);
+          records = withDriveArrival(records, {
+            fromStarId: starOf(sim.bodies, event.fromBodyId)?.id ?? null,
+            toStarId: starOf(sim.bodies, event.toBodyId)?.id ?? null,
+            homeStarId: starOf(sim.bodies, homeId)?.id ?? homeId,
+            homeS,
+            shipS: homeS === null ? null : homeS - (arriving.clockLagS ?? 0),
+            infinitePropellant: scene.state.rules.infinitePropellant === true,
+            ramjet: driven.allParts.some((part) => part.def.ramjet !== undefined),
+            sail: carriesSail(driven),
+          });
+        }
       }
       if (event.type === 'landed' && (scene.flightStats().flightTimeS ?? 0) > MIN_FLIGHT_FOR_SUMMARY_S) {
         landing = event;
