@@ -22,7 +22,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 31;
+export const SAVE_FORMAT_VERSION = 32;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -369,7 +369,23 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   // Version 31 (Milestone T, 2026-12-15): the first visits to the Twins, Lantern and the Maw, the closest approach to the Maw and
   // the largest clock gap among the records. Optional, and absent in older saves, which means none: none of these places existed.
   30: (file) => file,
+  // Version 32 (Milestone X, 2026-12-15): the Fusion node split into four (Fusion drives keeps the id `fusion`; Fusion reactors,
+  // Droplet radiators and Zero boil-off cryo are new) and star targets need Stellar cartography. A career that researched `fusion`
+  // gets the three new Fusion era nodes and Stellar cartography, so it keeps every part it had (the Cryo-Cooler, the Fusion Power
+  // Plant) and can still choose another star as its target. Nothing else changes.
+  31: (file) =>
+    eachWorld(file, (world) => {
+      const career = world['career'];
+      if (!isRecord(career) || !Array.isArray(career['researched'])) return world;
+      const researched = career['researched'].filter((id: unknown): id is string => typeof id === 'string');
+      if (!researched.includes('fusion')) return world;
+      const added = FUSION_SPLIT_GRANTS.filter((id) => !researched.includes(id));
+      return added.length === 0 ? world : { ...world, career: { ...career, researched: [...researched, ...added] } };
+    }),
 };
+
+/** Milestone X: what a career that researched the old single Fusion node gets in format 32. */
+export const FUSION_SPLIT_GRANTS: readonly string[] = ['fusion-reactors', 'droplet-radiators', 'zero-boiloff-cryo', 'stellar-cartography'];
 
 /** Each tank's capacity (kg) of a raw vessel and its docked partners, by the key its propellant is stored under. */
 function tankCapacities(vessel: Raw, catalog: Catalog, prefix: string, out: Map<string, number>): void {

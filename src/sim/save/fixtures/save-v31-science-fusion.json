@@ -1,0 +1,83 @@
+{
+  "kind": "delta-horizon-save",
+  "formatVersion": 31,
+  "world": {
+    "timeS": 0,
+    "vessels": [],
+    "activeVesselId": null,
+    "nextVesselNumber": 1,
+    "warpTarget": null,
+    "target": null,
+    "landedOn": [],
+    "career": {
+      "funds": 25000,
+      "science": 1234.5,
+      "researched": [
+        "start",
+        "basics",
+        "staging",
+        "tankage",
+        "sas",
+        "heavyTankage",
+        "navigation",
+        "solidMotors",
+        "heatShields",
+        "deepThrottle",
+        "vacuumEngine",
+        "landerEngine",
+        "sideBoosters",
+        "landingLegs",
+        "docking",
+        "instruments",
+        "fields",
+        "surfaceScience",
+        "probes",
+        "solarPower",
+        "dishes",
+        "relays",
+        "attitude",
+        "heavyLift",
+        "electric",
+        "advancedSolar",
+        "rtgPower",
+        "nuclear",
+        "fission",
+        "aerobraking",
+        "fusion",
+        "launchpad2",
+        "launchpad3",
+        "antimatter-physics"
+      ],
+      "milestones": [],
+      "scienceCollected": {},
+      "launchpadLevel": 0
+    },
+    "rules": {
+      "preset": "standard",
+      "fundsRewardMult": 1,
+      "scienceRewardMult": 1,
+      "partCostMult": 1,
+      "startFundsMult": 1,
+      "revertAllowed": true,
+      "quickloadAllowed": true,
+      "heatMultiplier": 1,
+      "structureFailure": true,
+      "engineHeat": true,
+      "scienceMode": true
+    },
+    "warp": {
+      "kind": "physics",
+      "factor": 1
+    }
+  },
+  "revertToLaunch": null,
+  "revertToBuilder": null,
+  "records": {
+    "highestM": {},
+    "fastestMS": {},
+    "farthestFromHomeM": 0,
+    "longestFlightS": 0,
+    "landings": {},
+    "fastestTripS": {}
+  }
+}
