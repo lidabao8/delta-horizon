@@ -25,6 +25,7 @@ function isAntimatterNode(id: string, tech: readonly { readonly id: string; read
 }
 import { REL_ARRIVAL_SHARE, REL_PROFILE_SHARE } from './relPlanner';
 import { beamCoreShip } from './antimatterShips';
+import { driveScenarios } from './driveScenarios';
 import { vesselAssembly } from '../vessel/merged';
 import { powerReadout } from './charge';
 
@@ -888,6 +889,7 @@ export const SCENARIOS: readonly Scenario[] = [
   ...interstellarScenarios(),
   ...relativityScenarios(),
   ...antimatterScenarios(),
+  ...driveScenarios(),
   {
     id: 'transfer-rust',
     name: 'On the way to Rust',
