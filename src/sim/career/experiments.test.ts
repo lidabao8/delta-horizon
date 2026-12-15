@@ -163,6 +163,8 @@ describe('Science games (KSP’s Science mode)', () => {
     expect(crewAtCradle).toBeGreaterThan(30);
     expect(at('cradle')).toBeGreaterThan(250);
     // KSP-priced tree with the launchpad branch (2026-12-01): the whole game holds about twice the tree, so all of it can be bought.
-    expect(rows.reduce((sum, row) => sum + row.cap, 0)).toBeGreaterThan(tree * 1.5);
+    // Milestone A (the user, 2026-12-15) adds the antimatter branch at 20,000 science, tuned to what is on offer before the first
+    // star trip: the whole game still holds well over the tree (about 1.3 times), so all of it can still be bought.
+    expect(rows.reduce((sum, row) => sum + row.cap, 0)).toBeGreaterThan(tree * 1.25);
   });
 });

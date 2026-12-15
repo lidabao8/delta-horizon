@@ -3,7 +3,7 @@
 > Generated from `data/*.json` by `src/sim/career/balanceTable.ts`. Do not edit by hand: run
 > `UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts` after a data change. The test fails while this file is stale.
 
-**56 parts, 35 tech nodes (7343 science in all), 17 milestones.**
+**69 parts, 46 tech nodes (27343 science in all), 17 milestones.**
 
 ## Parts
 
@@ -65,6 +65,19 @@
 | Atmospheric Scoop | 1200 | ₣20,000 | 2 × 1.5 |  | Fusion propulsion |
 | Magnetic Scoop | 600 | ₣15,000 | 0.5 × 1.5 |  | Fusion propulsion |
 | Cryo-Cooler | 300 | ₣8,000 | 0.5 × 1 |  | Fusion propulsion |
+| Penning Trap I | — | ₣150/m³ | 0.625 × 0.75 | dry 0% of propellant; 0.625–0.625 m wide | Antimatter physics |
+| Penning Trap II | — | ₣150/m³ | 1.25 × 1.5 | dry 0% of propellant; 1.25–1.25 m wide | Penning traps II |
+| Penning Trap III | — | ₣150/m³ | 2.5 × 4 | dry 5% of propellant; 1–5 m wide | Penning traps III |
+| Accelerator Ring I | 20000 | ₣500,000 | 8 × 1 |  | Antimatter physics |
+| Accelerator Ring II | 50000 | ₣2,000,000 | 12 × 1.5 |  | Production: micrograms |
+| Accelerator Ring III | 120000 | ₣8,000,000 | 18 × 2 |  | Production: milligrams |
+| Accelerator Ring IV | 300000 | ₣30,000,000 | 25 × 2.5 |  | Production: grams |
+| Accelerator Ring V | 800000 | ₣120,000,000 | 40 × 3 |  | Production: kilograms |
+| Accelerator Ring VI | 2000000 | ₣500,000,000 | 60 × 4 |  | Production: tons |
+| Fusion Power Plant | 60000 | ₣3,000,000 | 4 × 3 |  | Antimatter physics |
+| Antimatter Reactor | 15000 | ₣5,000,000 | 2.5 × 2.5 |  | Antimatter reactors |
+| Catalyzed Fusion Drive | 30000 | ₣8,000,000 | 3.5 × 5 | 2k kN, Isp 60000/1000 s; gimbal 1° | Catalyzed fusion drive |
+| Beam-Core Drive | 40000 | ₣40,000,000 | 4 × 8 | 8k kN, Isp 18342193.797/1000 s; gimbal 1° | Beam-core drive |
 
 Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propellant left (of the share the career paid itself).
 
@@ -107,6 +120,17 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Heavy launchpad | 90 | Bigger launchpad | — |  |
 | Super-heavy launchpad | 300 | Heavy launchpad | — |  |
 | Unlimited launch complex | 750 | Super-heavy launchpad | — |  |
+| Antimatter physics | 1500 | Fusion propulsion | — | Penning Trap I, Accelerator Ring I, Fusion Power Plant |
+| Production: micrograms | 1000 | Antimatter physics | — | Accelerator Ring II |
+| Penning traps II | 1500 | Antimatter physics | — | Penning Trap II |
+| Production: milligrams | 1500 | Production: micrograms | — | Accelerator Ring III |
+| Catalyzed fusion drive | 2000 | Production: milligrams, Penning traps II | — | Catalyzed Fusion Drive |
+| Production: grams | 1800 | Production: milligrams | — | Accelerator Ring IV |
+| Antimatter reactors | 1800 | Production: grams, Penning traps II | — | Antimatter Reactor |
+| Penning traps III | 2200 | Penning traps II, Production: grams | — | Penning Trap III |
+| Production: kilograms | 2200 | Production: grams | — | Accelerator Ring V |
+| Beam-core drive | 2500 | Penning traps III, Production: kilograms | — | Beam-Core Drive |
+| Production: tons | 2000 | Production: kilograms | — | Accelerator Ring VI |
 
 ## Milestones
 

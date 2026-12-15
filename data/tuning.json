@@ -71,6 +71,12 @@
       "pathAheadS": 5184000
     }
   },
+  "antimatter": {
+    "blastRadiusPerCbrtKgM": 10000,
+    "blastMaxRadiusM": 20000,
+    "reactorJPerKg": 898755178736817.6,
+    "reactorStartJ": 1000000
+  },
   "relativity": {
     "thresholdFractionOfC": 0.01,
     "freeSpaceBurnMaxFactor": 100000000,

@@ -56,6 +56,13 @@ const TankSchema = z
     inflatable: z
       .strictObject({ minDiameterM: positive, maxDiameterM: positive, defaultDiameterM: positive, maxQPa: positive, crashToleranceMS: positive })
       .optional(),
+    /**
+     * A Penning trap (Milestone A): it holds antimatter, by mass, never fuel. `propellantDensityKgM3` is how many kg it holds per
+     * m³ of its size (a figure of the trap, not of antimatter). While it holds anything it draws `powerW` from the vessel's power;
+     * it fails (and its antimatter annihilates) when that power runs out, when the vessel's acceleration passes `maxLoadG`, or when
+     * the part is destroyed.
+     */
+    trap: z.strictObject({ powerW: positive, maxLoadG: positive }).optional(),
   })
   .superRefine((tank, ctx) => {
     if (tank.minDiameterM > tank.maxDiameterM) {
@@ -104,7 +111,8 @@ const EngineSchema = z
      */
     fusion: z
       .strictObject({
-        helium3: z.strictObject({ thrustVacN: positive, ispVacS: positive, ispSlS: positive }),
+        /** Its figures on helium-3. Absent (Milestone A: the beam-core drive): it burns deuterium only. */
+        helium3: z.strictObject({ thrustVacN: positive, ispVacS: positive, ispSlS: positive }).optional(),
         ignitionKg: nonNegative,
         ignitionJ: nonNegative,
         spoolS: positive,
@@ -114,6 +122,11 @@ const EngineSchema = z
       .optional(),
     /** It may keep burning in burn warp (Milestone F): warp above the engines' limit while only such engines burn. */
     burnWarp: z.literal(true).optional(),
+    /**
+     * An antimatter engine (Milestone A): `share` of its whole mass flow is antimatter, drawn from the Penning traps it reaches;
+     * the rest is its matter fuel (its `fusion` fuel), from the fusion tanks it reaches. It burns only while both hold some.
+     */
+    antimatter: z.strictObject({ share: z.number().gt(0).max(0.5) }).optional(),
   })
   .superRefine((engine, ctx) => {
     if (engine.ispSlS > engine.ispVacS) {
@@ -303,6 +316,23 @@ export const PartSchema = z
     scoop: z.strictObject({ intakeAreaM2: positive, maxKgS: positive }).optional(),
     magneticScoop: z.literal(true).optional(),
     cryoCooler: z.strictObject({ volumeM3: positive }).optional(),
+    /**
+     * Milestone A. A particle-accelerator ring makes `kgPerDay` of antimatter (per day of ship time) while it has `drawW` of plant
+     * power (fission reactors and fusion power plants only), and puts it in the vessel's traps.
+     */
+    accelerator: z.strictObject({ kgPerDay: positive, drawW: positive }).optional(),
+    /**
+     * Milestone A. A fusion power plant: while switched on and fueled it makes `watts`, burning `kgPerJ` of its fuel per joule from
+     * the vessel's fusion tanks of that fuel, and gives off `wasteW` its radiators must reject (its output scales down as a reactor's).
+     */
+    powerPlant: z
+      .strictObject({ watts: positive, wasteW: positive, kgPerJ: z.strictObject({ deuterium: positive, helium3: positive }) })
+      .optional(),
+    /**
+     * Milestone A. An antimatter reactor: while switched on it makes `watts` from antimatter out of the vessel's traps (the tuning
+     * file's `antimatter.reactorJPerKg`), giving off `wasteW`; it needs `antimatter.reactorStartJ` of charge to start.
+     */
+    antimatterReactor: z.strictObject({ watts: positive, wasteW: positive }).optional(),
     /** A part no longer offered (Milestone 12t: the Gimbal Engine): hidden from the builder's parts list, unlocked by no node, but old designs still fly it. */
     retired: z.boolean().optional(),
     /**

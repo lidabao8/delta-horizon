@@ -162,6 +162,13 @@ export const TuningSchema = z
     /**
      * Milestone R: relativity. Absent: none of it (every step Newtonian, as before). See `docs/milestone-r.md`.
      */
+    /**
+     * Milestone A: antimatter. Absent: none of it. A failed trap's blast reaches `blastRadiusPerCbrtKgM` × (kg held)^(1/3), at most
+     * `blastMaxRadiusM`; an antimatter reactor makes `reactorJPerKg` per kg it uses and needs `reactorStartJ` of charge to start.
+     */
+    antimatter: z
+      .strictObject({ blastRadiusPerCbrtKgM: positive, blastMaxRadiusM: positive, reactorJPerKg: positive, reactorStartJ: nonNegative })
+      .optional(),
     relativity: z
       .strictObject({
         /** A step whose starting speed (relative to the parent body) is at least this share of c is relativistic. */

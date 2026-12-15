@@ -583,6 +583,166 @@
       "unlocks": {
         "unlimitedLaunchMass": true
       }
+    },
+    {
+      "id": "antimatter-physics",
+      "name": "Antimatter physics",
+      "description": "Penning traps hold a few grams of antimatter in a magnetic bottle, as long as their power never stops. The first accelerator ring makes a nanogram a day, and the Fusion Power Plant burns deuterium or helium-3 to run it. Opens: making antimatter.",
+      "costScience": 1500,
+      "requires": [
+        "fusion"
+      ],
+      "unlocks": {
+        "parts": [
+          "penning-trap-1",
+          "accelerator-ring-1",
+          "fusion-power-plant"
+        ]
+      }
+    },
+    {
+      "id": "antimatter-micrograms",
+      "name": "Production: micrograms",
+      "description": "A larger accelerator ring: a microgram of antimatter a day for 100 kW of plant power.",
+      "costScience": 1000,
+      "requires": [
+        "antimatter-physics"
+      ],
+      "unlocks": {
+        "parts": [
+          "accelerator-ring-2"
+        ]
+      }
+    },
+    {
+      "id": "penning-traps-2",
+      "name": "Penning traps II",
+      "description": "A trap that holds 10 kg of antimatter.",
+      "costScience": 1500,
+      "requires": [
+        "antimatter-physics"
+      ],
+      "unlocks": {
+        "parts": [
+          "penning-trap-2"
+        ]
+      }
+    },
+    {
+      "id": "antimatter-milligrams",
+      "name": "Production: milligrams",
+      "description": "An accelerator ring that makes a milligram of antimatter a day for 1 MW of plant power.",
+      "costScience": 1500,
+      "requires": [
+        "antimatter-micrograms"
+      ],
+      "unlocks": {
+        "parts": [
+          "accelerator-ring-3"
+        ]
+      }
+    },
+    {
+      "id": "catalyzed-fusion",
+      "name": "Catalyzed fusion drive",
+      "description": "A sprinkle of antimatter sets off fusion in deuterium or helium-3: 2 MN at 60,000 s of Isp. Opens: fast trips anywhere in the system.",
+      "costScience": 2000,
+      "requires": [
+        "antimatter-milligrams",
+        "penning-traps-2"
+      ],
+      "unlocks": {
+        "parts": [
+          "catalyzed-fusion-drive"
+        ]
+      }
+    },
+    {
+      "id": "antimatter-grams",
+      "name": "Production: grams",
+      "description": "An accelerator ring that makes a gram of antimatter a day for 10 MW of plant power.",
+      "costScience": 1800,
+      "requires": [
+        "antimatter-milligrams"
+      ],
+      "unlocks": {
+        "parts": [
+          "accelerator-ring-4"
+        ]
+      }
+    },
+    {
+      "id": "antimatter-reactors",
+      "name": "Antimatter reactors",
+      "description": "5 MW of steady power from half a gram of antimatter a day.",
+      "costScience": 1800,
+      "requires": [
+        "antimatter-grams",
+        "penning-traps-2"
+      ],
+      "unlocks": {
+        "parts": [
+          "antimatter-reactor"
+        ]
+      }
+    },
+    {
+      "id": "penning-traps-3",
+      "name": "Penning traps III",
+      "description": "Traps sized like tanks: a metric ton of antimatter for each cubic meter, at 5% of what they hold in mass.",
+      "costScience": 2200,
+      "requires": [
+        "penning-traps-2",
+        "antimatter-grams"
+      ],
+      "unlocks": {
+        "parts": [
+          "penning-trap-3"
+        ]
+      }
+    },
+    {
+      "id": "antimatter-kilograms",
+      "name": "Production: kilograms",
+      "description": "An accelerator ring that makes a kilogram of antimatter a day for 100 MW of plant power.",
+      "costScience": 2200,
+      "requires": [
+        "antimatter-grams"
+      ],
+      "unlocks": {
+        "parts": [
+          "accelerator-ring-5"
+        ]
+      }
+    },
+    {
+      "id": "beam-core",
+      "name": "Beam-core drive",
+      "description": "Antimatter annihilated with an equal mass of deuterium, its charged pions thrown out at 0.6c. Opens: flights to the other stars.",
+      "costScience": 2500,
+      "requires": [
+        "penning-traps-3",
+        "antimatter-kilograms"
+      ],
+      "unlocks": {
+        "parts": [
+          "beam-core-drive"
+        ]
+      }
+    },
+    {
+      "id": "antimatter-tons",
+      "name": "Production: tons",
+      "description": "The largest accelerator ring: a metric ton of antimatter a day for 1 GW of plant power.",
+      "costScience": 2000,
+      "requires": [
+        "antimatter-kilograms"
+      ],
+      "unlocks": {
+        "parts": [
+          "accelerator-ring-6"
+        ]
+      }
     }
   ],
   "retired": [

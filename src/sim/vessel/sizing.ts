@@ -62,8 +62,10 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
 
   // A fusion engine (Milestone F) burns the fuel its params name: on helium-3 its thrust and Isp are the helium-3 figures.
   if (def.engine?.fusion) {
-    fuel = params.fuel ?? 'deuterium';
-    if (fuel === 'helium3') sizedDef = { ...def, engine: { ...def.engine, ...def.engine.fusion.helium3 } };
+    const helium3 = def.engine.fusion.helium3;
+    // An engine with no helium-3 figures (Milestone A: the beam-core drive) burns deuterium whatever its params say.
+    fuel = helium3 ? (params.fuel ?? 'deuterium') : 'deuterium';
+    if (fuel === 'helium3' && helium3) sizedDef = { ...def, engine: { ...def.engine, ...helium3 } };
   }
 
   // A resizable part (the nose cone) keeps the catalog's figures exactly at its catalog size, and scales its mass with its volume away from it.
