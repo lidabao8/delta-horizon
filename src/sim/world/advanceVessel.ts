@@ -24,7 +24,7 @@ import { footPoint, groundAt, hullPoints, stepFeet, type Foot } from '../flight/
 import { activeFeet, hardContactShape, restingPose, standingPose } from './standing';
 import { legsMoving, legsOut, settledLegs } from './legs';
 import { activeEngine, nextStageToFire } from '../vessel/staging';
-import { drainPools, feedPlan, fireableEngines, type FeedPlan, type PlannedEngine } from '../vessel/feed';
+import { addEngineFlow, drainPools, feedPlan, fireableEngines, type FeedPlan, type PlannedEngine } from '../vessel/feed';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { nodeInfo, nodeVector } from './maneuverInfo';
@@ -217,6 +217,7 @@ function flightEngines(burning: EngineStatus['burningEngines'], comAcrossM: numb
     def: engine.part.def.engine!,
     output,
     pool: engine.pool!,
+    ...(engine.antimatterPool != null ? { antimatterPool: engine.antimatterPool, antimatterShare: engine.part.def.engine!.antimatter!.share } : {}),
     offsetM: engine.part.reversed ? -(engine.part.acrossM - comAcrossM) : engine.part.acrossM - comAcrossM,
     centreM: engine.part.centreM,
     ...(engine.part.reversed ? { direction: -1 as const } : {}),
@@ -1017,7 +1018,7 @@ function advanceLanded(
   let elapsedS = 0;
   while (burning.length > 0 && !flightRules.infinitePropellant) {
     const flows = plan.pools.map(() => 0);
-    for (const { engine, output } of burning) flows[engine.pool!] = flows[engine.pool!]! + fullMassFlowKgS(engine.part.def.engine!) * output;
+    for (const { engine, output } of burning) addEngineFlow(flows, engine, fullMassFlowKgS(engine.part.def.engine!) * output);
     const restS = dtS - elapsedS;
     // The first pool to run dry within the rest of the step, if any.
     let firstS = Infinity;

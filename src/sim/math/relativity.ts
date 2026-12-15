@@ -85,6 +85,12 @@ export function addVelocities(frame: { x: number; y: number }, v: { x: number; y
 export const rapidityGain = (exhaustMS: number, massRatio: number): number => (exhaustMS / C) * Math.log(massRatio);
 
 /** The mass ratio m₀/m₁ a change of rapidity `deltaRapidity` needs with exhaust speed `exhaustMS`. */
+/**
+ * Milestone A: an exhaust at least this share of light speed is shown by its speed from rest, c·tanh((v_e/c)·ln(m₀/m₁)), not by
+ * v_e·ln(m₀/m₁), which would pass c. Every engine before Milestone A is under 0.2% of c, so its readouts are unchanged.
+ */
+export const RELATIVISTIC_EXHAUST_SHARE = 0.01;
+
 export const massRatioFor = (exhaustMS: number, deltaRapidity: number): number => Math.exp((deltaRapidity * C) / exhaustMS);
 
 /**

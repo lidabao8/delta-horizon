@@ -4,7 +4,9 @@ import type { Catalog } from '../data/catalog';
 import { limitedTorqueNm } from '../flight/attitude';
 import { assemble, massParts, partAcrossDirection, partDirection, type Assembly, type PropellantState, type StackPart } from './assemble';
 import { fullMassFlowKgS, ispAt, thrustAt } from './engine';
-import { drainPools, feedPlan, fireableEngines } from './feed';
+import { addEngineFlow, drainPools, feedPlan, fireableEngines } from './feed';
+import { RELATIVISTIC_EXHAUST_SHARE, speedOfRapidity } from '../math/relativity';
+import { SPEED_OF_LIGHT_MS } from '../math/units';
 import { massProps } from './massProps';
 import { splitAtDecouplers, withStages } from './staging';
 
@@ -215,16 +217,16 @@ export function vesselStats(blueprint: Blueprint, catalog: Catalog, options: Sta
     let burnTimeS = 0;
     let burnedKg = 0;
     let last = igniting;
+    // Milestone A: an exhaust of at least 1% of light speed. The stage then shows its speed from rest, c·tanh(Δv/c), since the
+    // sum of the segments' rocket equations is its change in rapidity times c, and would pass c.
+    let nearLight = false;
 
     for (let segment = 0; segment < 64; segment += 1) {
       const { plan, engines } = segment === 0 ? start : burningNow();
       if (engines.length === 0 || !waitFor.some((part) => engines.includes(part))) break;
       last = engines;
       const flows = plan.pools.map(() => 0);
-      for (const part of engines) {
-        const pool = plan.engines.find((engine) => engine.part === part)!.pool!;
-        flows[pool] = flows[pool]! + fullMassFlowKgS(part.def.engine!) * part.thrustLimit;
-      }
+      for (const part of engines) addEngineFlow(flows, plan.engines.find((engine) => engine.part === part)!, fullMassFlowKgS(part.def.engine!) * part.thrustLimit);
       let durationS = Infinity;
       plan.pools.forEach((pool, poolIndex) => {
         if (flows[poolIndex]! > 0) durationS = Math.min(durationS, pool.amountKg / flows[poolIndex]!);
@@ -242,11 +244,18 @@ export function vesselStats(blueprint: Blueprint, catalog: Catalog, options: Sta
       });
       Object.assign(propellant, drainPools(propellant, plan.pools, remaining));
       const endKg = massKg - segmentKg;
-      vacuumDeltaVMS += rocketEquation(enginesTogether(engines, 0).ispS, massKg, endKg);
+      const vacuumIspS = enginesTogether(engines, 0).ispS;
+      vacuumDeltaVMS += rocketEquation(vacuumIspS, massKg, endKg);
       seaLevelDeltaVMS += rocketEquation(enginesTogether(engines, seaLevelPressurePa).ispS, massKg, endKg);
+      if (vacuumIspS * G0_MS2 >= RELATIVISTIC_EXHAUST_SHARE * SPEED_OF_LIGHT_MS) nearLight = true;
       burnTimeS += durationS;
       burnedKg += segmentKg;
       massKg = endKg;
+    }
+
+    if (nearLight) {
+      vacuumDeltaVMS = speedOfRapidity(vacuumDeltaVMS / SPEED_OF_LIGHT_MS);
+      seaLevelDeltaVMS = speedOfRapidity(seaLevelDeltaVMS / SPEED_OF_LIGHT_MS);
     }
 
     const endProps = massProps(assembly, propellant);

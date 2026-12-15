@@ -24,7 +24,11 @@ import { acrossSpanM, alongSpanM, fuelOf, partUp, type Assembly, type Propellant
 
 /** What never changes for an assembly: the engines that can fire, and what each reaches. */
 interface Topology {
-  readonly engines: readonly { readonly part: StackPart; readonly reach: readonly StackPart[] }[];
+  /**
+   * `antimatterReach` (Milestone A): for an engine that burns antimatter too (`engine.antimatter`), the Penning traps it reaches by
+   * the same walk. Absent for every other engine.
+   */
+  readonly engines: readonly { readonly part: StackPart; readonly reach: readonly StackPart[]; readonly antimatterReach?: readonly StackPart[] }[];
   /** RCS blocks (Milestone 7), each reaching tanks from where it is mounted, by the same walk. */
   readonly thrusters: readonly { readonly part: StackPart; readonly reach: readonly StackPart[] }[];
   readonly dropStage: ReadonlyMap<string, number>;
@@ -82,7 +86,7 @@ function topology(assembly: Assembly): Topology {
   }
 
   /** Tanks reachable from `engine`, in walk order: up its column first, so a stack lists them bottom to top. */
-  const reachOf = (engine: StackPart): StackPart[] => {
+  const reachOf = (engine: StackPart, fuel = fuelOf(engine)): StackPart[] => {
     const reach: StackPart[] = [];
     const seen = new Set<string>([engine.instanceId]);
     const queue: { part: StackPart; from: string | null }[] = [{ part: engine, from: null }];
@@ -90,7 +94,7 @@ function topology(assembly: Assembly): Topology {
       const { part, from } = queue.shift()!;
       // An engine reaches only tanks of the fuel it burns (`fuelOf`): liquid engines and RCS liquid tanks, a fusion engine its own
       // fuel's, a solid motor solid fuel. A solid motor's fuel is its own: it draws on no other motor, nor they on it.
-      if (part.propellantCapacityKg > 0 && (!part.def.engine?.solid || part === engine) && fuelOf(part) === fuelOf(engine)) reach.push(part);
+      if (part.propellantCapacityKg > 0 && (!part.def.engine?.solid || part === engine) && fuelOf(part) === fuel) reach.push(part);
       if (engine.def.engine?.solid && part === engine) continue;
       let next: StackPart[];
       // A stack decoupler and a docking port are walls (engines never draw across a dock).
@@ -111,7 +115,9 @@ function topology(assembly: Assembly): Topology {
     return reach;
   };
 
-  const engines = assembly.allParts.filter((part) => part.def.engine !== undefined && canFire(assembly, part)).map((part) => ({ part, reach: reachOf(part) }));
+  const engines = assembly.allParts
+    .filter((part) => part.def.engine !== undefined && canFire(assembly, part))
+    .map((part) => (part.def.engine?.antimatter ? { part, reach: reachOf(part), antimatterReach: reachOf(part, 'antimatter') } : { part, reach: reachOf(part) }));
 
   const thrusters = assembly.sideParts.filter((part) => part.def.rcs !== undefined).map((part) => ({ part, reach: reachOf(part) }));
 
@@ -169,6 +175,13 @@ export interface PlannedEngine {
   readonly pool: number | null;
   /** The tanks it would draw on now: the soonest-dropped reachable tanks with propellant left. */
   readonly tier: readonly StackPart[];
+  /**
+   * Milestone A, only for an engine that burns antimatter too: index into `FeedPlan.pools` of the traps it draws on, and those traps.
+   * Such an engine burns only when both of its pools hold something, so `pool` and `antimatterPool` are null together. Absent for
+   * every other engine.
+   */
+  readonly antimatterPool?: number | null;
+  readonly antimatterTier?: readonly StackPart[];
 }
 
 export interface FeedPlan {
@@ -191,44 +204,62 @@ export function feedPlan(assembly: Assembly, propellant: PropellantState, withTh
   const engines = withThrusters && thrusterList.length > 0 ? [...engineList, ...thrusterList] : engineList;
   const held = (tank: StackPart) => propellant[tank.instanceId] ?? 0;
 
-  const tiers = engines.map(({ reach }) => {
+  const tierOf = (reach: readonly StackPart[]): StackPart[] => {
     const full = reach.filter((tank) => held(tank) > 0);
     const soonest = full.reduce((lowest, tank) => Math.min(lowest, dropStage.get(tank.instanceId) ?? Infinity), Infinity);
     return full.filter((tank) => (dropStage.get(tank.instanceId) ?? Infinity) === soonest);
-  });
-
-  // Engines whose tiers share a tank join one pool.
-  const group = engines.map((_, index) => index);
-  const find = (index: number): number => (group[index] === index ? index : (group[index] = find(group[index]!)));
-  const firstUser = new Map<string, number>();
-  tiers.forEach((tier, index) => {
-    for (const tank of tier) {
-      const other = firstUser.get(tank.instanceId);
-      if (other === undefined) firstUser.set(tank.instanceId, index);
-      else group[find(index)] = find(other);
+  };
+  const tiers = engines.map(({ reach }) => tierOf(reach));
+  // Milestone A: an engine that burns antimatter too draws on two pools, and burns only when both hold something.
+  const antimatterTiers = engines.map((engine) => ('antimatterReach' in engine && engine.antimatterReach ? tierOf(engine.antimatterReach) : null));
+  antimatterTiers.forEach((traps, index) => {
+    if (traps && (traps.length === 0 || tiers[index]!.length === 0)) {
+      tiers[index] = [];
+      antimatterTiers[index] = [];
     }
   });
 
   const pools: { tanks: StackPart[]; ids: Set<string> }[] = [];
-  const poolOfGroup = new Map<number, number>();
-  const planned = engines.map(({ part }, index): PlannedEngine => {
-    const tier = tiers[index]!;
-    if (tier.length === 0) return { part, pool: null, tier };
-    const root = find(index);
-    let pool = poolOfGroup.get(root);
-    if (pool === undefined) {
-      pool = pools.length;
-      poolOfGroup.set(root, pool);
-      pools.push({ tanks: [], ids: new Set() });
-    }
-    const target = pools[pool]!;
-    for (const tank of tier) {
-      if (!target.ids.has(tank.instanceId)) {
-        target.ids.add(tank.instanceId);
-        target.tanks.push(tank);
+  /** Joins engines whose tiers share a tank into pools appended to `pools`; gives each engine its pool index, or null. */
+  const poolsFor = (engineTiers: readonly (readonly StackPart[] | null)[]): (number | null)[] => {
+    const group = engineTiers.map((_, index) => index);
+    const find = (index: number): number => (group[index] === index ? index : (group[index] = find(group[index]!)));
+    const firstUser = new Map<string, number>();
+    engineTiers.forEach((tier, index) => {
+      for (const tank of tier ?? []) {
+        const other = firstUser.get(tank.instanceId);
+        if (other === undefined) firstUser.set(tank.instanceId, index);
+        else group[find(index)] = find(other);
       }
-    }
-    return { part, pool, tier };
+    });
+    const poolOfGroup = new Map<number, number>();
+    return engineTiers.map((tier, index) => {
+      if (!tier || tier.length === 0) return null;
+      const root = find(index);
+      let pool = poolOfGroup.get(root);
+      if (pool === undefined) {
+        pool = pools.length;
+        poolOfGroup.set(root, pool);
+        pools.push({ tanks: [], ids: new Set() });
+      }
+      const target = pools[pool]!;
+      for (const tank of tier) {
+        if (!target.ids.has(tank.instanceId)) {
+          target.ids.add(tank.instanceId);
+          target.tanks.push(tank);
+        }
+      }
+      return pool;
+    });
+  };
+  // Engines whose tiers share a tank join one pool. The trap pools come after every fuel pool, so a plan without antimatter
+  // engines is exactly what it always was.
+  const matterPools = poolsFor(tiers);
+  const trapPools = antimatterTiers.some((traps) => traps !== null) ? poolsFor(antimatterTiers) : null;
+  const planned = engines.map(({ part }, index): PlannedEngine => {
+    const base = { part, pool: matterPools[index]!, tier: tiers[index]! };
+    const traps = antimatterTiers[index];
+    return traps ? { ...base, antimatterPool: trapPools![index]!, antimatterTier: traps } : base;
   });
 
   return {
@@ -247,4 +278,20 @@ export function drainPools(propellant: PropellantState, pools: readonly Pool[], 
     for (const tank of pool.tanks) drained[tank.instanceId] = (propellant[tank.instanceId] ?? 0) * fraction;
   });
   return drained;
+}
+
+/**
+ * Adds an engine's mass flow (kg/s) to the flows out of a plan's pools: all of it to its pool, or, for an engine that burns
+ * antimatter too (Milestone A), its antimatter share to its trap pool and the rest to its fuel pool. For every other engine this is
+ * the plain addition it always was.
+ */
+export function addEngineFlow(flows: number[], engine: PlannedEngine, flowKgS: number): void {
+  const pool = engine.pool!;
+  if (engine.antimatterPool == null) {
+    flows[pool] = flows[pool]! + flowKgS;
+    return;
+  }
+  const share = engine.part.def.engine?.antimatter?.share ?? 0;
+  flows[pool] = flows[pool]! + flowKgS * (1 - share);
+  flows[engine.antimatterPool] = flows[engine.antimatterPool]! + flowKgS * share;
 }
