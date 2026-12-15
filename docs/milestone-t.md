@@ -1,10 +1,10 @@
 # Milestone T: The other targets
 
-**Status:** plan, written 2026-12-15 from `docs/milestone-t-prompt.md` and `docs/plan-interstellar.md` (milestone T). **Waiting for the user's answers (section 7).** Branch `claude/milestone-t`, **based on `claude/milestone-i` at 6eca53f** (the Whipple Shields on R's two coasting scenarios; R, A and I are not merged into `main`).
+**Status:** plan, written 2026-12-15 from `docs/milestone-t-prompt.md` and `docs/plan-interstellar.md` (milestone T). **Approved by the user on 2026-12-15: "dont add tides, add everything else"** (all recommended answers in section 6 except tides, which are left out; the total-science cap is removed). Branch `claude/milestone-t`, **based on `claude/milestone-i` at 6eca53f** (the Whipple Shields on R's two coasting scenarios; R, A and I are not merged into `main`).
 
 **What it adds:**
 - **the Twins**, a binary: the star **Kindle** with **Spark** orbiting it (a star whose parent is a star), and one planet round each
-- **Lantern**, a neutron star (a pulsar): tidal loads, a sweeping pulsar beam that heats, measurable time dilation in low orbit
+- **Lantern**, a neutron star (a pulsar): a sweeping pulsar beam that heats, measurable time dilation in low orbit (no tidal loads: the user left tides out)
 - **the Maw**, a black hole: an event horizon (crossing it loses the ship), an accretion disk and lensing (drawn), strong time dilation near the horizon; orbits stay Newtonian
 - **gravitational time dilation** on the ship clock, joined to R's speed factor
 - science for each target, records, a dev group "Other targets", save format 31
@@ -62,20 +62,8 @@ All four sit in the space body at fixed positions, far from the line Halcyon–C
 - **Rule inside a `compact` body's sphere:** the vessel moves by plain Newton in its state velocity (dr/dt = v, dv/dt = g + push), the same as rails, so the one event finder, the map prediction and physics agree and orbits are exact conics (no precession, no innermost stable orbit). The state velocity is read as proper velocity for the clock and the readouts, so the speed shown is v/√(1 + v²/c²) and stays under c. Crossing the sphere keeps the same number, so there is no jump on entry or exit.
 - The Maw's and Lantern's info cards say plainly that orbits are Newtonian.
 
-### 1.5 Lantern's tides
-- The pull across a ship along the line to Lantern: a(x) = 2μx/r³ at distance x from the center of mass (and −μx/r³ across it; in general (3cos²θ − 1)μx/r³ along the ship's axis, θ the angle between the axis and the line to Lantern).
-- `flight/tides.ts` gives each part its tidal acceleration; `jointLoads` adds it (mass above each joint times its tidal pull) when the vessel's body is `compact`. Absent everywhere else, so today's loads take the same code path.
-- **Break radius** (joint strength 18.75 MN/m², ship pointing at Lantern):
-
-  | Ship | Weakest joint | Breaks inside |
-  |---|---|---|
-  | 1 t, 3 m probe | 1.25 m | 39 km |
-  | 10 t, 10 m | 1.25 m | 126 km |
-  | 100 t, 30 m | 2.5 m | 247 km |
-  | 784 t, 30 m (A's beam-core ship) | 2.5 m | 491 km |
-
-- **Penning traps** (question 5): a trap at 15 m from the center of mass feels 15 g at 724 km, 10 g at 828 km, 6 g at 982 km. With traps counted, A's beam-core ship loses its antimatter well before its joints break.
-- **Catch-up:** tides are a load, not a state; a vessel on rails is checked at its periapsis when its orbit is set (a vessel put on rails with a periapsis inside its break radius is broken when it gets there, by the same impact-style event; see step T5).
+### 1.5 Tides (left out)
+- **Left out by the user (2026-12-15):** no tidal loads near Lantern or the Maw, and no tidal trap failures. For reference, the plan's numbers were: a 100 t, 30 m ship would break inside 247 km of Lantern, and A's beam-core ship's traps would go at 720–980 km. Lantern's dangers are its beam and its surface.
 
 ### 1.6 The pulsar beam
 - Two opposite beams along Lantern's magnetic axis, turning with its 1.0 s spin, each 10° wide (5.6% of each turn spent in a beam). Peak flux 1×10⁸ W/m² at 1,000 km, falling with the square of the distance, cut off at 1×10¹¹ m. A part in the beam takes the flux on its side facing Lantern through the existing heat code (as Ember's surface heat).
@@ -84,7 +72,7 @@ All four sit in the space body at fixed positions, far from the line Halcyon–C
 
 ### 1.7 The Maw
 - **Horizon:** the Maw's `radiusM` is its horizon radius, so the existing impact search (a conic against a sphere, on rails and in the map) finds the crossing, and physics contact finds it in flight. Crossing destroys the vessel with its own message, "lost beyond the Maw's event horizon", and the HUD's last readout shows the crew and home clocks at that moment. Between the stars the only way in is through the Maw's sphere (`spaceEvents.ts`, unchanged), so deep warp stops at the sphere first.
-- **Tides at the horizon** are gentle because the Maw is so heavy: 0.31 m/s² across a 30 m ship. (A 10-Halcyon black hole would tear ships apart 2,000 km out, long before its 30 km horizon; the heavy Maw is the one you can dive to.)
+- The Maw is heavy (10⁸ Halcyons) so that its horizon is large (2.95 million km) and its tides, if they were ever modeled, would be gentle there (0.31 m/s² across 30 m).
 - **Accretion disk:** drawn as a glowing ring from 3 to 12 horizon radii. In 2D every orbit lies in the disk's plane, so a disk that heated would close the tight orbits (question 6, recommended: drawn only, no heat, no medium).
 - **Lensing:** a Pixi filter around the Maw in the flight view and the map, bending the starfield and the disk's far side into a ring (an approximation drawn for looks, not a ray trace). Drawn: the dark disk of the horizon, the photon ring, the bent disk. Not drawn: lensed images of ships or other bodies.
 - **Time near the horizon** (circular orbits, the rule of 1.3; the shown speed is under c):
@@ -102,7 +90,7 @@ All four sit in the space body at fixed positions, far from the line Halcyon–C
   So "an hour can be years" holds only within about 30 m of the horizon (a rails orbit can sit there exactly; a flown one at 60 Hz would need care: risk 1). A more playable band is 3 km to 300 km: an hour is days to weeks.
 
 ### 1.8 What Milestone I left for T
-- **Arrival staging** (3 × the target's orbit from the star): works for Tinder (stage at 7.5×10¹⁰ m, inside Kindle's 3×10¹² m sphere). For **Soot** the trip enters Kindle's sphere, so the program aims for Spark first: it flies to Spark's sphere as its target, then stages at 4.5×10¹⁰ m from Spark. For **Lantern and the Maw** (no planets) the trip ends in a circular orbit at a new data value `arrivalOrbitM`: Lantern 1×10⁸ m (beam average 280 W/m² there; outside every break radius), the Maw 10 r_s (2.95×10¹⁰ m). From there the player flies in.
+- **Arrival staging** (3 × the target's orbit from the star): works for Tinder (stage at 7.5×10¹⁰ m, inside Kindle's 3×10¹² m sphere). For **Soot** the trip enters Kindle's sphere, so the program aims for Spark first: it flies to Spark's sphere as its target, then stages at 4.5×10¹⁰ m from Spark. For **Lantern and the Maw** (no planets) the trip ends in a circular orbit at a new data value `arrivalOrbitM`: Lantern 1×10⁸ m (beam average 280 W/m² there), the Maw 10 r_s (2.95×10¹⁰ m). From there the player flies in.
 - **Medium, field drives and dust** stay in the space body only (question 6): none in the Twins', Lantern's or the Maw's spheres, as in Cinder's. So ramjets and magnetic sails do their work before the sphere.
 - **Laser beams not blocked by bodies:** doesn't matter here (arrays stay at home).
 - R's two interstellar scenarios: already shielded on 6eca53f; nothing more.
@@ -145,7 +133,7 @@ All four sit in the space body at fixed positions, far from the line Halcyon–C
 - So: beam-core reaches the Twins and Lantern; only the ramjet reaches the Maw.
 
 ## 2. Flight and balance impact (expected)
-- **Flight-sensitive:** bodies, orbit/sphere code, the flight step (tides, motion near compact bodies), the ship clock, heat (pulsar), saves. Every new path runs only for a new body (`compact`, a star whose parent is a star, or the Twins' light), so `npm run flight-check` should show **no change** at every step, and `npm run bench:fingerprint` should match the start for every scenario.
+- **Flight-sensitive:** bodies, orbit/sphere code, the flight step (motion near compact bodies), the ship clock, heat (pulsar), saves. Every new path runs only for a new body (`compact`, a star whose parent is a star, or the Twins' light), so `npm run flight-check` should show **no change** at every step, and `npm run bench:fingerprint` should match the start for every scenario.
 - **Balance-sensitive:** science multipliers for new bodies only; no existing value changes. Science-table totals rise (question 7).
 
 ## 3. Steps
@@ -154,12 +142,12 @@ All four sit in the space body at fixed positions, far from the line Halcyon–C
 - **T2** the binary: two lights (`power/sunlight.ts` → small `power/starLights.ts`), boil-off, Spark on the stellar map; tests: a planet of Spark on rails and in physics, sphere crossings Kindle ↔ Spark. Flight-check.
 - **T3** gravitational dilation: `math/gravDilation.ts`, `shipClock.ts` (`lagRateAt` takes the position for compact bodies), the rails catch-up; tests against the closed form, combined with speed, no clock change elsewhere. Flight-check, fingerprint.
 - **T4** motion near compact bodies (1.4); tests: rails and physics agree on a 1.01 r_s orbit, speed readout under c, no jump at the sphere. Flight-check.
-- **T5** tides: `flight/tides.ts`, joint loads, traps; tests against the closed form and the break radii of 1.5. Flight-check.
+- **T5** tides: left out (user, 2026-12-15).
 - **T6** pulsar beam: `world/pulsarBeam.ts`, heat; tests: time in beam over a step and over a 10⁸× tick against the closed form. Flight-check.
 - **T7** the horizon: lost vessel, message, map and warp stop; tests on rails, in physics and arriving from deep warp. Flight-check.
 - **T8** drawing: the Twins and Spark on the map, Lantern's beam, the Maw's disk and lensing filter (`render/.../lensingFilter.ts`), info cards. Not seen in a browser unless one is available.
 - **T9** science, records, trip arrival (`arrivalOrbitM`, Spark staging), save format 31 with fixture; `npm run science-table`.
-- **T10** scenarios, dev group "Other targets": arriving at the Twins; low orbit round Lantern with its clock against home; diving at Lantern until the tides break the ship; a ship in the pulsar beam; a tight orbit round the Maw; one crossing the horizon.
+- **T10** scenarios, dev group "Other targets": arriving at the Twins; low orbit round Lantern with its clock against home; a ship in the pulsar beam; a tight orbit round the Maw; one crossing the horizon.
 - **T11** full tests, build, docs (handoff, decisions, CLAUDE.md, umbrella plan), `docs/milestone-x-prompt.md`.
 
 Each step commits and pushes once its tests pass and it type-checks, with the flight-check result in the message.
@@ -168,20 +156,19 @@ Each step commits and pushes once its tests pass and it type-checks, with the fl
 1. A flown orbit within metres of the Maw's horizon: RK4 at 60 Hz carries a tiny radial error per orbit, which can cross the horizon. Physics tests will measure it; if needed, a vessel coasting there drops to rails (exact).
 2. The lensing filter and disk are new kinds of drawing; not seen in a browser (as for A and I).
 3. A ship arriving at the Maw at high speed: the 10⁸× deep warp must stop at the sphere first (it does today for Cinder).
-4. Tidal loads on vessels on rails are checked at periapsis, not continuously; a ship that only grazes the break radius on rails breaks at its periapsis (said in the handoff).
 
 ## 5. Left for later
 - Pulsar planets, the Maw's companions, relativistic orbits (precession, innermost stable orbit, photon sphere) and lensed images of ships.
 
 ## 6. Open questions
 
-(Asked 2026-12-15. Answers go here.)
+Asked 2026-12-15. **Answered the same day:** "dont add tides, add everything else": every recommendation below is taken, except that tides are left out (question 5 falls away), and the total-science cap is removed (question 7).
 
 1. **The Maw's distance:** near (10.6 ly) or far (106 ly)? *Recommended: far* (the umbrella plan's choice): only the ramjet gets there, about 9 years for the crew and 108 at home.
 2. **Names and planets:** the Twins' stars **Kindle** (the bigger, white) and **Spark** (orange), fitting Cinder and Lantern; planets **Tinder** (round Kindle, thin air, landable) and **Soot** (round Spark, airless, landable). *Recommended: as named.*
-3. **Lantern's radius:** real 10 km, or scaled? *Recommended: real 10 km* with 1.4 Halcyons of mass. Surface gravity 1.9 billion g, escape speed 6.4% of c, clock at the surface 0.998. The tides, not the surface, are the danger.
+3. **Lantern's radius:** real 10 km, or scaled? *Recommended: real 10 km* with 1.4 Halcyons of mass. Surface gravity 1.9 billion g, escape speed 6.4% of c, clock at the surface 0.998. The beam and the surface are the dangers.
 4. **Gravitational time dilation:** everywhere or only near Lantern and the Maw? *Recommended: only inside their spheres.* Everywhere it is under 10⁻⁶ and would change every existing vessel's clock.
-5. **Tides set off Penning traps?** *Recommended: yes*, as a trap's load limit already counts the vessel's acceleration.
+5. **Tides set off Penning traps?** *Recommended: yes.* **Answered: no tides at all.**
 6. **The Maw's disk and the new systems' medium:** *Recommended:* the disk is drawn only (no heat, no medium), and none of the new spheres has an interstellar medium (as Cinder's).
 7. **Science multipliers** as in 1.9 (Lantern 1,500/1,100, the Maw 4,000/1,800). *Recommended: yes*, and if the experiments cap fails I ask before changing anything. **Answered (user, 2026-12-15): yes; breaking the total-science cap is fine, and the cap is removed from now on** (T9 removes the cap check from the experiments test).
 8. **Pulsar beam:** 1 s spin, two 10° beams, 1×10⁸ W/m² at 1,000 km. *Recommended: yes*, tuned in T6 against part heat limits if needed (said in the report).
