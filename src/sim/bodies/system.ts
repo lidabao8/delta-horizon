@@ -1,4 +1,7 @@
 import { directionSign, type AtmosphereDef, type BodyDef } from '../data/bodySchema';
+
+/** Milestone T: a neutron star or a black hole (`BodyDef.compact`). */
+export type CompactDef = NonNullable<BodyDef['compact']>;
 import { TWO_PI } from '../math/angles';
 import { VEC_ZERO, vadd, vangle, vneg, type Vec2 } from '../math/vec2';
 import { trueAnomalyFromMean } from '../orbit/anomaly';
@@ -53,6 +56,8 @@ export interface Body {
     readonly floorDepthM: number;
     readonly harvest: { readonly fuel: 'deuterium' | 'helium3'; readonly dipYield: number; readonly passiveKgPerDay: number; readonly passiveReachRadii: number };
   } | null;
+  /** Milestone T: a neutron star or a black hole, or null for every other body. */
+  readonly compact: CompactDef | null;
 }
 
 export interface BodySystem {
@@ -137,6 +142,7 @@ export function buildBodySystem(defs: readonly BodyDef[]): BodySystem {
       surfaceHeat: def.surfaceHeat ?? null,
       terrain: def.terrain ?? null,
       gasGiant: def.gasGiant ?? null,
+      compact: def.compact ?? null,
     };
     bodies[body.id] = body;
     list.push(body);

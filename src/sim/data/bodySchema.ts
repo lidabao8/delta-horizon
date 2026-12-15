@@ -129,12 +129,37 @@ export const BodySchema = z
         harvest: z.strictObject({ fuel: z.enum(['deuterium', 'helium3']), dipYield: positive, passiveKgPerDay: nonNegativeNumber, passiveReachRadii: positive }),
       })
       .optional(),
+    /**
+     * Milestone T: a compact body (a neutron star or a black hole). Inside its sphere, gravity slows clocks (√(1 − r_s/r)), and a
+     * vessel moves by plain Newton in its state velocity (read as proper velocity), so orbits are exact conics. A black hole's
+     * radius is its event horizon (2μ/c²): crossing it loses the vessel. `arrivalOrbitM` is where a trip from another star ends,
+     * in a circular orbit. A pulsar sweeps two opposite beams round with its spin (`docs/milestone-t.md`, section 1.6).
+     */
+    compact: z
+      .strictObject({
+        kind: z.enum(['neutronStar', 'blackHole']),
+        arrivalOrbitM: positive,
+        pulsar: z
+          .strictObject({
+            /** Half the width of each of the two beams (degrees). */
+            beamHalfWidthDeg: positive,
+            /** The beam's flux (W/m²) at `referenceM` from the centre; it falls with the square of the distance. */
+            peakFluxWm2: positive,
+            referenceM: positive,
+            /** No beam heat beyond this distance (m). */
+            reachM: positive,
+            /** Direction of one beam at time zero, from the body's +x axis (rad). It turns with the body's spin. */
+            axisAtEpochRad: z.number(),
+          })
+          .optional(),
+      })
+      .optional(),
     appearance: AppearanceSchema,
   })
   .superRefine((body, ctx) => {
     if (body.space) {
       if (body.parent !== null) ctx.addIssue({ code: 'custom', path: ['space'], message: 'the space body must be the root (parent: null)' });
-      const extras = (['orbit', 'position', 'soiRadiusM', 'atmosphere', 'star', 'home', 'launchSite', 'tidallyLocked', 'rotationPeriodS', 'rotationDirection', 'terrain', 'gasGiant', 'surfaceHeat', 'luminosity', 'temperatureK'] as const).filter((key) => body[key] !== undefined);
+      const extras = (['orbit', 'position', 'soiRadiusM', 'atmosphere', 'star', 'home', 'launchSite', 'tidallyLocked', 'rotationPeriodS', 'rotationDirection', 'terrain', 'gasGiant', 'surfaceHeat', 'luminosity', 'temperatureK', 'compact'] as const).filter((key) => body[key] !== undefined);
       for (const key of extras) ctx.addIssue({ code: 'custom', path: [key], message: 'the space body has no ' + key });
       if (body.radiusM !== 0 || body.gravParamM3S2 !== 0) ctx.addIssue({ code: 'custom', path: ['radiusM'], message: 'the space body has no size or mass' });
       return;
@@ -149,6 +174,8 @@ export const BodySchema = z
       ctx.addIssue({ code: 'custom', path: ['soiRadiusM'], message: 'a body at a fixed position needs soiRadiusM, and only such a body has one' });
     }
     if (body.position && !body.star) ctx.addIssue({ code: 'custom', path: ['position'], message: 'only a star sits at a fixed position' });
+    if (body.compact && !body.star) ctx.addIssue({ code: 'custom', path: ['compact'], message: 'only a star can be compact' });
+    if (body.compact?.pulsar && body.compact.kind !== 'neutronStar') ctx.addIssue({ code: 'custom', path: ['compact'], message: 'only a neutron star has a pulsar beam' });
     const hasSpin = body.rotationPeriodS !== undefined || body.rotationDirection !== undefined;
     if (body.tidallyLocked && hasSpin) {
       ctx.addIssue({
