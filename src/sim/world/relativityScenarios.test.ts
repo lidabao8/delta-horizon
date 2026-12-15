@@ -64,6 +64,18 @@ describe('the Relativity dev scenarios', () => {
     expect(activeVessel(world)!.burnProgram).toBeUndefined();
   });
 
+  it('Coasting at half c: the dust wears the Whipple Shield, not the capsule (Milestone I)', () => {
+    const world = build('relativity-coasting');
+    expect(activeVessel(world)!.blueprint.parts.some((part) => part.partId === 'whipple-shield')).toBe(true);
+    // About 140 days of home time, most of the way to Cinder.
+    const later = fly(world, (at) => at.timeS - world.timeS > 140 * 86_400, 5000);
+    const dust = activeVessel(later)!.dust!;
+    expect(dust.usedKg['whipple'] ?? 0).toBeGreaterThan(0);
+    expect(dust.usedKg['whipple'] ?? 0).toBeLessThan(sim.catalog.parts['whipple-shield']!.whipple!.ablatorKg);
+    expect(dust.doseJM2['capsule'] ?? 0).toBe(0);
+    expect(activeVessel(later)!.blueprint.parts.some((part) => part.id === 'capsule')).toBe(true);
+  });
+
   it('Braking into Cinder: flipped at 0.3c and slowing', () => {
     const world = build('relativity-braking');
     const start = activeVessel(world)!;

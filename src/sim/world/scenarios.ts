@@ -281,9 +281,10 @@ function interstellarScenarios(): Scenario[] {
  */
 function relativityScenarios(): Scenario[] {
   const C = SPEED_OF_LIGHT_MS;
-  const torch = (sim: SimContext): Blueprint => {
+  const torch = (sim: SimContext, options: { readonly whipple?: boolean } = {}): Blueprint => {
     const blueprint = staged(
       blueprintFromStack('Light Chaser', [
+        ...(options.whipple ? [{ id: 'whipple', partId: 'whipple-shield' }] : []),
         { id: 'capsule', partId: 'capsule' },
         { id: 'ballast', partId: 'tank', params: { diameterM: 4, lengthM: 8.5 } },
         { id: 'tank', partId: 'cryo-tank', params: { diameterM: 2, lengthM: 4 } },
@@ -301,8 +302,8 @@ function relativityScenarios(): Scenario[] {
     return { ...blueprint, parts: [...blueprint.parts, ...radiators] };
   };
   /** The torch ship flying at `r`, `v` round `bodyId`, pointing at `headingRad`: radiators out, engine hot, infinite propellant. */
-  const torchAt = (sim: SimContext, bodyId: string, state: { r: { x: number; y: number }; v: { x: number; y: number } }, headingRad: number): WorldState => {
-    const blueprint = torch(sim);
+  const torchAt = (sim: SimContext, bodyId: string, state: { r: { x: number; y: number }; v: { x: number; y: number } }, headingRad: number, options: { readonly whipple?: boolean } = {}): WorldState => {
+    const blueprint = torch(sim, options);
     const world = spawnInFlight(emptyWorld(), blueprint, bodyId, state, headingRad, sim).world;
     const vessel = world.vessels[0]!;
     const panels = Object.fromEntries(blueprint.parts.filter((part) => part.partId === 'radiator').map((part) => [part.id, { out: true, atS: -1000 }]));
@@ -350,24 +351,26 @@ function relativityScenarios(): Scenario[] {
     {
       id: 'relativity-coasting',
       name: 'Coasting at half c',
-      description: "The torch ship coasting at half the speed of light toward Cinder, halfway there, engine off: γ is 1.155, so the ship's clock runs 13% slow, the HUD shows the distance seen from the ship, and the stars crowd ahead, blue, and fade behind, red.",
+      description: "The torch ship, with a Whipple Shield on its nose, coasting at half the speed of light toward Cinder, halfway there, engine off: γ is 1.155, so the ship's clock runs 13% slow, the HUD shows the distance seen from the ship, and the stars crowd ahead, blue, and fade behind, red.",
       build: (sim) => {
         const { dir, at, heading } = route(sim, 2e15);
         // Aimed 2×10¹⁰ m to the side of Cinder, so the path swings past the star rather than into it.
         const r = { x: at.x - dir.y * 2e10, y: at.y + dir.x * 2e10 };
-        return torchAt(sim, 'neighborhood', { r, v: along(dir, 0.5 * C) }, heading);
+        // Milestone I: a Whipple Shield on the nose, so the dust between the stars wears the shield, not the capsule.
+        return torchAt(sim, 'neighborhood', { r, v: along(dir, 0.5 * C) }, heading, { whipple: true });
       },
     },
     {
       id: 'relativity-braking',
       name: 'Braking into Cinder',
-      description: "The torch ship at 0.3c, turned round and braking toward Cinder's system on the 1 g flip and burn to Gloam: it slows to the arrival point just inside Cinder's sphere in about four and a half months of ship time, then flies on to an orbit of Gloam.",
+      description: "The torch ship, with a Whipple Shield on its nose, at 0.3c, turned round and braking toward Cinder's system on the 1 g flip and burn to Gloam: it slows to the arrival point just inside Cinder's sphere in about four and a half months of ship time, then flies on to an orbit of Gloam.",
       build: (sim) => {
         // Where the braking burn (at the planner's share of the push) is at 0.3c: c²/a·(cosh φ − 1) short of the arrival point.
         const brakeMS2 = REL_PROFILE_SHARE * G0_MS2;
         const shortM = ((C * C) / brakeMS2) * (Math.cosh(Math.atanh(0.3)) - 1);
         const { dir, at, heading } = route(sim, shortM + REL_ARRIVAL_SHARE * getBody(sim.bodies, 'cinder').soiRadiusM);
-        return flyingToGloam(torchAt(sim, 'neighborhood', { r: at, v: along(dir, 0.3 * C) }, heading + Math.PI), sim);
+        // Milestone I: a Whipple Shield on the nose, for any coast with the nose ahead (braking, the running drive leads).
+        return flyingToGloam(torchAt(sim, 'neighborhood', { r: at, v: along(dir, 0.3 * C) }, heading + Math.PI, { whipple: true }), sim);
       },
     },
   ];
