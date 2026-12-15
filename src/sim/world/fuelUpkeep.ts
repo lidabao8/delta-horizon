@@ -4,6 +4,7 @@ import type { Vec2 } from '../math/vec2';
 import { vesselAssembly } from '../vessel/merged';
 import { massParts, type Assembly, type FusionFuel, type PropellantState } from '../vessel/assemble';
 import { extendedSet } from '../power/summary';
+import { companionLightPerM2, companionStars } from '../power/starLights';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
 import type { VesselState } from './state';
@@ -29,7 +30,12 @@ export function starDistance(system: BodySystem, bodyId: string, r: Vec2, timeS:
   const star = starOf(system, bodyId);
   if (!star) return { distanceM: Infinity, luminosity: 1 };
   const bodyAt = bodyStarStateAt(system, bodyId, timeS).r;
-  return { distanceM: Math.hypot(bodyAt.x + r.x, bodyAt.y + r.y), luminosity: star.luminosity };
+  const distanceM = Math.hypot(bodyAt.x + r.x, bodyAt.y + r.y);
+  // Milestone T: in a binary the other star's light counts too, as extra luminosity at this distance. None for a single star.
+  const companions = companionStars(system, star);
+  if (companions.length === 0) return { distanceM, luminosity: star.luminosity };
+  const extra = distanceM ** 2 * companionLightPerM2(system, star, { x: bodyAt.x + r.x, y: bodyAt.y + r.y }, timeS, companions);
+  return { distanceM, luminosity: star.luminosity + extra };
 }
 
 /**
