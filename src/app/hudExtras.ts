@@ -86,6 +86,8 @@ export class HudExtrasSource {
         if (part.def.tank) hasFusionTanks = true;
       } else if (fuelOf(part) === 'solid') {
         fuelByPart.set(part.instanceId, 'solid');
+      } else if (fuelOf(part) === 'antimatter') {
+        fuelByPart.set(part.instanceId, 'antimatter');
       }
     }
     const tanks: FuelStore[] = Object.entries(full).map(([id, maxKg]) => {

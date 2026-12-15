@@ -16,6 +16,13 @@ import { staged } from '../vessel/deltaV';
 import { G0_MS2 } from '../constants';
 import { SPEED_OF_LIGHT_MS } from '../math/units';
 import { applyCommand } from './commands';
+
+/** Milestone A: whether a tech node is in the antimatter branch (it needs Antimatter physics, or is it). */
+function isAntimatterNode(id: string, tech: readonly { readonly id: string; readonly requires: readonly string[] }[]): boolean {
+  if (id === 'antimatter-physics') return true;
+  const node = tech.find((candidate) => candidate.id === id);
+  return node !== undefined && node.requires.some((required) => isAntimatterNode(required, tech));
+}
 import { REL_ARRIVAL_SHARE, REL_PROFILE_SHARE } from './relPlanner';
 
 /**
@@ -524,14 +531,16 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     id: 'career-late',
     name: 'Career: after a flyby',
-    description: 'A career just after its Lumen flyby: everything researched but Side boosters and Landing legs, with science to buy both, and the 30 t launchpad.',
+    description: 'A career just after its Lumen flyby: everything researched but Side boosters, Landing legs and the antimatter branch, with science to buy the first two, and the 30 t launchpad.',
     build: (sim, rocket) => {
       const fresh = newCareer(sim.catalog);
+      // Milestone A: the antimatter branch comes after Fusion and is not part of this early career, so the scenario stays as it was.
+      const antimatterBranch = new Set(sim.catalog.tech.filter((node) => isAntimatterNode(node.id, sim.catalog.tech)).map((node) => node.id));
       const career = {
         ...fresh,
         funds: 200_000,
         science: 200,
-        researched: sim.catalog.tech.map((node) => node.id).filter((id) => id !== 'sideBoosters' && id !== 'landingLegs'),
+        researched: sim.catalog.tech.map((node) => node.id).filter((id) => id !== 'sideBoosters' && id !== 'landingLegs' && !antimatterBranch.has(id)),
         milestones: [...fresh.milestones, 'reach10km' as const, 'reachSpace' as const, 'returnFromSpace' as const, 'orbit' as const, 'lumenFlyby' as const],
         launchpadLevel: 3,
       };

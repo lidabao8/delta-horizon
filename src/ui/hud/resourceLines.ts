@@ -1,3 +1,4 @@
+import { formatAntimatter } from '../../sim/math/antimatter';
 import { formatMass } from '../format';
 import type { ResourceLine } from './flightHud';
 
@@ -76,6 +77,8 @@ export function buildResourceLines(input: ResourceLinesInput): ResourceLine[] {
   let chemicalMaxKg = 0;
   let solidNowKg = 0;
   let solidMaxKg = 0;
+  let antimatterNowKg = 0;
+  let antimatterMaxKg = 0;
   const fusionTotals = new Map<string, { nowKg: number; maxKg: number }>();
 
   for (const tank of input.tanks) {
@@ -88,6 +91,12 @@ export function buildResourceLines(input: ResourceLinesInput): ResourceLine[] {
     if (tank.fuel === 'solid') {
       solidNowKg += tank.nowKg;
       solidMaxKg += tank.maxKg;
+      continue;
+    }
+    // Milestone A: Penning traps, shown in the unit that fits (ng to t).
+    if (tank.fuel === 'antimatter') {
+      antimatterNowKg += tank.nowKg;
+      antimatterMaxKg += tank.maxKg;
       continue;
     }
     const label = fusionFuelName(tank.fuel);
@@ -116,6 +125,14 @@ export function buildResourceLines(input: ResourceLinesInput): ResourceLine[] {
       now: solidNowKg,
       max: solidMaxKg,
       text: `${formatMass(solidNowKg)} / ${formatMass(solidMaxKg)}`,
+    });
+  }
+  if (antimatterMaxKg > 0) {
+    lines.push({
+      name: 'Antimatter',
+      now: antimatterNowKg,
+      max: antimatterMaxKg,
+      text: `${formatAntimatter(antimatterNowKg)} / ${formatAntimatter(antimatterMaxKg)}`,
     });
   }
 
