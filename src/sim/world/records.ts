@@ -15,7 +15,18 @@ export interface GameRecords {
   readonly landings: Readonly<Record<string, number>>;
   /** Shortest time from launch to entering each gas giant's sphere of influence (s), by body id. */
   readonly fastestTripS?: Readonly<Record<string, number>>;
+  /** Milestone A (format 29): all the antimatter the game's rings have made (kg). Absent: none. */
+  readonly antimatterMadeKg?: number;
+  /** Milestone A: the game time when the antimatter made first passed 1 ng, 1 g and 1 t (s). */
+  readonly firstAntimatterS?: Readonly<Partial<Record<AntimatterMark, number>>>;
+  /** Milestone A: the first flown arrival in another star's system with real propellant: ship and home time since launch (s). */
+  readonly firstStarTrip?: { readonly starId: string; readonly shipS: number; readonly homeS: number };
 }
+
+/** The amounts of antimatter made that the records mark the first time (kg). */
+export const ANTIMATTER_MARKS = { ng: 1e-12, g: 1e-3, t: 1000 } as const;
+export type AntimatterMark = keyof typeof ANTIMATTER_MARKS;
+const MARK_WORDS: Readonly<Record<AntimatterMark, string>> = { ng: 'nanogram', g: 'gram', t: 'ton' };
 
 export const emptyRecords = (): GameRecords => ({ highestM: {}, fastestMS: {}, farthestFromHomeM: 0, longestFlightS: 0, landings: {}, fastestTripS: {} });
 
@@ -108,5 +119,42 @@ export function recordsBeaten(before: GameRecords | null, after: GameRecords, bo
       out.push(`Record: fastest trip to ${bodyName(bodyId)}, ${duration(value)} (was ${duration(old)})`);
     }
   }
+  return out;
+}
+
+/** Milestone A: `kg` more antimatter made by `timeS`, with the first time each mark is passed. The same object when `kg` is 0. */
+export function withAntimatterMade(records: GameRecords, kg: number, timeS: number): GameRecords {
+  if (!(kg > 0) || !Number.isFinite(kg)) return records;
+  const total = (records.antimatterMadeKg ?? 0) + kg;
+  const firsts: Partial<Record<AntimatterMark, number>> = { ...(records.firstAntimatterS ?? {}) };
+  for (const mark of Object.keys(ANTIMATTER_MARKS) as AntimatterMark[]) {
+    if (firsts[mark] === undefined && total >= ANTIMATTER_MARKS[mark]) firsts[mark] = timeS;
+  }
+  return { ...records, antimatterMadeKg: total, firstAntimatterS: firsts };
+}
+
+/**
+ * Milestone A: a flown vessel arriving in another star's system from outside it. The first such arrival with real propellant (the
+ * rules have no infinite propellant) is kept; any other leaves the records as they are.
+ */
+export function withStarArrival(
+  records: GameRecords,
+  arrival: { readonly fromStarId: string | null; readonly toStarId: string | null; readonly homeStarId: string; readonly homeS: number | null; readonly shipS: number | null; readonly infinitePropellant: boolean },
+): GameRecords {
+  const { fromStarId, toStarId, homeStarId, homeS, shipS } = arrival;
+  if (records.firstStarTrip || arrival.infinitePropellant || toStarId === null || toStarId === homeStarId || fromStarId === toStarId) return records;
+  if (homeS === null || shipS === null || !(homeS > 0) || !(shipS > 0)) return records;
+  return { ...records, firstStarTrip: { starId: toStarId, shipS, homeS } };
+}
+
+/** Milestone A: the firsts `after` has that `before` did not, in words, for the flight report. */
+export function firstsReached(before: GameRecords | null, after: GameRecords, dateOf: (timeS: number) => string, bodyName: (id: string) => string, durationOf: (s: number) => string): string[] {
+  const out: string[] = [];
+  for (const mark of Object.keys(ANTIMATTER_MARKS) as AntimatterMark[]) {
+    const atS = after.firstAntimatterS?.[mark];
+    if (atS !== undefined && before?.firstAntimatterS?.[mark] === undefined) out.push(`First ${MARK_WORDS[mark]} of antimatter: ${dateOf(atS)}`);
+  }
+  const trip = after.firstStarTrip;
+  if (trip && !before?.firstStarTrip) out.push(`First trip to another star: ${bodyName(trip.starId)}, ${durationOf(trip.shipS)} ship time, ${durationOf(trip.homeS)} home time`);
   return out;
 }

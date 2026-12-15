@@ -22,7 +22,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 28;
+export const SAVE_FORMAT_VERSION = 29;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -127,6 +127,10 @@ const ContentsSchema = z.strictObject({
       landings: z.record(z.string(), z.number().int().nonnegative()),
       /** Fastest trip from launch into each gas giant's sphere of influence (s) (Milestone F, format 21); absent in older saves. */
       fastestTripS: z.record(z.string(), z.number().finite().positive()).optional(),
+      /** Milestone A (format 29): antimatter made (kg), when it first passed 1 ng, 1 g and 1 t, the first star trip. */
+      antimatterMadeKg: z.number().finite().nonnegative().optional(),
+      firstAntimatterS: z.strictObject({ ng: z.number().finite().optional(), g: z.number().finite().optional(), t: z.number().finite().optional() }).optional(),
+      firstStarTrip: z.strictObject({ starId: z.string().min(1), shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
     })
     .optional(),
 });
@@ -345,6 +349,10 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   // Version 28 (Milestone R, 2026-12-14): a vessel's `clockLagS`, how far its own clock is behind home time. Optional, and absent
   // in older saves, which means 0: no vessel could go fast enough for its clock to fall behind before.
   27: (file) => file,
+  // Version 29 (Milestone A, 2026-12-15): a vessel's `machines` (rings, power plants and antimatter reactors switched on) and the
+  // antimatter records. Optional, and absent in older saves, which means everything off and nothing made. Traps' contents ride in
+  // `propellant`, and a plant's fuel in its part's params, which older saves already carry.
+  28: (file) => file,
 };
 
 /** Each tank's capacity (kg) of a raw vessel and its docked partners, by the key its propellant is stored under. */

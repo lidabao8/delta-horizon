@@ -23,7 +23,7 @@ import { careerSummary, showMissionControl, showResearch } from '../ui/careerScr
 import { FlightView } from '../render/flightView/flightView';
 import { MapView } from '../render/mapView/mapView';
 import { createPixiApp } from '../render/pixiApp';
-import { bodyRootStateAt, getBody } from '../sim/bodies/system';
+import { bodyRootStateAt, getBody, starOf } from '../sim/bodies/system';
 import { boilOffRates, starDistance } from '../sim/world/fuelUpkeep';
 import { vesselKinematics } from '../sim/world/kinematics';
 import type { Blueprint } from '../sim/data/blueprintSchema';
@@ -74,13 +74,14 @@ import { noTouchdown, touchedDown, waitAfterTouchdown } from './touchdownPause';
 import { emptyMeter, readMeter } from './warpMeter';
 import { crewGamma, isRailsWarp, warpFactor } from '../sim/world/warp';
 import { FIXED_DT_S } from '../sim/constants';
-import { formatDistance, formatFunds, formatGameDate, formatMass, formatMissionTime, formatScience, formatSpeed } from '../ui/format';
+import { formatClock, formatDistance, formatFunds, formatGameDate, formatMass, formatMissionTime, formatScience, formatSpeed } from '../ui/format';
 import { FlightHud } from '../ui/hud/flightHud';
 import { showLibrary } from '../ui/libraryDialog';
 import { designOutlineSvg } from '../ui/designCard';
 import { BodyPanel } from '../ui/bodyPanel';
 import { recordsElement } from '../ui/recordsScreen';
-import { emptyRecords, recordsBeaten, withGiantArrival, withLanding, withSample, type GameRecords } from '../sim/world/records';
+import { emptyRecords, firstsReached, recordsBeaten, withAntimatterMade, withGiantArrival, withLanding, withSample, withStarArrival, type GameRecords } from '../sim/world/records';
+import { antimatterMadeKg } from '../sim/world/antimatterRecords';
 import { distanceTravelledM } from './flightLog';
 import { deltaVBudget } from '../sim/vessel/budget';
 import { deltaVMapElement } from '../ui/deltaVMap';
@@ -199,7 +200,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (overlay.open) return;
       if (button === 'map') setMapOpen(!mapOpen);
       else if (button === 'settings') openPauseMenu();
-      else if (button === 'records') overlay.show('Records', [recordsElement(records, bodyName)], [{ label: 'Close', onClick: closeOverlay, primary: true }]);
+      else if (button === 'records') overlay.show('Records', [recordsElement(records, bodyName, (timeS) => formatGameDate(timeS, dayLengthS))], [{ label: 'Close', onClick: closeOverlay, primary: true }]);
       else if (button === 'pump') {
         if (pumpPanel.open) pumpPanel.hide();
         else if (activeVessel(scene.state)) pumpPanel.show();
@@ -446,7 +447,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
         partial: log.partial,
         startedAtS: log.startedAtS,
         flightTimeS: scene.flightStats().flightTimeS,
-        recordsBroken: recordsBeaten(recordsAtLaunch, records, bodyName),
+        recordsBroken: [
+          ...recordsBeaten(recordsAtLaunch, records, bodyName),
+          // Milestone A: the antimatter firsts and the first trip to another star.
+          ...firstsReached(recordsAtLaunch, records, (timeS) => formatGameDate(timeS, dayLengthS), bodyName, formatClock),
+        ],
         experimentName,
         scienceMode: scene.state.rules.scienceMode,
       },
@@ -540,6 +545,17 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (event.type === 'soiChanged' && concernsActive) {
         const launchedAtS = scene.state.vessels.find((vessel) => vessel.id === event.vesselId)?.launchedAtS ?? null;
         records = withGiantArrival(records, event.fromBodyId, event.toBodyId, getBody(sim.bodies, event.toBodyId).gasGiant !== null, launchedAtS === null ? null : event.timeS - launchedAtS);
+        // Milestone A: the first trip to another star with real propellant (ship time is home time less the clock's lag).
+        const arriving = scene.state.vessels.find((vessel) => vessel.id === event.vesselId);
+        const homeS = launchedAtS === null ? null : event.timeS - launchedAtS;
+        records = withStarArrival(records, {
+          fromStarId: starOf(sim.bodies, event.fromBodyId)?.id ?? null,
+          toStarId: starOf(sim.bodies, event.toBodyId)?.id ?? null,
+          homeStarId: starOf(sim.bodies, homeId)?.id ?? homeId,
+          homeS,
+          shipS: homeS === null ? null : homeS - (arriving?.clockLagS ?? 0),
+          infinitePropellant: scene.state.rules.infinitePropellant === true,
+        });
       }
       if (event.type === 'landed' && (scene.flightStats().flightTimeS ?? 0) > MIN_FLIGHT_FOR_SUMMARY_S) {
         landing = event;
@@ -954,7 +970,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     openTrackingStation: () => setMode('tracking'),
     openResearch: () => openResearchAt(null),
     openRecords: () => {
-      if (!overlay.open) overlay.show('Records', [recordsElement(records, bodyName)], [{ label: 'Close', onClick: closeOverlay, primary: true }]);
+      if (!overlay.open) overlay.show('Records', [recordsElement(records, bodyName, (timeS) => formatGameDate(timeS, dayLengthS))], [{ label: 'Close', onClick: closeOverlay, primary: true }]);
     },
     openMissionControl: () => {
       if (!scene.state.career) return;
@@ -1814,7 +1830,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
         // Time runs here, and the warp keys work, but there is nothing to fly.
         if (pressed.includes('pause') && overlay.open) closeOverlay();
         const startMs = performance.now();
+        const worldBefore = scene.state;
         scene.step(new Set(), overlay.open ? [] : pressed);
+        records = withAntimatterMade(records, antimatterMadeKg(worldBefore, scene.state, sim), scene.state.timeS);
         simMsThisFrame += performance.now() - startMs;
         return;
       }
@@ -1887,7 +1905,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
       }
       const startMs = performance.now();
       const startS = scene.state.timeS;
+      const worldBefore = scene.state;
       scene.step(overlay.open ? new Set() : input.held(), pressedForStep);
+      // Milestone A: antimatter made anywhere in the game, for the records.
+      records = withAntimatterMade(records, antimatterMadeKg(worldBefore, scene.state, sim), scene.state.timeS);
       simMsThisFrame += performance.now() - startMs;
       gameSThisFrame += scene.state.timeS - startS;
       pressedForStep = [];

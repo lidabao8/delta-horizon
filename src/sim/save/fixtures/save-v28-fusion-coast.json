@@ -1,0 +1,125 @@
+{
+  "kind": "delta-horizon-save",
+  "formatVersion": 28,
+  "world": {
+    "timeS": 27000000,
+    "vessels": [
+      {
+        "id": "vessel-1",
+        "name": "Torch",
+        "blueprint": {
+          "formatVersion": 5,
+          "name": "Torch",
+          "parts": [
+            {
+              "id": "capsule",
+              "partId": "capsule",
+              "attachedTo": null
+            },
+            {
+              "id": "tank",
+              "partId": "cryo-tank",
+              "params": {
+                "diameterM": 2,
+                "lengthM": 4
+              },
+              "attachedTo": {
+                "instanceId": "capsule",
+                "node": "bottom"
+              }
+            },
+            {
+              "id": "engine",
+              "partId": "fusion-torch",
+              "attachedTo": {
+                "instanceId": "tank",
+                "node": "bottom"
+              },
+              "stage": 0
+            }
+          ]
+        },
+        "propellant": {
+          "tank": 1500
+        },
+        "bodyId": "neighborhood",
+        "motion": {
+          "kind": "rails",
+          "r0": {
+            "x": 1100000000000000,
+            "y": 830000000000000
+          },
+          "v0": {
+            "x": 91000000,
+            "y": 22000000
+          },
+          "t0": 27000000
+        },
+        "angleRad": 0.4,
+        "angularRateRadS": 0,
+        "throttle": 0,
+        "steer": 0,
+        "translate": {
+          "along": 0,
+          "across": 0
+        },
+        "nextStage": 0,
+        "legs": {
+          "deployed": true,
+          "changedAtS": null
+        },
+        "launchedAtS": 0,
+        "isDebris": false,
+        "sasMode": "hold",
+        "sasHoldAngleRad": 0.4,
+        "velocityReference": "orbit",
+        "parachute": {
+          "status": "stowed"
+        },
+        "nodes": [],
+        "records": [],
+        "science": [],
+        "fundedShare": 1,
+        "docked": [],
+        "controlPartId": null,
+        "disabledEngines": [],
+        "clockLagS": 1234567.25
+      }
+    ],
+    "activeVesselId": "vessel-1",
+    "nextVesselNumber": 2,
+    "warpTarget": null,
+    "target": null,
+    "landedOn": [],
+    "career": null,
+    "rules": {
+      "preset": "standard",
+      "fundsRewardMult": 1,
+      "scienceRewardMult": 1,
+      "partCostMult": 1,
+      "startFundsMult": 1,
+      "revertAllowed": true,
+      "quickloadAllowed": true,
+      "heatMultiplier": 1,
+      "structureFailure": true,
+      "engineHeat": true,
+      "scienceMode": false
+    },
+    "warp": {
+      "kind": "physics",
+      "factor": 1
+    }
+  },
+  "revertToLaunch": null,
+  "revertToBuilder": null,
+  "records": {
+    "highestM": {},
+    "fastestMS": {},
+    "farthestFromHomeM": 0,
+    "longestFlightS": 0,
+    "landings": {},
+    "fastestTripS": {
+      "titanus": 4500000
+    }
+  }
+}
