@@ -1790,16 +1790,23 @@ export async function startGame(root: HTMLElement): Promise<void> {
     fitMapSide();
   };
 
-  if (import.meta.env.DEV) {
+  // The dev panel (test scenarios, frame rate) is in every build (the user, 2026-12-15): open at start in dev builds,
+  // closed at start on the published page; the ` key shows and hides it.
+  {
     const { installDevTools } = await import('./devTools');
     devMenu = installDevTools(scene, sim, rocket, () => audio.debug(), () => {
       beforeLaunch = null;
       setMode('flight');
     });
+    devMenu.element.hidden = !import.meta.env.DEV;
     ui.append(devMenu.element);
     draggableByTitle(devMenu.element, 'dev');
     window.addEventListener('keydown', (event) => {
-      if (event.code === 'Backquote') devMenu?.toggle();
+      if (event.code !== 'Backquote') return;
+      // Typing a ` into a text box (a vessel's name, a save's name) leaves the panel alone.
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return;
+      devMenu?.toggle();
     });
   }
 

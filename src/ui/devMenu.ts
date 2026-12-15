@@ -69,7 +69,7 @@ export function devGroups(scenarios: readonly DevScenario[]): { title: string; s
   return groups;
 }
 
-/** The dev-only panel: frame rate and the test scenarios to load, in folding groups. Never part of a production build. */
+/** The dev panel: frame rate and the test scenarios to load, in folding groups. In every build; closed at start on the published page (2026-12-15). */
 export class DevMenu {
   readonly element = el('div', 'dev-menu');
   private readonly fps: TextCell;
@@ -127,10 +127,13 @@ export class DevMenu {
       list.append(section);
     }
     // Milestone PA: every part in every state, at three zooms.
-    const gallery = el('a', 'button button-small', 'Part gallery');
-    gallery.setAttribute('href', '/gallery.html');
-    gallery.setAttribute('target', '_blank');
-    list.append(gallery);
+    // The part gallery is a dev-server page only: the published build has no gallery.html.
+    if (import.meta.env.DEV) {
+      const gallery = el('a', 'button button-small', 'Part gallery');
+      gallery.setAttribute('href', '/gallery.html');
+      gallery.setAttribute('target', '_blank');
+      list.append(gallery);
+    }
     this.element.append(el('div', 'dev-hint', '` hides this panel · drag it by its title'));
   }
 
