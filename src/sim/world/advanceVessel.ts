@@ -700,8 +700,12 @@ function advanceFlying(
 
     // A sandbox's "no crash damage" (Milestone UX) lets any touchdown settle; a star still destroys.
     if ((!touchdown.safe && !flightRules.noCrashDamage) || body.isStar) {
+      // Milestone T: a black hole's radius is its event horizon; the ship is lost beyond it, not burned up.
+      const horizon = body.compact?.kind === 'blackHole';
       const cause =
-        body.isStar
+        horizon
+          ? 'horizon'
+          : body.isStar
           ? 'star'
           : touchdown.tiltRad > limits.maxTiltRad
           ? 'tilt'
@@ -720,6 +724,7 @@ function advanceFlying(
         descentSpeedMS: touchdown.descentSpeedMS,
         horizontalSpeedMS: touchdown.horizontalSpeedMS,
         tiltRad: touchdown.tiltRad,
+        ...(horizon ? { clocks: { shipTimeS: endTimeS - ((vessel.clockLagS ?? 0) + lagGainS), homeTimeS: endTimeS } } : {}),
       });
       return { vessel: null, events };
     }

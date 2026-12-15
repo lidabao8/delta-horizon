@@ -83,7 +83,8 @@ export type SimEvent =
       readonly vesselId: string;
       readonly vesselName: string;
       readonly bodyId: string;
-      readonly cause: 'atmosphere' | 'impact';
+      /** Milestone T: `horizon` for a vessel that crossed the Maw's event horizon. */
+      readonly cause: 'atmosphere' | 'impact' | 'horizon';
     }
   | {
       /** The vessel passed from one body's sphere of influence into another's. */
@@ -220,10 +221,12 @@ export type SimEvent =
       /** Body-fixed longitude of the wreck. */
       readonly longitudeRad: number;
       /** Why the touchdown check failed, or `collision` with another vessel (Milestone 7b). */
-      readonly cause: 'vertical speed' | 'horizontal speed' | 'tilt' | 'collision' | 'heat' | 'structure' | 'pressure' | 'star' | 'antimatter' | 'dust';
+      readonly cause: 'vertical speed' | 'horizontal speed' | 'tilt' | 'collision' | 'heat' | 'structure' | 'pressure' | 'star' | 'antimatter' | 'dust' | 'horizon';
       readonly descentSpeedMS: number;
       readonly horizontalSpeedMS: number;
       readonly tiltRad: number;
+      /** Milestone T: only for a vessel lost beyond the Maw's horizon: its own clock and home time at that moment (s). */
+      readonly clocks?: { readonly shipTimeS: number; readonly homeTimeS: number };
       /** Only on a collision (Milestone 7b): how fast the two met, the other vessel, and where (relative to the body). */
       readonly collision?: { readonly closingSpeedMS: number; readonly otherVesselId: string; readonly at: { readonly x: number; readonly y: number } };
     }

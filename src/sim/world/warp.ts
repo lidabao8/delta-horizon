@@ -137,7 +137,7 @@ function dropFastWarp(world: WorldState, sim: SimContext): StepResult | null {
   };
 }
 
-const lost = (vessel: VesselState, timeS: number, cause: 'atmosphere' | 'impact'): SimEvent =>
+const lost = (vessel: VesselState, timeS: number, cause: 'atmosphere' | 'impact' | 'horizon'): SimEvent =>
   vessel.isDebris
     ? { type: 'debrisRemoved', timeS, vesselId: vessel.id }
     : { type: 'lostUnattended', timeS, vesselId: vessel.id, vesselName: vessel.name, bodyId: vessel.bodyId, cause };
@@ -315,11 +315,12 @@ function railsTick(world: WorldState, spanS: number, sim: SimContext): StepResul
     return { world: next, events };
   }
 
-  const cause = first.kind === 'atmosphereEntry' ? 'atmosphere' : 'impact';
+  // Milestone T: the Maw's "ground" is its event horizon.
+  const cause = first.kind === 'atmosphereEntry' ? 'atmosphere' : getBody(sim.bodies, vessel.bodyId).compact?.kind === 'blackHole' ? 'horizon' : 'impact';
   if (first.active) {
     const dropped = setWarp(next, 0, sim);
     next = dropped.world;
-    events.push(...dropped.events, { type: 'warpStopped', timeS: endS, vesselId: vessel.id, reason: cause === 'atmosphere' && !getBody(sim.bodies, vessel.bodyId).atmosphere ? 'heat' : cause });
+    events.push(...dropped.events, { type: 'warpStopped', timeS: endS, vesselId: vessel.id, reason: cause === 'atmosphere' && !getBody(sim.bodies, vessel.bodyId).atmosphere ? 'heat' : cause === 'horizon' ? 'impact' : cause });
   } else {
     next = { ...next, vessels: next.vessels.filter((other) => other.id !== vessel.id) };
     events.push(lost(vessel, endS, cause));

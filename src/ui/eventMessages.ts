@@ -3,7 +3,7 @@ import type { WarpRefusedReason, WarpStoppedReason } from '../sim/world/events';
 import type { WarpTargetKind } from '../sim/world/state';
 import type { SimEvent } from '../sim/world/events';
 import { MILESTONE_LABELS } from '../sim/career/tech';
-import { formatDistance, formatFunds, formatScience, formatSpeed } from './format';
+import { formatClock, formatDistance, formatFunds, formatScience, formatSpeed } from './format';
 import { formatAntimatter } from '../sim/math/antimatter';
 import type { MessageTone } from './messages';
 
@@ -55,6 +55,10 @@ export function describeLoss(event: DestroyedEvent, bodyName: string): string {
       return `${event.vesselName} was destroyed by an antimatter blast.`;
     case 'dust':
       return `${event.vesselName} was worn away by dust between the stars.`;
+    case 'horizon': {
+      const at = event.clocks ? ` Its clock read ${formatClock(event.clocks.shipTimeS)}; home time was ${formatClock(event.clocks.homeTimeS)}.` : '';
+      return `${event.vesselName} was lost beyond ${bodyName}'s event horizon.${at}`;
+    }
   }
 }
 
@@ -182,7 +186,9 @@ export function eventMessage(
         text:
           event.cause === 'atmosphere'
             ? `${event.vesselName} was lost: it entered the atmosphere of ${bodyName(event.bodyId)} unattended`
-            : `${event.vesselName} was lost: it hit ${bodyName(event.bodyId)} unattended`,
+            : event.cause === 'horizon'
+              ? `${event.vesselName} was lost beyond ${bodyName(event.bodyId)}'s event horizon`
+              : `${event.vesselName} was lost: it hit ${bodyName(event.bodyId)} unattended`,
         tone: 'bad',
       };
     case 'soiChanged':
