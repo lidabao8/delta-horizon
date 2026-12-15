@@ -1454,6 +1454,193 @@
           "share": 0.5
         }
       }
+    },
+    {
+      "id": "bussard-ramjet",
+      "name": "Bussard Ramjet",
+      "dryMassKg": 40000,
+      "diameterM": 5.0,
+      "heightM": 6.0,
+      "crashToleranceMS": 6,
+      "costFunds": 60000000,
+      "drag": {
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
+      },
+      "ramjet": {
+        "scoopRadiusM": 2000000,
+        "drawW": 2000000
+      }
+    },
+    {
+      "id": "ramjet-field-coil",
+      "name": "Ramjet Field Coil",
+      "dryMassKg": 8000,
+      "diameterM": 2.5,
+      "heightM": 3.0,
+      "crashToleranceMS": 6,
+      "costFunds": 15000000,
+      "drag": {
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
+      },
+      "ramjet": {
+        "scoopRadiusM": 500000,
+        "drawW": 500000
+      }
+    },
+    {
+      "id": "magnetic-sail-coil",
+      "name": "Magnetic Sail Coil",
+      "dryMassKg": 12000,
+      "diameterM": 3.75,
+      "heightM": 2.0,
+      "crashToleranceMS": 6,
+      "costFunds": 20000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "magSail": {
+        "fieldRadiusM": 2000000,
+        "drawW": 1000000
+      }
+    },
+    {
+      "id": "light-sail",
+      "name": "Light Sail",
+      "dryMassKg": 0.5,
+      "diameterM": 0.625,
+      "heightM": 0.2,
+      "crashToleranceMS": 2,
+      "costFunds": 200000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "lightSail": true
+    },
+    {
+      "id": "light-sail-large",
+      "name": "Light Sail L",
+      "dryMassKg": 8,
+      "diameterM": 1.25,
+      "heightM": 0.3,
+      "crashToleranceMS": 2,
+      "costFunds": 800000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "lightSail": true
+    },
+    {
+      "id": "laser-array-1",
+      "name": "Laser Array I",
+      "dryMassKg": 600000,
+      "diameterM": 10.0,
+      "heightM": 12.0,
+      "crashToleranceMS": 4,
+      "costFunds": 400000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "laserArray": {
+        "powerW": 1000000000,
+        "rangeM": 200000000000000,
+        "drawW": 1000000000
+      }
+    },
+    {
+      "id": "laser-array-2",
+      "name": "Laser Array II",
+      "dryMassKg": 4000000,
+      "diameterM": 15.0,
+      "heightM": 15.0,
+      "crashToleranceMS": 4,
+      "costFunds": 2000000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "laserArray": {
+        "powerW": 10000000000,
+        "rangeM": 500000000000000,
+        "drawW": 10000000000
+      }
+    },
+    {
+      "id": "whipple-shield",
+      "name": "Whipple Shield",
+      "dryMassKg": 5250,
+      "diameterM": 2.5,
+      "heightM": 0.5,
+      "crashToleranceMS": 8,
+      "costFunds": 2000000,
+      "drag": {
+        "topCd": 0.4688,
+        "bottomCd": 1.5625
+      },
+      "whipple": {
+        "ablatorKg": 5000
+      }
+    },
+    {
+      "id": "whipple-shield-large",
+      "name": "Whipple Shield L",
+      "dryMassKg": 21000,
+      "diameterM": 5.0,
+      "heightM": 0.75,
+      "crashToleranceMS": 8,
+      "costFunds": 6000000,
+      "drag": {
+        "topCd": 0.4688,
+        "bottomCd": 1.5625
+      },
+      "whipple": {
+        "ablatorKg": 20000
+      }
+    },
+    {
+      "id": "active-dust-shield",
+      "name": "Active Dust Shield",
+      "dryMassKg": 3000,
+      "diameterM": 2.5,
+      "heightM": 1.0,
+      "crashToleranceMS": 6,
+      "costFunds": 25000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "activeDustShield": {
+        "drawW": 500000
+      }
+    },
+    {
+      "id": "interstellar-probe-core",
+      "name": "Interstellar Probe Core",
+      "dryMassKg": 0.4,
+      "diameterM": 0.625,
+      "heightM": 0.3,
+      "crashToleranceMS": 4,
+      "costFunds": 500000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "command": {
+        "torqueNm": 0.05,
+        "uncrewed": true,
+        "drawW": 0.01
+      },
+      "battery": {
+        "capacityJ": 20000
+      },
+      "antenna": {
+        "rangeM": 30000000
+      }
     }
   ]
 }

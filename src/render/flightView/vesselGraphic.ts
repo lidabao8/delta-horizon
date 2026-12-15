@@ -7,6 +7,7 @@ import { drawLongAntenna, drawDish, drawRelayDish, drawSmallRelay, drawWhip } fr
 import { drawRcsBlock, drawReactionWheel } from '../parts/control';
 import { drawEngine, engineKind, nozzleExitWidthM, swings } from '../parts/engines';
 import { drawAntimatterReactor, drawPowerPlant, drawRing, drawTrap } from '../parts/antimatter';
+import { drawDustShield, drawLaserArray, drawLightSail, drawMagSail, drawRamjet, drawWhipple } from '../parts/interstellar';
 import { drawAtmoScoop, drawCryoCooler, drawCryoTank, drawInflatableTank, drawMagneticScoop, drawSphereTank, type JoinedFaces } from '../parts/fusion';
 import { neighborFace } from '../../sim/vessel/inflatableRules';
 import { smoothPen, withTier, type Tier } from '../parts/kit';
@@ -299,6 +300,13 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   else if (def.accelerator) drawRing(g, cx, y, h, d);
   else if (def.powerPlant) drawPowerPlant(g, cx, y, h, d);
   else if (def.antimatterReactor) drawAntimatterReactor(g, cx, y, h, d);
+  // Milestone I.
+  else if (def.ramjet) drawRamjet(g, cx, y, h, d);
+  else if (def.magSail) drawMagSail(g, cx, y, h, d);
+  else if (def.laserArray) drawLaserArray(g, cx, y, h, d);
+  else if (def.lightSail) drawLightSail(g, cx, y, h, d);
+  else if (def.whipple) drawWhipple(g, cx, y, h, d);
+  else if (def.activeDustShield) drawDustShield(g, cx, y, h, d);
   else if (def.scoop) drawAtmoScoop(g, cx, y, h, d);
   else if (def.magneticScoop) drawMagneticScoop(g, cx, y, h, d, outward, fold);
   else if (def.cryoCooler) drawCryoCooler(g, cx, y, h, d, outward);

@@ -743,6 +743,134 @@
           "accelerator-ring-6"
         ]
       }
+    },
+    {
+      "id": "relativistic-navigation",
+      "name": "Relativistic navigation",
+      "description": "Guidance for craft that fly close to the speed of light, and a probe core light enough for a sail: 0.4 kg. Opens: interstellar probes.",
+      "costScience": 2800,
+      "requires": [
+        "beam-core"
+      ],
+      "unlocks": {
+        "parts": [
+          "interstellar-probe-core"
+        ]
+      }
+    },
+    {
+      "id": "whipple-shields",
+      "name": "Whipple shields",
+      "description": "Layered plates at the front that dust grains burn through instead of the ship. Opens: fast flights between the stars.",
+      "costScience": 2800,
+      "requires": [
+        "beam-core"
+      ],
+      "unlocks": {
+        "parts": [
+          "whipple-shield",
+          "whipple-shield-large"
+        ]
+      }
+    },
+    {
+      "id": "magnetic-sails",
+      "name": "Magnetic sails",
+      "description": "A superconducting loop whose field reaches 2,000 km and brakes against the gas between the stars: up to 2 g with no fuel.",
+      "costScience": 3200,
+      "requires": [
+        "relativistic-navigation"
+      ],
+      "unlocks": {
+        "parts": [
+          "magnetic-sail-coil"
+        ]
+      }
+    },
+    {
+      "id": "light-sails",
+      "name": "Light sails",
+      "description": "A mirror half a kilogram in mass, pushed by a laser beam from home.",
+      "costScience": 3200,
+      "requires": [
+        "relativistic-navigation"
+      ],
+      "unlocks": {
+        "parts": [
+          "light-sail"
+        ]
+      }
+    },
+    {
+      "id": "laser-arrays-1",
+      "name": "Laser arrays I",
+      "description": "A 1 GW laser array for a station at home, run on fusion power plants. It pushes every light sail it can reach.",
+      "costScience": 3600,
+      "requires": [
+        "light-sails"
+      ],
+      "unlocks": {
+        "parts": [
+          "laser-array-1"
+        ]
+      }
+    },
+    {
+      "id": "interstellar-probes",
+      "name": "Interstellar probes",
+      "description": "A larger light sail, for probes that carry instruments to another star.",
+      "costScience": 3600,
+      "requires": [
+        "light-sails"
+      ],
+      "unlocks": {
+        "parts": [
+          "light-sail-large"
+        ]
+      }
+    },
+    {
+      "id": "active-dust-shields",
+      "name": "Active dust shields",
+      "description": "A field that charges the dust ahead and turns 99% of it aside.",
+      "costScience": 4000,
+      "requires": [
+        "whipple-shields"
+      ],
+      "unlocks": {
+        "parts": [
+          "active-dust-shield"
+        ]
+      }
+    },
+    {
+      "id": "bussard-ramjet",
+      "name": "Bussard ramjet",
+      "description": "A scoop field 2,000 km wide gathers the gas between the stars and fuses it: about 1 g with no fuel at all, once you fly faster than 3% of light speed.",
+      "costScience": 4500,
+      "requires": [
+        "magnetic-sails"
+      ],
+      "unlocks": {
+        "parts": [
+          "bussard-ramjet",
+          "ramjet-field-coil"
+        ]
+      }
+    },
+    {
+      "id": "laser-arrays-2",
+      "name": "Laser arrays II",
+      "description": "A 10 GW laser array that reaches 2.5 times as far.",
+      "costScience": 5000,
+      "requires": [
+        "laser-arrays-1"
+      ],
+      "unlocks": {
+        "parts": [
+          "laser-array-2"
+        ]
+      }
     }
   ],
   "retired": [

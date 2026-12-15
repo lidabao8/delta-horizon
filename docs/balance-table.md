@@ -3,7 +3,7 @@
 > Generated from `data/*.json` by `src/sim/career/balanceTable.ts`. Do not edit by hand: run
 > `UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts` after a data change. The test fails while this file is stale.
 
-**69 parts, 46 tech nodes (27343 science in all), 17 milestones.**
+**80 parts, 55 tech nodes (60043 science in all), 17 milestones.**
 
 ## Parts
 
@@ -78,6 +78,17 @@
 | Antimatter Reactor | 15000 | ₣5,000,000 | 2.5 × 2.5 |  | Antimatter reactors |
 | Catalyzed Fusion Drive | 30000 | ₣8,000,000 | 3.5 × 5 | 2k kN, Isp 60000/1000 s; gimbal 1° | Catalyzed fusion drive |
 | Beam-Core Drive | 40000 | ₣40,000,000 | 4 × 8 | 8k kN, Isp 18342193.797/1000 s; gimbal 1° | Beam-core drive |
+| Bussard Ramjet | 40000 | ₣60,000,000 | 5 × 6 |  | Bussard ramjet |
+| Ramjet Field Coil | 8000 | ₣15,000,000 | 2.5 × 3 |  | Bussard ramjet |
+| Magnetic Sail Coil | 12000 | ₣20,000,000 | 3.75 × 2 |  | Magnetic sails |
+| Light Sail | 0.5 | ₣200,000 | 0.625 × 0.2 |  | Light sails |
+| Light Sail L | 8 | ₣800,000 | 1.25 × 0.3 |  | Interstellar probes |
+| Laser Array I | 600000 | ₣400,000,000 | 10 × 12 |  | Laser arrays I |
+| Laser Array II | 4000000 | ₣2,000,000,000 | 15 × 15 |  | Laser arrays II |
+| Whipple Shield | 5250 | ₣2,000,000 | 2.5 × 0.5 |  | Whipple shields |
+| Whipple Shield L | 21000 | ₣6,000,000 | 5 × 0.75 |  | Whipple shields |
+| Active Dust Shield | 3000 | ₣25,000,000 | 2.5 × 1 |  | Active dust shields |
+| Interstellar Probe Core | 0.4 | ₣500,000 | 0.625 × 0.3 | probe, 0.01 W (+0 W SAS); battery 20 kJ; radio 30 Mm | Relativistic navigation |
 
 Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propellant left (of the share the career paid itself).
 
@@ -131,6 +142,15 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Production: kilograms | 2200 | Production: grams | — | Accelerator Ring V |
 | Beam-core drive | 2500 | Penning traps III, Production: kilograms | — | Beam-Core Drive |
 | Production: tons | 2000 | Production: kilograms | — | Accelerator Ring VI |
+| Relativistic navigation | 2800 | Beam-core drive | — | Interstellar Probe Core |
+| Whipple shields | 2800 | Beam-core drive | — | Whipple Shield, Whipple Shield L |
+| Magnetic sails | 3200 | Relativistic navigation | — | Magnetic Sail Coil |
+| Light sails | 3200 | Relativistic navigation | — | Light Sail |
+| Laser arrays I | 3600 | Light sails | — | Laser Array I |
+| Interstellar probes | 3600 | Light sails | — | Light Sail L |
+| Active dust shields | 4000 | Whipple shields | — | Active Dust Shield |
+| Bussard ramjet | 4500 | Magnetic sails | — | Bussard Ramjet, Ramjet Field Coil |
+| Laser arrays II | 5000 | Laser arrays I | — | Laser Array II |
 
 ## Milestones
 
@@ -191,3 +211,4 @@ KSP-style (Milestone KS): a subject is experiment × body × situation (× biome
 | glint | 13 | — | — | 10 | 8 | Geyser fields, Pitted terrain, Nitrogen frost, Smooth plains | 6.5 |
 | cinder | — | — | — | 12 | 8 | — | 4 |
 | gloam | 14 | 9 | 9 | 11 | 8 | Sunward Basin, Twilight Ring, Nightside Ice, Twilight Ring | 9 |
+| neighborhood | — | — | — | 500 | 900 | — | 6 |

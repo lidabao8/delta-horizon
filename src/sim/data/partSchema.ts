@@ -333,6 +333,24 @@ export const PartSchema = z
      * file's `antimatter.reactorJPerKg`), giving off `wasteW`; it needs `antimatter.reactorStartJ` of charge to start.
      */
     antimatterReactor: z.strictObject({ watts: positive, wasteW: positive }).optional(),
+    /**
+     * Milestone I (`docs/milestone-i.md`). Machines switched on and off from the part menu, run on reactor and plant power (fission
+     * reactors, RTGs, fusion power plants and antimatter reactors) as accelerator rings are, after the rings:
+     * - a Bussard ramjet's scoop field (`scoopRadiusM`): between the stars, above `interstellar.ramjetMinSpeedFraction` of c, it gathers
+     *   the medium and fuses it, pushing along the nose with no fuel;
+     * - a magnetic sail's field (`fieldRadiusM`): between the stars it brakes against the medium;
+     * - a laser array: it beams `powerW` at every light sail, spreading beyond `rangeM`;
+     * - an active dust shield: it turns away all but `interstellar.activeShieldPassShare` of the dust.
+     * Each draws `drawW` while on.
+     */
+    ramjet: z.strictObject({ scoopRadiusM: positive, drawW: positive }).optional(),
+    magSail: z.strictObject({ fieldRadiusM: positive, drawW: positive }).optional(),
+    laserArray: z.strictObject({ powerW: positive, rangeM: positive, drawW: positive }).optional(),
+    activeDustShield: z.strictObject({ drawW: positive }).optional(),
+    /** Milestone I: a light sail, pushed by laser arrays (2P/c, reflected). Its area does not matter: arrays are focused on it. */
+    lightSail: z.literal(true).optional(),
+    /** Milestone I: a Whipple shield. At the front between the stars it takes the dust: `ablatorKg` wears away before the part is hurt. */
+    whipple: z.strictObject({ ablatorKg: positive }).optional(),
     /** A part no longer offered (Milestone 12t: the Gimbal Engine): hidden from the builder's parts list, unlocked by no node, but old designs still fly it. */
     retired: z.boolean().optional(),
     /**

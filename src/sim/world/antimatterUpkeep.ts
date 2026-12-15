@@ -1,5 +1,6 @@
 import { DAY_S } from '../math/antimatter';
 import { extendedSet, powerSummary } from '../power/summary';
+import type { PartDef } from '../data/partSchema';
 import { isTrap, type Assembly, type StackPart } from '../vessel/assemble';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
@@ -27,14 +28,22 @@ export function carriesMachines(vessel: VesselState, sim: Pick<SimContext, 'cata
   const parts = sim.catalog.parts;
   const machine = (partId: string): boolean => {
     const def = parts[partId];
-    return def !== undefined && (def.accelerator !== undefined || def.powerPlant !== undefined || def.antimatterReactor !== undefined);
+    return def !== undefined && (def.accelerator !== undefined || def.powerPlant !== undefined || def.antimatterReactor !== undefined || fieldDrawW(def) > 0);
   };
   return vessel.blueprint.parts.some((part) => machine(part.partId)) || vessel.docked.some((dock) => dock.partner.blueprint.parts.some((part) => machine(part.partId)));
 }
 
 /** Whether a part is a machine that can be switched on and off. */
 export const isMachine = (part: Pick<StackPart, 'def'>): boolean =>
-  part.def.accelerator !== undefined || part.def.powerPlant !== undefined || part.def.antimatterReactor !== undefined;
+  part.def.accelerator !== undefined || part.def.powerPlant !== undefined || part.def.antimatterReactor !== undefined || fieldDrawW(part.def) > 0;
+
+/**
+ * Milestone I: what a ramjet, magnetic sail, laser array or active dust shield draws while switched on (W); 0 for every other part.
+ * These run after the rings, on what reactor, plant and antimatter-reactor power the rings leave.
+ */
+export function fieldDrawW(def: PartDef): number {
+  return def.ramjet?.drawW ?? def.magSail?.drawW ?? def.laserArray?.drawW ?? def.activeDustShield?.drawW ?? 0;
+}
 
 /** Whether a machine is switched on. */
 export const machineOn = (vessel: Pick<VesselState, 'machines'>, partId: string): boolean => vessel.machines?.[partId] === true;
@@ -157,9 +166,26 @@ export function advanceMachines(vessel: VesselState, assembly: Assembly, timeS: 
     }
   }
 
+  // Milestone I: ramjet and magnetic-sail fields, laser arrays and active dust shields, largest first, each whole or not at all, on
+  // the reactor and plant power the rings left and the antimatter reactors' output. A vessel with none takes none of this.
+  const fields = on.filter((part) => fieldDrawW(part.def) > 0);
+  let fieldW = 0;
+  if (fields.length > 0) {
+    let leftW = summary.generatorW + plantW - ringW + reactorW;
+    for (const field of [...fields].sort((a, b) => fieldDrawW(b.def) - fieldDrawW(a.def))) {
+      const drawW = fieldDrawW(field.def);
+      if (drawW > leftW) {
+        stop(field, 'noPower');
+        continue;
+      }
+      leftW -= drawW;
+      fieldW += drawW;
+    }
+  }
+
   let next: VesselState = { ...vessel, propellant };
   for (const id of off) next = withMachine(next, id, false);
-  return { vessel: next, busW: plantW + reactorW - ringW, madeKg, events };
+  return { vessel: next, busW: fields.length > 0 ? plantW + reactorW - ringW - fieldW : plantW + reactorW - ringW, madeKg, events };
 }
 
 /** What the switched-on machines use and make per second of ship time, as things stand (for finding where rates change). */

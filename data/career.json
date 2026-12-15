@@ -791,7 +791,8 @@
             }
           }
         ]
-      }
+      },
+      "neighborhood": {"sponsorshipMultiplier": 6, "situations": {"lowSpace": 500, "highSpace": 900}, "lowSpaceBelowM": 2000000000000000}
     }
   },
   "milestoneAltitudeM": 10000,
