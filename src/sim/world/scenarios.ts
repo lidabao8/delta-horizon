@@ -564,14 +564,14 @@ function otherTargetScenarios(): Scenario[] {
       id: 'maw-orbit',
       name: 'Tight orbit round the Maw',
       description:
-        "First stage gone, in a circular orbit at twice the Maw's horizon radius (5.9 million km from its centre): half the speed of light, one turn in about 4 minutes. Here the ship's clock runs slow: 1 day aboard is about 1.58 days at home. The disk is drawn only (no heat, no drag).",
+        "First stage gone, in a circular orbit at twice the Maw's horizon radius (5.9 million km from its center): about 45% of the speed of light as the HUD shows it, one turn in about 4 minutes. Here the ship's clock runs slow: 1 day aboard is about 1.58 days at home. The disk is drawn only (no heat, no drag).",
       build: (sim, rocket) => circle(sim, rocket, 'maw', 2 * horizonM(sim)),
     },
     {
       id: 'maw-falling',
       name: 'Falling into the Maw',
       description:
-        "First stage gone, at rest three horizon radii from the Maw's centre and falling straight in. No engine can save it: about 73 seconds of home time later (some 50 seconds on its own clock) it crosses the event horizon and is lost. The loss message shows both clocks.",
+        "First stage gone, at rest three horizon radii from the Maw's center and falling straight in. No engine can save it: about 73 seconds of home time later (some 50 seconds on its own clock) it crosses the event horizon and is lost. The loss message shows both clocks.",
       build: (sim, rocket) =>
         spawnInFlight(emptyWorld(), withoutFirstStage(rocket, sim), 'maw', { r: { x: 3 * horizonM(sim), y: 0 }, v: { x: 0, y: 0 } }, Math.PI, sim).world,
     },

@@ -9,6 +9,7 @@ import { vesselKinematics } from './kinematics';
 import { findScenario } from './scenarios';
 import { activeVessel, type WorldState } from './state';
 import { topRailsIndex } from './deepWarp';
+import { realSpeedMS } from './shipClock';
 import { tickWorld } from './warp';
 
 /** Milestone T step T10: the "Other targets" dev scenarios build and do what their descriptions say. */
@@ -93,13 +94,23 @@ describe('the Other targets dev scenarios (T10)', () => {
     const rs = schwarzschildRadiusM(getBody(sim.bodies, 'maw').mu);
     const { r, v } = state(world);
     expect(Math.hypot(r.x, r.y) / rs).toBeCloseTo(2, 6);
+    // The state velocity is the proper velocity near a compact body: c/2, which is c/√5 (0.447c) as the HUD shows it.
     expect(Math.hypot(v.x, v.y) / C).toBeCloseTo(0.5, 3);
-    // One full turn (about 248 s) at 1×.
+    expect(realSpeedMS(activeVessel(world)!, Math.hypot(v.x, v.y), sim) / C).toBeCloseTo(1 / Math.sqrt(5), 3);
+    // 250 s of crew time at 1× (warp follows the crew's clock, so about 395 s at home): about 1.6 turns of 248 s.
     const out = fly(world, 60 * 250, 0);
     expect(out.events.filter((event) => event.type === 'destroyed' || event.type === 'partLost')).toEqual([]);
     const after = state(out.world);
     const ratio = Math.hypot(after.r.x, after.r.y) / rs;
-    console.log(`maw orbit: after 250 s at ${ratio.toFixed(4)} horizon radii`);
+    const homeSpanS = out.world.timeS - world.timeS;
+    const periodS = (2 * Math.PI * 2 * rs) / Math.hypot(v.x, v.y);
+    const turns = ((Math.atan2(after.r.y, after.r.x) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI);
+    const expected = (homeSpanS / periodS) % 1;
+    console.log(`maw orbit: period ${periodS.toFixed(1)} s, ${homeSpanS.toFixed(1)} s at home, ${turns.toFixed(3)} of a turn past the start (expected ${expected.toFixed(3)})`);
+    expect(periodS / 60).toBeGreaterThan(3.9);
+    expect(periodS / 60).toBeLessThan(4.3);
+    expect(Math.abs(turns - expected)).toBeLessThan(0.01);
+    console.log(`maw orbit: after the run at ${ratio.toFixed(4)} horizon radii`);
     expect(ratio).toBeGreaterThan(1.95);
     expect(ratio).toBeLessThan(2.05);
     const vessel = activeVessel(out.world)!;
