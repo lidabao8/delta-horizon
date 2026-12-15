@@ -119,7 +119,7 @@ All four sit in the space body at fixed positions, far from the line Halcyon–C
   | Lantern | 15 | lowSpace 1,500 (below 2,000 km), highSpace 1,100 |
   | the Maw | 20 | lowSpace 4,000 (below 10 r_s), highSpace 1,800 |
 
-- Lantern and the Maw beat the open space around them so a trip is worth it. Checked with `npm run science-table`. **Catch:** the experiments test caps the whole game's science at about 1.31 × the tree's cost; if these push it over, I stop and ask (lower them now, or leave the cap to X).
+- Lantern and the Maw beat the open space around them so a trip is worth it. Checked with `npm run science-table`. The experiments test capped the whole game's science at about 1.31 × the tree's cost; the user removed that cap (2026-12-15), so T9 takes the cap check out of the test.
 
 ### 1.10 Records
 - First visit to the Twins, to Lantern and to the Maw (vessel inside the sphere), with ship and home time.
@@ -168,8 +168,7 @@ Each step commits and pushes once its tests pass and it type-checks, with the fl
 1. A flown orbit within metres of the Maw's horizon: RK4 at 60 Hz carries a tiny radial error per orbit, which can cross the horizon. Physics tests will measure it; if needed, a vessel coasting there drops to rails (exact).
 2. The lensing filter and disk are new kinds of drawing; not seen in a browser (as for A and I).
 3. A ship arriving at the Maw at high speed: the 10⁸× deep warp must stop at the sphere first (it does today for Cinder).
-4. Science totals against the experiments cap (1.9).
-5. Tidal loads on vessels on rails are checked at periapsis, not continuously; a ship that only grazes the break radius on rails breaks at its periapsis (said in the handoff).
+4. Tidal loads on vessels on rails are checked at periapsis, not continuously; a ship that only grazes the break radius on rails breaks at its periapsis (said in the handoff).
 
 ## 5. Left for later
 - Pulsar planets, the Maw's companions, relativistic orbits (precession, innermost stable orbit, photon sphere) and lensed images of ships.
@@ -184,7 +183,7 @@ Each step commits and pushes once its tests pass and it type-checks, with the fl
 4. **Gravitational time dilation:** everywhere or only near Lantern and the Maw? *Recommended: only inside their spheres.* Everywhere it is under 10⁻⁶ and would change every existing vessel's clock.
 5. **Tides set off Penning traps?** *Recommended: yes*, as a trap's load limit already counts the vessel's acceleration.
 6. **The Maw's disk and the new systems' medium:** *Recommended:* the disk is drawn only (no heat, no medium), and none of the new spheres has an interstellar medium (as Cinder's).
-7. **Science multipliers** as in 1.9 (Lantern 1,500/1,100, the Maw 4,000/1,800). *Recommended: yes*, and if the experiments cap fails I ask before changing anything.
+7. **Science multipliers** as in 1.9 (Lantern 1,500/1,100, the Maw 4,000/1,800). *Recommended: yes*, and if the experiments cap fails I ask before changing anything. **Answered (user, 2026-12-15): yes; breaking the total-science cap is fine, and the cap is removed from now on** (T9 removes the cap check from the experiments test).
 8. **Pulsar beam:** 1 s spin, two 10° beams, 1×10⁸ W/m² at 1,000 km. *Recommended: yes*, tuned in T6 against part heat limits if needed (said in the report).
 9. **The Maw's mass:** 10⁸ Halcyons (horizon 2.95 million km), so ships survive the dive and only the clock suffers. *Recommended: yes.*
 10. **Motion near compact bodies:** plain Newtonian orbits there, with the speed shown as proper velocity (1.4), so rails and flight agree. *Recommended: yes.*
