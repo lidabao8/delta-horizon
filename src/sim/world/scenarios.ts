@@ -376,7 +376,8 @@ function relativityScenarios(): Scenario[] {
  * Milestone A (A11): when the "Beam-core to Cinder" scenario starts (home time, s). Gloam goes round Cinder in 2.67 days, so
  * whether the flip and burn ends at Gloam or stops short (as Milestone R's open point describes) depends on where Gloam is when the
  * ship reaches its arrival point. From a start at 0 the flown trip arrives after 1.4148 years of home time with Gloam 17° from the
- * near side, so 0 serves; `antimatterScenarios.test.ts` flies it and checks.
+ * near side, so 0 serves; `antimatterScenarios.test.ts` flies it and checks. Milestone I: the far side no longer matters (the
+ * program waits at its staging point for Gloam), and the test flies on into Gloam's orbit.
  */
 export const BEAM_CORE_START_S = 0;
 
@@ -451,9 +452,9 @@ function antimatterScenarios(): Scenario[] {
       id: 'antimatter-beam-core',
       name: 'Beam-core to Cinder',
       description:
-        "The reference beam-core ship (91 t dry, 779 t full: 344 t of antimatter in two Trap IIIs and as much deuterium) in a 400 km Cradle orbit, on real propellant, with the 1 g flip and burn to Gloam set. Warp up: about 1.33 years of ship time and 1.41 of home time to Cinder's system, at up to 0.55c, and Gloam is on the near side when it arrives.",
+        "The reference beam-core ship (96 t dry, 784 t full: 344 t of antimatter in two Trap IIIs and as much deuterium, and a Whipple Shield on the nose against the dust) in a 400 km Cradle orbit, on real propellant, with the 1 g flip and burn to Gloam set. Warp up: about 1.33 years of ship time and 1.41 of home time to Cinder's system, at up to 0.55c. In Cinder's system it stops near Gloam's orbit, waits for Gloam to come round to its side, and then flies in to orbit it.",
       build: (sim) => {
-        const blueprint = beamCoreShip(sim);
+        const blueprint = beamCoreShip(sim, { whipple: true });
         const world = ready(inCradleOrbit(sim, blueprint, BEAM_CORE_START_S), blueprint, sim, { fill: true, hot: true });
         return lit(world, sim, 'gloam', G0_MS2);
       },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyRootStateAt, getBody, starOf } from '../bodies/system';
+import { getBody, starOf } from '../bodies/system';
 import { starterRocket } from '../testing/catalog';
 import { testSim } from '../testing/sim';
 import { massProps } from '../vessel/massProps';
@@ -49,7 +49,7 @@ describe('the Antimatter dev scenarios', () => {
     expect(rates.deuteriumKgS).toBeGreaterThan(0);
   });
 
-  it('Beam-core to Cinder: the reference ship on real propellant reaches the arrival point with Gloam on the near side', () => {
+  it('Beam-core to Cinder: the reference ship on real propellant, shielded against the dust, reaches Cinder’s system and then an orbit of Gloam', () => {
     const world = build('antimatter-beam-core');
     const start = activeVessel(world)!;
     expect(world.rules.infinitePropellant).not.toBe(true);
@@ -66,15 +66,18 @@ describe('the Antimatter dev scenarios', () => {
     };
     const out = fly(world, (at) => arrived(at) || !activeVessel(at)?.burnProgram, 40_000);
     expect(arrived(out.world)).toBe(true);
-    expect(out.events.filter((event) => event.type === 'trapFailed' || event.type === 'destroyed')).toEqual([]);
-    // Gloam's place round Cinder against the way the ship came in (from Halcyon): near side is within a right angle of it.
-    const cinder = bodyRootStateAt(sim.bodies, 'cinder', out.world.timeS).r;
-    const gloam = bodyRootStateAt(sim.bodies, 'gloam', out.world.timeS).r;
-    const back = Math.atan2(-cinder.y, -cinder.x);
-    const gloamAt = Math.atan2(gloam.y - cinder.y, gloam.x - cinder.x);
-    const off = Math.abs(Math.atan2(Math.sin(gloamAt - back), Math.cos(gloamAt - back)));
-    expect(off).toBeLessThan(Math.PI / 2);
-  });
+    const bad = (events: readonly { type: string }[]) => events.filter((event) => event.type === 'trapFailed' || event.type === 'destroyed' || event.type === 'partLost');
+    expect(bad(out.events)).toEqual([]);
+    // Milestone I: the dust wore the Whipple Shield on the way out (the nose leads while it speeds up), and never wore it through.
+    const there = activeVessel(out.world)!;
+    expect(there.dust?.usedKg['whipple'] ?? 0).toBeGreaterThan(0);
+    expect(there.dust?.usedKg['whipple'] ?? 0).toBeLessThan(sim.catalog.parts['whipple-shield']!.whipple!.ablatorKg);
+    // Then on into Gloam's orbit, wherever Gloam is (the staging point waits for it to come round).
+    const atGloam = fly(out.world, (at) => !activeVessel(at)?.burnProgram, 200_000);
+    expect(bad(atGloam.events)).toEqual([]);
+    expect(atGloam.events.filter((event) => event.type === 'burnProgramEnded')).toMatchObject([{ kind: 'circularize', reason: 'done' }]);
+    expect(activeVessel(atGloam.world)!.bodyId).toBe('gloam');
+  }, 60_000);
 
   it('Catalyzed fusion to Rust: the 0.1 g flip and burn reaches Rust on real propellant, and the trap stays powered', () => {
     const world = build('antimatter-catalyzed-rust');

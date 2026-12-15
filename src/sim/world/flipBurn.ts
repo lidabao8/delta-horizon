@@ -38,6 +38,11 @@ export interface FlipBurnProgram {
    * star is often between the ship and a fast inner planet; the trip then flies on instead of ending (see `tripRefusal`).
    */
   readonly interstellar?: true;
+  /**
+   * Milestone I (the Gloam fix): a trip from another star has stopped at its staging point near the target's orbit and found the
+   * way in clear, so it flies today's flip and burn from here. Absent: it is still on its way to the staging point, or waiting there.
+   */
+  readonly staged?: true;
 }
 
 /** Share of the full acceleration the stopping profile counts on: the rest is margin for gravity and mass change. */

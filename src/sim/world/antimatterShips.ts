@@ -22,7 +22,7 @@ export const BEAM_CORE_SHIP = {
   reactors: 4,
 } as const;
 
-export function beamCoreShip(sim: SimContext): Blueprint {
+export function beamCoreShip(sim: SimContext, options: { readonly whipple?: boolean } = {}): Blueprint {
   const ship = BEAM_CORE_SHIP;
   const spheres = Array.from({ length: ship.sphereCount }, (_, index) => ({
     id: `sphere-${index}`,
@@ -31,6 +31,8 @@ export function beamCoreShip(sim: SimContext): Blueprint {
   }));
   const stack = staged(
     blueprintFromStack('Beam-Core Ship', [
+      // Milestone I: the scenario's ship carries a Whipple Shield on its nose against the dust between the stars.
+      ...(options.whipple ? [{ id: 'whipple', partId: 'whipple-shield' }] : []),
       { id: 'capsule', partId: 'capsule' },
       { id: 'pack', partId: 'battery-pack' },
       ...Array.from({ length: ship.reactors }, (_, index) => ({ id: `reactor-${index}`, partId: 'reactor' })),

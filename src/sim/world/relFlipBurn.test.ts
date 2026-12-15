@@ -10,7 +10,8 @@ import type { Command } from './commands';
 import type { SimEvent } from './events';
 import { planTrip, REL_ARRIVAL_SHARE, relTrip, tripPropellantKg } from './relPlanner';
 import { vesselKinematics } from './kinematics';
-import { relFlipRefusal, relTripActive } from './relFlipBurn';
+import { relFlipRefusal, relTripActive, stagingM } from './relFlipBurn';
+import { bodyStarStateAt } from '../bodies/system';
 import { shipTimeS } from './shipClock';
 import { spawnInFlight } from './spawn';
 import { activeVessel, emptyWorld, type WorldState } from './state';
@@ -191,6 +192,45 @@ describe('flip and burn to another star', () => {
     const orbiting = activeVessel(atGloam.world)!;
     expect(atGloam.events.filter((event) => event.type === 'burnProgramEnded')).toMatchObject([{ kind: 'circularize', reason: 'done' }]);
     expect(orbiting.bodyId).toBe('gloam');
+  });
+
+  it('arriving with Gloam on the far side of Cinder, it stops at the staging point, waits for Gloam, and then reaches its orbit (Milestone I)', () => {
+    const base = tickWorld(torchAtCradle(), [{ type: 'stage' }], sim).world;
+    const vessel = activeVessel(base)!;
+    // Just inside Cinder's sphere, nearly at rest, on the far side of the star from Gloam as it is now.
+    const gloamAt = bodyStarStateAt(sim.bodies, 'gloam', base.timeS).r;
+    const gloamDir = Math.atan2(gloamAt.y, gloamAt.x);
+    const reachM = REL_ARRIVAL_SHARE * getBody(sim.bodies, 'cinder').soiRadiusM;
+    const r = { x: -Math.cos(gloamDir) * reachM, y: -Math.sin(gloamDir) * reachM };
+    const v = { x: (r.x / reachM) * -20, y: (r.y / reachM) * -20 };
+    const world: WorldState = {
+      ...base,
+      vessels: [{ ...vessel, bodyId: 'cinder', motion: { kind: 'physics' as const, r, v }, burnProgram: { kind: 'flipBurn' as const, bodyId: 'gloam', accelMS2: G0_MS2, interstellar: true as const } }],
+    };
+    const stageM = stagingM(sim.bodies, 'gloam')!;
+    expect(stageM).toBeCloseTo(3 * Math.hypot(gloamAt.x, gloamAt.y), -6);
+    let closestM = Infinity;
+    let staged = false;
+    const out = flyUntil(
+      world,
+      (at) => {
+        const flown = activeVessel(at)!;
+        if (flown.bodyId === 'cinder') {
+          const here = vesselKinematics(flown, at.timeS, sim).r;
+          closestM = Math.min(closestM, Math.hypot(here.x, here.y));
+        }
+        if (flown.burnProgram?.kind === 'flipBurn' && flown.burnProgram.staged) staged = true;
+        return !flown.burnProgram;
+      },
+      400_000,
+    );
+    const ended = out.events.filter((event) => event.type === 'burnProgramEnded');
+    expect(ended).toMatchObject([{ kind: 'circularize', reason: 'done' }]);
+    expect(activeVessel(out.world)!.bodyId).toBe('gloam');
+    expect(staged).toBe(true);
+    // It never went near the star (the old failure ended about 4×10⁸ m from Cinder's center).
+    expect(closestM).toBeGreaterThan(4.5e8);
+    console.log(`Far-side Gloam arrival: stage ${(stageM / 1e9).toFixed(2)} Gm, closest to Cinder ${(closestM / 1e9).toFixed(3)} Gm, ${((out.world.timeS - world.timeS) / 86_400).toFixed(2)} d`);
   });
 
   it('a trip inside one system never takes the relativistic law, and keeps today’s refusals', () => {

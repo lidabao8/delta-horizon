@@ -106,7 +106,7 @@ export const VesselSchema = z.strictObject({
       z.strictObject({ kind: z.literal('periapsis'), altitudeM: finite }),
       z.strictObject({ kind: z.literal('circularize') }),
       z.strictObject({ kind: z.literal('deltaV'), side: z.enum(['prograde', 'retrograde']), leftMS: finite }),
-      z.strictObject({ kind: z.literal('flipBurn'), bodyId: z.string().min(1), cruiseMS: finite.positive().optional(), coasting: z.literal(true).optional(), accelMS2: finite.positive().optional(), interstellar: z.literal(true).optional() }),
+      z.strictObject({ kind: z.literal('flipBurn'), bodyId: z.string().min(1), cruiseMS: finite.positive().optional(), coasting: z.literal(true).optional(), accelMS2: finite.positive().optional(), interstellar: z.literal(true).optional(), staged: z.literal(true).optional() }),
     ])
     .optional(),
   /** Fusion engines lit or refused (Milestone F, format 21), by engine id; absent: all cold. */
