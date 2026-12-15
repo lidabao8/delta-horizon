@@ -13,7 +13,9 @@ import type { VesselState, WorldState } from '../sim/world/state';
 import { el } from './dom';
 import { GameWindow } from './window';
 import { ValueBar, actionRow, statRow } from './controls';
-import { formatMass } from './format';
+import { formatMass, formatPower } from './format';
+import { formatAntimatter } from '../sim/math/antimatter';
+import { isMachine, machineOn } from '../sim/world/antimatterUpkeep';
 
 /**
  * The part menu in flight (Milestone 7b step B6b): a right click on a part
@@ -72,9 +74,31 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
   }
 
   // Milestone F: a fusion engine, or an empty fusion tank, switches between deuterium and helium-3.
-  if (part.fuel !== undefined && (def.engine || (vessel.propellant[partId] ?? 0) <= 0)) {
+  // Milestone A: a power plant switches too; an engine with only one fuel (the beam-core drive) does not.
+  const oneFuel = def.engine?.fusion !== undefined && def.engine.fusion.helium3 === undefined;
+  if (part.fuel !== undefined && !oneFuel && (def.engine || def.powerPlant || (vessel.propellant[partId] ?? 0) <= 0)) {
     const other = part.fuel === 'deuterium' ? 'helium3' : 'deuterium';
-    actions.push({ label: `Switch to ${FUEL_NAMES[other]}`, title: def.engine ? 'Burn the other fusion fuel' : 'Hold the other fusion fuel (the tank is empty)', command: { type: 'toggleFusionFuel', partId } });
+    actions.push({ label: `Switch to ${FUEL_NAMES[other]}`, title: def.engine || def.powerPlant ? 'Burn the other fusion fuel' : 'Hold the other fusion fuel (the tank is empty)', command: { type: 'toggleFusionFuel', partId } });
+  }
+
+  // Milestone A: accelerator rings, power plants and antimatter reactors switch on and off.
+  if (isMachine(part)) {
+    const on = machineOn(vessel, partId);
+    lines.push({ label: 'Status', value: on ? 'Switched on' : 'Switched off' });
+    if (def.accelerator) {
+      lines.push({ label: 'Makes', value: `${formatAntimatter(def.accelerator.kgPerDay)} a day` });
+      lines.push({ label: 'Needs', value: `${formatPower(def.accelerator.drawW)} from reactors or power plants` });
+    }
+    if (def.powerPlant) {
+      lines.push({ label: 'Output', value: `${formatPower(def.powerPlant.watts)} with radiators for ${formatPower(def.powerPlant.wasteW)}` });
+      if (part.fuel) lines.push({ label: 'Burns', value: FUEL_NAMES[part.fuel] });
+    }
+    if (def.antimatterReactor) lines.push({ label: 'Output', value: `${formatPower(def.antimatterReactor.watts)} with radiators for ${formatPower(def.antimatterReactor.wasteW)}` });
+    actions.push({
+      label: on ? 'Switch off' : 'Switch on',
+      title: def.antimatterReactor && !on ? 'Start it on 1 MJ from the batteries' : on ? 'Stop this machine' : 'Start this machine',
+      command: { type: 'toggleMachine', partId },
+    });
   }
 
   if (def.engine) {

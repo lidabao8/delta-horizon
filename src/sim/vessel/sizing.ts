@@ -67,6 +67,8 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
     fuel = helium3 ? (params.fuel ?? 'deuterium') : 'deuterium';
     if (fuel === 'helium3' && helium3) sizedDef = { ...def, engine: { ...def.engine, ...helium3 } };
   }
+  // Milestone A: a fusion power plant burns deuterium or helium-3 from the vessel's fusion tanks, as its params name.
+  if (def.powerPlant) fuel = params.fuel ?? 'deuterium';
 
   // A resizable part (the nose cone) keeps the catalog's figures exactly at its catalog size, and scales its mass with its volume away from it.
   if (def.resize) {

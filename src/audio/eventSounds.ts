@@ -68,6 +68,9 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
     case 'touchdown':
       if (!active || event.descentSpeedMS < SILENT_TOUCHDOWN_MS) return null;
       return cue('touchdown', Math.min(1, 0.3 + event.descentSpeedMS / HARD_TOUCHDOWN_MS));
+    case 'productionStopped':
+      if (!active) return null;
+      return event.reason === 'noStartCharge' ? cue('denied') : cue('warning', 0.6);
     case 'trapFailed':
       // Milestone A: a placeholder until its own sound (step A10): the explosion, heard from the flight view.
       return active || inFlightView ? cue('explosion') : null;

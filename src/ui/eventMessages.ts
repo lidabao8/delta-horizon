@@ -152,6 +152,18 @@ export function eventMessage(
       return null;
     case 'partLost':
       return concernsActive ? { text: `${event.partName} ${event.cause === 'heat' ? 'burned away' : event.cause === 'pressure' ? 'was crushed by the air' : event.cause === 'impact' ? 'was destroyed on impact' : 'broke off under load'}`, tone: 'bad' } : null;
+    case 'productionStopped': {
+      if (!concernsActive) return null;
+      const text =
+        event.reason === 'trapsFull'
+          ? `${event.partName} switched off: the traps are full`
+          : event.reason === 'noPower'
+            ? `${event.partName} switched off: the reactors and power plants cannot carry it`
+            : event.reason === 'noFuel'
+              ? `${event.partName} switched off: its fuel ran out`
+              : `${event.partName} needs 1 MJ in the batteries to start`;
+      return { text, tone: event.reason === 'trapsFull' ? 'info' : 'bad' };
+    }
     case 'trapFailed': {
       // Milestone A: always shown, flown vessel or not: a blast can reach other vessels.
       const why = event.cause === 'power' ? 'lost power' : event.cause === 'load' ? 'was loaded past its limit' : 'was destroyed';

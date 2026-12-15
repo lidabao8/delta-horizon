@@ -78,3 +78,15 @@ export const formatScience = (science: number): string => {
   const rounded = Math.round(science * 10) / 10;
   return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)} science`;
 };
+
+/** A power in W, kW, MW or GW, to three figures (Milestone A): "100 W", "1.00 kW", "250 MW", "1.00 GW". */
+export function formatPower(watts: number): string {
+  const units: readonly [number, string][] = [
+    [1e9, 'GW'],
+    [1e6, 'MW'],
+    [1e3, 'kW'],
+  ];
+  const abs = Math.abs(watts);
+  for (const [size, unit] of units) if (abs >= size) return `${(watts / size).toPrecision(3)} ${unit}`;
+  return `${Math.round(watts)} W`;
+}

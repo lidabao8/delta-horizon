@@ -147,6 +147,11 @@ export interface VesselState {
    * It grows only above `relativity.thresholdFractionOfC` of c (see `world/shipClock.ts`). Absent: 0.
    */
   readonly clockLagS?: number;
+  /**
+   * Milestone A: the accelerator rings, fusion power plants and antimatter reactors switched on, by part id (merged ids on a
+   * docked vessel). Absent, or a part not listed: switched off. A machine that cannot run switches itself off.
+   */
+  readonly machines?: Readonly<Record<string, true>>;
 }
 
 /** One experiment's result: which part ran it, and the key `experiment@body:band[#region]`. */

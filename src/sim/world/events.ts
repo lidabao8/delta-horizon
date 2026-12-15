@@ -52,6 +52,18 @@ export type SimEvent =
   /** A fusion engine could not be lit: too little of its fuel, or too little charge, for the ignition (Milestone F). */
   | { readonly type: 'fusionIgnitionRefused'; readonly timeS: number; readonly vesselId: string; readonly partId: string; readonly reason: 'fuel' | 'charge' }
   /** A hot fusion engine went cold: switched off or dropped (`off`), or out of fuel (Milestone F). */
+  /**
+   * Milestone A: a machine switched itself off, or would not start: rings when the traps are full or the power plants cannot carry
+   * them, a power plant out of fusion fuel, an antimatter reactor out of antimatter, or one that needs its starting charge.
+   */
+  | {
+      readonly type: 'productionStopped';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly partId: string;
+      readonly partName: string;
+      readonly reason: 'trapsFull' | 'noPower' | 'noFuel' | 'noStartCharge';
+    }
   | { readonly type: 'fusionShutDown'; readonly timeS: number; readonly vesselId: string; readonly partId: string; readonly reason: 'off' | 'fuel' | 'throttle' }
   /** An inflatable fusion tank was inflated by its stage. */
   | { readonly type: 'tankInflated'; readonly timeS: number; readonly vesselId: string; readonly partId: string }

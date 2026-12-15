@@ -8,6 +8,7 @@ import { engineChargeDrawW, stepFusionEngines } from './fusionIgnition';
 import { advanceCharge, chargeOf, controlLost } from './charge';
 import { allTrapsFail, annihilate, carriesTraps, heldTraps, lostTraps, overloadedTraps, trapDrawW, type HeldTrap, type TrapFailure } from './annihilation';
 import { powerSummary } from '../power/summary';
+import { advanceMachines, carriesMachines } from './antimatterUpkeep';
 import { upkeepFuel } from './fuelUpkeep';
 import { countProgramStep, steerProgram, withoutProgram } from './burnProgram';
 import { vesselAssembly } from '../vessel/merged';
@@ -82,14 +83,18 @@ export function stepPhysics(current: WorldState, sim: SimContext): StepResult {
     const counted = moved.vessel && moved.vessel.burnProgram ? { ...moved, vessel: countProgramStep(given, moved.vessel, FIXED_DT_S, sim) } : moved;
     // Milestone R: fuel, charge and power run on the vessel's own clock over the step (rate 1 below the threshold).
     const rate = counted.vessel ? spanClockRate(given, counted.vessel, FIXED_DT_S) : 1;
-    const stepped = counted.vessel ? { ...counted, vessel: upkeepFuel(counted.vessel, current.timeS, current.timeS + FIXED_DT_S, sim, rate) } : counted;
+    const upkept = counted.vessel ? { ...counted, vessel: upkeepFuel(counted.vessel, current.timeS, current.timeS + FIXED_DT_S, sim, rate) } : counted;
+    // Milestone A: rings, power plants and antimatter reactors run over the step's ship time; a vessel without them is untouched.
+    const run = upkept.vessel && carriesMachines(upkept.vessel, sim) ? advanceMachines(upkept.vessel, vesselAssembly(upkept.vessel, sim.catalog), current.timeS + FIXED_DT_S, FIXED_DT_S * rate, sim) : null;
+    const stepped = run ? { ...upkept, vessel: run.vessel, events: [...upkept.events, ...run.events] } : upkept;
+    const busW = run ? run.busW : 0;
     // Charge (Milestone 9): every vessel with power parts brings its pool up to the end of the step; others come back untouched.
     const steppedAssembly = stepped.vessel ? vesselAssembly(stepped.vessel, sim.catalog) : null;
     // Milestone A: filled traps draw on the bus too, even on debris (whose charge otherwise stands still); they fail when it is empty.
     const trapW = traps && stepped.vessel ? trapDrawW(stepped.vessel, steppedAssembly!) : 0;
     const powered = stepped.vessel
-      ? trapW > 0
-        ? chargeTraps(stepped.vessel, steppedAssembly!, current.timeS, sim, engineChargeDrawW(stepped.vessel, steppedAssembly!) + trapW, rate)
+      ? trapW > 0 || busW !== 0
+        ? chargeTraps(stepped.vessel, steppedAssembly!, current.timeS, sim, engineChargeDrawW(stepped.vessel, steppedAssembly!) + trapW - busW, rate)
         : advanceCharge(stepped.vessel, steppedAssembly!, current.timeS, current.timeS + FIXED_DT_S, sim, engineChargeDrawW(stepped.vessel, steppedAssembly!), rate)
       : null;
     if (powered && trapW > 0 && chargeOf(powered, powerSummary(steppedAssembly!).capacityJ) <= 0) failures.push(...allTrapsFail(powered, 'power', current.timeS + FIXED_DT_S, sim));
