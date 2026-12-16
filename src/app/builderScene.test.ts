@@ -256,3 +256,13 @@ describe('loose parts and box selections stay on the grid (2026-12-12)', () => {
     expect(onGrid(box.y0)).toBe(true);
   });
 });
+
+describe('a new tank’s size (2026-12-16)', () => {
+  it('starts no larger than research allows, and at its catalog size when nothing limits it', () => {
+    const { built } = scene();
+    const params = (id: string) => (built as unknown as { newPartParams(id: string): { diameterM?: number; lengthM?: number } | undefined }).newPartParams(id);
+    expect(params('tank')).toMatchObject({ diameterM: 1, lengthM: 1.5 });
+    built.setRules({ ...built.allowed, tankMaxDiameterM: 0.75, tankMaxLengthM: 1 });
+    expect(params('tank')).toMatchObject({ diameterM: 0.75, lengthM: 1 });
+  });
+});

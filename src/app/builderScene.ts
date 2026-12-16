@@ -9,7 +9,7 @@ import { isTuck } from '../sim/vessel/tuck';
 import { explodeLoose } from './builderRegroup';
 export { explodeLoose };
 import { drawnX } from '../render/flightView/vesselGraphic';
-import type { Blueprint } from '../sim/data/blueprintSchema';
+import type { Blueprint, PartParams } from '../sim/data/blueprintSchema';
 import { staysUpright, type PartDef } from '../sim/data/partSchema';
 import type { Vec2 } from '../sim/math/vec2';
 import { blankWorkbench, emptyWorkbench, type LoosePiece, type Workbench } from '../sim/save/workbench';
@@ -407,13 +407,28 @@ export class BuilderScene {
     this.commitRocket(result, keep);
   }
 
+  /**
+   * A new part's size (2026-12-16, the user: in Science mode a new tank had to be made smaller both ways before it could fly):
+   * a tank starts at its catalog size, cut down to the widest and longest that research allows, never under its smallest.
+   */
+  private newPartParams(partId: string): PartParams | undefined {
+    const params = defaultParams(this.sim.catalog, partId);
+    const tank = this.sim.catalog.parts[partId]?.tank;
+    if (!params || !tank || params.diameterM === undefined || params.lengthM === undefined) return params;
+    return {
+      ...params,
+      diameterM: Math.max(tank.minDiameterM, Math.min(params.diameterM, this.rules.tankMaxDiameterM)),
+      lengthM: Math.max(tank.minLengthM, Math.min(params.lengthM, this.rules.tankMaxLengthM)),
+    };
+  }
+
   /** A double click on a palette part: it is picked up and stays with the pointer, no button held, until the next click. */
   carryPaletteSticky(partId: string): void {
     if (!this.active || this.carry) return;
     if (this.rules.parts && !this.rules.parts.has(partId)) return;
     if (this.startStrutMode(partId)) return;
     const catalog = this.sim.catalog;
-    this.startCarry('new', newPiece(catalog, partId, defaultParams(catalog, partId)), this.history.present, { x: 0, y: 0 });
+    this.startCarry('new', newPiece(catalog, partId, this.newPartParams(partId)), this.history.present, { x: 0, y: 0 });
     const carried = this.carry as Carry | null;
     if (carried) {
       carried.sticky = true;
@@ -436,7 +451,7 @@ export class BuilderScene {
     if (this.startStrutMode(partId)) return;
     const catalog = this.sim.catalog;
     this.cursor = { x: event.clientX, y: event.clientY };
-    this.startCarry('new', newPiece(catalog, partId, defaultParams(catalog, partId)), this.history.present, { x: 0, y: 0 });
+    this.startCarry('new', newPiece(catalog, partId, this.newPartParams(partId)), this.history.present, { x: 0, y: 0 });
   }
 
   /**
