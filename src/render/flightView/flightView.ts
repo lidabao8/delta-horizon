@@ -20,6 +20,7 @@ import { Emitters, drawingToBody, type EmitterVessel, type RcsIntent } from '../
 import { particleCap, type Quality } from '../effects/exhaust';
 import { ParticleLayer } from '../effects/particles';
 import { drawParachute } from './parachute';
+import { drawnExtentM, vesselShown } from './markerFade';
 import { drawPlume } from './plume';
 import { plumeVisible, stepPlumeEase, type PlumeEase } from './plumeEase';
 import { SkyLayer } from './sky';
@@ -181,9 +182,6 @@ function nozzleClearanceM(vessel: FrameVessel, bodyRadiusM: number, drawX: numbe
     (Math.cos(vessel.angleRad) * nozzleX + Math.sin(vessel.angleRad) * nozzleY) / Math.hypot(nozzleX, nozzleY);
   return downward > 0.1 ? Math.max(0, altitudeM) / downward : Infinity;
 }
-
-/** A vessel shorter than this on screen is shown as a marker instead. */
-const MARKER_BELOW_PX = 14;
 
 /** A chevron pointing along the nose, drawn in pixels. */
 function drawMarker(g: Graphics): void {
@@ -1029,15 +1027,21 @@ export class FlightView {
       const offScreen = Math.hypot(vessel.r.x - frame.camera.focus.x, vessel.r.y - frame.camera.focus.y) - sprite.heightM * 3 > viewRadiusM(frame.camera) * 1.1;
       sprite.container.visible = !offScreen;
       if (offScreen) continue;
-      const tiny = sprite.heightM * frame.camera.zoom < MARKER_BELOW_PX;
+      // 2026-12-16: the vessel gives way to its marker by its drawn size (an open parachute counts), cross-fading.
+      const shown = vesselShown(drawnExtentM(sprite.heightM, vessel.parachute) * frame.camera.zoom);
+      const tiny = shown <= 0;
       sprite.hull.tint = heatTint(vessel.heatGlow ?? 0, vessel.scorch ?? 0);
       sprite.bellLayer.tint = sprite.hull.tint;
       this.swingBells(sprite, vessel);
       sprite.hull.visible = !tiny;
       sprite.bellLayer.visible = !tiny;
       sprite.plumeLayer.visible = !tiny;
-      sprite.marker.visible = tiny;
+      sprite.marker.visible = shown < 1;
+      sprite.marker.alpha = 1 - shown;
       sprite.marker.scale.set(1 / frame.camera.zoom);
+      sprite.lit.alpha = shown;
+      sprite.plumeLayer.alpha = shown;
+      sprite.parachute.alpha = shown;
 
       sprite.container.position.set(vessel.r.x - frame.camera.focus.x, vessel.r.y - frame.camera.focus.y);
       // The drawing's +y is the nose; the nose points along angleRad.
