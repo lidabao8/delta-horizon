@@ -384,6 +384,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const { exits } = exitsNow();
     return [
       { label: 'Revert to launch', onClick: revertToLaunch },
+      ...(scene.canUndoRevert ? [{ label: 'Undo revert', onClick: undoRevert }] : []),
       ...(scene.canRevertBack(30) ? [{ label: 'Revert 30 s', onClick: () => revertBack(30) }] : []),
       ...(scene.canRevertBack(180) ? [{ label: 'Revert 3 min', onClick: () => revertBack(180) }] : []),
       ...(scene.canRevertBack('burn') ? [{ label: 'Revert to last burn', onClick: () => revertBack('burn') }] : []),
@@ -722,6 +723,12 @@ export async function startGame(root: HTMLElement): Promise<void> {
   };
   const revertBack = (kind: 'burn' | number): void => {
     scene.revertBack(kind);
+    messages.clear();
+    closeOverlay();
+  };
+  /** 2026-12-16: back to where the flight was before the last revert. */
+  const undoRevert = (): void => {
+    scene.undoRevert();
     messages.clear();
     closeOverlay();
   };
@@ -1752,6 +1759,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
       setMode('flight');
     });
     ui.append(devMenu.element);
+    // Dev only: the map view, for measuring its drawing from the console.
+    (window as unknown as { __dhMap?: MapView }).__dhMap = mapView;
     draggableByTitle(devMenu.element, 'dev');
     window.addEventListener('keydown', (event) => {
       if (event.code === 'Backquote') devMenu?.toggle();

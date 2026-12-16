@@ -41,4 +41,18 @@ describe('revert back counts real time', () => {
     scene.revertBack(30);
     expect(scene.state.timeS).toBeLessThan(back - 2000);
   });
+
+  it('undo revert returns to the flight as it was before the revert (2026-12-16)', () => {
+    const scene = warped();
+    play(scene, 40);
+    const before = scene.state;
+    expect(scene.canUndoRevert).toBe(false);
+    scene.revertBack(30);
+    expect(scene.state.timeS).toBeLessThan(before.timeS);
+    expect(scene.canUndoRevert).toBe(true);
+    scene.undoRevert();
+    expect(scene.state).toBe(before);
+    // Its history came back too: reverting again works from there.
+    expect(scene.canRevertBack(30)).toBe(true);
+  });
 });

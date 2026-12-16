@@ -265,6 +265,51 @@ export class FlightScene {
     this.selected = 0;
     this.patchesKey = '';
     this.view.clearEffects();
+    this.undo = null;
+  }
+
+  /** 2026-12-16 (the user: "un revert"): the flight as it was just before the last revert, to go back to it. */
+  private undo: {
+    world: WorldState;
+    revertPoint: WorldState;
+    trail: TrailEntry[];
+    realS: number;
+    burnPoint: WorldState | null;
+    liftedOff: boolean;
+    highestAltitudeM: number;
+    topSpeedMS: number;
+  } | null = null;
+
+  private keepUndo(): NonNullable<FlightScene['undo']> {
+    return {
+      world: this.world,
+      revertPoint: this.revertPoint,
+      trail: this.trail,
+      realS: this.realS,
+      burnPoint: this.burnPoint,
+      liftedOff: this.liftedOff,
+      highestAltitudeM: this.highestAltitudeM,
+      topSpeedMS: this.topSpeedMS,
+    };
+  }
+
+  /** Whether the last revert can be undone (nothing else has replaced the flight since). */
+  get canUndoRevert(): boolean {
+    return this.undo !== null;
+  }
+
+  /** Undoes the last revert: the flight returns to where it was when the revert was chosen, its history with it. */
+  undoRevert(): void {
+    const undo = this.undo;
+    if (!undo) return;
+    this.load(undo.world);
+    this.revertPoint = undo.revertPoint;
+    this.trail = undo.trail;
+    this.realS = undo.realS;
+    this.burnPoint = undo.burnPoint;
+    this.liftedOff = undo.liftedOff;
+    this.highestAltitudeM = undo.highestAltitudeM;
+    this.topSpeedMS = undo.topSpeedMS;
   }
 
   /** Figures for the flight summary. */
@@ -283,8 +328,10 @@ export class FlightScene {
   /** Puts the world back to how it was at lift-off (or at the start, if it has not lifted off). */
   revertToLaunch(): void {
     const world = this.revertPoint;
+    const undo = this.keepUndo();
     this.load(world);
     this.revertPoint = world;
+    this.undo = undo;
   }
 
   /** Whether there is somewhere to go back to: `burn` (before the last burn) or a number of seconds of real (played) time. */
@@ -314,7 +361,9 @@ export class FlightScene {
     const kept = this.trail.filter((entry) => entry.world.timeS < target.timeS);
     // Real time goes back with the flight, so the next "30 s ago" counts from the point returned to.
     const realS = point ? point.realS : (kept.at(-1)?.realS ?? this.realS);
+    const undo = this.keepUndo();
     this.load(target);
+    this.undo = undo;
     this.revertPoint = launchPoint;
     this.liftedOff = lifted;
     this.trail = kept;
