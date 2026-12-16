@@ -7,6 +7,16 @@ type MapGesture =
   | { kind: 'handle'; part: Exclude<NodePart, 'node'>; startX: number; startY: number; x: number; y: number };
 
 /**
+ * How fast a pulled handle changes the burn (m/s per second) for a pull of `pulledPx` along its direction. 2026-12-16 (the
+ * user: "make them move when dragged a little"): a linear part so a small pull already does something (10 px: about 7 m/s
+ * a second, was 2), with the squared part kept for big pulls. A dead zone of 2 px ignores a hand's tremble.
+ */
+export function handlePullRateMS(pulledPx: number): number {
+  const px = Math.sign(pulledPx) * Math.max(0, Math.abs(pulledPx) - 2);
+  return 0.6 * px + 0.02 * px * Math.abs(px);
+}
+
+/**
  * Mouse control of the map: drag to pan, click a body or vessel to center on
  * it, click the orbit for a menu (place a node there, or warp there), drag
  * the node along the orbit, and pull its handles to set the burn.
@@ -41,7 +51,8 @@ export class MapControls {
     if (gesture?.kind !== 'handle' || !node) return;
     const direction = this.mapView.handleDirection(node, gesture.part);
     const pulledPx = (gesture.x - gesture.startX) * direction.x + (gesture.y - gesture.startY) * direction.y;
-    const changeMS = 0.02 * pulledPx * Math.abs(pulledPx) * frameS;
+    this.mapView.setHandlePull(gesture.part, pulledPx);
+    const changeMS = handlePullRateMS(pulledPx) * frameS;
     if (gesture.part === 'prograde') this.scene.adjustNode(changeMS, 0);
     if (gesture.part === 'retrograde') this.scene.adjustNode(-changeMS, 0);
     if (gesture.part === 'radialOut') this.scene.adjustNode(0, changeMS);
@@ -58,15 +69,6 @@ export class MapControls {
     else if (part) {
       this.gesture = { kind: 'handle', part, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY };
     } else this.gesture = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false };
-  }
-
-  /** The node's handle under a screen position, if any (for the mouse wheel); the node itself counts as its prograde handle. */
-  handleAt(screenX: number, screenY: number): Exclude<NodePart, 'node'> | null {
-    const { open, canEditNode } = this.state();
-    const node = this.frame?.node;
-    if (!open || !canEditNode || !node) return null;
-    const part = this.mapView.pickNode(node, screenX, screenY);
-    return part === 'node' ? 'prograde' : part;
   }
 
   private onMove(event: PointerEvent): void {
@@ -97,6 +99,7 @@ export class MapControls {
   private onUp(event: PointerEvent): void {
     const gesture = this.gesture;
     this.gesture = null;
+    if (gesture?.kind === 'handle') this.mapView.setHandlePull(null);
     if (gesture?.kind !== 'pan' || gesture.moved || !this.frame) return;
     // Milestone LF: a click on an event icon (Ap, Pe, SOI, impact...) pins or unpins its label.
     if (this.mapView.togglePinAt(event.clientX, event.clientY)) return;

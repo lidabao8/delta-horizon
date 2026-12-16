@@ -1347,16 +1347,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     (event) => {
       event.preventDefault();
       if (mode !== 'flight' && mode !== 'tracking') return;
-      // Over a node handle, the wheel changes that part of the burn instead of zooming.
-      const handle = mapOpen ? mapControls.handleAt(event.clientX, event.clientY) : null;
-      if (handle) {
-        const component = handle === 'prograde' || handle === 'retrograde' ? 'prograde' : 'radial';
-        const along = handle === 'retrograde' || handle === 'radialIn' ? -1 : 1;
-        const sign = (event.deltaY < 0 ? 1 : -1) * along;
-        editNode((node) => nudgeNode(node, component, sign * nodeStepMS(event)));
-        mapControls.nodeSelected = true;
-        return;
-      }
+      // 2026-12-16 (the user): the wheel always zooms, also over a node's handles; handles are set by dragging only.
       // Milestone LF (SFS style): one continuous zoom. Out past the flight view's farthest, the map takes over at the same
       // scale on the flown vessel; back in on the vessel past that scale, the flight view takes over again.
       // 2026-12-12: every step glides in over a few frames, and the views hand over when the glide reaches the meeting scale.
@@ -1405,6 +1396,16 @@ export async function startGame(root: HTMLElement): Promise<void> {
         onChoose: () => {
           scene.placeNodeAt(nu);
           mapControls.nodeSelected = true;
+        },
+      });
+    }
+    // 2026-12-16: on the path after the chain's last node, a click adds the next node there.
+    if (orbit > 0 && canEditNode && scene.canAddNodeOnMapOrbit(orbit)) {
+      choices.push({
+        label: 'Add node here',
+        onChoose: () => {
+          if (scene.addNodeOnMapOrbit(orbit, nu)) mapControls.nodeSelected = true;
+          else messages.show('The vessel will not reach that point.');
         },
       });
     }

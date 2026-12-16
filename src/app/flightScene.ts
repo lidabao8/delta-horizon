@@ -991,6 +991,7 @@ export class FlightScene {
     const orbits: MapOrbit[] = [];
     const straight: MapStraightPath[] = [];
     this.orbitTimings = [];
+    this.orbitLegs = [];
     let crashed = false;
     for (const [legIndex, leg] of prediction.legs.entries()) {
       if (crashed) break;
@@ -1009,6 +1010,7 @@ export class FlightScene {
         }
         orbits.push(orbit);
         this.orbitTimings[orbits.length - 1] = timings[timings.length - 1]!;
+        this.orbitLegs[orbits.length - 1] = legIndex === prediction.legs.length - 1 && legIndex > 0 ? 'last' : legIndex;
         if (patch.end === 'impact' || orbit.markers.some((marker) => marker.kind === 'impact')) {
           crashed = true;
           break;
@@ -1269,6 +1271,30 @@ export class FlightScene {
   /** When the flown vessel reaches the point at true anomaly `nu` of the map's orbit `orbit`; null if it will not. */
   timeOnMapOrbit(orbit: number, nu: number): number | null {
     return this.orbitTimings[orbit]?.(nu) ?? null;
+  }
+
+  /** For each orbit of the last map frame, its leg of the chain ('last': the path after the final node). */
+  private orbitLegs: (number | 'last')[] = [];
+
+  /** Whether a click on the map's orbit `orbit` can add a node there: the path after the chain's last node (2026-12-16). */
+  canAddNodeOnMapOrbit(orbit: number): boolean {
+    return this.orbitLegs[orbit] === 'last' && this.editedNodes.length > 0;
+  }
+
+  /**
+   * Adds a node after the chain's last one where the planned path reaches the point `nu` of the map's orbit `orbit`, and
+   * selects it (2026-12-16, the user: "chain multiple nodes"). Returns false if the path does not reach that point.
+   */
+  addNodeOnMapOrbit(orbit: number, nu: number): boolean {
+    if (!this.canAddNodeOnMapOrbit(orbit)) return false;
+    const atS = this.timeOnMapOrbit(orbit, nu);
+    const nodes = this.editedNodes;
+    const last = nodes[nodes.length - 1];
+    if (atS === null || !last || atS <= last.timeS) return false;
+    this.setNode(nodes.length, { timeS: atS, progradeMS: 0, radialMS: 0 });
+    if (this.editedNodes.length !== nodes.length + 1) return false;
+    this.selected = nodes.length;
+    return true;
   }
 
   /** When the flown vessel next reaches a point of its orbit, given by its true anomaly; null if it will not. */

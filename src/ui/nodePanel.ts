@@ -87,7 +87,7 @@ export class NodePanel {
     const stepper = (label: string, component: NodeComponent): TextCell => {
       const row = el('div', 'node-row');
       const value = el('span', 'node-value', '—');
-      const hint = 'Click: 10 m/s · Shift: 100 m/s · Alt: 1 m/s. The mouse wheel over its handle on the map works too.';
+      const hint = 'Click: 10 m/s · Shift: 100 m/s · Alt: 1 m/s. Dragging a handle on the map works too.';
       row.append(
         el('span', 'readout-label', label),
         button('−', `Less ${label.toLowerCase()} Δv. ${hint}`, (event) => actions.nudge(component, -1, event)),

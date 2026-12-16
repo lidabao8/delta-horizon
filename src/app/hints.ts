@@ -169,7 +169,7 @@ export function hintText(id: HintId, key: (action: Action) => string, bodyName: 
           'The solid line is your path; Ap and Pe mark its highest and lowest points. ' +
           (context.maneuverNodes === false
             ? 'Click on your path to warp to that point. Planning burns on the map comes with the Orbital navigation research. '
-            : 'Click on your path to place a maneuver node there (or to warp there). Click the node to open its panel: its buttons, or the mouse wheel over a handle, set the burn exactly; dragging a handle works too. Prograde and retrograde change the far side of the orbit, radial tilts it. Around Cradle, the Lumen transfer panel places the node for Lumen with one click. ') +
+            : 'Click on your path to place a maneuver node there (or to warp there). Click the node to open its panel: its buttons set the burn exactly; dragging a handle works too. Click the dashed path after a node to add the next one. Prograde and retrograde change the far side of the orbit, radial tilts it. Around Cradle, the Lumen transfer panel places the node for Lumen with one click. ') +
           `Scroll to zoom and drag to look around; ${key('toggleMapScope')} switches between this view and the whole system. ${key('toggleMap')} goes back to the flight view.`,
       };
     case 'firstNode':

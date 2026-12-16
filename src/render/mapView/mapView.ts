@@ -17,6 +17,11 @@ export { TITANUS_RINGS, type MapRingBand, type MapRings } from './gasGiantMap';
 import { sampleConic } from './conicPath';
 import { createThrustPathLayer } from './thrustPathLayer';
 import { dottedRingSegments } from './dottedRing';
+import { dashPolyline } from './dashLine';
+
+/** The planned orbit's dashes and gaps on screen (2026-12-16: exact, evenly spaced). */
+const DASH_PX = 9;
+const DASH_GAP_PX = 7;
 import { mouseShare, panAfterZoom } from './zoomAbout';
 import { easeZoom as easeZoomStep } from '../camera';
 import type { ThrustPathPoint } from '../../sim/world/thrustPath';
@@ -162,6 +167,8 @@ export interface MapFrame {
 }
 
 const HANDLE_DISTANCE_PX = 40;
+/** How far a held handle can be drawn out past its rest place (2026-12-16). */
+const HANDLE_PULL_MAX_PX = 90;
 /** How close the pointer must be to a handle's centre to grab it (the handles are drawn 7 px across). */
 const HANDLE_HIT_PX = 16;
 const HANDLE_NAMES = { node: 'Node', prograde: 'Prograde', retrograde: 'Retrograde', radialOut: 'Radial out', radialIn: 'Radial in' } as const;
@@ -654,7 +661,8 @@ export class MapView {
     for (const [index, orbit] of frame.orbits.entries()) {
       const fadeFrom = orbit.style === 'current' && flown ? this.toScreen(flown.position) : null;
       // 2026-12-01: later patches (past a change of sphere) can be clicked too, to warp there.
-      const pick = orbit.style === 'current' || orbit.style === 'later' ? index : null;
+      // 2026-12-16: the planned path too, to add the next node of the chain on it.
+      const pick = orbit.style === 'current' || orbit.style === 'later' || orbit.style === 'planned' ? index : null;
       this.drawConic(orbit.shape, orbit.centre, orbit.maxRadiusM, STYLE_COLORS[orbit.style], 2, orbit.range, pick, orbit.style === 'planned', fadeFrom);
     }
     const margin = 100;
@@ -885,10 +893,19 @@ export class MapView {
     return { x: sign * axis.x, y: -sign * axis.y };
   }
 
+  /** The handle being pulled and how far along its direction (px), drawn where the pointer holds it (2026-12-16). */
+  private pull: { part: NodePart; px: number } | null = null;
+
+  /** Draws a held handle moved out (or in) along its direction by `px`, so it visibly follows the drag; null when let go. */
+  setHandlePull(part: NodePart | null, px = 0): void {
+    this.pull = part ? { part, px: Math.max(12 - HANDLE_DISTANCE_PX, Math.min(HANDLE_PULL_MAX_PX, px)) } : null;
+  }
+
   private handlePositions(node: MapNode, centre: Vec2): Record<Exclude<NodePart, 'node'>, Vec2> {
     const at = (part: Exclude<NodePart, 'node'>): Vec2 => {
       const direction = this.handleDirection(node, part);
-      return { x: centre.x + direction.x * HANDLE_DISTANCE_PX, y: centre.y + direction.y * HANDLE_DISTANCE_PX };
+      const distance = HANDLE_DISTANCE_PX + (this.pull?.part === part ? this.pull.px : 0);
+      return { x: centre.x + direction.x * distance, y: centre.y + direction.y * distance };
     };
     return { prograde: at('prograde'), retrograde: at('retrograde'), radialOut: at('radialOut'), radialIn: at('radialIn') };
   }
@@ -1007,25 +1024,20 @@ export class MapView {
     }
 
     // A dashed line (Milestone LF: the planned orbit): dashes measured along the screen, so they stay even at any zoom.
-    const DASH_PX = 9;
-    let along = 0;
+    if (dashed) {
+      // 2026-12-16: exact dashes carried across samples (they used to follow the sample spacing, so they came out uneven).
+      for (const s of dashPolyline(points, DASH_PX, DASH_GAP_PX)) this.lines.moveTo(s.x0, s.y0).lineTo(s.x1, s.y1);
+      this.lines.stroke({ width, color, cap: 'butt' });
+      return;
+    }
     this.lines.moveTo(points[0]!.x, points[0]!.y);
     for (let i = 1; i < points.length; i += 1) {
-      const a = points[i - 1]!;
       const b = points[i]!;
       if (b.gap) {
         this.lines.moveTo(b.x, b.y);
         continue;
       }
-      if (!dashed) {
-        this.lines.lineTo(b.x, b.y);
-        continue;
-      }
-      const length = Math.hypot(b.x - a.x, b.y - a.y);
-      const on = Math.floor(along / DASH_PX) % 2 === 0;
-      along += length;
-      if (on) this.lines.lineTo(b.x, b.y);
-      else this.lines.moveTo(b.x, b.y);
+      this.lines.lineTo(b.x, b.y);
     }
     this.lines.stroke({ width, color });
   }
