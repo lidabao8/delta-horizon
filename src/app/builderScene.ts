@@ -1,5 +1,6 @@
 import { withStoredPlaces } from '../sim/vessel/placement';
 import { isSurfaceMounted } from '../sim/vessel/surfaceMount';
+import { twinOnTable } from './builderTwins';
 import { beyond, growthOf, flipped, lift, moveParts, pairTwins, newPiece, placedParts, placeStrut, removeParts, renamed, reorient, resizePlaced, rootOf, turned, twinOf, rectsOf, type Retreed } from '../sim/vessel/freeBuilder';
 import type { BuilderHandle, BuilderMarkers, BuilderView } from '../render/builderView/builderView';
 import { boundsOf, boxesOverlap, crossesAxis, FINE_GRID_M, GRID_M, gridMove, movedBox, type Box } from './builderGrid';
@@ -1494,7 +1495,7 @@ export class BuilderScene {
       const piece = pieceFrom(mine);
       this.startCarry('new', { ...piece, parts: piece.parts.map((member, index) => (index === 0 ? (({ mirror: _m, stage: _s, ...rest }) => rest)(member) : member)) as Blueprint['parts'] }, present, grab);
     } else {
-      const twinPart = this.symmetric && part.mirror !== undefined ? parts.find((candidate) => candidate.id === part.mirror) : undefined;
+      const twinPart = this.symmetric ? twinOnTable(parts, part) : undefined;
       const theirs = twinPart ? withInstruments(twinPart.id) : [];
       const lifted = new Set([...mine, ...theirs].map((member) => member.id));
       const base = this.settled(parts.filter((candidate) => !lifted.has(candidate.id)), present, BuilderScene.rootIdOf(present), present.blank ? [] : present.design.parts.map((member) => member.id));
