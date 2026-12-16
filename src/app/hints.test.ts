@@ -129,7 +129,7 @@ describe('one-time hints', () => {
     // Milestone 4b: faster warp and why it refuses, warp to a point, the node panel, the Lumen helper.
     expect(hintText('aboveAtmosphere', key, () => 'Cradle', context()).body).toMatch(/16×.*only up to 4× while an engine runs/s);
     expect(hintText('stableOrbit', key, () => 'Cradle', context()).body).toMatch(/Ap and Pe buttons/);
-    expect(hintText('mapOpened', key, () => 'Cradle', context()).body).toMatch(/warp there.*panel.*mouse wheel.*Lumen transfer/s);
+    expect(hintText('mapOpened', key, () => 'Cradle', context()).body).toMatch(/warp there.*panel.*dragging a handle.*Lumen transfer/s);
     expect(hintText('mapOpened', key, () => 'Cradle', context({ maneuverNodes: false })).body).toMatch(/warp to that point/);
     expect(hintText('firstNode', key, () => 'Cradle', context()).body).toMatch(/Warp to node/);
     expect(hintText('encounter', key, () => 'Lumen', context()).body).toMatch(/SOI under the clock/);
