@@ -3,9 +3,10 @@ import { acrossSpanM, alongSpanM, fuelOf, partUp, type Assembly, type Propellant
 /**
  * Which tanks feed which engines, and in what order.
  *
- * - **Fire:** an engine can fire only when nothing is joined to its nozzle
- *   face and nothing lies in the plume beyond it (`canFire`). For an engine
- *   standing upright that is the old rule: the last part of its column.
+ * - **Fire:** every engine can fire (2026-12-16). One whose nozzle is not clear
+ *   (`canFire` false: a part joined to its nozzle face or lying in the plume)
+ *   fires anyway, and its exhaust heats the part in the way (`plumeTarget`).
+ *   Until then it could fire only when clear: the last part of its column.
  * - **Reach:** an engine draws on every tank it reaches by walking the
  *   attachment tree. A stack decoupler is a wall. A radial decoupler with
  *   crossfeed on lets propellant flow inward only: an engine on its parent's
@@ -111,7 +112,8 @@ function topology(assembly: Assembly): Topology {
     return reach;
   };
 
-  const engines = assembly.allParts.filter((part) => part.def.engine !== undefined && canFire(assembly, part)).map((part) => ({ part, reach: reachOf(part) }));
+  // 2026-12-16 (the user): every engine fires, a blocked one too; its exhaust heats the part in the way (`plumeTarget`).
+  const engines = assembly.allParts.filter((part) => part.def.engine !== undefined).map((part) => ({ part, reach: reachOf(part) }));
 
   const thrusters = assembly.sideParts.filter((part) => part.def.rcs !== undefined).map((part) => ({ part, reach: reachOf(part) }));
 
@@ -130,7 +132,7 @@ function topology(assembly: Assembly): Topology {
   return found;
 }
 
-/** The engines that can fire (the last part of a column), each with the tanks it reaches in walk order. */
+/** The engines that can fire (every engine since 2026-12-16), each with the tanks it reaches in walk order. */
 export const fireableEngines = (assembly: Assembly): Topology['engines'] => topology(assembly).engines;
 
 /** The vessel's RCS blocks, each with the tanks it reaches in walk order. Empty for most vessels. */

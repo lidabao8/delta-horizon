@@ -25,6 +25,7 @@ import { activeFeet, hardContactShape, restingPose, standingPose } from './stand
 import { legsMoving, legsOut, settledLegs } from './legs';
 import { activeEngine, nextStageToFire } from '../vessel/staging';
 import { drainPools, feedPlan, fireableEngines, type FeedPlan, type PlannedEngine } from '../vessel/feed';
+import { plumeTarget } from '../vessel/plume';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { nodeInfo, nodeVector } from './maneuverInfo';
@@ -883,6 +884,9 @@ function advanceFlying(
           rejectW -= taken;
         }
         engineWatts[engine.part.instanceId] = (engineWatts[engine.part.instanceId] ?? 0) + watts;
+        // 2026-12-16: a blocked engine's exhaust plays on the part in its way and heats it, until it burns off.
+        const target = tuning.heat.plumeHeatFraction !== undefined ? plumeTarget(assembly, engine.part) : null;
+        if (target) engineWatts[target.instanceId] = (engineWatts[target.instanceId] ?? 0) + jetWatts * tuning.heat.plumeHeatFraction!;
       }
     }
     // The day side of a body with surface heat (Ember) heats every part, near the ground (Milestone 11d).

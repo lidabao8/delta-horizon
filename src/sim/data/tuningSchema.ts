@@ -98,6 +98,8 @@ export const TuningSchema = z
         blackoutFluxWm2: positive.optional(),
         /** Heat a burning engine puts into its own part, as a fraction of its jet power (thrust × exhaust speed / 2) (Milestone 10). Absent: none. */
         engineHeatFraction: positive.optional(),
+        /** Heat a burning engine's exhaust puts into the part in its way (`plumeTarget`), as a fraction of its jet power (2026-12-16). Absent: none. */
+        plumeHeatFraction: positive.optional(),
       })
       .optional(),
     /** Structure (Milestone 10): what a joint carries per square meter of its smaller face (N/m²), and the most dynamic pressure a part takes unless it says otherwise (Pa). */

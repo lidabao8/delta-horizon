@@ -35,10 +35,12 @@ describe('the feed plan', () => {
     ]);
     for (const blueprint of [starterRocket(), threeTanks]) {
       const assembly = staged(blueprint);
-      expect(fireableEngines(assembly).map((engine) => engine.part.instanceId)).toEqual([assembly.core.at(-1)!.instanceId]);
+      // 2026-12-16: every engine can fire, the ones above a decoupler too (their exhaust heats it); the bottom one is among them.
+      expect(fireableEngines(assembly).map((engine) => engine.part.instanceId)).toContain(assembly.core.at(-1)!.instanceId);
       const plan = feedPlan(assembly, fullPropellant(assembly));
-      expect(plan.pools).toHaveLength(1);
-      expect(ids(plan.pools[0]!.tanks)).toEqual(ids(feedingTanks(assembly)));
+      // One pool per stage's engine now; the bottom engine's pool is the tanks above it up to the decoupler.
+      const bottom = plan.engines.find((engine) => engine.part.instanceId === assembly.core.at(-1)!.instanceId)!;
+      expect(ids(plan.pools[bottom.pool!]!.tanks)).toEqual(ids(feedingTanks(assembly)));
     }
     expect(ids(feedingTanks(staged(threeTanks)))).toEqual(['c', 'b', 'a']);
   });
@@ -71,8 +73,8 @@ describe('the feed plan', () => {
     const assembly = assemble(blueprint, catalog);
     expect(tankDropStage(assembly, 'core')).toBe(2);
     expect(tiersOf(assembly)['engine']).toEqual(['bt-l', 'bt-r']);
-    // The upper stage's engine has the decoupler below it, so it cannot fire until that drops.
-    expect(fireableEngines(assembly).map((engine) => engine.part.instanceId)).toEqual(['engine', 'be-l', 'be-r']);
+    // 2026-12-16: the upper stage's engine has the decoupler below it, and can fire anyway (into it).
+    expect(fireableEngines(assembly).map((engine) => engine.part.instanceId)).toEqual(['upper-engine', 'engine', 'be-l', 'be-r']);
   });
 
   it('lets crossfeed flow inward only: a booster engine never reaches the core', () => {
