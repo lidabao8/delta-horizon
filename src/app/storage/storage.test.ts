@@ -102,7 +102,8 @@ describe('GameStore', () => {
     expect(fileName).toBe('Voyage onetwo.deltahorizon.json');
     const imported = await store.importGame(JSON.parse(JSON.stringify(data)), '"voyage.json"');
     expect(imported.id).not.toBe(game.id);
-    expect(imported.name).toBe('Voyage: one/two');
+    // 2026-12-16: beside the original it is numbered, so the two are told apart.
+    expect(imported.name).toBe('Voyage: one/two (2)');
 
     const saves = await store.listSaves(imported.id);
     expect(saves.map((save) => save.name).sort()).toEqual(['Autosave', 'In orbit']);

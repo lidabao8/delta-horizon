@@ -992,7 +992,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     extras?: GameExtras,
   ): void => {
     const career = kind !== 'sandbox';
-    store.createGame(name).then(
+    store.createGame(name, kind).then(
       (game) => {
         currentGame = game;
         const preRules = rulesFor(preset, sim.catalog, kind === 'science');

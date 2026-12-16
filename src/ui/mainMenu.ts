@@ -1,5 +1,6 @@
 import type { GameRecord, SaveSummary } from '../app/storage/gameStore';
 import { TextCell, el } from './dom';
+import { MODE_NAMES, numberedNames } from './gameList';
 import { formatGameDate } from './format';
 import {
   attachMenuNavigation,
@@ -323,10 +324,13 @@ export class MainMenu {
     const games = await this.actions.listGames();
     const list = el('div', 'library-list');
     if (games.length === 0) list.append(el('div', 'builder-empty', 'No saved games yet.'));
+    // 2026-12-16: games that share a name are numbered by age, and each shows its kind.
+    const numbered = numberedNames(games);
     for (const game of games) {
       const row = el('div', 'library-item');
       const text = el('div', 'library-name');
-      text.append(el('div', undefined, game.name), el('div', 'library-tag', `Last played ${when(game.lastPlayedAt)}`));
+      const mode = game.mode ? `${MODE_NAMES[game.mode]} · ` : '';
+      text.append(el('div', undefined, numbered.get(game.id) ?? game.name), el('div', 'library-tag', `${mode}Last played ${when(game.lastPlayedAt)}`));
       row.append(
         text,
         smallButton('Saves', () => void this.showSaves(game)),

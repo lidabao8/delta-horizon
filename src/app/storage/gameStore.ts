@@ -9,6 +9,27 @@ export interface GameRecord {
   readonly name: string;
   readonly createdAt: number;
   readonly lastPlayedAt: number;
+  /** 2026-12-16: which kind of game it is, kept from its saves (absent on a game with no saves, or from before). */
+  readonly mode?: GameMode;
+}
+
+/** The three kinds of game, as the load screen names them. */
+export type GameMode = 'career' | 'science' | 'sandbox';
+
+/** A world's kind of game: no career is a sandbox; a career under Science rules is a science game. */
+export function gameModeOf(world: { readonly career?: unknown; readonly rules?: { readonly scienceMode?: boolean } }): GameMode {
+  if (world.career == null) return 'sandbox';
+  return world.rules?.scienceMode ? 'science' : 'career';
+}
+
+/** A name not taken by any of `taken`: the name itself, or with " (2)", " (3)" ... after it (2026-12-16). */
+export function uniqueName(name: string, taken: readonly string[]): string {
+  const used = new Set(taken.map((other) => other.trim().toLowerCase()));
+  if (!used.has(name.trim().toLowerCase())) return name;
+  for (let n = 2; ; n += 1) {
+    const candidate = `${name} (${n})`;
+    if (!used.has(candidate.toLowerCase())) return candidate;
+  }
 }
 
 /** A game keeps its newest three autosaves (Milestone UX), one quicksave and any number of named manual saves. */
@@ -56,12 +77,27 @@ export class GameStore {
   /** Every game, most recently played first. */
   async listGames(): Promise<GameRecord[]> {
     const games = await getAllRecords<GameRecord>(GAME_STORE);
+    // A game from before modes were kept takes its mode from its newest save, once, and keeps it.
+    const missing = games.filter((game) => !game.mode);
+    if (missing.length > 0) {
+      const saves = await getAllRecords<SaveRecord>(SAVE_STORE);
+      for (const [index, game] of games.entries()) {
+        if (game.mode) continue;
+        const newest = saves.filter((save) => save.gameId === game.id).sort((a, b) => b.savedAt - a.savedAt)[0];
+        const world = (newest?.file as { world?: { career?: unknown; rules?: { scienceMode?: boolean } } } | undefined)?.world;
+        if (!world) continue;
+        const withMode: GameRecord = { ...game, mode: gameModeOf(world) };
+        await putRecord(GAME_STORE, withMode);
+        games[index] = withMode;
+      }
+    }
     return games.sort((a, b) => b.lastPlayedAt - a.lastPlayedAt);
   }
 
-  async createGame(name: string): Promise<GameRecord> {
+  async createGame(name: string, mode?: GameMode): Promise<GameRecord> {
     const now = Date.now();
-    const game: GameRecord = { id: newId('game'), name: name.trim() || 'New game', createdAt: now, lastPlayedAt: now };
+    const taken = (await getAllRecords<GameRecord>(GAME_STORE)).map((game) => game.name);
+    const game: GameRecord = { id: newId('game'), name: uniqueName(name.trim() || 'New game', taken), createdAt: now, lastPlayedAt: now, ...(mode ? { mode } : {}) };
     await putRecord(GAME_STORE, game);
     return game;
   }
@@ -104,7 +140,7 @@ export class GameStore {
     };
     await putRecord(SAVE_STORE, record);
     const game = await getRecord<GameRecord>(GAME_STORE, gameId);
-    if (game) await putRecord(GAME_STORE, { ...game, lastPlayedAt: record.savedAt });
+    if (game) await putRecord(GAME_STORE, { ...game, lastPlayedAt: record.savedAt, mode: gameModeOf(contents.world) });
     const { file: _file, ...summary } = record;
     return summary;
   }
