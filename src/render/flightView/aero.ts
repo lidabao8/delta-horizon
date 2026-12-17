@@ -8,12 +8,25 @@ export function aeroTargets(mach: number, dynamicPressurePa: number, pressureFra
   // Condensation needs thick, damp air: strongest low down, gone above about a tenth of sea-level pressure.
   const thick = Math.min(1, Math.max(0, (pressureFraction - 0.05) / 0.35));
   const vapor = thick * Math.exp(-(((mach - 1.0) / 0.09) ** 2));
-  // The shock (2026-12-17): full from about Mach 1.45 once the air gives a few kPa of dynamic pressure, so it shows in thin air
-  // high up too; smooth ramps, so it never switches on in a step. Re-entry plasma dims it but doesn't hide it.
-  const shock = smoothstep01((mach - 1.05) / 0.4) * smoothstep01(Math.sqrt(Math.max(0, dynamicPressurePa) / 3000)) * (1 - 0.6 * reentry);
-  const streaks = Math.min(1, Math.max(0, (dynamicPressurePa - 6000) / 30000)) * (1 - reentry * 0.8);
+  // The shock (2026-12-17): full from about Mach 1.45 once the air gives a few kPa of dynamic pressure; smooth ramps, so it never
+  // switches on in a step. Re-entry plasma dims it but doesn't hide it. Sixth round: it fades away as the air thins (`airFade`).
+  const air = airFade(pressureFraction);
+  const shock = smoothstep01((mach - 1.05) / 0.4) * smoothstep01(Math.sqrt(Math.max(0, dynamicPressurePa) / 3000)) * (1 - 0.6 * reentry) * air;
+  const streaks = Math.min(1, Math.max(0, (dynamicPressurePa - 6000) / 30000)) * (1 - reentry * 0.8) * air;
   return { vapor, shock, streaks };
 }
+
+/**
+ * How much of the Mach effects the air can show, 0..1, from its pressure as a fraction of sea level (2026-12-17, sixth round: the
+ * user asked that the effects fade away as the atmosphere thins). Smooth all the way: about 0.99 at half of sea level, 0.86 at
+ * 0.16, 0.46 at 0.05, 0.12 at 0.01, nothing in vacuum.
+ */
+export function airFade(pressureFraction: number): number {
+  return 1 - Math.exp(-Math.max(0, pressureFraction) / AIR_FADE_FRACTION);
+}
+
+/** The air pressure (fraction of sea level) at which the Mach effects show at about 63%. */
+export const AIR_FADE_FRACTION = 0.08;
 
 /** 0 at or below 0, 1 at or above 1, smooth (no corner) between. */
 function smoothstep01(t: number): number {
@@ -21,8 +34,11 @@ function smoothstep01(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
-/** The dynamic pressure (Pa) at which the air carries about 63% of a hot hull's re-entry glow (`reentryTarget`). */
-export const PLASMA_AIR_PA = 25;
+/**
+ * The dynamic pressure (Pa) at which the air carries about 63% of a hot hull's re-entry glow (`reentryTarget`). Sixth round
+ * (2026-12-17): 1 kPa (was 25 Pa), so the glow fades gradually as the air thins on the way up, not only at the very top.
+ */
+export const PLASMA_AIR_PA = 1000;
 
 /**
  * How strong the re-entry plasma wants to be, before easing: the ram heating of thick air at high speed, or the heat already in

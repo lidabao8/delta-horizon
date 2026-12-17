@@ -1,7 +1,11 @@
 import { Container, GlProgram, Mesh, MeshGeometry, type Renderer, Shader } from 'pixi.js';
 import { FLOW_ROWS, type FlowRows } from './flowRows';
+import { PROFILE_N, type FlowCurve } from './flowProfile';
 
 /**
+ * 2026-12-17, sixth round: the face, the shock and the sheath are smooth curves (`flowProfile.ts`) read as splines, with lines
+ * measured by true distance (even width all round), and every quad fades out before its edges.
+ *
  * The flow shader (2026-12-17, step 2 of the smooth flow effects): the re-entry envelope, the hot rim and its halo, the vapor shell
  * and the shock envelope drawn by a fragment shader from the vessel's real silhouette (`flowRows.ts`), so they fit any shape with
  * soft edges and nothing to tear or overlap. One quad per effect layer, in the flow frame (x downstream, y across); colours match
@@ -32,6 +36,7 @@ void main(void) {
 `;
 
 const ROW_VECS = FLOW_ROWS / 2;
+const CURVE_VECS = (3 * PROFILE_N) / 4;
 
 const fragment = /* glsl */ `#version 300 es
 precision highp float;
@@ -40,12 +45,16 @@ out vec4 finalColor;
 
 uniform vec4 uColor;
 uniform int uMode;
-// Rows: (front, back) of row 2i in xy, of row 2i + 1 in zw.
+// The quad's area in the flow frame (x, y, width, height), m: everything fades out before its edges.
+uniform vec4 uDomain;
+// Rows: (front, back) of row 2i in xy, of row 2i + 1 in zw. Used only to keep the effects off the hull itself.
 uniform vec4 uRows[${ROW_VECS}];
 // yMin, yMax, the silhouette's front and back.
 uniform vec4 uSpan;
-// Each row's exposure to the oncoming air (flowRows.ts), four rows a vector.
-uniform vec4 uExpose[${FLOW_ROWS / 4}];
+// The smooth curves (flowProfile.ts), ${PROFILE_N} samples each, four a vector: the face, the shock, the plasma sheath.
+uniform vec4 uCurves[${CURVE_VECS}];
+// Each curve's grid reaches from -half to +half across the flow: face, shock, sheath half widths.
+uniform vec4 uCurveHalf;
 // Re-entry: alpha (fade × brightness), envelope length, spread, lead.
 uniform vec4 uLook;
 // Re-entry: rim thickness, colour shift (0..1), shimmer (-1..1), unused.
@@ -58,6 +67,7 @@ uniform vec4 uAero2;
 uniform vec4 uAnim;
 
 const int ROWS = ${FLOW_ROWS};
+const int CURVE_N = ${PROFILE_N};
 const float EMPTY = 1.0e4;
 
 vec2 rowAt(int i) {
@@ -65,11 +75,12 @@ vec2 rowAt(int i) {
   return (i - (i / 2) * 2) == 0 ? v.xy : v.zw;
 }
 
-// The silhouette's (front, back) across the flow at y, between rows; an empty place gives front > back.
-vec2 profileAt(float y) {
+// The silhouette's (front, back, how much of it is there 0..1) across the flow at y, between rows. Next to an empty row it fades
+// out over the middle half of the gap instead of switching, so the edge it makes never jumps a row at a time.
+vec3 profileAt(float y) {
   float span = max(uSpan.y - uSpan.x, 1.0e-4);
   float f = (y - uSpan.x) / span * float(ROWS - 1);
-  if (f < -0.5 || f > float(ROWS - 1) + 0.5) return vec2(EMPTY, -EMPTY);
+  if (f < -0.5 || f > float(ROWS - 1) + 0.5) return vec3(EMPTY, -EMPTY, 0.0);
   f = clamp(f, 0.0, float(ROWS - 1));
   int i0 = int(floor(f));
   int i1 = min(i0 + 1, ROWS - 1);
@@ -78,10 +89,10 @@ vec2 profileAt(float y) {
   vec2 b = rowAt(i1);
   bool ea = a.x > a.y;
   bool eb = b.x > b.y;
-  if (ea && eb) return vec2(EMPTY, -EMPTY);
-  if (ea) return t > 0.5 ? b : vec2(EMPTY, -EMPTY);
-  if (eb) return t < 0.5 ? a : vec2(EMPTY, -EMPTY);
-  return mix(a, b, t);
+  if (ea && eb) return vec3(EMPTY, -EMPTY, 0.0);
+  if (ea) return vec3(b, smoothstep(0.25, 0.75, t));
+  if (eb) return vec3(a, 1.0 - smoothstep(0.25, 0.75, t));
+  return vec3(mix(a, b, t), 1.0);
 }
 
 // Soft fall-off past the silhouette's outermost rows, so its sides have no hard edge.
@@ -124,108 +135,61 @@ vec4 airColor(float t) {
   return t < 0.25 ? ease(vec4(1.0, 1.0, 1.0, 0.62), vec4(0.922, 0.949, 1.0, 0.24), t / 0.25) : ease(vec4(0.922, 0.949, 1.0, 0.24), vec4(0.863, 0.91, 1.0, 0.0), (t - 0.25) / 0.75);
 }
 
-float rowY(int j) { return uSpan.x + (uSpan.y - uSpan.x) * float(j) / float(ROWS - 1); }
-float exposeAt(int j) {
-  vec4 v = uExpose[j / 4];
-  int k = j - (j / 4) * 4;
-  return k == 0 ? v.x : k == 1 ? v.y : k == 2 ? v.z : v.w;
-}
-bool emptyRow(vec2 r) { return r.x > r.y; }
-
-// How far p is from the segment a-b, and where along it (0..1) the nearest point lies.
-vec2 segment(vec2 p, vec2 a, vec2 b) {
-  vec2 ab = b - a;
-  float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1.0e-8), 0.0, 1.0);
-  return vec2(length(p - a - ab * t), t);
+// One sample of curve k (0 face, 1 shock, 2 sheath).
+float curveSample(int k, int i) {
+  int n = k * CURVE_N + clamp(i, 0, CURVE_N - 1);
+  vec4 v = uCurves[n / 4];
+  int c = n - (n / 4) * 4;
+  return c == 0 ? v.x : c == 1 ? v.y : c == 2 ? v.z : v.w;
 }
 
-// Inside the silhouette (soft-edged, 0..1), and the front of p's own row.
-float bodyMask(vec2 p, vec2 r, float aa) {
-  if (emptyRow(r)) return 0.0;
-  return smoothstep(r.x - aa, r.x + aa, p.x) * (1.0 - smoothstep(r.y - aa, r.y + aa, p.x)) * sideCover(p.y, aa);
+// Curve k at y as a smooth spline through its samples (straight on past its ends): its x and its slope dx/dy.
+vec2 curveAt(int k, float y) {
+  float hw = k == 0 ? uCurveHalf.x : k == 1 ? uCurveHalf.y : uCurveHalf.z;
+  float h = max(2.0 * hw / float(CURVE_N - 1), 1.0e-5);
+  float f = (y + hw) / h;
+  float last = float(CURVE_N - 1);
+  if (f <= 0.0) {
+    float s = (curveSample(k, 1) - curveSample(k, 0)) / h;
+    return vec2(curveSample(k, 0) + s * f * h, s);
+  }
+  if (f >= last) {
+    float s = (curveSample(k, CURVE_N - 1) - curveSample(k, CURVE_N - 2)) / h;
+    return vec2(curveSample(k, CURVE_N - 1) + s * (f - last) * h, s);
+  }
+  int i = int(floor(f));
+  float t = f - float(i);
+  float p0 = curveSample(k, i - 1);
+  float p1 = curveSample(k, i);
+  float p2 = curveSample(k, i + 1);
+  float p3 = curveSample(k, i + 2);
+  float m1 = i > 0 ? 0.5 * (p2 - p0) : p2 - p1;
+  float m2 = i + 2 < CURVE_N ? 0.5 * (p3 - p1) : p2 - p1;
+  float t2 = t * t;
+  float t3 = t2 * t;
+  float v = (2.0 * t3 - 3.0 * t2 + 1.0) * p1 + (t3 - 2.0 * t2 + t) * m1 + (-2.0 * t3 + 3.0 * t2) * p2 + (t3 - t2) * m2;
+  float dv = ((6.0 * t2 - 6.0 * t) * p1 + (3.0 * t2 - 4.0 * t + 1.0) * m1 + (-6.0 * t2 + 6.0 * t) * p2 + (3.0 * t2 - 2.0 * t) * m2) / h;
+  return vec2(v, dv);
 }
 
-// Smooth maximum: like max(a, b), but it rounds the crease where two pieces cross over a width k, so no edge shows a corner.
-float smax(float a, float b, float k) {
+// How far p lies downstream of curve k, measured square to the curve (m; negative upstream), and how squarely the curve meets the
+// flow there (1 = face-on, toward 0 along the flow). True distance, so a line drawn from it has the same width all round.
+vec2 curveDistance(int k, vec2 p) {
+  vec2 c = curveAt(k, p.y);
+  float facing = inversesqrt(1.0 + c.y * c.y);
+  return vec2((p.x - c.x) * facing, facing);
+}
+
+// Inside the silhouette (soft-edged, 0..1).
+float bodyMask(vec2 p, vec3 r, float aa) {
+  if (r.z <= 0.0) return 0.0;
+  return r.z * smoothstep(r.x - aa, r.x + aa, p.x) * (1.0 - smoothstep(r.y - aa, r.y + aa, p.x)) * sideCover(p.y, aa);
+}
+
+// Smooth minimum: like min(a, b), with the crease rounded over k.
+float smin(float a, float b, float k) {
   float h = max(k - abs(a - b), 0.0) / k;
-  return max(a, b) + 0.25 * k * h * h;
-}
-float rowStep() { return max(uSpan.y - uSpan.x, 1.0e-3) / float(ROWS - 1); }
-
-// The face the air meets, as one continuous line (2026-12-17, third round): piece j runs from row j's front to row j + 1's
-// when both have one, and a front with no neighbour on either side is a single point. For p it gives the front's x level with
-// p (fx), how far p lies across the flow beyond the piece's ends (off, 0 beside it), the exposure there (ex), and the piece's
-// two ends. Neighbouring pieces share their ends, so every field built from them is continuous: no beads at the rows.
-bool facePiece(int j, vec2 p, out float fx, out float off, out float ex, out vec2 a, out vec2 b) {
-  vec2 r = rowAt(j);
-  if (emptyRow(r)) return false;
-  bool hasNext = j + 1 < ROWS && !emptyRow(rowAt(j + 1));
-  bool hasPrev = j > 0 && !emptyRow(rowAt(j - 1));
-  if (!hasNext && hasPrev) return false;
-  float y0 = rowY(j);
-  float e0 = exposeAt(j);
-  a = vec2(r.x, y0);
-  b = a;
-  float e1 = e0;
-  if (hasNext) {
-    b = vec2(rowAt(j + 1).x, rowY(j + 1));
-    e1 = exposeAt(j + 1);
-  }
-  float s = b.y > a.y ? clamp((p.y - a.y) / (b.y - a.y), 0.0, 1.0) : 0.0;
-  fx = mix(a.x, b.x, s);
-  off = abs(p.y - clamp(p.y, a.y, b.y));
-  ex = mix(e0, e1, s);
-  return true;
-}
-
-// The glow round the exposed face: the strongest of the pieces' (exposure × fall-off with distance), so it is continuous; its
-// colour leans to the pieces that light p most. Returns (glow 0..1, colour position 0 = white-hot .. 1 = cool).
-vec2 faceGlow(vec2 p, float inner, float outer) {
-  float best = 0.0;
-  float wSum = 0.0;
-  float uSum = 0.0;
-  for (int j = 0; j < ROWS; j++) {
-    float fx; float off; float ex; vec2 a; vec2 b;
-    if (!facePiece(j, p, fx, off, ex, a, b)) continue;
-    vec2 seg = segment(p, a, b);
-    float exAt = mix(exposeAt(j), j + 1 < ROWS ? exposeAt(j + 1) : exposeAt(j), b == a ? 0.0 : seg.y);
-    float g = exAt * (1.0 - smoothstep(inner, outer, seg.x));
-    best = max(best, g);
-    float w = g * g * g * g;
-    wSum += w;
-    uSum += w * (1.0 - exAt);
-  }
-  return vec2(best, wSum > 1.0e-6 ? uSum / wSum : 1.0);
-}
-
-// The envelope the face sheds downstream: a wedge opening at "slope" behind the face, "r0" wide at the face; m inside its
-// edge (negative outside).
-float envelope(vec2 p, float slope, float r0) {
-  float best = -1.0e9;
-  float k = 2.0 * rowStep();
-  for (int j = 0; j < ROWS; j++) {
-    float fx; float off; float ex; vec2 a; vec2 b;
-    if (!facePiece(j, p, fx, off, ex, a, b)) continue;
-    float dx = p.x - fx;
-    // Ahead of the face it falls off with the distance ahead, so nothing shows upstream.
-    best = smax(best, slope * max(dx, 0.0) + r0 * clamp(dx / r0 + 1.0, 0.0, 1.0) + min(dx + r0, 0.0) - off, k);
-  }
-  return best;
-}
-
-// The shock: a cone at the Mach angle behind the face, its tip rounded and standing "standoff" ahead (x: m inside its edge);
-// and in y, the same for a narrow wedge that holds the air streaks.
-vec2 shockCone(vec2 p, float slope, float standoff, float streakSlope) {
-  vec2 best = vec2(-1.0e9);
-  float k = 2.0 * rowStep();
-  for (int j = 0; j < ROWS; j++) {
-    float fx; float off; float ex; vec2 a; vec2 b;
-    if (!facePiece(j, p, fx, off, ex, a, b)) continue;
-    float dx = p.x - fx;
-    best.x = smax(best.x, slope * (dx + standoff) - (sqrt(off * off + standoff * standoff) - standoff), k);
-    best.y = smax(best.y, streakSlope * max(dx, 0.0) + min(dx, 0.0) - off, k);
-  }
-  return best;
+  return min(a, b) - 0.25 * k * h * h;
 }
 
 // Smooth value noise (quintic, so it has no creases) for the flowing texture: it moves continuously in space and time.
@@ -246,23 +210,26 @@ float flowTexture(vec2 p, float along, float across, float speed) {
   return 0.65 * vnoise(q) + 0.35 * vnoise(q * 2.03 + vec2(17.1, 5.3));
 }
 
+// 1 well inside the quad, 0 at its edges: a soft border an eighth of the quad deep, so nothing ever ends in a straight cut.
+float domainFade(vec2 p) {
+  vec2 m = max(0.125 * uDomain.zw, vec2(1.0e-3));
+  vec2 lo = smoothstep(vec2(0.0), m, p - uDomain.xy);
+  vec2 hi = smoothstep(vec2(0.0), m, uDomain.xy + uDomain.zw - p);
+  return lo.x * lo.y * hi.x * hi.y;
+}
+
 void main(void) {
   vec2 p = vPos;
   float aa = fwidth(p.x) + fwidth(p.y);
   float front = uSpan.z;
   float midY = 0.5 * (uSpan.x + uSpan.y);
   float halfW = max(0.2, 0.5 * (uSpan.y - uSpan.x));
-  vec2 own = profileAt(p.y);
+  vec3 own = profileAt(p.y);
   // Nothing is drawn over the parts themselves but the thin hot layer on the face: the effects start at the outline.
   float body = bodyMask(p, own, aa);
-  float ownEx = 0.0;
-  if (!emptyRow(own)) {
-    float f = (p.y - uSpan.x) / max(uSpan.y - uSpan.x, 1.0e-4) * float(ROWS - 1);
-    int i0 = int(clamp(floor(f), 0.0, float(ROWS - 1)));
-    int i1 = min(i0 + 1, ROWS - 1);
-    ownEx = mix(exposeAt(i0), exposeAt(i1), clamp(f - float(i0), 0.0, 1.0));
-  }
-  float inFace = p.x - own.x;
+  float inFace = own.z > 0.0 ? p.x - own.x : -1.0;
+  // The face: where the air meets the craft, one smooth curve (flowProfile.ts).
+  vec2 face = curveDistance(0, p);
   vec4 c = vec4(0.0);
 
   if (uMode == 0 || uMode == 1) {
@@ -270,22 +237,22 @@ void main(void) {
     float thick = max(uLook2.x, 1.0e-3);
     float lead = uLook.w;
     if (uMode == 1) {
-      // The white-hot rim: a thin line on the exposed face, a little into the hull and a little out.
-      vec2 face = faceGlow(p, 0.15 * thick, thick + aa);
-      float outside = face.x;
-      float inside = ownEx * (1.0 - smoothstep(0.0, 0.2 * thick * ownEx + aa, inFace));
-      float band = mix(outside, inside, body);
-      float u = mix(face.y, 1.0 - ownEx, body);
-      c = pm(rimColor(u).rgb, rimColor(u).a * band * clamp(uLook.x * (0.82 + 0.12 * uLook2.z), 0.0, 1.0));
+      // The white-hot rim: a line of even width along the face, brightest where the face meets the air square on, fading where
+      // the face turns along the flow; it reaches only a little way into the hull.
+      float lit = smoothstep(0.3, 0.75, face.y);
+      float band = (1.0 - smoothstep(0.15 * thick, thick + aa, abs(face.x))) * (1.0 - body * smoothstep(0.0, 0.25 * thick + aa, inFace));
+      float u = 1.0 - face.y;
+      c = pm(rimColor(u).rgb, rimColor(u).a * band * lit * clamp(uLook.x * (0.82 + 0.12 * uLook2.z), 0.0, 1.0));
     } else {
-      // The envelope: shed from the face, flaring to "spread" a third of the way back and narrowing toward the tail.
+      // The envelope: shed from the face (its edge is the sheath curve), flaring to "spread" a third of the way back and
+      // narrowing toward the tail.
       float spread = uLook.z;
       float t = clamp((p.x - front) / L, 0.0, 1.0);
       float r0 = lead + 0.5 * thick;
       float slope = 0.1 + (spread - 1.0) * halfW / (0.35 * L);
       float width = halfW * (spread - 0.45 * spread * smoothstep(0.35, 1.0, t));
-      float inside = min(envelope(p, slope, r0), width - abs(p.y - midY));
       float edge = 0.4 * (r0 + slope * max(0.0, p.x - front)) + aa;
+      float inside = smin(curveDistance(2, p).x, width - abs(p.y - midY), edge);
       float cover = smoothstep(0.0, edge, inside) * (1.0 - body) * (1.0 - smoothstep(0.8, 1.0, t));
       // Plasma streaming back: a soft texture carried downstream, in place of separate rays and sparks.
       float tex = flowTexture(p, 0.12 * L + 0.2, 0.18 * halfW + 0.05, 1.2 * L + 2.0);
@@ -296,12 +263,10 @@ void main(void) {
       vec4 base = envelopeBase(t);
       vec4 accent = shift >= 0.5 ? envelopeHot(t) : envelopeViolet(t);
       vec4 env = over(pm(accent.rgb, accent.a * accentA * cover), pm(base.rgb, base.a * baseA * cover));
-      // The halo: orange to magenta, wider than the rim, round the exposed face.
-      vec2 face = faceGlow(p, 0.42 * thick, 2.8 * thick + aa);
-      float outside = face.x;
-      float inside2 = ownEx * (1.0 - smoothstep(0.0, 0.6 * thick * ownEx + aa, inFace));
-      float halo = mix(outside, inside2, body);
-      float u = mix(face.y, 1.0 - ownEx, body);
+      // The halo: orange to magenta, wider than the rim, round the face, the same width all round.
+      float lit = smoothstep(0.2, 0.7, face.y);
+      float halo = lit * (1.0 - smoothstep(0.42 * thick, 2.8 * thick + aa, abs(face.x))) * (1.0 - body * smoothstep(0.0, 0.6 * thick + aa, inFace));
+      float u = 1.0 - face.y;
       float haloA = clamp(uLook.x * (0.44 + 0.12 * uLook2.z), 0.0, 1.0);
       c = over(pm(haloColor(u).rgb, haloColor(u).a * halo * haloA), env);
     }
@@ -309,12 +274,10 @@ void main(void) {
     float Ls = max(uAero2.z, 0.1);
     float sizeM = Ls / 2.2;
     vec4 shock = vec4(0.0);
-    vec2 cone = vec2(-1.0e9);
-    if (uAero.y > 0.005 || uAero2.w > 0.005) cone = shockCone(p, max(uAero.z, 0.1), 0.04 * sizeM, 0.12);
     if (uAero.y > 0.005) {
-      // The shock (2026-12-17, made easy to see): a bright line where the cone meets the open air, never thinner than about
-      // two pixels, a soft glow either side of it, and the whole cone lightly filled, so it reads against any sky.
-      float d = cone.x;
+      // The shock: one smooth bow wave (flowProfile.ts), a bright line of even width where it meets the open air, never thinner
+      // than about two pixels, a soft glow either side, and the cone lightly filled, so it reads against any sky.
+      float d = curveDistance(1, p).x;
       float w = max(0.035 * sizeM + 0.02 * max(0.0, p.x - front), 2.0 * aa);
       float line = exp(-(d / w) * (d / w));
       float glow = exp(-(d / (4.0 * w)) * (d / (4.0 * w)));
@@ -323,10 +286,10 @@ void main(void) {
       float a = uAero.y * fade * min(1.0, 0.85 * line + 0.25 * glow + 0.16 * inside);
       shock = pm(vec3(0.922, 0.949, 1.0), a);
     }
-    // Air streaks: faint lines carried back along the hull at high dynamic pressure, from the whole face, not from points.
+    // Air streaks: faint lines carried back from the whole face.
     vec4 streaks = vec4(0.0);
     if (uAero2.w > 0.005) {
-      float wedge = smoothstep(-0.04 * sizeM, 0.04 * sizeM, cone.y) * (1.0 - body);
+      float wedge = smoothstep(-0.04 * sizeM, 0.04 * sizeM, face.x) * (1.0 - body);
       float along = clamp((p.x - front) / Ls, 0.0, 1.0);
       float fade = smoothstep(0.0, 0.08, along) * (1.0 - smoothstep(0.4, 1.0, along));
       float tex = flowTexture(p, 0.6 * sizeM + 0.3, 0.05 * sizeM + 0.02, 2.5 * Ls + 4.0);
@@ -340,14 +303,14 @@ void main(void) {
       float uu = (p.x - uAero.w) / Lv;
       if (uu > -0.05 && uu < 1.05) {
         float reach = halfW * (1.05 + (uAero2.y - 1.05) * sqrt(clamp(uu, 0.0, 1.0)));
-        float cover = (1.0 - smoothstep(0.8 * reach, reach + aa, abs(p.y - midY))) * smoothstep(-0.05, 0.02, uu) * (1.0 - body);
+        float cover = (1.0 - smoothstep(0.8 * reach, reach + aa, abs(p.y - midY))) * smoothstep(-0.05, 0.02, uu) * (1.0 - body) * (1.0 - smoothstep(0.85, 1.05, uu));
         vec4 col = airColor(clamp(uu, 0.0, 1.0));
         vapor = pm(col.rgb, col.a * cover * min(1.0, 1.1 * uAero.x));
       }
     }
     c = over(streaks, over(vapor, shock));
   }
-  finalColor = c * uColor.a;
+  finalColor = c * (uColor.a * domainFade(p));
 }
 `;
 
@@ -449,7 +412,8 @@ export class FlowFxQuad {
           uMode: { value: MODE_INDEX[mode], type: 'i32' },
           uRows: { value: new Float32Array(ROW_VECS * 4), type: 'vec4<f32>', size: ROW_VECS },
           uSpan: { value: new Float32Array(4), type: 'vec4<f32>' },
-          uExpose: { value: new Float32Array(FLOW_ROWS), type: 'vec4<f32>', size: FLOW_ROWS / 4 },
+          uCurves: { value: new Float32Array(CURVE_VECS * 4), type: 'vec4<f32>', size: CURVE_VECS },
+          uCurveHalf: { value: new Float32Array(4), type: 'vec4<f32>' },
           uLook: { value: new Float32Array(4), type: 'vec4<f32>' },
           uLook2: { value: new Float32Array(4), type: 'vec4<f32>' },
           uAero: { value: new Float32Array(4), type: 'vec4<f32>' },
@@ -485,7 +449,17 @@ export class FlowFxQuad {
       out[i * 2 + 1] = rows.back[i]!;
     }
     (this.uniforms.uSpan as Float32Array).set([rows.yMin, rows.yMax, rows.frontMin, rows.backMax]);
-    (this.uniforms.uExpose as Float32Array).set(rows.expose);
+  }
+
+  /** The smooth face, shock and sheath curves (flowProfile.ts); a curve not given keeps its last values. */
+  setCurves(face: FlowCurve, shock: FlowCurve | null, sheath: FlowCurve | null): void {
+    const out = this.uniforms.uCurves as Float32Array;
+    const half = this.uniforms.uCurveHalf as Float32Array;
+    [face, shock, sheath].forEach((curve, k) => {
+      if (!curve) return;
+      out.set(curve.v, k * PROFILE_N);
+      half[k] = curve.half;
+    });
   }
 
   /** Re-entry: alpha, envelope length (m), spread, how far the envelope leads the face (m), rim thickness (m), colour shift, shimmer. */

@@ -1,12 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { aeroTargets, reentryTarget } from './aero';
+import { aeroTargets, airFade, reentryTarget } from './aero';
 
 describe('aero effect strengths', () => {
   // 2026-12-17: the user saw the shock cones only faintly when flying fast; the shock needed 6 kPa of dynamic pressure for full
   // strength, so it all but vanished in the thin air where rockets fly fastest.
-  it('shows the shock at full strength in thin air at high Mach', () => {
-    expect(aeroTargets(3, 3000, 0.02, 0).shock).toBeCloseTo(1, 5);
-    expect(aeroTargets(2, 1000, 0.01, 0).shock).toBeGreaterThan(0.6);
+  it('shows the shock at full strength at high Mach with a few kPa of dynamic pressure', () => {
+    expect(aeroTargets(3, 3000, 0.5, 0).shock).toBeCloseTo(1, 2);
+    expect(aeroTargets(2, 1000, 0.5, 0).shock).toBeGreaterThan(0.6);
+  });
+
+  // Sixth round: the user asked that the effects fade away as the atmosphere thins.
+  it('fades the shock and streaks smoothly as the air thins, to nothing in vacuum', () => {
+    let last = aeroTargets(3, 40000, 0.5, 0);
+    for (let pf = 0.5; pf >= 0; pf -= 0.0005) {
+      const now = aeroTargets(3, 40000, pf, 0);
+      expect(now.shock).toBeLessThanOrEqual(last.shock + 1e-12);
+      expect(last.shock - now.shock).toBeLessThan(0.01);
+      expect(now.streaks).toBeLessThanOrEqual(last.streaks + 1e-12);
+      last = now;
+    }
+    expect(aeroTargets(3, 40000, 0, 0).shock).toBe(0);
+    expect(aeroTargets(3, 40000, 0.01, 0).shock).toBeLessThan(0.15);
+    expect(airFade(0.16)).toBeGreaterThan(0.8);
+    expect(airFade(0.05)).toBeLessThan(0.6);
   });
 
   it('has no shock below Mach 1.05 and none in empty space', () => {
@@ -30,7 +46,7 @@ describe('aero effect strengths', () => {
   });
 
   it('dims the shock during re-entry but keeps it', () => {
-    expect(aeroTargets(5, 3000, 0.02, 1).shock).toBeCloseTo(0.4, 5);
+    expect(aeroTargets(5, 3000, 0.8, 1).shock).toBeCloseTo(0.4, 3);
   });
 });
 

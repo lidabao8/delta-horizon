@@ -32,7 +32,15 @@ describe('flow shader sources', () => {
   // wall-clock time, so the shader needs the animation uniform; the single-nearest-face pick, which jumped between pieces, is gone.
   it('read the animation uniform and build the face from continuous pieces', () => {
     expect(flowShaderSource.fragment).toContain('uniform vec4 uAnim;');
-    expect(flowShaderSource.fragment).toContain('facePiece(');
     expect(flowShaderSource.fragment).not.toContain('nearestFace(');
+  });
+
+  // Sixth round: the lines follow smooth curves by true distance (even width, no zig-zag along the row pieces), and every quad
+  // fades out before its edges, so no straight cut-off shows.
+  it('reads the smooth curves and fades out before the quad edges', () => {
+    expect(flowShaderSource.fragment).toContain('uniform vec4 uCurves[');
+    expect(flowShaderSource.fragment).toContain('curveDistance(');
+    expect(flowShaderSource.fragment).not.toContain('facePiece(');
+    expect(flowShaderSource.fragment).toContain('domainFade(p)');
   });
 });

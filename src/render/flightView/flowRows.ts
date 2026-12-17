@@ -8,7 +8,7 @@
  * sweeps the rows downstream, so the effects fit any shape with no convex-hull blob.
  */
 
-export const FLOW_ROWS = 48;
+export const FLOW_ROWS = 96;
 
 /** An empty row: its front lies past its back. */
 export const EMPTY_FRONT = 1e5;
