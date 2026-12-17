@@ -98,7 +98,7 @@ export const TuningSchema = z
         blackoutFluxWm2: positive.optional(),
         /** Heat a burning engine puts into its own part, as a fraction of its jet power (thrust × exhaust speed / 2) (Milestone 10). Absent: none. */
         engineHeatFraction: positive.optional(),
-        /** Heat a burning engine's exhaust puts into the part in its way (`plumeTarget`), as a fraction of its jet power (2026-12-16). Absent: none. */
+        /** Heat a burning engine's exhaust puts into the parts it plays on, as a fraction of its jet power (2026-12-16); since 2026-12-17 shared by how much of the drawn flame each part stops and how hot it is there (`plumeHeatShares`). Absent: none. */
         plumeHeatFraction: positive.optional(),
       })
       .optional(),

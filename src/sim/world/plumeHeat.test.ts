@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { assemble } from '../vessel/assemble';
+import { assemble, type Assembly, type StackPart } from '../vessel/assemble';
+import { nozzleExitWidthM } from '../vessel/engineForm';
+import { plumeShape } from '../vessel/plumeShape';
 import { blueprintFromStack } from '../vessel/blueprint';
 import { canFire } from '../vessel/feed';
-import { plumeTarget } from '../vessel/plume';
+import { plumeHalfWidthM, plumeHeatShares, plumeTarget } from '../vessel/plume';
 import { simWithRootBody } from '../testing/sim';
 import type { SimEvent } from './events';
 import { spawnInFlight } from './spawn';
@@ -62,5 +64,72 @@ describe('a blocked engine', () => {
     }
     expect(lostAtS).not.toBeNull();
     expect(lostAtS!).toBeLessThan(20);
+  });
+});
+
+/** 2026-12-17 (the user): parts heat by how much of the drawn exhaust touches them, the core hottest, never instantly from a little. */
+describe('exhaust heat follows the drawn plume', () => {
+  const sim = simWithRootBody({ mu: 0, atmosphere: null, rotationRateRadS: 0 });
+  const rocket = assemble(blueprintFromStack('Rocket', [{ id: 'tank', partId: 'tank' }, { id: 'engine', partId: 'engine-a' }, { id: 'under', partId: 'tank', params: { diameterM: 1, lengthM: 1 } }]), sim.catalog);
+  const engine = rocket.allParts.find((part) => part.instanceId === 'engine')!;
+  const under = rocket.allParts.find((part) => part.instanceId === 'under')!;
+  const tank = rocket.allParts.find((part) => part.instanceId === 'tank')!;
+  const exitM = nozzleExitWidthM(engine.def, engine.diameterM);
+  /** The rocket with `under` moved: `belowM` below the nozzle face, `acrossM` off the centre line. */
+  const withUnder = (belowM: number, acrossM: number, sizeM = under.diameterM): Assembly => {
+    const moved: StackPart = { ...under, diameterM: sizeM, heightM: sizeM, bottomM: engine.bottomM - belowM - sizeM, acrossM };
+    return { ...rocket, allParts: [tank, engine, moved] };
+  };
+  const shareOf = (assembly: Assembly, output = 1, vacuum = 0): number => plumeHeatShares(assembly, engine, output, vacuum).find((s) => s.part.instanceId === 'under')?.share ?? 0;
+
+  it('gives a part right under the nozzle all of it', () => {
+    expect(shareOf(rocket)).toBeCloseTo(1, 6);
+  });
+
+  it('heats a part the drawn flame reaches beyond the old one-diameter strip (the bug)', () => {
+    const far = withUnder(engine.diameterM * 3, 0);
+    expect(plumeTarget(far, engine)).toBeNull();
+    expect(shareOf(far)).toBeGreaterThan(0.3);
+  });
+
+  it('is hottest in the core near the nozzle, cooler down the flame, nothing past the tail', () => {
+    const { lengthM } = plumeShape(1, 0, exitM);
+    const near = shareOf(withUnder(lengthM * 0.1, 0));
+    const mid = shareOf(withUnder(lengthM * 0.5, 0));
+    expect(near).toBeGreaterThan(mid * 2);
+    expect(mid).toBeGreaterThan(0);
+    expect(shareOf(withUnder(lengthM * 1.01, 0))).toBe(0);
+  });
+
+  it('gives a part the outer flame only grazes a small share, and one in the core a big one', () => {
+    // In vacuum the flame bulges to 2.4 nozzle widths. A small part with its inner edge 80% of the way out, a little way down.
+    const { lengthM, bulgeM } = plumeShape(1, 1, exitM);
+    const sizeM = 0.4;
+    const grazed = shareOf(withUnder(lengthM * 0.15, bulgeM / 2 * 0.8 + sizeM / 2, sizeM), 1, 1);
+    const cored = shareOf(withUnder(lengthM * 0.15, 0, sizeM), 1, 1);
+    expect(grazed).toBeGreaterThan(0);
+    expect(grazed).toBeLessThan(0.05);
+    expect(cored).toBeGreaterThan(grazed * 8);
+    // Outside the flame altogether: nothing.
+    expect(shareOf(withUnder(lengthM * 0.15, bulgeM / 2 + sizeM, sizeM), 1, 1)).toBe(0);
+  });
+
+  it('changes smoothly with throttle and air, with no jumps', () => {
+    const part = withUnder(2, 0.3, 0.5);
+    let last = shareOf(part, 0.05, 0);
+    for (let i = 1; i <= 200; i += 1) {
+      const output = 0.05 + (0.95 * i) / 200;
+      const now = shareOf(part, output, i / 200);
+      expect(Math.abs(now - last)).toBeLessThan(0.03);
+      last = now;
+    }
+  });
+
+  it('uses the outline drawPlume draws (its knots at 0, 22%, 62% and 100% of the length)', () => {
+    expect(plumeHalfWidthM(0, 10, 1, 2)).toBeCloseTo(0.5);
+    expect(plumeHalfWidthM(2.2, 10, 1, 2)).toBeCloseTo(1);
+    expect(plumeHalfWidthM(6.2, 10, 1, 2)).toBeCloseTo(0.56);
+    expect(plumeHalfWidthM(10, 10, 1, 2)).toBeCloseTo(0);
+    expect(plumeHalfWidthM(10.1, 10, 1, 2)).toBe(0);
   });
 });
