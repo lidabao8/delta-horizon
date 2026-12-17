@@ -12,7 +12,7 @@ import { crushedPart, jointLoads, overPressure, partThrusts, worstJoint } from '
 import { dragAreaAt, enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
 import { integrateFlightSegment } from '../flight/flightSegment';
 import { compactSchwarzschildM } from './shipClock';
-import { beamFluxOverStepWm2 } from './pulsarBeam';
+import { beamDuty, beamFluxOverStepWm2, beamPeakFluxWm2, pulsarOf } from './pulsarBeam';
 import type { FlightField, LaserBeam } from '../flight/fieldForces';
 import { flightField, fieldPushing } from './fieldParams';
 import { wearDust } from './dust';
@@ -927,7 +927,10 @@ function advanceFlying(
     let ambient = heatMultiplier * surfaceHeatFluxWm2(body, r, endAltitudeM, endTimeS);
     // Milestone T: Lantern's beam heats every part for the share of the step a beam is on the vessel (zero round any other body).
     if (body.compact?.pulsar) ambient += heatMultiplier * beamFluxOverStepWm2(body, r, endTimeS - dtS, endTimeS);
-    const result = stepHeat(vessel.heat, endTimeS, dtS, flux > 0 ? leadingParts(assembly, noseFirst) : [], flux, assembly, tuning.heat, engineWatts, ambient);
+    // 2026-12-17: the beam comes in pulses, so its average over a turn (as rails warp uses) decides how slowly the parts cool between them.
+    const pulsar = pulsarOf(body);
+    const steadyWm2 = pulsar ? heatMultiplier * beamDuty(pulsar) * beamPeakFluxWm2(pulsar, Math.hypot(r.x, r.y)) : 0;
+    const result = stepHeat(vessel.heat, endTimeS, dtS, flux > 0 ? leadingParts(assembly, noseFirst) : [], flux, assembly, tuning.heat, engineWatts, ambient, steadyWm2);
     heat = result.heat;
     if (result.failedPartId !== null && heatMultiplier > 0) {
       if (lose(result.failedPartId, 'heat') === 'destroyed') return { vessel: null, events };
