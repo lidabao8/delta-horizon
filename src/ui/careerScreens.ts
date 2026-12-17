@@ -7,7 +7,7 @@ import { GOAL_ORDER, MILESTONE_HOW, nextGoal } from './milestoneGuide';
 import { el, svg } from './dom';
 import { icon } from './icons';
 import { partIconName } from './partIcon';
-import { layoutTree, treeCurve } from './techTree';
+import { ERA_BRANCHES, eraLabels, layoutTree, treeCurve } from './techTree';
 import { MILESTONE_NAMES } from './eventMessages';
 import { formatFunds, formatMass, formatScience } from './format';
 import type { Overlay } from './overlay';
@@ -27,6 +27,7 @@ function unlockSummary(node: TechNode, catalog: Catalog): string {
   if (unlocks.minThrustLimit !== undefined) items.push(`thrust limits down to ${Math.round(unlocks.minThrustLimit * 100)}%`);
   for (const mode of unlocks.sasModes ?? []) items.push(`SAS ${mode}`);
   if (unlocks.maneuverNodes) items.push('maneuver nodes');
+  if (unlocks.starTargets) items.push('other stars as map targets');
   if (unlocks.unlimitedLaunchMass) items.push('a launchpad with no weight limit');
   else if (unlocks.launchMassLimitKg) items.push(`a launchpad for rockets up to ${formatMass(unlocks.launchMassLimitKg)}`);
   return items.join(', ');
@@ -126,7 +127,13 @@ export function showResearch(overlay: Overlay, host: ResearchHost, chosenId: str
   // 2026-12-01: a tree, not a grid. Each branch from the start has its colour; a node's line to the parent it hangs from is a
   // full curve in that colour, its other requirements thin dashed curves.
   const branches = [...new Set(places.map((p) => p.branch).filter((b): b is string => b !== null))];
-  const branchColor = (id: string | null): string => (id === null ? '#9aa0a8' : BRANCH_COLORS[branches.indexOf(id) % BRANCH_COLORS.length]!);
+  const drawnColor = (id: string | null): string => (id === null ? '#9aa0a8' : BRANCH_COLORS[branches.indexOf(id) % BRANCH_COLORS.length]!);
+  // Milestone X: a node of an interstellar-era branch takes that branch's colour; the others keep the drawn branch's.
+  const eraOf = new Map(host.catalog.tech.map((node) => [node.id, node.branch]));
+  const nodeColor = (id: string): string => {
+    const era = eraOf.get(id);
+    return era ? ERA_BRANCHES[era].color : drawnColor(placeOf.get(id)!.branch);
+  };
   for (const node of host.catalog.tech) {
     const place = placeOf.get(node.id)!;
     for (const need of node.requires) {
@@ -137,7 +144,7 @@ export function showResearch(overlay: Overlay, host: ResearchHost, chosenId: str
         d: treeCurve(box(need), box(node.id), size),
         class: `tech-line${main ? ' tech-line-main' : ' tech-line-extra'}${done ? ' tech-line-open' : ''}`,
       });
-      if (main) path.setAttribute('style', `--branch: ${branchColor(place.branch)}`);
+      if (main) path.setAttribute('style', `--branch: ${nodeColor(node.id)}`);
       lines.append(path);
     }
   }
@@ -160,7 +167,7 @@ export function showResearch(overlay: Overlay, host: ResearchHost, chosenId: str
     cell.style.top = `${at.y}px`;
     cell.style.width = `${NODE_W}px`;
     cell.style.height = `${NODE_H}px`;
-    cell.style.setProperty('--branch', branchColor(placeOf.get(node.id)!.branch));
+    cell.style.setProperty('--branch', nodeColor(node.id));
     const icons = el('span', 'tech-icons');
     for (const partId of (node.unlocks.parts ?? []).slice(0, 4)) {
       const def = host.catalog.parts[partId];
@@ -182,6 +189,15 @@ export function showResearch(overlay: Overlay, host: ResearchHost, chosenId: str
             : node.name;
     cell.addEventListener('click', () => choose(node.id));
     canvas.append(cell);
+  }
+  // Milestone X: each era branch's name above its first node, in the branch's colour.
+  for (const label of eraLabels(host.catalog.tech, places)) {
+    const at = box(label.id);
+    const name = el('span', 'tech-era', ERA_BRANCHES[label.branch].name);
+    name.style.left = `${at.x}px`;
+    name.style.top = `${at.y - GAP_Y + 3}px`;
+    name.style.color = ERA_BRANCHES[label.branch].color;
+    canvas.append(name);
   }
   sizer.append(canvas);
   tree.append(sizer);

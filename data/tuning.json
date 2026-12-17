@@ -33,7 +33,7 @@
   "transonicDrag": { "mach": [0.8, 1.1, 2.5, 4], "multiplier": [1, 1.4, 1.12, 1.1] },
   "heat": { "fluxCoefficient": 0.00476563, "referenceSpeedMS": 2500, "extraSpeedExponent": 16, "specificHeatJKgK": 900, "equilibriumK": 250, "coolingTimeS": 1200, "defaultMaxTempK": 1400, "fastestBurnS": 5, "blackoutFluxWm2": 7812500, "engineHeatFraction": 0.0005, "plumeHeatFraction": 0.02 },
   "structure": { "jointNPerM2": 18750000, "defaultMaxQPa": 1500000, "defaultMaxAmbientPressurePa": 1000000, "radialJointN": 1000000, "previewSpeedMS": 300, "previewAltitudeM": 5000 },
-  "power": { "solarReferenceDistanceM": 1.5e10, "transmitJ": 20000, "sunSamples": 24, "stationRangeM": 1e12 },
+  "power": { "solarReferenceDistanceM": 1.5e10, "transmitJ": 20000, "sunSamples": 24, "stationRangeM": 3e16 },
   "parachuteOpeningTimeS": 2,
   "parachuteOpenBelowM": 1000,
   "turnAcceleration": { "minRadS2": 0.1, "maxRadS2": 1.0 },
@@ -55,6 +55,7 @@
       "helium3": { "densityKgM3": 60, "boilOffPerDay": 0.01 }
     },
     "boilOffSunFloor": 0.25,
+    "boilOffInterstellarFloor": 0.02,
     "burnWarp": {
       "stepOrbitFraction": 0.005,
       "maxStepS": 3600,
@@ -69,5 +70,34 @@
       "maxFactor": 100000,
       "pathAheadS": 5184000
     }
+  },
+  "antimatter": {
+    "blastRadiusPerCbrtKgM": 10000,
+    "blastMaxRadiusM": 20000,
+    "reactorJPerKg": 898755178736817.6,
+    "reactorStartJ": 1000000
+  },
+  "relativity": {
+    "thresholdFractionOfC": 0.01,
+    "freeSpaceBurnMaxFactor": 100000000,
+    "freeSpaceMaxStepS": 86400,
+    "freeSpaceMaxMassShare": 0.01,
+    "freeSpaceMaxRapidityStep": 0.01
+  },
+  "interstellar": {
+    "mediumDensityKgM3": 1.7e-21,
+    "dustToGasRatio": 0.01,
+    "ramjetMinSpeedFraction": 0.03,
+    "ramjetFusionShare": 0.007,
+    "ramjetPushShare": 0.9,
+    "magSailMaxBrakeG": 2,
+    "dustMinSpeedFraction": 0.05,
+    "whippleJPerKg": 10000000,
+    "frontPartLimitJPerM2": 100000000,
+    "activeShieldPassShare": 0.01,
+    "largeHitMinSpeedFraction": 0.1,
+    "largeHitSlotM": 10000000000000,
+    "largeHitPerM2PerLy": 0.005,
+    "largeHitAblatorKg": 200
   }
 }

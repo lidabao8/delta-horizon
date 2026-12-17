@@ -1,6 +1,6 @@
 import type { FlightReadouts } from '../../sim/world/readouts';
 import { LIGHT_YEAR_M } from '../../sim/math/units';
-import type { InterstellarReadouts } from '../../sim/world/interstellarReadouts';
+import type { InterstellarReadouts, RelativityReadouts } from '../../sim/world/interstellarReadouts';
 import type { StageContents } from '../../sim/vessel/staging';
 import { TextCell, el, svg } from '../dom';
 import { GameWindow, draggableByTitle } from '../window';
@@ -50,6 +50,8 @@ export interface HudState {
   readonly target?: TargetReadouts | null;
   /** Milestone N: between the stars, what replaces altitude, apoapsis and periapsis; null or left out elsewhere. */
   readonly interstellar?: InterstellarReadouts | null;
+  /** Milestone R: the ship's and home clocks, γ and the distance seen from the ship; null or left out below 1% of c. */
+  readonly relativity?: RelativityReadouts | null;
   /** The key that chooses the next target, for the strip's tooltip. */
   readonly targetKey?: string;
   /** The air around the flown vessel's body, for the atmosphere bar; null or left out without air. */
@@ -246,6 +248,12 @@ export class FlightHud {
   private readonly totalDeltaV = readout('Total Δv');
   private readonly impact = readout('Impact in');
   private readonly braking = readout('Brake in');
+  /** Milestone R: shown above 1% of c, or once the ship's clock is behind home time. */
+  private readonly shipClock = readout('Ship clock');
+  private readonly homeClock = readout('Home clock');
+  private readonly gammaRow = readout('γ');
+  private readonly rateRow = readout('Home days per ship day');
+  private readonly seenRow = readout('Seen from the ship');
   private readonly sasMenu: SasMenu;
   private readonly atmosphereBar = new AtmosphereBar();
   private readonly airflow = readout('Mach · Q');
@@ -432,6 +440,8 @@ export class FlightHud {
     draggableByTitle(this.dataWindow.element, 'flight-data');
     const flight = this.dataWindow.section('Flight');
     flight.append(this.altitude.row, this.vertical.row, this.horizontal.row, this.apoapsis.row, this.periapsis.row, this.mass.row, this.impact.row, this.braking.row);
+    flight.append(this.shipClock.row, this.homeClock.row, this.gammaRow.row, this.rateRow.row, this.seenRow.row);
+    for (const row of [this.shipClock, this.homeClock, this.gammaRow, this.rateRow, this.seenRow]) row.row.hidden = true;
     const engines = this.dataWindow.section('Engines and stages');
     engines.append(this.throttle.row, this.propellant.row, this.stageDeltaV.row, this.totalDeltaV.row, this.nextStage.row);
     const status = this.dataWindow.section('Status');
@@ -533,6 +543,7 @@ export class FlightHud {
     }
     if (!readouts) {
       this.missionTime.set('No vessel');
+      this.updateRelativity(null, state.dayLengthS);
       this.body.set('');
       for (const cell of [this.altitude, this.vertical, this.horizontal, this.mass, this.nextStage, this.apoapsis, this.periapsis, this.stageDeltaV, this.totalDeltaV]) {
         cell.value.set('—');
@@ -556,6 +567,7 @@ export class FlightHud {
     }
 
     this.missionTime.set(formatMissionTime(readouts.missionTimeS));
+    this.updateRelativity(state.relativity ?? null, state.dayLengthS);
     const space = state.interstellar ?? null;
     relabel(this.altitude.row, space ? 'Nearest star' : 'Altitude');
     relabel(this.vertical.row, space ? 'Speed' : 'Vertical');
@@ -690,6 +702,31 @@ export class FlightHud {
       }
     }
     for (const [key, entry] of this.resourceEntries) if (!seen.has(key)) entry.element.hidden = true;
+  }
+
+  /**
+   * Milestone R (`docs/milestone-r.md` §1.7): the two clocks, γ with the speed as a share of c, home days per ship day, and the
+   * distance to the trip's star as seen from the ship (user, 2026-12-14: the HUD shows that one; the map shows both).
+   */
+  private updateRelativity(relativity: RelativityReadouts | null, dayLengthS: number): void {
+    const rows = [this.shipClock, this.homeClock, this.gammaRow, this.rateRow, this.seenRow];
+    if (!relativity) {
+      for (const row of rows) row.row.hidden = true;
+      return;
+    }
+    const moving = relativity.gamma > 1;
+    this.shipClock.row.hidden = false;
+    this.homeClock.row.hidden = false;
+    this.shipClock.value.set(formatGameDate(relativity.shipTimeS, dayLengthS).replace(/\n/g, '  '));
+    this.homeClock.value.set(formatGameDate(relativity.homeTimeS, dayLengthS).replace(/\n/g, '  '));
+    this.shipClock.row.dataset.tip = relativity.lagS > 0 ? `${formatClock(relativity.lagS)} behind home time` : '';
+    this.gammaRow.row.hidden = !moving;
+    this.rateRow.row.hidden = !moving;
+    this.seenRow.row.hidden = !moving || relativity.star === null;
+    if (!moving) return;
+    this.gammaRow.value.set(`${relativity.gamma.toFixed(relativity.gamma < 10 ? 3 : 1)} · ${formatFractionOfC(relativity.fractionOfC)}`);
+    this.rateRow.value.set(relativity.homeDaysPerShipDay.toFixed(relativity.homeDaysPerShipDay < 10 ? 3 : 1));
+    if (relativity.star) this.seenRow.value.set(`${relativity.star.name} ${formatDistance(relativity.star.seenM)}`);
   }
 
   /** Δv left, and on the way down the time to impact and the latest braking start. */

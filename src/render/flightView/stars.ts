@@ -1,6 +1,25 @@
 import { Container, Graphics, GraphicsContext, Sprite, Texture } from 'pixi.js';
 import { PALETTE } from '../palette';
+import { blackbodyHue } from '../blackbody';
+import { dopplerTint, seenFromShip, tintColor, type SkyMotion } from './aberration';
 import type { FarStar } from './farStars';
+
+/** Milestone R: one point of the background sky, kept so it can be redrawn aberrated and Doppler shifted. */
+interface SkyPoint {
+  readonly x: number;
+  readonly y: number;
+  readonly size: number;
+  readonly alpha: number;
+  readonly color: number;
+  /** Its color temperature (K), only for the Doppler shift; at rest it is drawn in `color` exactly as before. */
+  readonly temperatureK: number;
+  /** 0 to 2: its batch (shown by graphics quality); 3: the galaxy band's dots, always shown. */
+  readonly tier: number;
+}
+
+/** Redraw the moving sky only once the speed or the direction of motion has changed by this much (β, rad). */
+const SKY_REDRAW_BETA = 0.002;
+const SKY_REDRAW_RAD = 0.002;
 
 /** Side of the square the stars are scattered over (px). Larger than any screen's diagonal. */
 const FIELD_PX = 4096;
@@ -40,6 +59,8 @@ export class StarLayer {
 
   constructor() {
     const random = mulberry32(20261111);
+    // Milestone R: a separate stream for the stars' color temperatures, so the sky at rest is exactly as before.
+    const temperatures = mulberry32(20261214);
     for (let tier = 0; tier < 3; tier += 1) {
       const context = new GraphicsContext();
       for (let i = 0; i < STAR_COUNT / 3; i += 1) {
@@ -48,6 +69,7 @@ export class StarLayer {
         const brightness = random() ** 2.2; // mostly faint, a few bright
         const size = 0.9 + brightness * 1.3;
         context.rect(x - size / 2, y - size / 2, size, size).fill({ color: PALETTE.star, alpha: 0.25 + 0.75 * brightness });
+        this.points.push({ x, y, size, alpha: 0.25 + 0.75 * brightness, color: PALETTE.star, temperatureK: 3_500 + 8_000 * temperatures(), tier });
       }
       const holder = new Container();
       const copies = Array.from({ length: PARALLAX_PX_PER_M[tier]! === 0 ? 1 : 4 }, () => new Graphics(context));
@@ -72,9 +94,14 @@ export class StarLayer {
       const across = (bandRandom() + bandRandom() + bandRandom() - 1.5) * 110;
       const x = Math.cos(tilt) * along - Math.sin(tilt) * across;
       const y = Math.sin(tilt) * along + Math.cos(tilt) * across;
-      band.rect(x, y, 0.9, 0.9).fill({ color: 0xdfe6f5, alpha: 0.18 + bandRandom() * 0.25 });
+      const alpha = 0.18 + bandRandom() * 0.25;
+      band.rect(x, y, 0.9, 0.9).fill({ color: 0xdfe6f5, alpha });
+      this.points.push({ x, y, size: 0.9, alpha, color: 0xdfe6f5, temperatureK: 7_000, tier: 3 });
     }
-    this.container.addChildAt(new Graphics(band), 0);
+    this.band = new Graphics(band);
+    this.container.addChildAt(this.band, 0);
+    this.moving.visible = false;
+    this.container.addChildAt(this.moving, 1);
     // The star (B4.4): a glow from its direction, kept toward the edge of the view, with a faint flare.
     this.sun = new Sprite(sunGlowTexture());
     this.sun.anchor.set(0.5);
@@ -86,6 +113,14 @@ export class StarLayer {
   }
 
   private readonly sun: Sprite;
+  /** Milestone R: every background point, the galaxy band, and the sky redrawn for a ship moving above the relativity threshold. */
+  private readonly points: SkyPoint[] = [];
+  private readonly band: Graphics;
+  private readonly moving = new Graphics();
+  private motion: SkyMotion | null = null;
+  private drawnMotion: SkyMotion | null = null;
+  private shownTiers = 3;
+  private drawnTiers = 3;
   /** Milestone N: the other stars, as points in their own direction. */
   private readonly farStars = new Graphics();
 
@@ -118,7 +153,9 @@ export class StarLayer {
     this.sun.visible = this.sunShown * fade > 0.01 && this.sunDirectionRad !== null;
     if (!this.sun.visible || this.sunDirectionRad === null) return;
     const reach = Math.hypot(screenWidth, screenHeight) * 0.42;
-    this.sun.position.set(Math.cos(this.sunDirectionRad) * reach, Math.sin(this.sunDirectionRad) * reach);
+    // Milestone R: moving above the threshold, the star's glow is seen where aberration puts it.
+    const seenRad = this.motion ? seenFromShip(this.sunDirectionRad, this.motion).directionRad : this.sunDirectionRad;
+    this.sun.position.set(Math.cos(seenRad) * reach, Math.sin(seenRad) * reach);
     this.sun.alpha = this.sunShown * fade;
     const size = Math.max(screenWidth, screenHeight) * 0.55;
     this.sun.width = size;
@@ -129,12 +166,52 @@ export class StarLayer {
   private sunDirectionRad: number | null = null;
   private lastSunMs: number | null = null;
 
+  /**
+   * Milestone R (plan section 1.8): the ship's motion above the relativity threshold, or null. Moving, the background stars are
+   * redrawn aberrated toward the front, bluer and brighter ahead, redder and fainter behind (brightness by D⁴, in each point's alpha
+   * and size). Null shows the sky exactly as before.
+   */
+  setMotion(motion: SkyMotion | null): void {
+    this.motion = motion;
+    const moving = motion !== null;
+    this.tiers.forEach((tier, index) => {
+      tier.visible = !moving && index < this.shownTiers;
+    });
+    this.band.visible = !moving;
+    this.moving.visible = moving;
+    if (!motion) {
+      this.drawnMotion = null;
+      return;
+    }
+    const drawn = this.drawnMotion;
+    const turned = drawn ? Math.abs(Math.atan2(Math.sin(motion.directionRad - drawn.directionRad), Math.cos(motion.directionRad - drawn.directionRad))) : Infinity;
+    if (drawn && this.drawnTiers === this.shownTiers && Math.abs(motion.beta - drawn.beta) < SKY_REDRAW_BETA && turned < SKY_REDRAW_RAD) return;
+    this.drawnMotion = motion;
+    this.drawnTiers = this.shownTiers;
+    this.moving.clear();
+    for (const point of this.points) {
+      if (point.tier < 3 && point.tier >= this.shownTiers) continue;
+      const seen = seenFromShip(Math.atan2(point.y, point.x), motion);
+      const boost = seen.doppler ** 4;
+      const alpha = Math.min(1, point.alpha * boost);
+      if (alpha < 0.02) continue;
+      const size = point.size * Math.min(2.5, Math.max(0.6, seen.doppler));
+      const r = Math.hypot(point.x, point.y);
+      const x = Math.cos(seen.directionRad) * r;
+      const y = Math.sin(seen.directionRad) * r;
+      const color = tintColor(point.color, dopplerTint(point.temperatureK, seen.doppler, blackbodyHue));
+      this.moving.rect(x - size / 2, y - size / 2, size, size).fill({ color, alpha });
+    }
+  }
+
   /** Shows a third, two thirds or all of the stars. */
   setDensity(quality: 'low' | 'medium' | 'high'): void {
     const shown = quality === 'low' ? 1 : quality === 'medium' ? 2 : 3;
+    this.shownTiers = shown;
     this.tiers.forEach((tier, index) => {
-      tier.visible = index < shown;
+      tier.visible = this.motion === null && index < shown;
     });
+    if (this.motion) this.setMotion(this.motion);
   }
 
   /** `focusX`, `focusY`: where the camera is, in metres from the body's centre, so the nearer batches can slide against the far one. */

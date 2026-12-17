@@ -11,6 +11,14 @@ export type SituationId = `${string}:${SituationBand}`;
 
 export const situationId = (bodyId: string, band: SituationBand): SituationId => `${bodyId}:${band}`;
 
+/**
+ * The height that science bands are measured by: above the body's radius. A gas giant's readouts count from its floor, which lies
+ * `floorDepthM` below its cloud tops (2026-12-13), so the floor depth is taken off to measure from the cloud tops, as its air is.
+ */
+export function bandHeightM(readouts: Pick<FlightReadouts, 'seaLevelAltitudeM'>, body: Body): number {
+  return body.gasGiant ? readouts.seaLevelAltitudeM - body.gasGiant.floorDepthM : readouts.seaLevelAltitudeM;
+}
+
 export function parseSituation(id: string): { bodyId: string; band: SituationBand } {
   const [bodyId, band] = id.split(':') as [string, SituationBand];
   return { bodyId, band };
@@ -27,7 +35,7 @@ export function situationOf(readouts: FlightReadouts, body: Body, homeBodyId: st
   if (!bands) return null;
   const airTopM = body.atmosphere?.topAltitudeM ?? 0;
   // Milestone LF: bands are measured from the body's radius, so hills do not move them.
-  const heightM = readouts.seaLevelAltitudeM;
+  const heightM = bandHeightM(readouts, body);
   if (heightM < airTopM) return situationId(body.id, heightM < (bands.lowAirBelowM ?? airTopM) ? 'lowAir' : 'highAir');
   return situationId(body.id, heightM < bands.lowSpaceBelowM ? 'lowSpace' : 'highSpace');
 }

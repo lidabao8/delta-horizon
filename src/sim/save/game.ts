@@ -22,7 +22,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 27;
+export const SAVE_FORMAT_VERSION = 32;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -86,7 +86,8 @@ export function warpIndexFor(warp: SavedWarp, tuning: Tuning): number | null {
 }
 
 const toSaved = (world: WorldState, tuning: Tuning): SavedWorld => {
-  const { warpIndex, ...rest } = world;
+  // The step carried by warp in ship time (Milestone R) is not saved.
+  const { warpIndex, crewStepCarry: _carry, ...rest } = world;
   return { ...rest, warp: savedWarp(warpIndex, tuning) };
 };
 
@@ -126,6 +127,19 @@ const ContentsSchema = z.strictObject({
       landings: z.record(z.string(), z.number().int().nonnegative()),
       /** Fastest trip from launch into each gas giant's sphere of influence (s) (Milestone F, format 21); absent in older saves. */
       fastestTripS: z.record(z.string(), z.number().finite().positive()).optional(),
+      /** Milestone A (format 29): antimatter made (kg), when it first passed 1 ng, 1 g and 1 t, the first star trip. */
+      antimatterMadeKg: z.number().finite().nonnegative().optional(),
+      firstAntimatterS: z.strictObject({ ng: z.number().finite().optional(), g: z.number().finite().optional(), t: z.number().finite().optional() }).optional(),
+      firstStarTrip: z.strictObject({ starId: z.string().min(1), shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
+      /** Milestone I (format 30): the first ramjet and the first sail trips to another star. */
+      firstRamjetTrip: z.strictObject({ starId: z.string().min(1), shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
+      firstSailTrip: z.strictObject({ starId: z.string().min(1), shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
+      /** Milestone T (format 31): the first visits to the Twins, Lantern and the Maw, the closest to the Maw, the largest clock gap. */
+      firstTwins: z.strictObject({ shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
+      firstLantern: z.strictObject({ shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
+      firstMaw: z.strictObject({ shipS: z.number().finite().positive(), homeS: z.number().finite().positive() }).optional(),
+      closestMawRatio: z.number().finite().positive().optional(),
+      largestClockGapS: z.number().finite().nonnegative().optional(),
     })
     .optional(),
 });
@@ -225,7 +239,8 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   // Version 7 (Milestone 4) saves the warp level as kind and factor, read through version 6's list of levels, and adds the "warp to" target.
   6: (file) =>
     eachWorld(file, (world) => {
-      const { warpIndex, ...rest } = world;
+      // The step carried by warp in ship time (Milestone R) is not saved.
+  const { warpIndex, crewStepCarry: _carry, ...rest } = world;
       const level = typeof warpIndex === 'number' ? VERSION_6_WARP_LEVELS[warpIndex] : undefined;
       // An index outside the old list is passed on as it was, so the validation afterwards reports it.
       return { ...rest, warp: level ?? warpIndex, warpTarget: null };
@@ -340,7 +355,37 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   // Version 27 (Milestone N, 2026-12-13): a vessel may be in the Neighborhood (the space between the stars) or in Cinder's system,
   // and the warp may be a deep level (10⁷× or 10⁸×, saved as rails). Nothing an older save holds changes.
   26: (file) => file,
+  // Version 28 (Milestone R, 2026-12-14): a vessel's `clockLagS`, how far its own clock is behind home time. Optional, and absent
+  // in older saves, which means 0: no vessel could go fast enough for its clock to fall behind before.
+  27: (file) => file,
+  // Version 29 (Milestone A, 2026-12-15): a vessel's `machines` (rings, power plants and antimatter reactors switched on) and the
+  // antimatter records. Optional, and absent in older saves, which means everything off and nothing made. Traps' contents ride in
+  // `propellant`, and a plant's fuel in its part's params, which older saves already carry.
+  28: (file) => file,
+  // Version 30 (Milestone I, 2026-12-15): a vessel's `dust` (shield ablator used, front-part dose, path flown through dust) and
+  // `laserLit`, and the first ramjet and sail trips among the records. Optional, and absent in older saves, which means no dust
+  // met, no beam lighting the sails and no such trips: nothing could meet dust or fly a sail before.
+  29: (file) => file,
+  // Version 31 (Milestone T, 2026-12-15): the first visits to the Twins, Lantern and the Maw, the closest approach to the Maw and
+  // the largest clock gap among the records. Optional, and absent in older saves, which means none: none of these places existed.
+  30: (file) => file,
+  // Version 32 (Milestone X, 2026-12-15): the Fusion node split into four (Fusion drives keeps the id `fusion`; Fusion reactors,
+  // Droplet radiators and Zero boil-off cryo are new) and star targets need Stellar cartography. A career that researched `fusion`
+  // gets the three new Fusion era nodes and Stellar cartography, so it keeps every part it had (the Cryo-Cooler, the Fusion Power
+  // Plant) and can still choose another star as its target. Nothing else changes.
+  31: (file) =>
+    eachWorld(file, (world) => {
+      const career = world['career'];
+      if (!isRecord(career) || !Array.isArray(career['researched'])) return world;
+      const researched = career['researched'].filter((id: unknown): id is string => typeof id === 'string');
+      if (!researched.includes('fusion')) return world;
+      const added = FUSION_SPLIT_GRANTS.filter((id) => !researched.includes(id));
+      return added.length === 0 ? world : { ...world, career: { ...career, researched: [...researched, ...added] } };
+    }),
 };
+
+/** Milestone X: what a career that researched the old single Fusion node gets in format 32. */
+export const FUSION_SPLIT_GRANTS: readonly string[] = ['fusion-reactors', 'droplet-radiators', 'zero-boiloff-cryo', 'stellar-cartography'];
 
 /** Each tank's capacity (kg) of a raw vessel and its docked partners, by the key its propellant is stored under. */
 function tankCapacities(vessel: Raw, catalog: Catalog, prefix: string, out: Map<string, number>): void {

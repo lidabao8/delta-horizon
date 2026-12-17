@@ -23,7 +23,7 @@ import { careerSummary, showMissionControl, showResearch } from '../ui/careerScr
 import { FlightView } from '../render/flightView/flightView';
 import { MapView } from '../render/mapView/mapView';
 import { createPixiApp } from '../render/pixiApp';
-import { bodyRootStateAt, getBody } from '../sim/bodies/system';
+import { bodyRootStateAt, getBody, starOf } from '../sim/bodies/system';
 import { boilOffRates, starDistance } from '../sim/world/fuelUpkeep';
 import { vesselKinematics } from '../sim/world/kinematics';
 import type { Blueprint } from '../sim/data/blueprintSchema';
@@ -53,6 +53,7 @@ import { PumpPanel } from '../ui/pumpPanel';
 import { BurnProgramPanel } from '../ui/burnProgramPanel';
 import { programReadout } from '../sim/world/burnProgram';
 import { flipBurnCruiseMS } from '../sim/world/flipBurn';
+import { planTrip } from '../sim/world/relPlanner';
 import { deltaVLeft } from '../sim/world/flightPlanning';
 import { burnNode } from '../sim/world/nodes';
 import { ExperimentPanel } from '../ui/experimentPanel';
@@ -71,15 +72,18 @@ import { nodePanelFigures, nodeStepMS, nudgeNode, periodAtNode, shiftNode, type 
 import type { WarpRefusalReason } from '../ui/hud/warpIndicator';
 import { noTouchdown, touchedDown, waitAfterTouchdown } from './touchdownPause';
 import { emptyMeter, readMeter } from './warpMeter';
-import { isRailsWarp, warpFactor } from '../sim/world/warp';
+import { crewGamma, isRailsWarp, warpFactor } from '../sim/world/warp';
 import { FIXED_DT_S } from '../sim/constants';
-import { formatDistance, formatFunds, formatGameDate, formatMass, formatMissionTime, formatScience, formatSpeed } from '../ui/format';
+import { formatClock, formatDistance, formatFunds, formatGameDate, formatMass, formatMissionTime, formatScience, formatSpeed } from '../ui/format';
 import { FlightHud } from '../ui/hud/flightHud';
 import { showLibrary } from '../ui/libraryDialog';
 import { designOutlineSvg } from '../ui/designCard';
 import { BodyPanel } from '../ui/bodyPanel';
 import { recordsElement } from '../ui/recordsScreen';
-import { emptyRecords, recordsBeaten, withGiantArrival, withLanding, withSample, type GameRecords } from '../sim/world/records';
+import { emptyRecords, firstsReached, recordsBeaten, withAntimatterMade, withGiantArrival, withLanding, withSample, withStarArrival, withDriveArrival, withFirstVisit, type GameRecords } from '../sim/world/records';
+import { schwarzschildRadiusM } from '../sim/math/gravDilation';
+import { carriesSail } from '../sim/world/fieldParams';
+import { antimatterMadeKg } from '../sim/world/antimatterRecords';
 import { distanceTravelledM } from './flightLog';
 import { deltaVBudget } from '../sim/vessel/budget';
 import { deltaVMapElement } from '../ui/deltaVMap';
@@ -198,7 +202,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (overlay.open) return;
       if (button === 'map') setMapOpen(!mapOpen);
       else if (button === 'settings') openPauseMenu();
-      else if (button === 'records') overlay.show('Records', [recordsElement(records, bodyName)], [{ label: 'Close', onClick: closeOverlay, primary: true }]);
+      else if (button === 'records') overlay.show('Records', [recordsElement(records, bodyName, (timeS) => formatGameDate(timeS, dayLengthS))], [{ label: 'Close', onClick: closeOverlay, primary: true }]);
       else if (button === 'pump') {
         if (pumpPanel.open) pumpPanel.hide();
         else if (activeVessel(scene.state)) pumpPanel.show();
@@ -446,7 +450,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
         partial: log.partial,
         startedAtS: log.startedAtS,
         flightTimeS: scene.flightStats().flightTimeS,
-        recordsBroken: recordsBeaten(recordsAtLaunch, records, bodyName),
+        recordsBroken: [
+          ...recordsBeaten(recordsAtLaunch, records, bodyName),
+          // Milestone A: the antimatter firsts and the first trip to another star.
+          ...firstsReached(recordsAtLaunch, records, (timeS) => formatGameDate(timeS, dayLengthS), bodyName, formatClock),
+        ],
         experimentName,
         scienceMode: scene.state.rules.scienceMode,
       },
@@ -540,6 +548,39 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (event.type === 'soiChanged' && concernsActive) {
         const launchedAtS = scene.state.vessels.find((vessel) => vessel.id === event.vesselId)?.launchedAtS ?? null;
         records = withGiantArrival(records, event.fromBodyId, event.toBodyId, getBody(sim.bodies, event.toBodyId).gasGiant !== null, launchedAtS === null ? null : event.timeS - launchedAtS);
+        // Milestone A: the first trip to another star with real propellant (ship time is home time less the clock's lag).
+        const arriving = scene.state.vessels.find((vessel) => vessel.id === event.vesselId);
+        const homeS = launchedAtS === null ? null : event.timeS - launchedAtS;
+        records = withStarArrival(records, {
+          fromStarId: starOf(sim.bodies, event.fromBodyId)?.id ?? null,
+          toStarId: starOf(sim.bodies, event.toBodyId)?.id ?? null,
+          homeStarId: starOf(sim.bodies, homeId)?.id ?? homeId,
+          homeS,
+          shipS: homeS === null ? null : homeS - (arriving?.clockLagS ?? 0),
+          infinitePropellant: scene.state.rules.infinitePropellant === true,
+        });
+        // Milestone T: the first visits to the Twins, Lantern and the Maw.
+        records = withFirstVisit(records, {
+          fromBodyId: event.fromBodyId,
+          toBodyId: event.toBodyId,
+          homeS,
+          shipS: homeS === null ? null : homeS - (arriving?.clockLagS ?? 0),
+          infinitePropellant: scene.state.rules.infinitePropellant === true,
+        });
+        // Milestone I: the first ramjet trip and the first sail trip to another star, kept the same way.
+        if (arriving && records.firstStarTrip) {
+          const driven = vesselAssembly(arriving, sim.catalog);
+          records = withDriveArrival(records, {
+            fromStarId: starOf(sim.bodies, event.fromBodyId)?.id ?? null,
+            toStarId: starOf(sim.bodies, event.toBodyId)?.id ?? null,
+            homeStarId: starOf(sim.bodies, homeId)?.id ?? homeId,
+            homeS,
+            shipS: homeS === null ? null : homeS - (arriving.clockLagS ?? 0),
+            infinitePropellant: scene.state.rules.infinitePropellant === true,
+            ramjet: driven.allParts.some((part) => part.def.ramjet !== undefined),
+            sail: carriesSail(driven),
+          });
+        }
       }
       if (event.type === 'landed' && (scene.flightStats().flightTimeS ?? 0) > MIN_FLIGHT_FOR_SUMMARY_S) {
         landing = event;
@@ -960,7 +1001,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     openTrackingStation: () => setMode('tracking'),
     openResearch: () => openResearchAt(null),
     openRecords: () => {
-      if (!overlay.open) overlay.show('Records', [recordsElement(records, bodyName)], [{ label: 'Close', onClick: closeOverlay, primary: true }]);
+      if (!overlay.open) overlay.show('Records', [recordsElement(records, bodyName, (timeS) => formatGameDate(timeS, dayLengthS))], [{ label: 'Close', onClick: closeOverlay, primary: true }]);
     },
     openMissionControl: () => {
       if (!scene.state.career) return;
@@ -1106,7 +1147,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
   };
   const clockText = (): string => {
     const tuning = sim.catalog.tuning;
-    const warp = `${warpFactor(scene.state, tuning).toLocaleString('en-US')}×${isRailsWarp(scene.state, tuning) ? ' rails' : ''}`;
+    const factor = warpFactor(scene.state, tuning);
+    // Milestone R: above 1% of c the level is a rate of the crew's time; home time runs γ times faster, and both are shown.
+    const gamma = crewGamma(scene.state, sim);
+    const rate = gamma === null ? `${factor.toLocaleString('en-US')}×` : `${factor.toLocaleString('en-US')}× ship · ${Math.round(factor * gamma).toLocaleString('en-US')}× home`;
+    const warp = `${rate}${isRailsWarp(scene.state, tuning) ? ' rails' : ''}`;
     return `${formatGameDate(scene.state.timeS, dayLengthS)}\nTimewarp ${warp}`;
   };
 
@@ -1570,6 +1615,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       bodies: sim.bodies.list.filter((body) => !body.isStar && !body.isSpace && body.id !== vessel.bodyId).map((body) => ({ id: body.id, name: body.name })),
       targetBodyId: target && target.kind === 'body' ? target.id : null,
       fuelCruiseMS: fuelCruise(vessel),
+      trip: (bodyId, accelMS2, cruiseMS) => planTrip(vessel, bodyId, scene.state.timeS, sim, accelMS2, cruiseMS, scene.state.rules.infinitePropellant === true),
     });
   };
   // The experiments panel (Milestone 8e): the flown vessel's instruments and their Run buttons.
@@ -1752,18 +1798,25 @@ export async function startGame(root: HTMLElement): Promise<void> {
     fitMapSide();
   };
 
-  if (import.meta.env.DEV) {
+  // The dev panel (test scenarios, frame rate) is in every build (the user, 2026-12-15): open at start in dev builds,
+  // closed at start on the published page; the ` key shows and hides it.
+  {
     const { installDevTools } = await import('./devTools');
     devMenu = installDevTools(scene, sim, rocket, () => audio.debug(), () => {
       beforeLaunch = null;
       setMode('flight');
     });
+    devMenu.element.hidden = !import.meta.env.DEV;
     ui.append(devMenu.element);
     // Dev only: the map view, for measuring its drawing from the console.
     (window as unknown as { __dhMap?: MapView }).__dhMap = mapView;
     draggableByTitle(devMenu.element, 'dev');
     window.addEventListener('keydown', (event) => {
-      if (event.code === 'Backquote') devMenu?.toggle();
+      if (event.code !== 'Backquote') return;
+      // Typing a ` into a text box (a vessel's name, a save's name) leaves the panel alone.
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return;
+      devMenu?.toggle();
     });
   }
 
@@ -1818,7 +1871,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
         // Time runs here, and the warp keys work, but there is nothing to fly.
         if (pressed.includes('pause') && overlay.open) closeOverlay();
         const startMs = performance.now();
+        const worldBefore = scene.state;
         scene.step(new Set(), overlay.open ? [] : pressed);
+        records = withAntimatterMade(records, antimatterMadeKg(worldBefore, scene.state, sim), scene.state.timeS);
         simMsThisFrame += performance.now() - startMs;
         return;
       }
@@ -1891,7 +1946,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
       }
       const startMs = performance.now();
       const startS = scene.state.timeS;
+      const worldBefore = scene.state;
       scene.step(overlay.open ? new Set() : input.held(), pressedForStep);
+      // Milestone A: antimatter made anywhere in the game, for the records.
+      records = withAntimatterMade(records, antimatterMadeKg(worldBefore, scene.state, sim), scene.state.timeS);
       simMsThisFrame += performance.now() - startMs;
       gameSThisFrame += scene.state.timeS - startS;
       pressedForStep = [];
@@ -2025,6 +2083,9 @@ export async function startGame(root: HTMLElement): Promise<void> {
               orbitalSpeedMS: hudState.readouts.orbitalSpeedMS,
               fromHomeM: Math.hypot(bodyAt.x + here.x - homeAt.x, bodyAt.y + here.y - homeAt.y),
               missionTimeS: hudState.readouts.missionTimeS,
+              // Milestone T: how close to the Maw (in horizon radii), and how far a crewed ship's clock is behind home.
+              mawRatio: getBody(sim.bodies, flown.bodyId).compact?.kind === 'blackHole' ? Math.hypot(here.x, here.y) / schwarzschildRadiusM(getBody(sim.bodies, flown.bodyId).mu) : null,
+              clockGapS: vesselAssembly(flown, sim.catalog).allParts.some((part) => part.def.command && !part.def.command.uncrewed) ? (flown.clockLagS ?? 0) : null,
             });
           }
         } else {

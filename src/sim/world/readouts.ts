@@ -1,3 +1,5 @@
+import { SPEED_OF_LIGHT_MS } from '../math/units';
+import { shipTimeS } from './shipClock';
 import { airAt, airFlow } from '../bodies/atmosphere';
 import { cooledTo, fullAblatorKg, heatFluxWm2, maxTempK } from '../flight/heat';
 import { bodyRotationAt, rotatingFrameVelocity } from '../bodies/rotation';
@@ -168,10 +170,13 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
   const verticalRad = Math.atan2(r.y, r.x);
 
   const ground = rotatingFrameVelocity(body, r);
-  const relX = v.x - ground.x;
-  const relY = v.y - ground.y;
+  // Milestone T: near a compact body the state velocity is proper velocity (`docs/milestone-t.md` 1.4); the speeds shown are real
+  // speeds, v/√(1 + v²/c²), always below c. Everywhere else the factor is exactly 1 and nothing is multiplied.
+  const shown = body.compact && tuning.relativity ? 1 / Math.sqrt(1 + (v.x * v.x + v.y * v.y) / SPEED_OF_LIGHT_MS ** 2) : 1;
+  const relX = shown === 1 ? v.x - ground.x : (v.x - ground.x) * shown;
+  const relY = shown === 1 ? v.y - ground.y : (v.y - ground.y) * shown;
   const surfaceSpeedMS = Math.hypot(relX, relY);
-  const orbitalSpeedMS = Math.hypot(v.x, v.y);
+  const orbitalSpeedMS = shown === 1 ? Math.hypot(v.x, v.y) : Math.hypot(v.x, v.y) * shown;
 
   const landed = vessel.motion.kind === 'landed';
   // Milestone N: no conic in the space between the stars (no gravity), so no apoapsis or periapsis there.
@@ -242,7 +247,8 @@ export function flightReadouts(vessel: VesselState, timeS: number, sim: SimConte
     timeToApoapsisS: elements ? timeToApoapsis(elements) : null,
     timeToPeriapsisS: elements ? timeToPeriapsis(elements) : null,
     node: burn ? { ...burn, directionFromVerticalRad: angleDelta(verticalRad, Math.atan2(burn.deltaV.y, burn.deltaV.x)) } : null,
-    missionTimeS: vessel.launchedAtS === null ? null : timeS - vessel.launchedAtS,
+    // Milestone R: in the ship's own time (the same as home time for every vessel whose clock never fell behind).
+    missionTimeS: vessel.launchedAtS === null ? null : shipTimeS(vessel, timeS) - vessel.launchedAtS,
     airDensityKgM3: air.densityKgM3,
     dynamicPressurePa: 0.5 * air.densityKgM3 * surfaceSpeedMS * surfaceSpeedMS,
     machNumber: airFlow(body, radiusM - body.radiusM, surfaceSpeedMS).machNumber,

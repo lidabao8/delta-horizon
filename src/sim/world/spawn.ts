@@ -38,7 +38,7 @@ export function shouldFillFusionTanks(world: { readonly career?: unknown; readon
 }
 
 /**
- * Returns a vessel's starting propellant map: all chemical tanks full, and fusion tanks
+ * Returns a vessel's starting propellant map: all chemical tanks full, and fusion tanks and Penning traps (Milestone A)
  * either full (`fillFusion = true`) or empty (`fillFusion = false`).
  */
 export function startingPropellant(
@@ -49,7 +49,8 @@ export function startingPropellant(
   const propellant: Record<string, number> = { ...full };
   if (!fillFusion) {
     for (const part of parts) {
-      if (part.fuel !== undefined && part.def.tank) propellant[part.instanceId] = 0;
+      // Milestone A: Penning traps follow the same rule as fusion tanks (full in Sandbox, empty in Science and Career).
+      if ((part.fuel !== undefined && part.def.tank) || (part.def.tank as { readonly trap?: unknown } | undefined)?.trap !== undefined) propellant[part.instanceId] = 0;
     }
   }
   return propellant;

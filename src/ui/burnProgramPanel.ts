@@ -1,8 +1,11 @@
 import type { BurnProgram, BurnProgramKind, ProgramReadout } from '../sim/world/burnProgram';
 import type { FlipPhase } from '../sim/world/flipBurn';
+import type { TripPlan } from '../sim/world/relPlanner';
+import { G0_MS2 } from '../sim/constants';
+import { SPEED_OF_LIGHT_MS } from '../sim/math/units';
 import { el, TextCell } from './dom';
 import { BURN_PROGRAM_NAMES } from './eventMessages';
-import { formatClock, formatDistance, formatSpeed } from './format';
+import { formatClock, formatDistance, formatMass, formatSpeed } from './format';
 
 /**
  * The burn program window (2026-12-05, `docs/design-constant-thrust.md` part 1): choose one of the five programs, give its target,
@@ -25,7 +28,7 @@ const HELP: Readonly<Record<BurnProgramKind, string>> = {
   periapsis: 'Burns retrograde until the periapsis falls to the height.',
   circularize: 'Burns toward a circle at the present height.',
   deltaV: 'Burns this much Δv, prograde or retrograde.',
-  flipBurn: 'Burns straight at a planet, flips half way and brakes, arriving in orbit. With a cruise speed it coasts between the two burns (set from the fuel on board).',
+  flipBurn: 'Burns straight at a planet, flips half way and brakes, arriving in orbit. With a cruise speed it coasts between the two burns (set from the fuel on board). To a planet of another star: choose the push in g and the cruise as a share of light speed.',
 };
 
 const KINDS: readonly BurnProgramKind[] = ['node', 'apoapsis', 'periapsis', 'circularize', 'deltaV', 'flipBurn'];
@@ -36,11 +39,23 @@ export function programFromChoice(
   value: number,
   escape: boolean,
   retrograde: boolean,
-  flip: { readonly bodyId: string | null; readonly noCoast: boolean } = { bodyId: null, noCoast: false },
+  flip: {
+    readonly bodyId: string | null;
+    readonly noCoast: boolean;
+    /** Milestone R: a planet of another star, with the push chosen (g); `value` is then the cruise as a share of light speed. */
+    readonly interstellar?: { readonly accelG: number };
+  } = { bodyId: null, noCoast: false },
 ): BurnProgram | string {
   if (kind === 'node' || kind === 'circularize') return { kind };
   if (kind === 'flipBurn') {
     if (!flip.bodyId) return 'Choose a planet or moon to fly to';
+    if (flip.interstellar) {
+      const { accelG } = flip.interstellar;
+      if (!Number.isFinite(accelG) || accelG <= 0) return 'Enter a push above 0 g';
+      const accelMS2 = accelG * G0_MS2;
+      if (flip.noCoast) return { kind, bodyId: flip.bodyId, accelMS2 };
+      return Number.isFinite(value) && value > 0 && value < 1 ? { kind, bodyId: flip.bodyId, accelMS2, cruiseMS: value * SPEED_OF_LIGHT_MS } : 'Enter a cruise between 0 and 1 (a share of light speed)';
+    }
     if (flip.noCoast) return { kind, bodyId: flip.bodyId };
     return Number.isFinite(value) && value > 0 ? { kind, bodyId: flip.bodyId, cruiseMS: value * 1000 } : 'Enter a cruise speed above 0';
   }
@@ -73,6 +88,11 @@ export interface BurnProgramPanelInput {
   readonly targetBodyId: string | null;
   /** The cruise speed the fuel on board allows toward a body (m/s), offered as the field's value. */
   readonly fuelCruiseMS: (bodyId: string) => number;
+  /**
+   * Milestone R: the planner's numbers for a body of another star, at a push (m/s²) and a cruise (m/s, null: no coast); null for a
+   * body in the ship's own system.
+   */
+  readonly trip: (bodyId: string, accelMS2: number, cruiseMS: number | null) => TripPlan | null;
 }
 
 export class BurnProgramPanel {
@@ -92,6 +112,13 @@ export class BurnProgramPanel {
   private readonly bodySelect: HTMLSelectElement;
   private readonly coastRow: HTMLElement;
   private readonly noCoast: HTMLInputElement;
+  /** Milestone R: the push (g) for a trip to another star, and the planner's numbers. */
+  private readonly accelRow: HTMLElement;
+  private readonly accelField: HTMLInputElement;
+  private readonly planRow: HTMLElement;
+  private readonly plan: TextCell;
+  /** Whether the chosen body belongs to another star (the cruise field is then a share of light speed). */
+  private interstellar = false;
   /** The cruise field was typed in, so the fuel's figure no longer replaces it. */
   private cruiseTyped = false;
   private bodiesKey = '';
@@ -150,13 +177,26 @@ export class BurnProgramPanel {
     this.noCoast.type = 'checkbox';
     this.coastRow.append(this.noCoast, el('span', 'readout-label', 'No coast (burn all the way)'));
     this.noCoast.addEventListener('change', () => this.refresh());
+    this.accelRow = el('label', 'readout burn-program-field');
+    this.accelField = el('input', 'burn-program-input');
+    this.accelField.type = 'number';
+    this.accelField.step = 'any';
+    this.accelField.value = '1';
+    this.accelRow.append(el('span', 'readout-label', 'Push'), this.accelField, el('span', 'readout-label', 'g'));
+    this.planRow = el('div', 'pump-hint', '');
+    this.planRow.style.whiteSpace = 'pre-line';
+    this.plan = new TextCell(this.planRow);
     this.field.addEventListener('input', () => {
       this.cruiseTyped = true;
     });
 
     const actions = el('div', 'node-time');
     this.startButton = button('Start', 'Start the program: it sets the throttle and SAS until it is done', () => {
-      const program = programFromChoice(this.kind, Number(this.field.value), this.escape.checked, this.retrograde.checked, { bodyId: this.bodySelect.value || null, noCoast: this.noCoast.checked });
+      const program = programFromChoice(this.kind, Number(this.field.value), this.escape.checked, this.retrograde.checked, {
+        bodyId: this.bodySelect.value || null,
+        noCoast: this.noCoast.checked,
+        ...(this.interstellar ? { interstellar: { accelG: Number(this.accelField.value) } } : {}),
+      });
       if (typeof program === 'string') this.status.set(program);
       else onStart(program);
     }, 'node-delete node-warp');
@@ -170,7 +210,7 @@ export class BurnProgramPanel {
       this.element.append(row);
       return new TextCell(value);
     };
-    this.element.append(head, kinds, help, this.bodyRow, this.fieldRow, this.coastRow, this.escapeRow, this.sideRow, actions);
+    this.element.append(head, kinds, help, this.bodyRow, this.accelRow, this.fieldRow, this.coastRow, this.planRow, this.escapeRow, this.sideRow, actions);
     this.running = line('Running');
     this.left = line('Δv to go');
     this.time = line('Burn time left');
@@ -183,6 +223,7 @@ export class BurnProgramPanel {
     this.element.append(status);
     // Typing a number must not fly the ship: keys stay in the field.
     this.field.addEventListener('keydown', (event) => event.stopPropagation());
+    this.accelField.addEventListener('keydown', (event) => event.stopPropagation());
     this.bodySelect.addEventListener('keydown', (event) => event.stopPropagation());
     this.choose('apoapsis');
   }
@@ -220,6 +261,8 @@ export class BurnProgramPanel {
     this.fieldRow.hidden = FIELD[this.kind] === null || (this.kind === 'apoapsis' && this.escape.checked) || (this.kind === 'flipBurn' && this.noCoast.checked);
     this.bodyRow.hidden = this.kind !== 'flipBurn';
     this.coastRow.hidden = this.kind !== 'flipBurn';
+    this.accelRow.hidden = this.kind !== 'flipBurn' || !this.interstellar;
+    this.planRow.hidden = this.kind !== 'flipBurn' || !this.interstellar;
     this.escapeRow.hidden = this.kind !== 'apoapsis';
     this.sideRow.hidden = this.kind !== 'deltaV';
     this.update(this.input);
@@ -242,15 +285,35 @@ export class BurnProgramPanel {
       if (input.bodies.some((body) => body.id === kept)) this.bodySelect.value = kept;
       else if (input.targetBodyId) this.bodySelect.value = input.targetBodyId;
     }
-    if (this.kind === 'flipBurn' && !this.cruiseTyped && this.bodySelect.value) this.field.value = (Math.floor(input.fuelCruiseMS(this.bodySelect.value) / 100) / 10).toString();
+    // Milestone R: a body of another star turns the cruise field into a share of light speed and shows the planner's numbers.
+    const chosen = this.kind === 'flipBurn' && this.bodySelect.value ? this.bodySelect.value : null;
+    const accelMS2 = Number(this.accelField.value) * G0_MS2;
+    const cruiseShare = Number(this.field.value);
+    const planned = chosen ? input.trip(chosen, accelMS2 > 0 ? accelMS2 : G0_MS2, this.noCoast.checked || !(cruiseShare > 0 && cruiseShare < 1) ? null : cruiseShare * SPEED_OF_LIGHT_MS) : null;
+    const interstellar = planned !== null;
+    if (interstellar !== this.interstellar) {
+      this.interstellar = interstellar;
+      this.fieldLabel.set(interstellar ? 'Cruise' : FIELD.flipBurn!.label);
+      this.fieldUnit.set(interstellar ? '× c' : FIELD.flipBurn!.unit);
+      this.field.value = interstellar ? '0.5' : '0';
+      this.cruiseTyped = interstellar;
+      this.refresh();
+      return;
+    }
+    if (planned) this.plan.set(tripWords(planned, accelMS2));
+    if (this.kind === 'flipBurn' && !this.interstellar && !this.cruiseTyped && this.bodySelect.value) this.field.value = (Math.floor(input.fuelCruiseMS(this.bodySelect.value) / 100) / 10).toString();
     const readout = input.readout;
     const refusal = input.landed
       ? 'Not while landed'
       : this.kind === 'node' && !input.hasNode
         ? 'Place a maneuver node first'
         : this.kind === 'flipBurn' && !this.noCoast.checked && !(Number(this.field.value) > 0)
-          ? 'Not enough Δv to get there and stop'
-          : null;
+          ? this.interstellar
+            ? 'Enter a cruise between 0 and 1 (a share of light speed)'
+            : 'Not enough Δv to get there and stop'
+          : this.kind === 'flipBurn' && this.interstellar && !(Number(this.accelField.value) > 0)
+            ? 'Enter a push above 0 g'
+            : null;
     this.startButton.disabled = refusal !== null;
     this.startButton.textContent = readout ? 'Replace' : 'Start';
     this.stopButton.disabled = readout === null;
@@ -276,6 +339,26 @@ export class BurnProgramPanel {
   }
 }
 
+/** The planner's numbers in a few lines: the push it flies, top speed, ship and home time, and the propellant. */
+export function tripWords(plan: TripPlan, askedMS2: number): string {
+  const share = (speedMS: number): string => `${(speedMS / SPEED_OF_LIGHT_MS).toFixed(3)} c`;
+  const held = askedMS2 > plan.maxAccelMS2 ? ` (the engines give only ${(plan.maxAccelMS2 / G0_MS2).toFixed(2)} g)` : '';
+  const fuel =
+    plan.propellant.kind === 'infinite'
+      ? 'none needed'
+      : plan.propellant.kind === 'noEngine'
+        ? 'no engine for it'
+        : plan.propellant.kind === 'enough'
+          ? `${formatMass(plan.propellant.neededKg)} of ${formatMass(plan.propellant.haveKg)} on board`
+          : `${formatMass(plan.propellant.neededKg)}, only ${formatMass(plan.propellant.haveKg)} on board: not possible with these engines`;
+  return [
+    `Push ${(plan.accelMS2 / G0_MS2).toFixed(2)} g${held}, brakes at ${(plan.brakeMS2 / G0_MS2).toFixed(2)} g`,
+    `Top speed ${share(plan.topSpeedMS)}, γ ${plan.topGamma.toFixed(3)}`,
+    `Ship time ${formatClock(plan.shipS)} · home time ${formatClock(plan.homeS)}`,
+    `Propellant: ${fuel}`,
+  ].join('\n');
+}
+
 const PHASE_WORDS: Readonly<Record<FlipPhase, string>> = {
   depart: 'Leaving this sphere',
   accelerate: 'Accelerating',
@@ -293,6 +376,10 @@ export function programName(program: BurnProgram): string {
     case 'deltaV':
       return `Δv ${program.side}`;
     case 'flipBurn':
+      if (program.accelMS2 !== undefined) {
+        const cruise = program.cruiseMS === undefined ? '' : `, cruise ${(program.cruiseMS / SPEED_OF_LIGHT_MS).toFixed(3)} c`;
+        return `Flip and burn at ${(program.accelMS2 / G0_MS2).toFixed(2)} g${cruise}`;
+      }
       return `Flip and burn${program.cruiseMS === undefined ? '' : `, cruise ${formatSpeed(program.cruiseMS)}`}`;
     default:
       return BURN_PROGRAM_NAMES[program.kind];

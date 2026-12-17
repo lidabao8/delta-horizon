@@ -679,6 +679,39 @@
           }
         ]
       },
+      "tempest": {
+        "sponsorshipMultiplier": 5,
+        "situations": {
+          "lowAir": 10,
+          "highAir": 8,
+          "lowSpace": 7,
+          "highSpace": 5.5
+        },
+        "lowAirBelowM": 120000,
+        "lowSpaceBelowM": 3000000
+      },
+      "titanus": {
+        "sponsorshipMultiplier": 6,
+        "situations": {
+          "lowAir": 12,
+          "highAir": 9.5,
+          "lowSpace": 8.5,
+          "highSpace": 6.5
+        },
+        "lowAirBelowM": 200000,
+        "lowSpaceBelowM": 2500000
+      },
+      "aster": {
+        "sponsorshipMultiplier": 6.5,
+        "situations": {
+          "lowAir": 14,
+          "highAir": 11,
+          "lowSpace": 10,
+          "highSpace": 7.5
+        },
+        "lowAirBelowM": 150000,
+        "lowSpaceBelowM": 1500000
+      },
       "glint": {
         "sponsorshipMultiplier": 6.5,
         "situations": {
@@ -791,7 +824,14 @@
             }
           }
         ]
-      }
+      },
+      "neighborhood": {"sponsorshipMultiplier": 6, "situations": {"lowSpace": 500, "highSpace": 900}, "lowSpaceBelowM": 2000000000000000},
+      "kindle": {"sponsorshipMultiplier": 6, "situations": {"lowSpace": 30, "highSpace": 15}, "lowSpaceBelowM": 1000000000},
+      "spark": {"sponsorshipMultiplier": 6, "situations": {"lowSpace": 30, "highSpace": 15}, "lowSpaceBelowM": 500000000},
+      "tinder": {"sponsorshipMultiplier": 12, "situations": {"landed": 40, "lowAir": 25, "highAir": 25, "lowSpace": 25, "highSpace": 18}, "lowAirBelowM": 20000, "lowSpaceBelowM": 150000},
+      "soot": {"sponsorshipMultiplier": 12, "situations": {"landed": 45, "lowSpace": 28, "highSpace": 18}, "lowSpaceBelowM": 100000},
+      "lantern": {"sponsorshipMultiplier": 15, "situations": {"lowSpace": 1500, "highSpace": 1100}, "lowSpaceBelowM": 2000000},
+      "maw": {"sponsorshipMultiplier": 20, "situations": {"lowSpace": 4000, "highSpace": 1800}, "lowSpaceBelowM": 26576759239}
     }
   },
   "milestoneAltitudeM": 10000,

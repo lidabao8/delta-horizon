@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { testCatalog } from '../sim/testing/catalog';
 import { assemble, fullPropellant } from '../sim/vessel/assemble';
 import { blueprintFromStack } from '../sim/vessel/blueprint';
-import { pumpRefusalText, pumpTankRows } from './pumpPanel';
+import { pumpAmountsText, pumpRefusalText, pumpTankRows } from './pumpPanel';
 
 const catalog = testCatalog();
 const assembly = assemble(
@@ -40,5 +40,23 @@ describe('the pump panel', () => {
     expect(pumpRefusalText(assembly, { ...some, lower: 0 }, 'lower', 'upper', false)).toBe('That tank is empty');
     expect(pumpRefusalText(assembly, full, 'lower', 'upper', false)).toBe('That tank is full');
     expect(pumpRefusalText(assembly, some, 'lower', 'upper', false)).toBeNull();
+  });
+
+  it("shows a trap's antimatter in its own units (Milestone A, A10)", () => {
+    const withTrap = assemble(
+      blueprintFromStack('Trap carrier', [
+        { id: 'core', partId: 'probe-core' },
+        { id: 'trap', partId: 'penning-trap-2' },
+        { id: 'tank', partId: 'tank', params: { diameterM: 1.25, lengthM: 1 } },
+      ]),
+      catalog,
+    );
+    const rows = pumpTankRows(withTrap, { trap: 3.2e-3, tank: 120 });
+    const trap = rows.find((row) => row.id === 'trap')!;
+    expect(trap.trap).toBe(true);
+    expect(pumpAmountsText(trap)).toMatch(/^3\.20 g \/ /);
+    const tank = rows.find((row) => row.id === 'tank')!;
+    expect(tank.trap).toBeUndefined();
+    expect(pumpAmountsText(tank)).toMatch(/^120 kg \/ /);
   });
 });

@@ -92,6 +92,13 @@ export interface MapBody {
   readonly temperatureK?: number;
   /** Milestone N: where this world's own star is (relative to the root), for its night side; null for none (a star). */
   readonly starPosition?: Vec2 | null;
+  /**
+   * Milestone T: a compact body. A neutron star's two pulsar beams (their direction now and how far they reach),
+   * or a black hole's Schwarzschild radius (for its glowing disk). Drawing only.
+   */
+  readonly compact?:
+    | { readonly kind: 'neutronStar'; readonly beamAxisRad: number | null; readonly beamHalfWidthRad: number; readonly beamReachM: number }
+    | { readonly kind: 'blackHole'; readonly schwarzschildM: number };
 }
 
 export interface MapVessel {
@@ -164,6 +171,11 @@ export interface MapFrame {
   readonly thrustPathAfter?: readonly ThrustPathPoint[];
   /** Milestone N: the path's straight stretches between the stars, relative to the root. */
   readonly straightPaths?: readonly MapStraightPath[];
+  /**
+   * Milestone R: above 1% of c, the flown vessel's distance to the star its trip is about, in home measure and as seen from the
+   * ship (user, 2026-12-14: the map shows both); null or left out otherwise.
+   */
+  readonly seenStar?: { readonly starId: string; readonly homeM: number; readonly seenM: number } | null;
 }
 
 const HANDLE_DISTANCE_PX = 40;
@@ -626,6 +638,7 @@ export class MapView {
       toScreen: (point) => this.toScreen(point),
       stars: mapStars,
       fromStar,
+      seenStar: frame.seenStar ?? null,
       here: this.flown?.position ?? focusPosition,
       label: (text, x, y, anchorX, key) => this.label(text, x, y, anchorX, false, key),
     });
@@ -736,7 +749,7 @@ export class MapView {
         const sunRad = Math.atan2(sun.y - body.position.y, sun.x - body.position.x);
         if (radiusPx >= 4 && lit && giantShown) drawNight(pg, shape, sunRad, giantPiece);
         if (body.rings) drawPlanetRings(pg, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
-      } else if (body.surface || body.orbit) {
+      } else if (!body.isStar && (body.surface || body.orbit)) {
         drawPlanet(pg, shape, { planetId: body.id, groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null, biomes: body.biomes }, k, piece);
         // The night side, away from the root star (at the origin).
         // Milestone N: the night side faces away from the world's own star (Halcyon at the origin, or Cinder).
@@ -746,7 +759,11 @@ export class MapView {
         if (radiusPx >= 4 && lit) drawNight(pg, shape, sunRad, piece);
         if (body.cloudColor !== undefined && body.atmosphereM > 0 && radiusPx >= 12) this.showClouds(body, at, k, sunRad, piece);
         if (body.rings) drawPlanetRings(pg, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
+      } else if (body.compact?.kind === 'blackHole') {
+        // Milestone T: the Maw. A glowing disk of hot gas from 3 to 12 Schwarzschild radii, a thin bright ring and a black centre.
+        this.drawBlackHole(pg, at, k, body.compact.schwarzschildM);
       } else {
+        if (body.compact?.kind === 'neutronStar' && body.compact.beamAxisRad !== null) this.drawPulsarBeams(pg, at, k, radiusPx, body.compact);
         // The star: a bright polygon with a soft corona that fades out smoothly (the two old rings, blended into one gradient).
         drawAtmosphereBands(pg, shape, [
           { altitudeM: body.radiusM * 0.6, color: 0xffe9b0, alpha: 0.08 },
@@ -1047,6 +1064,50 @@ export class MapView {
   /** The half of a world away from the star in shadow, with a soft edge (two overlapping half-discs), inside its circle. */
 
   /** The target's mark: a ring broken into four arcs with ticks pointing inward, unlike any other marker. */
+  /**
+   * Milestone T: the Maw seen from far off. A disk of hot gas (3 to 12 Schwarzschild radii, its colour going from white-hot inside
+   * to dull red outside), a thin bright photon ring at 1.5 radii and the black horizon. Looks only: no light is bent here.
+   */
+  private drawBlackHole(pg: Graphics, at: { x: number; y: number }, k: number, rsM: number): void {
+    const px = (m: number) => Math.max(0.5, m * k);
+    // [outer edge (r_s), colour, alpha], drawn from the outside in, so each band shows as a ring round the next.
+    const bands: readonly [number, number, number][] = [
+      [12, 0x8a2a10, 0.25],
+      [9, 0xd2581c, 0.35],
+      [6, 0xffa040, 0.45],
+      [4, 0xfff0c8, 0.55],
+    ];
+    for (const [outer, color, alpha] of bands) pg.circle(at.x, at.y, px(outer * rsM)).fill({ color, alpha });
+    // The gap inside the innermost stable orbit, then the photon ring, then the horizon.
+    pg.circle(at.x, at.y, px(3 * rsM)).fill({ color: 0x000000, alpha: 1 });
+    pg.circle(at.x, at.y, px(1.5 * rsM)).stroke({ color: 0xfff6e0, alpha: 0.8, width: 1 });
+    pg.circle(at.x, at.y, px(rsM)).fill({ color: 0x000000, alpha: 1 });
+  }
+
+  /** Milestone T: Lantern's two pulsar beams, as faint wedges out to where they stop heating (they sweep round once a second). */
+  private drawPulsarBeams(
+    pg: Graphics,
+    at: { x: number; y: number },
+    k: number,
+    radiusPx: number,
+    beam: { readonly beamAxisRad: number | null; readonly beamHalfWidthRad: number; readonly beamReachM: number },
+  ): void {
+    if (beam.beamAxisRad === null) return;
+    // On screen the y axis points down, so a world angle turns the other way.
+    const reachPx = Math.min(beam.beamReachM * k, 1e5);
+    if (reachPx <= radiusPx + 2) return;
+    for (const side of [0, Math.PI]) {
+      const a = -(beam.beamAxisRad + side);
+      const w = beam.beamHalfWidthRad;
+      pg.poly([
+        at.x, at.y,
+        at.x + reachPx * Math.cos(a - w), at.y + reachPx * Math.sin(a - w),
+        at.x + reachPx * Math.cos(a + w), at.y + reachPx * Math.sin(a + w),
+      ]).fill({ color: 0xbcd4ff, alpha: 0.12 });
+      pg.moveTo(at.x, at.y).lineTo(at.x + reachPx * Math.cos(a), at.y + reachPx * Math.sin(a)).stroke({ color: 0xdde8ff, alpha: 0.35, width: 1 });
+    }
+  }
+
   private targetRing(x: number, y: number, radiusPx: number): void {
     const g = this.icons;
     for (let quarter = 0; quarter < 4; quarter += 1) {

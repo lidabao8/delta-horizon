@@ -3,7 +3,7 @@ import { getBody } from '../sim/bodies/system';
 import { allowed } from '../sim/career/tech';
 import { ispAt } from '../sim/vessel/engine';
 import { vesselAssembly } from '../sim/vessel/merged';
-import { FUEL_NAMES, fuelOf, massParts } from '../sim/vessel/assemble';
+import { FUEL_NAMES, fuelOf, isTrap, massParts } from '../sim/vessel/assemble';
 import { portFacing } from '../sim/vessel/ports';
 import { engineLit, engineStatus, engineSwitchedOff, thrusting } from '../sim/world/advanceVessel';
 import type { Command } from '../sim/world/commands';
@@ -13,7 +13,10 @@ import type { VesselState, WorldState } from '../sim/world/state';
 import { el } from './dom';
 import { GameWindow } from './window';
 import { ValueBar, actionRow, statRow } from './controls';
-import { formatMass } from './format';
+import { formatDistance, formatMass, formatPower } from './format';
+import { DAY_S, blastRadiusM, formatAntimatter } from '../sim/math/antimatter';
+import { isMachine, machineOn, machineRates } from '../sim/world/antimatterUpkeep';
+import { powerReadout } from '../sim/world/charge';
 
 /**
  * The part menu in flight (Milestone 7b step B6b): a right click on a part
@@ -49,6 +52,15 @@ export interface PartMenuModel {
 
 const percent = (fraction: number) => `${Math.round(fraction * 100)}%`;
 
+/** Milestone A (A10): how long something lasts or takes, in the largest unit that reads well: "40 s", "12 min", "5.2 h", "3.1 days". */
+export function formatSpan(seconds: number): string {
+  if (seconds < 120) return `${Math.round(seconds)} s`;
+  if (seconds < 7200) return `${Math.round(seconds / 60)} min`;
+  if (seconds < 2 * DAY_S) return `${(seconds / 3600).toFixed(1)} h`;
+  const days = seconds / DAY_S;
+  return `${days >= 100 ? Math.round(days).toLocaleString('en-US') : days.toFixed(1)} days`;
+}
+
 /** What the menu shows for a part of the flown vessel (by its merged id), or null when there is no such part. */
 export function partMenuModel(world: WorldState, vessel: VesselState, partId: string, sim: SimContext): PartMenuModel | null {
   const assembly = vesselAssembly(vessel, sim.catalog);
@@ -58,7 +70,22 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
   const lines: { label: string; value: string; fraction?: number }[] = [];
   const actions: PartMenuAction[] = [];
 
-  if (part.propellantCapacityKg > 0) {
+  const trap = def.tank?.trap;
+  if (trap && part.propellantCapacityKg > 0) {
+    // Milestone A (A10): a Penning trap shows its antimatter in its own units, what holding it costs, and how long that lasts.
+    const heldKg = vessel.propellant[partId] ?? 0;
+    lines.push({ label: 'Antimatter', value: `${formatAntimatter(heldKg)} / ${formatAntimatter(part.propellantCapacityKg)}`, fraction: heldKg / part.propellantCapacityKg });
+    lines.push({ label: 'Holding draws', value: heldKg > 0 ? formatPower(trap.powerW) : 'Nothing while empty' });
+    lines.push({ label: 'Load limit', value: `${trap.maxLoadG} g` });
+    const tuning = sim.catalog.tuning.antimatter;
+    if (heldKg > 0 && tuning) lines.push({ label: 'Blast if it fails', value: formatDistance(blastRadiusM(heldKg, tuning)) });
+    if (heldKg > 0) {
+      const power = powerReadout(vessel, world.timeS, sim);
+      lines.push({ label: 'Power lasts', value: power?.emptyInS != null ? formatSpan(power.emptyInS) : 'Not running down' });
+    }
+    actions.push({ label: 'Pump from here', title: 'Open the pump with this trap as the source', pump: { from: partId } });
+    actions.push({ label: 'Pump into here', title: 'Open the pump with this trap as the destination', pump: { to: partId } });
+  } else if (part.propellantCapacityKg > 0) {
     lines.push({
       label: FUEL_NAMES[fuelOf(part)],
       value: `${formatMass(vessel.propellant[partId] ?? 0)} / ${formatMass(part.propellantCapacityKg)}`,
@@ -72,9 +99,44 @@ export function partMenuModel(world: WorldState, vessel: VesselState, partId: st
   }
 
   // Milestone F: a fusion engine, or an empty fusion tank, switches between deuterium and helium-3.
-  if (part.fuel !== undefined && (def.engine || (vessel.propellant[partId] ?? 0) <= 0)) {
+  // Milestone A: a power plant switches too; an engine with only one fuel (the beam-core drive) does not.
+  const oneFuel = def.engine?.fusion !== undefined && def.engine.fusion.helium3 === undefined;
+  if (part.fuel !== undefined && !oneFuel && (def.engine || def.powerPlant || (vessel.propellant[partId] ?? 0) <= 0)) {
     const other = part.fuel === 'deuterium' ? 'helium3' : 'deuterium';
-    actions.push({ label: `Switch to ${FUEL_NAMES[other]}`, title: def.engine ? 'Burn the other fusion fuel' : 'Hold the other fusion fuel (the tank is empty)', command: { type: 'toggleFusionFuel', partId } });
+    actions.push({ label: `Switch to ${FUEL_NAMES[other]}`, title: def.engine || def.powerPlant ? 'Burn the other fusion fuel' : 'Hold the other fusion fuel (the tank is empty)', command: { type: 'toggleFusionFuel', partId } });
+  }
+
+  // Milestone A: accelerator rings, power plants and antimatter reactors switch on and off.
+  if (isMachine(part)) {
+    const on = machineOn(vessel, partId);
+    lines.push({ label: 'Status', value: on ? 'Switched on' : 'Switched off' });
+    const rates = on ? machineRates(vessel, assembly, sim) : null;
+    if (def.accelerator) {
+      lines.push({ label: 'Makes', value: `${formatAntimatter(def.accelerator.kgPerDay)} a day` });
+      lines.push({ label: 'Needs', value: `${formatPower(def.accelerator.drawW)} from reactors or power plants` });
+      // Milestone A (A10): what the vessel's rings make now, and when its traps are full at that rate.
+      if (rates) {
+        const traps = assembly.allParts.filter(isTrap);
+        const roomKg = traps.reduce((sum, candidate) => sum + Math.max(0, candidate.propellantCapacityKg - (vessel.propellant[candidate.instanceId] ?? 0)), 0);
+        lines.push({ label: 'All rings now', value: rates.madeKgS > 0 ? `${formatAntimatter(rates.madeKgS * DAY_S)} a day` : traps.length === 0 ? 'Nothing: no trap to fill' : roomKg <= 0 ? 'Nothing: traps full' : 'Nothing: not enough power' });
+        if (rates.madeKgS > 0) lines.push({ label: 'Traps full in', value: formatSpan(roomKg / rates.madeKgS) });
+      }
+    }
+    if (def.powerPlant) {
+      lines.push({ label: 'Output', value: `${formatPower(def.powerPlant.watts)} with radiators for ${formatPower(def.powerPlant.wasteW)}` });
+      if (part.fuel) lines.push({ label: 'Burns', value: FUEL_NAMES[part.fuel] });
+      // Milestone A (A10): the plant's fuel left on the vessel, and how long it lasts at what the plants burn now.
+      const fuel = part.fuel ?? 'deuterium';
+      const leftKg = assembly.allParts.filter((tank) => tank.def.tank && tank.fuel === fuel).reduce((sum, tank) => sum + (vessel.propellant[tank.instanceId] ?? 0), 0);
+      const burnKgS = rates ? (fuel === 'helium3' ? rates.helium3KgS : rates.deuteriumKgS) : 0;
+      lines.push({ label: 'Fuel left', value: burnKgS > 0 ? `${formatMass(leftKg)}, lasts ${formatSpan(leftKg / burnKgS)}` : formatMass(leftKg) });
+    }
+    if (def.antimatterReactor) lines.push({ label: 'Output', value: `${formatPower(def.antimatterReactor.watts)} with radiators for ${formatPower(def.antimatterReactor.wasteW)}` });
+    actions.push({
+      label: on ? 'Switch off' : 'Switch on',
+      title: def.antimatterReactor && !on ? 'Start it on 1 MJ from the batteries' : on ? 'Stop this machine' : 'Start this machine',
+      command: { type: 'toggleMachine', partId },
+    });
   }
 
   if (def.engine) {

@@ -1,6 +1,6 @@
 # Plan: antimatter, relativity and the stars (Eras 8 and 9)
 
-**Status:** umbrella plan, written 2026-12-13, revised the same day after the user asked for more ambition ("flip and burn with constant thrust like antimatter", "far future tech", "a bigger tech tree", "include relativity"). **Approved in outline (user, 2026-12-13).** Milestone N is built (2026-12-13); the rest is not. Each milestone gets its own detailed plan (data tables, files, tests) before it starts, as the fusion milestone did. Milestone N's plan: `docs/milestone-n.md`, build prompt `docs/milestone-n-prompt.md`.
+**Status:** umbrella plan, written 2026-12-13, revised the same day after the user asked for more ambition ("flip and burn with constant thrust like antimatter", "far future tech", "a bigger tech tree", "include relativity"). **Approved in outline (user, 2026-12-13).** Milestone N is built (2026-12-13). Milestone R is built (2026-12-14, branch `claude/milestone-r`, not yet merged; plan `docs/milestone-r.md`). Milestone A is built (2026-12-15, branch `claude/milestone-a` from `claude/milestone-r`, not yet merged; plan `docs/milestone-a.md`). Milestone I is built (2026-12-15, branch `claude/milestone-i` from `claude/milestone-a`, not yet merged; plan `docs/milestone-i.md`). Milestone T is built (2026-12-15, branch `claude/milestone-t` from `claude/milestone-i`, not yet merged; plan `docs/milestone-t.md`). Milestone X is built (2026-12-15, branch `claude/milestone-x` from `claude/milestone-t`, not yet merged; plan `docs/milestone-x.md`). Every milestone of this plan is built. Each milestone gets its own detailed plan (data tables, files, tests) before it starts, as the fusion milestone did. Milestone N's plan: `docs/milestone-n.md`, build prompt `docs/milestone-n-prompt.md`.
 
 **Scope lifted (user, 2026-12-13).** The "Eras 0–4" limit in `CLAUDE.md` no longer applies to Eras 8 and 9 and the Era 6–7 pieces the tech tree needs to bridge to them. Era 10 and later stay out. Logged in `docs/decisions.md`.
 
@@ -42,16 +42,16 @@ What this means for play, and why the tech tree has the shape it does:
 
 **Still open** (questions 1–6, plus two more), each decided before the milestone that needs it:
 
-1. **Beam-core exhaust speed.** Real ≈ 0.33c makes even the binary need a mass ratio of 240. *Recommended: 0.6c* (fun first); the neutron star and binary are then good antimatter targets.
-2. **Black hole distance.** *Recommended: far (≈106 ly, 10¹⁸ m)*, reachable only by ramjet: the strongest "time is a resource" moment. The near option (10.6 ly) is reachable by sail-plus-ramjet with less drama.
-3. **Antimatter production rate.** The design says "nanograms per day at first". A 100 t ship to the red dwarf needs hundreds of tonnes of antimatter-plus-matter propellant at 0.6c. *Recommended:* production tiers that grow by about 1,000× each (ng → µg → mg → g → kg → t per day), each a tech node, with every tier needing far more power. Antimatter-catalyzed fusion bridges the gap: it uses grams of antimatter with fusion fuel.
-4. **Free production in warp.** Warp costs nothing, so a factory left running makes antimatter for free. *Recommended:* production draws power, and the big power plants burn fusion fuel harvested at the giants, so antimatter costs a supply chain rather than time.
-5. **Dust shields while braking.** After the flip, the engine faces forward. *Recommended:* a running antimatter drive's exhaust clears the way and counts as a shield; a coasting ship must point its shield forward.
-6. **Instant comms.** Signal delay was removed earlier. With relativity, a message to the black hole would really take a century. *Recommended: keep comms instant* (gameplay), but data rate falls with Doppler shift and distance.
-7. **Names** (decided 2026-12-13, as proposed): red dwarf **Cinder** with tidally locked eyeball planet **Gloam**; binary **the Twins** (Castor-like pair, named later); neutron star **Lantern** (a pulsar); black hole **the Maw**.
+1. **Beam-core exhaust speed.** Real ≈ 0.33c makes even the binary need a mass ratio of 240. *Recommended: 0.6c* (fun first); the neutron star and binary are then good antimatter targets. **Decided (user, 2026-12-15): 0.6c.**
+2. **Black hole distance.** *Recommended: far (≈106 ly, 10¹⁸ m)*, reachable only by ramjet: the strongest "time is a resource" moment. The near option (10.6 ly) is reachable by sail-plus-ramjet with less drama. **Decided (user, 2026-12-15, Milestone T): far, 10¹⁸ m (106 ly), 10⁸ Halcyons.**
+3. **Antimatter production rate.** The design says "nanograms per day at first". A 100 t ship to the red dwarf needs hundreds of tonnes of antimatter-plus-matter propellant at 0.6c. *Recommended:* production tiers that grow by about 1,000× each (ng → µg → mg → g → kg → t per day), each a tech node, with every tier needing far more power. Antimatter-catalyzed fusion bridges the gap: it uses grams of antimatter with fusion fuel. **Decided (user, 2026-12-15): six rings, 1 ng to 1 t a day, each 10× the power of the last.**
+4. **Free production in warp.** Warp costs nothing, so a factory left running makes antimatter for free. *Recommended:* production draws power, and the big power plants burn fusion fuel harvested at the giants, so antimatter costs a supply chain rather than time. **Decided (user, 2026-12-15): rings draw power; a 250 MW Fusion Power Plant burns deuterium or helium-3 at full rate while on.**
+5. **Dust shields while braking.** After the flip, the engine faces forward. *Recommended:* a running antimatter drive's exhaust clears the way and counts as a shield; a coasting ship must point its shield forward. **Decided (user, 2026-12-15, Milestone I): the forward drive counts as the shield.**
+6. **Instant comms.** Signal delay was removed earlier. With relativity, a message to the black hole would really take a century. *Recommended: keep comms instant* (gameplay), but data rate falls with Doppler shift and distance. **Decided (user, 2026-12-15, Milestone I): instant, the data rate falls with speed.**
+7. **Names** (decided 2026-12-13, as proposed): red dwarf **Cinder** with tidally locked eyeball planet **Gloam**; binary **the Twins** (Castor-like pair, named later); neutron star **Lantern** (a pulsar); black hole **the Maw**. **The Twins' stars named (user, 2026-12-15, Milestone T): Kindle and Spark, with planets Tinder and Soot.**
 
 8. **Boil-off between the stars** (before R). Today's floor (`boilOffSunFloor` 0.25) boils off about 46% of unprotected deuterium on a 1.35-year coast. Keep it, lower it between the stars, or leave it to a cryo tech node?
-9. **Tech costs** (before X). New nodes also appear in Career, which is on hold. *Recommended:* tune costs for Science mode and leave Career's economy alone.
+9. **Tech costs** (before X). New nodes also appear in Career, which is on hold. *Recommended:* tune costs for Science mode and leave Career's economy alone. **Decided (user, 2026-12-15) for Milestone A's 11 nodes: 20,000 science in all.** **Decided (user, 2026-12-15, Milestone X): tune for Science mode, keep A's and I's prices; the tree is 68,543 science.**
 
 ## 3. Milestones
 
@@ -81,6 +81,8 @@ Order: **N → R → A → I → T**, with tech nodes added inside each mileston
 - A Sonnet session consults the advisor before this milestone (physics core).
 
 ### A. Antimatter (Era 8: fuel worth more than anything else)
+**Built 2026-12-15** on branch `claude/milestone-a` (`docs/milestone-a.md`; state in `docs/handoff.md`). Departure from this outline: rings run on reactors and power plants, not on the Antimatter Reactor (it would make antimatter from nothing).
+
 - **Antimatter** is a new resource, held only in **Penning traps** (in grams, not volume).
   - A trap needs power every second. If its power runs out, or it takes loads past its limit (a crash, a hard hit), it fails: an explosion scaled by what it holds, which destroys the vessel and anything near it. The game caps the blast radius for play.
   - Warp catch-up: the event finder stops warp before a trap's power runs out on the flown vessel. On background vessels the failure time is computed on each tick and the trap explodes at that moment.
@@ -109,6 +111,8 @@ Order: **N → R → A → I → T**, with tech nodes added inside each mileston
 - **Science between stars:** interstellar medium sampling, and observing from far out.
 
 ### T. The other targets
+**Built (2026-12-15, `claude/milestone-t`; details and changes in `docs/milestone-t.md` section 7).** Tides were left out by the user, so Lantern has no tidal loads; lensing is drawn with plain shapes, not a filter.
+
 - **The Twins:** a binary. The second star orbits the first; patched conics handle it as a star whose parent is a star. Planets orbit one star or the other.
 - **Lantern, the neutron star:** a tiny body with enormous gravity.
   - **Tidal loads** pull ships apart through the existing load-based breakage.
@@ -122,6 +126,8 @@ Order: **N → R → A → I → T**, with tech nodes added inside each mileston
 - Each target has science subjects with high multipliers, so the expensive nodes can be paid for.
 
 ### X. The bigger tech tree
+**Built (2026-12-15, `claude/milestone-x`; details in `docs/milestone-x.md`, "As built").** 60 nodes, 68,543 science. Stellar cartography sits after Deep space network; the station's reach was raised to 3×10¹⁶ m for the Deep Space Dish.
+
 Today the tree has 35 nodes, topped by Fusion (1,200 science). Proposed new branches, about 22 nodes, costs rising from ~1,500 to ~25,000 science (final numbers in each milestone's plan, checked with `npm run science-table`):
 
 | Branch | Nodes (in order) |

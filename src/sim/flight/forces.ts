@@ -3,6 +3,7 @@ import type { Body } from '../bodies/system';
 import type { EngineDef } from '../data/partSchema';
 import { fullMassFlowKgS, thrustAt } from '../vessel/engine';
 import { angularAcceleration, type AttitudeControl } from './attitude';
+import { fieldAcceleration, type FlightField } from './fieldForces';
 
 /**
  * The quantities RK4 integrates for one vessel: position and velocity
@@ -87,6 +88,8 @@ export interface FlightParams {
    * `acrossM` to its left), and the turning limits from the tuning. Absent: the chute turns nothing (as before).
    */
   readonly chute?: { readonly alongM: number; readonly acrossM: number; readonly maxNaturalFrequencyRadS: number; readonly dampingRatio: number };
+  /** Milestone I: the interstellar medium's push and laser light on a sail. Absent: none (every other vessel, exactly as before). */
+  readonly field?: FlightField;
 }
 
 /**
@@ -116,6 +119,12 @@ export interface BurningEngine {
   readonly output: number;
   /** Index of the pool it draws on. */
   readonly pool: number;
+  /**
+   * Milestone A, only for an engine that burns antimatter too: the pool of Penning traps it draws on, and the share of its whole
+   * mass flow that is antimatter. The rest of the flow comes out of `pool`. Absent for every other engine.
+   */
+  readonly antimatterPool?: number;
+  readonly antimatterShare?: number;
   /** How far its line of thrust passes to the left of the centre of mass (m). */
   readonly offsetM: number;
   /** Its height along the axis, to order engines at equal offsets. */
@@ -160,7 +169,16 @@ export function enginesBySide(engines: readonly BurningEngine[]): {
 /** Propellant flow (kg/s) out of each pool, at the engines' current output. */
 export function poolFlowsKgS(params: FlightParams, poolCount: number): number[] {
   const flows = new Array<number>(poolCount).fill(0);
-  for (const engine of params.engines) flows[engine.pool] = flows[engine.pool]! + fullMassFlowKgS(engine.def) * engine.output;
+  for (const engine of params.engines) {
+    if (engine.antimatterPool === undefined) flows[engine.pool] = flows[engine.pool]! + fullMassFlowKgS(engine.def) * engine.output;
+    else {
+      // A two-pool engine (Milestone A): its flow is split between its fuel and its traps.
+      const flowKgS = fullMassFlowKgS(engine.def) * engine.output;
+      const share = engine.antimatterShare ?? 0;
+      flows[engine.pool] = flows[engine.pool]! + flowKgS * (1 - share);
+      flows[engine.antimatterPool] = flows[engine.antimatterPool]! + flowKgS * share;
+    }
+  }
   if (params.thrusters) for (const thruster of params.thrusters) flows[thruster.pool] = flows[thruster.pool]! + thrusterFlowKgS(thruster);
   return flows;
 }
@@ -194,7 +212,14 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
     ax += (thrustN * Math.cos(vars.angleRad)) / massKg;
     ay += (thrustN * Math.sin(vars.angleRad)) / massKg;
     for (const engine of params.engines) {
-      poolRates[engine.pool] = poolRates[engine.pool]! - fullMassFlowKgS(engine.def) * engine.output;
+      if (engine.antimatterPool === undefined) poolRates[engine.pool] = poolRates[engine.pool]! - fullMassFlowKgS(engine.def) * engine.output;
+      else {
+        // A two-pool engine (Milestone A): the same split as `poolFlowsKgS`.
+        const flowKgS = fullMassFlowKgS(engine.def) * engine.output;
+        const share = engine.antimatterShare ?? 0;
+        poolRates[engine.pool] = poolRates[engine.pool]! - flowKgS * (1 - share);
+        poolRates[engine.antimatterPool] = poolRates[engine.antimatterPool]! - flowKgS * share;
+      }
     }
     // An engine whose thrust passes beside the centre of mass also turns the vessel: one on the left
     // turns it clockwise (torque −offset × thrust). Each side is summed in the same order, so mirrored
@@ -230,6 +255,12 @@ export function flightDerivative(vars: FlightVars, params: FlightParams): Flight
       ay += (thrustN * (thruster.along * sin + thruster.across * cos)) / massKg;
       poolRates[thruster.pool] = poolRates[thruster.pool]! - thrusterFlowKgS(thruster);
     }
+  }
+
+  if (params.field) {
+    const push = fieldAcceleration(vars.rx, vars.ry, vars.vx, vars.vy, vars.angleRad, massKg, params.field);
+    ax += push.x;
+    ay += push.y;
   }
 
   let chuteAccelRadS2 = 0;

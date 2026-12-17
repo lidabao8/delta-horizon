@@ -1,5 +1,6 @@
 import { bodyStarStateAt, bodyStateAt, getBody, starOf, type BodySystem } from '../bodies/system';
 import { vlen, type Vec2 } from '../math/vec2';
+import { companionLightPerM2, companionStars } from './starLights';
 
 /**
  * Sunlight at a place (Milestone 9). The star is the one whose system the place is in (Milestone N: `starOf`; between the stars
@@ -39,7 +40,12 @@ export function sunlightAt(system: BodySystem, bodyId: string, r: Vec2, timeS: n
   const hostRoot = bodyStarStateAt(system, bodyId, timeS).r;
   const distanceM = vlen({ x: hostRoot.x + r.x, y: hostRoot.y + r.y });
   const fromHalcyon = distanceM > 0 ? (referenceDistanceM / distanceM) ** 2 : 0;
-  const flux = star.luminosity === 1 ? fromHalcyon : star.luminosity * fromHalcyon;
+  let flux = star.luminosity === 1 ? fromHalcyon : star.luminosity * fromHalcyon;
+  // Milestone T: in a binary (the Twins) the other star adds its light. Single stars have no companion: flux is unchanged.
+  const companions = companionStars(system, star);
+  if (companions.length > 0) {
+    flux += referenceDistanceM ** 2 * companionLightPerM2(system, star, { x: hostRoot.x + r.x, y: hostRoot.y + r.y }, timeS, companions);
+  }
   // The star's own surroundings are never shadowed.
   if (host.isStar) return { flux, lit: true };
   // The star's centre, in the host's frame.

@@ -25,6 +25,8 @@ export interface PowerSummary {
   readonly generatorW: number;
   /** What the radiators can reject (W), for reactors and nuclear engines (Milestone 12t). */
   readonly radiatorRejectW: number;
+  /** The waste heat of its fission reactors at full output (W): Milestone A's machines get the radiators that are left. */
+  readonly reactorWasteW: number;
   /** The vessel carries an engine that runs on charge (Milestone 12t). */
   readonly electric: boolean;
 }
@@ -92,7 +94,7 @@ export function powerSummary(assembly: Assembly, extended?: ReadonlySet<string>)
     if (def.engine?.drawW) electric = true;
   }
   const generatorW = rtgW + (reactorWasteW > 0 ? reactorW * Math.min(1, radiatorRejectW / reactorWasteW) : 0);
-  const summary: PowerSummary = { capacityJ, solarFixedW, solarArrayW, fuelW, fuelKgPerS, baseDrawW, sasDrawW, probeOnly: commands > 0 && probes === commands, antennaRangeM, relay, generatorW, radiatorRejectW, electric };
+  const summary: PowerSummary = { capacityJ, solarFixedW, solarArrayW, fuelW, fuelKgPerS, baseDrawW, sasDrawW, probeOnly: commands > 0 && probes === commands, antennaRangeM, relay, generatorW, radiatorRejectW, reactorWasteW, electric };
   if (!extended) cache.set(assembly, summary);
   return summary;
 }

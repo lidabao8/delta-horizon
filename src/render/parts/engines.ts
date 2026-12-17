@@ -21,7 +21,7 @@ import { band, box, crinkle, flange, hazard, led, lod, pipe, pipeRun, rivets, se
  * gimbal engine is drawn apart in flight so it can swing about its joint (`drawBell`); everything else is the body.
  */
 
-export type EngineKind = 'standard' | 'vacuum' | 'lander' | 'heavy' | 'nuclear' | 'ion' | 'resisto' | 'solid' | 'fusion' | 'torch';
+export type EngineKind = 'standard' | 'vacuum' | 'lander' | 'heavy' | 'nuclear' | 'ion' | 'resisto' | 'solid' | 'fusion' | 'torch' | 'catalyzed' | 'beamCore';
 
 /** Whether the engine's nozzle swings (a gimbal range, and not a solid motor): it is drawn apart from the hull in flight. */
 export const swings = (def: PartDef): boolean => Boolean(def.engine?.gimbalDeg) && !def.engine?.solid;
@@ -37,6 +37,10 @@ export function engineKind(def: PartDef): EngineKind {
   if (def.id === 'engine-rj') return 'resisto';
   if (def.id === 'fusion-drive') return 'fusion';
   if (def.id === 'fusion-torch') return 'torch';
+  // Milestone A: the two antimatter drives.
+  if (def.id === 'catalyzed-fusion-drive') return 'catalyzed';
+  if (def.id === 'beam-core-drive') return 'beamCore';
+  if (engine.antimatter) return engine.antimatter.share >= 0.1 ? 'beamCore' : 'catalyzed';
   if (engine.fusion) return engine.thrustVacN >= 30000 ? 'torch' : 'fusion';
   if (engine.ispVacS / engine.ispSlS > 1.8) return 'vacuum';
   if (engine.thrustVacN <= 60000) return 'lander';
@@ -63,6 +67,8 @@ export const BELLS: Readonly<Record<EngineKind, BellGeometry>> = {
   solid: { joint: 0.12, topHalf: 0.17, exitHalf: 0.3, flare: 1.2 },
   fusion: { joint: 0.44, topHalf: 0.14, exitHalf: 0.38, flare: 1.35 },
   torch: { joint: 0.52, topHalf: 0.19, exitHalf: 0.48, flare: 1.9 },
+  catalyzed: { joint: 0.48, topHalf: 0.16, exitHalf: 0.42, flare: 1.6 },
+  beamCore: { joint: 0.6, topHalf: 0.12, exitHalf: 0.49, flare: 3.2 },
 };
 
 /** The half-width of the nozzle `t` of the way from its exit (0) to its joint (1), in metres, for a part of diameter `d`. */
@@ -133,6 +139,18 @@ export const ENGINE_BODIES: Readonly<Record<EngineKind, readonly ProfilePiece[]>
     { t0: 0.58, t1: 0.86, r0: 0.42, r1: 0.42 },
     { t0: 0.86, t1: 0.94, r0: 0.42, r1: 0.48 },
     { t0: 0.94, t1: 1, r0: 0.49, r1: 0.49 },
+  ],
+  catalyzed: [
+    { t0: 0.48, t1: 0.54, r0: 0.2, r1: 0.26 },
+    { t0: 0.54, t1: 0.86, r0: 0.38, r1: 0.38 },
+    { t0: 0.86, t1: 0.94, r0: 0.38, r1: 0.46 },
+    { t0: 0.94, t1: 1, r0: 0.47, r1: 0.47 },
+  ],
+  beamCore: [
+    { t0: 0.6, t1: 0.66, r0: 0.14, r1: 0.2 },
+    { t0: 0.66, t1: 0.9, r0: 0.3, r1: 0.3 },
+    { t0: 0.9, t1: 0.95, r0: 0.3, r1: 0.44 },
+    { t0: 0.95, t1: 1, r0: 0.45, r1: 0.45 },
   ],
 };
 
@@ -398,6 +416,55 @@ export function drawEngine(g: Pen, def: PartDef, cx: number, y: number, h: numbe
       flange(g, cx, at(0.94), W(0.49), h * 0.06, PALETTE.metalDark, true);
       break;
     }
+    case 'catalyzed': {
+      // Milestone A: a fusion chamber sparked by a whiff of antimatter. White chamber with copper coils, a small banded trap pod each
+      // side feeding the injector, amber warning band.
+      piece(0.48, 0.54, 0.2, 0.26, PALETTE.metalBlack);
+      g.rect(cx - W(0.22), at(0.505), W(0.44), h * 0.016).fill(PALETTE.accentAmber);
+      piece(0.54, 0.86, 0.38, 0.38, PALETTE.hullWhite);
+      stringers(g, cx, at(0.54), at(0.86), W(0.38), W(0.38), 6, PALETTE.hullSeam, W(0.01), 1);
+      for (const t of [0.6, 0.7, 0.8]) {
+        g.rect(cx - W(0.41), at(t - 0.02), W(0.82), h * 0.04).fill(PALETTE.metalDark);
+        g.rect(cx - W(0.4), at(t - 0.011), W(0.8), h * 0.022).fill(PALETTE.copper);
+      }
+      g.rect(cx - W(0.1), at(0.645), W(0.2), h * 0.012).fill(PALETTE.accentCyan);
+      if (lod(1)) hazard(g, cx - W(0.16), at(0.742), W(0.32), h * 0.02);
+      // The injector's trap pods: short banded cylinders with a cyan coil glow.
+      for (const k of [-1, 1]) {
+        const px = cx + k * W(0.43);
+        g.roundRect(px - W(0.05), at(0.6), W(0.1), h * 0.2, W(0.02)).fill(PALETTE.metalMid);
+        for (const t of [0.63, 0.69, 0.75]) g.rect(px - W(0.05), at(t), W(0.1), h * 0.012).fill(PALETTE.accentCyan);
+        pipeRun(g, px, at(0.6), cx + k * W(0.2), at(0.52), W(0.018), PALETTE.metalDark, 1);
+      }
+      piece(0.86, 0.94, 0.38, 0.46, PALETTE.metalDark);
+      stringers(g, cx, at(0.86), at(0.94), W(0.38), W(0.46), 6, PALETTE.metalMid, W(0.012));
+      led(g, cx - W(0.1), at(0.9), W(0.012), PALETTE.accentAmber);
+      led(g, cx + W(0.1), at(0.9), W(0.012), PALETTE.accentCyan);
+      flange(g, cx, at(0.94), W(0.47), h * 0.06, PALETTE.metalMid, true);
+      break;
+    }
+    case 'beamCore': {
+      // Milestone A: the beam-core drive. A slim annihilation chamber (the antimatter and matter meet in it) on a long open magnetic
+      // nozzle; a black body with blue field coils and twin feed lines, the trap and fuel lines coming in from above.
+      piece(0.6, 0.66, 0.14, 0.2, PALETTE.metalBlack);
+      g.rect(cx - W(0.18), at(0.625), W(0.36), h * 0.014).fill(PALETTE.accentBlue);
+      piece(0.66, 0.9, 0.3, 0.3, PALETTE.metalBlack);
+      stringers(g, cx, at(0.66), at(0.9), W(0.3), W(0.3), 6, PALETTE.metalDark, W(0.01), 1);
+      for (const t of [0.7, 0.78, 0.86]) {
+        g.rect(cx - W(0.34), at(t - 0.016), W(0.68), h * 0.032).fill(PALETTE.metalDark);
+        g.rect(cx - W(0.33), at(t - 0.008), W(0.66), h * 0.016).fill(PALETTE.accentBlue);
+      }
+      // The chamber's window: the white of annihilation light.
+      g.rect(cx - W(0.08), at(0.735), W(0.16), h * 0.02).fill(PALETTE.lipLight);
+      for (const k of [-1, 1]) {
+        pipe(g, cx + k * W(0.38), at(0.66), at(0.94), W(0.02), PALETTE.metalMid, 1);
+        pipeRun(g, cx + k * W(0.38), at(0.66), cx + k * W(0.16), at(0.62), W(0.018), PALETTE.metalMid, 1);
+      }
+      piece(0.9, 0.95, 0.3, 0.44, PALETTE.metalDark);
+      led(g, cx, at(0.925), W(0.012), PALETTE.accentBlue);
+      flange(g, cx, at(0.95), W(0.45), h * 0.05, PALETTE.metalMid, true);
+      break;
+    }
   }
   if (bell) drawBell(g, kind, cx, y, h, d, swingRad);
 }
@@ -577,6 +644,30 @@ export function drawBell(g: Pen, kind: EngineKind, cx: number, y: number, h: num
       ring(0.62, 0.05, PALETTE.copper, 0.012);
       ring(0.96, 0.08, PALETTE.metalMid);
       lip(PALETTE.lipLight, 0.045);
+      break;
+    case 'catalyzed':
+      // A fusion bell with an amber injector ring near its throat.
+      section(0, 1, PALETTE.metalDark);
+      tubes(11, PALETTE.metalMid, 0.009);
+      for (const t of [0.3, 0.62]) {
+        ring(t, 0.07, PALETTE.metalBlack, 0.012);
+        ring(t, 0.034, PALETTE.copper, 0.014);
+      }
+      ring(0.86, 0.05, PALETTE.accentAmber, 0.01);
+      ring(0.96, 0.08, PALETTE.metalMid);
+      lip(PALETTE.accentCyan, 0.05);
+      break;
+    case 'beamCore':
+      // The open magnetic nozzle: a spare frame of tie-bars between blue field coils, mostly empty (the field does the work).
+      section(0.75, 1, PALETTE.metalBlack);
+      section(0, 0.75, { color: PALETTE.metalBlack, alpha: 0.35 });
+      tubes(7, PALETTE.metalMid, 0.007);
+      for (const t of [0.12, 0.36, 0.6, 0.8]) {
+        ring(t, 0.05, PALETTE.metalDark, 0.016);
+        ring(t, 0.022, PALETTE.accentBlue, 0.018);
+      }
+      ring(0.96, 0.08, PALETTE.metalMid);
+      lip(PALETTE.accentBlue, 0.03);
       break;
   }
 }

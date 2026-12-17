@@ -11,7 +11,7 @@ import { controlTorqueNm, partOwner, thrusting } from './advanceVessel';
 import { pump, pumpBlocker } from '../vessel/pump';
 import { feedPlan, fireableEngines, rcsThrusters } from '../vessel/feed';
 import { failedIgnitions } from './reliability';
-import { getBody } from '../bodies/system';
+import { getBody, isOtherStarsBody } from '../bodies/system';
 import { findNextEvent } from '../orbit/events';
 import { vesselKinematics } from './kinematics';
 import { groundClearanceM } from './rails';
@@ -28,7 +28,8 @@ import { research, upgradeLaunchpad } from '../career/launch';
 import { allowed } from '../career/tech';
 import { allResults, collectedOf, experimentAt, experimentParts, placeOf, subjectPayout, transmitShare } from '../career/experiments';
 import { credit } from '../career/state';
-import { chargeOf } from './charge';
+import { capacityOf, chargeOf } from './charge';
+import { isMachine, machineOn, withMachine } from './antimatterUpkeep';
 import { transmitStatus } from './comms';
 import { powerSummary } from '../power/summary';
 import { vesselAssembly } from '../vessel/merged';
@@ -148,7 +149,9 @@ export type Command =
   /** Extends or retracts a solar array or radiator (a part of the vessel's own, by id). */
   | { readonly type: 'toggleExtend'; readonly partId: string }
   /** Milestone F: switch a fusion engine, or an empty fusion tank, between deuterium and helium-3. */
-  | { readonly type: 'toggleFusionFuel'; readonly partId: string };
+  | { readonly type: 'toggleFusionFuel'; readonly partId: string }
+  /** Milestone A: switch an accelerator ring, a fusion power plant or an antimatter reactor on or off. */
+  | { readonly type: 'toggleMachine'; readonly partId: string };
 
 export interface CommandResult {
   readonly world: WorldState;
@@ -395,6 +398,10 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
       if (command.kind === null) return unchanged(world.target ? { ...world, target: null } : world);
       const id = command.id ?? '';
       const exists = command.kind === 'vessel' ? id !== vessel.id && findVessel(world, id) !== undefined : sim.bodies.bodies[id] !== undefined;
+      // Milestone X: another star, or a body of its system, waits for the Stellar cartography research (Science and Career).
+      if (exists && command.kind === 'body' && isOtherStarsBody(sim.bodies, id) && !allowed(world.career, sim.catalog).starTargets) {
+        return { world, events: [{ type: 'targetRefused', timeS: world.timeS, vesselId: vessel.id, bodyId: id, reason: 'starTargets' }] };
+      }
       return exists ? unchanged({ ...world, target: { vesselId: vessel.id, kind: command.kind, id } }) : unchanged(world);
     }
 
@@ -425,11 +432,28 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
       const part = vesselAssembly(vessel, sim.catalog).allParts.find((candidate) => candidate.instanceId === command.partId);
       const own = vessel.blueprint.parts.find((candidate) => candidate.id === command.partId);
       if (!part || !own || part.fuel === undefined) return unchanged(world);
+      // Milestone A: an engine with no helium-3 figures (the beam-core drive) has only the one fuel.
+      if (part.def.engine?.fusion && !part.def.engine.fusion.helium3) return unchanged(world);
       if (part.def.tank && (vessel.propellant[part.instanceId] ?? 0) > 0) return unchanged(world);
       const fuel: 'deuterium' | 'helium3' = part.fuel === 'deuterium' ? 'helium3' : 'deuterium';
       const parts = vessel.blueprint.parts.map((candidate) => (candidate === own ? { ...candidate, params: { ...(candidate.params ?? {}), fuel } } : candidate));
       const { [part.instanceId]: _gone, ...propellant } = vessel.propellant;
       return updated(world, { ...vessel, blueprint: { ...vessel.blueprint, parts }, ...(part.def.tank ? { propellant } : {}) });
+    }
+
+    case 'toggleMachine': {
+      const part = vesselAssembly(vessel, sim.catalog).allParts.find((candidate) => candidate.instanceId === command.partId);
+      if (!part || !isMachine(part)) return unchanged(world);
+      if (machineOn(vessel, part.instanceId)) return updated(world, withMachine(vessel, part.instanceId, false));
+      // An antimatter reactor starts on a charge from the batteries.
+      const startJ = part.def.antimatterReactor ? (sim.catalog.tuning.antimatter?.reactorStartJ ?? 0) : 0;
+      if (startJ > 0) {
+        const capacityJ = capacityOf(vessel, sim);
+        const haveJ = chargeOf(vessel, capacityJ);
+        if (haveJ < startJ) return { world, events: [{ type: 'productionStopped', timeS: world.timeS, vesselId: vessel.id, partId: part.instanceId, partName: part.def.name, reason: 'noStartCharge' }] };
+        return updated(world, { ...withMachine(vessel, part.instanceId, true), chargeJ: haveJ - startJ });
+      }
+      return updated(world, withMachine(vessel, part.instanceId, true));
     }
 
     case 'toggleRcs': {
@@ -806,6 +830,11 @@ function validProgram(program: BurnProgram): boolean {
     case 'deltaV':
       return Number.isFinite(program.leftMS) && program.leftMS > 0;
     case 'flipBurn':
-      return program.cruiseMS === undefined || (Number.isFinite(program.cruiseMS) && program.cruiseMS > 0);
+      return (
+        (program.cruiseMS === undefined || (Number.isFinite(program.cruiseMS) && program.cruiseMS > 0)) &&
+        (program.accelMS2 === undefined || (Number.isFinite(program.accelMS2) && program.accelMS2 > 0)) &&
+        // Milestone R: set by the program itself on a trip to another star, never asked for.
+        program.interstellar === undefined
+      );
   }
 }

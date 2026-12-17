@@ -31,15 +31,27 @@ export interface FlipBurnProgram {
   readonly cruiseMS?: number;
   /** Coasting at the cruise speed, engines off: the vessel may go on rails. */
   readonly coasting?: true;
+  /** Milestone R: the proper acceleration chosen for a trip to another star (m/s²); absent: what the engines give. */
+  readonly accelMS2?: number;
+  /**
+   * Milestone R: the trip began in another star system (set by the program, never by a command). Arriving from that far, the
+   * star is often between the ship and a fast inner planet; the trip then flies on instead of ending (see `tripRefusal`).
+   */
+  readonly interstellar?: true;
+  /**
+   * Milestone I (the Gloam fix): a trip from another star has stopped at its staging point near the target's orbit and found the
+   * way in clear, so it flies today's flip and burn from here. Absent: it is still on its way to the staging point, or waiting there.
+   */
+  readonly staged?: true;
 }
 
 /** Share of the full acceleration the stopping profile counts on: the rest is margin for gravity and mass change. */
-const PROFILE_SHARE = 0.8;
+export const PROFILE_SHARE = 0.8;
 /** Coasting begins within this of the wanted velocity (m/s, or share of the cruise speed, whichever is more)... */
-const COAST_ENTER_MS = 2;
-const COAST_ENTER_SHARE = 0.002;
+export const COAST_ENTER_MS = 2;
+export const COAST_ENTER_SHARE = 0.002;
 /** ...and ends (a correcting burn) when drift grows past this share of the cruise speed. */
-const COAST_EXIT_SHARE = 0.05;
+export const COAST_EXIT_SHARE = 0.05;
 /** A coast is begun only if it would last at least this long (s): deep in a planet's well it would not, and burning on is better than relighting. */
 const MIN_COAST_S = 600;
 const MIN_COAST_SAMPLES = 12;
@@ -47,14 +59,22 @@ const MIN_COAST_SAMPLES = 12;
 const ARRIVE_SLACK = 1.05;
 const ARRIVE_MS = 2;
 /** Departing a sphere: a planet's own surroundings where the push may not point at it, as a share of its sphere. */
-const NEAR_SHARE = 0.2;
+export const NEAR_SHARE = 0.2;
 /** Departing, the escape burn runs only while prograde lies within about 37° of the way the ship must go (cos). */
-const DEPART_LINED_COS = 0.8;
+export const DEPART_LINED_COS = 0.8;
 /** The share of the Δv on board the default cruise speed leaves spare (for the arrival's circle and corrections). */
 const CRUISE_SPARE = 0.25;
 
 /** How far from the target's center the trip ends (m): a quarter of its sphere, kept above its air and inside half the sphere. */
-export function arrivalM(body: Body): number {
+export function arrivalM(body: Body, accelMS2 = Infinity): number {
+  // Milestone T: Lantern and the Maw have no planets; a trip there ends in a circle at their own arrival orbit, or farther out
+  // where the body's pull is under a tenth of the ship's push (as for a star in the way): a straight-line approach can't brake
+  // against a pull stronger than that, and the circle can't be reached from a stop. A 1 g ship circles Lantern at about 1.4×10⁹ m
+  // and the Maw at about 1.2×10¹³ m; from there the player flies in.
+  if (body.compact?.arrivalOrbitM !== undefined) {
+    const weakPullM = accelMS2 > 0 ? Math.sqrt((MIN_THRUST_TO_STAR_PULL * body.mu) / accelMS2) : Infinity;
+    return Math.min(0.5 * body.soiRadiusM, Math.max(body.compact.arrivalOrbitM, weakPullM));
+  }
   const sphere = Number.isFinite(body.soiRadiusM) ? body.soiRadiusM : body.radiusM * 100;
   const floor = body.radiusM + (body.atmosphere?.topAltitudeM ?? 0) + 50_000;
   return Math.min(0.5 * sphere, Math.max(0.25 * sphere, floor));
@@ -135,7 +155,7 @@ function meanPullMS2(bodyId: string, r: Vec2, targetId: string, timeS: number, s
 }
 
 /** Whether `targetId` is `bodyId` or lies within its sphere (a moon of it, say). */
-function holds(system: BodySystem, bodyId: string, targetId: string): boolean {
+export function holds(system: BodySystem, bodyId: string, targetId: string): boolean {
   for (let id: string | null = targetId; id !== null; id = getBody(system, id).parentId) if (id === bodyId) return true;
   return false;
 }
@@ -182,7 +202,7 @@ function relative(r: Vec2, v: Vec2, bodyId: string, targetId: string, timeS: num
 export type FlipRefusal = 'root' | 'interstellar' | 'sameBody' | 'starInWay' | 'planetInWay' | 'weakEngines' | 'notBurnWarp';
 
 /** The closest the straight line from `a` to `b` passes to the origin (m). */
-function lineMissM(a: Vec2, b: Vec2): number {
+export function lineMissM(a: Vec2, b: Vec2): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const lengthSq = dx * dx + dy * dy;
@@ -191,15 +211,16 @@ function lineMissM(a: Vec2, b: Vec2): number {
 }
 
 /** The straight line to the target must keep this many of the star's radii clear of it. */
-const STAR_CLEAR_RADII = 3;
+export const STAR_CLEAR_RADII = 3;
 /** The engines must push at least this many times the star's pull where the ship is. */
-const MIN_THRUST_TO_STAR_PULL = 10;
+export const MIN_THRUST_TO_STAR_PULL = 10;
 
 export function flipRefusal(vessel: VesselState, program: FlipBurnProgram, timeS: number, engines: readonly StackPart[], sim: SimContext): FlipRefusal | null {
   const system = sim.bodies;
-  // A star, or the space between the stars (Milestone N), is no place to arrive at.
+  // A star, or the space between the stars (Milestone N), is no place to arrive at, except a compact body with an arrival orbit
+  // (Milestone T: Lantern and the Maw, which have no planets).
   const goal = getBody(system, program.bodyId);
-  if (goal.isStar || goal.isSpace) return 'root';
+  if ((goal.isStar && !arrivesAtStar(goal)) || goal.isSpace) return 'root';
   // Milestone N: a trip to another star system (or from the space between them) waits for Milestone R's planner.
   const star = starOf(system, vessel.bodyId);
   if (!star || star.id !== starOf(system, program.bodyId)?.id) return 'interstellar';
@@ -221,11 +242,16 @@ export function flipRefusal(vessel: VesselState, program: FlipBurnProgram, timeS
     const local = { x: moon.x - parent.r.x, y: moon.y - parent.r.y };
     if (lineMissM(vessel.motion.r, local) < here.radiusM + (here.atmosphere?.topAltitudeM ?? 0) + 20_000) return 'planetInWay';
   }
+  // Going into orbit round the star itself (Milestone T), its pull is what the ship comes to orbit in: no check against it.
+  if (program.bodyId === star.id) return null;
   const { accelMS2 } = flipThrust(vessel, engines, sim);
   const pull = star.mu / Math.max(ship.x * ship.x + ship.y * ship.y, 1);
   if (accelMS2 < MIN_THRUST_TO_STAR_PULL * pull) return 'weakEngines';
   return null;
 }
+
+/** Milestone T: a star a flip and burn may end at, in a circle at its arrival orbit (Lantern, the Maw). */
+export const arrivesAtStar = (body: Body): boolean => body.isStar && body.compact?.arrivalOrbitM !== undefined;
 
 /** The flip and burn's guidance for a ship in physics at `timeS`, with full acceleration `accelMS2` and `spoolS` of spool-up to allow for. */
 export function flipGuidance(vessel: VesselState, program: FlipBurnProgram, timeS: number, accelMS2: number, spoolS: number, sim: SimContext): FlipGuidance {
@@ -237,7 +263,7 @@ export function flipGuidance(vessel: VesselState, program: FlipBurnProgram, time
   const distance = Math.hypot(d.x, d.y);
   const dHat = distance > 0 ? { x: d.x / distance, y: d.y / distance } : { x: 1, y: 0 };
   const closingMS = w.x * dHat.x + w.y * dHat.y;
-  const arriveM = arrivalM(target);
+  const arriveM = arrivalM(target, accelMS2);
   const leftM = Math.max(0, distance - arriveM);
 
   // Wanted velocity: toward the target at the stopping profile's speed (less what spool-up will cost), at most the cruise speed.
@@ -339,7 +365,7 @@ export function flipGuidance(vessel: VesselState, program: FlipBurnProgram, time
   };
 }
 
-const withoutCoast = (program: FlipBurnProgram): FlipBurnProgram => {
+export const withoutCoast = (program: FlipBurnProgram): FlipBurnProgram => {
   if (!program.coasting) return program;
   const { coasting: _dropped, ...rest } = program;
   return rest;
@@ -449,7 +475,7 @@ function coastMargin(
 ): (atS: number) => number {
   const system = sim.bodies;
   const body = getBody(system, bodyId);
-  const arriveM = arrivalM(getBody(system, program.bodyId));
+  const arriveM = arrivalM(getBody(system, program.bodyId), accelMS2);
   const cruise = program.cruiseMS ?? Infinity;
   return (atS) => {
     const at = propagateKepler(start, body.mu, atS - timeS);
@@ -494,7 +520,7 @@ function departCos(
   const { d, w } = relative(at.r, at.v, bodyId, program.bodyId, timeS, sim.bodies);
   const distance = Math.max(Math.hypot(d.x, d.y), 1);
   const closing = (w.x * d.x + w.y * d.y) / distance;
-  const left = Math.max(0, distance - arrivalM(getBody(sim.bodies, program.bodyId)) - Math.max(0, closing) * spoolS);
+  const left = Math.max(0, distance - arrivalM(getBody(sim.bodies, program.bodyId), accelMS2) - Math.max(0, closing) * spoolS);
   const speed = Math.min(program.cruiseMS ?? Infinity, Math.sqrt(2 * PROFILE_SHARE * accelMS2 * left));
   const error = {
     x: (d.x / distance) * speed - w.x,

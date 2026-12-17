@@ -1,6 +1,6 @@
 import { cachedTerrainHeight } from '../render/terrainCache';
 import { cloudDriftRad } from '../render/cloudField';
-import { interstellarReadouts } from '../sim/world/interstellarReadouts';
+import { interstellarReadouts, relativityReadouts } from '../sim/world/interstellarReadouts';
 import { heightAboveGroundM, terrainHeightM } from '../sim/bodies/terrain';
 import { massParts, type Assembly } from '../sim/vessel/assemble';
 import { nightFraction } from '../render/flightView/night';
@@ -18,7 +18,7 @@ import { legCompressionsM } from '../sim/world/standing';
 import { commNetwork, STATION_ID } from '../sim/world/comms';
 import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapStraightPath, MapVessel } from '../render/mapView/mapView';
 import { TITANUS_RINGS } from '../render/mapView/gasGiantMap';
-import { burnSpanS, burnWarpOnly } from '../sim/world/burnWarp';
+import { burnSpanS, burnWarpMaxFactor, burnWarpOnly } from '../sim/world/burnWarp';
 import { thrustPath, type ThrustPathPoint } from '../sim/world/thrustPath';
 import { programPath, type ProgramPath } from '../sim/world/programPath';
 import { programReadout } from '../sim/world/burnProgram';
@@ -37,7 +37,12 @@ import { formatClock, formatDistance, formatSpeed } from '../ui/format';
 import { airAt, airFlow } from '../sim/bodies/atmosphere';
 import { bodyRotationAt, surfaceStateAt } from '../sim/bodies/rotation';
 import { bodyRootStateAt, bodyStarStateAt, getBody, starOf, type Body } from '../sim/bodies/system';
-import { farStarColor, farStarLook, starLightTint, type FarStar } from '../render/flightView/farStars';
+import { schwarzschildRadiusM } from '../sim/math/gravDilation';
+import { beamAxisRad, pulsarOf } from '../sim/world/pulsarBeam';
+import { farStarColor, seenFarStar, starLightTint, type FarStar } from '../render/flightView/farStars';
+import type { SkyMotion } from '../render/flightView/aberration';
+import { relativisticVelocity } from '../sim/world/shipClock';
+import { SPEED_OF_LIGHT_MS } from '../sim/math/units';
 import { sunlightAt } from '../sim/power/sunlight';
 import { FIXED_DT_S } from '../sim/constants';
 import { TWO_PI, angleDelta, wrapPi } from '../sim/math/angles';
@@ -60,7 +65,7 @@ import type { SimEvent } from '../sim/world/events';
 import { vesselKinematics } from '../sim/world/kinematics';
 import { flightReadouts, heatLook, partHeatFractions } from '../sim/world/readouts';
 import { activeVessel, findVessel, type VesselState, type WorldState } from '../sim/world/state';
-import { isRailsWarp, tickWorld, warpFactor, warpLevels } from '../sim/world/warp';
+import { crewGamma, isRailsWarp, tickWorld, warpFactor, warpLevels } from '../sim/world/warp';
 import { topOfferedWarpIndex } from '../sim/world/deepWarp';
 import type { FlightStats } from '../ui/flightSummary';
 import type { HudState } from '../ui/hud/flightHud';
@@ -206,6 +211,8 @@ export class FlightScene {
   private plannedNodes: EditedNode[] | null = null;
   /** Which node of the chain the map's handles and the node panel edit. */
   private selected = 0;
+  /** Milestone T: the game time of the last map frame, so a pulsar's beams are drawn only when time runs slowly enough to see them turn. */
+  private lastMapTimeS = Number.NaN;
   private patchesKey = '';
   /** The last frame drawn, for picking a part under the mouse (the part menu, Milestone 7b). */
   private lastFrame: FlightFrame | null = null;
@@ -505,6 +512,8 @@ export class FlightScene {
     /** Where each vessel destroyed this step blew up, when that was in the air rather than on the ground. */
     const blewUpAt = new Map<string, Vec2>();
     for (const event of result.events) {
+      // Milestone A (A10): a trap's blast, drawn where it happened, out to its reach (only round the body in view).
+      if (event.type === 'trapFailed') this.view.blast(event.r, event.timeS, event.radiusM);
       if (event.type === 'destroyed') {
         const lost = findVessel(before, event.vesselId);
         const sizeM = lost ? vesselAssembly(lost, this.sim.catalog).heightM : 4;
@@ -597,7 +606,7 @@ export class FlightScene {
     // body's own star (Cinder for Gloam); between the stars, the nearest star.
     const ownStar = body.isSpace ? this.nearestStar(activeVessel(this.world) ?? null) : starOf(this.sim.bodies, body.id);
     const hostRoot = body.isSpace
-      ? (ownStar ? vscale(ownStar.fixedPositionM ?? VEC_ZERO_2, -1) : VEC_ZERO_2)
+      ? (ownStar ? vscale(bodyRootStateAt(this.sim.bodies, ownStar.id, timeS).r, -1) : VEC_ZERO_2)
       : bodyStarStateAt(this.sim.bodies, body.id, timeS).r;
     let focus: Vec2 | null = null;
     let flownAngleRad: number | null = null;
@@ -720,7 +729,7 @@ export class FlightScene {
       ...(flags.length > 0 ? { flags } : {}),
       night,
       ...(star ? { sunFromBodyRad: Math.atan2(-star.y, -star.x) } : {}),
-      ...this.starSky(body, focus, ownStar, timeS),
+      ...this.starSky(body, focus, ownStar, timeS, active ? this.skyMotion(active, timeS) : null),
     };
     this.view.update(frame);
     this.lastFrame = frame;
@@ -732,8 +741,9 @@ export class FlightScene {
     let best: Body | null = null;
     for (const body of this.sim.bodies.list) {
       if (!body.isStar) continue;
-      const p = body.fixedPositionM ?? VEC_ZERO_2;
-      const q = best?.fixedPositionM ?? VEC_ZERO_2;
+      // Milestone T: Spark moves round Kindle, so a star's place is worked out (the fixed stars' is their fixed position).
+      const p = bodyRootStateAt(this.sim.bodies, body.id, this.world.timeS).r;
+      const q = best ? bodyRootStateAt(this.sim.bodies, best.id, this.world.timeS).r : VEC_ZERO_2;
       if (!best || Math.hypot(p.x - at.x, p.y - at.y) < Math.hypot(q.x - at.x, q.y - at.y)) best = body;
     }
     return best;
@@ -743,23 +753,39 @@ export class FlightScene {
    * Milestone N: the other stars as points in the sky (in their real direction, brighter when near and luminous), and the light of
    * the vessel's own star. Around Halcyon its light is left as it was (no tint) so nothing there changes.
    */
-  private starSky(body: Body, focus: Vec2, ownStar: Body | null, timeS: number): Pick<FlightFrame, 'farStars' | 'starLightTint' | 'starGlowColor'> {
+  private starSky(
+    body: Body,
+    focus: Vec2,
+    ownStar: Body | null,
+    timeS: number,
+    motion: SkyMotion | null,
+  ): Pick<FlightFrame, 'farStars' | 'starLightTint' | 'starGlowColor' | 'skyMotion'> {
     const bodyRoot = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
     const here = { x: bodyRoot.x + focus.x, y: bodyRoot.y + focus.y };
     const farStars: FarStar[] = [];
     for (const star of this.sim.bodies.list) {
       if (!star.isStar || (star === ownStar && !body.isSpace)) continue;
-      const at = star.fixedPositionM ?? VEC_ZERO_2;
+      const at = bodyRootStateAt(this.sim.bodies, star.id, timeS).r;
       const dx = at.x - here.x;
       const dy = at.y - here.y;
-      const look = farStarLook(star.luminosity, Math.hypot(dx, dy));
-      farStars.push({ directionRad: Math.atan2(dy, dx), color: farStarColor(star.temperatureK ?? 5_800), ...look });
+      farStars.push(seenFarStar(Math.atan2(dy, dx), Math.hypot(dx, dy), star.luminosity, star.temperatureK ?? 5_800, motion));
     }
     const tinted = ownStar && !body.isSpace && ownStar.temperatureK !== undefined && ownStar.id !== 'halcyon';
     return {
       ...(farStars.length > 0 ? { farStars } : {}),
+      ...(motion ? { skyMotion: motion } : {}),
       ...(tinted ? { starLightTint: starLightTint(ownStar.temperatureK!), starGlowColor: farStarColor(ownStar.temperatureK!) } : {}),
     };
+  }
+
+  /**
+   * Milestone R: the flown vessel's motion as the sky sees it (direction and β), or null below the relativity threshold, where the
+   * sky is drawn exactly as before.
+   */
+  private skyMotion(vessel: VesselState, timeS: number): SkyMotion | null {
+    const v = relativisticVelocity(vessel, timeS, this.sim);
+    if (v === null) return null;
+    return { directionRad: Math.atan2(v.y, v.x), beta: Math.min(0.999_999_999, Math.hypot(v.x, v.y) / SPEED_OF_LIGHT_MS) };
   }
 
   /** Everything the map should show right now. */
@@ -767,7 +793,22 @@ export class FlightScene {
     const timeS = this.world.timeS;
     const target = liveTarget(this.world);
     // Milestone N: the Neighborhood itself is no place on the map; its stars are.
+    // Milestone T: a pulsar's beams turn once a second, so they are drawn only while time runs slowly enough to see them turn
+    // (less than about a tenth of a turn a frame); at warp they would only flash about.
+    const beamsSeen = Number.isFinite(this.lastMapTimeS) && Math.abs(timeS - this.lastMapTimeS) < 0.1;
+    const compactLook = (body: Body): MapBody['compact'] | undefined => {
+      if (!body.compact) return undefined;
+      if (body.compact.kind === 'blackHole') return { kind: 'blackHole', schwarzschildM: schwarzschildRadiusM(body.mu) };
+      const pulsar = pulsarOf(body);
+      return {
+        kind: 'neutronStar',
+        beamAxisRad: pulsar && beamsSeen ? beamAxisRad(body, pulsar, timeS) : null,
+        beamHalfWidthRad: pulsar ? pulsar.beamHalfWidthDeg * (Math.PI / 180) : 0,
+        beamReachM: pulsar ? pulsar.reachM : 0,
+      };
+    };
     const bodies: MapBody[] = this.sim.bodies.list.filter((body) => !body.isSpace).map((body) => {
+      const compactLookOf = compactLook(body);
       const star = starOf(this.sim.bodies, body.id);
       const appearance = this.sim.catalog.bodies[body.id]!.appearance;
       const parentPosition = body.parentId ? bodyRootStateAt(this.sim.bodies, body.parentId, timeS).r : { x: 0, y: 0 };
@@ -802,8 +843,10 @@ export class FlightScene {
         // Milestone N: stars in their own colour, and each world lit by its own star.
         ...(body.isStar ? { isStar: true, temperatureK: body.temperatureK ?? 5_800 } : {}),
         starPosition: body.isStar || !star ? null : bodyRootStateAt(this.sim.bodies, star.id, timeS).r,
+        ...(compactLookOf ? { compact: compactLookOf } : {}),
       };
     });
+    this.lastMapTimeS = timeS;
 
     const vessels: MapVessel[] = [];
     const orbits: MapOrbit[] = [];
@@ -872,7 +915,12 @@ export class FlightScene {
     const planned = this.programPathNow();
     const thrust = planned ? planned.burn : this.thrustPathNow();
     const after = planned?.after ?? [];
+    // Milestone R: above 1% of c, the distance to the trip's star both ways (home measure, and as seen from the ship).
+    const flownNow = activeVessel(this.world);
+    const relativity = flownNow ? relativityReadouts(flownNow, timeS, this.sim) : null;
+    const seenStar = relativity?.star && relativity.gamma > 1 ? { starId: relativity.star.id, homeM: relativity.star.homeM, seenM: relativity.star.seenM } : null;
     return {
+      ...(seenStar ? { seenStar } : {}),
       screenWidth, screenHeight, bodies, vessels, orbits, node, otherNodes, approach, targetOrbit, commLinks,
       ...(straightPaths.length > 0 ? { straightPaths } : {}),
       ...(flags.length > 0 ? { flags } : {}),
@@ -1492,6 +1540,7 @@ export class FlightScene {
       planning: vessel && readouts ? planningReadouts(vessel, this.world.timeS, readouts, this.sim) : null,
       target: targetReadouts(this.world, this.sim),
       interstellar: vessel ? interstellarReadouts(vessel, this.world.timeS, this.sim) : null,
+      relativity: vessel ? relativityReadouts(vessel, this.world.timeS, this.sim) : null,
       gameTimeS: this.world.timeS,
       dayLengthS: TWO_PI / Math.abs(root.rotationRateRadS),
       sasModes: allowed(this.world.career, this.sim.catalog).sasModes,
@@ -1517,8 +1566,10 @@ export class FlightScene {
   /** The warp burn warp delivers this tick (×), or null when it keeps up with the level (within 10%, as the warp meter reads it). */
   private burnWarpDelivered(vessel: VesselState): number | null {
     const tuning = this.sim.catalog.tuning;
-    const asked = Math.min(warpFactor(this.world, tuning), tuning.fusion!.burnWarp.maxFactor);
-    const delivered = burnSpanS(vessel, this.world.timeS, asked * FIXED_DT_S, this.sim) / FIXED_DT_S;
+    const asked = Math.min(warpFactor(this.world, tuning), burnWarpMaxFactor(vessel, this.sim));
+    // Milestone R: above 1% of c the level is a rate of the crew's time, so the delivered rate is read in ship time too.
+    const gamma = crewGamma(this.world, this.sim) ?? 1;
+    const delivered = burnSpanS(vessel, this.world.timeS, asked * FIXED_DT_S * gamma, this.sim, this.world.rules.infinitePropellant === true) / FIXED_DT_S / gamma;
     return delivered < asked * 0.9 ? delivered : null;
   }
 

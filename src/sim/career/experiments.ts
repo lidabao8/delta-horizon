@@ -9,6 +9,7 @@ import { flightReadouts } from '../world/readouts';
 import type { ExperimentResult, VesselState, WorldState } from '../world/state';
 import { vesselAssembly } from '../vessel/merged';
 import { transmitStatus, type TransmitStatus } from '../world/comms';
+import { bandHeightM } from './science';
 
 /**
  * Experiments, the way KSP's Science mode does them (Milestone KS, 2026-12-01). Science comes only from experiments. Each pays per
@@ -52,7 +53,7 @@ export function placeOf(vessel: VesselState, world: WorldState, sim: SimContext)
   if (!values) return null;
   const readouts = flightReadouts(vessel, world.timeS, sim);
   const airTopM = body.atmosphere?.topAltitudeM ?? 0;
-  const heightM = readouts.seaLevelAltitudeM;
+  const heightM = bandHeightM(readouts, body);
   const band: SituationBand = readouts.landed
     ? 'landed'
     : heightM < airTopM

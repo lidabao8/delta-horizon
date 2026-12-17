@@ -4,9 +4,11 @@ import type { Vec2 } from '../math/vec2';
 import { vesselAssembly } from '../vessel/merged';
 import { massParts, type Assembly, type FusionFuel, type PropellantState } from '../vessel/assemble';
 import { extendedSet } from '../power/summary';
+import { companionLightPerM2, companionStars } from '../power/starLights';
 import type { SimContext } from './context';
 import { vesselKinematics } from './kinematics';
 import type { VesselState } from './state';
+import { spanClockRate } from './shipClock';
 
 /**
  * Fusion fuel over time (Milestone F): boil-off from fusion tanks, and what scoops collect at a gas giant. Applied over an
@@ -28,7 +30,12 @@ export function starDistance(system: BodySystem, bodyId: string, r: Vec2, timeS:
   const star = starOf(system, bodyId);
   if (!star) return { distanceM: Infinity, luminosity: 1 };
   const bodyAt = bodyStarStateAt(system, bodyId, timeS).r;
-  return { distanceM: Math.hypot(bodyAt.x + r.x, bodyAt.y + r.y), luminosity: star.luminosity };
+  const distanceM = Math.hypot(bodyAt.x + r.x, bodyAt.y + r.y);
+  // Milestone T: in a binary the other star's light counts too, as extra luminosity at this distance. None for a single star.
+  const companions = companionStars(system, star);
+  if (companions.length === 0) return { distanceM, luminosity: star.luminosity };
+  const extra = distanceM ** 2 * companionLightPerM2(system, star, { x: bodyAt.x + r.x, y: bodyAt.y + r.y }, timeS, companions);
+  return { distanceM, luminosity: star.luminosity + extra };
 }
 
 /**
@@ -39,7 +46,9 @@ export function boilOffRates(assembly: Assembly, starDistanceM: number, sim: Sim
   const fusion = sim.catalog.tuning.fusion!;
   const referenceM = sim.catalog.tuning.power?.solarReferenceDistanceM ?? starDistanceM;
   const light = (referenceM / Math.max(starDistanceM, 1)) ** 2;
-  const sun = Math.max(fusion.boilOffSunFloor, luminosity === 1 ? light : luminosity * light);
+  // Milestone R (user, 2026-12-14): between the stars (no star: an infinite distance) the floor is the interstellar one, if set.
+  const floor = starDistanceM === Infinity && fusion.boilOffInterstellarFloor !== undefined ? fusion.boilOffInterstellarFloor : fusion.boilOffSunFloor;
+  const sun = Math.max(floor, luminosity === 1 ? light : luminosity * light);
   let coolerM3 = massParts(assembly).reduce((sum, part) => sum + (part.def.cryoCooler?.volumeM3 ?? 0), 0);
   const rates = new Map<string, number>();
   for (const tank of fusionTanks(assembly)) {
@@ -106,9 +115,16 @@ function stored(assembly: Assembly, propellant: PropellantState, fuel: FusionFue
 }
 
 /** The vessel with boil-off and collection applied from `fromS` to `toS`. */
-export function upkeepFuel(vessel: VesselState, fromS: number, toS: number, sim: SimContext): VesselState {
-  const dtS = toS - fromS;
-  if (dtS <= 0 || !sim.catalog.tuning.fusion) return vessel;
+export function upkeepFuel(
+  vessel: VesselState,
+  fromS: number,
+  toS: number,
+  sim: SimContext,
+  /** Milestone R: the vessel's clock rate dτ/dt over the stretch; below 1 only above the relativity threshold. Fuel boils off in ship time. */
+  clockRate = 1,
+): VesselState {
+  if (toS - fromS <= 0 || !sim.catalog.tuning.fusion) return vessel;
+  const dtS = clockRate < 1 ? (toS - fromS) * clockRate : toS - fromS;
   const assembly = vesselAssembly(vessel, sim.catalog);
   const tanks = fusionTanks(assembly);
   if (tanks.length === 0) return vessel;
@@ -131,12 +147,20 @@ export function upkeepFuel(vessel: VesselState, fromS: number, toS: number, sim:
 }
 
 /** Upkeep across a warp tick (rails, or the rails vessels of a burn-warp tick): every vessel but `skipId`, from the tick's start. */
-export function catchUpFuel(before: { readonly timeS: number }, after: { readonly timeS: number; readonly vessels: readonly VesselState[] }, sim: SimContext, skipId: string | null = null): readonly VesselState[] {
+export function catchUpFuel(
+  before: { readonly timeS: number; readonly vessels?: readonly VesselState[] },
+  after: { readonly timeS: number; readonly vessels: readonly VesselState[] },
+  sim: SimContext,
+  skipId: string | null = null,
+): readonly VesselState[] {
   if (after.timeS <= before.timeS || !sim.catalog.tuning.fusion) return after.vessels;
   let changed = false;
   const vessels = after.vessels.map((vessel) => {
     if (vessel.id === skipId) return vessel;
-    const kept = upkeepFuel(vessel, before.timeS, after.timeS, sim);
+    // Milestone R: over its own clock's span, from the lag it gained this tick (1 below the threshold).
+    const old = before.vessels?.find((candidate) => candidate.id === vessel.id);
+    const rate = old ? spanClockRate(old, vessel, after.timeS - before.timeS) : 1;
+    const kept = upkeepFuel(vessel, before.timeS, after.timeS, sim, rate);
     if (kept !== vessel) changed = true;
     return kept;
   });

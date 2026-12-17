@@ -52,6 +52,18 @@ export type SimEvent =
   /** A fusion engine could not be lit: too little of its fuel, or too little charge, for the ignition (Milestone F). */
   | { readonly type: 'fusionIgnitionRefused'; readonly timeS: number; readonly vesselId: string; readonly partId: string; readonly reason: 'fuel' | 'charge' }
   /** A hot fusion engine went cold: switched off or dropped (`off`), or out of fuel (Milestone F). */
+  /**
+   * Milestone A: a machine switched itself off, or would not start: rings when the traps are full or the power plants cannot carry
+   * them, a power plant out of fusion fuel, an antimatter reactor out of antimatter, or one that needs its starting charge.
+   */
+  | {
+      readonly type: 'productionStopped';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly partId: string;
+      readonly partName: string;
+      readonly reason: 'trapsFull' | 'noPower' | 'noFuel' | 'noStartCharge';
+    }
   | { readonly type: 'fusionShutDown'; readonly timeS: number; readonly vesselId: string; readonly partId: string; readonly reason: 'off' | 'fuel' | 'throttle' }
   /** An inflatable fusion tank was inflated by its stage. */
   | { readonly type: 'tankInflated'; readonly timeS: number; readonly vesselId: string; readonly partId: string }
@@ -71,7 +83,8 @@ export type SimEvent =
       readonly vesselId: string;
       readonly vesselName: string;
       readonly bodyId: string;
-      readonly cause: 'atmosphere' | 'impact';
+      /** Milestone T: `horizon` for a vessel that crossed the Maw's event horizon. */
+      readonly cause: 'atmosphere' | 'impact' | 'horizon';
     }
   | {
       /** The vessel passed from one body's sphere of influence into another's. */
@@ -87,6 +100,8 @@ export type SimEvent =
   | { readonly type: 'nodeCompleted'; readonly timeS: number; readonly vesselId: string }
   /** Milestone N: a maneuver node cannot be placed between the stars (no conic to place it on) until Milestone R's planner. */
   | { readonly type: 'nodeRefused'; readonly timeS: number; readonly vesselId: string; readonly reason: 'interstellar' }
+  /** Milestone X: another star (or a body of its system) cannot be the target before the Stellar cartography research. */
+  | { readonly type: 'targetRefused'; readonly timeS: number; readonly vesselId: string; readonly bodyId: string; readonly reason: 'starTargets' }
   /** A burn program ended (2026-12-05): its target reached, no engine to burn, taken over by the player, or out of reach. */
   | { readonly type: 'burnProgramEnded'; readonly timeS: number; readonly vesselId: string; readonly kind: BurnProgramKind; readonly reason: BurnProgramEnd }
   | {
@@ -170,7 +185,33 @@ export type SimEvent =
       readonly partName: string;
       /** The part that gave way (2026-12-13: for the crush effect's place). */
       readonly partId?: string;
-      readonly cause: 'structure' | 'heat' | 'pressure' | 'impact';
+      readonly cause: 'structure' | 'heat' | 'pressure' | 'impact' | 'dust';
+    }
+  | {
+      /** Milestone I: a Whipple Shield's ablator is worn through by dust; the part behind it now takes the dust. */
+      readonly type: 'dustShieldWorn';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly vesselName: string;
+      readonly partName: string;
+    }
+  | {
+      /**
+       * Milestone A: a Penning trap let its antimatter go (it lost power, was loaded past its limit, or was destroyed with its
+       * vessel). The blast reaches `radiusM` from `r` (relative to the body): the vessel that held it and everything within reach
+       * are destroyed (their own `destroyed` events follow).
+       */
+      readonly type: 'trapFailed';
+      readonly timeS: number;
+      readonly vesselId: string;
+      readonly vesselName: string;
+      readonly partId: string;
+      readonly partName: string;
+      readonly kg: number;
+      readonly radiusM: number;
+      readonly cause: 'power' | 'load' | 'destroyed';
+      readonly bodyId: string;
+      readonly r: { readonly x: number; readonly y: number };
     }
   | {
       readonly type: 'destroyed';
@@ -182,10 +223,12 @@ export type SimEvent =
       /** Body-fixed longitude of the wreck. */
       readonly longitudeRad: number;
       /** Why the touchdown check failed, or `collision` with another vessel (Milestone 7b). */
-      readonly cause: 'vertical speed' | 'horizontal speed' | 'tilt' | 'collision' | 'heat' | 'structure' | 'pressure' | 'star';
+      readonly cause: 'vertical speed' | 'horizontal speed' | 'tilt' | 'collision' | 'heat' | 'structure' | 'pressure' | 'star' | 'antimatter' | 'dust' | 'horizon';
       readonly descentSpeedMS: number;
       readonly horizontalSpeedMS: number;
       readonly tiltRad: number;
+      /** Milestone T: only for a vessel lost beyond the Maw's horizon: its own clock and home time at that moment (s). */
+      readonly clocks?: { readonly shipTimeS: number; readonly homeTimeS: number };
       /** Only on a collision (Milestone 7b): how fast the two met, the other vessel, and where (relative to the body). */
       readonly collision?: { readonly closingSpeedMS: number; readonly otherVesselId: string; readonly at: { readonly x: number; readonly y: number } };
     }
@@ -294,7 +337,7 @@ export type WarpRefusedReason =
  * parachute open.
  */
 /** `starSystem` (Milestone N): the flown vessel entered a star's sphere, where the deep warp levels are not offered. */
-export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged' | 'engines' | 'ground' | 'parachute' | 'heat' | 'program' | 'flip' | 'starSystem';
+export type WarpStoppedReason = 'atmosphere' | 'impact' | 'maneuver' | 'target' | 'soiChanged' | 'engines' | 'ground' | 'parachute' | 'heat' | 'program' | 'flip' | 'starSystem' | 'trapPower' | 'dust';
 
 /** Why an inflatable tank could not be inflated (Milestone F). */
 export type InflateRefusedReason = 'atmosphere' | 'dynamicPressure';

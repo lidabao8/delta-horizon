@@ -11,6 +11,8 @@ export type SoundId =
   | 'touchdown'
   | 'explosion'
   | 'distantExplosion'
+  /** Milestone A: a trap letting its antimatter go (a sharp white crack, then a long deep roll). */
+  | 'annihilation'
   | 'warning'
   | 'denied'
   | 'chime'
@@ -63,11 +65,18 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
       if (event.cause === 'pressure') return active ? cue('crush') : inFlightView ? cue('crush', 0.4) : null;
       return active ? cue('warning', 0.9) : null;
     case 'engineFailed':
+    case 'dustShieldWorn':
       return active ? cue('warning', 0.9) : null;
     case 'landed':
     case 'touchdown':
       if (!active || event.descentSpeedMS < SILENT_TOUCHDOWN_MS) return null;
       return cue('touchdown', Math.min(1, 0.3 + event.descentSpeedMS / HARD_TOUCHDOWN_MS));
+    case 'productionStopped':
+      if (!active) return null;
+      return event.reason === 'noStartCharge' ? cue('denied') : cue('warning', 0.6);
+    case 'trapFailed':
+      // Milestone A (A10): its own sound, heard from the flight view; louder for a bigger blast (a gram is about 1 km).
+      return active || inFlightView ? cue('annihilation', Math.min(1, 0.5 + event.radiusM / 20_000)) : null;
     case 'destroyed':
       if (active) return cue('explosion');
       // Debris is only heard when it can be seen go.
@@ -77,6 +86,7 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
     case 'warpStopped':
       return warpStoppedCue(event.reason);
     case 'warpRefused':
+    case 'targetRefused':
       return cue('denied');
     case 'lostUnattended':
       return cue('warning', 0.6);
@@ -133,6 +143,8 @@ export function warpStoppedCue(reason: Extract<SimEvent, { type: 'warpStopped' }
     case 'impact':
     case 'heat':
     case 'ground':
+    case 'trapPower':
+    case 'dust':
       return cue('warning');
     case 'maneuver':
     case 'target':

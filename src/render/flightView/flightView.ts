@@ -1,3 +1,4 @@
+import { drawCompactLook } from './compactLook';
 import { cachedTerrainHeight } from '../terrainCache';
 import { BlurFilter, Container, Graphics, Text } from 'pixi.js';
 import type { Body } from '../../sim/bodies/system';
@@ -32,6 +33,7 @@ import { terrainHeightM } from '../../sim/bodies/terrain';
 import { AMBIENT, PartLightingFilter, lightInDrawing, litShapes } from '../partLighting';
 import { StarLayer } from './stars';
 import type { FarStar } from './farStars';
+import type { SkyMotion } from './aberration';
 import { drawBell, engineKind } from '../parts/engines';
 import { smoothPen, tierFor, withTier, type Tier } from '../parts/kit';
 import { InflationTracker } from './inflation';
@@ -163,6 +165,8 @@ export interface FlightFrame {
   readonly farStars?: readonly FarStar[];
   readonly starLightTint?: readonly [number, number, number];
   readonly starGlowColor?: number;
+  /** Milestone R: the flown vessel's motion above the relativity threshold (stars aberrated and Doppler shifted); none: as before. */
+  readonly skyMotion?: SkyMotion;
 }
 
 /**
@@ -263,6 +267,8 @@ export class FlightView {
   /** Milestone UX: flags on the ground, the night's darkness over the land and sky, and the vessels' lights. */
   private readonly flagLayer = new Graphics();
   private readonly nightLayer = new Graphics();
+  /** Milestone T: the Maw's disk and shadow, or Lantern's beams (`compactLook.ts`). */
+  private readonly compactLayer = new Graphics();
   private readonly lightLayer = new Graphics();
   /** Milestone LF (B2.3): the re-entry bow shock and streaks, blurred and added. */
   /** 2026-12-01: vapor cone, shock lines and speed streaks (aero.ts), softly blurred. */
@@ -281,7 +287,7 @@ export class FlightView {
   private groundHue = 0xffffff;
 
   constructor(private readonly catalog: Catalog) {
-    this.world.addChild(this.sky.mesh, this.nightLayer, this.ground.container, this.groundGlow.container, this.clouds.container, this.flagLayer, this.particles.container, this.vesselLayer, this.aeroLayer, this.plasmaLayer, this.plasmaCore, this.lightLayer, this.explosions.container);
+    this.world.addChild(this.sky.mesh, this.compactLayer, this.nightLayer, this.ground.container, this.groundGlow.container, this.clouds.container, this.flagLayer, this.particles.container, this.vesselLayer, this.aeroLayer, this.plasmaLayer, this.plasmaCore, this.lightLayer, this.explosions.container);
     this.plasmaCore.blendMode = 'add';
     this.plasmaLayer.blendMode = 'add';
     this.plasmaLayer.filters = [new BlurFilter({ strength: 5, quality: 3, resolution: 'inherit' })];
@@ -344,12 +350,16 @@ export class FlightView {
       body.launchSite ? { longitudeRad: body.launchSite.longitudeRad } : null,
     );
 
+    // Milestone T: the beams turn once a second, so they are drawn only while a frame moves time on by less than a tenth of a second.
+    const frameStepS = Number.isNaN(this.lastTimeS) ? 0 : Math.abs(frame.timeS - this.lastTimeS);
+    drawCompactLook(this.compactLayer, body, view, frame.timeS, frameStepS < 0.1 && !this.explosions.reducedFlashing);
     this.drawFlagsNightAndLights(frame, view);
     this.clouds.update(view, body.radiusM, frame.bodyRotationRad, frame.timeS, appearance.clouds ? hexToNumber(appearance.clouds) : null, body.atmosphere ? body.atmosphere.topAltitudeM : 0, frame.sunFromBodyRad, body.id);
     // The star's glow (Milestone LF): from the flown vessel's sun direction, hidden in shadow and washed out by thick air.
     const flown = frame.vessels.find((v) => v.label === null && !v.debris) ?? frame.vessels[0];
     const airHere = flown ? flown.pressureFraction : 0;
     // The sun's glow fades out as the map fades in (the map shows the star itself instead).
+    this.stars.setMotion(frame.skyMotion ?? null);
     this.stars.setFarStars(frame.farStars ?? [], camera.screenWidth, camera.screenHeight, frame.starGlowColor ?? 0xffffff);
     this.stars.setSun(flown?.sunRad ?? null, flown?.sunlit === false ? 0 : Math.max(0, 1 - airHere * 4), camera.screenWidth, camera.screenHeight, 1 - (frame.mapFade ?? 0));
 
@@ -767,6 +777,11 @@ export class FlightView {
   /** Starts an explosion on the ground at a body-fixed longitude. */
   explode(longitudeRad: number, timeS: number, sizeM: number, at?: Vec2): void {
     this.explosions.add(longitudeRad, timeS, sizeM, at);
+  }
+
+  /** Milestone A (A10): a trap's blast at `at` (relative to the body's center), out to `radiusM`. */
+  blast(at: Vec2, timeS: number, radiusM: number): void {
+    this.explosions.blast(at, timeS, radiusM);
   }
 
   /** Removes effects left over from a world that has been replaced. */

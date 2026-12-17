@@ -10,7 +10,12 @@ import { heatFluxWm2, leadingParts, stepHeat, surfaceHeatFluxWm2 } from '../flig
 import { landedEffects } from './surfaceHeat';
 import { crushedPart, jointLoads, overPressure, partThrusts, worstJoint } from '../flight/structure';
 import { dragAreaAt, enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
-import { integrateSegment } from '../flight/integrator';
+import { integrateFlightSegment } from '../flight/flightSegment';
+import { compactSchwarzschildM } from './shipClock';
+import { beamFluxOverStepWm2 } from './pulsarBeam';
+import type { FlightField, LaserBeam } from '../flight/fieldForces';
+import { flightField, fieldPushing } from './fieldParams';
+import { wearDust } from './dust';
 import { parachutePull, drogueAreaM2, drogueOpenBelowM, drogueSafeSpeedMS, fullParachuteAreaM2, parachuteDragAreaM2, parachuteWait, safeParachuteSpeedMS, type ParachuteState, type ParachuteWait } from '../flight/parachute';
 import { attitudeControl, type SasMode, type VelocityReference } from '../flight/sas';
 import type { Tuning } from '../data/tuningSchema';
@@ -24,7 +29,7 @@ import { footPoint, groundAt, hullPoints, stepFeet, type Foot } from '../flight/
 import { activeFeet, hardContactShape, restingPose, standingPose } from './standing';
 import { legsMoving, legsOut, settledLegs } from './legs';
 import { activeEngine, nextStageToFire } from '../vessel/staging';
-import { drainPools, feedPlan, fireableEngines, type FeedPlan, type PlannedEngine } from '../vessel/feed';
+import { addEngineFlow, drainPools, feedPlan, fireableEngines, type FeedPlan, type PlannedEngine } from '../vessel/feed';
 import { plumeTarget } from '../vessel/plume';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
@@ -218,6 +223,7 @@ function flightEngines(burning: EngineStatus['burningEngines'], comAcrossM: numb
     def: engine.part.def.engine!,
     output,
     pool: engine.pool!,
+    ...(engine.antimatterPool != null ? { antimatterPool: engine.antimatterPool, antimatterShare: engine.part.def.engine!.antimatter!.share } : {}),
     offsetM: engine.part.reversed ? -(engine.part.acrossM - comAcrossM) : engine.part.acrossM - comAcrossM,
     centreM: engine.part.centreM,
     ...(engine.part.reversed ? { direction: -1 as const } : {}),
@@ -253,11 +259,12 @@ export function rcsFiring(vessel: VesselState, assembly: Assembly, tuning: Tunin
 
 /**
  * The one rule for "thrusting" that rails warp, physics warp above 4× and
- * leaving a vessel use: its engines burning, or its RCS firing.
+ * leaving a vessel use: its engines burning, or its RCS firing, or (Milestone I)
+ * a ramjet or magnetic sail working between the stars, or light on its sail.
  */
 export function thrusting(vessel: VesselState, sim: SimContext): boolean {
   const assembly = vesselAssembly(vessel, sim.catalog);
-  return engineStatus(vessel, assembly).burning || rcsFiring(vessel, assembly, sim.catalog.tuning);
+  return engineStatus(vessel, assembly).burning || rcsFiring(vessel, assembly, sim.catalog.tuning) || fieldPushing(vessel, sim);
 }
 
 /** Reaction-wheel torque a vessel has available (N·m): command parts' own and reaction wheels' (Milestone 12t). Debris has none. */
@@ -377,6 +384,8 @@ export function advanceVessel(
   targetDirectionRad: number | null = null,
   /** The game rules that bear on flight (Milestone 10): the heat multiplier (0 puts no heat into the vessel) and whether overloads break things. */
   flightRules: FlightRules = DEFAULT_FLIGHT_RULES,
+  /** Milestone I: laser beams on the vessel's light sail, in its parent body's frame (none when left out). */
+  beams: readonly LaserBeam[] = [],
 ): VesselAdvance {
   const assembly = vesselAssembly(vessel, sim.catalog);
   const status = engineStatus(vessel, assembly);
@@ -384,11 +393,11 @@ export function advanceVessel(
   if (vessel.motion.kind === 'rails') return { vessel, events: [] };
   // Landed is only a label (save format 26): while its physics runs it is flown exactly as when flying, label and all.
   if (vessel.motion.kind === 'landed' && vessel.motion.r !== undefined && vessel.motion.v !== undefined) {
-    return advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad, flightRules, true);
+    return advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad, flightRules, true, beams);
   }
   return vessel.motion.kind === 'landed'
     ? advanceLanded(vessel, vessel.motion.longitudeRad, assembly, status, timeS, dtS, sim, targetDirectionRad, flightRules)
-    : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad, flightRules);
+    : advanceFlying(vessel, vessel.motion.r, vessel.motion.v, assembly, status, timeS, dtS, sim, true, targetDirectionRad, flightRules, false, beams);
 }
 
 /**
@@ -424,6 +433,7 @@ function advanceFlying(
   flightRules: FlightRules = DEFAULT_FLIGHT_RULES,
   /** Whether it starts the step labelled landed with its physics running (save format 26): the label is then kept or dropped. */
   landedLabel = false,
+  beams: readonly LaserBeam[] = [],
 ): VesselAdvance {
   const heatMultiplier = flightRules.heatMultiplier;
   const body = getBody(sim.bodies, vessel.bodyId);
@@ -508,6 +518,10 @@ function advanceFlying(
       ? chuteAnchor(props, parachutePull(assembly, parachute, timeS, tuning.parachuteOpeningTimeS), tuning.parachuteTorque)
       : {}),
     control: offsetRad !== 0 && sasControl.kind === 'sas' ? { ...sasControl, targetRad: sasControl.targetRad - offsetRad } : sasControl,
+    ...((): { field?: FlightField } => {
+      const field = flightField(vessel, assembly, body, tuning, beams);
+      return field ? { field } : {};
+    })(),
   };
 
   // The step runs in segments: up to the moment a pool runs dry, then the feed is planned
@@ -524,6 +538,10 @@ function advanceFlying(
   let elapsedS = 0;
   let nodeGainMS = 0;
   let nodeGainAcrossMS = 0;
+  // Milestone R: how far the ship's clock falls behind home time this step (only relativistic segments add to it).
+  let lagGainS = 0;
+  // Milestone T: inside a compact body's sphere the motion is plain Newton and the clock runs slow at every speed.
+  const compactRs = compactSchwarzschildM(body);
   let next: FlightVars = {
     rx: r0.x,
     ry: r0.y,
@@ -540,7 +558,8 @@ function advanceFlying(
       thrusters.length > 0
         ? { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM, props.comM), thrusters }
         : { ...fixedParams, fixedMassKg: massKg - poolsKg, ...flightEngines(burning, props.comAcrossM, props.comM) };
-    const segment = integrateSegment(next, params, dtS - elapsedS);
+    const segment = integrateFlightSegment(next, params, dtS - elapsedS, tuning.relativity, flightRules.infinitePropellant === true, compactRs);
+    if (segment.lagGainS !== undefined) lagGainS += segment.lagGainS;
     next = segment.vars;
     if ((burning.length > 0 || thrusters.length > 0) && !flightRules.infinitePropellant) propellant = drainPools(propellant, plan.pools, next.pools);
     if (burning.length > 0) {
@@ -558,6 +577,10 @@ function advanceFlying(
     events.push(...burnouts(vessel, burning, after, timeS + elapsedS));
     burning = after;
     next = { ...next, pools: poolAmounts(plan) };
+    // Milestone R: with infinite propellant the pools refill from nothing, so the mass is back to the whole vessel's (the fixed
+    // mass must not take the refilled pools out of itself). Only a step longer than a pool lasts gets here: the long steps between
+    // the stars; burn warp's steps elsewhere are far shorter than any pool, so every flight before this is unchanged.
+    if (flightRules.infinitePropellant) massKg = props.massKg;
   }
 
   let r = { x: next.rx, y: next.ry };
@@ -678,8 +701,12 @@ function advanceFlying(
 
     // A sandbox's "no crash damage" (Milestone UX) lets any touchdown settle; a star still destroys.
     if ((!touchdown.safe && !flightRules.noCrashDamage) || body.isStar) {
+      // Milestone T: a black hole's radius is its event horizon; the ship is lost beyond it, not burned up.
+      const horizon = body.compact?.kind === 'blackHole';
       const cause =
-        body.isStar
+        horizon
+          ? 'horizon'
+          : body.isStar
           ? 'star'
           : touchdown.tiltRad > limits.maxTiltRad
           ? 'tilt'
@@ -698,6 +725,7 @@ function advanceFlying(
         descentSpeedMS: touchdown.descentSpeedMS,
         horizontalSpeedMS: touchdown.horizontalSpeedMS,
         tiltRad: touchdown.tiltRad,
+        ...(horizon ? { clocks: { shipTimeS: endTimeS - ((vessel.clockLagS ?? 0) + lagGainS), homeTimeS: endTimeS } } : {}),
       });
       return { vessel: null, events };
     }
@@ -803,7 +831,7 @@ function advanceFlying(
   // any other part leaves with what hangs beyond it, as the caller's split. The first loss in a step is the one that counts.
   let cutAt: string | undefined;
   let blueprintNow = vessel.blueprint;
-  const lose = (partId: string, cause: 'structure' | 'heat' | 'pressure' | 'impact'): 'destroyed' | 'lost' => {
+  const lose = (partId: string, cause: 'structure' | 'heat' | 'pressure' | 'impact' | 'dust'): 'destroyed' | 'lost' => {
     const part = massParts(assembly).find((candidate) => candidate.instanceId === partId);
     const isDocked = partId.includes(DOCK_SEPARATOR);
     const destroyAll = (): 'destroyed' => {
@@ -890,12 +918,31 @@ function advanceFlying(
       }
     }
     // The day side of a body with surface heat (Ember) heats every part, near the ground (Milestone 11d).
-    const ambient = heatMultiplier * surfaceHeatFluxWm2(body, r, endAltitudeM, endTimeS);
+    let ambient = heatMultiplier * surfaceHeatFluxWm2(body, r, endAltitudeM, endTimeS);
+    // Milestone T: Lantern's beam heats every part for the share of the step a beam is on the vessel (zero round any other body).
+    if (body.compact?.pulsar) ambient += heatMultiplier * beamFluxOverStepWm2(body, r, endTimeS - dtS, endTimeS);
     const result = stepHeat(vessel.heat, endTimeS, dtS, flux > 0 ? leadingParts(assembly, noseFirst) : [], flux, assembly, tuning.heat, engineWatts, ambient);
     heat = result.heat;
     if (result.failedPartId !== null && heatMultiplier > 0) {
       if (lose(result.failedPartId, 'heat') === 'destroyed') return { vessel: null, events };
     }
+  }
+
+  // Milestone I: dust between the stars wears whatever faces the motion (nothing without the tuning or inside a star's system).
+  let dust = vessel.dust;
+  if (tuning.interstellar && body.isSpace) {
+    const speedMS = Math.hypot(v.x, v.y);
+    const noseFirst = v.x * Math.cos(next.angleRad) + v.y * Math.sin(next.angleRad) >= 0;
+    const shielded = vessel.machines !== undefined && assembly.allParts.some((part) => part.def.activeDustShield !== undefined && vessel.machines![part.instanceId] === true);
+    // A burning drive pointed into the motion (flying tail first) clears the way: question 5.
+    const driveForward = burning.length > 0 && !noseFirst;
+    const worn = wearDust(dust, assembly, speedMS, noseFirst, dtS - lagGainS, speedMS * dtS, shielded, driveForward, vessel.id, tuning.interstellar);
+    dust = worn.dust;
+    if (worn.wornThroughPartId !== null) {
+      const part = assembly.allParts.find((candidate) => candidate.instanceId === worn.wornThroughPartId);
+      events.push({ type: 'dustShieldWorn', timeS: endTimeS, vesselId: vessel.id, vesselName: vessel.name, partName: part?.def.name ?? '' });
+    }
+    if (worn.destroyedPartId !== null && lose(worn.destroyedPartId, 'dust') === 'destroyed') return { vessel: null, events };
   }
 
   return {
@@ -905,6 +952,7 @@ function advanceFlying(
       ...vessel,
       ...(blueprintNow !== vessel.blueprint ? { blueprint: blueprintNow } : {}),
       ...(heat ? { heat } : vessel.heat ? { heat: undefined } : {}),
+      ...(dust !== vessel.dust ? { dust } : {}),
       // Legs caught mid-swing when the vessel touches the ground stay where they count (stowed: a swinging leg holds nothing up), as at
       // a touchdown before 2026-12-13, so they never spring out under a vessel resting on the ground and throw it up.
       ...(touchingPoints > 0 && hasLegs(assembly) && legsMoving(vessel.legs, endTimeS, tuning) ? { legs: settledLegs(legsAreOut) } : {}),
@@ -930,6 +978,8 @@ function advanceFlying(
       velocityReference,
       propellant,
       parachute,
+      // Milestone R: the time its own clock fell behind in this step (only above the relativity threshold; absent otherwise).
+      ...(lagGainS > 0 ? { clockLagS: (vessel.clockLagS ?? 0) + lagGainS } : {}),
     },
     events,
   };
@@ -1012,7 +1062,7 @@ function advanceLanded(
   let elapsedS = 0;
   while (burning.length > 0 && !flightRules.infinitePropellant) {
     const flows = plan.pools.map(() => 0);
-    for (const { engine, output } of burning) flows[engine.pool!] = flows[engine.pool!]! + fullMassFlowKgS(engine.part.def.engine!) * output;
+    for (const { engine, output } of burning) addEngineFlow(flows, engine, fullMassFlowKgS(engine.part.def.engine!) * output);
     const restS = dtS - elapsedS;
     // The first pool to run dry within the rest of the step, if any.
     let firstS = Infinity;

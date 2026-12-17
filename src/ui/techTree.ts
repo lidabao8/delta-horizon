@@ -1,4 +1,4 @@
-import type { TechNode } from '../sim/data/careerSchema';
+import type { TechBranch, TechNode } from '../sim/data/careerSchema';
 
 /** A node's place in the drawn tree: its column (depth from the start) and its row (may be fractional: the tree is not a grid). */
 export interface TreePlace {
@@ -85,4 +85,31 @@ export function treeCurve(from: { x: number; y: number }, to: { x: number; y: nu
   const y2 = to.y + size.nodeH / 2;
   const bend = Math.max(30, (x2 - x1) * 0.5);
   return `M${x1} ${y1} C${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
+}
+
+/** Milestone X: the names and colours of the interstellar-era branches (the `branch` field on a tech node). */
+export const ERA_BRANCHES: Readonly<Record<TechBranch, { readonly name: string; readonly color: string }>> = {
+  'fusion-era': { name: 'Fusion era', color: '#e8963c' },
+  'deep-space': { name: 'Deep space', color: '#4fa3e0' },
+  antimatter: { name: 'Antimatter', color: '#d46ab0' },
+  interstellar: { name: 'Interstellar', color: '#5fc8c0' },
+};
+
+/**
+ * Milestone X: where each era branch's name goes on the tree: above its first node (the leftmost column, then the topmost
+ * row). Pure; one entry per branch that has nodes, in the order of `ERA_BRANCHES`.
+ */
+export function eraLabels(nodes: readonly TechNode[], places: readonly TreePlace[]): { readonly branch: TechBranch; readonly id: string }[] {
+  const at = new Map(places.map((p) => [p.id, p]));
+  const labels: { branch: TechBranch; id: string }[] = [];
+  for (const branch of Object.keys(ERA_BRANCHES) as TechBranch[]) {
+    let first: TreePlace | null = null;
+    for (const node of nodes) {
+      const place = at.get(node.id);
+      if (node.branch !== branch || !place) continue;
+      if (!first || place.column < first.column || (place.column === first.column && place.row < first.row)) first = place;
+    }
+    if (first) labels.push({ branch, id: first.id });
+  }
+  return labels;
 }

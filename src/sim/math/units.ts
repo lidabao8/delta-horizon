@@ -1,4 +1,4 @@
-/** Milestone N: units for the distances between the stars. Used for display and drawing only; no sim code reads them. */
+/** Milestone N: units for the distances between the stars. Milestone R: the speed of light is also used by the sim (`math/relativity.ts`). */
 
 /** One light-year (m): what light covers in a Julian year. */
 export const LIGHT_YEAR_M = 9.4607e15;

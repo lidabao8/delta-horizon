@@ -30,6 +30,10 @@ export const DEV_GROUPS: readonly { readonly title: string; readonly ids: readon
     ids: ['orbit-squall', 'landed-squall', 'orbit-gale', 'landed-gale', 'orbit-rime', 'landed-rime', 'orbit-veil', 'landed-veil', 'orbit-glint', 'landed-glint'],
   },
   { title: 'Interstellar', ids: ['interstellar-leaving', 'interstellar-between', 'interstellar-arriving', 'orbit-gloam', 'landed-gloam'] },
+  { title: 'Relativity', ids: ['relativity-gloam', 'relativity-crossing', 'relativity-coasting', 'relativity-braking'] },
+  { title: 'Antimatter', ids: ['antimatter-station', 'antimatter-beam-core', 'antimatter-catalyzed-rust', 'antimatter-trap-power'] },
+  { title: 'Interstellar drives', ids: ['drive-ramjet', 'drive-sail-probe', 'drive-magsail-brake', 'drive-dust-pair'] },
+  { title: 'Other targets', ids: ['twins-arriving', 'lantern-orbit', 'lantern-beam', 'maw-orbit', 'maw-falling'] },
   { title: 'Fusion', ids: ['fusion-torch-cradle', 'fusion-tempest', 'fusion-titanus', 'fusion-aster'] },
   { title: 'Rendezvous and docking', ids: ['rendezvous', 'rcs-pair', 'bump', 'docked-pair'] },
   { title: 'Power and link', ids: ['probe-sun', 'probe-shadow', 'probe-dark', 'relay-pair'] },
@@ -65,7 +69,7 @@ export function devGroups(scenarios: readonly DevScenario[]): { title: string; s
   return groups;
 }
 
-/** The dev-only panel: frame rate and the test scenarios to load, in folding groups. Never part of a production build. */
+/** The dev panel: frame rate and the test scenarios to load, in folding groups. In every build; closed at start on the published page (2026-12-15). */
 export class DevMenu {
   readonly element = el('div', 'dev-menu');
   private readonly fps: TextCell;
@@ -123,10 +127,13 @@ export class DevMenu {
       list.append(section);
     }
     // Milestone PA: every part in every state, at three zooms.
-    const gallery = el('a', 'button button-small', 'Part gallery');
-    gallery.setAttribute('href', '/gallery.html');
-    gallery.setAttribute('target', '_blank');
-    list.append(gallery);
+    // The part gallery is a dev-server page only: the published build has no gallery.html.
+    if (import.meta.env.DEV) {
+      const gallery = el('a', 'button button-small', 'Part gallery');
+      gallery.setAttribute('href', '/gallery.html');
+      gallery.setAttribute('target', '_blank');
+      list.append(gallery);
+    }
     this.element.append(el('div', 'dev-hint', '` hides this panel · drag it by its title'));
   }
 

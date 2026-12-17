@@ -1,8 +1,10 @@
 import { bodyStateAt, getBody } from '../bodies/system';
+import { addVelocities, fromProper, toProper } from '../math/relativity';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
 import { nodesAfterSphereChange } from './nodes';
+import { relativisticSpeedMS } from './shipClock';
 import type { VesselState } from './state';
 
 /**
@@ -15,7 +17,9 @@ import type { VesselState } from './state';
 export function changeBody(vessel: VesselState, toBodyId: string, timeS: number, sim: SimContext): VesselState {
   const from = getBody(sim.bodies, vessel.bodyId);
   const to = getBody(sim.bodies, toBodyId);
-  const { r, v } = vesselKinematics(vessel, timeS, sim);
+  const { r, v: stateV } = vesselKinematics(vessel, timeS, sim);
+  // Milestone T: inside a compact body's sphere the state velocity is proper velocity (1.4); leaving, it is read back as velocity.
+  const v = from.compact && sim.catalog.tuning.relativity ? properToVelocity(stateV) : stateV;
 
   let shift: { r: { x: number; y: number }; v: { x: number; y: number } };
   let sign: 1 | -1;
@@ -31,7 +35,15 @@ export function changeBody(vessel: VesselState, toBodyId: string, timeS: number,
     throw new Error(`${from.name} and ${to.name} are not parent and child.`);
   }
   const newR = { x: r.x + sign * shift.r.x, y: r.y + sign * shift.r.y };
-  const newV = { x: v.x + sign * shift.v.x, y: v.y + sign * shift.v.y };
+  let newV = { x: v.x + sign * shift.v.x, y: v.y + sign * shift.v.y };
+  // Milestone R: above the relativity threshold (before or after) velocities add as in special relativity, so a hand-off past a
+  // moving body can never reach c. Below it the line above is today's, unchanged.
+  const threshold = relativisticSpeedMS(sim.catalog.tuning);
+  if (Math.hypot(v.x, v.y) >= threshold || Math.hypot(newV.x, newV.y) >= threshold) {
+    newV = addVelocities({ x: sign * shift.v.x, y: sign * shift.v.y }, v);
+  }
+  // Milestone T: entering a compact body's sphere, the velocity becomes proper velocity, so the speed shown does not jump.
+  if (to.compact && sim.catalog.tuning.relativity) newV = velocityToProper(newV);
 
   return {
     ...vessel,
@@ -77,3 +89,13 @@ export const soiChangedEvent = (vessel: VesselState, toBodyId: string, timeS: nu
   fromBodyId: vessel.bodyId,
   toBodyId,
 });
+
+const properToVelocity = (u: { x: number; y: number }): { x: number; y: number } => {
+  const { vx, vy } = fromProper(u.x, u.y);
+  return { x: vx, y: vy };
+};
+
+const velocityToProper = (v: { x: number; y: number }): { x: number; y: number } => {
+  const { ux, uy } = toProper(v.x, v.y);
+  return { x: ux, y: uy };
+};

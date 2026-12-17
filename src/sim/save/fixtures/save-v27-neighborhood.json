@@ -1,0 +1,91 @@
+{
+  "kind": "delta-horizon-save",
+  "formatVersion": 27,
+  "world": {
+    "timeS": 0,
+    "vessels": [
+      {
+        "id": "vessel-1",
+        "name": "Pod",
+        "blueprint": {
+          "formatVersion": 5,
+          "name": "Pod",
+          "parts": [
+            {
+              "id": "capsule",
+              "partId": "capsule",
+              "attachedTo": null
+            }
+          ]
+        },
+        "propellant": {},
+        "bodyId": "neighborhood",
+        "motion": {
+          "kind": "rails",
+          "r0": {
+            "x": 1300000000000000,
+            "y": 970000000000000
+          },
+          "v0": {
+            "x": 1600000,
+            "y": 1200000
+          },
+          "t0": 0
+        },
+        "angleRad": 42000000,
+        "angularRateRadS": 0,
+        "throttle": 0,
+        "steer": 0,
+        "translate": {
+          "along": 0,
+          "across": 0
+        },
+        "nextStage": 0,
+        "legs": {
+          "deployed": true,
+          "changedAtS": null
+        },
+        "launchedAtS": 0,
+        "isDebris": false,
+        "sasMode": "hold",
+        "sasHoldAngleRad": 42000000,
+        "velocityReference": "orbit",
+        "parachute": {
+          "status": "stowed"
+        },
+        "nodes": [],
+        "records": [],
+        "science": [],
+        "fundedShare": 1,
+        "docked": [],
+        "controlPartId": null,
+        "disabledEngines": []
+      }
+    ],
+    "activeVesselId": "vessel-1",
+    "nextVesselNumber": 2,
+    "warpTarget": null,
+    "target": null,
+    "landedOn": [],
+    "career": null,
+    "rules": {
+      "preset": "standard",
+      "fundsRewardMult": 1,
+      "scienceRewardMult": 1,
+      "partCostMult": 1,
+      "startFundsMult": 1,
+      "revertAllowed": true,
+      "quickloadAllowed": true,
+      "heatMultiplier": 1,
+      "structureFailure": true,
+      "engineHeat": true,
+      "scienceMode": false
+    },
+    "warp": {
+      "kind": "rails",
+      "factor": 100000000
+    }
+  },
+  "revertToLaunch": null,
+  "revertToBuilder": null
+}

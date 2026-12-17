@@ -12,6 +12,23 @@ import { newCareer } from '../career/state';
 import { blueprintFromStack } from '../vessel/blueprint';
 import { withStoredPlaces } from '../vessel/placement';
 import { probeDesign } from '../vessel/probeDesign';
+import { staged } from '../vessel/deltaV';
+import { G0_MS2 } from '../constants';
+import { SPEED_OF_LIGHT_MS } from '../math/units';
+import { schwarzschildRadiusM } from '../math/gravDilation';
+import { applyCommand } from './commands';
+
+/** Milestone A: whether a tech node is in the antimatter branch (it needs Antimatter physics, or is it). */
+function isAntimatterNode(id: string, tech: readonly { readonly id: string; readonly requires: readonly string[] }[]): boolean {
+  if (id === 'antimatter-physics') return true;
+  const node = tech.find((candidate) => candidate.id === id);
+  return node !== undefined && node.requires.some((required) => isAntimatterNode(required, tech));
+}
+import { REL_ARRIVAL_SHARE, REL_PROFILE_SHARE } from './relPlanner';
+import { beamCoreShip } from './antimatterShips';
+import { driveScenarios } from './driveScenarios';
+import { vesselAssembly } from '../vessel/merged';
+import { powerReadout } from './charge';
 
 /**
  * A ready-made world for tests and for the dev-only scenario menu. Each one
@@ -259,6 +276,237 @@ function interstellarScenarios(): Scenario[] {
   ];
 }
 
+/**
+ * Milestone R: the "Relativity" dev group, all with infinite propellant. The ship is a Fusion Torch of about 150 t (just over 1 g at
+ * full thrust) with enough radiators for its waste heat, out, and its engine hot.
+ */
+function relativityScenarios(): Scenario[] {
+  const C = SPEED_OF_LIGHT_MS;
+  const torch = (sim: SimContext, options: { readonly whipple?: boolean } = {}): Blueprint => {
+    const blueprint = staged(
+      blueprintFromStack('Light Chaser', [
+        ...(options.whipple ? [{ id: 'whipple', partId: 'whipple-shield' }] : []),
+        { id: 'capsule', partId: 'capsule' },
+        { id: 'ballast', partId: 'tank', params: { diameterM: 4, lengthM: 8.5 } },
+        { id: 'tank', partId: 'cryo-tank', params: { diameterM: 2, lengthM: 4 } },
+        { id: 'engine', partId: 'fusion-torch' },
+      ]),
+      sim.catalog,
+    );
+    const wasteW = sim.catalog.parts['fusion-torch']?.engine?.fusion?.wasteW ?? 0;
+    const count = Math.ceil(wasteW / (sim.catalog.parts['radiator']?.radiator?.rejectW ?? Infinity));
+    const radiators = Array.from({ length: count }, (_, index) => ({
+      id: `radiator-${index}`,
+      partId: 'radiator',
+      attachedTo: { instanceId: 'tank', node: index % 2 === 0 ? ('left' as const) : ('right' as const), alongM: 0.4 + Math.floor(index / 2) * 0.8 },
+    }));
+    return { ...blueprint, parts: [...blueprint.parts, ...radiators] };
+  };
+  /** The torch ship flying at `r`, `v` round `bodyId`, pointing at `headingRad`: radiators out, engine hot, infinite propellant. */
+  const torchAt = (sim: SimContext, bodyId: string, state: { r: { x: number; y: number }; v: { x: number; y: number } }, headingRad: number, options: { readonly whipple?: boolean } = {}): WorldState => {
+    const blueprint = torch(sim, options);
+    const world = spawnInFlight(emptyWorld(), blueprint, bodyId, state, headingRad, sim).world;
+    const vessel = world.vessels[0]!;
+    const panels = Object.fromEntries(blueprint.parts.filter((part) => part.partId === 'radiator').map((part) => [part.id, { out: true, atS: -1000 }]));
+    return {
+      ...world,
+      rules: { ...world.rules, infinitePropellant: true as const },
+      vessels: [{ ...vessel, panels, fusion: { engine: { status: 'hot' as const, litAtS: -1000, share: 1 } } }],
+    };
+  };
+  /** The engine lit (its stage fired) and the 1 g flip and burn to Gloam set, as the player would from the burn program panel. */
+  const flyingToGloam = (world: WorldState, sim: SimContext): WorldState => {
+    const lit = applyCommand(world, { type: 'stage' }, sim).world;
+    return applyCommand(lit, { type: 'setBurnProgram', program: { kind: 'flipBurn', bodyId: 'gloam', accelMS2: G0_MS2 } }, sim).world;
+  };
+  /** From Halcyon toward Cinder (unit vector), Cinder's place, and a point `fromCinderM` short of Cinder on that line. */
+  const route = (sim: SimContext, fromCinderM: number) => {
+    const cinder = bodyRootStateAt(sim.bodies, 'cinder', 0).r;
+    const d = Math.hypot(cinder.x, cinder.y);
+    const dir = { x: cinder.x / d, y: cinder.y / d };
+    return { dir, at: { x: cinder.x - dir.x * fromCinderM, y: cinder.y - dir.y * fromCinderM }, heading: Math.atan2(dir.y, dir.x) };
+  };
+  const along = (dir: { x: number; y: number }, speedMS: number) => ({ x: dir.x * speedMS, y: dir.y * speedMS });
+  return [
+    {
+      id: 'relativity-gloam',
+      name: '1 g to Gloam',
+      description:
+        "A Fusion Torch ship (infinite propellant) in a 400 km Cradle orbit with the 1 g flip and burn to Gloam set: about 1.3 years of ship time and 1.4 of home time. Warp up and watch the ship and home clocks part above 1% of c.",
+      build: (sim) => {
+        const body = getBody(sim.bodies, 'cradle');
+        const radiusM = body.radiusM + 400_000;
+        const world = torchAt(sim, 'cradle', { r: { x: 0, y: radiusM }, v: { x: -Math.sqrt(body.mu / radiusM), y: 0 } }, Math.PI);
+        return flyingToGloam(world, sim);
+      },
+    },
+    {
+      id: 'relativity-crossing',
+      name: 'Crossing 1% of c',
+      description: 'The torch ship between the stars, a quarter of the way to Cinder, at 0.99% of c and burning at 1 g toward Gloam: it passes 1% of c in under an hour, when the clocks start to part.',
+      build: (sim) => {
+        const { dir, at, heading } = route(sim, 3e15);
+        return flyingToGloam(torchAt(sim, 'neighborhood', { r: at, v: along(dir, 0.0099 * C) }, heading), sim);
+      },
+    },
+    {
+      id: 'relativity-coasting',
+      name: 'Coasting at half c',
+      description: "The torch ship, with a Whipple Shield on its nose, coasting at half the speed of light toward Cinder, halfway there, engine off: γ is 1.155, so the ship's clock runs 13% slow, the HUD shows the distance seen from the ship, and the stars crowd ahead, blue, and fade behind, red.",
+      build: (sim) => {
+        const { dir, at, heading } = route(sim, 2e15);
+        // Aimed 2×10¹⁰ m to the side of Cinder, so the path swings past the star rather than into it.
+        const r = { x: at.x - dir.y * 2e10, y: at.y + dir.x * 2e10 };
+        // Milestone I: a Whipple Shield on the nose, so the dust between the stars wears the shield, not the capsule.
+        return torchAt(sim, 'neighborhood', { r, v: along(dir, 0.5 * C) }, heading, { whipple: true });
+      },
+    },
+    {
+      id: 'relativity-braking',
+      name: 'Braking into Cinder',
+      description: "The torch ship, with a Whipple Shield on its nose, at 0.3c, turned round and braking toward Cinder's system on the 1 g flip and burn to Gloam: it slows to the arrival point just inside Cinder's sphere in about four and a half months of ship time, then flies on to an orbit of Gloam.",
+      build: (sim) => {
+        // Where the braking burn (at the planner's share of the push) is at 0.3c: c²/a·(cosh φ − 1) short of the arrival point.
+        const brakeMS2 = REL_PROFILE_SHARE * G0_MS2;
+        const shortM = ((C * C) / brakeMS2) * (Math.cosh(Math.atanh(0.3)) - 1);
+        const { dir, at, heading } = route(sim, shortM + REL_ARRIVAL_SHARE * getBody(sim.bodies, 'cinder').soiRadiusM);
+        // Milestone I: a Whipple Shield on the nose, for any coast with the nose ahead (braking, the running drive leads).
+        return flyingToGloam(torchAt(sim, 'neighborhood', { r: at, v: along(dir, 0.3 * C) }, heading + Math.PI, { whipple: true }), sim);
+      },
+    },
+  ];
+}
+
+/**
+ * Milestone A (A11): when the "Beam-core to Cinder" scenario starts (home time, s). Gloam goes round Cinder in 2.67 days, so
+ * whether the flip and burn ends at Gloam or stops short (as Milestone R's open point describes) depends on where Gloam is when the
+ * ship reaches its arrival point. From a start at 0 the flown trip arrives after 1.4148 years of home time with Gloam 17° from the
+ * near side, so 0 serves; `antimatterScenarios.test.ts` flies it and checks. Milestone I: the far side no longer matters (the
+ * program waits at its staging point for Gloam), and the test flies on into Gloam's orbit.
+ */
+export const BEAM_CORE_START_S = 0;
+
+/**
+ * Milestone A (A11): the "Antimatter" dev group, all on real propellant (none has infinite propellant).
+ */
+function antimatterScenarios(): Scenario[] {
+  const inCradleOrbit = (sim: SimContext, blueprint: Blueprint, timeS = 0): WorldState => {
+    const cradle = getBody(sim.bodies, 'cradle');
+    const radiusM = cradle.radiusM + 400_000;
+    return spawnInFlight({ ...emptyWorld(), timeS }, blueprint, 'cradle', { r: { x: 0, y: radiusM }, v: { x: -Math.sqrt(cradle.mu / radiusM), y: 0 } }, Math.PI, sim).world;
+  };
+  /** Every tank and trap as given (full when `fill` is true, else as spawned), radiators out, a fusion drive hot when there is one. */
+  const ready = (world: WorldState, blueprint: Blueprint, sim: SimContext, options: { fill?: boolean; hot?: boolean; propellant?: Record<string, number> } = {}): WorldState => {
+    const vessel = world.vessels[0]!;
+    const assembly = vesselAssembly(vessel, sim.catalog);
+    const full = options.fill ? Object.fromEntries(assembly.allParts.filter((part) => part.propellantCapacityKg > 0).map((part) => [part.instanceId, part.propellantCapacityKg])) : {};
+    const panels = Object.fromEntries(blueprint.parts.filter((part) => part.partId === 'radiator').map((part) => [part.id, { out: true, atS: world.timeS - 1000 }]));
+    return {
+      ...world,
+      vessels: [
+        {
+          ...vessel,
+          propellant: { ...vessel.propellant, ...full, ...options.propellant },
+          panels,
+          ...(options.hot ? { fusion: { engine: { status: 'hot' as const, litAtS: world.timeS - 1000, share: 1 } } } : {}),
+        },
+      ],
+    };
+  };
+  /** Radiators in mirrored pairs up the sides of the named parts, `perPart` pairs to each, so the ship stays balanced. */
+  const radiatorPairs = (count: number, on: readonly string[], perPart: number, firstM: number, stepM: number) =>
+    Array.from({ length: 2 * Math.ceil(count / 2) }, (_, index) => {
+      const pair = Math.floor(index / 2);
+      return {
+        id: `radiator-${index}`,
+        partId: 'radiator',
+        attachedTo: { instanceId: on[Math.min(on.length - 1, Math.floor(pair / perPart))]!, node: index % 2 === 0 ? ('left' as const) : ('right' as const), alongM: firstM + (pair % perPart) * stepM },
+      };
+    });
+  const lit = (world: WorldState, sim: SimContext, bodyId: string, accelMS2: number): WorldState => {
+    const staged1 = applyCommand(world, { type: 'stage' }, sim).world;
+    return applyCommand(staged1, { type: 'setBurnProgram', program: { kind: 'flipBurn', bodyId, accelMS2 } }, sim).world;
+  };
+  return [
+    {
+      id: 'antimatter-station',
+      name: 'Production station',
+      description:
+        'A station in a 400 km Cradle orbit with a Ring IV (1 g a day), two Fusion Power Plants on deuterium, two empty Penning Trap IIs and 18 radiators out. Everything is switched off: open a plant and the ring from the part menu (right click) and switch them on, then warp and watch the traps fill.',
+      build: (sim) => {
+        const blueprint = staged(
+          blueprintFromStack('Antimatter Works', [
+            { id: 'core', partId: 'probe-core' },
+            { id: 'pack', partId: 'battery-pack' },
+            { id: 'trap-0', partId: 'penning-trap-2' },
+            { id: 'trap-1', partId: 'penning-trap-2' },
+            { id: 'ring', partId: 'accelerator-ring-4' },
+            { id: 'plant-0', partId: 'fusion-power-plant' },
+            { id: 'plant-1', partId: 'fusion-power-plant' },
+            { id: 'fuel-0', partId: 'cryo-tank', params: { diameterM: 4, lengthM: 9.5 } },
+            { id: 'fuel-1', partId: 'cryo-tank', params: { diameterM: 4, lengthM: 9.5 } },
+          ]),
+          sim.catalog,
+        );
+        const withRadiators = { ...blueprint, parts: [...blueprint.parts, ...radiatorPairs(18, ['fuel-0', 'fuel-1'], 5, 0.8, 1.7)] };
+        const world = inCradleOrbit(sim, withRadiators);
+        return ready(world, withRadiators, sim, { propellant: { 'trap-0': 0, 'trap-1': 0 } });
+      },
+    },
+    {
+      id: 'antimatter-beam-core',
+      name: 'Beam-core to Cinder',
+      description:
+        "The reference beam-core ship (96 t dry, 784 t full: 344 t of antimatter in two Trap IIIs and as much deuterium, and a Whipple Shield on the nose against the dust) in a 400 km Cradle orbit, on real propellant, with the 1 g flip and burn to Gloam set. Warp up: about 1.33 years of ship time and 1.41 of home time to Cinder's system, at up to 0.55c. In Cinder's system it stops near Gloam's orbit, waits for Gloam to come round to its side, and then flies in to orbit it.",
+      build: (sim) => {
+        const blueprint = beamCoreShip(sim, { whipple: true });
+        const world = ready(inCradleOrbit(sim, blueprint, BEAM_CORE_START_S), blueprint, sim, { fill: true, hot: true });
+        return lit(world, sim, 'gloam', G0_MS2);
+      },
+    },
+    {
+      id: 'antimatter-catalyzed-rust',
+      name: 'Catalyzed fusion to Rust',
+      description:
+        'A Catalyzed Fusion Drive ship in a 400 km Cradle orbit on real propellant: deuterium in two cryo tanks, a Penning Trap I of catalyst, a fission reactor to keep the trap powered and 8 radiators out. The flip and burn to Rust at 0.1 g is set: about three days to Rust, with propellant to spare.',
+      build: (sim) => {
+        const blueprint = staged(
+          blueprintFromStack('Catalyst', [
+            { id: 'capsule', partId: 'capsule' },
+            { id: 'pack', partId: 'battery-pack' },
+            { id: 'reactor', partId: 'reactor' },
+            { id: 'trap', partId: 'penning-trap-1' },
+            { id: 'fuel-0', partId: 'cryo-tank', params: { diameterM: 4, lengthM: 9.5 } },
+            { id: 'fuel-1', partId: 'cryo-tank', params: { diameterM: 4, lengthM: 9.5 } },
+            { id: 'engine', partId: 'catalyzed-fusion-drive' },
+          ]),
+          sim.catalog,
+        );
+        const withRadiators = { ...blueprint, parts: [...blueprint.parts, ...radiatorPairs(8, ['fuel-0'], 4, 1.5, 2)] };
+        const world = ready(inCradleOrbit(sim, withRadiators), withRadiators, sim, { fill: true, hot: true });
+        return lit(world, sim, 'rust', 0.1 * G0_MS2);
+      },
+    },
+    {
+      id: 'antimatter-trap-power',
+      name: 'Trap losing power',
+      description:
+        'A probe in a 400 km Cradle orbit holding 1 g of antimatter in a Penning Trap II, with no way to make power and about four minutes of charge left. Watch the warning, then the blast (1 km across): it is a dev scenario for the blast, its sound and its message.',
+      build: (sim) => {
+        const blueprint = blueprintFromStack('Last Minutes', [
+          { id: 'core', partId: 'probe-core' },
+          { id: 'pack', partId: 'battery-pack' },
+          { id: 'trap', partId: 'penning-trap-2' },
+        ]);
+        const world = ready(inCradleOrbit(sim, blueprint), blueprint, sim, { propellant: { trap: 1e-3 } });
+        const vessel = { ...world.vessels[0]!, sasMode: 'off' as const };
+        const drawW = powerReadout(vessel, world.timeS, sim)?.drawW ?? 0;
+        return { ...world, vessels: [{ ...vessel, chargeJ: drawW * 240 }] };
+      },
+    },
+  ];
+}
+
 /** A probe on a circular orbit (Milestone 9): over the sunlit side of its world, or the dark side; `phaseRad` turns it further round. */
 function probeScenario(sim: SimContext, extras: readonly string[], bodyId: string, altitudeM: number, side: 'sun' | 'shadow', phaseRad = 0, world: WorldState = emptyWorld()): WorldState {
   const body = getBody(sim.bodies, bodyId);
@@ -268,6 +516,66 @@ function probeScenario(sim: SimContext, extras: readonly string[], bodyId: strin
   const radiusM = body.radiusM + altitudeM;
   const speedMS = Math.sqrt(body.mu / radiusM);
   return spawnInFlight(world, probeDesign(sim, extras), bodyId, { r: { x: radiusM * Math.cos(phase), y: radiusM * Math.sin(phase) }, v: { x: -speedMS * Math.sin(phase), y: speedMS * Math.cos(phase) } }, phase + Math.PI / 2, sim).world;
+}
+
+/**
+ * Milestone T (T10): the "Other targets" dev group: the Twins, Lantern (the pulsar) and the Maw (the black hole). Each flies the
+ * dev rocket with its first stage gone; the numbers in the descriptions are checked in `otherTargetScenarios.test.ts`.
+ */
+function otherTargetScenarios(): Scenario[] {
+  const CRUISE_MS = 2e6;
+  /** A circular orbit `radiusM` from the centre of `bodyId`, flying counterclockwise from the +x side. */
+  const circle = (sim: SimContext, rocket: Blueprint, bodyId: string, radiusM: number): WorldState => {
+    const body = getBody(sim.bodies, bodyId);
+    const speedMS = Math.sqrt(body.mu / radiusM);
+    return spawnInFlight(emptyWorld(), withoutFirstStage(rocket, sim), bodyId, { r: { x: radiusM, y: 0 }, v: { x: 0, y: speedMS } }, Math.PI / 2, sim).world;
+  };
+  const horizonM = (sim: SimContext): number => schwarzschildRadiusM(getBody(sim.bodies, 'maw').mu);
+  return [
+    {
+      id: 'twins-arriving',
+      name: 'Arriving at the Twins',
+      description:
+        "First stage gone, just outside the Twins' system (Kindle, the white star, with orange Spark round it) and coming in at 2,000 km/s from Halcyon's side, aimed 5×10¹⁰ m to one side of Kindle: it enters the system in about 13 minutes. Tinder circles Kindle; Soot circles Spark.",
+      build: (sim, rocket) => {
+        const kindle = bodyRootStateAt(sim.bodies, 'kindle', 0).r;
+        const d = Math.hypot(kindle.x, kindle.y);
+        const dir = { x: kindle.x / d, y: kindle.y / d };
+        const outM = getBody(sim.bodies, 'kindle').soiRadiusM + CRUISE_MS * 600;
+        const r = { x: kindle.x - dir.x * outM - dir.y * 5e10, y: kindle.y - dir.y * outM + dir.x * 5e10 };
+        return spawnInFlight(emptyWorld(), withoutFirstStage(rocket, sim), 'neighborhood', { r, v: { x: dir.x * CRUISE_MS, y: dir.y * CRUISE_MS } }, Math.atan2(dir.y, dir.x), sim).world;
+      },
+    },
+    {
+      id: 'lantern-orbit',
+      name: 'Orbit round Lantern',
+      description:
+        "First stage gone, in a circular orbit 20,000 km from Lantern (a 10 km neutron star): one turn every 7 minutes at about 305 km/s. This far out the beams' heat stays below every part's limit, even over years of warp. Lantern's pull and the speed slow the ship's clock against home, by about 0.13 s each day: compare ship time with home time as you warp up.",
+      build: (sim, rocket) => circle(sim, rocket, 'lantern', 20_000_000),
+    },
+    {
+      id: 'lantern-beam',
+      name: "In Lantern's beam",
+      description:
+        "First stage gone, in a circular orbit 6,000 km from Lantern, where its beams are too strong for the rocket: each beam sweeps over the ship twice a second and heats every part, and the Decoupler is the first to give. Warp up to the on-rails speeds and the warp stops for the heat, about 9 minutes in, before a part is lost; at the slower warps nothing stops it. Raise the orbit to get away.",
+      build: (sim, rocket) => circle(sim, rocket, 'lantern', 6_000_000),
+    },
+    {
+      id: 'maw-orbit',
+      name: 'Tight orbit round the Maw',
+      description:
+        "First stage gone, in a circular orbit at twice the Maw's horizon radius (5.9 million km from its center): about 45% of the speed of light as the HUD shows it, one turn in about 4 minutes. Here the ship's clock runs slow: 1 day aboard is about 1.58 days at home. The disk is drawn only (no heat, no drag).",
+      build: (sim, rocket) => circle(sim, rocket, 'maw', 2 * horizonM(sim)),
+    },
+    {
+      id: 'maw-falling',
+      name: 'Falling into the Maw',
+      description:
+        "First stage gone, at rest three horizon radii from the Maw's center and falling straight in. No engine can save it: about 73 seconds of home time later (some 50 seconds on its own clock) it crosses the event horizon and is lost. The loss message shows both clocks.",
+      build: (sim, rocket) =>
+        spawnInFlight(emptyWorld(), withoutFirstStage(rocket, sim), 'maw', { r: { x: 3 * horizonM(sim), y: 0 }, v: { x: 0, y: 0 } }, Math.PI, sim).world,
+    },
+  ];
 }
 
 export const SCENARIOS: readonly Scenario[] = [
@@ -421,14 +729,16 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     id: 'career-late',
     name: 'Career: after a flyby',
-    description: 'A career just after its Lumen flyby: everything researched but Side boosters and Landing legs, with science to buy both, and the 30 t launchpad.',
+    description: 'A career just after its Lumen flyby: everything researched but Side boosters, Landing legs and the antimatter branch, with science to buy the first two, and the 30 t launchpad.',
     build: (sim, rocket) => {
       const fresh = newCareer(sim.catalog);
+      // Milestone A: the antimatter branch comes after Fusion and is not part of this early career, so the scenario stays as it was.
+      const antimatterBranch = new Set(sim.catalog.tech.filter((node) => isAntimatterNode(node.id, sim.catalog.tech)).map((node) => node.id));
       const career = {
         ...fresh,
         funds: 200_000,
         science: 200,
-        researched: sim.catalog.tech.map((node) => node.id).filter((id) => id !== 'sideBoosters' && id !== 'landingLegs'),
+        researched: sim.catalog.tech.map((node) => node.id).filter((id) => id !== 'sideBoosters' && id !== 'landingLegs' && !antimatterBranch.has(id)),
         milestones: [...fresh.milestones, 'reach10km' as const, 'reachSpace' as const, 'returnFromSpace' as const, 'orbit' as const, 'lumenFlyby' as const],
         launchpadLevel: 3,
       };
@@ -641,6 +951,10 @@ export const SCENARIOS: readonly Scenario[] = [
   ...otherWorldScenarios(),
   ...fusionScenarios(),
   ...interstellarScenarios(),
+  ...relativityScenarios(),
+  ...antimatterScenarios(),
+  ...driveScenarios(),
+  ...otherTargetScenarios(),
   {
     id: 'transfer-rust',
     name: 'On the way to Rust',

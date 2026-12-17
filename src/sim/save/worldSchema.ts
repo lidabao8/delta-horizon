@@ -106,7 +106,7 @@ export const VesselSchema = z.strictObject({
       z.strictObject({ kind: z.literal('periapsis'), altitudeM: finite }),
       z.strictObject({ kind: z.literal('circularize') }),
       z.strictObject({ kind: z.literal('deltaV'), side: z.enum(['prograde', 'retrograde']), leftMS: finite }),
-      z.strictObject({ kind: z.literal('flipBurn'), bodyId: z.string().min(1), cruiseMS: finite.positive().optional(), coasting: z.literal(true).optional() }),
+      z.strictObject({ kind: z.literal('flipBurn'), bodyId: z.string().min(1), cruiseMS: finite.positive().optional(), coasting: z.literal(true).optional(), accelMS2: finite.positive().optional(), interstellar: z.literal(true).optional(), staged: z.literal(true).optional() }),
     ])
     .optional(),
   /** Fusion engines lit or refused (Milestone F, format 21), by engine id; absent: all cold. */
@@ -122,6 +122,16 @@ export const VesselSchema = z.strictObject({
   /** How hot its parts are and how much ablator is left (Milestone 10); absent while everything is cold. */
   heat: z
     .strictObject({ timeS: finite, tempsK: z.record(z.string(), finite.positive()), ablatorKg: z.record(z.string(), finite.nonnegative()) })
+    .optional(),
+  /** How far its own clock is behind home time, s (Milestone R, format 28); absent: 0. */
+  clockLagS: finite.nonnegative().optional(),
+  /** Rings, power plants and antimatter reactors switched on, by part id (Milestone A, format 29); absent: all off. */
+  machines: z.record(z.string(), z.literal(true)).optional(),
+  /** Laser light on its light sail (Milestone I, format 30); absent: none. */
+  laserLit: z.literal(true).optional(),
+  /** What dust between the stars has done to it (Milestone I, format 30); absent: nothing. */
+  dust: z
+    .strictObject({ usedKg: z.record(z.string(), finite.nonnegative()), doseJM2: z.record(z.string(), finite.nonnegative()), pathM: finite.nonnegative() })
     .optional(),
 });
 

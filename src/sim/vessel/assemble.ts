@@ -148,10 +148,14 @@ export type FusionFuel = 'deuterium' | 'helium3';
 
 /** What a tank holds or an engine (or RCS block, or fuel cell) burns: chemical propellant unless it is a fusion part (Milestone F). */
 /** The fuel a tank holds or an engine burns: liquid propellant, a solid motor's own solid fuel (2026-12-04), or a fusion fuel. */
-export type FuelKind = 'propellant' | 'solid' | FusionFuel;
-export const fuelOf = (part: Pick<StackPart, 'fuel' | 'def'>): FuelKind => part.fuel ?? (part.def.engine?.solid ? 'solid' : 'propellant');
+/** Milestone A: a Penning trap holds `antimatter`, a family of its own that no tank, engine or pump mixes with the others. */
+export type FuelKind = 'propellant' | 'solid' | FusionFuel | 'antimatter';
+export const fuelOf = (part: Pick<StackPart, 'fuel' | 'def'>): FuelKind =>
+  part.fuel ?? (part.def.tank?.trap ? 'antimatter' : part.def.engine?.solid ? 'solid' : 'propellant');
 /** Each fuel's name for the player. */
-export const FUEL_NAMES: Readonly<Record<FuelKind, string>> = { propellant: 'Propellant', solid: 'Solid fuel', deuterium: 'Deuterium', helium3: 'Helium-3' };
+export const FUEL_NAMES: Readonly<Record<FuelKind, string>> = { propellant: 'Propellant', solid: 'Solid fuel', deuterium: 'Deuterium', helium3: 'Helium-3', antimatter: 'Antimatter' };
+/** Milestone A: whether a part is a Penning trap. */
+export const isTrap = (part: Pick<StackPart, 'def'>): boolean => part.def.tank?.trap !== undefined;
 
 /** Propellant per tank instance, in kilograms. Part of a vessel's saved state. */
 export type PropellantState = Readonly<Record<string, number>>;

@@ -3,7 +3,8 @@ import type { WarpRefusedReason, WarpStoppedReason } from '../sim/world/events';
 import type { WarpTargetKind } from '../sim/world/state';
 import type { SimEvent } from '../sim/world/events';
 import { MILESTONE_LABELS } from '../sim/career/tech';
-import { formatFunds, formatScience, formatSpeed } from './format';
+import { formatClock, formatDistance, formatFunds, formatScience, formatSpeed } from './format';
+import { formatAntimatter } from '../sim/math/antimatter';
 import type { MessageTone } from './messages';
 
 /** Milestone names as the player sees them. */
@@ -50,6 +51,14 @@ export function describeLoss(event: DestroyedEvent, bodyName: string): string {
       return `${event.vesselName} was crushed by the air of ${bodyName}.`;
     case 'star':
       return `${event.vesselName} fell into ${bodyName} and burned up.`;
+    case 'antimatter':
+      return `${event.vesselName} was destroyed by an antimatter blast.`;
+    case 'dust':
+      return `${event.vesselName} was worn away by dust between the stars.`;
+    case 'horizon': {
+      const at = event.clocks ? ` Its clock read ${formatClock(event.clocks.shipTimeS)}; home time was ${formatClock(event.clocks.homeTimeS)}.` : '';
+      return `${event.vesselName} was lost beyond ${bodyName}'s event horizon.${at}`;
+    }
   }
 }
 
@@ -148,7 +157,26 @@ export function eventMessage(
       // Feet on the ground, still settling (2026-12-12): the "landed" message comes when it stops.
       return null;
     case 'partLost':
-      return concernsActive ? { text: `${event.partName} ${event.cause === 'heat' ? 'burned away' : event.cause === 'pressure' ? 'was crushed by the air' : event.cause === 'impact' ? 'was destroyed on impact' : 'broke off under load'}`, tone: 'bad' } : null;
+      return concernsActive ? { text: `${event.partName} ${event.cause === 'heat' ? 'burned away' : event.cause === 'pressure' ? 'was crushed by the air' : event.cause === 'impact' ? 'was destroyed on impact' : event.cause === 'dust' ? 'was worn away by dust' : 'broke off under load'}`, tone: 'bad' } : null;
+    case 'productionStopped': {
+      if (!concernsActive) return null;
+      const text =
+        event.reason === 'trapsFull'
+          ? `${event.partName} switched off: the traps are full`
+          : event.reason === 'noPower'
+            ? `${event.partName} switched off: the reactors and power plants cannot carry it`
+            : event.reason === 'noFuel'
+              ? `${event.partName} switched off: its fuel ran out`
+              : `${event.partName} needs 1 MJ in the batteries to start`;
+      return { text, tone: event.reason === 'trapsFull' ? 'info' : 'bad' };
+    }
+    case 'dustShieldWorn':
+      return concernsActive ? { text: `${event.partName} is worn through: dust now reaches the part behind it`, tone: 'bad' } : null;
+    case 'trapFailed': {
+      // Milestone A: always shown, flown vessel or not: a blast can reach other vessels.
+      const why = event.cause === 'power' ? 'lost power' : event.cause === 'load' ? 'was loaded past its limit' : 'was destroyed';
+      return { text: `${event.partName} on ${event.vesselName} ${why}: ${formatAntimatter(event.kg)} of antimatter went off, reaching ${formatDistance(event.radiusM)}`, tone: 'bad' };
+    }
     case 'destroyed':
       return { text: describeLoss(event, bodyName(event.bodyId)), tone: concernsActive ? 'bad' : 'info' };
     case 'debrisRemoved':
@@ -158,7 +186,9 @@ export function eventMessage(
         text:
           event.cause === 'atmosphere'
             ? `${event.vesselName} was lost: it entered the atmosphere of ${bodyName(event.bodyId)} unattended`
-            : `${event.vesselName} was lost: it hit ${bodyName(event.bodyId)} unattended`,
+            : event.cause === 'horizon'
+              ? `${event.vesselName} was lost beyond ${bodyName(event.bodyId)}'s event horizon`
+              : `${event.vesselName} was lost: it hit ${bodyName(event.bodyId)} unattended`,
         tone: 'bad',
       };
     case 'soiChanged':
@@ -184,6 +214,8 @@ export function eventMessage(
       return concernsActive ? { text: 'Maneuver complete', tone: 'good' } : null;
     case 'nodeRefused':
       return concernsActive ? { text: 'Maneuver nodes cannot be placed between the stars yet: there is no orbit to put them on', tone: 'bad' } : null;
+    case 'targetRefused':
+      return concernsActive ? { text: `Choosing ${bodyName(event.bodyId)} as the target needs the Stellar cartography research`, tone: 'bad' } : null;
     case 'burnProgramEnded':
       return concernsActive ? burnProgramEndedMessage(event.kind, event.reason) : null;
     case 'experimentDone': {
@@ -308,6 +340,10 @@ export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKi
       return 'Timewarp stopped: the flip and burn fires its engines again (to leave orbit, correct the course or brake)';
     case 'starSystem':
       return `Timewarp slowed to ${toFactor.toLocaleString('en-US')}×: entered a star's system`;
+    case 'trapPower':
+      return 'Timewarp stopped: the antimatter traps are about to lose power';
+    case 'dust':
+      return 'Timewarp stopped: dust between the stars broke a part or wore through a shield';
   }
 }
 

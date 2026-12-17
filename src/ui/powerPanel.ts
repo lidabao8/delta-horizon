@@ -50,6 +50,8 @@ export class PowerPanel {
     if (link) {
       const via = link.state === 'linked' && link.hops > 1 ? ` via ${link.path.slice(1, -1).map(relayNames).join(', ')}` : '';
       rows.push(['Link', link.state === 'linked' ? `${LINK_TEXT.linked}${via}` : LINK_TEXT[link.state], link.state === 'linked' ? 'good' : 'warn']);
+      // Milestone I: the data rate falls as the ship races away (a readout; sending stays instant).
+      if (link.state === 'linked' && link.rateShare !== undefined) rows.push(['Data rate', `${formatRate(link.rateShare)} of full`, link.rateShare < 0.5 ? 'warn' : '']);
     }
     const signature = JSON.stringify(rows);
     if (signature === this.last) return;
@@ -61,4 +63,10 @@ export class PowerPanel {
       this.element.append(line);
     }
   }
+}
+
+/** A rate share as a percent: two significant figures below 1%. */
+function formatRate(share: number): string {
+  const percent = share * 100;
+  return percent >= 1 ? `${Math.round(percent)}%` : `${percent.toPrecision(2)}%`;
 }

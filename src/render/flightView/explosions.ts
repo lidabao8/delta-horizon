@@ -4,6 +4,8 @@ import { PALETTE } from '../palette';
 
 /** Milestone LF: longer, with a smoke column that rises and lingers. */
 const DURATION_S = 9;
+/** Milestone A (A10): how long a trap's blast is drawn: a white flash, then a fading shell out to its reach. */
+const BLAST_DURATION_S = 4;
 /** How many scorch marks stay on the ground (the oldest go first). */
 const MAX_SCORCH = 40;
 
@@ -25,6 +27,8 @@ export class ExplosionLayer {
   /** Scorch marks on the ground (Milestone LF, B2.7): body-fixed, kept for the session, drawing only. */
   private readonly scorchMarks: { readonly longitudeRad: number; readonly sizeM: number }[] = [];
   private readonly scorchLayer = new Graphics();
+  /** Milestone A (A10): trap blasts, each where it happened relative to the body's center, out to its reach. */
+  private blasts: { readonly at: Vec2; readonly startTimeS: number; readonly radiusM: number; readonly graphic: Graphics }[] = [];
 
   constructor() {
     this.container.addChild(this.scorchLayer);
@@ -45,9 +49,18 @@ export class ExplosionLayer {
     if (!at) this.scorch(longitudeRad, sizeM * 3);
   }
 
+  /** Milestone A (A10): a trap letting its antimatter go at `at` (relative to the body's center), reaching `radiusM`. */
+  blast(at: Vec2, startTimeS: number, radiusM: number): void {
+    const graphic = new Graphics();
+    this.container.addChild(graphic);
+    this.blasts.push({ at, startTimeS, radiusM, graphic });
+  }
+
   clear(): void {
     for (const explosion of this.explosions) explosion.graphic.destroy();
     this.explosions = [];
+    for (const blast of this.blasts) blast.graphic.destroy();
+    this.blasts = [];
     this.scorchMarks.length = 0;
     this.lit.length = 0;
   }
@@ -77,6 +90,31 @@ export class ExplosionLayer {
       marks.poly([position.x - ax * w, position.y - ay * w, position.x + ax * w, position.y + ay * w, position.x + ax * w * 0.7 - ux * 0.6, position.y + ay * w * 0.7 - uy * 0.6, position.x - ax * w * 0.7 - ux * 0.6, position.y - ay * w * 0.7 - uy * 0.6]).fill({ color: 0x1a1512, alpha: 0.45 });
       marks.poly([position.x - ax * w * 0.5, position.y - ay * w * 0.5, position.x + ax * w * 0.5, position.y + ay * w * 0.5, position.x + ax * w * 0.4 - ux * 0.4, position.y + ay * w * 0.4 - uy * 0.4, position.x - ax * w * 0.4 - ux * 0.4, position.y - ay * w * 0.4 - uy * 0.4]).fill({ color: 0x0d0b0a, alpha: 0.55 });
     }
+    this.blasts = this.blasts.filter((blast) => {
+      const age = timeS - blast.startTimeS;
+      if (age > BLAST_DURATION_S) {
+        blast.graphic.destroy();
+        return false;
+      }
+      const g = blast.graphic.clear();
+      if (age < 0 || !centre) return true;
+      const x = centre.x + blast.at.x;
+      const y = centre.y + blast.at.y;
+      g.position.set(x, y);
+      const progress = age / BLAST_DURATION_S;
+      // The shell reaches its full size in the first second, then thins and fades.
+      const reach = blast.radiusM * Math.min(1, 1 - Math.exp(-6 * age));
+      const fade = 1 - progress;
+      const flash = Math.max(0, 1 - age / 0.6);
+      g.circle(0, 0, reach).fill({ color: 0xbfe6ff, alpha: (this.reducedFlashing ? 0.08 : 0.18) * fade });
+      g.circle(0, 0, reach).stroke({ color: 0xe8f6ff, alpha: 0.7 * fade, width: Math.max(1, blast.radiusM * 0.02) });
+      if (flash > 0 && !this.reducedFlashing) {
+        g.circle(0, 0, blast.radiusM * 0.35).fill({ color: 0xffffff, alpha: 0.9 * flash });
+        g.circle(0, 0, blast.radiusM * 0.12).fill({ color: 0xffffff, alpha: flash });
+      }
+      this.lit.push({ x, y, ageS: age * (DURATION_S / BLAST_DURATION_S), sizeM: blast.radiusM * 0.5 });
+      return true;
+    });
     this.explosions = this.explosions.filter((explosion) => {
       const age = timeS - explosion.startTimeS;
       if (age > DURATION_S) {

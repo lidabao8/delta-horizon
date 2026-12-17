@@ -1,4 +1,6 @@
 import type { Assembly, PropellantState } from '../sim/vessel/assemble';
+import { isTrap } from '../sim/vessel/assemble';
+import { formatAntimatter } from '../sim/math/antimatter';
 import { pumpBlocker } from '../sim/vessel/pump';
 import { el, TextCell } from './dom';
 import { formatMass } from './format';
@@ -16,7 +18,15 @@ export interface PumpTankRow {
   readonly label: string;
   readonly amountKg: number;
   readonly capacityKg: number;
+  /** Milestone A (A10): a Penning trap, whose antimatter shows in its own units (ng to t). */
+  readonly trap?: true;
 }
+
+/** Milestone A (A10): a row's amounts, "120 kg / 400 kg" for a tank, "3.20 g / 1.00 kg" for a trap. */
+export const pumpAmountsText = (row: PumpTankRow): string => {
+  const format = row.trap ? formatAntimatter : formatMass;
+  return `${format(row.amountKg)} / ${format(row.capacityKg)}`;
+};
 
 /**
  * The vessel's tanks, top first: the core column, then each side column, as
@@ -31,6 +41,7 @@ export function pumpTankRows(assembly: Assembly, propellant: PropellantState, pa
       label: `Tank ${index + 1}${part.column > 0 && !part.instanceId.includes('/') ? ' (side)' : ''}${part.instanceId.includes('/') ? ` (${partnerName(part.instanceId.split('/')[0]!) ?? 'docked'})` : ''}`,
       amountKg: propellant[part.instanceId] ?? 0,
       capacityKg: part.propellantCapacityKg,
+      ...(isTrap(part) ? { trap: true as const } : {}),
     }));
 }
 
@@ -132,14 +143,14 @@ export class PumpPanel {
     if (this.from && !rows.some((row) => row.id === this.from)) this.from = null;
     if (this.to && !rows.some((row) => row.id === this.to)) this.to = null;
     const refusal = rows.length < 2 ? 'This vessel has fewer than two tanks' : pumpRefusalText(input.assembly, input.propellant, this.from, this.to, input.firing);
-    const key = `${rows.map((row) => `${row.id}:${Math.round(row.amountKg)}`).join('|')}/${this.from}/${this.to}/${refusal}`;
+    const key = `${rows.map((row) => `${row.id}:${pumpAmountsText(row)}`).join('|')}/${this.from}/${this.to}/${refusal}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
     // 2026-12-13: amounts change every frame while propellant flows; only a change of tanks, choice or refusal rebuilds the
     // buttons (a rebuild between press and release lost the click), otherwise their labels are set in place.
     const shape = `${rows.map((row) => row.id).join('|')}/${this.from}/${this.to}/${refusal}`;
     const labelOf = (row: (typeof rows)[number]): string =>
-      `${row.id === this.from ? 'From · ' : row.id === this.to ? 'To · ' : ''}${row.label}  ${formatMass(row.amountKg)} / ${formatMass(row.capacityKg)}`;
+      `${row.id === this.from ? 'From · ' : row.id === this.to ? 'To · ' : ''}${row.label}  ${pumpAmountsText(row)}`;
     if (shape === this.lastShape && this.list.children.length === rows.length) {
       rows.forEach((row, index) => {
         const item = this.list.children[index] as HTMLElement;
@@ -155,7 +166,7 @@ export class PumpPanel {
         const role = row.id === this.from ? ' pump-from' : row.id === this.to ? ' pump-to' : '';
         const tag = row.id === this.from ? 'From · ' : row.id === this.to ? 'To · ' : '';
         const item = button(
-          `${tag}${row.label}  ${formatMass(row.amountKg)} / ${formatMass(row.capacityKg)}`,
+          `${tag}${row.label}  ${pumpAmountsText(row)}`,
           'Click to pump from this tank; click another to pump into it',
           () => this.choose(row.id),
           `node-button pump-tank${role}`,

@@ -1,4 +1,6 @@
 import { bodyRootStateAt } from '../bodies/system';
+import { linkRateShare } from '../math/interstellar';
+import { SPEED_OF_LIGHT_MS } from '../math/units';
 import type { Vec2 } from '../math/vec2';
 import { extendedSet, powerSummary } from '../power/summary';
 import { segmentHitsSphere } from '../power/sunlight';
@@ -34,6 +36,12 @@ export interface VesselLink {
   readonly hops: number;
   /** The nodes the signal passes through, from the vessel to the station (the station's id last); empty when not linked. */
   readonly path: readonly string[];
+  /**
+   * Milestone I: the share of the full data rate the first link carries, (range/d)² beyond range and the Doppler factor
+   * (1−β)/(1+β) of the vessel's speed away from the node it sends to. Only on a linked vessel faster than 1% of c; absent: full rate.
+   * A readout only: sending is still instant and costs the same.
+   */
+  readonly rateShare?: number;
 }
 
 export interface CommNetwork {
@@ -122,9 +130,26 @@ export function commNetwork(world: WorldState, sim: SimContext): CommNetwork {
     links.push({ a: node.id, b: parent });
     const path = [node.id];
     for (let at = parent; at !== ''; at = from.get(at)!) path.push(at);
-    byVessel[node.id] = { state: 'linked', hops: hops.get(node.id)!, path };
+    const rateShare = linkRate(node, path[1]!, world, sim, [station, ...nodes]);
+    byVessel[node.id] = rateShare === null ? { state: 'linked', hops: hops.get(node.id)!, path } : { state: 'linked', hops: hops.get(node.id)!, path, rateShare };
   }
   return { timeS, nodes, links, byVessel };
+}
+
+/** Milestone I: the first link's rate share for a vessel faster than 1% of c, or null (full rate). */
+function linkRate(node: CommNode, nextId: string, world: WorldState, sim: SimContext, all: readonly CommNode[]): number | null {
+  const vessel = world.vessels.find((candidate) => candidate.id === node.id);
+  const next = all.find((candidate) => candidate.id === nextId);
+  if (!vessel || !next) return null;
+  const host = bodyRootStateAt(sim.bodies, vessel.bodyId, world.timeS).v;
+  const own = vesselKinematics(vessel, world.timeS, sim).v;
+  const v = { x: host.x + own.x, y: host.y + own.y };
+  if (Math.hypot(v.x, v.y) < 0.01 * SPEED_OF_LIGHT_MS) return null;
+  const dx = node.rootR.x - next.rootR.x;
+  const dy = node.rootR.y - next.rootR.y;
+  const d = Math.hypot(dx, dy);
+  const receding = d > 0 ? (v.x * dx + v.y * dy) / d : 0;
+  return linkRateShare(d, Math.min(node.rangeM, next.rangeM), receding);
 }
 
 /** Whether a vessel can send science home right now, and if not, why not. */

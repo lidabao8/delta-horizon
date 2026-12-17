@@ -71,7 +71,7 @@ export function programPath(world: WorldState, sim: SimContext, asked: BurnProgr
       vessel = aimed;
       break;
     }
-    const dtS = burnStepAtS({ ...aimed, throttle: 1 }, timeS, sim);
+    const dtS = burnStepAtS({ ...aimed, throttle: 1 }, timeS, sim, world.rules.infinitePropellant === true);
     const given = steerProgram(vessel, timeS, dtS, sim, true).vessel;
     const lit = stepFusionEngines(given, vesselAssembly(given, sim.catalog), timeS, world.rules.infinitePropellant === true).vessel;
     const advanced = advanceVessel(heldAttitude(lit), timeS, dtS, sim, null, world.rules).vessel;

@@ -516,13 +516,14 @@
     },
     {
       "id": "fusion",
-      "name": "Fusion propulsion",
-      "description": "Fusion drives and cryogenic fuel tanks: deuterium and helium-3 skimmed from the gas giants, burned at tens of thousands of seconds of Isp. Opens: thrusting the whole way to the outer planets.",
+      "name": "Fusion drives",
+      "description": "Fusion drives and cryogenic fuel tanks: deuterium and helium-3 skimmed from the gas giants, burned at tens of thousands of seconds of Isp. The fuel slowly boils away until Zero boil-off cryo. Opens: thrusting the whole way to the outer planets.",
       "costScience": 1200,
       "requires": [
         "nuclear",
         "fission"
       ],
+      "branch": "fusion-era",
       "unlocks": {
         "parts": [
           "cryo-tank",
@@ -531,9 +532,82 @@
           "fusion-drive",
           "fusion-torch",
           "atmo-scoop",
-          "mag-scoop",
+          "mag-scoop"
+        ]
+      }
+    },
+    {
+      "id": "fusion-reactors",
+      "name": "Fusion reactors",
+      "description": "The Fusion Power Plant: 250 MW from deuterium or helium-3, for stations, factories and big ships. Opens: power far beyond solar panels and fission.",
+      "costScience": 1800,
+      "requires": [
+        "fusion"
+      ],
+      "branch": "fusion-era",
+      "unlocks": {
+        "parts": [
+          "fusion-power-plant"
+        ]
+      }
+    },
+    {
+      "id": "droplet-radiators",
+      "name": "Droplet radiators",
+      "description": "A sheet of hot liquid droplets sprayed across open space and caught again: ten times the heat of a panel radiator for about three times its mass. Opens: cooling fusion torches and power plants.",
+      "costScience": 1500,
+      "requires": [
+        "fusion"
+      ],
+      "branch": "fusion-era",
+      "unlocks": {
+        "parts": [
+          "droplet-radiator"
+        ]
+      }
+    },
+    {
+      "id": "zero-boiloff-cryo",
+      "name": "Zero boil-off cryo",
+      "description": "The Cryo-Cooler: powered refrigeration that keeps deuterium and helium-3 from boiling away. Opens: storing fusion fuel for long trips.",
+      "costScience": 1200,
+      "requires": [
+        "fusion"
+      ],
+      "branch": "fusion-era",
+      "unlocks": {
+        "parts": [
           "cryo-cooler"
         ]
+      }
+    },
+    {
+      "id": "deep-space-network",
+      "name": "Deep space network",
+      "description": "The Deep Space Dish and a bigger dish at home: a link that reaches about 3 light-years, as far as Lantern. Opens: sending science home from the space between the stars and from Cinder, the Twins and Lantern.",
+      "costScience": 2500,
+      "requires": [
+        "relays",
+        "fusion"
+      ],
+      "branch": "deep-space",
+      "unlocks": {
+        "parts": [
+          "deep-space-dish"
+        ]
+      }
+    },
+    {
+      "id": "stellar-cartography",
+      "name": "Stellar cartography",
+      "description": "Measured distances and motions of the nearby stars. Opens: choosing another star, or a world round one, as the map target.",
+      "costScience": 1500,
+      "requires": [
+        "deep-space-network"
+      ],
+      "branch": "deep-space",
+      "unlocks": {
+        "starTargets": true
       }
     },
     {
@@ -582,6 +656,315 @@
       ],
       "unlocks": {
         "unlimitedLaunchMass": true
+      }
+    },
+    {
+      "id": "antimatter-physics",
+      "name": "Antimatter physics",
+      "description": "Penning traps hold a few grams of antimatter in a magnetic bottle, as long as their power never stops. The first accelerator ring makes a nanogram a day, run by the Fusion Power Plant. Opens: making antimatter.",
+      "costScience": 1500,
+      "requires": [
+        "fusion-reactors"
+      ],
+      "branch": "antimatter",
+      "unlocks": {
+        "parts": [
+          "penning-trap-1",
+          "accelerator-ring-1"
+        ]
+      }
+    },
+    {
+      "id": "antimatter-micrograms",
+      "name": "Production: micrograms",
+      "description": "A larger accelerator ring: a microgram of antimatter a day for 100 kW of plant power.",
+      "costScience": 1000,
+      "requires": [
+        "antimatter-physics"
+      ],
+      "branch": "antimatter",
+      "unlocks": {
+        "parts": [
+          "accelerator-ring-2"
+        ]
+      }
+    },
+    {
+      "id": "penning-traps-2",
+      "name": "Penning traps II",
+      "description": "A trap that holds 10 kg of antimatter.",
+      "costScience": 1500,
+      "requires": [
+        "antimatter-physics"
+      ],
+      "branch": "antimatter",
+      "unlocks": {
+        "parts": [
+          "penning-trap-2"
+        ]
+      }
+    },
+    {
+      "id": "antimatter-milligrams",
+      "name": "Production: milligrams",
+      "description": "An accelerator ring that makes a milligram of antimatter a day for 1 MW of plant power.",
+      "costScience": 1500,
+      "requires": [
+        "antimatter-micrograms"
+      ],
+      "branch": "antimatter",
+      "unlocks": {
+        "parts": [
+          "accelerator-ring-3"
+        ]
+      }
+    },
+    {
+      "id": "catalyzed-fusion",
+      "name": "Catalyzed fusion drive",
+      "description": "A sprinkle of antimatter sets off fusion in deuterium or helium-3: 2 MN at 60,000 s of Isp. Opens: fast trips anywhere in the system.",
+      "costScience": 2000,
+      "requires": [
+        "antimatter-milligrams",
+        "penning-traps-2"
+      ],
+      "branch": "antimatter",
+      "unlocks": {
+        "parts": [
+          "catalyzed-fusion-drive"
+        ]
+      }
+    },
+    {
+      "id": "antimatter-grams",
+      "name": "Production: grams",
+      "description": "An accelerator ring that makes a gram of antimatter a day for 10 MW of plant power.",
+      "costScience": 1800,
+      "requires": [
+        "antimatter-milligrams"
+      ],
+      "branch": "antimatter",
+      "unlocks": {
+        "parts": [
+          "accelerator-ring-4"
+        ]
+      }
+    },
+    {
+      "id": "antimatter-reactors",
+      "name": "Antimatter reactors",
+      "description": "5 MW of steady power from half a gram of antimatter a day.",
+      "costScience": 1800,
+      "requires": [
+        "antimatter-grams",
+        "penning-traps-2"
+      ],
+      "branch": "antimatter",
+      "unlocks": {
+        "parts": [
+          "antimatter-reactor"
+        ]
+      }
+    },
+    {
+      "id": "penning-traps-3",
+      "name": "Penning traps III",
+      "description": "Traps sized like tanks: a metric ton of antimatter for each cubic meter, at 5% of what they hold in mass.",
+      "costScience": 2200,
+      "requires": [
+        "penning-traps-2",
+        "antimatter-grams"
+      ],
+      "branch": "antimatter",
+      "unlocks": {
+        "parts": [
+          "penning-trap-3"
+        ]
+      }
+    },
+    {
+      "id": "antimatter-kilograms",
+      "name": "Production: kilograms",
+      "description": "An accelerator ring that makes a kilogram of antimatter a day for 100 MW of plant power.",
+      "costScience": 2200,
+      "requires": [
+        "antimatter-grams"
+      ],
+      "branch": "antimatter",
+      "unlocks": {
+        "parts": [
+          "accelerator-ring-5"
+        ]
+      }
+    },
+    {
+      "id": "beam-core",
+      "name": "Beam-core drive",
+      "description": "Antimatter annihilated with an equal mass of deuterium, its charged pions thrown out at 0.6c. Opens: flights to the other stars.",
+      "costScience": 2500,
+      "requires": [
+        "penning-traps-3",
+        "antimatter-kilograms"
+      ],
+      "branch": "antimatter",
+      "unlocks": {
+        "parts": [
+          "beam-core-drive"
+        ]
+      }
+    },
+    {
+      "id": "antimatter-tons",
+      "name": "Production: tons",
+      "description": "The largest accelerator ring: a metric ton of antimatter a day for 1 GW of plant power.",
+      "costScience": 2000,
+      "requires": [
+        "antimatter-kilograms"
+      ],
+      "branch": "antimatter",
+      "unlocks": {
+        "parts": [
+          "accelerator-ring-6"
+        ]
+      }
+    },
+    {
+      "id": "relativistic-navigation",
+      "name": "Relativistic navigation",
+      "description": "Guidance for craft that fly close to the speed of light, and a probe core light enough for a sail: 0.4 kg. Opens: interstellar probes.",
+      "costScience": 2800,
+      "requires": [
+        "beam-core"
+      ],
+      "branch": "interstellar",
+      "unlocks": {
+        "parts": [
+          "interstellar-probe-core"
+        ]
+      }
+    },
+    {
+      "id": "whipple-shields",
+      "name": "Whipple shields",
+      "description": "Layered plates at the front that dust grains burn through instead of the ship. Opens: fast flights between the stars.",
+      "costScience": 2800,
+      "requires": [
+        "beam-core"
+      ],
+      "branch": "interstellar",
+      "unlocks": {
+        "parts": [
+          "whipple-shield",
+          "whipple-shield-large"
+        ]
+      }
+    },
+    {
+      "id": "magnetic-sails",
+      "name": "Magnetic sails",
+      "description": "A superconducting loop whose field reaches 2,000 km and brakes against the gas between the stars: up to 2 g with no fuel.",
+      "costScience": 3200,
+      "requires": [
+        "relativistic-navigation",
+        "deep-space-network"
+      ],
+      "branch": "deep-space",
+      "unlocks": {
+        "parts": [
+          "magnetic-sail-coil"
+        ]
+      }
+    },
+    {
+      "id": "light-sails",
+      "name": "Light sails",
+      "description": "A mirror half a kilogram in mass, pushed by a laser beam from home.",
+      "costScience": 3200,
+      "requires": [
+        "relativistic-navigation"
+      ],
+      "branch": "interstellar",
+      "unlocks": {
+        "parts": [
+          "light-sail"
+        ]
+      }
+    },
+    {
+      "id": "laser-arrays-1",
+      "name": "Laser arrays I",
+      "description": "A 1 GW laser array for a station at home, run on fusion power plants. It pushes every light sail it can reach.",
+      "costScience": 3600,
+      "requires": [
+        "light-sails"
+      ],
+      "branch": "interstellar",
+      "unlocks": {
+        "parts": [
+          "laser-array-1"
+        ]
+      }
+    },
+    {
+      "id": "interstellar-probes",
+      "name": "Interstellar probes",
+      "description": "A larger light sail, for probes that carry instruments to another star.",
+      "costScience": 3600,
+      "requires": [
+        "light-sails",
+        "deep-space-network"
+      ],
+      "branch": "deep-space",
+      "unlocks": {
+        "parts": [
+          "light-sail-large"
+        ]
+      }
+    },
+    {
+      "id": "active-dust-shields",
+      "name": "Active dust shields",
+      "description": "A field that charges the dust ahead and turns 99% of it aside.",
+      "costScience": 4000,
+      "requires": [
+        "whipple-shields"
+      ],
+      "branch": "interstellar",
+      "unlocks": {
+        "parts": [
+          "active-dust-shield"
+        ]
+      }
+    },
+    {
+      "id": "bussard-ramjet",
+      "name": "Bussard ramjet",
+      "description": "A scoop field 2,000 km wide gathers the gas between the stars and fuses it: about 1 g with no fuel at all, once you fly faster than 3% of light speed.",
+      "costScience": 4500,
+      "requires": [
+        "magnetic-sails"
+      ],
+      "branch": "interstellar",
+      "unlocks": {
+        "parts": [
+          "bussard-ramjet",
+          "ramjet-field-coil"
+        ]
+      }
+    },
+    {
+      "id": "laser-arrays-2",
+      "name": "Laser arrays II",
+      "description": "A 10 GW laser array that reaches 2.5 times as far.",
+      "costScience": 5000,
+      "requires": [
+        "laser-arrays-1"
+      ],
+      "branch": "interstellar",
+      "unlocks": {
+        "parts": [
+          "laser-array-2"
+        ]
       }
     }
   ],

@@ -1172,6 +1172,510 @@
       "cryoCooler": {
         "volumeM3": 150
       }
+    },
+    {
+      "id": "penning-trap-1",
+      "name": "Penning Trap I",
+      "dryMassKg": 400,
+      "diameterM": 0.625,
+      "heightM": 0.75,
+      "crashToleranceMS": 4,
+      "costFunds": 50000,
+      "drag": {
+        "topCd": 0.9375,
+        "bottomCd": 0.9375
+      },
+      "tank": {
+        "minDiameterM": 0.625,
+        "maxDiameterM": 0.625,
+        "minLengthM": 0.75,
+        "maxLengthM": 0.75,
+        "propellantDensityKgM3": 0.04346,
+        "dryMassFraction": 0,
+        "trap": {
+          "powerW": 100,
+          "maxLoadG": 15
+        }
+      }
+    },
+    {
+      "id": "penning-trap-2",
+      "name": "Penning Trap II",
+      "dryMassKg": 2000,
+      "diameterM": 1.25,
+      "heightM": 1.5,
+      "crashToleranceMS": 4,
+      "costFunds": 400000,
+      "drag": {
+        "topCd": 0.9375,
+        "bottomCd": 0.9375
+      },
+      "tank": {
+        "minDiameterM": 1.25,
+        "maxDiameterM": 1.25,
+        "minLengthM": 1.5,
+        "maxLengthM": 1.5,
+        "propellantDensityKgM3": 5.4325,
+        "dryMassFraction": 0,
+        "trap": {
+          "powerW": 1000,
+          "maxLoadG": 10
+        }
+      }
+    },
+    {
+      "id": "penning-trap-3",
+      "name": "Penning Trap III",
+      "dryMassKg": 0,
+      "diameterM": 2.5,
+      "heightM": 4.0,
+      "crashToleranceMS": 3,
+      "costFunds": 1000000,
+      "drag": {
+        "topCd": 0.9375,
+        "bottomCd": 0.9375
+      },
+      "tank": {
+        "minDiameterM": 1.0,
+        "maxDiameterM": 5.0,
+        "minLengthM": 1.0,
+        "maxLengthM": 10.0,
+        "propellantDensityKgM3": 1000,
+        "dryMassFraction": 0.05,
+        "trap": {
+          "powerW": 5000,
+          "maxLoadG": 6
+        }
+      }
+    },
+    {
+      "id": "accelerator-ring-1",
+      "name": "Accelerator Ring I",
+      "dryMassKg": 20000,
+      "diameterM": 8.0,
+      "heightM": 1.0,
+      "crashToleranceMS": 4,
+      "costFunds": 500000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "accelerator": {
+        "kgPerDay": 1e-12,
+        "drawW": 10000
+      }
+    },
+    {
+      "id": "accelerator-ring-2",
+      "name": "Accelerator Ring II",
+      "dryMassKg": 50000,
+      "diameterM": 12.0,
+      "heightM": 1.5,
+      "crashToleranceMS": 4,
+      "costFunds": 2000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "accelerator": {
+        "kgPerDay": 1e-09,
+        "drawW": 100000
+      }
+    },
+    {
+      "id": "accelerator-ring-3",
+      "name": "Accelerator Ring III",
+      "dryMassKg": 120000,
+      "diameterM": 18.0,
+      "heightM": 2.0,
+      "crashToleranceMS": 4,
+      "costFunds": 8000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "accelerator": {
+        "kgPerDay": 1e-06,
+        "drawW": 1000000
+      }
+    },
+    {
+      "id": "accelerator-ring-4",
+      "name": "Accelerator Ring IV",
+      "dryMassKg": 300000,
+      "diameterM": 25.0,
+      "heightM": 2.5,
+      "crashToleranceMS": 4,
+      "costFunds": 30000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "accelerator": {
+        "kgPerDay": 0.001,
+        "drawW": 10000000
+      }
+    },
+    {
+      "id": "accelerator-ring-5",
+      "name": "Accelerator Ring V",
+      "dryMassKg": 800000,
+      "diameterM": 40.0,
+      "heightM": 3.0,
+      "crashToleranceMS": 4,
+      "costFunds": 120000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "accelerator": {
+        "kgPerDay": 1.0,
+        "drawW": 100000000
+      }
+    },
+    {
+      "id": "accelerator-ring-6",
+      "name": "Accelerator Ring VI",
+      "dryMassKg": 2000000,
+      "diameterM": 60.0,
+      "heightM": 4.0,
+      "crashToleranceMS": 4,
+      "costFunds": 500000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "accelerator": {
+        "kgPerDay": 1000.0,
+        "drawW": 1000000000
+      }
+    },
+    {
+      "id": "fusion-power-plant",
+      "name": "Fusion Power Plant",
+      "dryMassKg": 60000,
+      "diameterM": 4.0,
+      "heightM": 3.0,
+      "crashToleranceMS": 6,
+      "costFunds": 3000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "powerPlant": {
+        "watts": 250000000,
+        "wasteW": 25000000,
+        "kgPerJ": {
+          "deuterium": 2.8935e-12,
+          "helium3": 1.4352e-12
+        }
+      }
+    },
+    {
+      "id": "antimatter-reactor",
+      "name": "Antimatter Reactor",
+      "dryMassKg": 15000,
+      "diameterM": 2.5,
+      "heightM": 2.5,
+      "crashToleranceMS": 6,
+      "costFunds": 5000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "antimatterReactor": {
+        "watts": 5000000,
+        "wasteW": 2000000
+      }
+    },
+    {
+      "id": "catalyzed-fusion-drive",
+      "name": "Catalyzed Fusion Drive",
+      "dryMassKg": 30000,
+      "diameterM": 3.5,
+      "heightM": 5.0,
+      "crashToleranceMS": 8,
+      "costFunds": 8000000,
+      "drag": {
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
+      },
+      "engine": {
+        "thrustVacN": 2000000,
+        "ispVacS": 60000,
+        "ispSlS": 1000,
+        "gimbalDeg": 1,
+        "fusion": {
+          "helium3": {
+            "thrustVacN": 1500000,
+            "ispVacS": 120000,
+            "ispSlS": 2000
+          },
+          "ignitionKg": 20,
+          "ignitionJ": 0,
+          "spoolS": 30,
+          "powerW": 100000,
+          "wasteW": 20000000
+        },
+        "heatFraction": 5e-07,
+        "burnWarp": true,
+        "antimatter": {
+          "share": 1e-08
+        }
+      }
+    },
+    {
+      "id": "beam-core-drive",
+      "name": "Beam-Core Drive",
+      "dryMassKg": 40000,
+      "diameterM": 4.0,
+      "heightM": 8.0,
+      "crashToleranceMS": 8,
+      "costFunds": 40000000,
+      "drag": {
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
+      },
+      "engine": {
+        "thrustVacN": 8000000,
+        "ispVacS": 18342193.797,
+        "ispSlS": 1000,
+        "gimbalDeg": 1,
+        "fusion": {
+          "ignitionKg": 0,
+          "ignitionJ": 0,
+          "spoolS": 10,
+          "powerW": 0,
+          "wasteW": 40000000
+        },
+        "heatFraction": 2e-14,
+        "burnWarp": true,
+        "antimatter": {
+          "share": 0.5
+        }
+      }
+    },
+    {
+      "id": "bussard-ramjet",
+      "name": "Bussard Ramjet",
+      "dryMassKg": 40000,
+      "diameterM": 5.0,
+      "heightM": 6.0,
+      "crashToleranceMS": 6,
+      "costFunds": 60000000,
+      "drag": {
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
+      },
+      "ramjet": {
+        "scoopRadiusM": 2000000,
+        "drawW": 2000000
+      }
+    },
+    {
+      "id": "ramjet-field-coil",
+      "name": "Ramjet Field Coil",
+      "dryMassKg": 8000,
+      "diameterM": 2.5,
+      "heightM": 3.0,
+      "crashToleranceMS": 6,
+      "costFunds": 15000000,
+      "drag": {
+        "topCd": 0.9375,
+        "bottomCd": 1.5625
+      },
+      "ramjet": {
+        "scoopRadiusM": 500000,
+        "drawW": 500000
+      }
+    },
+    {
+      "id": "magnetic-sail-coil",
+      "name": "Magnetic Sail Coil",
+      "dryMassKg": 12000,
+      "diameterM": 3.75,
+      "heightM": 2.0,
+      "crashToleranceMS": 6,
+      "costFunds": 20000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "magSail": {
+        "fieldRadiusM": 2000000,
+        "drawW": 1000000
+      }
+    },
+    {
+      "id": "light-sail",
+      "name": "Light Sail",
+      "dryMassKg": 0.5,
+      "diameterM": 0.625,
+      "heightM": 0.25,
+      "crashToleranceMS": 2,
+      "costFunds": 200000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "lightSail": true
+    },
+    {
+      "id": "light-sail-large",
+      "name": "Light Sail L",
+      "dryMassKg": 8,
+      "diameterM": 1.25,
+      "heightM": 0.25,
+      "crashToleranceMS": 2,
+      "costFunds": 800000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "lightSail": true
+    },
+    {
+      "id": "laser-array-1",
+      "name": "Laser Array I",
+      "dryMassKg": 600000,
+      "diameterM": 10.0,
+      "heightM": 12.0,
+      "crashToleranceMS": 4,
+      "costFunds": 400000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "laserArray": {
+        "powerW": 1000000000,
+        "rangeM": 200000000000000,
+        "drawW": 1000000000
+      }
+    },
+    {
+      "id": "laser-array-2",
+      "name": "Laser Array II",
+      "dryMassKg": 4000000,
+      "diameterM": 15.0,
+      "heightM": 15.0,
+      "crashToleranceMS": 4,
+      "costFunds": 2000000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "laserArray": {
+        "powerW": 10000000000,
+        "rangeM": 500000000000000,
+        "drawW": 10000000000
+      }
+    },
+    {
+      "id": "whipple-shield",
+      "name": "Whipple Shield",
+      "dryMassKg": 5250,
+      "diameterM": 2.5,
+      "heightM": 0.5,
+      "crashToleranceMS": 8,
+      "costFunds": 2000000,
+      "drag": {
+        "topCd": 0.4688,
+        "bottomCd": 1.5625
+      },
+      "whipple": {
+        "ablatorKg": 5000
+      }
+    },
+    {
+      "id": "whipple-shield-large",
+      "name": "Whipple Shield L",
+      "dryMassKg": 21000,
+      "diameterM": 5.0,
+      "heightM": 0.75,
+      "crashToleranceMS": 8,
+      "costFunds": 6000000,
+      "drag": {
+        "topCd": 0.4688,
+        "bottomCd": 1.5625
+      },
+      "whipple": {
+        "ablatorKg": 20000
+      }
+    },
+    {
+      "id": "active-dust-shield",
+      "name": "Active Dust Shield",
+      "dryMassKg": 3000,
+      "diameterM": 2.5,
+      "heightM": 1.0,
+      "crashToleranceMS": 6,
+      "costFunds": 25000000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "activeDustShield": {
+        "drawW": 500000
+      }
+    },
+    {
+      "id": "interstellar-probe-core",
+      "name": "Interstellar Probe Core",
+      "dryMassKg": 0.4,
+      "diameterM": 0.625,
+      "heightM": 0.25,
+      "crashToleranceMS": 4,
+      "costFunds": 500000,
+      "drag": {
+        "topCd": 1.25,
+        "bottomCd": 1.25
+      },
+      "command": {
+        "torqueNm": 0.05,
+        "uncrewed": true,
+        "drawW": 0.01
+      },
+      "battery": {
+        "capacityJ": 20000
+      },
+      "antenna": {
+        "rangeM": 30000000
+      }
+    },
+    {
+      "id": "droplet-radiator",
+      "name": "Droplet Radiator",
+      "dryMassKg": 200,
+      "diameterM": 0.25,
+      "heightM": 2.5,
+      "crashToleranceMS": 8,
+      "costFunds": 40000,
+      "drag": {
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
+      },
+      "sideMount": true,
+      "radiator": {
+        "rejectW": 30000000
+      }
+    },
+    {
+      "id": "deep-space-dish",
+      "name": "Deep Space Dish",
+      "dryMassKg": 250,
+      "diameterM": 1.5,
+      "heightM": 1.5,
+      "crashToleranceMS": 8,
+      "costFunds": 60000,
+      "drag": {
+        "topCd": 0.625,
+        "bottomCd": 0.625
+      },
+      "sideMount": true,
+      "antenna": {
+        "rangeM": 30000000000000000,
+        "deploys": true
+      }
     }
   ]
 }

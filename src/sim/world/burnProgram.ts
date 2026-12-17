@@ -18,7 +18,10 @@ import { ignitionCost } from './fusionEngine';
 import { extendedSet, powerSummary } from '../power/summary';
 import type { VesselState } from './state';
 import { vesselKinematics } from './kinematics';
-import { brakeAtS, flipGuidance, flipRefusal, flipThrust, type FlipBurnProgram, type FlipPhase, type FlipRefusal } from './flipBurn';
+import { flipThrust, type FlipBurnProgram, type FlipPhase, type FlipRefusal } from './flipBurn';
+import { relTripActive, tripAccelMS2, tripBrakeAtS, tripGuidance, tripRefusal } from './relFlipBurn';
+import { relTrip } from './relPlanner';
+import { SPEED_OF_LIGHT_MS } from '../math/units';
 
 /**
  * Burn programs (2026-12-05, `docs/design-constant-thrust.md` part 1): one simple instruction the sim carries out step by step for
@@ -160,7 +163,7 @@ export function programAim(vessel: VesselState, program: BurnProgram, timeS: num
     case 'flipBurn': {
       const engines = programEngines(vessel, vesselAssembly(vessel, sim.catalog));
       const { accelMS2, spoolS } = flipThrust(vessel, engines, sim);
-      let guided = flipGuidance(vessel, program, timeS, accelMS2, spoolS, sim);
+      let guided = tripGuidance(vessel, program, timeS, accelMS2, spoolS, sim);
       return { leftMS: guided.errorMS, aimRad: guided.aimRad, waitS: 0 };
     }
   }
@@ -261,7 +264,8 @@ function steerFlipBurn(
   const assembly = vesselAssembly(vessel, sim.catalog);
   const engines = programEngines(vessel, assembly);
   if (engines.length === 0) return endProgram(vessel, timeS, 'noEngine');
-  const refusal = flipRefusal(vessel, program, timeS, engines, sim);
+  // Milestone R: a trip to another star has its own refusals (one inside a system today's).
+  const refusal = tripRefusal(vessel, program, timeS, engines, sim);
   if (refusal) return endProgram(vessel, timeS, refusal);
   // Fusion engines refused for want of fuel to light them: the trip cannot go on.
   if (
@@ -273,7 +277,7 @@ function steerFlipBurn(
     return endProgram(vessel, timeS, 'noEngine');
   }
   const { accelMS2, spoolS } = flipThrust(vessel, engines, sim);
-  let guided = flipGuidance(vessel, program, timeS, accelMS2, spoolS, sim);
+  let guided = tripGuidance(vessel, program, timeS, accelMS2, spoolS, sim);
   if (guided.next.kind === 'circularize') return steerProgram({ ...vessel, burnProgram: guided.next }, timeS, dtS, sim, snap);
   const turnRad = burnTurnRad(vessel, assembly);
   const fusionHot = vessel.fusion !== undefined && Object.values(vessel.fusion).some((state) => state.status === 'hot');
@@ -303,6 +307,8 @@ function steerFlipBurn(
     sasHoldAngleRad: noseRad,
   };
   let throttle = accelMS2 > 0 && Number.isFinite(guided.errorMS) ? Math.min(1, guided.errorMS / (accelMS2 * dtS)) : 1;
+  // Milestone R: a chosen proper acceleration holds the push to it (the throttle opens as the propellant burns away).
+  if (program.accelMS2 !== undefined && accelMS2 > 0) throttle = Math.min(throttle, program.accelMS2 / accelMS2);
   if (fusionHot) throttle = Math.max(throttle, TURNING_FUSION_THROTTLE);
   if (!snap && Math.abs(angleDelta(vessel.angleRad, noseRad)) > AIM_GATE_RAD) throttle = fusionHot ? TURNING_FUSION_THROTTLE : 0;
   return { vessel: { ...steered, throttle }, events: [] };
@@ -383,16 +389,22 @@ export function programReadout(given: VesselState, timeS: number, sim: SimContex
   }
   if (program.kind === 'flipBurn') {
     const { accelMS2, spoolS } = flipThrust(vessel, engines, sim);
-    let guided = flipGuidance(vessel, program, timeS, accelMS2, spoolS, sim);
+    let guided = tripGuidance(vessel, program, timeS, accelMS2, spoolS, sim);
     // Δv to go, roughly: to reach the speed it is heading for (the cruise, or the profile's peak half way), then to stop.
     const peakMS = Math.min(program.cruiseMS ?? Infinity, Math.sqrt(PROFILE_PEAK_SHARE * accelMS2 * guided.distanceM));
-    const toGoMS = guided.phase === 'accelerate' || guided.phase === 'depart' ? Math.max(0, peakMS - guided.closingMS) + peakMS : Math.max(0, guided.closingMS);
+    let toGoMS = guided.phase === 'accelerate' || guided.phase === 'depart' ? Math.max(0, peakMS - guided.closingMS) + peakMS : Math.max(0, guided.closingMS);
+    // Milestone R: to another star the same, in rapidity: c·Δφ is the Δv the rocket equation takes (m₀/m₁ = exp(c·Δφ/v_e)).
+    if (relTripActive(vessel, program, sim)) {
+      const peak = relTrip(guided.distanceM, tripAccelMS2(program, accelMS2) || Number.MIN_VALUE, program.cruiseMS ?? null).topRapidity;
+      const closing = Math.atanh(Math.max(-0.999999, Math.min(0.999999, guided.closingMS / SPEED_OF_LIGHT_MS)));
+      toGoMS = SPEED_OF_LIGHT_MS * (guided.phase === 'accelerate' || guided.phase === 'depart' ? Math.max(0, peak - closing) + peak : Math.max(0, closing));
+    }
     let flipBurnTimeS: number | null = null;
     if (engines.length > 0) {
       const { flowKgS, ispS } = enginesTogether(engines, 0);
       if (flowKgS > 0) flipBurnTimeS = burnTimeFor(toGoMS, massProps(assembly, vessel.propellant).massKg, ispS, flowKgS);
     }
-    const brakeIn = guided.phase === 'coast' ? brakeAtS(vessel, program, timeS, accelMS2, spoolS, sim) : null;
+    const brakeIn = guided.phase === 'coast' ? tripBrakeAtS(vessel, program, timeS, accelMS2, spoolS, sim) : null;
     return {
       program,
       leftMS: toGoMS,
@@ -431,7 +443,7 @@ export function programBrakeAtS(vessel: VesselState, timeS: number, sim: SimCont
   if (!program || program.kind !== 'flipBurn' || !program.coasting) return null;
   const engines = programEngines(vessel, vesselAssembly(vessel, sim.catalog));
   const { accelMS2, spoolS } = flipThrust(vessel, engines, sim);
-  return brakeAtS(vessel, program, timeS, accelMS2, spoolS, sim);
+  return tripBrakeAtS(vessel, program, timeS, accelMS2, spoolS, sim);
 }
 
 const pick = (state: { readonly r: Vec2; readonly v: Vec2 }): { r: Vec2; v: Vec2 } => ({ r: state.r, v: state.v });

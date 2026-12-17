@@ -32,7 +32,7 @@ declare global {
   }
 }
 
-/** Dev builds only: adds the scenario menu and the `window.__dh` handle. */
+/** Adds the scenario menu and the `window.__dh` handle (every build since 2026-12-15). */
 export function installDevTools(
   scene: FlightScene,
   sim: SimContext,

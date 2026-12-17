@@ -1,4 +1,5 @@
 import type { Blueprint } from '../data/blueprintSchema';
+import type { DustState } from './dust';
 import type { Vec2 } from '../math/vec2';
 import type { ParachuteState } from '../flight/parachute';
 import type { ManeuverNode } from '../orbit/maneuver';
@@ -142,6 +143,20 @@ export interface VesselState {
   readonly fusion?: Readonly<Record<string, FusionEngineState>>;
   /** The burn program it is running (2026-12-05, format 22), only ever on the flown vessel; absent: none. */
   readonly burnProgram?: BurnProgram;
+  /**
+   * How far its own clock is behind home time, in seconds (Milestone R, format 28): ship time is the world's time minus this.
+   * It grows only above `relativity.thresholdFractionOfC` of c (see `world/shipClock.ts`). Absent: 0.
+   */
+  readonly clockLagS?: number;
+  /**
+   * Milestone A: the accelerator rings, fusion power plants and antimatter reactors switched on, by part id (merged ids on a
+   * docked vessel). Absent, or a part not listed: switched off. A machine that cannot run switches itself off.
+   */
+  readonly machines?: Readonly<Record<string, true>>;
+  /** Milestone I: laser light from a switched-on array is on this vessel's light sail (set by the world each tick). Absent: none. */
+  readonly laserLit?: true;
+  /** Milestone I: what the dust between the stars has done to it (ablator worn, dose on front parts, path for large hits). */
+  readonly dust?: DustState;
 }
 
 /** One experiment's result: which part ran it, and the key `experiment@body:band[#region]`. */
@@ -247,6 +262,11 @@ export interface WorldState {
   readonly rules: GameRules;
   /** Flags planted on other worlds (Milestone UX); absent: none. */
   readonly flags?: readonly PlantedFlag[];
+  /**
+   * Milestone R: the part of a fixed step carried to the next tick while physics warp follows a relativistic crew's clock
+   * (a tick takes level × γ steps). Never saved (a reload loses under one step); absent otherwise.
+   */
+  readonly crewStepCarry?: number;
 }
 
 /** A flag planted where a vessel stood (Milestone UX). */
