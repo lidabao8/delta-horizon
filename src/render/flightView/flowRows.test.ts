@@ -34,6 +34,21 @@ describe('flowRows', () => {
     expect(rows.front[rowAt(1.2)]).toBeCloseTo(-4);
   });
 
+  it('marks a front in the wake of a face upstream as shielded, and an open face as exposed', () => {
+    // Core 10 m tall, booster 6 m tall a metre to its side, top facing the air: the booster's top sits 4 m behind the core's face
+    // and 1 to 2 m to its side: its inner half lies in the wake and gets almost no air, its outer edge only part.
+    const quads = Float64Array.from([...box(-1, 1, 0, 10), ...box(2, 3, 0, 6)]);
+    const rows = flowRows(quads, Math.PI / 2, 0, 0, makeFlowRows())!;
+    const rowAt = (y: number): number => Math.round(((y - rows.yMin) / (rows.yMax - rows.yMin)) * (FLOW_ROWS - 1));
+    expect(rows.expose[rowAt(0)]).toBeCloseTo(1);
+    expect(rows.expose[rowAt(2.2)]!).toBeLessThan(0.05);
+    expect(rows.expose[rowAt(2.8)]!).toBeLessThan(0.9);
+    expect(rows.expose[rowAt(1.5)]).toBe(0);
+    // Side on (turned by 0): one long flat face, every row in the open.
+    const side = flowRows(Float64Array.from(box(-1, 1, 0, 10)), 0, 0, 0, makeFlowRows())!;
+    for (let i = 0; i < FLOW_ROWS; i += 1) expect(side.expose[i]).toBeCloseTo(1);
+  });
+
   it('turns continuously: a small turn moves every row a little', () => {
     const quads = Float64Array.from([...box(-1, 1, 0, 10), ...box(2, 3, 0, 6)]);
     const a = flowRows(quads, 1.0, 0.3, -5, makeFlowRows())!;

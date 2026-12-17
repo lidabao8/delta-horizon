@@ -24,10 +24,18 @@ export interface FlowRows {
   /** The most upstream and most downstream points of the whole silhouette. */
   frontMin: number;
   backMax: number;
+  /**
+   * How much each row's front meets the oncoming air, 0..1 (2026-12-17, fix round): 1 for a face nothing upstream shields, 0 for
+   * one sitting in the wake of a face further upstream (a booster's top behind the core's shoulder, a shoulder behind a waist).
+   */
+  readonly expose: Float32Array;
 }
 
+/** A front lying behind an upstream front by more than this fraction of the distance between them, across the flow, is in its wake. */
+const WAKE_SLOPE = 0.5;
+
 export function makeFlowRows(): FlowRows {
-  return { yMin: 0, yMax: 0, front: new Float32Array(FLOW_ROWS), back: new Float32Array(FLOW_ROWS), frontMin: 0, backMax: 0 };
+  return { yMin: 0, yMax: 0, front: new Float32Array(FLOW_ROWS), back: new Float32Array(FLOW_ROWS), frontMin: 0, backMax: 0, expose: new Float32Array(FLOW_ROWS) };
 }
 
 const placed = { xs: new Float64Array(0), ys: new Float64Array(0) };
@@ -94,5 +102,23 @@ export function flowRows(quads: Float64Array, turnRad: number, offsetX: number, 
   out.yMax = yMax;
   out.frontMin = xMin;
   out.backMax = xMax;
+  // Shielding: how far each front sits inside the wake (a wedge opening at WAKE_SLOPE) of any other front, over a soft width.
+  const soft = Math.max(0.5, 0.125 * span);
+  for (let j = 0; j < FLOW_ROWS; j += 1) {
+    const fj = out.front[j]!;
+    if (fj > out.back[j]!) {
+      out.expose[j] = 0;
+      continue;
+    }
+    let inside = 0;
+    for (let k = 0; k < FLOW_ROWS; k += 1) {
+      const fk = out.front[k]!;
+      if (k === j || fk > out.back[k]! || fk >= fj) continue;
+      const depth = WAKE_SLOPE * (fj - fk) - Math.abs(j - k) * step;
+      if (depth > inside) inside = depth;
+    }
+    const t = Math.min(1, inside / soft);
+    out.expose[j] = 1 - t * t * (3 - 2 * t);
+  }
   return out;
 }
