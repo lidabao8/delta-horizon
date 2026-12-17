@@ -1423,6 +1423,15 @@
   color: #fff;
   line-height: 1.15;
 }
+.hud-speed-dilation {
+  font-family: var(--digits);
+  font-size: 0.66rem;
+  color: #9fc3ff;
+  line-height: 1.1;
+}
+.hud-speed-dilation[hidden] {
+  display: none;
+}
 .hud-round {
   all: unset;
   width: 1.9rem;

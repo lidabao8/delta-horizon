@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blackbodyHue } from '../blackbody';
-import { aberratedAngle, dopplerFactor, dopplerTint, seenFromShip, tintColor } from './aberration';
+import { SKY_DIM_FLOOR, aberratedAngle, dopplerFactor, dopplerTint, seenFromShip, skyBrightness, skyColorDoppler, tintColor } from './aberration';
 import { farStarColor, farStarLook, seenFarStar } from './farStars';
 
 describe('the sky from a ship near the speed of light (Milestone R)', () => {
@@ -47,7 +47,29 @@ describe('the sky from a ship near the speed of light (Milestone R)', () => {
     expect(rest).toEqual({ directionRad: 0.3, color: farStarColor(3_400), ...farStarLook(0.05, 4e15) });
     const ahead = seenFarStar(0.3, 4e15, 0.05, 3_400, { directionRad: 0.3, beta: 0.5 });
     expect(ahead.directionRad).toBeCloseTo(0.3, 12);
-    expect(ahead.color).toBe(farStarColor(3_400 * Math.sqrt(3)));
+    expect(ahead.color).toBe(farStarColor(3_400 * skyColorDoppler(Math.sqrt(3))));
     expect(ahead.alpha).toBeGreaterThan(rest.alpha);
+  });
+
+  it('redshifted stars stay visible near lightspeed, and clearly red (2026-12-17)', () => {
+    expect(skyBrightness(1)).toBe(1);
+    expect(skyColorDoppler(1)).toBe(1);
+    // Smooth across D = 1: no step either side.
+    expect(skyBrightness(1 - 1e-9)).toBeCloseTo(1, 6);
+    expect(skyBrightness(1 + 1e-9)).toBeCloseTo(1, 6);
+    // Straight behind at 0.9c a star keeps nearly half its brightness, where D⁴ left a third of a percent.
+    const behind = dopplerFactor(Math.PI, 0.9);
+    expect(skyBrightness(behind)).toBeGreaterThan(SKY_DIM_FLOOR);
+    expect(skyBrightness(behind)).toBeLessThan(0.5);
+    // Even a hot star behind at 0.5c turns orange to red: blue well below red.
+    const tint = dopplerTint(11_000, skyColorDoppler(dopplerFactor(Math.PI, 0.5)), blackbodyHue);
+    expect(tint[0]).toBe(1);
+    expect(tint[2]).toBeLessThan(0.6);
+    // Brightness only grows with D.
+    let last = 0;
+    for (let d = 0.05; d < 5; d += 0.05) {
+      expect(skyBrightness(d)).toBeGreaterThanOrEqual(last);
+      last = skyBrightness(d);
+    }
   });
 });

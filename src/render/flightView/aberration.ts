@@ -4,8 +4,8 @@
  *
  * - Aberration: a star at angle θ from the direction of motion is seen at θ′, with cos θ′ = (cos θ + β)/(1 + β cos θ), so the
  *   stars crowd toward the front.
- * - Doppler: D = 1/(γ(1 − β cos θ′)) scales each star's color temperature (T × D) and its brightness (by D⁴); ahead turns blue
- *   and bright, behind red and faint.
+ * - Doppler: D = 1/(γ(1 − β cos θ′)); ahead turns blue and bright, behind red and dimmer. The sky draws it more strongly than the
+ *   real law (see `skyColorDoppler` and `skyBrightness`), so the shift is plain to see.
  *
  * Below the relativity threshold the flight scene passes no motion, and the sky is drawn exactly as before.
  */
@@ -50,6 +50,29 @@ export function dopplerTint(temperatureK: number, doppler: number, hue: (tempera
   const ratio = [0, 1, 2].map((i) => seen[i]! / Math.max(1, rest[i]!));
   const top = Math.max(...ratio, 1e-9);
   return ratio.map((r) => r / top) as [number, number, number];
+}
+
+/**
+ * How the game draws the shifted sky (2026-12-17, the user: "Cant see redshifted stars when near lightspeed"). Gameplay before
+ * realism: with the real laws the stars behind fade by D⁴ until they drop out, and a real redshift only warms a hot star a little,
+ * so the back of the sky went black. The color shift uses D² in place of D (twice as strong in temperature, so a star behind turns
+ * clearly orange to red and one ahead clearly blue), and a star behind never dims below `SKY_DIM_FLOOR` of its brightness at rest.
+ * Both are smooth in D, with no step, and exactly 1 at D = 1. Aberration (where each star is seen) is unchanged.
+ */
+export const SKY_COLOR_SHIFT_POWER = 2;
+export const SKY_DIM_FLOOR = 0.45;
+/** At most this much brighter ahead. */
+const SKY_BRIGHT_CAP = 6;
+
+/** The Doppler factor the sky's colors are drawn with: D to the power `SKY_COLOR_SHIFT_POWER`. */
+export function skyColorDoppler(doppler: number): number {
+  return doppler ** SKY_COLOR_SHIFT_POWER;
+}
+
+/** How much brighter (above 1) or dimmer (below 1) a star is drawn at Doppler factor D: D² ahead, at least the floor behind. */
+export function skyBrightness(doppler: number): number {
+  const d2 = doppler * doppler;
+  return doppler >= 1 ? Math.min(SKY_BRIGHT_CAP, d2) : SKY_DIM_FLOOR + (1 - SKY_DIM_FLOOR) * d2;
 }
 
 /** A 0xRRGGBB color multiplied by a tint. */

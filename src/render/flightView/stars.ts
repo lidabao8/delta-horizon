@@ -1,7 +1,7 @@
 import { Container, Graphics, GraphicsContext, Sprite, Texture } from 'pixi.js';
 import { PALETTE } from '../palette';
 import { blackbodyHue } from '../blackbody';
-import { dopplerTint, seenFromShip, tintColor, type SkyMotion } from './aberration';
+import { dopplerTint, seenFromShip, skyBrightness, skyColorDoppler, tintColor, type SkyMotion } from './aberration';
 import type { FarStar } from './farStars';
 
 /** Milestone R: one point of the background sky, kept so it can be redrawn aberrated and Doppler shifted. */
@@ -168,8 +168,8 @@ export class StarLayer {
 
   /**
    * Milestone R (plan section 1.8): the ship's motion above the relativity threshold, or null. Moving, the background stars are
-   * redrawn aberrated toward the front, bluer and brighter ahead, redder and fainter behind (brightness by D⁴, in each point's alpha
-   * and size). Null shows the sky exactly as before.
+   * redrawn aberrated toward the front, bluer and brighter ahead, redder and dimmer behind (`skyBrightness` and `skyColorDoppler`,
+   * in each point's alpha, size and color). Null shows the sky exactly as before.
    */
   setMotion(motion: SkyMotion | null): void {
     this.motion = motion;
@@ -192,14 +192,13 @@ export class StarLayer {
     for (const point of this.points) {
       if (point.tier < 3 && point.tier >= this.shownTiers) continue;
       const seen = seenFromShip(Math.atan2(point.y, point.x), motion);
-      const boost = seen.doppler ** 4;
-      const alpha = Math.min(1, point.alpha * boost);
+      const alpha = Math.min(1, point.alpha * skyBrightness(seen.doppler));
       if (alpha < 0.02) continue;
-      const size = point.size * Math.min(2.5, Math.max(0.6, seen.doppler));
+      const size = point.size * Math.min(2.5, Math.max(0.85, seen.doppler));
       const r = Math.hypot(point.x, point.y);
       const x = Math.cos(seen.directionRad) * r;
       const y = Math.sin(seen.directionRad) * r;
-      const color = tintColor(point.color, dopplerTint(point.temperatureK, seen.doppler, blackbodyHue));
+      const color = tintColor(point.color, dopplerTint(point.temperatureK, skyColorDoppler(seen.doppler), blackbodyHue));
       this.moving.rect(x - size / 2, y - size / 2, size, size).fill({ color, alpha });
     }
   }

@@ -1,5 +1,6 @@
 import type { FlightReadouts } from '../../sim/world/readouts';
-import { LIGHT_YEAR_M } from '../../sim/math/units';
+import { LIGHT_YEAR_M, SPEED_OF_LIGHT_MS } from '../../sim/math/units';
+import { gammaOf } from '../../sim/math/relativity';
 import type { InterstellarReadouts, RelativityReadouts } from '../../sim/world/interstellarReadouts';
 import type { StageContents } from '../../sim/vessel/staging';
 import { TextCell, el, svg } from '../dom';
@@ -112,6 +113,35 @@ interface Readout {
 /** Milestone N: a speed as a share of light's, to two figures: "0.0067c". */
 export function formatFractionOfC(fraction: number): string {
   return `${fraction >= 1e-6 ? fraction.toPrecision(2) : '0'}c`;
+}
+
+/** A speed as a decimal of c, rounded down so it never reads 1 below light speed: "0.137c", "0.99995c". */
+export function formatDecimalOfC(fraction: number): string {
+  const f = Math.max(0, Math.min(fraction, 1 - 1e-12));
+  const digits = Math.min(9, Math.max(3, Math.ceil(-Math.log10(1 - f) - 1e-9) + 1));
+  const scale = 10 ** digits;
+  return `${(Math.floor(f * scale + 1e-6) / scale).toFixed(digits)}c`;
+}
+
+/** γ to four figures: "1.009", "22.37", "708.9", "70,888". */
+export function formatGamma(gamma: number): string {
+  if (!Number.isFinite(gamma)) return '∞';
+  if (gamma >= 1000) return Math.round(gamma).toLocaleString('en-US');
+  return gamma.toFixed(gamma < 10 ? 3 : gamma < 100 ? 2 : 1);
+}
+
+/**
+ * The speed above the navball (2026-12-17, the user): from 1% of c up, the speed as a decimal of c and the time dilation γ (home
+ * seconds per ship second); below that, null and the usual m/s. Above the relativity threshold it shows the sim's own γ and share
+ * of c (what the clocks run on); otherwise it works them out from the shown speed.
+ */
+export function relativisticSpeedText(referenceSpeedMS: number, relativity: RelativityReadouts | null): { speed: string; dilation: string } | null {
+  if (relativity && relativity.gamma > 1) {
+    return { speed: formatDecimalOfC(relativity.fractionOfC), dilation: formatGamma(relativity.gamma) };
+  }
+  const fraction = referenceSpeedMS / SPEED_OF_LIGHT_MS;
+  if (!(fraction >= 0.01)) return null;
+  return { speed: formatDecimalOfC(fraction), dilation: formatGamma(gammaOf(referenceSpeedMS)) };
 }
 
 /** Sets a readout row's label (Milestone N: the flight rows read differently between the stars). */
@@ -242,6 +272,9 @@ export class FlightHud {
   private readonly attitude = new AttitudeIndicator();
   private readonly reference: TextCell;
   private readonly referenceMode: TextCell;
+  /** From 1% of c: the time dilation line under the speed. */
+  private readonly dilationBox: HTMLElement;
+  private readonly dilation: TextCell;
   private readonly throttle = gauge('Throttle');
   private readonly propellant = gauge('Propellant');
   private readonly stageDeltaV = readout('Stage Δv');
@@ -380,15 +413,19 @@ export class FlightHud {
     const speedRow = el('div', 'hud-speed-row');
     const speed = el('button', 'hud-speed');
     speed.type = 'button';
-    speed.dataset.tip = 'Speed relative to the orbit or the surface: click to switch';
+    speed.dataset.tip = 'Speed relative to the orbit or the surface: click to switch. From 1% of c it reads as a decimal of c, with the time dilation γ: home seconds that pass for each second on the ship';
     const mode = el('span', 'hud-speed-mode');
     const value = el('span', 'hud-speed-value');
-    speed.append(mode, value);
+    const dilation = el('span', 'hud-speed-dilation');
+    dilation.hidden = true;
+    speed.append(mode, value, dilation);
     speed.addEventListener('click', () =>
       this.onCommand({ type: 'setVelocityReference', reference: this.lastReference === 'orbit' ? 'surface' : 'orbit' }),
     );
     this.referenceMode = new TextCell(mode);
     this.reference = new TextCell(value);
+    this.dilationBox = dilation;
+    this.dilation = new TextCell(dilation);
     this.sasToggle.type = 'button';
     this.sasToggle.dataset.tip = 'SAS: hold the current direction, or off';
     this.sasToggle.addEventListener('click', () => this.onCommand({ type: 'setSasMode', mode: this.lastSas === 'off' ? 'hold' : 'off' }));
@@ -550,6 +587,7 @@ export class FlightHud {
       }
       this.reference.set('');
       this.referenceMode.set('');
+      this.dilationBox.hidden = true;
       this.legs.row.hidden = true;
       this.airflow.row.hidden = true;
       this.heat.row.hidden = true;
@@ -644,7 +682,10 @@ export class FlightHud {
     this.atmosphereBar.update(readouts.altitudeM, state.atmosphere ?? null);
     this.lastReference = readouts.velocityReference === 'orbit' ? 'orbit' : 'surface';
     this.referenceMode.set(this.lastReference === 'orbit' ? 'Orbit' : 'Surface');
-    this.reference.set(formatSpeed(readouts.referenceSpeedMS));
+    const fast = relativisticSpeedText(readouts.referenceSpeedMS, state.relativity ?? null);
+    this.reference.set(fast ? fast.speed : formatSpeed(readouts.referenceSpeedMS));
+    if (this.dilationBox.hidden !== !fast) this.dilationBox.hidden = !fast;
+    if (fast) this.dilation.set(`Time dilation γ ${fast.dilation}`);
     this.heading.set(`${headingDeg(readouts.noseFromVerticalRad)}°`);
 
     setGauge(this.throttle, readouts.throttle, formatPercent(readouts.throttle));

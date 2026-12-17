@@ -4,7 +4,7 @@
  */
 import { LIGHT_YEAR_M } from '../../sim/math/units';
 import { blackbodyHue } from '../blackbody';
-import { seenFromShip, type SkyMotion } from './aberration';
+import { seenFromShip, skyBrightness, skyColorDoppler, type SkyMotion } from './aberration';
 
 export interface FarStar {
   /** Direction from the vessel (rad, the non-rotating frame, y up). */
@@ -43,12 +43,15 @@ export function starLightTint(temperatureK: number, referenceK = 5_800): [number
 
 /**
  * Milestone R: a star as seen from the vessel. With no `motion` (below the relativity threshold) it is exactly Milestone N's point.
- * Moving, its direction is aberrated toward the front, its color temperature scaled by the Doppler factor D, and its brightness by
- * D⁴ (plan section 1.8).
+ * Moving, its direction is aberrated toward the front, and its color and brightness shifted as the background stars are
+ * (`skyColorDoppler`, `skyBrightness`).
  */
 export function seenFarStar(directionRad: number, distanceM: number, luminosity: number, temperatureK: number, motion: SkyMotion | null): FarStar {
   if (motion === null) return { directionRad, color: farStarColor(temperatureK), ...farStarLook(luminosity, distanceM) };
   const seen = seenFromShip(directionRad, motion);
-  const d4 = seen.doppler ** 4;
-  return { directionRad: seen.directionRad, color: farStarColor(temperatureK * seen.doppler), ...farStarLook(luminosity * d4, distanceM) };
+  return {
+    directionRad: seen.directionRad,
+    color: farStarColor(temperatureK * skyColorDoppler(seen.doppler)),
+    ...farStarLook(luminosity * skyBrightness(seen.doppler), distanceM),
+  };
 }
