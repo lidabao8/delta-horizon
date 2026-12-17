@@ -44,4 +44,23 @@ describe('a blocked engine', () => {
     const lost = events.find((event) => event.type === 'partLost');
     expect(lost && lost.type === 'partLost' ? { cause: lost.cause, partId: lost.partId } : null).toEqual({ cause: 'heat', partId: 'under' });
   });
+
+  it('burns a full solid motor stacked under another one before the upper one burns out (the user: "exhaust not causing parts under to overheat")', () => {
+    const stack = blueprintFromStack('Stack', [
+      { id: 'capsule', partId: 'capsule' },
+      { id: 'upper', partId: 'solid-motor' },
+      { id: 'lower', partId: 'solid-motor' },
+    ]);
+    let world: WorldState = spawnInFlight(emptyWorld(), stack, 'cradle', { r: { x: 0, y: 7.4e6 }, v: { x: 0, y: 0 } }, Math.PI / 2, sim, true).world;
+    world = stepWorld(world, [{ type: 'setThrottle', value: 1 }, { type: 'stage' }], sim).world;
+    let lostAtS: number | null = null;
+    for (let i = 0; i < 60 * 30 && lostAtS === null; i += 1) {
+      const result = stepWorld(world, [], sim);
+      world = result.world;
+      const lost = result.events.find((event) => event.type === 'partLost' && event.partId === 'lower');
+      if (lost) lostAtS = i / 60;
+    }
+    expect(lostAtS).not.toBeNull();
+    expect(lostAtS!).toBeLessThan(20);
+  });
 });
