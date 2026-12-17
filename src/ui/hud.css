@@ -833,6 +833,16 @@
   box-shadow: 0 0 0 1px rgba(255, 140, 50, 0.4);
 }
 
+.plan-step-time {
+  font-size: 0.8em;
+  color: #ffc04a;
+  white-space: nowrap;
+}
+
+.plan-step-time:empty {
+  display: none;
+}
+
 .plan-note {
   display: block;
   font-size: 0.78em;

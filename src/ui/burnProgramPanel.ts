@@ -333,6 +333,11 @@ export class BurnProgramPanel {
     return this.planEditor.nodeMovable();
   }
 
+  /** Each plan step's time on the drawn path, shown in its row (2026-12-17). */
+  showPlanSpans(spans: readonly { readonly index: number; readonly spanS: number | null; readonly burnS: number }[]): void {
+    this.planEditor.showSpans(spans);
+  }
+
   /** Chooses the plan step whose handles the map shows. */
   selectPlanStep(index: number | null): void {
     this.planEditor.select(index);

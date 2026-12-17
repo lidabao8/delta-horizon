@@ -52,6 +52,7 @@ import { TransferPanel, type TransferView } from '../ui/transferPanel';
 import { PumpPanel } from '../ui/pumpPanel';
 import { BurnProgramPanel } from '../ui/burnProgramPanel';
 import { planTimeline } from '../ui/flightPlanEditor';
+import { planStepSpans } from '../sim/world/programPath';
 import { programReadout } from '../sim/world/burnProgram';
 import { flipBurnCruiseMS } from '../sim/world/flipBurn';
 import { planTrip } from '../sim/world/relPlanner';
@@ -1502,7 +1503,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (flownForPlan && !flownForPlan.burnProgram && flownForPlan.motion.kind !== 'landed') {
       const planning = burnProgramPanel.planningOnMap();
       choices.push({
-        label: planning ? 'Add plan burn here' : 'Plan a burn here',
+        label: 'Plan a burn here',
         onChoose: () => {
           const atS = orbit === 0 ? scene.timeAtTrueAnomaly(nu) : scene.timeOnMapOrbit(orbit, nu);
           if (atS === null) messages.show('The vessel will not reach that point.');
@@ -1566,7 +1567,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
       active: () => mode === 'flight' && burnProgramPanel.planningOnMap(),
       onPathClick: (timeS, screenX, screenY) =>
         orbitMenu.show(screenX, screenY, [
-          { label: 'Add burn here', onChoose: () => addPlanBurn(timeS) },
+          // The same words and act as the first burn's (2026-12-17, the user: add a step "in the same way as the first time").
+          { label: 'Plan a burn here', onChoose: () => addPlanBurn(timeS) },
           { label: 'Warp to here', onChoose: () => scene.queue({ type: 'setWarpTarget', kind: 'point', timeS }) },
         ]),
       adjust: (progradeMS, radialMS) => burnProgramPanel.adjustPlanNode(progradeMS, radialMS),
@@ -1697,6 +1699,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
     // The window's choice is drawn on the map before it starts (2026-12-17).
     scene.previewProgram = burnProgramPanel.preview();
     scene.planNodeStep = burnProgramPanel.planNodeStep();
+    const drawn = scene.draftPlanPath();
+    burnProgramPanel.showPlanSpans(drawn ? planStepSpans(drawn) : []);
   };
   // The experiments panel (Milestone 8e): the flown vessel's instruments and their Run buttons.
   const experimentPanel = new ExperimentPanel(

@@ -20,10 +20,11 @@ import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapStraightPath, 
 import { TITANUS_RINGS } from '../render/mapView/gasGiantMap';
 import { burnSpanS, burnWarpMaxFactor, burnWarpOnly } from '../sim/world/burnWarp';
 import { thrustPath, type ThrustPathPoint } from '../sim/world/thrustPath';
-import { programPathJob, type PlanMark, type ProgramPath } from '../sim/world/programPath';
+import { planStepSpans, programPathJob, type PlanMark, type ProgramPath } from '../sim/world/programPath';
 import { nodeStepMS, type PlanProgram } from '../sim/world/burnPlan';
 import { programReadout, type BurnProgram } from '../sim/world/burnProgram';
 import { programName } from '../ui/burnProgramPanel';
+import { stepSpanWords, stepWords } from '../ui/flightPlanEditor';
 
 import { hexToNumber } from '../render/palette';
 import { elementsFromState, positionAtTrueAnomaly } from '../sim/orbit/elements';
@@ -973,10 +974,18 @@ export class FlightScene {
     };
     const marks: { position: Vec2; label: string }[] = [];
     let node: MapNode | null = null;
+    // Each step's time on the path, and its engine's (2026-12-17, the user: "show the duration of each step with flip and burn").
+    const spans = new Map(planStepSpans(planned).map((span) => [span.index, span]));
+    const seen = new Set<number>();
     for (const mark of planned.marks) {
       const step = plan.steps[mark.index];
-      if (!step || step.kind === 'coast') continue;
-      const words = step.kind === 'node' ? `Burn ${mark.index + 1}: ${formatSpeed(nodeStepMS(step))}` : `Step ${mark.index + 1}: ${step.kind === 'brake' ? 'brake' : step.kind === 'program' ? 'program' : 'burn'}`;
+      if (!step || seen.has(mark.index)) continue;
+      seen.add(mark.index);
+      const span = spans.get(mark.index);
+      const time = span ? stepSpanWords(span.spanS, span.burnS) : '';
+      const words = step.kind === 'node'
+        ? `Burn ${mark.index + 1}: ${formatSpeed(nodeStepMS(step))}${time ? `, ${time}` : ''}`
+        : `${mark.index + 1}. ${stepWords(step)}${time ? `, ${time}` : ''}`;
       if (step.kind === 'node' && mark.index === this.planNodeStep) {
         const speed = Math.hypot(mark.v.x, mark.v.y) || 1;
         const distance = Math.hypot(mark.r.x, mark.r.y) || 1;

@@ -1,6 +1,7 @@
 import type { PlanAim, PlanProgram, PlanStep, PlanStepProgram, PlanUntil } from '../sim/world/burnPlan';
 import { MAX_PLAN_STEPS, nodeStepMS } from '../sim/world/burnPlan';
 import { el } from './dom';
+import { formatSpan } from './partMenu';
 
 /**
  * The flight plan editor (2026-12-17), inside the burn program window: a target and a list of steps the ship flies one after the
@@ -186,6 +187,17 @@ function programFromDraft(draft: DraftStep): PlanStepProgram | string {
   return value > 0 ? { kind: 'deltaV', side: draft.program, leftMS: value } : 'enter a Δv above 0';
 }
 
+/**
+ * How long a step takes on the plan's path, in words (2026-12-17): "12 min", or with the engine's part when it runs for less
+ * than all of it ("2.1 h, engine 1.6 h", as a brake step that turns first). Empty when the path ends before the step does.
+ */
+export function stepSpanWords(spanS: number | null, burnS: number): string {
+  if (spanS === null) return burnS > 0 ? `engine ${formatSpan(burnS)} so far` : '';
+  const whole = formatSpan(Math.max(0, spanS));
+  if (burnS <= 0 || burnS >= spanS * 0.98) return whole;
+  return `${whole}, engine ${formatSpan(burnS)}`;
+}
+
 /** A short line for a step, for the running readout ("Burn toward the target, 100%, until halfway"). */
 export function stepWords(step: PlanStep): string {
   switch (step.kind) {
@@ -323,6 +335,8 @@ export class FlightPlanEditor {
   revision = 0;
   /** The step chosen for the map's handles (a node step), or null. */
   private selected: number | null = null;
+  /** Each row's time on the drawn path (2026-12-17), filled in by `showSpans`. */
+  private spanTexts: HTMLElement[] = [];
 
   constructor() {
     const targetRow = el('label', 'readout burn-program-field');
@@ -436,8 +450,20 @@ export class FlightPlanEditor {
     this.render();
   }
 
+  /** Shows each step's time on the plan's drawn path, and its engine's, in its row (text only, so typing is not disturbed). */
+  showSpans(spans: readonly { readonly index: number; readonly spanS: number | null; readonly burnS: number }[]): void {
+    const byIndex = new Map(spans.map((span) => [span.index, span]));
+    this.spanTexts.forEach((text, index) => {
+      const span = byIndex.get(index);
+      const words = span ? stepSpanWords(span.spanS, span.burnS) : '';
+      if (text.textContent !== words) text.textContent = words;
+      text.title = words ? 'How long this step takes on the drawn path (and how long its engine runs)' : '';
+    });
+  }
+
   private render(): void {
     this.changed();
+    this.spanTexts = [];
     const rows = this.steps.map((step, at) => this.row(step, at));
     this.list.replaceChildren(...rows);
   }
@@ -460,9 +486,12 @@ export class FlightPlanEditor {
         this.render();
       },
     );
+    const time = el('span', 'plan-step-time', '');
+    this.spanTexts.push(time);
     head.append(
       el('span', 'plan-step-number', `${at + 1}`),
       kind,
+      time,
       smallButton('↑', 'Move up', () => this.move(at, -1), at === 0),
       smallButton('↓', 'Move down', () => this.move(at, 1), at === this.steps.length - 1),
       smallButton('×', 'Remove this step', () => {

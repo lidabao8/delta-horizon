@@ -15,7 +15,7 @@ import type { ArcView } from '../flightView/arc';
 import { faceSpinRad } from '../planetSpin';
 export { TITANUS_RINGS, type MapRingBand, type MapRings } from './gasGiantMap';
 import { sampleConic } from './conicPath';
-import { createThrustPathLayer } from './thrustPathLayer';
+import { createLitPathLayer, createThrustPathLayer } from './thrustPathLayer';
 import { dottedRingSegments } from './dottedRing';
 import { dashPolyline } from './dashLine';
 
@@ -303,6 +303,8 @@ export class MapView {
   /** Milestone F: the thrust path, over the orbit lines. */
   private readonly thrustPathLayer = createThrustPathLayer();
   private readonly thrustAfterLayer = createThrustPathLayer({ alpha: 0.45, dashPx: 4, gapPx: 6, widthPx: 1.5 });
+  /** Where a burn program's engine runs, drawn solid over the dashed path (2026-12-17). */
+  private readonly thrustLitLayer = createLitPathLayer();
 
   /** Milestone N: the stars and the galactic disk past the star systems, and the scale's name in the corner. */
   private readonly stellar = new StellarLayer();
@@ -310,7 +312,7 @@ export class MapView {
   private scale: MapScale = 'system';
 
   constructor() {
-    this.container.addChild(this.stars.container, this.stellar.backdrop, this.lines, this.thrustAfterLayer.graphics, this.thrustPathLayer.graphics, this.planets, this.cloudLayer, this.stellar.overlay, this.icons, this.labelLayer, this.scaleText, this.followText);
+    this.container.addChild(this.stars.container, this.stellar.backdrop, this.lines, this.thrustAfterLayer.graphics, this.thrustPathLayer.graphics, this.thrustLitLayer.graphics, this.planets, this.cloudLayer, this.stellar.overlay, this.icons, this.labelLayer, this.scaleText, this.followText);
   }
 
   /** Milestone N: which of the three scales the map is at (the star systems, the Neighborhood, the galactic disk). */
@@ -858,16 +860,16 @@ export class MapView {
 
     if (frame.thrustPath && frame.thrustPath.length > 1) {
       const bodyAt = new Map(frame.bodies.map((body) => [body.id, body.position]));
-      this.thrustPathLayer.update(
-        frame.thrustPath,
-        (bodyId, x, y) => {
-          const centre = bodyAt.get(bodyId) ?? { x: 0, y: 0 };
-          return this.toScreen({ x: centre.x + x, y: centre.y + y });
-        },
-        { width: frame.screenWidth, height: frame.screenHeight },
-      );
+      const project = (bodyId: string, x: number, y: number): { x: number; y: number } => {
+        const centre = bodyAt.get(bodyId) ?? { x: 0, y: 0 };
+        return this.toScreen({ x: centre.x + x, y: centre.y + y });
+      };
+      const view = { width: frame.screenWidth, height: frame.screenHeight };
+      this.thrustPathLayer.update(frame.thrustPath, project, view);
+      this.thrustLitLayer.update(frame.thrustPath, project, view);
     } else {
       this.thrustPathLayer.clear();
+      this.thrustLitLayer.clear();
     }
     if (frame.thrustPathAfter && frame.thrustPathAfter.length > 1) {
       const bodyAt = new Map(frame.bodies.map((body) => [body.id, body.position]));

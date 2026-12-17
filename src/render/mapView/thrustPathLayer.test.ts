@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ThrustPathPoint } from '../../sim/world/thrustPath';
-import { buildDashedSegments, type MapScreenProjector } from './thrustPathLayer';
+import { buildDashedSegments, buildLitRuns, type MapScreenProjector } from './thrustPathLayer';
 
 const identity: MapScreenProjector = (_bodyId, x, y) => ({ x, y });
 
@@ -64,5 +64,23 @@ describe('buildDashedSegments', () => {
     for (const seg of segs) {
       expect(Math.max(seg.x0, seg.x1)).toBeGreaterThanOrEqual(-10);
     }
+  });
+});
+
+describe('buildLitRuns', () => {
+  it('draws a solid run only where the engine runs, broken where it stops or the body changes', () => {
+    const toScreen = (_bodyId: string, x: number, y: number) => ({ x, y });
+    const points = [
+      { x: 0, y: 0, bodyId: 'a' },
+      { x: 1, y: 0, bodyId: 'a', lit: true },
+      { x: 2, y: 0, bodyId: 'a', lit: true },
+      { x: 3, y: 0, bodyId: 'a' },
+      { x: 4, y: 0, bodyId: 'a', lit: true },
+      { x: 5, y: 0, bodyId: 'b', lit: true },
+    ];
+    expect(buildLitRuns(points, toScreen)).toEqual([
+      [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }],
+      [{ x: 3, y: 0 }, { x: 4, y: 0 }],
+    ]);
   });
 });

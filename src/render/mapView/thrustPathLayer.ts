@@ -157,3 +157,56 @@ export function createThrustPathLayer(style: ThrustPathStyle = {}): ThrustPathLa
     },
   };
 }
+
+/**
+ * The parts of a burn program's path where the engine runs (points marked `lit`), as solid screen polylines (2026-12-17, the user:
+ * "highlight ... each step with flip and burn"): a line from a point to the next is lit when the next point is.
+ */
+export function buildLitRuns(points: readonly ThrustPathPoint[], toScreen: MapScreenProjector, view?: MapViewport, marginPx = DEFAULT_MARGIN_PX): { x: number; y: number }[][] {
+  const runs: { x: number; y: number }[][] = [];
+  let run: { x: number; y: number }[] | null = null;
+  for (let i = 1; i < points.length; i += 1) {
+    const point = points[i]!;
+    const prev = points[i - 1]!;
+    if (!point.lit || prev.bodyId !== point.bodyId) {
+      run = null;
+      continue;
+    }
+    const to = toScreen(point.bodyId, point.x, point.y);
+    if (!run) {
+      const from = toScreen(prev.bodyId, prev.x, prev.y);
+      if (view && !inView(from.x, from.y, to.x, to.y, view, marginPx)) continue;
+      run = [from];
+      runs.push(run);
+    } else if (view && !inView(run[run.length - 1]!.x, run[run.length - 1]!.y, to.x, to.y, view, marginPx)) {
+      run = null;
+      continue;
+    }
+    run.push(to);
+  }
+  return runs;
+}
+
+/** A solid bright line over the dashed path where the engine runs. */
+export function createLitPathLayer(style: { color?: number; alpha?: number; widthPx?: number } = {}): ThrustPathLayer {
+  const graphics = new Graphics();
+  return {
+    graphics,
+    update(points, toScreen, view) {
+      graphics.clear();
+      const runs = buildLitRuns(points, toScreen, view);
+      if (runs.length === 0) return;
+      for (const run of runs) {
+        graphics.moveTo(run[0]!.x, run[0]!.y);
+        for (let i = 1; i < run.length; i += 1) graphics.lineTo(run[i]!.x, run[i]!.y);
+      }
+      graphics.stroke({ width: style.widthPx ?? 3.5, color: style.color ?? 0xffc04a, alpha: style.alpha ?? 0.95, cap: 'round', join: 'round' });
+    },
+    clear() {
+      graphics.clear();
+    },
+    destroy() {
+      graphics.destroy();
+    },
+  };
+}

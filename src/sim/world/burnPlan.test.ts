@@ -11,7 +11,7 @@ import { stopSpeedMS, validPlan, type PlanProgram } from './burnPlan';
 import { programReadout } from './burnProgram';
 import type { Command } from './commands';
 import type { SimEvent } from './events';
-import { programPath } from './programPath';
+import { planStepSpans, programPath } from './programPath';
 import { railsBlocker } from './rails';
 import { spawnInFlight } from './spawn';
 import { activeVessel, emptyWorld, type WorldState } from './state';
@@ -221,5 +221,48 @@ describe('flight plans', () => {
     expect(pastEnd.node).toBe(5);
     // A step passed within one tick starts with the next; a step never reached cannot be clicked.
     expect(planTimeline([{ index: 0, timeS: 0 }, { index: 2, timeS: 40 }], 4)).toEqual({ starts: [0, 40, 40, Number.POSITIVE_INFINITY], endS: null });
+  });
+  it('draws a planned burn with its handles, smooth curves, the engine part marked, each step timed, and on past an escape', () => {
+    const world = ship();
+    const atS = world.timeS + 600;
+    const plan = (progradeMS: number): PlanProgram => ({
+      kind: 'plan',
+      index: 0,
+      steps: [
+        { kind: 'coast', until: { kind: 'at', s: atS } },
+        { kind: 'node', progradeMS, radialMS: 0, throttle: 1 },
+      ],
+    });
+    // A new burn (no Δv yet) is passed within one tick, but still gets its mark, so the map shows its handles (2026-12-17).
+    const blank = programPath(world, sim, plan(0), 20_000)!;
+    expect(blank.marks.map((mark) => mark.index)).toEqual([0, 1, 2]);
+    // The coast is drawn in small turns round the body (no few-sided polygon): under 1° a point.
+    const turn = (points: readonly { x: number; y: number; bodyId: string }[]): number => {
+      let most = 0;
+      for (let i = 1; i < points.length; i += 1) {
+        const a = points[i - 1]!;
+        const b = points[i]!;
+        if (a.bodyId !== b.bodyId) continue;
+        most = Math.max(most, Math.abs(Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y)));
+      }
+      return most;
+    };
+    expect(turn(blank.burn)).toBeLessThan(Math.PI / 180);
+    expect(turn(blank.after)).toBeLessThan(Math.PI / 180);
+    // A real burn: its engine part is marked lit and timed; the coast before it is not.
+    const burn = programPath(world, sim, plan(500), 20_000)!;
+    expect(burn.burn.some((point) => point.lit)).toBe(true);
+    expect(burn.burn.filter((point) => (point.timeS ?? 0) < atS - 1).some((point) => point.lit)).toBe(false);
+    const spans = planStepSpans(burn);
+    expect(spans[0]!.spanS).toBeCloseTo(600, -1);
+    expect(spans[0]!.burnS).toBe(0);
+    expect(spans[1]!.burnS).toBeGreaterThan(0);
+    expect(spans[1]!.spanS).toBeCloseTo(spans[1]!.burnS, 0);
+    // Past escape speed the dashed path goes on out of Cradle's sphere and round the star, instead of ending (2026-12-17).
+    const escape = programPath(world, sim, plan(4000), 20_000)!;
+    const bodies = [...new Set(escape.after.map((point) => point.bodyId))];
+    expect(bodies[0]).toBe('cradle');
+    expect(bodies.length).toBeGreaterThan(1);
+    expect(escape.after.length).toBeGreaterThan(100);
   });
 });
