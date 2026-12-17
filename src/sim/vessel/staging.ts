@@ -99,12 +99,21 @@ export function stageList(assembly: Assembly): StageAction[] {
  * drops anything. An engine nothing exposes joins the first stage (it can
  * never fire); side-column parachutes open with the core's; anything else
  * left over fires last. A single stack gets exactly the `stageList` sequence.
+ *
+ * 2026-12-17 (the user: "make the auto staging just smarter, so more intelligently categorizes stages"):
+ * - a side engine hung straight on an upper stage of the core (no radial decoupler between) lights with that stage's engine,
+ *   when the decoupler under the stage drops, not at lift-off;
+ * - a core whose bottom is not an engine, flown by side engines, no longer drops its bottom part or opens its parachutes
+ *   in the lift-off press: the core's first action gets its own press, after the side rings;
+ * - a fairing opens in a press of its own, after the press that lights the stage it stands on and before the core's next
+ *   action (it used to open last, after the parachutes and after its payload had left).
  */
 export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
   const byId = new Map(blueprint.parts.map((part) => [part.id, part]));
+  const defOf = (id: string) => catalog.parts[byId.get(id)?.partId ?? ''];
   // A radial mount (`fixed`) never separates: what it holds is staged with the core, not as a ring.
   const isRadial = (id: string) => {
-    const radial = catalog.parts[byId.get(id)?.partId ?? '']?.radialDecoupler;
+    const radial = defOf(id)?.radialDecoupler;
     return Boolean(radial && !radial.fixed);
   };
   /** How many radial decouplers lie between a part and the root, the part itself included: its ring. */
@@ -118,11 +127,53 @@ export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
   const rings = blueprint.parts.filter((part) => isRadial(part.id)).map((part) => ringOf(part.id));
   const outermost = rings.length > 0 ? Math.max(...rings) : 0;
 
+  const assembly = assemble(blueprint, catalog);
+  const actions = stageList(assembly);
+  const coreIndex = new Map(assembly.core.map((part, index) => [part.instanceId, index]));
+  /** The core part a part hangs from (itself for a core part), or null if it hangs from none. */
+  const coreHost = (id: string): string | null => {
+    for (let current = byId.get(id); current; current = current.attachedTo ? byId.get(current.attachedTo.instanceId) : undefined) {
+      if (coreIndex.has(current.id)) return current.id;
+    }
+    return null;
+  };
+
+  // Side engines light with the first press. When the core's own first action is not lighting an engine (its bottom is a
+  // tank, say) and side engines light that press, the core's sequence starts after the side rings instead.
+  const sideEngines = blueprint.parts.filter((part) => defOf(part.id)?.engine && !coreIndex.has(part.id));
+  const shift = actions.length > 0 && actions[0]!.kind !== 'ignite' && sideEngines.length > 0 ? 1 : 0;
+  const coreStage = (index: number): number => (index === 0 && !shift ? 0 : index + outermost + shift);
+
   const stageById = new Map<string, number>();
   let parachuteStage = null as number | null;
-  // The core's sequence, with room after the first press for the side rings.
-  stageList(assemble(blueprint, catalog)).forEach((action, index) => {
-    const stage = index === 0 ? 0 : index + outermost;
+  /** Every stage number from `from` on moves one press later, to make room for a press at `from`. */
+  const makeRoom = (from: number) => {
+    for (const [id, stage] of stageById) if (stage >= from) stageById.set(id, stage + 1);
+    if (parachuteStage !== null && parachuteStage >= from) parachuteStage += 1;
+  };
+
+  /** The action, by index, that leaves each core part's stage at the bottom: the lift-off press (-1) for the lowest stage. */
+  const segmentOf = new Map<string, number>();
+  {
+    let segment = -1;
+    for (let index = assembly.core.length - 1; index >= 0; index -= 1) {
+      const part = assembly.core[index]!;
+      const dropped = actions.findIndex((action) => action.kind === 'decouple' && action.decouplerId === part.instanceId);
+      if (dropped >= 0) {
+        segmentOf.set(part.instanceId, segment);
+        segment = dropped;
+        continue;
+      }
+      segmentOf.set(part.instanceId, segment);
+    }
+  }
+  /** The press that lights a core segment (-1: lift-off, press 0). */
+  const segmentStage = (segment: number): number => (segment < 0 ? 0 : coreStage(segment));
+  /** The first core action after a segment is lit. */
+  const nextCoreAction = (segment: number): number => (segment < 0 ? (shift ? 0 : 1) : segment + 1);
+
+  actions.forEach((action, index) => {
+    const stage = coreStage(index);
     if (action.kind === 'ignite') stageById.set(action.engineId, stage);
     else if (action.kind === 'decouple') {
       stageById.set(action.decouplerId, stage);
@@ -135,13 +186,33 @@ export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
   for (const part of blueprint.parts) {
     if (isRadial(part.id)) stageById.set(part.id, 1 + outermost - ringOf(part.id));
   }
+  // Side engines on no ring light with the stage of the core they hang from (the lift-off press for the lowest stage).
+  for (const part of sideEngines) {
+    if (stageById.has(part.id) || ringOf(part.id) > 0) continue;
+    const host = coreHost(part.id);
+    const segment = host === null ? -1 : (segmentOf.get(host) ?? -1);
+    if (segment >= 0) stageById.set(part.id, segmentStage(segment));
+  }
+  // Fairings: a press of their own just before the core's next action after their stage is lit (at the end if there is none).
+  const fairingsBySlot = new Map<number, string[]>();
+  for (const part of blueprint.parts) {
+    if (!defOf(part.id)?.fairing) continue;
+    const host = coreHost(part.id);
+    const next = nextCoreAction(host === null ? -1 : (segmentOf.get(host) ?? -1));
+    const slot = next < actions.length ? coreStage(next) : Infinity;
+    fairingsBySlot.set(slot, [...(fairingsBySlot.get(slot) ?? []), part.id]);
+  }
+  for (const slot of [...fairingsBySlot.keys()].sort((a, b) => b - a)) {
+    const at = Number.isFinite(slot) ? slot : stageById.size === 0 ? 0 : Math.max(...stageById.values()) + 1;
+    makeRoom(at);
+    for (const id of fairingsBySlot.get(slot)!) stageById.set(id, at);
+  }
   // Launch clamps (Milestone UX) get the press after the first engines light, and everything after moves one press on.
   // Only a design that carries a clamp changes.
-  const clamps = blueprint.parts.filter((part) => catalog.parts[part.partId]?.launchClamp).map((part) => part.id);
+  const clamps = blueprint.parts.filter((part) => defOf(part.id)?.launchClamp).map((part) => part.id);
   if (clamps.length > 0) {
-    for (const [id, stage] of stageById) if (stage >= 1) stageById.set(id, stage + 1);
+    makeRoom(1);
     for (const id of clamps) stageById.set(id, 1);
-    if (parachuteStage !== null && parachuteStage >= 1) parachuteStage += 1;
   }
   const last = stageById.size === 0 ? -1 : Math.max(...stageById.values());
   return {
