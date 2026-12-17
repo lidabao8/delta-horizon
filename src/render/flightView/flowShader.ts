@@ -312,13 +312,15 @@ void main(void) {
     vec2 cone = vec2(-1.0e9);
     if (uAero.y > 0.005 || uAero2.w > 0.005) cone = shockCone(p, max(uAero.z, 0.1), 0.04 * sizeM, 0.12);
     if (uAero.y > 0.005) {
-      // The shock: a thin bright line where the cone meets the open air, and a faint layer just inside it.
+      // The shock (2026-12-17, made easy to see): a bright line where the cone meets the open air, never thinner than about
+      // two pixels, a soft glow either side of it, and the whole cone lightly filled, so it reads against any sky.
       float d = cone.x;
-      float w = max(0.03 * sizeM + 0.015 * max(0.0, p.x - front), 1.5 * aa);
+      float w = max(0.035 * sizeM + 0.02 * max(0.0, p.x - front), 2.0 * aa);
       float line = exp(-(d / w) * (d / w));
-      float layer = smoothstep(-w, w, d) * exp(-max(d, 0.0) / (4.0 * w));
-      float fade = 1.0 - smoothstep(0.35, 1.0, clamp((p.x - front) / Ls, 0.0, 1.0));
-      float a = uAero.y * fade * (0.55 * line + 0.18 * layer * (1.0 - body));
+      float glow = exp(-(d / (4.0 * w)) * (d / (4.0 * w)));
+      float inside = smoothstep(-w, w, d) * (1.0 - body);
+      float fade = 1.0 - smoothstep(0.5, 1.0, clamp((p.x - front) / Ls, 0.0, 1.0));
+      float a = uAero.y * fade * min(1.0, 0.85 * line + 0.25 * glow + 0.16 * inside);
       shock = pm(vec3(0.922, 0.949, 1.0), a);
     }
     // Air streaks: faint lines carried back along the hull at high dynamic pressure, from the whole face, not from points.

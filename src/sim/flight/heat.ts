@@ -45,6 +45,18 @@ export function leadingParts(assembly: Assembly, noseFirst: boolean): StackPart[
   return lead;
 }
 
+/**
+ * The heat (W) an engine's exhaust puts into `part` for a `share` of its plume (2026-12-17, the user: light parts grazed by a flame
+ * must not heat in seconds): `watts`, held to what would take the part from equilibrium to its limit in `plumeFastestBurnS / share`.
+ * Both are in proportion to the share, so the heat still grows smoothly with how much of the flame the part stops; the limit only
+ * keeps a light part from flashing hot, and a heavy one heats exactly as before.
+ */
+export function plumeWatts(watts: number, share: number, part: StackPart, heat: HeatTuning): number {
+  if (heat.plumeFastestBurnS === undefined) return watts;
+  const heatCapacityJK = Math.max(part.dryMassKg, 1) * heat.specificHeatJKgK;
+  return Math.min(watts, (share * (maxTempK(part, heat) - heat.equilibriumK) * heatCapacityJK) / heat.plumeFastestBurnS);
+}
+
 const faceAreaM2 = (diameterM: number): number => (Math.PI / 4) * diameterM * diameterM;
 
 /**

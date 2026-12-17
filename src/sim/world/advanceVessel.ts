@@ -6,7 +6,7 @@ import { limitedTorqueNm, sasRestAngle } from '../flight/attitude';
 import { assessTouchdown, liftsOff, lowestCorner, lowestCornerAltitude } from '../flight/contact';
 import { G0_MS2 } from '../constants';
 import { angleDelta, clamp } from '../math/angles';
-import { heatFluxWm2, leadingParts, stepHeat, surfaceHeatFluxWm2 } from '../flight/heat';
+import { heatFluxWm2, leadingParts, plumeWatts, stepHeat, surfaceHeatFluxWm2 } from '../flight/heat';
 import { landedEffects } from './surfaceHeat';
 import { crushedPart, jointLoads, overPressure, partThrusts, worstJoint } from '../flight/structure';
 import { dragAreaAt, enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
@@ -30,7 +30,7 @@ import { activeFeet, hardContactShape, restingPose, standingPose } from './stand
 import { legsMoving, legsOut, settledLegs } from './legs';
 import { activeEngine, nextStageToFire } from '../vessel/staging';
 import { addEngineFlow, drainPools, feedPlan, fireableEngines, type FeedPlan, type PlannedEngine } from '../vessel/feed';
-import { plumeTarget } from '../vessel/plume';
+import { plumeHeatShares } from '../vessel/plume';
 import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { nodeInfo, nodeVector } from './maneuverInfo';
@@ -900,6 +900,8 @@ function advanceFlying(
     if (flightRules.engineHeat && tuning.heat.engineHeatFraction !== undefined && burning.length > 0) {
       engineWatts = {};
       const pressurePa = airAt(body, endAltitudeM).pressurePa;
+      // How far the air has thinned, as the flame is drawn: 0 at sea level, 1 in vacuum (it widens and lengthens as the air thins).
+      const vacuum = body.atmosphere ? 1 - Math.min(1, pressurePa / body.atmosphere.seaLevelPressurePa) : 1;
       // Radiators (Milestone 12t) carry away waste heat from engines with their own heat share (the nuclear engine), first come first served.
       let rejectW = burning.some(({ engine }) => engine.part.def.engine?.heatFraction !== undefined) ? powerSummary(assembly, extendedSet(vessel.panels)).radiatorRejectW : 0;
       for (const { engine, output } of burning) {
@@ -912,9 +914,13 @@ function advanceFlying(
           rejectW -= taken;
         }
         engineWatts[engine.part.instanceId] = (engineWatts[engine.part.instanceId] ?? 0) + watts;
-        // 2026-12-16: a blocked engine's exhaust plays on the part in its way and heats it, until it burns off.
-        const target = tuning.heat.plumeHeatFraction !== undefined ? plumeTarget(assembly, engine.part) : null;
-        if (target) engineWatts[target.instanceId] = (engineWatts[target.instanceId] ?? 0) + jetWatts * tuning.heat.plumeHeatFraction!;
+        // 2026-12-16: an engine's exhaust heats the parts it plays on, until they burn off. 2026-12-17 (the user): by how much of the
+        // drawn flame each part stops and how hot that part of the flame is (the core hottest), through the part's heat capacity.
+        if (tuning.heat.plumeHeatFraction !== undefined) {
+          for (const { part, share } of plumeHeatShares(assembly, engine.part, output, vacuum)) {
+            engineWatts[part.instanceId] = (engineWatts[part.instanceId] ?? 0) + plumeWatts(jetWatts * tuning.heat.plumeHeatFraction * share, share, part, tuning.heat);
+          }
+        }
       }
     }
     // The day side of a body with surface heat (Ember) heats every part, near the ground (Milestone 11d).
