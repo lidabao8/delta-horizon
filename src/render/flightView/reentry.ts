@@ -20,7 +20,25 @@ const leftOut = (part: StackPart): boolean => Boolean(part.def.overlay || part.d
 export function vesselOutline(assembly: Assembly): Vec2[] {
   const known = hulls.get(assembly);
   if (known) return known;
+  const quads = silhouetteQuads(assembly);
   const points: Vec2[] = [];
+  for (let i = 0; i < quads.length; i += 2) points.push({ x: quads[i]!, y: quads[i + 1]! });
+  const hull = resampled(convexHull(points), 64);
+  hulls.set(assembly, hull);
+  return hull;
+}
+
+const silhouettes = new WeakMap<Assembly, Float64Array>();
+
+/**
+ * The vessel's real silhouette (2026-12-17) as four-cornered pieces in its drawing frame: every piece of every part's drawn profile
+ * that the outline uses, corners in order round the piece (x, y pairs, eight numbers a piece). Unlike the convex outline it keeps
+ * gaps and waists, so the shader effects (`flowShader.ts`) fit side boosters and odd shapes.
+ */
+export function silhouetteQuads(assembly: Assembly): Float64Array {
+  const known = silhouettes.get(assembly);
+  if (known) return known;
+  const out: number[] = [];
   const parts = [...assembly.allParts, ...assembly.sideParts].filter((part) => !leftOut(part));
   for (const part of parts.length > 0 ? parts : [...assembly.allParts]) {
     // The part's axis in the drawing: up, down (turned end for end) or a quarter turn either way, as the part lighting has it.
@@ -35,15 +53,17 @@ export function vesselOutline(assembly: Assembly): Vec2[] {
     const px = -ay;
     const py = ax;
     for (const piece of profile(part)) {
-      for (const [t, r] of [[piece.t0, piece.r0], [piece.t1, piece.r1]] as const) {
-        const along = t * part.heightM;
-        for (const side of [-1, 1]) points.push({ x: ox + ax * along + px * r * side, y: oy + ay * along + py * r * side });
+      const a0 = piece.t0 * part.heightM;
+      const a1 = piece.t1 * part.heightM;
+      // Round the piece: start end, one side, far end, other side.
+      for (const [along, r, side] of [[a0, piece.r0, -1], [a0, piece.r0, 1], [a1, piece.r1, 1], [a1, piece.r1, -1]] as const) {
+        out.push(ox + ax * along + px * r * side, oy + ay * along + py * r * side);
       }
     }
   }
-  const hull = resampled(convexHull(points), 64);
-  hulls.set(assembly, hull);
-  return hull;
+  const quads = Float64Array.from(out);
+  silhouettes.set(assembly, quads);
+  return quads;
 }
 
 /** A closed outline with `count` points evenly spaced along it (the same shape, finer). */

@@ -84,11 +84,12 @@ describe('flowFx re-entry effects', () => {
     expect(Math.abs(tailNext - tailA)).toBeLessThan(1.0);
     expect(Math.abs(nextGlow.calls[0]!.alpha - aGlow.calls[0]!.alpha)).toBeLessThan(0.04);
 
-    // Along-hull rim strips vary in colour and brightness within a single frame.
-    const rimColors = new Set(aCore.calls.filter((c) => c.color !== undefined).map((c) => c.color));
-    const rimAlphas = new Set(aCore.calls.filter((c) => c.color !== undefined).map((c) => c.alpha.toFixed(3)));
-    expect(rimColors.size).toBeGreaterThan(3);
-    expect(rimAlphas.size).toBeGreaterThan(3);
+    // 2026-12-17: the rim is one continuous strip (no overlapping pieces, so no bright seams), coloured by a gradient along
+    // the flow: the first core shape, out along the face and back, two points per face sample.
+    const rim = aCore.calls[0]!;
+    expect(rim.fill).toBeDefined();
+    expect(rim.pts.length).toBe(24 * 2 * 2);
+    expect(aCore.calls.filter((c) => c.color !== undefined).length).toBe(0);
   });
 
   it('keeps the hot leading edge ripple-free and uses fewer thin streak lines', () => {
@@ -104,10 +105,8 @@ describe('flowFx re-entry effects', () => {
     // Leading-face envelope points (first 24 vertices = 48 coordinates) are identical with or without flicker.
     expect(activeGlow.calls[0]!.pts.slice(0, 48)).toEqual(steadyGlow.calls[0]!.pts.slice(0, 48));
 
-    // Rim strip polygons on core have identical geometry (no thickness ripples).
-    const steadyRims = steadyCore.calls.filter((c) => c.color !== undefined).map((c) => c.pts);
-    const activeRims = activeCore.calls.filter((c) => c.color !== undefined).map((c) => c.pts);
-    expect(activeRims).toEqual(steadyRims);
+    // The rim strip (the first core shape) has identical geometry (no thickness ripples).
+    expect(activeCore.calls[0]!.pts).toEqual(steadyCore.calls[0]!.pts);
 
     // Aero streaks emit only 2 clean flank rays.
     const aero = mockGraphics();

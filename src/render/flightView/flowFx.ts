@@ -44,6 +44,21 @@ export function flowShape(outline: readonly Vec2[], centre: Vec2, flow: Vec2, si
   return { points, front: Math.min(...xs), back: Math.max(...xs), midY: (minY + maxY) / 2, halfWidth: Math.max(0.2, (maxY - minY) / 2), sizeM };
 }
 
+/** A shape from outline points already in the flow frame (x downstream, y across), such as an eased outline. */
+export function flowShapeOf(points: readonly Vec2[], sizeM: number): FlowShape {
+  let front = Infinity;
+  let back = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const p of points) {
+    if (p.x < front) front = p.x;
+    if (p.x > back) back = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  return { points, front, back, midY: (minY + maxY) / 2, halfWidth: Math.max(0.2, (maxY - minY) / 2), sizeM };
+}
+
 /** The rotation that turns the flow frame into the world (its x axis along −flow). */
 export const flowRotation = (flow: Vec2): number => Math.atan2(-flow.y, -flow.x);
 
@@ -102,6 +117,17 @@ const SPARK: readonly Stop[] = [
   [0, 'rgba(255,255,255,0)'],
   [0.6, 'rgba(255,240,230,0.9)'],
   [1, 'rgba(255,255,255,0)'],
+];
+/** The hot rim and its halo, drawn as one continuous strip each (2026-12-17), coloured from the leading point back. */
+const RIM: readonly Stop[] = [
+  [0, 'rgba(255,250,240,1)'],
+  [0.4, 'rgba(255,232,186,0.96)'],
+  [1, 'rgba(255,206,232,0.8)'],
+];
+const HALO: readonly Stop[] = [
+  [0, 'rgba(255,172,78,1)'],
+  [0.45, 'rgba(255,104,40,0.9)'],
+  [1, 'rgba(255,74,150,0.7)'],
 ];
 const AIR_ENVELOPE: readonly Stop[] = [
   [0, 'rgba(255,255,255,0.62)'],
@@ -169,14 +195,6 @@ function turbulence(timeS: number, seed: number, offset: number, active: boolean
   return 0.55 * Math.sin(timeS * 4.3 + p) + 0.3 * Math.sin(timeS * 8.9 + p * 1.9) + 0.15 * Math.sin(timeS * 15.1 + p * 3.1);
 }
 
-function lerpHex(a: number, b: number, t: number): number {
-  const k = clamp01(t);
-  const r = Math.round(((a >> 16) & 0xff) + (((b >> 16) & 0xff) - ((a >> 16) & 0xff)) * k);
-  const g = Math.round(((a >> 8) & 0xff) + (((b >> 8) & 0xff) - ((a >> 8) & 0xff)) * k);
-  const bl = Math.round((a & 0xff) + ((b & 0xff) - (a & 0xff)) * k);
-  return (r << 16) | (g << 8) | bl;
-}
-
 /** A cheap repeatable value in [0, 1) for blob `n`, so shapes waver but do not jump about. */
 const hash = (n: number): number => {
   const v = Math.sin(n * 12.9898) * 43758.5453;
@@ -227,6 +245,22 @@ function widestX(shape: FlowShape): number {
   return wSum > 0 ? wx / wSum : (shape.front + shape.back) * 0.5;
 }
 
+/** What every effect is anchored to, worked out once per frame from one shape so the pieces move together. */
+export interface FlowGeometry {
+  /** The leading face, sampled across the flow from low y to high y. */
+  readonly face: readonly Vec2[];
+  /** The nose: where the shock cone starts (a pointed tip, or the middle of a flat face). */
+  readonly nose: Vec2;
+  /** How far downstream the widest cross-section sits: where the vapor shell starts. */
+  readonly widestX: number;
+}
+
+export function flowGeometry(shape: FlowShape): FlowGeometry | null {
+  const face = frontProfile(shape, 24);
+  if (face.length < 2) return null;
+  return { face, nose: leadingAnchor(face, shape), widestX: widestX(shape) };
+}
+
 export interface ReentryFx {
   readonly strength: number;
   readonly timeS: number;
@@ -234,18 +268,50 @@ export interface ReentryFx {
   readonly seed: number;
 }
 
-/** Re-entry plasma: `glow` is blurred heavily and added, `core` lightly blurred and added. */
-export function drawReentryFx(glow: Graphics, core: Graphics, shape: FlowShape, fx: ReentryFx): void {
+/** Sizes shared by every piece of the re-entry effect at one moment. */
+interface ReentryLook {
+  readonly s: number;
+  readonly fade: number;
+  readonly length: number;
+  readonly spread: number;
+  readonly bright: number;
+  readonly colorShift: number;
+  readonly turb: (offset: number) => number;
+}
+
+function reentryLook(shape: FlowShape, fx: ReentryFx): ReentryLook {
   const s = Math.min(1, Math.max(0, fx.strength));
-  if (s <= 0.003 || shape.points.length < 3) return;
-  const fade = Math.min(1, 1.4 * Math.sqrt(s));
-  const face = frontProfile(shape, 24);
-  if (face.length < 2) return;
   const turb = (offset: number): number => turbulence(fx.timeS, fx.seed, offset, fx.flicker);
-  const length = shape.sizeM * (1.2 + 7 * s) * (1 + 0.08 * turb(0.3));
-  const spread = (1.15 + 0.55 * s) * (1 + 0.05 * turb(2.1));
-  const bright = 1 + 0.1 * turb(4.7);
-  const colorShift = 0.5 + 0.5 * turb(8.9);
+  return {
+    s,
+    fade: Math.min(1, 1.4 * Math.sqrt(s)),
+    length: shape.sizeM * (1.2 + 7 * s) * (1 + 0.08 * turb(0.3)),
+    spread: (1.15 + 0.55 * s) * (1 + 0.05 * turb(2.1)),
+    bright: 1 + 0.1 * turb(4.7),
+    colorShift: 0.5 + 0.5 * turb(8.9),
+    turb,
+  };
+}
+
+/** The envelope's length and spread at this moment: the shader draws the same sizes as the simple shapes. */
+export function reentrySizes(shape: FlowShape, fx: ReentryFx): { length: number; spread: number; bright: number; colorShift: number; fade: number } {
+  const { length, spread, bright, colorShift, fade } = reentryLook(shape, fx);
+  return { length, spread, bright, colorShift, fade };
+}
+
+/** Re-entry plasma: `glow` is blurred heavily and added, `core` lightly blurred and added. */
+export function drawReentryFx(glow: Graphics, core: Graphics, shape: FlowShape, fx: ReentryFx, geometry: FlowGeometry | null = flowGeometry(shape)): void {
+  if (fx.strength <= 0.003 || shape.points.length < 3 || !geometry) return;
+  drawReentryBody(glow, core, shape, fx, geometry);
+  drawReentryParticles(glow, core, shape, fx, geometry);
+}
+
+/** The envelope, the hot rim and its halo: the parts the shader draws instead when it can (`flowShader.ts`). */
+export function drawReentryBody(glow: Graphics, core: Graphics, shape: FlowShape, fx: ReentryFx, geometry: FlowGeometry): void {
+  const look = reentryLook(shape, fx);
+  const { s, fade, length, spread, bright, colorShift, turb } = look;
+  if (s <= 0.003) return;
+  const face = geometry.face;
   const hullDepth = Math.max(0.1, shape.back - shape.front);
 
   // The envelope: steady, ripple-free leading face swept back and flaring gently toward the tail.
@@ -276,6 +342,26 @@ export function drawReentryFx(glow: Graphics, core: Graphics, shape: FlowShape, 
     glow.poly(poly).fill({ fill: accentFill, alpha: accentAlpha });
   }
 
+  // The white-hot rim and the orange-magenta halo on the leading face (2026-12-17): one continuous strip each, so no seams
+  // where pieces overlap. Thickness tapers to nothing where the face turns away from the flow; colour runs along the flow.
+  const baseThick = shape.sizeM * (0.03 + 0.07 * s);
+  const thickAt = face.map((p) => baseThick * clamp01(1 - (p.x - shape.front) / (hullDepth * 0.65)));
+  const rim: number[] = [];
+  const halo: number[] = [];
+  for (let i = 0; i < face.length; i += 1) rim.push(face[i]!.x - thickAt[i]!, face[i]!.y);
+  for (let i = face.length - 1; i >= 0; i -= 1) rim.push(face[i]!.x + thickAt[i]! * 0.2, face[i]!.y);
+  for (let i = 0; i < face.length; i += 1) halo.push(face[i]!.x - thickAt[i]! * 2.8, face[i]!.y);
+  for (let i = face.length - 1; i >= 0; i -= 1) halo.push(face[i]!.x + thickAt[i]! * 0.6, face[i]!.y);
+  const shimmer = turb(2.3);
+  core.poly(rim).fill({ fill: along('rim', RIM), alpha: clamp01(fade * (0.82 + 0.12 * shimmer)) });
+  glow.poly(halo).fill({ fill: along('halo', HALO), alpha: clamp01(fade * (0.44 + 0.12 * shimmer)) });
+}
+
+/** Rays and sparks streaming back from the leading face: drawn as shapes on either path. */
+export function drawReentryParticles(glow: Graphics, core: Graphics, shape: FlowShape, fx: ReentryFx, geometry: FlowGeometry): void {
+  const { s, fade, length, spread, turb } = reentryLook(shape, fx);
+  if (s <= 0.003) return;
+  const face = geometry.face;
   // Fewer, softer rays streaming back from the leading face, lighter over the middle so the hull shows through.
   const rays = 5;
   const rayFills = [along('plasma-ray', PLASMA_RAY), along('plasma-ray-warm', PLASMA_RAY_WARM), along('plasma-ray-violet', PLASMA_RAY_VIOLET)] as const;
@@ -291,32 +377,6 @@ export function drawReentryFx(glow: Graphics, core: Graphics, shape: FlowShape, 
     const alpha = clamp01(0.58 * fade * edgeWeight * (1 + 0.14 * turb(k * 6.7 + 0.8)));
     const fill = rayFills[(k + (local > 0.25 ? 1 : local < -0.25 ? 2 : 0)) % 3]!;
     ray(glow, at.x, at.y, reach, width, drift, fill, alpha);
-  }
-
-  // Smooth, ripple-free white-hot rim and orange-magenta halo on the leading face.
-  const baseThick = shape.sizeM * (0.03 + 0.07 * s);
-  const thickAt = face.map((p) => {
-    const expose = clamp01(1 - (p.x - shape.front) / (hullDepth * 0.65));
-    return baseThick * expose;
-  });
-  for (let i = 0; i < face.length - 1; i += 1) {
-    const a = face[i]!;
-    const b = face[i + 1]!;
-    const tA = thickAt[i]!;
-    const tB = thickAt[i + 1]!;
-    if (tA + tB <= 1e-4) continue;
-    const u = (i + 0.5) / (face.length - 1);
-    const expose = clamp01(1 - ((a.x + b.x) * 0.5 - shape.front) / (hullDepth * 0.65));
-    const segBright = turb(u * 4.5 + 2.3);
-    const segColor = clamp01(0.5 + 0.35 * (expose - 0.5) + 0.25 * turb(u * 5.2 + 6.4));
-    const rimColor = segColor < 0.5 ? lerpHex(0xffd890, 0xfff8ec, segColor * 2) : lerpHex(0xfff8ec, 0xffd0ea, (segColor - 0.5) * 2);
-    const haloColor = segColor < 0.5 ? lerpHex(0xff6020, 0xffa848, segColor * 2) : lerpHex(0xffa848, 0xff4898, (segColor - 0.5) * 2);
-    core
-      .poly([a.x - tA, a.y, b.x - tB, b.y, b.x + tB * 0.2, b.y, a.x + tA * 0.2, a.y])
-      .fill({ color: rimColor, alpha: clamp01(fade * expose * (0.82 + 0.12 * segBright)) });
-    glow
-      .poly([a.x - tA * 2.8, a.y, b.x - tB * 2.8, b.y, b.x + tB * 0.6, b.y, a.x + tA * 0.6, a.y])
-      .fill({ color: haloColor, alpha: clamp01(fade * expose * (0.44 + 0.12 * segBright)) });
   }
 
   // Sparks: fast bright streaks tearing off the leading face and fading quickly downstream.
@@ -351,15 +411,18 @@ export interface AeroFx {
 }
 
 /** Mach effects: translucent white swept shapes on a lightly blurred layer. */
-export function drawAeroFx(g: Graphics, shape: FlowShape, fx: AeroFx): void {
-  if (shape.points.length < 3 || fx.vapor + fx.shock + fx.streaks < 0.005) return;
-  const wave = (rate: number, phase: number): number => (fx.flicker ? Math.sin(fx.timeS * rate + phase + fx.seed) : 0);
-  const face = frontProfile(shape, 24);
-  if (face.length < 2) return;
+export function drawAeroFx(g: Graphics, shape: FlowShape, fx: AeroFx, geometry: FlowGeometry | null = flowGeometry(shape)): void {
+  if (shape.points.length < 3 || fx.vapor + fx.shock + fx.streaks < 0.005 || !geometry) return;
+  drawAeroBody(g, shape, fx, geometry);
+  drawAeroStreaks(g, shape, fx, geometry);
+}
 
+/** The vapor shell and the shock envelope: the parts the shader draws instead when it can. Both hang from the same geometry. */
+export function drawAeroBody(g: Graphics, shape: FlowShape, fx: AeroFx, geometry: FlowGeometry): void {
+  const wave = (rate: number, phase: number): number => (fx.flicker ? Math.sin(fx.timeS * rate + phase + fx.seed) : 0);
   if (fx.vapor > 0.005) {
     // A vapor shell: from the widest part, a smooth bell flaring back and fading.
-    const x0 = widestX(shape);
+    const x0 = geometry.widestX;
     const length = shape.sizeM * (0.8 + 0.5 * fx.vapor) * (1 + 0.025 * wave(3.5, 0));
     const w0 = shape.halfWidth * 1.05;
     const w1 = shape.halfWidth * (2.1 + 0.4 * fx.vapor);
@@ -370,18 +433,23 @@ export function drawAeroFx(g: Graphics, shape: FlowShape, fx: AeroFx): void {
   }
 
   if (fx.shock > 0.005) {
-    // The shock envelope: from just ahead of the nose, opening at the Mach angle, faint and smooth.
+    // The shock envelope: from just ahead of the nose (one point for both its position and its aim), opening at the Mach angle.
     const mu = Math.asin(Math.min(1, 1 / Math.max(1.0001, fx.mach)));
     const length = shape.sizeM * 2.2;
-    const nose = leadingAnchor(face, shape);
-    const x0 = shape.front - shape.sizeM * 0.04;
+    const nose = geometry.nose;
+    const x0 = nose.x - shape.sizeM * 0.04;
     const open = Math.tan(mu) * length;
     const pts: number[] = [x0, nose.y];
     for (const t of [0.15, 0.4, 0.7, 1]) pts.push(x0 + length * t, nose.y + open * t);
     for (const t of [1, 0.7, 0.4, 0.15]) pts.push(x0 + length * t, nose.y - open * t);
     g.poly(pts).fill({ fill: along('air-envelope', AIR_ENVELOPE), alpha: 0.75 * fx.shock });
   }
+}
 
+/** Two thin rays off the shoulders at high dynamic pressure: drawn as shapes on either path. */
+export function drawAeroStreaks(g: Graphics, shape: FlowShape, fx: AeroFx, geometry: FlowGeometry): void {
+  const wave = (rate: number, phase: number): number => (fx.flicker ? Math.sin(fx.timeS * rate + phase + fx.seed) : 0);
+  const face = geometry.face;
   if (fx.streaks > 0.005) {
     // Two clean flank rays streaming off the shoulders, sampled continuously from the front profile.
     const flanks = [0.1, 0.9] as const;

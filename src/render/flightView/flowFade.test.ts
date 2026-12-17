@@ -77,3 +77,22 @@ describe('FlowFadeTracker', () => {
     expect(aAfterClear.reentry).toBe(0);
   });
 });
+
+describe('flow direction (2026-12-17)', () => {
+  it('turns toward a new airflow over about 0.1 s instead of jumping, the shorter way round', () => {
+    const tracker = new FlowFadeTracker();
+    const target = { reentry: 0.5, vapor: 0, shock: 0, streaks: 0 };
+    tracker.sample('v', target, 0, { x: 1, y: 0 });
+    const oneFrame = tracker.sample('v', target, 1 / 60, { x: 0, y: 1 }).flow!;
+    const angle = Math.atan2(oneFrame.y, oneFrame.x);
+    expect(angle).toBeGreaterThan(0.05);
+    expect(angle).toBeLessThan(0.4);
+    expect(Math.hypot(oneFrame.x, oneFrame.y)).toBeCloseTo(1, 9);
+    const later = tracker.sample('v', target, 0.6, { x: 0, y: 1 }).flow!;
+    expect(Math.atan2(later.y, later.x)).toBeCloseTo(Math.PI / 2, 2);
+    // Across the ±180° seam it goes the short way.
+    tracker.seed('w', target, 0, { x: -1, y: 0.01 });
+    const seam = tracker.sample('w', target, 1 / 60, { x: -1, y: -0.01 }).flow!;
+    expect(seam.x).toBeLessThan(-0.99);
+  });
+});

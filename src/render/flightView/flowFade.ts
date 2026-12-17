@@ -9,6 +9,9 @@ export const FLOW_RISE_TAU_S = 0.12;
 /** Exponential decay time constant when aero/re-entry targets drop (~1 s from 1 to cutoff). */
 export const FLOW_FALL_TAU_S = 0.2;
 
+/** Time constant for the flow direction turning toward the new airflow (seconds, 2026-12-17): the effects swing round smoothly. */
+export const FLOW_DIR_TAU_S = 0.1;
+
 /** Visibility cutoff below which decaying effects snap cleanly to 0. */
 export const FLOW_CUTOFF = 0.003;
 
@@ -22,7 +25,7 @@ export interface FlowStrengths {
 
 /** Smoothed draw-side flow state for one vessel at the current frame. */
 export interface FlowFadeSample extends FlowStrengths {
-  /** Last non-null flow direction seen for this vessel (kept while fading out after atmosphere exit). */
+  /** The flow direction (unit), turned smoothly toward the newest airflow and kept while fading out after atmosphere exit. */
   readonly flow: Vec2 | null;
   /** Whether any effect is still above `FLOW_CUTOFF` and should be drawn. */
   readonly active: boolean;
@@ -66,7 +69,7 @@ export class FlowFadeTracker {
         vapor: clamp01(target.vapor),
         shock: clamp01(target.shock),
         streaks: clamp01(target.streaks),
-        flow: flow ? { x: flow.x, y: flow.y } : null,
+        flow: flow ? unit(flow) : null,
         lastTimeS: nowS,
       };
       this.vessels.set(vesselId, state);
@@ -77,7 +80,7 @@ export class FlowFadeTracker {
     prev.vapor = easeChannel(prev.vapor, target.vapor, dtS);
     prev.shock = easeChannel(prev.shock, target.shock, dtS);
     prev.streaks = easeChannel(prev.streaks, target.streaks, dtS);
-    if (flow) prev.flow = { x: flow.x, y: flow.y };
+    if (flow) prev.flow = prev.flow ? turnToward(prev.flow, flow, dtS) : unit(flow);
     prev.lastTimeS = nowS;
     return toSample(prev);
   }
@@ -105,6 +108,22 @@ export class FlowFadeTracker {
   clear(): void {
     this.vessels.clear();
   }
+}
+
+function unit(v: Vec2): Vec2 {
+  const length = Math.hypot(v.x, v.y);
+  return length > 1e-12 ? { x: v.x / length, y: v.y / length } : { x: 1, y: 0 };
+}
+
+/** Turns unit direction `from` toward `to` along the shorter way, easing with `FLOW_DIR_TAU_S`. */
+export function turnToward(from: Vec2, to: Vec2, dtS: number): Vec2 {
+  const target = unit(to);
+  if (dtS <= 0) return from;
+  const delta = Math.atan2(from.x * target.y - from.y * target.x, from.x * target.x + from.y * target.y);
+  const turned = delta * (1 - Math.exp(-dtS / FLOW_DIR_TAU_S));
+  const c = Math.cos(turned);
+  const s = Math.sin(turned);
+  return { x: from.x * c - from.y * s, y: from.x * s + from.y * c };
 }
 
 function toSample(state: VesselFlowState): FlowFadeSample {

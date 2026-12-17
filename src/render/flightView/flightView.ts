@@ -27,7 +27,8 @@ import { plumeVisible, stepPlumeEase, type PlumeEase } from './plumeEase';
 import { SkyLayer } from './sky';
 import { placeOutline, vesselOutline } from './reentry';
 import { aeroTargets } from './aero';
-import { drawAeroFx, drawReentryFx, flowRotation, flowShape, type FlowShape } from './flowFx';
+import { drawAeroFx, drawReentryFx, flowGeometry, flowRotation, flowShape, flowShapeOf, type FlowGeometry, type FlowShape } from './flowFx';
+import { OutlineEase } from './outlineEase';
 import { FlowFadeTracker } from './flowFade';
 import { terrainHeightM } from '../../sim/bodies/terrain';
 import { AMBIENT, PartLightingFilter, lightInDrawing, litShapes } from '../partLighting';
@@ -372,6 +373,7 @@ export class FlightView {
       this.emitters.reset();
       // A jump in time (a load, a revert): no glow carries over from before it.
       this.flowFade.clear();
+      this.outlineEase.clear();
       this.lastMach.clear();
       this.aeroEase.clear();
     }
@@ -610,7 +612,8 @@ export class FlightView {
       // No hard cut-offs: speed fades the effect in between 600 and 1,100 m/s.
       const reentryTarget = Math.min(1, Math.max(ram, fromHeat)) * smoothstep(600, 1100, speed);
       const airFlow = { x: Math.cos(vessel.airflowRad), y: Math.sin(vessel.airflowRad) };
-      const fade = this.flowFade.sample(vessel.id, { reentry: reentryTarget, ...wanted }, performance.now() / 1000, inAir || reentryTarget > 0 ? airFlow : null);
+      const nowS = performance.now() / 1000;
+      const fade = this.flowFade.sample(vessel.id, { reentry: reentryTarget, ...wanted }, nowS, inAir || reentryTarget > 0 ? airFlow : null);
       this.lastReentry.set(vessel.id, fade.reentry);
       if (inAir) this.lastMach.set(vessel.id, vessel.mach!);
       const flow = fade.flow ?? airFlow;
@@ -620,22 +623,30 @@ export class FlightView {
         g.position.set(centre.x, centre.y);
         g.rotation = rotation;
       }
-      const shape = (): FlowShape => flowShape(placeOutline(vesselOutline(sprite.assembly!), centre, vessel.angleRad, vessel.comAcrossM, vessel.comM), centre, flow, Math.max(2, sprite.heightM * 0.5));
-      let placed: FlowShape | null = null;
+      // 2026-12-17: the outline in the flow frame is eased over about 0.1 s (`outlineEase.ts`), and every piece hangs from one
+      // geometry worked out from it, so a turn moves the effects smoothly and together.
+      const sizeM = Math.max(2, sprite.heightM * 0.5);
+      const shape = (): { shape: FlowShape; geometry: FlowGeometry | null } => {
+        const target = flowShape(placeOutline(vesselOutline(sprite.assembly!), centre, vessel.angleRad, vessel.comAcrossM, vessel.comM), centre, flow, sizeM);
+        const eased = flowShapeOf(this.outlineEase.sample(vessel.id, target.points, nowS), sizeM);
+        return { shape: eased, geometry: flowGeometry(eased) };
+      };
+      let placed: { shape: FlowShape; geometry: FlowGeometry | null } | null = null;
       // Mach and aero effects; weaker while re-entry takes over.
       const { vapor, shock, streaks } = fade;
       if (!vessel.debris && vapor + shock + streaks > 0.005) {
         placed ??= shape();
-        drawAeroFx(fx.aero, placed, { mach: this.lastMach.get(vessel.id) ?? vessel.mach ?? 1, vapor, shock, streaks, timeS: frame.timeS, flicker: this.flicker, seed: vessel.id.length * 2.11 });
+        drawAeroFx(fx.aero, placed.shape, { mach: this.lastMach.get(vessel.id) ?? vessel.mach ?? 1, vapor, shock, streaks, timeS: frame.timeS, flicker: this.flicker, seed: vessel.id.length * 2.11 }, placed.geometry);
       }
       const strength = fade.reentry;
       if (strength > 0.02) this.plasmaGlow.set(vessel.id, { strength, flowX: flow.x, flowY: flow.y });
       else this.plasmaGlow.delete(vessel.id);
       if (strength < 0.004) continue;
       placed ??= shape();
-      drawReentryFx(fx.glow, fx.core, placed, { strength, timeS: frame.timeS, flicker: this.flicker, seed: vessel.id.length * 1.37 });
+      drawReentryFx(fx.glow, fx.core, placed.shape, { strength, timeS: frame.timeS, flicker: this.flicker, seed: vessel.id.length * 1.37 }, placed.geometry);
     }
     this.flowFade.prune(seen);
+    this.outlineEase.prune(seen);
     for (const id of this.lastMach.keys()) if (!seen.has(id)) this.lastMach.delete(id);
     for (const id of this.lastReentry.keys()) if (!seen.has(id)) this.lastReentry.delete(id);
     for (const id of this.plasmaGlow.keys()) if (!seen.has(id)) this.plasmaGlow.delete(id);
@@ -724,6 +735,7 @@ export class FlightView {
 
   /** Re-entry and aero strengths per vessel, eased and faded out after the air (Gemini wave 3, job 3-1). */
   private readonly flowFade = new FlowFadeTracker();
+  private readonly outlineEase = new OutlineEase();
   /** Each vessel's re-entry strength as last drawn (aero effects weaken under it) and its last Mach in the air. */
   private readonly lastReentry = new Map<string, number>();
   private readonly lastMach = new Map<string, number>();
