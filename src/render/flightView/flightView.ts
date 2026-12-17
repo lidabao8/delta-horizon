@@ -1216,13 +1216,16 @@ function drawAeroShader(aero: FlowFxQuad, rows: FlowRows, shape: FlowShape, geom
   let x1 = -Infinity;
   let y0 = Infinity;
   let y1 = -Infinity;
+  // The shock is a cone at the Mach angle from every point of the face (fix round, 2026-12-17); near Mach 1 the angle is
+  // held to a slope of 1.2 so the cone stays on screen, and it stands a little ahead of the face.
+  const slope = Math.min(1.2, Math.max(0.1, sizes.tanMach));
   if (fx.shock > 0.005) {
-    const open = 1 + (sizes.tanMach * sizes.shockLength) / halfW;
-    const reach = Math.max(rows.yMax - noseY, noseY - rows.yMin) * open;
-    x0 = Math.min(x0, rows.frontMin - 0.04 * shape.sizeM - pad);
+    const standoff = 0.04 * shape.sizeM;
+    const reach = slope * (sizes.shockLength + standoff);
+    x0 = Math.min(x0, rows.frontMin - standoff - pad);
     x1 = Math.max(x1, rows.frontMin + sizes.shockLength);
-    y0 = Math.min(y0, noseY - reach - pad);
-    y1 = Math.max(y1, noseY + reach + pad);
+    y0 = Math.min(y0, rows.yMin - reach - pad);
+    y1 = Math.max(y1, rows.yMax + reach + pad);
   }
   if (fx.vapor > 0.005) {
     const across = halfW * sizes.vaporFlare * 1.05 + pad;
@@ -1232,7 +1235,7 @@ function drawAeroShader(aero: FlowFxQuad, rows: FlowRows, shape: FlowShape, geom
     y1 = Math.max(y1, midY + across);
   }
   aero.setRows(rows);
-  aero.setAero(fx.vapor, fx.shock, sizes.tanMach, geometry.widestX, sizes.vaporLength, sizes.vaporFlare, sizes.shockLength, noseY);
+  aero.setAero(fx.vapor, fx.shock, slope, geometry.widestX, sizes.vaporLength, sizes.vaporFlare, sizes.shockLength, noseY);
   aero.setDomain(x0, y0, x1, y1);
   aero.visible = true;
 }
