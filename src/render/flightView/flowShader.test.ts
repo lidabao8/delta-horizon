@@ -27,4 +27,12 @@ describe('flow shader sources', () => {
     expect(program.fragment).not.toContain('gl_FragColor');
     expect(program.vertex).not.toContain('#define in attribute');
   });
+
+  // 2026-12-17 (third round): the face is one continuous line and the plasma and air streaks are a texture that moves on
+  // wall-clock time, so the shader needs the animation uniform; the single-nearest-face pick, which jumped between pieces, is gone.
+  it('read the animation uniform and build the face from continuous pieces', () => {
+    expect(flowShaderSource.fragment).toContain('uniform vec4 uAnim;');
+    expect(flowShaderSource.fragment).toContain('facePiece(');
+    expect(flowShaderSource.fragment).not.toContain('nearestFace(');
+  });
 });
