@@ -387,13 +387,16 @@ export function drawReentryParticles(glow: Graphics, core: Graphics, shape: Flow
     const drift = out * shape.halfWidth * 0.35 * s + shape.halfWidth * 0.04 * turb(k * 4.3 + 2.9);
     const edgeWeight = 0.5 + 0.5 * Math.min(1, Math.abs(out));
     const alpha = clamp01(0.58 * fade * edgeWeight * (1 + 0.14 * turb(k * 6.7 + 0.8)));
-    const fill = rayFills[(k + (local > 0.25 ? 1 : local < -0.25 ? 2 : 0)) % 3]!;
+    // Each ray keeps one colour: switching colour as the turbulence crossed a level made rays jump (2026-12-17).
+    const fill = rayFills[k % 3]!;
     ray(glow, at.x, at.y, reach, width, drift, fill, alpha);
   }
 
   // Sparks: fast bright streaks tearing off the leading face and fading quickly downstream.
-  const sparks = Math.round(3 + 6 * s);
-  for (let k = 0; k < sparks; k += 1) {
+  // A fractional count: the last spark fades in and out with strength instead of popping (2026-12-17).
+  const count = 3 + 6 * s;
+  for (let k = 0; k < Math.ceil(count); k += 1) {
+    const weight = clamp01(count - k);
     const rate = 2.6 + hash(k) * 3.0;
     const life = fx.timeS * rate + hash(k * 7.7);
     const phase = ((life % 1) + 1) % 1;
@@ -406,7 +409,8 @@ export function drawReentryParticles(glow: Graphics, core: Graphics, shape: Flow
     const y = origin.y + across * shape.halfWidth * spread * 0.95 * phase;
     const len = shape.sizeM * (0.4 + 0.5 * hash(k * 2.9 + generation)) * (1 - 0.45 * phase);
     const w = shape.sizeM * 0.03;
-    const alpha = clamp01(fade * 1.3) * Math.pow(1 - phase, 2.6);
+    // Each spark fades in over its first tenth of life as well as out, so none appears at full brightness.
+    const alpha = clamp01(fade * 1.3) * weight * Math.min(1, phase / 0.1) * Math.pow(1 - phase, 2.6);
     if (alpha <= 0.01) continue;
     core.poly([x, y - w, x + len, y, x, y + w, x - len * 0.15, y]).fill({ fill: along('spark', SPARK), alpha });
   }

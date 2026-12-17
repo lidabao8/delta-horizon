@@ -52,8 +52,10 @@ uniform vec4 uLook;
 uniform vec4 uLook2;
 // Aero: vapor, shock, tan(Mach angle), widest x.
 uniform vec4 uAero;
-// Aero: vapor length, vapor flare (outer width over inner), shock length, nose y.
+// Aero: vapor length, vapor flare (outer width over inner), shock length, air streaks.
 uniform vec4 uAero2;
+// Animation: wall-clock time (s), how much the texture moves (0 with reduced flashing), seed, unused.
+uniform vec4 uAnim;
 
 const int ROWS = ${FLOW_ROWS};
 const float EMPTY = 1.0e4;
@@ -93,12 +95,15 @@ float sideCover(float y, float aa) {
 vec4 over(vec4 a, vec4 b) { return a + b * (1.0 - a.a); }
 vec4 pm(vec3 rgb, float a) { return vec4(rgb * a, a); }
 
+// Between two colour stops, eased so the colour has no corner at a stop (a plain straight blend shows a band there).
+vec4 ease(vec4 a, vec4 b, float f) { return mix(a, b, smoothstep(0.0, 1.0, clamp(f, 0.0, 1.0))); }
+
 // Five-stop ramps (straight colour, alpha), the same stops as the shapes' gradients.
 vec4 ramp(float t, vec4 c0, vec4 c1, vec4 c2, vec4 c3, vec4 c4, vec3 o) {
-  if (t < o.x) return mix(c0, c1, t / o.x);
-  if (t < o.y) return mix(c1, c2, (t - o.x) / (o.y - o.x));
-  if (t < o.z) return mix(c2, c3, (t - o.y) / (o.z - o.y));
-  return mix(c3, c4, clamp((t - o.z) / (1.0 - o.z), 0.0, 1.0));
+  if (t < o.x) return ease(c0, c1, t / o.x);
+  if (t < o.y) return ease(c1, c2, (t - o.x) / (o.y - o.x));
+  if (t < o.z) return ease(c2, c3, (t - o.y) / (o.z - o.y));
+  return ease(c3, c4, (t - o.z) / (1.0 - o.z));
 }
 vec4 envelopeBase(float t) {
   return ramp(t, vec4(1.0, 0.925, 0.784, 0.88), vec4(1.0, 0.588, 0.275, 0.56), vec4(1.0, 0.353, 0.471, 0.35), vec4(0.667, 0.275, 0.902, 0.22), vec4(0.353, 0.235, 0.784, 0.0), vec3(0.09, 0.3, 0.6));
@@ -110,13 +115,13 @@ vec4 envelopeViolet(float t) {
   return ramp(t, vec4(1.0, 0.863, 0.824, 0.82), vec4(1.0, 0.451, 0.412, 0.5), vec4(0.863, 0.294, 0.725, 0.33), vec4(0.529, 0.216, 0.922, 0.22), vec4(0.275, 0.176, 0.725, 0.0), vec3(0.14, 0.4, 0.7));
 }
 vec4 rimColor(float u) {
-  return u < 0.4 ? mix(vec4(1.0, 0.98, 0.941, 1.0), vec4(1.0, 0.91, 0.729, 0.96), u / 0.4) : mix(vec4(1.0, 0.91, 0.729, 0.96), vec4(1.0, 0.808, 0.91, 0.8), (u - 0.4) / 0.6);
+  return u < 0.4 ? ease(vec4(1.0, 0.98, 0.941, 1.0), vec4(1.0, 0.91, 0.729, 0.96), u / 0.4) : ease(vec4(1.0, 0.91, 0.729, 0.96), vec4(1.0, 0.808, 0.91, 0.8), (u - 0.4) / 0.6);
 }
 vec4 haloColor(float u) {
-  return u < 0.45 ? mix(vec4(1.0, 0.675, 0.306, 1.0), vec4(1.0, 0.408, 0.157, 0.9), u / 0.45) : mix(vec4(1.0, 0.408, 0.157, 0.9), vec4(1.0, 0.29, 0.588, 0.7), (u - 0.45) / 0.55);
+  return u < 0.45 ? ease(vec4(1.0, 0.675, 0.306, 1.0), vec4(1.0, 0.408, 0.157, 0.9), u / 0.45) : ease(vec4(1.0, 0.408, 0.157, 0.9), vec4(1.0, 0.29, 0.588, 0.7), (u - 0.45) / 0.55);
 }
 vec4 airColor(float t) {
-  return t < 0.25 ? mix(vec4(1.0, 1.0, 1.0, 0.62), vec4(0.922, 0.949, 1.0, 0.24), t / 0.25) : mix(vec4(0.922, 0.949, 1.0, 0.24), vec4(0.863, 0.91, 1.0, 0.0), clamp((t - 0.25) / 0.75, 0.0, 1.0));
+  return t < 0.25 ? ease(vec4(1.0, 1.0, 1.0, 0.62), vec4(0.922, 0.949, 1.0, 0.24), t / 0.25) : ease(vec4(0.922, 0.949, 1.0, 0.24), vec4(0.863, 0.91, 1.0, 0.0), (t - 0.25) / 0.75);
 }
 
 float rowY(int j) { return uSpan.x + (uSpan.y - uSpan.x) * float(j) / float(ROWS - 1); }
@@ -140,63 +145,105 @@ float bodyMask(vec2 p, vec2 r, float aa) {
   return smoothstep(r.x - aa, r.x + aa, p.x) * (1.0 - smoothstep(r.y - aa, r.y + aa, p.x)) * sideCover(p.y, aa);
 }
 
-// The face the air meets (2026-12-17, fix round): the line through the rows' fronts. For p outside the silhouette, the nearest
-// point on that line, weighted by how exposed the face is there; returns (distance, exposure) of the best-lit nearest point,
-// scaled so a less exposed face counts as further away.
-vec2 nearestFace(vec2 p, float reach) {
-  float best = 1.0e9;
-  float bestEx = 0.0;
-  for (int j = 0; j < ROWS; j++) {
-    vec2 r = rowAt(j);
-    if (emptyRow(r)) continue;
-    float ej = exposeAt(j);
-    vec2 a = vec2(r.x, rowY(j));
-    vec2 hit = vec2(length(p - a), 0.0);
-    float ex = ej;
-    if (j + 1 < ROWS) {
-      vec2 rn = rowAt(j + 1);
-      if (!emptyRow(rn)) {
-        hit = segment(p, a, vec2(rn.x, rowY(j + 1)));
-        ex = mix(ej, exposeAt(j + 1), hit.y);
-      }
-    }
-    if (ex < 0.02) continue;
-    // A face lit at "ex" reaches ex × reach.
-    float scaled = hit.x / max(ex, 0.02);
-    if (scaled < best) {
-      best = scaled;
-      bestEx = ex;
-    }
+// Smooth maximum: like max(a, b), but it rounds the crease where two pieces cross over a width k, so no edge shows a corner.
+float smax(float a, float b, float k) {
+  float h = max(k - abs(a - b), 0.0) / k;
+  return max(a, b) + 0.25 * k * h * h;
+}
+float rowStep() { return max(uSpan.y - uSpan.x, 1.0e-3) / float(ROWS - 1); }
+
+// The face the air meets, as one continuous line (2026-12-17, third round): piece j runs from row j's front to row j + 1's
+// when both have one, and a front with no neighbour on either side is a single point. For p it gives the front's x level with
+// p (fx), how far p lies across the flow beyond the piece's ends (off, 0 beside it), the exposure there (ex), and the piece's
+// two ends. Neighbouring pieces share their ends, so every field built from them is continuous: no beads at the rows.
+bool facePiece(int j, vec2 p, out float fx, out float off, out float ex, out vec2 a, out vec2 b) {
+  vec2 r = rowAt(j);
+  if (emptyRow(r)) return false;
+  bool hasNext = j + 1 < ROWS && !emptyRow(rowAt(j + 1));
+  bool hasPrev = j > 0 && !emptyRow(rowAt(j - 1));
+  if (!hasNext && hasPrev) return false;
+  float y0 = rowY(j);
+  float e0 = exposeAt(j);
+  a = vec2(r.x, y0);
+  b = a;
+  float e1 = e0;
+  if (hasNext) {
+    b = vec2(rowAt(j + 1).x, rowY(j + 1));
+    e1 = exposeAt(j + 1);
   }
-  return vec2(best * bestEx, bestEx);
+  float s = b.y > a.y ? clamp((p.y - a.y) / (b.y - a.y), 0.0, 1.0) : 0.0;
+  fx = mix(a.x, b.x, s);
+  off = abs(p.y - clamp(p.y, a.y, b.y));
+  ex = mix(e0, e1, s);
+  return true;
 }
 
-// The envelope the face sheds downstream: a wedge opening at slope "slope" behind every front, starting "r0" wide at the
-// face. Positive inside (m across the flow from its edge), negative outside. No row stands out, so it has no stripes.
+// The glow round the exposed face: the strongest of the pieces' (exposure × fall-off with distance), so it is continuous; its
+// colour leans to the pieces that light p most. Returns (glow 0..1, colour position 0 = white-hot .. 1 = cool).
+vec2 faceGlow(vec2 p, float inner, float outer) {
+  float best = 0.0;
+  float wSum = 0.0;
+  float uSum = 0.0;
+  for (int j = 0; j < ROWS; j++) {
+    float fx; float off; float ex; vec2 a; vec2 b;
+    if (!facePiece(j, p, fx, off, ex, a, b)) continue;
+    vec2 seg = segment(p, a, b);
+    float exAt = mix(exposeAt(j), j + 1 < ROWS ? exposeAt(j + 1) : exposeAt(j), b == a ? 0.0 : seg.y);
+    float g = exAt * (1.0 - smoothstep(inner, outer, seg.x));
+    best = max(best, g);
+    float w = g * g * g * g;
+    wSum += w;
+    uSum += w * (1.0 - exAt);
+  }
+  return vec2(best, wSum > 1.0e-6 ? uSum / wSum : 1.0);
+}
+
+// The envelope the face sheds downstream: a wedge opening at "slope" behind the face, "r0" wide at the face; m inside its
+// edge (negative outside).
 float envelope(vec2 p, float slope, float r0) {
   float best = -1.0e9;
+  float k = 2.0 * rowStep();
   for (int j = 0; j < ROWS; j++) {
-    vec2 r = rowAt(j);
-    if (emptyRow(r)) continue;
-    float dx = p.x - r.x;
-    float d = slope * max(dx, 0.0) + r0 * clamp(dx / r0 + 1.0, 0.0, 1.0) - abs(p.y - rowY(j));
-    best = max(best, d);
+    float fx; float off; float ex; vec2 a; vec2 b;
+    if (!facePiece(j, p, fx, off, ex, a, b)) continue;
+    float dx = p.x - fx;
+    // Ahead of the face it falls off with the distance ahead, so nothing shows upstream.
+    best = smax(best, slope * max(dx, 0.0) + r0 * clamp(dx / r0 + 1.0, 0.0, 1.0) + min(dx + r0, 0.0) - off, k);
   }
   return best;
 }
 
-// The shock: a cone at the Mach angle from every front, its tip rounded and standing "standoff" ahead; distance to its edge,
-// positive inside.
-float shockCone(vec2 p, float slope, float standoff) {
-  float best = -1.0e9;
+// The shock: a cone at the Mach angle behind the face, its tip rounded and standing "standoff" ahead (x: m inside its edge);
+// and in y, the same for a narrow wedge that holds the air streaks.
+vec2 shockCone(vec2 p, float slope, float standoff, float streakSlope) {
+  vec2 best = vec2(-1.0e9);
+  float k = 2.0 * rowStep();
   for (int j = 0; j < ROWS; j++) {
-    vec2 r = rowAt(j);
-    if (emptyRow(r)) continue;
-    float dy = p.y - rowY(j);
-    float d = slope * (p.x - r.x + standoff) - (sqrt(dy * dy + standoff * standoff) - standoff);
-    best = max(best, d);
+    float fx; float off; float ex; vec2 a; vec2 b;
+    if (!facePiece(j, p, fx, off, ex, a, b)) continue;
+    float dx = p.x - fx;
+    best.x = smax(best.x, slope * (dx + standoff) - (sqrt(off * off + standoff * standoff) - standoff), k);
+    best.y = smax(best.y, streakSlope * max(dx, 0.0) + min(dx, 0.0) - off, k);
   }
   return best;
+}
+
+// Smooth value noise (quintic, so it has no creases) for the flowing texture: it moves continuously in space and time.
+float hash21(vec2 q) {
+  q = fract(q * vec2(123.34, 456.21));
+  q += dot(q, q + 45.32);
+  return fract(q.x * q.y);
+}
+float vnoise(vec2 q) {
+  vec2 i = floor(q);
+  vec2 f = fract(q);
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+// Texture carried downstream at "speed" (m/s), "along" m long and "across" m wide; 0..1.
+float flowTexture(vec2 p, float along, float across, float speed) {
+  vec2 q = vec2((p.x - uAnim.x * speed) / along, p.y / across) + uAnim.z;
+  return 0.65 * vnoise(q) + 0.35 * vnoise(q * 2.03 + vec2(17.1, 5.3));
 }
 
 void main(void) {
@@ -224,11 +271,11 @@ void main(void) {
     float lead = uLook.w;
     if (uMode == 1) {
       // The white-hot rim: a thin line on the exposed face, a little into the hull and a little out.
-      vec2 face = nearestFace(p, thick);
-      float outside = face.y * (1.0 - smoothstep(0.15 * thick, thick + aa, face.x));
+      vec2 face = faceGlow(p, 0.15 * thick, thick + aa);
+      float outside = face.x;
       float inside = ownEx * (1.0 - smoothstep(0.0, 0.2 * thick * ownEx + aa, inFace));
       float band = mix(outside, inside, body);
-      float u = 1.0 - mix(face.y, ownEx, body);
+      float u = mix(face.y, 1.0 - ownEx, body);
       c = pm(rimColor(u).rgb, rimColor(u).a * band * clamp(uLook.x * (0.82 + 0.12 * uLook2.z), 0.0, 1.0));
     } else {
       // The envelope: shed from the face, flaring to "spread" a third of the way back and narrowing toward the tail.
@@ -240,6 +287,9 @@ void main(void) {
       float inside = min(envelope(p, slope, r0), width - abs(p.y - midY));
       float edge = 0.4 * (r0 + slope * max(0.0, p.x - front)) + aa;
       float cover = smoothstep(0.0, edge, inside) * (1.0 - body) * (1.0 - smoothstep(0.8, 1.0, t));
+      // Plasma streaming back: a soft texture carried downstream, in place of separate rays and sparks.
+      float tex = flowTexture(p, 0.12 * L + 0.2, 0.18 * halfW + 0.05, 1.2 * L + 2.0);
+      cover *= mix(1.0, 0.75 + 0.5 * tex, uAnim.y * smoothstep(0.0, 0.15, t));
       float shift = uLook2.y;
       float baseA = clamp(uLook.x * (0.64 + 0.18 * (1.0 - abs(shift - 0.5) * 2.0)), 0.0, 1.0);
       float accentA = clamp(uLook.x * abs(shift - 0.5) * 0.85, 0.0, 1.0);
@@ -247,11 +297,11 @@ void main(void) {
       vec4 accent = shift >= 0.5 ? envelopeHot(t) : envelopeViolet(t);
       vec4 env = over(pm(accent.rgb, accent.a * accentA * cover), pm(base.rgb, base.a * baseA * cover));
       // The halo: orange to magenta, wider than the rim, round the exposed face.
-      vec2 face = nearestFace(p, 2.8 * thick);
-      float outside = face.y * (1.0 - smoothstep(0.42 * thick, 2.8 * thick + aa, face.x));
+      vec2 face = faceGlow(p, 0.42 * thick, 2.8 * thick + aa);
+      float outside = face.x;
       float inside2 = ownEx * (1.0 - smoothstep(0.0, 0.6 * thick * ownEx + aa, inFace));
       float halo = mix(outside, inside2, body);
-      float u = 1.0 - mix(face.y, ownEx, body);
+      float u = mix(face.y, 1.0 - ownEx, body);
       float haloA = clamp(uLook.x * (0.44 + 0.12 * uLook2.z), 0.0, 1.0);
       c = over(pm(haloColor(u).rgb, haloColor(u).a * halo * haloA), env);
     }
@@ -259,15 +309,27 @@ void main(void) {
     float Ls = max(uAero2.z, 0.1);
     float sizeM = Ls / 2.2;
     vec4 shock = vec4(0.0);
+    vec2 cone = vec2(-1.0e9);
+    if (uAero.y > 0.005 || uAero2.w > 0.005) cone = shockCone(p, max(uAero.z, 0.1), 0.04 * sizeM, 0.12);
     if (uAero.y > 0.005) {
       // The shock: a thin bright line where the cone meets the open air, and a faint layer just inside it.
-      float d = shockCone(p, max(uAero.z, 0.1), 0.04 * sizeM);
+      float d = cone.x;
       float w = max(0.03 * sizeM + 0.015 * max(0.0, p.x - front), 1.5 * aa);
       float line = exp(-(d / w) * (d / w));
-      float layer = d > 0.0 ? exp(-d / (4.0 * w)) : 0.0;
+      float layer = smoothstep(-w, w, d) * exp(-max(d, 0.0) / (4.0 * w));
       float fade = 1.0 - smoothstep(0.35, 1.0, clamp((p.x - front) / Ls, 0.0, 1.0));
       float a = uAero.y * fade * (0.55 * line + 0.18 * layer * (1.0 - body));
       shock = pm(vec3(0.922, 0.949, 1.0), a);
+    }
+    // Air streaks: faint lines carried back along the hull at high dynamic pressure, from the whole face, not from points.
+    vec4 streaks = vec4(0.0);
+    if (uAero2.w > 0.005) {
+      float wedge = smoothstep(-0.04 * sizeM, 0.04 * sizeM, cone.y) * (1.0 - body);
+      float along = clamp((p.x - front) / Ls, 0.0, 1.0);
+      float fade = smoothstep(0.0, 0.08, along) * (1.0 - smoothstep(0.4, 1.0, along));
+      float tex = flowTexture(p, 0.6 * sizeM + 0.3, 0.05 * sizeM + 0.02, 2.5 * Ls + 4.0);
+      float lines = smoothstep(0.45, 0.9, mix(0.6, tex, max(uAnim.y, 0.35)));
+      streaks = pm(vec3(0.902, 0.941, 1.0), uAero2.w * 0.32 * wedge * fade * lines);
     }
     // The vapor shell: a bell from the widest section, flaring back and fading, round the outside of the hull.
     vec4 vapor = vec4(0.0);
@@ -281,7 +343,7 @@ void main(void) {
         vapor = pm(col.rgb, col.a * cover * min(1.0, 1.1 * uAero.x));
       }
     }
-    c = over(vapor, shock);
+    c = over(streaks, over(vapor, shock));
   }
   finalColor = c * uColor.a;
 }
@@ -390,6 +452,7 @@ export class FlowFxQuad {
           uLook2: { value: new Float32Array(4), type: 'vec4<f32>' },
           uAero: { value: new Float32Array(4), type: 'vec4<f32>' },
           uAero2: { value: new Float32Array(4), type: 'vec4<f32>' },
+          uAnim: { value: new Float32Array(4), type: 'vec4<f32>' },
         },
       },
     });
@@ -429,10 +492,18 @@ export class FlowFxQuad {
     (this.uniforms.uLook2 as Float32Array).set([thickM, colorShift, shimmer, 0]);
   }
 
-  /** Aero: strengths, tan of the Mach angle, where the vapor starts, its length and flare, the shock's length and the nose's y. */
-  setAero(vapor: number, shock: number, tanMach: number, widestX: number, vaporLengthM: number, vaporFlare: number, shockLengthM: number, noseY: number): void {
+  /** Aero: strengths, tan of the Mach angle, where the vapor starts, its length and flare, the shock's length, air streaks (0..1). */
+  setAero(vapor: number, shock: number, tanMach: number, widestX: number, vaporLengthM: number, vaporFlare: number, shockLengthM: number, streaks: number): void {
     (this.uniforms.uAero as Float32Array).set([vapor, shock, tanMach, widestX]);
-    (this.uniforms.uAero2 as Float32Array).set([vaporLengthM, vaporFlare, shockLengthM, noseY]);
+    (this.uniforms.uAero2 as Float32Array).set([vaporLengthM, vaporFlare, shockLengthM, streaks]);
+  }
+
+  /**
+   * The flowing texture: wall-clock seconds (smooth at any time warp), how much it moves and varies (0..1; 0 with reduced
+   * flashing), and a per-vessel seed so two craft don't look the same.
+   */
+  setAnim(timeS: number, motion: number, seed: number): void {
+    (this.uniforms.uAnim as Float32Array).set([timeS % 1000, motion, seed, 0]);
   }
 
   destroy(): void {
