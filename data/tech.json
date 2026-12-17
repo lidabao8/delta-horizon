@@ -12,8 +12,8 @@
           "parachute",
           "solid-motor"
         ],
-        "tankMaxDiameterM": 0.75,
-        "tankMaxLengthM": 1.5,
+        "tankMaxDiameterM": 1,
+        "tankMaxLengthM": 2,
         "minThrustLimit": 0.5,
         "launchMassLimitKg": 30000
       }

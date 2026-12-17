@@ -9,7 +9,7 @@ import { isTuck } from '../sim/vessel/tuck';
 import { explodeLoose } from './builderRegroup';
 export { explodeLoose };
 import { drawnX } from '../render/flightView/vesselGraphic';
-import type { Blueprint, PartParams } from '../sim/data/blueprintSchema';
+import type { Blueprint } from '../sim/data/blueprintSchema';
 import { staysUpright, type PartDef } from '../sim/data/partSchema';
 import type { Vec2 } from '../sim/math/vec2';
 import { blankWorkbench, emptyWorkbench, type LoosePiece, type Workbench } from '../sim/save/workbench';
@@ -86,7 +86,7 @@ interface Carry {
 type Gesture =
   | { readonly kind: 'pan'; lastX: number; lastY: number }
   | { readonly kind: 'marquee'; readonly x0: number; readonly y0: number; x: number; y: number }
-  | { readonly kind: 'resize'; readonly handle: BuilderHandle; readonly partId: string }
+  | { readonly kind: 'resize'; readonly handle: BuilderHandle; readonly partId: string; readonly loose?: boolean }
   | { readonly kind: 'pressPart'; readonly partId: string; readonly startX: number; readonly startY: number; readonly copy: boolean; readonly single: boolean }
   | { readonly kind: 'moveRocket'; lastX: number; lastY: number }
   | {
@@ -147,6 +147,15 @@ const NO_STATS: VesselStats = { stages: [], totalMassKg: 0, totalVacuumDeltaVMS:
 export class BuilderScene {
   private history: History<Workbench>;
   private selectedId: string | null = null;
+  /** A part lying loose on the table that is selected (2026-12-16): it can be resized and has a menu, like a part of the rocket. */
+  private selectedLooseId: string | null = null;
+  /**
+   * Mirror pairs remembered across pieces (2026-12-16, the user: "symmetry still making duplicates"): a design's mirror link must
+   * name a part of the same design, so a pair split between the rocket and a loose part (or two loose parts) loses its link when
+   * the table regroups. Picking one up in mirror mode then made a new twin and left the old one. Both ways, by part id; an entry
+   * counts only while both parts are on the table. Not saved: a pair that still mirrors exactly is found by `twinOnTable`.
+   */
+  private readonly pairs = new Map<string, string>();
   private gesture: Gesture | null = null;
   private carry: Carry | null = null;
   private cursor = { x: 0, y: 0 };
@@ -308,6 +317,8 @@ export class BuilderScene {
   open(design: Blueprint): void {
     this.history = startHistory(this.lineUp(placedWorkbench(this.sim, emptyWorkbench(design))));
     this.selectedId = null;
+    this.selectedLooseId = null;
+    this.pairs.clear();
     this.continuousTag = null;
     this.carry = null;
     this.fitted = false;
@@ -318,6 +329,8 @@ export class BuilderScene {
   startNew(): void {
     this.history = startHistory(blankWorkbench(withStoredPlaces(newDesign('Untitled rocket', this.sim.catalog), this.sim.catalog)));
     this.selectedId = null;
+    this.selectedLooseId = null;
+    this.pairs.clear();
     this.continuousTag = null;
     this.carry = null;
     this.fitted = false;
@@ -389,6 +402,10 @@ export class BuilderScene {
       this.deleteMulti();
       return;
     }
+    if (!this.selectedId && this.selectedLooseId && !this.carry) {
+      this.deleteLoose(this.selectedLooseId);
+      return;
+    }
     if (!this.selectedId || this.carry) return;
     // A twin goes with it (the menu says so). The root is deleted like any part: the biggest group left becomes the rocket.
     const twinId = this.design.parts.find((part) => part.id === this.selectedId)?.mirror;
@@ -407,28 +424,13 @@ export class BuilderScene {
     this.commitRocket(result, keep);
   }
 
-  /**
-   * A new part's size (2026-12-16, the user: in Science mode a new tank had to be made smaller both ways before it could fly):
-   * a tank starts at its catalog size, cut down to the widest and longest that research allows, never under its smallest.
-   */
-  private newPartParams(partId: string): PartParams | undefined {
-    const params = defaultParams(this.sim.catalog, partId);
-    const tank = this.sim.catalog.parts[partId]?.tank;
-    if (!params || !tank || params.diameterM === undefined || params.lengthM === undefined) return params;
-    return {
-      ...params,
-      diameterM: Math.max(tank.minDiameterM, Math.min(params.diameterM, this.rules.tankMaxDiameterM)),
-      lengthM: Math.max(tank.minLengthM, Math.min(params.lengthM, this.rules.tankMaxLengthM)),
-    };
-  }
-
   /** A double click on a palette part: it is picked up and stays with the pointer, no button held, until the next click. */
   carryPaletteSticky(partId: string): void {
     if (!this.active || this.carry) return;
     if (this.rules.parts && !this.rules.parts.has(partId)) return;
     if (this.startStrutMode(partId)) return;
     const catalog = this.sim.catalog;
-    this.startCarry('new', newPiece(catalog, partId, this.newPartParams(partId)), this.history.present, { x: 0, y: 0 });
+    this.startCarry('new', newPiece(catalog, partId, defaultParams(catalog, partId)), this.history.present, { x: 0, y: 0 });
     const carried = this.carry as Carry | null;
     if (carried) {
       carried.sticky = true;
@@ -451,7 +453,7 @@ export class BuilderScene {
     if (this.startStrutMode(partId)) return;
     const catalog = this.sim.catalog;
     this.cursor = { x: event.clientX, y: event.clientY };
-    this.startCarry('new', newPiece(catalog, partId, this.newPartParams(partId)), this.history.present, { x: 0, y: 0 });
+    this.startCarry('new', newPiece(catalog, partId, defaultParams(catalog, partId)), this.history.present, { x: 0, y: 0 });
   }
 
   /**
@@ -529,7 +531,14 @@ export class BuilderScene {
       case 'pause':
         if (this.strutMode) this.strutMode = null;
         else if (this.carry) this.cancelCarry();
-        else this.selectedId = null;
+        else {
+          this.selectedId = null;
+          this.selectedLooseId = null;
+        }
+        return true;
+      case 'cycleCamera':
+        // In the builder C picks up a new part of the kind under the pointer, or of the selected part (2026-12-16).
+        this.carryKindUnderPointer();
         return true;
       default:
         return false;
@@ -749,6 +758,10 @@ export class BuilderScene {
       this.reorientCarry(how);
       return;
     }
+    if (!this.selectedId && this.selectedLooseId) {
+      this.reorientLoose(this.selectedLooseId, how);
+      return;
+    }
     if (!this.selectedId) return;
     let result = reorient(this.design, this.sim.catalog, this.selectedId, how);
     // A mirrored part's twin turns the mirror way (2026-12-05).
@@ -851,13 +864,19 @@ export class BuilderScene {
       mine[0] = { ...mine[0]!, mirror: b };
       twin[0] = { ...twin[0]!, mirror: a };
       for (const part of twin) taken.add(part.id);
+      this.pair(a, b);
     } else if (carry.twin) {
-      // The twin picked up with it cannot go down there: it goes back where it was, never lost.
+      // The twin picked up with it cannot go down there: it goes back where it was, never lost. The two stay a pair
+      // (2026-12-16, the user: "symmetry still making duplicates"): unlinked, the next drag off the axis made a new twin and left
+      // this one behind.
       const back = this.placedPiece(carry.twin.piece, carry.twin.from, [...others, ...mine], taken);
-      twin = back.map((part, index) => (index === 0 ? (({ mirror: _m, ...rest }) => rest)(part) : part)) as TablePart[];
-      mine[0] = (({ mirror: _m, ...rest }) => rest)(mine[0]!) as TablePart;
-    } else if (mine[0]!.mirror !== undefined) {
-      mine[0] = (({ mirror: _m, ...rest }) => rest)(mine[0]!) as TablePart;
+      twin = back.map((part, index) => (index === 0 ? { ...part, mirror: mine[0]!.id } : part)) as TablePart[];
+      mine[0] = { ...mine[0]!, mirror: twin[0]!.id };
+      this.pair(mine[0]!.id, twin[0]!.id);
+    } else {
+      // Set down without a twin (mirror mode off, or across the axis with none): it no longer pairs with anything.
+      if (carry.origin === 'placed') this.unpair(carry.piece.parts[0]!.id);
+      if (mine[0]!.mirror !== undefined) mine[0] = (({ mirror: _m, ...rest }) => rest)(mine[0]!) as TablePart;
     }
     if (overlaps) this.say('It overlaps another part: move it before launching.');
     const next = this.settled([...others, ...mine, ...twin], base, carry.oldRootId, carry.order);
@@ -942,6 +961,10 @@ export class BuilderScene {
       assembly: shown,
       selectedId: carry ? null : this.selectedId,
       selectedIsTank: !carry && Boolean(selected?.def.tank || selected?.def.resize),
+      looseSelected: (() => {
+        const target = this.looseSelected();
+        return target ? { part: target.part, offset: target.entry.offset, handles: resizable(target.part.def) } : null;
+      })(),
       ghost: carry && ghostOrigin ? { assembly: carry.assembly, offset: ghostOrigin, snapped: true } : null,
       multiBoxes: this.multiBoxes(rocketOffset),
       highlightIds: this.highlighted,
@@ -1102,6 +1125,8 @@ export class BuilderScene {
 
   private afterHistoryJump(): void {
     this.continuousTag = null;
+    // Undo and redo go back to tables whose pairs are in their links or mirror exactly; remembered pairs could be stale.
+    this.pairs.clear();
     if (!this.design.parts.some((part) => part.id === this.selectedId)) this.selectedId = null;
     this.onChange(this.history.present);
   }
@@ -1177,6 +1202,16 @@ export class BuilderScene {
     }
     this.multi = null;
 
+    const looseSelected = this.looseSelected();
+    if (looseSelected && resizable(looseSelected.part.def)) {
+      const offset = looseSelected.entry.offset;
+      const looseHandle = this.view.handleAt(looseSelected.part, { x: point.x - offset.x, y: point.y - offset.y });
+      if (looseHandle) {
+        this.gesture = { kind: 'resize', handle: looseHandle, partId: looseSelected.part.instanceId, loose: true };
+        this.continuousTag = null;
+        return;
+      }
+    }
     const selected = massParts(assembly).find((part) => part.instanceId === this.selectedId);
     const handle = selected?.def.tank || selected?.def.resize ? this.view.handleAt(selected, local) : null;
     if (selected && handle) {
@@ -1186,14 +1221,17 @@ export class BuilderScene {
     }
 
     const part = this.view.partAt(assembly, local);
+    this.selectedLooseId = null;
     if (part) {
       this.selectedId = part.instanceId;
       this.gesture = { kind: 'pressPart', partId: part.instanceId, startX: event.clientX, startY: event.clientY, copy: event.altKey, single: !(event.ctrlKey || event.metaKey) };
       return;
     }
     for (const entry of [...this.looseDrawn()].reverse()) {
-      if (this.view.partAt(entry.assembly, { x: point.x - entry.offset.x, y: point.y - entry.offset.y })) {
+      const loosePart = this.view.partAt(entry.assembly, { x: point.x - entry.offset.x, y: point.y - entry.offset.y });
+      if (loosePart) {
         this.selectedId = null;
+        this.selectedLooseId = loosePart.instanceId;
         this.gesture = { kind: 'pressLoose', index: entry.index, startX: event.clientX, startY: event.clientY };
         return;
       }
@@ -1218,6 +1256,11 @@ export class BuilderScene {
       this.view.panBy(event.clientX - gesture.lastX, event.clientY - gesture.lastY);
       gesture.lastX = event.clientX;
       gesture.lastY = event.clientY;
+    } else if (gesture.kind === 'resize' && gesture.loose) {
+      const target = this.looseSelected(gesture.partId);
+      if (!target) return;
+      const raw = this.view.toMetres(event.clientX, event.clientY);
+      this.dragHandle(target.part, gesture.handle, { x: raw.x - target.entry.offset.x, y: raw.y - target.entry.offset.y }, `resize-${gesture.partId}`, true);
     } else if (gesture.kind === 'resize') {
       const assembly = this.assemblyOf(this.design);
       const part = massParts(assembly).find((candidate) => candidate.instanceId === gesture.partId);
@@ -1262,7 +1305,7 @@ export class BuilderScene {
    * evenly about the axis. When the part grows at its other end (the end it hangs from is the one dragged), a part hung beside
    * its parent slides along it, and otherwise the rest of the rocket moves; a mirror twin takes the same size.
    */
-  private dragHandle(part: StackPart, handle: BuilderHandle, point: Vec2, tag: string): void {
+  private dragHandle(part: StackPart, handle: BuilderHandle, point: Vec2, tag: string, loose = false): void {
     const sideways = part.turns === 1 || part.turns === 3;
     const vertical = handle === 'top' || handle === 'bottom';
     const lengthHandle = vertical !== sideways;
@@ -1283,6 +1326,10 @@ export class BuilderScene {
     if (range && size.lengthM !== undefined) size.lengthM = Math.max(range.minLengthM, size.lengthM);
     if (range && size.diameterM !== undefined) size.diameterM = Math.max(range.minDiameterM, size.diameterM);
     const dir = { x: handle === 'left' ? -1 : handle === 'right' ? 1 : 0, y: handle === 'top' ? 1 : handle === 'bottom' ? -1 : 0 };
+    if (loose) {
+      this.resizeLoose(part.instanceId, size, dir, tag);
+      return;
+    }
     const first = resizeToward(this.design, this.sim.catalog, part.instanceId, size, dir);
     if (!first.ok) {
       this.say(`It does not fit: ${first.reason}.`);
@@ -1309,6 +1356,10 @@ export class BuilderScene {
 
   /** Resizes a tank on the rocket; what hangs past it moves, and a size that would overlap is refused with a note. */
   private resize(partId: string, size: { lengthM?: number; diameterM?: number }, tag: string | null = null): void {
+    if (!this.design.parts.some((part) => part.id === partId) && this.looseIndexOf(partId) >= 0) {
+      this.resizeLoose(partId, size, null, tag);
+      return;
+    }
     let result = resizePlaced(this.design, this.sim.catalog, partId, size);
     // A mirrored part's twin takes the same size (2026-12-05).
     const twinId = this.design.parts.find((part) => part.id === partId)?.mirror;
@@ -1343,10 +1394,26 @@ export class BuilderScene {
     const assembly = this.assemblyOf(this.design);
     const offset = this.rocketOffset(this.design);
     const raw = this.view.toMetres(x, y);
-    const part = this.view.partAt(assembly, { x: raw.x - offset.x, y: raw.y - offset.y });
-    if (!part) return;
-    this.selectedId = part.instanceId;
-    const instance = staged(this.design, this.sim.catalog).parts.find((candidate) => candidate.id === part.instanceId);
+    let part = this.view.partAt(assembly, { x: raw.x - offset.x, y: raw.y - offset.y });
+    let instance: Blueprint['parts'][number] | undefined;
+    let loose = false;
+    if (part) {
+      this.selectedId = part.instanceId;
+      this.selectedLooseId = null;
+      instance = staged(this.design, this.sim.catalog).parts.find((candidate) => candidate.id === part!.instanceId);
+    } else {
+      // A part lying loose has a menu too (2026-12-16).
+      for (const entry of [...this.looseDrawn()].reverse()) {
+        part = this.view.partAt(entry.assembly, { x: raw.x - entry.offset.x, y: raw.y - entry.offset.y });
+        if (!part) continue;
+        instance = entry.piece.blueprint.parts.find((candidate) => candidate.id === part!.instanceId);
+        loose = true;
+        break;
+      }
+      if (!part) return;
+      this.selectedId = null;
+      this.selectedLooseId = part.instanceId;
+    }
     this.panel.showMenu(
       builderMenuModel({
         name: part.def.name,
@@ -1361,8 +1428,8 @@ export class BuilderScene {
         ...(part.def.tank?.inflatable
           ? { inflatedSize: { diameterM: part.inflatedDiameterM ?? part.def.tank.inflatable.defaultDiameterM, minM: part.def.tank.inflatable.minDiameterM, maxM: part.def.tank.inflatable.maxDiameterM } }
           : {}),
-        stageNumber: instance?.stage !== undefined ? instance.stage + 1 : null,
-        stageCount: this.stagingRows().length,
+        stageNumber: !loose && instance?.stage !== undefined ? instance.stage + 1 : null,
+        stageCount: loose ? 0 : this.stagingRows().length,
         canDelete: true,
         canTurn: !staysUpright(part.def),
         mirrored: instance?.mirror !== undefined,
@@ -1375,8 +1442,228 @@ export class BuilderScene {
     );
   }
 
+  // ---- Loose parts (2026-12-16, the user: "make it so you can resize non connected parts") ------------------------------
+
+  /** Remembers two parts as mirror twins (see `pairs`), forgetting any earlier partner of either. */
+  private pair(a: string, b: string): void {
+    this.unpair(a);
+    this.unpair(b);
+    this.pairs.set(a, b);
+    this.pairs.set(b, a);
+  }
+
+  /** Forgets part `id`'s remembered twin, both ways. */
+  private unpair(id: string): void {
+    const other = this.pairs.get(id);
+    this.pairs.delete(id);
+    if (other !== undefined && this.pairs.get(other) === id) this.pairs.delete(other);
+  }
+
+  /** The selected loose part (or the loose part `id`), its section as drawn, and the part; null with none or while carrying. */
+  private looseSelected(id: string | null = this.selectedLooseId): { entry: ReturnType<BuilderScene['looseDrawn']>[number]; part: StackPart } | null {
+    if (id === null || this.carry) return null;
+    for (const entry of this.looseDrawn()) {
+      const part = massParts(entry.assembly).find((candidate) => candidate.instanceId === id);
+      if (part) return { entry, part };
+    }
+    return null;
+  }
+
+  /** Which loose section holds part `id` (-1: none). */
+  private looseIndexOf(id: string, workbench: Workbench = this.history.present): number {
+    return workbench.loose.findIndex((piece) => piece.blueprint.parts.some((part) => part.id === id));
+  }
+
+  /** The mirror twin of loose part `id`, when its twin lies loose too: its id. */
+  private looseTwinOf(id: string): string | null {
+    const parts = this.tableParts(this.history.present);
+    const part = parts.find((candidate) => candidate.id === id);
+    const remembered = this.pairs.get(id);
+    const twin = part && this.symmetric ? (twinOnTable(parts, part) ?? parts.find((candidate) => candidate.id === remembered && candidate.id !== id)) : undefined;
+    return twin && this.looseIndexOf(twin.id) >= 0 ? twin.id : null;
+  }
+
+  /** Records a workbench, folding a run of edits with the same tag (a drag) into one undo step. */
+  private commitTagged(workbench: Workbench, tag: string | null): void {
+    this.history = tag !== null && tag === this.continuousTag ? amend(this.history, workbench) : record(this.history, workbench);
+    this.continuousTag = tag;
+    this.onChange(workbench);
+  }
+
+  /**
+   * Changes loose sections: `change` gets each section holding one of `ids` (the part and, in mirror mode, its twin) and returns it
+   * changed, or a reason it cannot be. Nothing changes if any is refused.
+   */
+  private editLoose(ids: readonly string[], change: (piece: LoosePiece, id: string, isTwin: boolean) => LoosePiece | string, tag: string | null = null): boolean {
+    const loose = [...this.history.present.loose];
+    for (const [order, id] of ids.entries()) {
+      const index = this.looseIndexOf(id);
+      if (index < 0) continue;
+      const result = change(loose[index]!, id, order > 0);
+      if (typeof result === 'string') {
+        this.say(result);
+        return false;
+      }
+      loose[index] = result;
+    }
+    this.commitTagged({ ...this.history.present, loose }, tag);
+    return true;
+  }
+
+  /** The selected loose part and its loose twin. */
+  private looseTargets(id: string): string[] {
+    const twin = this.looseTwinOf(id);
+    return twin !== null ? [id, twin] : [id];
+  }
+
+  /** Resizes a loose part (and its loose twin): toward `dir` like a handle, or about its centre from the menu (`dir` null). */
+  private resizeLoose(id: string, size: { lengthM?: number; diameterM?: number }, dir: Vec2 | null, tag: string | null): void {
+    const catalog = this.sim.catalog;
+    // A loose section is placed by its base part's centre, which stays put when the part changes size: a length handle moves
+    // the centre half the change its way, so the opposite end stays still (a width handle widens evenly, as on the rocket).
+    const placed = (piece: LoosePiece, blueprint: Blueprint, partId: string, toward: Vec2 | null): LoosePiece => {
+      if (!toward || size.lengthM === undefined) return { ...piece, blueprint };
+      const was = rectsOf(piece.blueprint, catalog).get(partId);
+      const now = rectsOf(blueprint, catalog).get(partId);
+      if (!was || !now) return { ...piece, blueprint };
+      const dx = now.x1 - now.x0 - (was.x1 - was.x0);
+      const dy = now.y1 - now.y0 - (was.y1 - was.y0);
+      return { ...piece, blueprint, xM: piece.xM + (toward.x * dx) / 2, yM: piece.yM + (toward.y * dy) / 2 };
+    };
+    this.editLoose(
+      this.looseTargets(id),
+      (piece, partId, isTwin) => {
+        const toward = dir ? (isTwin ? { x: -dir.x, y: dir.y } : dir) : null;
+        const result = resizePlaced(piece.blueprint, catalog, partId, size);
+        return result.ok ? placed(piece, result.rocket, partId, toward) : `It does not fit: ${result.reason}.`;
+      },
+      tag,
+    );
+  }
+
+  /** Turns or flips a loose part; its loose twin turns the mirror way. */
+  private reorientLoose(id: string, how: 'turn' | 'turnBack' | 'flip'): void {
+    const mirrored = how === 'turn' ? 'turnBack' : how === 'turnBack' ? 'turn' : 'flip';
+    this.editLoose(this.looseTargets(id), (piece, partId, isTwin) => {
+      const result = reorient(piece.blueprint, this.sim.catalog, partId, isTwin ? mirrored : how);
+      return result.ok ? { ...piece, blueprint: result.rocket } : `Cannot ${how === 'flip' ? 'flip' : 'turn'} it there: ${result.reason}.`;
+    });
+  }
+
+  /** Deletes a loose part with the instruments inside it, and its loose twin (as on the rocket). */
+  private deleteLoose(id: string): void {
+    const gone = new Set(this.looseTargets(id).map((partId) => this.looseIndexOf(partId)));
+    this.selectedLooseId = null;
+    this.commit({ ...this.history.present, loose: this.history.present.loose.filter((_, index) => !gone.has(index)) });
+  }
+
+  /** A part menu item for a loose part: the same changes as on the rocket, made to its loose section. */
+  private applyLooseMenuAction(action: BuilderMenuAction): void {
+    const id = this.selectedLooseId!;
+    const target = this.looseSelected(id);
+    if (!target) return;
+    const part = target.part;
+    const catalog = this.sim.catalog;
+    const each = (change: (blueprint: Blueprint, partId: string) => Blueprint): void => {
+      this.editLoose(this.looseTargets(id), (piece, partId) => ({ ...piece, blueprint: change(piece.blueprint, partId) }));
+    };
+    switch (action.kind) {
+      case 'thrust':
+        each((blueprint, partId) => setThrustLimit(blueprint, catalog, partId, Math.max(action.fraction, this.rules.minThrustLimit)));
+        break;
+      case 'crossfeed':
+        each((blueprint, partId) => setCrossfeed(blueprint, catalog, partId, action.on));
+        break;
+      case 'resize':
+        this.resizeLoose(
+          id,
+          {
+            ...(action.lengthDeltaM !== undefined ? { lengthM: Math.min(part.heightM + action.lengthDeltaM, this.rules.tankMaxLengthM) } : {}),
+            ...(action.diameterDeltaM !== undefined ? { diameterM: Math.min(part.diameterM + action.diameterDeltaM, this.rules.tankMaxDiameterM) } : {}),
+          },
+          null,
+          null,
+        );
+        break;
+      case 'turn':
+      case 'turnBack':
+      case 'flip':
+        this.reorientLoose(id, action.kind);
+        break;
+      case 'delete':
+        this.deleteLoose(id);
+        break;
+      case 'unmirror': {
+        const twin = this.looseTwinOf(id);
+        this.unpair(id);
+        this.editLoose(twin !== null ? [id, twin] : [id], (piece, partId) => ({ ...piece, blueprint: withoutSymmetry(piece.blueprint, partId) }));
+        this.say('Symmetry removed: each part now changes on its own.');
+        break;
+      }
+      case 'legLaunch':
+        each((blueprint, partId) => setLegDeployedAtLaunch(blueprint, catalog, partId, action.deployed));
+        break;
+      case 'taper':
+        each((blueprint, partId) => setTaper(blueprint, catalog, partId, action.topFraction));
+        break;
+      case 'inflatedSize':
+        each((blueprint, partId) => setInflatedDiameter(blueprint, catalog, partId, action.diameterM));
+        break;
+      case 'skin':
+        each((blueprint, partId) => setSkin(blueprint, catalog, partId, action.skin));
+        break;
+      case 'group':
+        each((blueprint, partId) => ({
+          ...blueprint,
+          parts: blueprint.parts.map((candidate) => {
+            if (candidate.id !== partId) return candidate;
+            const { group: _old, ...rest } = candidate;
+            return action.group === null ? rest : { ...rest, group: action.group };
+          }),
+        }));
+        break;
+      case 'stage':
+      case 'subassembly':
+        // A loose part is not in the rocket: it has no stage, and is not saved as a section.
+        break;
+    }
+  }
+
+  /**
+   * C in the builder (2026-12-16, the user: "pressing c while hovering or selecting a part makes it so you start building that
+   * part like if you had clicked on the menu", and "pressing c should copy the size and other settings of the part too"): a copy
+   * of the part under the pointer, else of the selected part, with its size, settings and the instruments inside it, follows the
+   * pointer until the next click, as a part from the parts list does. The part itself stays where it is.
+   */
+  private carryKindUnderPointer(): void {
+    if (this.carry || this.strutMode || !this.overCanvas()) return;
+    const point = this.view.toMetres(this.cursor.x, this.cursor.y);
+    const offset = this.rocketOffset(this.design);
+    let part = this.view.partAt(this.assemblyOf(this.design), { x: point.x - offset.x, y: point.y - offset.y });
+    for (const entry of [...this.looseDrawn()].reverse()) {
+      if (part) break;
+      part = this.view.partAt(entry.assembly, { x: point.x - entry.offset.x, y: point.y - entry.offset.y });
+    }
+    const hovered = part !== null;
+    part ??= massParts(this.assemblyOf(this.design)).find((candidate) => candidate.instanceId === this.selectedId) ?? this.looseSelected()?.part ?? null;
+    if (!part) return;
+    if (this.rules.parts && !this.rules.parts.has(part.def.id)) return;
+    this.liftPart(part.instanceId, this.cursor.x, this.cursor.y, true);
+    const carried = this.carry as Carry | null;
+    if (!carried) return;
+    carried.sticky = true;
+    carried.moved = true;
+    // Copied from the selection, not from under the pointer: the copy comes to the pointer, centred on it.
+    if (!hovered) (carried as { grab: Vec2 }).grab = { x: 0, y: 0 };
+    this.gesture = { kind: 'carry' };
+  }
+
   /** An item of the part menu was chosen, for the selected part. */
   applyMenuAction(action: BuilderMenuAction): void {
+    if (!this.selectedId && this.selectedLooseId && !this.carry) {
+      this.applyLooseMenuAction(action);
+      return;
+    }
     const id = this.selectedId;
     if (!id || this.carry) return;
     const part = massParts(this.assemblyOf(this.design)).find((candidate) => candidate.instanceId === id);
@@ -1406,6 +1693,7 @@ export class BuilderScene {
         this.deleteSelected();
         break;
       case 'unmirror':
+        this.unpair(id);
         this.edit(withoutSymmetry(this.design, id));
         this.say('Symmetry removed: each part now changes on its own.');
         break;
@@ -1510,7 +1798,8 @@ export class BuilderScene {
       const piece = pieceFrom(mine);
       this.startCarry('new', { ...piece, parts: piece.parts.map((member, index) => (index === 0 ? (({ mirror: _m, stage: _s, ...rest }) => rest)(member) : member)) as Blueprint['parts'] }, present, grab);
     } else {
-      const twinPart = this.symmetric ? twinOnTable(parts, part) : undefined;
+      const remembered = this.pairs.get(part.id);
+      const twinPart = this.symmetric ? (twinOnTable(parts, part) ?? parts.find((candidate) => candidate.id === remembered && candidate.id !== part.id)) : undefined;
       const theirs = twinPart ? withInstruments(twinPart.id) : [];
       const lifted = new Set([...mine, ...theirs].map((member) => member.id));
       const base = this.settled(parts.filter((candidate) => !lifted.has(candidate.id)), present, BuilderScene.rootIdOf(present), present.blank ? [] : present.design.parts.map((member) => member.id));
@@ -1519,6 +1808,7 @@ export class BuilderScene {
     }
     this.carry!.moved = true;
     this.selectedId = null;
+    this.selectedLooseId = null;
   }
 
   /** The id of a loose part (its base part). */
@@ -1760,4 +2050,9 @@ export function wantsTwin(rocket: Blueprint, ids: readonly string[], catalog: Ca
 /** A tank's name with its size, so the fuel flow list tells tanks apart. */
 function describePart(part: { readonly def: { readonly name: string; readonly tank?: unknown }; readonly diameterM: number; readonly heightM: number }): string {
   return part.def.tank ? `${part.def.name} ${part.diameterM.toFixed(2)} × ${part.heightM.toFixed(1)} m` : part.def.name;
+}
+
+/** A part with resize handles: a tank, or a part with a size range. */
+function resizable(def: PartDef): boolean {
+  return Boolean(def.tank || def.resize);
 }

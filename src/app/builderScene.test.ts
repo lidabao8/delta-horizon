@@ -185,6 +185,75 @@ describe('picking up and setting down without a root (2026-12-11)', () => {
     expect(at('bt-l').x).toBeCloseTo(0, 9);
   });
 
+  it('a part set down on the axis keeps its twin: moved off the axis again, the old twin follows, and no third part appears (2026-12-16)', () => {
+    const { built, at, pickUp, setDown } = driven();
+    const count = built.design.parts.length + built.workbench.loose.length;
+    pickUp('bt-l');
+    setDown(0.04, 30);
+    const ids = () => [...built.design.parts, ...built.workbench.loose.flatMap((piece) => piece.blueprint.parts)].map((part) => part.id);
+    const before = ids();
+    pickUp('bt-l');
+    setDown(-6, 30);
+    expect(built.design.parts.length + built.workbench.loose.length).toBe(count);
+    expect(ids().sort()).toEqual(before.sort());
+    expect(at('bt-l').x).toBeCloseTo(-at('bt-r').x, 9);
+    expect(at('bt-r').y).toBeCloseTo(at('bt-l').y, 9);
+  });
+
+  it('a loose part can be resized from its menu, its loose twin with it, and deleted (2026-12-16)', () => {
+    const { built, inside, pickUp, setDown } = driven();
+    pickUp('bt-l');
+    setDown(-12, 30);
+    const tankOf = (id: string) => built.workbench.loose.flatMap((piece) => piece.blueprint.parts).find((part) => part.id === id);
+    expect(tankOf('bt-l')).toBeDefined();
+    expect(tankOf('bt-r')).toBeDefined();
+    const lengthBefore = tankOf('bt-l')!.params!.lengthM!;
+    (inside as unknown as { selectedLooseId: string | null }).selectedLooseId = 'bt-l';
+    built.applyMenuAction({ kind: 'resize', lengthDeltaM: -0.5 });
+    expect(tankOf('bt-l')!.params!.lengthM).toBeCloseTo(lengthBefore - 0.5, 9);
+    expect(tankOf('bt-r')!.params!.lengthM).toBeCloseTo(lengthBefore - 0.5, 9);
+    built.deleteSelected();
+    expect(tankOf('bt-l')).toBeUndefined();
+    expect(tankOf('bt-r')).toBeUndefined();
+  });
+
+  it('a loose part top handle moves its top only: its bottom stays where it was (2026-12-16)', () => {
+    const { built, inside, pickUp, setDown } = driven();
+    inside.symmetric = false;
+    pickUp('bt-l');
+    setDown(-12, 30);
+    type Drawn = { assembly: { allParts: { instanceId: string; bottomM: number; heightM: number }[] }; offset: { x: number; y: number } };
+    const scene = inside as unknown as { looseDrawn(): Drawn[]; dragHandle(part: unknown, handle: string, point: { x: number; y: number }, tag: string, loose: boolean): void };
+    const ends = () => {
+      for (const entry of scene.looseDrawn()) {
+        const part = entry.assembly.allParts.find((candidate) => candidate.instanceId === 'bt-l');
+        if (part) return { part, bottom: part.bottomM + entry.offset.y, top: part.bottomM + part.heightM + entry.offset.y };
+      }
+      throw new Error('not loose');
+    };
+    const before = ends();
+    scene.dragHandle(before.part, 'top', { x: 0, y: before.part.bottomM + before.part.heightM - 1 }, 'resize-bt-l', true);
+    const after = ends();
+    expect(after.bottom).toBeCloseTo(before.bottom, 6);
+    expect(after.top).toBeLessThan(before.top - 0.5);
+    expect(built.workbench.loose.length).toBeGreaterThan(0);
+  });
+
+  it('C picks up a copy of the selected part, size and settings included, and leaves the part where it is (2026-12-16)', () => {
+    const { built, inside } = driven();
+    (inside as unknown as { view: { partAt: () => null } }).view.partAt = () => null;
+    (inside as unknown as { selectedId: string | null }).selectedId = 'bt-l';
+    const original = built.design.parts.find((part) => part.id === 'bt-l')!;
+    const count = built.design.parts.length;
+    expect(built.handleAction('cycleCamera')).toBe(true);
+    const carry = inside.carry as unknown as { piece: { parts: { partId: string; params?: unknown; mirror?: string }[] }; sticky: boolean };
+    expect(carry.sticky).toBe(true);
+    expect(carry.piece.parts[0]!.partId).toBe(original.partId);
+    expect(carry.piece.parts[0]!.params).toEqual(original.params);
+    expect(carry.piece.parts[0]!.mirror).toBeUndefined();
+    expect(built.design.parts).toHaveLength(count);
+  });
+
   it('snaps to the 0.25 m grid, and to 0.125 m with Shift, with no pull toward other parts', () => {
     const { at, pickUp, setDown, inside } = driven();
     inside.symmetric = false;
@@ -254,15 +323,5 @@ describe('loose parts and box selections stay on the grid (2026-12-12)', () => {
     const box = inside.looseBox(built.workbench.loose[0]!);
     expect(onGrid(box.x0)).toBe(true);
     expect(onGrid(box.y0)).toBe(true);
-  });
-});
-
-describe('a new tank’s size (2026-12-16)', () => {
-  it('starts no larger than research allows, and at its catalog size when nothing limits it', () => {
-    const { built } = scene();
-    const params = (id: string) => (built as unknown as { newPartParams(id: string): { diameterM?: number; lengthM?: number } | undefined }).newPartParams(id);
-    expect(params('tank')).toMatchObject({ diameterM: 1, lengthM: 1.5 });
-    built.setRules({ ...built.allowed, tankMaxDiameterM: 0.75, tankMaxLengthM: 1 });
-    expect(params('tank')).toMatchObject({ diameterM: 0.75, lengthM: 1 });
   });
 });

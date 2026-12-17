@@ -44,6 +44,11 @@ export interface BuilderFrame {
   readonly selectedId: string | null;
   /** Whether the selected part can be resized, so handles are shown. */
   readonly selectedIsTank: boolean;
+  /**
+   * A selected part lying loose on the table (2026-12-16, the user: "make it so you can resize non connected parts"): outlined, with
+   * its resize handles when it can be resized; `offset` is where its loose section is drawn from (table metres).
+   */
+  readonly looseSelected?: { readonly part: StackPart; readonly offset: Vec2; readonly handles: boolean } | null;
   /** Whether the length handle is at the bottom of the selected part (it grows toward the tail). */
   /**
    * A part or section being carried, drawn with its drawing origin at `offset`
@@ -226,19 +231,7 @@ export class BuilderView {
     g.clear();
 
     const selected = frame.assembly.allParts.find((part) => part.instanceId === frame.selectedId);
-    if (selected) {
-      const cx = drawnX(selected);
-      g.rect(cx - acrossSpanM(selected) / 2 - 2 * px, selected.bottomM - 2 * px, acrossSpanM(selected) + 4 * px, alongSpanM(selected) + 4 * px).stroke({
-        width: 2 * px,
-        color: SELECT_COLOR,
-      });
-      if (frame.selectedIsTank) {
-        const size = HANDLE_PX * px;
-        for (const [, { x, y }] of handlePoints(selected)) {
-          g.rect(x - size, y - size, 2 * size, 2 * size).fill(SELECT_COLOR).stroke({ width: 1.5 * px, color: 0x0b0f17 });
-        }
-      }
-    }
+    if (selected) drawSelection(g, selected, frame.selectedIsTank, { x: 0, y: 0 }, px);
 
     // Milestone F: each packed Inflatable Sphere shows the sphere it will become, dashed, where the overlap check puts it.
     for (const part of frame.assembly.allParts) {
@@ -302,6 +295,7 @@ export class BuilderView {
       for (let y = -reach; y < reach; y += 16 * px) tg.rect(-0.75 * px, y, 1.5 * px, 9 * px);
       tg.fill({ color: AXIS_COLOR, alpha: 0.55 });
     }
+    if (frame.looseSelected) drawSelection(tg, frame.looseSelected.part, frame.looseSelected.handles, frame.looseSelected.offset, px);
     for (const box of frame.overlapBoxes ?? []) {
       tg.rect(box.x0 - 2 * px, box.y0 - 2 * px, box.x1 - box.x0 + 4 * px, box.y1 - box.y0 + 4 * px).fill({ color: WARNING_COLOR, alpha: 0.12 }).stroke({ width: 2 * px, color: WARNING_COLOR });
     }
@@ -476,4 +470,16 @@ export function handlePoints(part: StackPart): [BuilderHandle, Vec2][] {
     ['left', { x: cx - halfAcross, y: cy }],
     ['right', { x: cx + halfAcross, y: cy }],
   ];
+}
+
+/** The selection outline of a part, and its resize handles, drawn from `offset` (2026-12-16: shared by rocket and loose parts). */
+function drawSelection(g: Graphics, part: StackPart, handles: boolean, offset: Vec2, px: number): void {
+  const cx = drawnX(part) + offset.x;
+  const bottom = part.bottomM + offset.y;
+  g.rect(cx - acrossSpanM(part) / 2 - 2 * px, bottom - 2 * px, acrossSpanM(part) + 4 * px, alongSpanM(part) + 4 * px).stroke({ width: 2 * px, color: SELECT_COLOR });
+  if (!handles) return;
+  const size = HANDLE_PX * px;
+  for (const [, { x, y }] of handlePoints(part)) {
+    g.rect(x + offset.x - size, y + offset.y - size, 2 * size, 2 * size).fill(SELECT_COLOR).stroke({ width: 1.5 * px, color: 0x0b0f17 });
+  }
 }

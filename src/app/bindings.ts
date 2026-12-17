@@ -42,7 +42,7 @@ export const ACTION_LABELS = {
   flipPart: 'Flip the carried or selected part left for right (builder)',
   undo: 'Undo (builder)',
   redo: 'Redo (builder)',
-  cycleCamera: 'Camera: Auto, Chase (nose up) or Free (north up)',
+  cycleCamera: 'Camera: Auto, Chase (nose up) or Free (north up); in the builder, pick up a new part like the one under the pointer',
   zoomToFit: 'Zoom to fit the vessel or rocket',
   actionGroup1: 'Action group 1',
   actionGroup2: 'Action group 2',

@@ -98,7 +98,7 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 
 | Node | Science | Needs | Milestones | Unlocks |
 |---|---:|---|---|---|
-| Sounding rockets | 0 | — | — | Capsule, Parachute, Solid Rocket Motor, tanks ≤ 0.75 m wide, tanks ≤ 1.5 m long, thrust limit down to 50% |
+| Sounding rockets | 0 | — | — | Capsule, Parachute, Solid Rocket Motor, tanks ≤ 1 m wide, tanks ≤ 2 m long, thrust limit down to 50% |
 | Liquid engines | 15 | Sounding rockets | — | Propellant Tank, Engine A, tanks ≤ 1 m wide, tanks ≤ 2.5 m long |
 | Staging | 5 | Liquid engines | — | Decoupler |
 | Wider tanks | 20 | Liquid engines | — | Radial Mount, tanks ≤ 1.5 m wide |
