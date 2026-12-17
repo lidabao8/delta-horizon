@@ -272,6 +272,9 @@ export class FlightScene {
     this.selected = 0;
     this.patchesKey = '';
     this.view.clearEffects();
+    this.viewPartId = null;
+    this.viewVesselId = null;
+    this.shakeFrom = null;
     this.undo = null;
   }
 
@@ -332,7 +335,7 @@ export class FlightScene {
     };
   }
 
-  /** Puts the world back to how it was at lift-off (or at the start, if it has not lifted off). */
+  /** Puts the world back to how it was when the rocket was put on the pad (or the save was loaded): science, funds and all. */
   revertToLaunch(): void {
     const world = this.revertPoint;
     const undo = this.keepUndo();
@@ -546,9 +549,9 @@ export class FlightScene {
       }
       if (event.vesselId !== before.activeVesselId) continue;
       if (event.type === 'liftoff' && !this.liftedOff) {
-        // The moment just before lift-off is what "revert to launch" returns to.
+        // "Revert to launch" returns to the rocket as it was put on the pad, not to lift-off (2026-12-16, the user: "when
+        // reverting to launch science collected does not reset"): experiments run on the pad are undone too.
         this.liftedOff = true;
-        this.revertPoint = before;
       }
       if (event.type === 'docked') {
         // Where the camera was looking (the flown vessel's centre a step on) against where the pair's centre now is.

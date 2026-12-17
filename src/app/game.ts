@@ -762,19 +762,38 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (held.kind === 'landed') showLanded(held.event, held.first);
     else showFlightEnded(held.event);
   };
+  /** A landing, crash or first landing waiting to be shown belongs to the flight a revert undoes. */
+  const forgetFlightEnd = (): void => {
+    touchdown = noTouchdown();
+    pendingCrash = null;
+    holdEnd = null;
+    pendingFirstLanding = null;
+    warpRefusal = null;
+  };
+  /** The records as they were before the last "revert to launch", for "Undo revert". */
+  let recordsBeforeRevert: GameRecords | null = null;
   const revertBack = (kind: 'burn' | number): void => {
     scene.revertBack(kind);
+    recordsBeforeRevert = null;
+    forgetFlightEnd();
     messages.clear();
     closeOverlay();
   };
   /** 2026-12-16: back to where the flight was before the last revert. */
   const undoRevert = (): void => {
     scene.undoRevert();
+    if (recordsBeforeRevert) records = recordsBeforeRevert;
+    recordsBeforeRevert = null;
+    forgetFlightEnd();
     messages.clear();
     closeOverlay();
   };
   const revertToLaunch = (): void => {
     scene.revertToLaunch();
+    // Records set by the flight undone go too (2026-12-16, the user: "make sure everything else resets when reverting").
+    recordsBeforeRevert = records;
+    if (recordsAtLaunch) records = recordsAtLaunch;
+    forgetFlightEnd();
     messages.clear();
     closeOverlay();
   };
