@@ -294,9 +294,21 @@ function reentryLook(shape: FlowShape, fx: ReentryFx): ReentryLook {
 }
 
 /** The envelope's length and spread at this moment: the shader draws the same sizes as the simple shapes. */
-export function reentrySizes(shape: FlowShape, fx: ReentryFx): { length: number; spread: number; bright: number; colorShift: number; fade: number } {
-  const { length, spread, bright, colorShift, fade } = reentryLook(shape, fx);
-  return { length, spread, bright, colorShift, fade };
+export function reentrySizes(shape: FlowShape, fx: ReentryFx): { s: number; length: number; spread: number; bright: number; colorShift: number; fade: number; lead: number; thick: number; shimmer: number } {
+  const { s, length, spread, bright, colorShift, fade, turb } = reentryLook(shape, fx);
+  return { s, length, spread, bright, colorShift, fade, lead: shape.sizeM * s * 0.04, thick: shape.sizeM * (0.03 + 0.07 * s), shimmer: turb(2.3) };
+}
+
+/** The aero shapes' sizes at this moment, for the shader: vapor length and flare, shock length and the tangent of the Mach angle. */
+export function aeroSizes(shape: FlowShape, fx: AeroFx): { vaporLength: number; vaporFlare: number; shockLength: number; tanMach: number } {
+  const wave = fx.flicker ? Math.sin(fx.timeS * 3.5 + fx.seed) : 0;
+  const mu = Math.asin(Math.min(1, 1 / Math.max(1.0001, fx.mach)));
+  return {
+    vaporLength: shape.sizeM * (0.8 + 0.5 * fx.vapor) * (1 + 0.025 * wave),
+    vaporFlare: (2.1 + 0.4 * fx.vapor) / 1.05,
+    shockLength: shape.sizeM * 2.2,
+    tanMach: Math.tan(mu),
+  };
 }
 
 /** Re-entry plasma: `glow` is blurred heavily and added, `core` lightly blurred and added. */

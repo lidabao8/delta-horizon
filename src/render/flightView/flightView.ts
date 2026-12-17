@@ -25,9 +25,11 @@ import { drawnExtentM, vesselShown } from './markerFade';
 import { drawPlume } from './plume';
 import { plumeVisible, stepPlumeEase, type PlumeEase } from './plumeEase';
 import { SkyLayer } from './sky';
-import { placeOutline, vesselOutline } from './reentry';
+import { placeOutline, silhouetteQuads, vesselOutline } from './reentry';
 import { aeroTargets } from './aero';
-import { drawAeroFx, drawReentryFx, flowGeometry, flowRotation, flowShape, flowShapeOf, type FlowGeometry, type FlowShape } from './flowFx';
+import { aeroSizes, drawAeroFx, drawAeroStreaks, drawReentryFx, drawReentryParticles, flowGeometry, flowRotation, flowShape, flowShapeOf, reentrySizes, type FlowGeometry, type FlowShape } from './flowFx';
+import { flowRows, makeFlowRows, type FlowRows } from './flowRows';
+import { FlowFxQuad, flowShaderAvailable } from './flowShader';
 import { OutlineEase } from './outlineEase';
 import { FlowFadeTracker } from './flowFade';
 import { terrainHeightM } from '../../sim/bodies/terrain';
@@ -278,7 +280,9 @@ export class FlightView {
   /** The bright skin of hot air on the leading face, lightly blurred, over the broad glow (Milestone LF; soft since 2026-12-01). */
   private readonly plasmaCore = new Container();
   /** Each vessel's effect shapes (2026-12-01, SFS style), drawn in its flow frame: glow, core and aero. */
-  private readonly fx = new Map<string, { glow: Graphics; core: Graphics; aero: Graphics }>();
+  private readonly fx = new Map<string, { glow: Graphics; core: Graphics; aero: Graphics; shader: { glow: FlowFxQuad; rim: FlowFxQuad; aero: FlowFxQuad } | null }>();
+  /** The silhouette's rows across the flow for the vessel being drawn (`flowRows.ts`), reused each time. */
+  private readonly rowsScratch: FlowRows = makeFlowRows();
   /** Light from engines and explosions on the ground and in the air (2026-12-12). */
   private readonly groundGlow = new GroundGlowLayer();
   /** Each vessel's re-entry glow this frame, for the light it throws on the hull: strength and the way it moves through the air. */
@@ -590,7 +594,15 @@ export class FlightView {
       if (!sprite || !sprite.lit.visible || !sprite.container.visible || !sprite.assembly) continue;
       let fx = this.fx.get(vessel.id);
       if (!fx) {
-        fx = { glow: new Graphics(), core: new Graphics(), aero: new Graphics() };
+        // 2026-12-17: with the flow shader, a quad per layer draws the envelope, rim, halo, vapor and shock from the real
+        // silhouette, under the shapes (rays and sparks); without it the shapes draw everything.
+        const shader = flowShaderAvailable() ? { glow: new FlowFxQuad('glow'), rim: new FlowFxQuad('rim'), aero: new FlowFxQuad('aero') } : null;
+        if (shader) {
+          this.plasmaLayer.addChild(shader.glow.container);
+          this.plasmaCore.addChild(shader.rim.container);
+          this.aeroLayer.addChild(shader.aero.container);
+        }
+        fx = { glow: new Graphics(), core: new Graphics(), aero: new Graphics(), shader };
         this.plasmaLayer.addChild(fx.glow);
         this.plasmaCore.addChild(fx.core);
         this.aeroLayer.addChild(fx.aero);
@@ -623,6 +635,22 @@ export class FlightView {
         g.position.set(centre.x, centre.y);
         g.rotation = rotation;
       }
+      if (fx.shader) {
+        for (const q of [fx.shader.glow, fx.shader.rim, fx.shader.aero]) {
+          q.container.position.set(centre.x, centre.y);
+          q.container.rotation = rotation;
+          q.visible = false;
+        }
+      }
+      // The real silhouette's rows across the flow, turned exactly as the vessel lies (no easing, so the shader's rim stays on
+      // the hull): drawing frame to flow frame is a turn by angle − flow angle + 90°.
+      let rows: FlowRows | null | undefined;
+      const silhouetteRows = (): FlowRows | null => {
+        if (rows === undefined) {
+          rows = fx.shader ? flowRows(silhouetteQuads(sprite.assembly!), vessel.angleRad - Math.atan2(flow.y, flow.x) + Math.PI / 2, vessel.comAcrossM, -vessel.comM, this.rowsScratch) : null;
+        }
+        return rows;
+      };
       // 2026-12-17: the outline in the flow frame is eased over about 0.1 s (`outlineEase.ts`), and every piece hangs from one
       // geometry worked out from it, so a turn moves the effects smoothly and together.
       const sizeM = Math.max(2, sprite.heightM * 0.5);
@@ -636,14 +664,24 @@ export class FlightView {
       const { vapor, shock, streaks } = fade;
       if (!vessel.debris && vapor + shock + streaks > 0.005) {
         placed ??= shape();
-        drawAeroFx(fx.aero, placed.shape, { mach: this.lastMach.get(vessel.id) ?? vessel.mach ?? 1, vapor, shock, streaks, timeS: frame.timeS, flicker: this.flicker, seed: vessel.id.length * 2.11 }, placed.geometry);
+        const aeroFx = { mach: this.lastMach.get(vessel.id) ?? vessel.mach ?? 1, vapor, shock, streaks, timeS: frame.timeS, flicker: this.flicker, seed: vessel.id.length * 2.11 };
+        const silhouette = silhouetteRows();
+        if (fx.shader && silhouette && placed.geometry) {
+          drawAeroShader(fx.shader.aero, silhouette, placed.shape, placed.geometry, aeroFx);
+          drawAeroStreaks(fx.aero, placed.shape, aeroFx, placed.geometry);
+        } else drawAeroFx(fx.aero, placed.shape, aeroFx, placed.geometry);
       }
       const strength = fade.reentry;
       if (strength > 0.02) this.plasmaGlow.set(vessel.id, { strength, flowX: flow.x, flowY: flow.y });
       else this.plasmaGlow.delete(vessel.id);
       if (strength < 0.004) continue;
       placed ??= shape();
-      drawReentryFx(fx.glow, fx.core, placed.shape, { strength, timeS: frame.timeS, flicker: this.flicker, seed: vessel.id.length * 1.37 }, placed.geometry);
+      const reentryFx = { strength, timeS: frame.timeS, flicker: this.flicker, seed: vessel.id.length * 1.37 };
+      const silhouette = silhouetteRows();
+      if (fx.shader && silhouette && placed.geometry) {
+        drawReentryShader(fx.shader.glow, fx.shader.rim, silhouette, placed.shape, reentryFx);
+        drawReentryParticles(fx.glow, fx.core, placed.shape, reentryFx, placed.geometry);
+      } else drawReentryFx(fx.glow, fx.core, placed.shape, reentryFx, placed.geometry);
     }
     this.flowFade.prune(seen);
     this.outlineEase.prune(seen);
@@ -655,6 +693,9 @@ export class FlightView {
       fx.glow.destroy();
       fx.core.destroy();
       fx.aero.destroy();
+      fx.shader?.glow.destroy();
+      fx.shader?.rim.destroy();
+      fx.shader?.aero.destroy();
       this.fx.delete(id);
     }
   }
@@ -1140,4 +1181,58 @@ export class FlightView {
 function smoothstep(a: number, b: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
+}
+
+/**
+ * The re-entry envelope, halo and rim through the flow shader (2026-12-17), at the same sizes as the shapes would have: each quad
+ * covers only where its effect can reach.
+ */
+function drawReentryShader(glow: FlowFxQuad, rim: FlowFxQuad, rows: FlowRows, shape: FlowShape, fx: { strength: number; timeS: number; flicker: boolean; seed: number }): void {
+  const look = reentrySizes(shape, fx);
+  if (look.s <= 0.003) return;
+  const halfW = Math.max(0.2, (rows.yMax - rows.yMin) / 2);
+  const midY = (rows.yMax + rows.yMin) / 2;
+  const pad = 0.05 * shape.sizeM + 0.2;
+  const ahead = look.lead + 3 * look.thick + pad;
+  for (const q of [glow, rim]) {
+    q.setRows(rows);
+    q.setReentry(look.fade * look.bright, look.length, look.spread, look.lead, look.thick, look.colorShift, look.shimmer);
+    q.visible = true;
+  }
+  const across = halfW * look.spread + pad;
+  glow.setDomain(rows.frontMin - ahead, midY - across, rows.frontMin + look.length, midY + across);
+  rim.setDomain(rows.frontMin - 1.2 * look.thick - pad, rows.yMin - pad, rows.backMax + pad, rows.yMax + pad);
+}
+
+/** The vapor shell and the shock envelope through the flow shader (2026-12-17). */
+function drawAeroShader(aero: FlowFxQuad, rows: FlowRows, shape: FlowShape, geometry: FlowGeometry, fx: { mach: number; vapor: number; shock: number; streaks: number; timeS: number; flicker: boolean; seed: number }): void {
+  if (fx.vapor + fx.shock < 0.005) return;
+  const sizes = aeroSizes(shape, fx);
+  const halfW = Math.max(0.2, (rows.yMax - rows.yMin) / 2);
+  const midY = (rows.yMax + rows.yMin) / 2;
+  const pad = 0.05 * shape.sizeM + 0.2;
+  const noseY = geometry.nose.y;
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  if (fx.shock > 0.005) {
+    const open = 1 + (sizes.tanMach * sizes.shockLength) / halfW;
+    const reach = Math.max(rows.yMax - noseY, noseY - rows.yMin) * open;
+    x0 = Math.min(x0, rows.frontMin - 0.04 * shape.sizeM - pad);
+    x1 = Math.max(x1, rows.frontMin + sizes.shockLength);
+    y0 = Math.min(y0, noseY - reach - pad);
+    y1 = Math.max(y1, noseY + reach + pad);
+  }
+  if (fx.vapor > 0.005) {
+    const across = halfW * sizes.vaporFlare * 1.05 + pad;
+    x0 = Math.min(x0, geometry.widestX - pad);
+    x1 = Math.max(x1, geometry.widestX + sizes.vaporLength * 1.05);
+    y0 = Math.min(y0, midY - across);
+    y1 = Math.max(y1, midY + across);
+  }
+  aero.setRows(rows);
+  aero.setAero(fx.vapor, fx.shock, sizes.tanMach, geometry.widestX, sizes.vaporLength, sizes.vaporFlare, sizes.shockLength, noseY);
+  aero.setDomain(x0, y0, x1, y1);
+  aero.visible = true;
 }
