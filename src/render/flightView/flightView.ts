@@ -276,6 +276,8 @@ export class FlightView {
   /** Milestone LF (B2.3): the re-entry bow shock and streaks, blurred and added. */
   /** 2026-12-01: vapor cone, shock lines and speed streaks (aero.ts), softly blurred. */
   private readonly aeroLayer = new Container();
+  /** The flow shader's Mach effects: the shader draws its own soft edges, so a heavy blur would wash out the shock line. */
+  private readonly aeroSharp = new Container();
   private readonly plasmaLayer = new Container();
   /** The bright skin of hot air on the leading face, lightly blurred, over the broad glow (Milestone LF; soft since 2026-12-01). */
   private readonly plasmaCore = new Container();
@@ -292,11 +294,12 @@ export class FlightView {
   private groundHue = 0xffffff;
 
   constructor(private readonly catalog: Catalog) {
-    this.world.addChild(this.sky.mesh, this.compactLayer, this.nightLayer, this.ground.container, this.groundGlow.container, this.clouds.container, this.flagLayer, this.particles.container, this.vesselLayer, this.aeroLayer, this.plasmaLayer, this.plasmaCore, this.lightLayer, this.explosions.container);
+    this.world.addChild(this.sky.mesh, this.compactLayer, this.nightLayer, this.ground.container, this.groundGlow.container, this.clouds.container, this.flagLayer, this.particles.container, this.vesselLayer, this.aeroLayer, this.aeroSharp, this.plasmaLayer, this.plasmaCore, this.lightLayer, this.explosions.container);
     this.plasmaCore.blendMode = 'add';
     this.plasmaLayer.blendMode = 'add';
     this.plasmaLayer.filters = [new BlurFilter({ strength: 5, quality: 3, resolution: 'inherit' })];
     this.aeroLayer.filters = [new BlurFilter({ strength: 8, quality: 4, resolution: 'inherit' })];
+    this.aeroSharp.filters = [new BlurFilter({ strength: 1.5, quality: 2, resolution: 'inherit' })];
     // 2026-12-01: the hot skin is softened too, so nothing of the plasma has a hard edge.
     this.plasmaCore.filters = [new BlurFilter({ strength: 1, quality: 2, resolution: 'inherit' })];
     this.container.addChild(this.stars.container, this.world, this.labelLayer);
@@ -599,15 +602,17 @@ export class FlightView {
         fx.shader.rim.destroy();
         fx.shader.aero.destroy();
         fx.shader = null;
+        reportFlowPath(false);
       }
       if (!fx) {
         // 2026-12-17: with the flow shader, a quad per layer draws the envelope, rim, halo, vapor and shock from the real
         // silhouette, under the shapes (rays and sparks); without it the shapes draw everything.
         const shader = flowShaderAvailable() ? { glow: new FlowFxQuad('glow'), rim: new FlowFxQuad('rim'), aero: new FlowFxQuad('aero') } : null;
+        reportFlowPath(shader !== null);
         if (shader) {
           this.plasmaLayer.addChild(shader.glow.container);
           this.plasmaCore.addChild(shader.rim.container);
-          this.aeroLayer.addChild(shader.aero.container);
+          this.aeroSharp.addChild(shader.aero.container);
         }
         fx = { glow: new Graphics(), core: new Graphics(), aero: new Graphics(), shader };
         this.plasmaLayer.addChild(fx.glow);
@@ -1191,6 +1196,17 @@ export class FlightView {
 function smoothstep(a: number, b: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
+}
+
+let reportedFlowPath: boolean | null = null;
+/**
+ * Says once in the browser console which way the flow effects are drawn (2026-12-17), so a test on the live site can tell:
+ * "Flow effects: shader" or "Flow effects: shapes". A later fallback prints its own warning from flowShader.ts.
+ */
+function reportFlowPath(shader: boolean): void {
+  if (reportedFlowPath === shader) return;
+  reportedFlowPath = shader;
+  console.info(shader ? 'Flow effects: shader (drawn from the real outline)' : 'Flow effects: shapes (the flow shader is off or could not run)');
 }
 
 /**
