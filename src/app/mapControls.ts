@@ -19,7 +19,8 @@ export function handlePullRateMS(pulledPx: number): number {
 /**
  * Mouse control of the map: drag to pan, click a body or vessel to center on
  * it, click the orbit for a menu (place a node there, or warp there), drag
- * the node along the orbit, and pull its handles to set the burn.
+ * the node along the orbit, and pull its handles to set the burn. Right-click a body or vessel to have the view follow
+ * it (2026-12-17); right-click empty space to stop following.
  */
 export class MapControls {
   /** The frame last drawn, which is what the mouse is pointing at. */
@@ -40,6 +41,7 @@ export class MapControls {
     private readonly onPick: (picked: MapFocus, screenX: number, screenY: number) => void = (picked) => this.mapView.setFocus(picked),
   ) {
     canvas.addEventListener('pointerdown', (event) => this.onDown(event));
+    canvas.addEventListener('contextmenu', (event) => this.onRightClick(event));
     window.addEventListener('pointermove', (event) => this.onMove(event));
     window.addEventListener('pointerup', (event) => this.onUp(event));
   }
@@ -94,6 +96,15 @@ export class MapControls {
       const picked = this.mapView.pickOrbit(event.clientX, event.clientY, true);
       if (picked !== null) this.scene.placeNodeAt(picked.nu);
     }
+  }
+
+  /** 2026-12-17 (the user): right-click a ship or a world to have the camera follow it; on empty space, stop following. */
+  private onRightClick(event: MouseEvent): void {
+    if (!this.state().open || !this.frame || this.gesture) return;
+    event.preventDefault();
+    const picked = this.mapView.pick(this.frame, event.clientX, event.clientY);
+    if (picked) this.mapView.follow(this.frame, picked);
+    else this.mapView.stopFollowing(this.frame);
   }
 
   private onUp(event: PointerEvent): void {

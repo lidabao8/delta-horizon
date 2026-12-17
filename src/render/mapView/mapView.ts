@@ -24,6 +24,7 @@ const DASH_PX = 9;
 const DASH_GAP_PX = 7;
 import { mouseShare, panAfterZoom } from './zoomAbout';
 import { easeZoom as easeZoomStep } from '../camera';
+import { stepFollowGlide, type FollowGlide } from './followGlide';
 import type { ThrustPathPoint } from '../../sim/world/thrustPath';
 import { MIN_MAP_ZOOM, NEIGHBORHOOD_ZOOM, mapScaleAt, scaleLabel, type MapScale } from './mapScale';
 import { StellarLayer, type MapStar, type MapStraightPath } from './stellarLayer';
@@ -262,6 +263,12 @@ export class MapView {
   /** Whether the map shows the whole system (Halcyon in the middle) rather than the vessel's neighborhood. */
   private systemScope = false;
   private focus: MapFocus | null = null;
+  /** 2026-12-17: the view's slide onto something newly followed (right-click); null when the view sits on its focus + pan. */
+  private glide: FollowGlide | null = null;
+  /** Whether `centre` holds where the view was last drawn (so following something new can start from there). */
+  private drawn = false;
+  /** 2026-12-17: under the scale's name, what the view follows. */
+  private readonly followText = new Text({ text: '', style: { ...LABEL_STYLE, fontSize: 12, fill: 0x7d8799 } });
   private hovered: NodePart | null = null;
   private nodeSelected = false;
   /** Offset of the view centre from the focus, in metres. */
@@ -297,7 +304,7 @@ export class MapView {
   private scale: MapScale = 'system';
 
   constructor() {
-    this.container.addChild(this.stars.container, this.stellar.backdrop, this.lines, this.thrustAfterLayer.graphics, this.thrustPathLayer.graphics, this.planets, this.cloudLayer, this.stellar.overlay, this.icons, this.labelLayer, this.scaleText);
+    this.container.addChild(this.stars.container, this.stellar.backdrop, this.lines, this.thrustAfterLayer.graphics, this.thrustPathLayer.graphics, this.planets, this.cloudLayer, this.stellar.overlay, this.icons, this.labelLayer, this.scaleText, this.followText);
   }
 
   /** Milestone N: which of the three scales the map is at (the star systems, the Neighborhood, the galactic disk). */
@@ -312,6 +319,7 @@ export class MapView {
   clickBackdrop(x: number, y: number): boolean {
     if (this.scale !== 'galactic' || !this.stellar.hitsHere(x, y)) return false;
     this.pan = { x: 0, y: 0 };
+    this.glide = null;
     this.zoomTarget = NEIGHBORHOOD_ZOOM;
     this.zoomAnchor = null;
     return true;
@@ -369,8 +377,61 @@ export class MapView {
   setFocus(focus: MapFocus): void {
     this.focus = focus;
     this.pan = { x: 0, y: 0 };
+    this.glide = null;
     this.zoomAnchor = null;
     this.followingCraft = true;
+  }
+
+  /** Where a body or vessel is in a frame (m, relative to the root body); null when it is not in it. */
+  private positionOf(frame: MapFrame, focus: MapFocus): Vec2 | null {
+    return (
+      (focus.kind === 'vessel'
+        ? frame.vessels.find((vessel) => vessel.id === focus.id)?.position
+        : frame.bodies.find((body) => body.id === focus.id)?.position) ?? null
+    );
+  }
+
+  /**
+   * 2026-12-17 (the user: "In map view, can right click to have camera follow a ship or a planet"): the view follows a
+   * body or vessel from now on, sliding onto it from where it is (no jump) and keeping it in the centre as it moves.
+   * The zoom stays as it is. Dragging the view, or a right-click on empty space, stops following it.
+   */
+  follow(frame: MapFrame, focus: MapFocus): void {
+    const at = this.positionOf(frame, focus);
+    if (!at || !this.drawn) {
+      this.setFocus(focus);
+      return;
+    }
+    this.focus = focus;
+    this.pan = { x: this.centre.x - at.x, y: this.centre.y - at.y };
+    this.glide = { offsetPx: { x: this.pan.x * this.zoom, y: this.pan.y * this.zoom }, velocityPx: { x: 0, y: 0 } };
+    this.followingCraft = true;
+  }
+
+  /**
+   * 2026-12-17: stops following: the view holds still over the world whose sphere of influence it is in (the smallest
+   * that holds the view's centre), so it moves on only with that world, as a camera set down there would.
+   */
+  stopFollowing(frame: MapFrame): void {
+    let holder: MapBody | null = null;
+    for (const body of frame.bodies) {
+      const d = Math.hypot(body.position.x - this.centre.x, body.position.y - this.centre.y);
+      if (d <= body.soiRadiusM && (!holder || body.soiRadiusM < holder.soiRadiusM)) holder = body;
+    }
+    holder ??= this.starAround(frame, this.centre);
+    if (!holder) return;
+    this.focus = { kind: 'body', id: holder.id };
+    this.pan = { x: this.centre.x - holder.position.x, y: this.centre.y - holder.position.y };
+    this.glide = null;
+    this.followingCraft = false;
+  }
+
+  /** One frame of the slide onto something newly followed (in screen pixels, so a zoom meanwhile keeps it smooth). */
+  private easeFollow(dtS: number): void {
+    if (!this.glide) return;
+    const offsetPx = { x: this.pan.x * this.zoom, y: this.pan.y * this.zoom };
+    this.glide = stepFollowGlide({ offsetPx, velocityPx: this.glide.velocityPx }, dtS);
+    this.pan = this.glide ? { x: this.glide.offsetPx.x / this.zoom, y: this.glide.offsetPx.y / this.zoom } : { x: 0, y: 0 };
   }
 
   /** 2026-12-13: the zoom where the map meets the flight view while a vessel is flown (null: none, so no zooming onto it). */
@@ -535,6 +596,7 @@ export class MapView {
     this.zoom = easeZoomStep(this.zoom, this.zoomTarget, dtS);
     // 2026-12-13: one rule at every zoom, so the view never jumps between the mouse and the vessel (`panAfterZoom`).
     if (this.zoom !== before) this.pan = panAfterZoom(this.pan, before, this.zoom, this.zoomAnchor, this.craftRule() ? this.craftZoom : null);
+    this.easeFollow(dtS);
   }
 
   /** Whether the map follows this vessel and is centred on it: zooming in there hands back to the flight view. */
@@ -560,6 +622,7 @@ export class MapView {
         if (this.focus?.kind !== 'vessel' || this.focus.id !== this.flown.id) {
           this.focus = { kind: 'vessel', id: this.flown.id };
           this.pan = { x: this.centre.x - this.flown.position.x, y: this.centre.y - this.flown.position.y };
+          this.glide = null;
         }
         this.followingCraft = true;
       } else if (!this.craftRule() || mouseShare(this.zoom, this.craftZoom) >= 1) {
@@ -577,6 +640,7 @@ export class MapView {
 
   panBy(dxPx: number, dyPx: number): void {
     this.followingCraft = false;
+    this.glide = null;
     this.pan = { x: this.pan.x - dxPx / this.zoom, y: this.pan.y + dyPx / this.zoom };
   }
 
@@ -599,13 +663,20 @@ export class MapView {
 
   update(frame: MapFrame): void {
     this.size = { width: frame.screenWidth, height: frame.screenHeight };
+    // 2026-12-17: what the view followed is gone (crashed, recovered, switched away): it slides from where it was onto the
+    // flown vessel, or the home world, instead of jumping there.
+    if (this.focus && this.drawn && this.overlayHides === null && !this.positionOf(frame, this.focus)) {
+      const flownNow = frame.vessels.find((vessel) => vessel.active);
+      const home = frame.bodies.find((body) => body.home) ?? frame.bodies[0];
+      const next: MapFocus | null = flownNow ? { kind: 'vessel', id: flownNow.id } : home ? { kind: 'body', id: home.id } : null;
+      if (next) this.follow(frame, next);
+    }
     const focusPosition =
-      (this.focus?.kind === 'vessel'
-        ? frame.vessels.find((vessel) => vessel.id === this.focus?.id)?.position
-        : frame.bodies.find((body) => body.id === this.focus?.id)?.position) ??
+      (this.focus ? this.positionOf(frame, this.focus) : null) ??
       frame.vessels.find((vessel) => vessel.active)?.position ??
       (frame.bodies.find((body) => body.home) ?? frame.bodies[0])?.position ?? { x: 0, y: 0 };
     this.centre = { x: focusPosition.x + this.pan.x, y: focusPosition.y + this.pan.y };
+    this.drawn = true;
     const active = frame.vessels.find((vessel) => vessel.active);
     this.flown = active ? { id: active.id, position: active.position } : null;
 
@@ -647,6 +718,7 @@ export class MapView {
     this.scaleText.visible = this.overlayHides === null;
     this.scaleText.anchor.set(0.5, 0);
     this.scaleText.position.set(this.size.width / 2, 14);
+    this.showFollowing(frame);
 
     const screenPx = Math.max(this.size.width, this.size.height);
     for (const body of inSystems ? frame.bodies : []) {
@@ -954,6 +1026,20 @@ export class MapView {
     g.rect(inward.x - 6, inward.y - 6, 12, 12).fill(0x0b0f17).stroke({ width: 2, color: 0x7fd0e8 });
     this.label(node.label, centre.x + 12, centre.y + 10, 0);
     if (this.hovered && this.hovered !== 'node' && hoveredAt) this.label(HANDLE_NAMES[this.hovered], hoveredAt.x + 14, hoveredAt.y - 18, 0);
+  }
+
+  /** 2026-12-17: one quiet line under the scale's name: what the view follows, or what it moves with once dragged off. */
+  private showFollowing(frame: MapFrame): void {
+    const name = this.focus
+      ? this.focus.kind === 'vessel'
+        ? frame.vessels.find((vessel) => vessel.id === this.focus?.id)?.name
+        : frame.bodies.find((body) => body.id === this.focus?.id)?.name
+      : frame.vessels.find((vessel) => vessel.active)?.name;
+    const onIt = this.glide !== null || Math.hypot(this.pan.x, this.pan.y) * this.zoom < 2;
+    this.followText.text = name ? (onIt ? `Following ${name}` : `Moving with ${name}`) : '';
+    this.followText.visible = this.overlayHides === null && name !== undefined;
+    this.followText.anchor.set(0.5, 0);
+    this.followText.position.set(this.size.width / 2, 32);
   }
 
   private toScreen(point: Vec2): Vec2 {
