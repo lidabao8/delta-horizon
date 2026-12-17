@@ -59,6 +59,20 @@ export function plumeWatts(watts: number, share: number, part: StackPart, heat: 
 
 const faceAreaM2 = (diameterM: number): number => (Math.PI / 4) * diameterM * diameterM;
 
+/** Heating (K/s) at which a part's cooling is about two thirds of the way from idle back to `coolingTimeS` (`partCoolingTimeS`). */
+export const HEATED_RATE_KS = 0.02;
+
+/**
+ * The cooling time constant (s) of a part being heated at `riseKPerS` (2026-12-17): `idleCoolingTimeS` for a part nothing heats, so
+ * leftover heat goes quickly, and `coolingTimeS` for a part under steady heating (re-entry, an engine, a star's beam, a hot surface),
+ * so those balances are as before. The cooling rate blends smoothly between the two as `exp(−rate / HEATED_RATE_KS)`: no step.
+ */
+export function partCoolingTimeS(tuning: HeatTuning, riseKPerS: number): number {
+  const idle = tuning.idleCoolingTimeS ?? tuning.coolingTimeS;
+  const weight = Math.exp(-Math.max(0, riseKPerS) / HEATED_RATE_KS);
+  return 1 / (1 / tuning.coolingTimeS + (1 / idle - 1 / tuning.coolingTimeS) * weight);
+}
+
 /**
  * Heat from the ground and sky on the side of a body facing its star (Milestone 11d: Ember), W/m² on every part. It is the
  * body's `surfaceHeat` flux times the cosine of the angle between the vessel's position and the star's direction (nothing on the
@@ -77,7 +91,7 @@ export function surfaceHeatFluxWm2(body: Body, r: Vec2, altitudeM: number, timeS
 
 /**
  * Warp catch-up for steady ambient heat (a constant `ambientWm2` on every part from `fromS` to `toS`): each part moves toward
- * its steady temperature `Teq + flux·A·τ/(m·c)` in closed form, exact for any gap, so a landed vessel under rails warp heats
+ * its steady temperature `Teq + flux·A·τ/(m·c)` (τ from `partCoolingTimeS`) in closed form, exact for any gap, so a landed vessel under rails warp heats
  * (or a step of any length is taken at once). The parts' temperatures first cool to `fromS`.
  */
 export function ambientCatchUp(
@@ -89,14 +103,15 @@ export function ambientCatchUp(
   tuning: HeatTuning,
 ): HeatStepResult {
   const tempsK = heat ? cooledTo(heat, fromS, tuning) : {};
-  const decay = Math.exp(-Math.max(0, toS - fromS) / tuning.coolingTimeS);
   let failedPartId: string | null = null;
   let peakFraction = 0;
   const next: Record<string, number> = {};
   for (const part of massParts(assembly)) {
     const start = tempsK[part.instanceId] ?? tuning.equilibriumK;
-    const steady = tuning.equilibriumK + (ambientWm2 * faceAreaM2(part.diameterM) * tuning.coolingTimeS) / (Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK);
-    const kelvin = steady + (start - steady) * decay;
+    const riseKPerS = (ambientWm2 * faceAreaM2(part.diameterM)) / (Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK);
+    const tauS = partCoolingTimeS(tuning, riseKPerS);
+    const steady = tuning.equilibriumK + riseKPerS * tauS;
+    const kelvin = steady + (start - steady) * Math.exp(-Math.max(0, toS - fromS) / tauS);
     if (kelvin - tuning.equilibriumK > 1e-6) next[part.instanceId] = kelvin;
     const fraction = kelvin / maxTempK(part, tuning);
     if (fraction > peakFraction) peakFraction = fraction;
@@ -110,12 +125,13 @@ export const fullAblatorKg = (part: StackPart): number => (part.def.heatShield ?
 
 /**
  * The part temperatures cooled to `timeS` (K), by part id: the closed-form decay of every hot part toward equilibrium over
- * the time since the last update. Parts within a millionth of a kelvin of equilibrium are left out. The one place this is
+ * the time since the last update, at the idle rate. Parts within a millionth of a kelvin of equilibrium are left out. The one place this is
  * worked out, for `stepHeat` and for the HUD, so the readout agrees with the sim after a landing or a rails warp.
  */
 export function cooledTo(heat: HeatState, timeS: number, tuning: HeatTuning): Record<string, number> {
   const tempsK: Record<string, number> = {};
-  const decay = Math.exp(-Math.max(0, timeS - heat.timeS) / tuning.coolingTimeS);
+  // Nothing heats a part between updates, so it cools with the idle time constant (2026-12-17).
+  const decay = Math.exp(-Math.max(0, timeS - heat.timeS) / (tuning.idleCoolingTimeS ?? tuning.coolingTimeS));
   for (const [id, kelvin] of Object.entries(heat.tempsK)) {
     const cooled = tuning.equilibriumK + (kelvin - tuning.equilibriumK) * decay;
     if (cooled - tuning.equilibriumK > 1e-6) tempsK[id] = cooled;
@@ -149,10 +165,20 @@ export function stepHeat(
   engineWatts?: Readonly<Record<string, number>>,
   /** Heat (W/m²) on every part from the ground and sky (Milestone 11d); 0 almost everywhere. */
   ambientWm2 = 0,
+  /**
+   * 2026-12-17: a steady flux (W/m²) on every part that stands for heating that comes in pulses (a pulsar's beam averaged over its
+   * turn): it adds no heat here, but parts under it cool at the slow, heated rate between pulses, as in the rails catch-up.
+   */
+  steadyWm2 = 0,
 ): HeatStepResult {
   if (!heat && fluxWm2 <= 0 && !engineWatts && ambientWm2 <= 0) return { heat: undefined, failedPartId: null, peakFraction: 0 };
   const tempsK = heat ? cooledTo(heat, timeS, tuning) : {};
   const ablatorKg: Record<string, number> = { ...(heat?.ablatorKg ?? {}) };
+  // Each part's heating this step (K), added after its cooling over the step is worked out from how fast it is heated.
+  const riseK: Record<string, number> = {};
+  const add = (id: string, kelvin: number): void => {
+    riseK[id] = (riseK[id] ?? 0) + kelvin;
+  };
   if (fluxWm2 > 0) {
     for (const part of leading) {
       const powerW = fluxWm2 * faceAreaM2(part.diameterM);
@@ -165,23 +191,45 @@ export function stepHeat(
         ablatorKg[part.instanceId] = Math.max(0, left - (fastest === undefined ? spentKg : Math.min(spentKg, (fullAblatorKg(part) * dtS) / fastest)));
       } else {
         const heatCapacityJK = Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK;
-        const riseK = (powerW * dtS) / heatCapacityJK;
+        const rise = (powerW * dtS) / heatCapacityJK;
         const capK = fastest === undefined ? Infinity : ((maxTempK(part, tuning) - tuning.equilibriumK) * dtS) / fastest;
-        tempsK[part.instanceId] = (tempsK[part.instanceId] ?? tuning.equilibriumK) + Math.min(riseK, capK);
+        add(part.instanceId, Math.min(rise, capK));
       }
     }
   }
   if (ambientWm2 > 0) {
     for (const part of massParts(assembly)) {
-      tempsK[part.instanceId] = (tempsK[part.instanceId] ?? tuning.equilibriumK) + (ambientWm2 * faceAreaM2(part.diameterM) * dtS) / (Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK);
+      add(part.instanceId, (ambientWm2 * faceAreaM2(part.diameterM) * dtS) / (Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK));
     }
   }
   if (engineWatts) {
     for (const part of assembly.allParts) {
       const watts = engineWatts[part.instanceId];
       if (watts === undefined) continue;
-      tempsK[part.instanceId] = (tempsK[part.instanceId] ?? tuning.equilibriumK) + (watts * dtS) / (Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK);
+      add(part.instanceId, (watts * dtS) / (Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK));
     }
+  }
+  // 2026-12-17: a part being heated cools more slowly over this step than the idle rate `cooledTo` used (`partCoolingTimeS`); a part
+  // nothing heats keeps exactly what `cooledTo` gave, so the readout and the step agree.
+  const idleS = tuning.idleCoolingTimeS ?? tuning.coolingTimeS;
+  const steadyKPerS: Record<string, number> = {};
+  if (steadyWm2 > 0) {
+    for (const part of massParts(assembly)) {
+      steadyKPerS[part.instanceId] = (steadyWm2 * faceAreaM2(part.diameterM)) / (Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK);
+      riseK[part.instanceId] ??= 0;
+    }
+  }
+  for (const [id, rise] of Object.entries(riseK)) {
+    const cooled = tempsK[id];
+    if (cooled === undefined && rise <= 0) continue;
+    let kelvin = tuning.equilibriumK;
+    if (cooled !== undefined) {
+      // The share of the cooling `cooledTo` did that falls in this step (never more than the time since the last update).
+      const stepS = heat ? Math.min(dtS, Math.max(0, timeS - heat.timeS)) : 0;
+      const tauS = dtS > 0 ? partCoolingTimeS(tuning, Math.max(rise / dtS, steadyKPerS[id] ?? 0)) : idleS;
+      kelvin += (cooled - tuning.equilibriumK) * Math.exp(stepS / idleS - stepS / tauS);
+    }
+    tempsK[id] = kelvin + rise;
   }
   let failedPartId: string | null = null;
   let peakFraction = 0;
@@ -205,11 +253,13 @@ export function ambientTimeToFailureS(heat: HeatState | undefined, nowS: number,
   let soonest = Infinity;
   for (const part of massParts(assembly)) {
     const start = tempsK[part.instanceId] ?? tuning.equilibriumK;
-    const steady = tuning.equilibriumK + (ambientWm2 * faceAreaM2(part.diameterM) * tuning.coolingTimeS) / (Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK);
+    const riseKPerS = (ambientWm2 * faceAreaM2(part.diameterM)) / (Math.max(part.dryMassKg, 1) * tuning.specificHeatJKgK);
+    const tauS = partCoolingTimeS(tuning, riseKPerS);
+    const steady = tuning.equilibriumK + riseKPerS * tauS;
     const limit = maxTempK(part, tuning);
     if (steady <= limit) continue;
     if (start >= limit) return 0;
-    soonest = Math.min(soonest, tuning.coolingTimeS * Math.log((steady - start) / (steady - limit)));
+    soonest = Math.min(soonest, tauS * Math.log((steady - start) / (steady - limit)));
   }
   return soonest;
 }

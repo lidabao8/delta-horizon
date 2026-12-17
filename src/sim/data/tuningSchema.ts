@@ -87,6 +87,12 @@ export const TuningSchema = z
         /** What a part cools toward (K), and the time constant of the cooling, in closed form so a rails warp step can be any length. */
         equilibriumK: positive,
         coolingTimeS: positive,
+        /**
+         * 2026-12-17 (the user: heat left over from the climb must "cool much faster"): the time constant (s) of a part that nothing is
+         * heating, so leftover heat goes in about a minute in space. A part being heated keeps `coolingTimeS`; between them the rate
+         * blends smoothly by how fast the part is being heated (`partCoolingTimeS`). Absent: `coolingTimeS` for every part.
+         */
+        idleCoolingTimeS: positive.optional(),
         /** The most a part with no `maxTempK` of its own can take (K). */
         defaultMaxTempK: positive,
         /**

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { testCatalog } from '../testing/catalog';
 import { assemble } from '../vessel/assemble';
 import { blueprintFromStack } from '../vessel/blueprint';
-import { cooledTo, fullAblatorKg, heatFluxWm2, leadingParts, maxTempK, stepHeat } from './heat';
+import { cooledTo, fullAblatorKg, heatFluxWm2, leadingParts, maxTempK, partCoolingTimeS, stepHeat } from './heat';
 
 const catalog = testCatalog();
 const tuning = catalog.tuning.heat!;
@@ -84,9 +84,9 @@ describe('stepping heat', () => {
   it('cooling in closed form is the same in one long step as in many short ones (a rails warp catch-up)', () => {
     const lead = leadingParts(bare, true);
     const hot = stepHeat(undefined, 0, 1, lead, 2e5, bare, tuning).heat!;
-    const oneStep = stepHeat(hot, 1500, 0, [], 0, bare, tuning).heat;
+    const oneStep = stepHeat(hot, 150, 0, [], 0, bare, tuning).heat;
     let many = hot;
-    for (let t = 1; t <= 1500; t += 1) many = stepHeat(many, t, 0, [], 0, bare, tuning).heat ?? many;
+    for (let t = 1; t <= 150; t += 1) many = stepHeat(many, t, 0, [], 0, bare, tuning).heat ?? many;
     const a = oneStep?.tempsK['chute'] ?? tuning.equilibriumK;
     const b = many.tempsK['chute'] ?? tuning.equilibriumK;
     expect(a).toBeCloseTo(b, 6);
@@ -97,7 +97,31 @@ describe('stepping heat', () => {
   it('the readout and the step cool a hot part the same way, to any later time (cooledTo)', () => {
     const lead = leadingParts(bare, true);
     const hot = stepHeat(undefined, 0, 1, lead, 2e5, bare, tuning).heat!;
-    const later = stepHeat(hot, 900, 0, [], 0, bare, tuning).heat!;
-    expect(cooledTo(hot, 900, tuning)['chute']).toBe(later.tempsK['chute']);
+    const later = stepHeat(hot, 90, 0, [], 0, bare, tuning).heat!;
+    expect(cooledTo(hot, 90, tuning)['chute']).toBe(later.tempsK['chute']);
+  });
+});
+
+/** 2026-12-17 (the user: leftover heat should "cool much faster"). */
+describe('cooling of leftover heat', () => {
+  it('a part nothing heats sheds most of its heat in a few minutes', () => {
+    const hot = { timeS: 0, tempsK: { chute: 1000 }, ablatorKg: {} };
+    const later = stepHeat(hot, 180, 0, [], 0, bare, tuning).heat!;
+    const left = (later.tempsK['chute']! - tuning.equilibriumK) / (1000 - tuning.equilibriumK);
+    expect(left).toBeLessThan(0.1);
+  });
+
+  it('a part under steady heating cools at the old, slow rate, so heat hazards are as before', () => {
+    expect(partCoolingTimeS(tuning, 1)).toBeCloseTo(tuning.coolingTimeS, 3);
+    expect(partCoolingTimeS(tuning, 0)).toBe(tuning.idleCoolingTimeS);
+  });
+
+  it('the cooling rate changes smoothly with the heating, with no step', () => {
+    let last = 1 / partCoolingTimeS(tuning, 0);
+    for (let rate = 0.0005; rate <= 0.3; rate += 0.0005) {
+      const now = 1 / partCoolingTimeS(tuning, rate);
+      expect(Math.abs(now - last)).toBeLessThan((1 / tuning.idleCoolingTimeS!) * 0.03);
+      last = now;
+    }
   });
 });
