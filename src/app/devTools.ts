@@ -8,6 +8,7 @@ import { activeVessel, type WorldState } from '../sim/world/state';
 import { DevMenu } from '../ui/devMenu';
 import type { Action } from './bindings';
 import type { FlightScene } from './flightScene';
+import { withGameCheats } from './scenarioCheats';
 
 /** The console handle for checking the game from dev tools: `window.__dh`. */
 export interface DevHandle {
@@ -41,7 +42,7 @@ export function installDevTools(
   onWorldReplaced: () => void,
 ): DevMenu {
   const loadScenario = (id: string): void => {
-    scene.load(findScenario(id).build(sim, rocket));
+    scene.load(withGameCheats(findScenario(id).build(sim, rocket), scene.state));
     onWorldReplaced();
   };
 
