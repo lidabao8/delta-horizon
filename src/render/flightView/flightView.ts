@@ -26,7 +26,7 @@ import { drawPlume } from './plume';
 import { plumeVisible, stepPlumeEase, type PlumeEase } from './plumeEase';
 import { SkyLayer } from './sky';
 import { placeOutline, silhouetteQuads, vesselOutline } from './reentry';
-import { aeroTargets } from './aero';
+import { aeroTargets, reentryTarget } from './aero';
 import { aeroSizes, drawAeroFx, drawReentryFx, flowGeometry, flowRotation, flowShape, flowShapeOf, reentrySizes, type FlowGeometry, type FlowShape } from './flowFx';
 import { flowRows, makeFlowRows, type FlowRows } from './flowRows';
 import { FlowFxQuad, flowShaderAvailable } from './flowShader';
@@ -625,14 +625,11 @@ export class FlightView {
       const heldReentry = this.lastReentry.get(vessel.id) ?? 0;
       const wanted = inAir ? aeroTargets(vessel.mach!, vessel.dynamicPressurePa!, vessel.pressureFraction, heldReentry) : { vapor: 0, shock: 0, streaks: 0 };
       // How fierce: the heat model's glow, or the ram heating of thick air at high speed (density × speed³), whichever is more.
-      const speed = vessel.airSpeedMS ?? 0;
-      const ram = Math.min(1, Math.sqrt(Math.max(0, vessel.pressureFraction)) * 5 * Math.max(0, (speed - 700) / 1500) ** 2);
-      const fromHeat = Math.max(0, ((vessel.heatGlow ?? 0) - 0.1) / 0.6);
-      // No hard cut-offs: speed fades the effect in between 600 and 1,100 m/s.
-      const reentryTarget = Math.min(1, Math.max(ram, fromHeat)) * smoothstep(600, 1100, speed);
+      // No hard cut-offs: speed fades the effect in between 600 and 1,100 m/s, and the hull's heat lights only the air there is.
+      const plasmaTarget = reentryTarget(vessel.heatGlow ?? 0, vessel.pressureFraction, vessel.airSpeedMS ?? 0, vessel.dynamicPressurePa ?? 0);
       const airFlow = { x: Math.cos(vessel.airflowRad), y: Math.sin(vessel.airflowRad) };
       const nowS = performance.now() / 1000;
-      const fade = this.flowFade.sample(vessel.id, { reentry: reentryTarget, ...wanted }, nowS, inAir || reentryTarget > 0 ? airFlow : null);
+      const fade = this.flowFade.sample(vessel.id, { reentry: plasmaTarget, ...wanted }, nowS, inAir || plasmaTarget > 0 ? airFlow : null);
       this.lastReentry.set(vessel.id, fade.reentry);
       if (inAir) this.lastMach.set(vessel.id, vessel.mach!);
       const flow = fade.flow ?? airFlow;

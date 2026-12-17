@@ -13,8 +13,8 @@ export const altitudeOf = (body: Body, r: Vec2): number => vlen(r) - body.radius
 
 /**
  * Air density and pressure at `altitudeM`. Both fall off exponentially with
- * the same scale height (holding steady above `thinAirFromM`), and are exactly zero at and above the top of the
- * atmosphere and around a body that has none.
+ * the same scale height (holding steady above `thinAirFromM`), fade smoothly to zero near the top (`topFade`), and are
+ * exactly zero at and above the top of the atmosphere and around a body that has none.
  */
 export function airAt(body: Body, altitudeM: number): AirState {
   const atmosphere = body.atmosphere;
@@ -24,11 +24,25 @@ export function airAt(body: Body, altitudeM: number): AirState {
   const lowestM = body.gasGiant ? -body.gasGiant.floorDepthM : 0;
   // Above `thinAirFromM` the air holds at its density there, up to the top (thin upper air that slowly drags on a skimming orbit).
   const heightM = Math.min(Math.max(altitudeM, lowestM), atmosphere.thinAirFromM ?? Infinity);
-  const falloff = Math.exp(-heightM / atmosphere.scaleHeightM);
+  const falloff = Math.exp(-heightM / atmosphere.scaleHeightM) * topFade(atmosphere, altitudeM);
   return {
     densityKgM3: atmosphere.seaLevelDensityKgM3 * falloff,
     pressurePa: atmosphere.seaLevelPressurePa * falloff,
   };
+}
+
+/**
+ * 2026-12-17: the air thins smoothly to nothing at the top instead of stopping there (a step in drag, heat and the aero
+ * effects as a vessel crossed it). It holds full strength up to `fadeFromM` (halfway up the thin layer, or 90% of the way
+ * to the top without one), then fades with a smoothstep to exactly zero at the top.
+ */
+export function topFade(atmosphere: NonNullable<Body['atmosphere']>, altitudeM: number): number {
+  const topM = atmosphere.topAltitudeM;
+  const fromM = atmosphere.thinAirFromM !== undefined ? (atmosphere.thinAirFromM + topM) / 2 : topM * 0.9;
+  if (altitudeM <= fromM) return 1;
+  if (altitudeM >= topM) return 0;
+  const t = (altitudeM - fromM) / (topM - fromM);
+  return 1 - t * t * (3 - 2 * t);
 }
 
 /** True at altitudes inside the body's atmosphere. */

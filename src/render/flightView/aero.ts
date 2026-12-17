@@ -12,3 +12,24 @@ export function aeroTargets(mach: number, dynamicPressurePa: number, pressureFra
   const streaks = Math.min(1, Math.max(0, (dynamicPressurePa - 6000) / 30000)) * (1 - reentry * 0.8);
   return { vapor, shock, streaks };
 }
+
+/** The dynamic pressure (Pa) at which the air carries about 63% of a hot hull's re-entry glow (`reentryTarget`). */
+export const PLASMA_AIR_PA = 25;
+
+const smooth = (edge0: number, edge1: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * How strong the re-entry plasma wants to be, before easing: the ram heating of thick air at high speed, or the heat already in
+ * the hull, whichever is more, faded in by speed through the air (600 to 1,100 m/s). 2026-12-17: the hull's heat only lights the
+ * air there is: it is scaled by `1 − exp(−q / PLASMA_AIR_PA)`, so above the atmosphere a hull still hot from the climb draws no
+ * plasma, and the glow goes smoothly as the air thins (the air itself fades to nothing at the top, `topFade`).
+ */
+export function reentryTarget(heatGlow: number, pressureFraction: number, airSpeedMS: number, dynamicPressurePa: number): number {
+  const ram = Math.min(1, Math.sqrt(Math.max(0, pressureFraction)) * 5 * Math.max(0, (airSpeedMS - 700) / 1500) ** 2);
+  const air = 1 - Math.exp(-Math.max(0, dynamicPressurePa) / PLASMA_AIR_PA);
+  const fromHeat = Math.max(0, (heatGlow - 0.1) / 0.6) * air;
+  return Math.min(1, Math.max(ram, fromHeat)) * smooth(600, 1100, airSpeedMS);
+}

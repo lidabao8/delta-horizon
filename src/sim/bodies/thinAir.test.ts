@@ -15,10 +15,25 @@ describe('thin upper air', () => {
     expect(airAt(cradle, altitudeM).densityKgM3).toBe(expected);
   });
 
-  it('holds steady from the thin layer to the top, then is vacuum', () => {
+  it('holds steady from the thin layer to halfway up it', () => {
     const at = airAt(cradle, fromM);
-    expect(airAt(cradle, atmosphere.topAltitudeM - 1)).toEqual(at);
+    const halfwayM = (fromM + atmosphere.topAltitudeM) / 2;
+    expect(airAt(cradle, halfwayM - 1)).toEqual(at);
     expect(at.densityKgM3).toBeGreaterThan(0);
+  });
+
+  it('then fades smoothly to vacuum at the top, with no step (2026-12-17)', () => {
+    const at = airAt(cradle, fromM).densityKgM3;
+    const halfwayM = (fromM + atmosphere.topAltitudeM) / 2;
+    let previous = at;
+    for (let h = halfwayM; h <= atmosphere.topAltitudeM; h += 10) {
+      const density = airAt(cradle, h).densityKgM3;
+      expect(density).toBeLessThanOrEqual(previous);
+      // Never more than a small share of the thin-layer density lost in 10 m.
+      expect(previous - density).toBeLessThan(at * 0.01);
+      previous = density;
+    }
+    expect(airAt(cradle, atmosphere.topAltitudeM - 1).densityKgM3).toBeLessThan(at * 1e-6);
     expect(airAt(cradle, atmosphere.topAltitudeM).densityKgM3).toBe(0);
   });
 });
