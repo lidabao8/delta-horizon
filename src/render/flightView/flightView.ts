@@ -440,7 +440,7 @@ export class FlightView {
       sprite.sources.forEach((source, index) => {
         const turn = (source.turnRad ?? (source.up ? Math.PI : 0)) + (sprite.bells.get(source.id)?.swingRad || 0);
         const light = exhaustLight(
-          { x: source.x, y: source.y, dirX: Math.sin(turn), dirY: -Math.cos(turn), nozzleWidthM: source.nozzleWidthM, output: source.output, kind: source.fusion ? 'fusion' : source.electric ? 'electric' : 'chemical', ...(source.spool !== undefined ? { spool: source.spool } : {}) },
+          { x: source.x, y: source.y, dirX: Math.sin(turn), dirY: -Math.cos(turn), nozzleWidthM: source.nozzleWidthM, output: source.output, kind: source.beamCore ? 'beamCore' : source.fusion ? 'fusion' : source.electric ? 'electric' : 'chemical', ...(source.spool !== undefined ? { spool: source.spool } : {}) },
           vacuum,
           flameFlicker(frame.timeS + index * 0.37, this.flicker),
         );
@@ -933,6 +933,7 @@ export class FlightView {
         fusion: source.fusion,
         spool: source.spool,
         electric: source.electric,
+        beamCore: source.beamCore,
       });
       // An engine fired against the ground leaves a scorch mark there (Milestone LF).
       if (!source.up && source.output > 0.3 && nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y) < source.nozzleWidthM * 3) {
@@ -951,6 +952,7 @@ export class FlightView {
           fusion: source.fusion,
           spool: source.spool,
           electric: source.electric,
+          beamCore: source.beamCore,
         });
       }
     });

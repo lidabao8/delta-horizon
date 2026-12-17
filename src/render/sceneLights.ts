@@ -40,7 +40,7 @@ export interface PointLight {
 }
 
 /** What kind of exhaust: a chemical (or nuclear thermal) flame, a fusion plasma, or the faint beam of an electric thruster. */
-export type ExhaustKind = 'chemical' | 'fusion' | 'electric';
+export type ExhaustKind = 'chemical' | 'fusion' | 'electric' | 'beamCore';
 
 /** The colour of the light an exhaust gives off: a hot orange-yellow flame, a blue-white fusion plasma (violet while it spools), xenon blue. */
 export function exhaustLightColor(kind: ExhaustKind, spool = 1): [number, number, number] {
@@ -48,6 +48,11 @@ export function exhaustLightColor(kind: ExhaustKind, spool = 1): [number, number
   if (kind === 'fusion') {
     const t = Math.sqrt(Math.min(1, Math.max(0, spool)));
     return [0.62 - 0.12 * t, 0.42 + 0.36 * t, 1];
+  }
+  // 2026-12-17: the beam-core drive's white exhaust gives a white light (violet while it spools, as the fusion drives do).
+  if (kind === 'beamCore') {
+    const t = Math.sqrt(Math.min(1, Math.max(0, spool)));
+    return [0.62 + 0.38 * t, 0.42 + 0.58 * t, 1];
   }
   return [1, 0.66, 0.36];
 }
@@ -57,6 +62,7 @@ const KIND_LIGHT: Readonly<Record<ExhaustKind, { readonly intensity: number; rea
   // 2026-12-13 (the user: "make light from engines more noticeable"): about 1.75× brighter and 1.6× the reach.
   chemical: { intensity: 2.8, reachWidths: 3.9 },
   fusion: { intensity: 3.6, reachWidths: 5.2 },
+  beamCore: { intensity: 3.6, reachWidths: 5.2 },
   electric: { intensity: 0.7, reachWidths: 2.4 },
 };
 
@@ -86,7 +92,7 @@ export function exhaustLight(source: ExhaustSource, vacuum: number, flicker = 1)
   const kind = KIND_LIGHT[source.kind];
   const [r, g, b] = exhaustLightColor(source.kind, source.spool);
   // A spooling fusion engine is dim at first.
-  const spool = source.kind === 'fusion' && source.spool !== undefined ? 0.35 + 0.65 * Math.min(1, Math.max(0, source.spool)) : 1;
+  const spool = (source.kind === 'fusion' || source.kind === 'beamCore') && source.spool !== undefined ? 0.35 + 0.65 * Math.min(1, Math.max(0, source.spool)) : 1;
   const thin = 1 - 0.3 * Math.min(1, Math.max(0, vacuum));
   const offsetM = w * (0.35 + 0.5 * out);
   return {

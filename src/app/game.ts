@@ -202,6 +202,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       if (overlay.open) return;
       if (button === 'map') setMapOpen(!mapOpen);
       else if (button === 'settings') openPauseMenu();
+      else if (button === 'recover') recoverFlown();
       else if (button === 'records') overlay.show('Records', [recordsElement(records, bodyName, (timeS) => formatGameDate(timeS, dayLengthS))], [{ label: 'Close', onClick: closeOverlay, primary: true }]);
       else if (button === 'pump') {
         if (pumpPanel.open) pumpPanel.hide();
@@ -420,6 +421,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
               ]
             : []),
           act('Flight report', () => overlay.show('Flight report', [reportElement()], [{ label: 'Back', onClick: main, primary: true }])),
+          ...(() => {
+            const flown = mode === 'flight' ? activeVessel(scene.state) : undefined;
+            return flown && canRecover(flown, sim) ? [act('Recover vessel', recoverFlown)] : [];
+          })(),
         ],
         revert: revertButtons().map((button) => fromButton(button)),
         system: [act('Settings', () => openSettings(main)), act('Controls', controls)],
@@ -753,6 +758,11 @@ export async function startGame(root: HTMLElement): Promise<void> {
     leaveTo('spaceCentre');
     announcePayout(before, after);
     overlay.show('Flight report', [reportElement()], [{ label: 'Continue', onClick: closeOverlay, primary: true }]);
+  };
+  /** Recovers the flown vessel if it is landed at home: from the HUD button or the pause menu, also after Continue on the landing screen. */
+  const recoverFlown = (): void => {
+    const vessel = mode === 'flight' ? activeVessel(scene.state) : undefined;
+    if (vessel && canRecover(vessel, sim)) recoverAndLeave(vessel.id);
   };
   /** The end screen the player held back (setting "End screen after a landing or crash" off), shown now. */
   const endHeldFlight = (): void => {
@@ -1103,19 +1113,25 @@ export async function startGame(root: HTMLElement): Promise<void> {
       [{ label: 'To the space center', onClick: then, primary: true }],
     );
   };
+  /** Opens a game at its latest save (the space center if it has none yet). */
+  const playGame = async (game: GameRecord): Promise<void> => {
+    const latest = (await store.listSaves(game.id))[0];
+    if (latest) await loadSave(game, latest.id);
+    else {
+      currentGame = game;
+      scene.load(emptyWorld());
+      setMode('spaceCentre');
+    }
+  };
   const mainMenu = new MainMenu(overlay, dayLengthS, {
     continueGame: () => {
       void (async () => {
         const game = (await store.listGames())[0];
-        if (!game) return;
-        const latest = (await store.listSaves(game.id))[0];
-        if (latest) await loadSave(game, latest.id);
-        else {
-          currentGame = game;
-          scene.load(emptyWorld());
-          setMode('spaceCentre');
-        }
+        if (game) await playGame(game);
       })().catch((error: unknown) => messages.show(errorText(error), 'bad'));
+    },
+    playGame: (game) => {
+      void playGame(game).catch((error: unknown) => messages.show(errorText(error), 'bad'));
     },
     newGame: startNewGame,
     presetHeatMultiplier: (preset) => sim.catalog.career.rulePresets[preset].heatMultiplier,
@@ -1133,7 +1149,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       const file = await pickJsonFile();
       if (!file) return null;
       const game = await store.importGame(file.data, `"${file.name}"`);
-      return `Imported "${game.name}". It is now in Load game.`;
+      return `Imported "${game.name}". It is now in Saved games.`;
     },
     exportDesigns: async () => downloadJson('rocket-designs.deltahorizon.json', await library.exportAll()),
     importDesigns: async () => {
@@ -2088,6 +2104,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
           };
           const hudStartMs = performance.now();
           hud.update(hudState);
+          {
+            const flownNow = activeVessel(scene.state);
+            hud.setRecoverable(mode === 'flight' && flownNow !== undefined && canRecover(flownNow, sim));
+          }
           hudMsThisFrame += performance.now() - hudStartMs;
           flying = hudState.readouts;
           // Records (Milestone UX), from the flown vessel as the HUD sees it.

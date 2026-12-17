@@ -356,6 +356,8 @@ export interface PlumeSource {
   readonly spool?: number;
   /** An ion thruster (2026-12-12): a faint blue beam and blue light. */
   readonly electric?: true;
+  /** The beam-core drive (2026-12-17): a white exhaust and white light. */
+  readonly beamCore?: true;
   readonly output: number;
 }
 
@@ -374,9 +376,9 @@ export function plumeSources(assembly: Assembly, burning: readonly BurningEngine
       // Lying on its side: the nozzle is on the side its top is not, and the flame leaves that way.
       const dir = { x: partUp(engine).across, y: -partUp(engine).along };
       const reach = engine.heightM / 2;
-      sources.push({ id, up: true, turnRad: Math.atan2(dir.x, -dir.y), x: drawnX(engine) + dir.x * reach, y: engine.centreM + dir.y * reach, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}), ...(engineKind(engine.def) === 'ion' ? { electric: true as const } : {}) });
-    } else if (engine.reversed) sources.push({ id, up: true, x: drawnX(engine), y: engine.bottomM + engine.heightM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}), ...(engineKind(engine.def) === 'ion' ? { electric: true as const } : {}) });
-    else sources.push({ id, x: drawnX(engine), y: engine.bottomM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}), ...(engineKind(engine.def) === 'ion' ? { electric: true as const } : {}) });
+      sources.push({ id, up: true, turnRad: Math.atan2(dir.x, -dir.y), x: drawnX(engine) + dir.x * reach, y: engine.centreM + dir.y * reach, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}), ...(engineKind(engine.def) === 'ion' ? { electric: true as const } : {}), ...(engineKind(engine.def) === 'beamCore' ? { beamCore: true as const } : {}) });
+    } else if (engine.reversed) sources.push({ id, up: true, x: drawnX(engine), y: engine.bottomM + engine.heightM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}), ...(engineKind(engine.def) === 'ion' ? { electric: true as const } : {}), ...(engineKind(engine.def) === 'beamCore' ? { beamCore: true as const } : {}) });
+    else sources.push({ id, x: drawnX(engine), y: engine.bottomM, nozzleWidthM: nozzleExitWidthM(engine.def, engine.diameterM), output, ...(engine.def.engine?.fusion ? { fusion: true, ...(spool !== undefined ? { spool } : {}) } : {}), ...(engineKind(engine.def) === 'ion' ? { electric: true as const } : {}), ...(engineKind(engine.def) === 'beamCore' ? { beamCore: true as const } : {}) });
   }
   return sources;
 }

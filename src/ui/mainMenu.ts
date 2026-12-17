@@ -15,6 +15,8 @@ import type { Overlay } from './overlay';
 export interface MainMenuActions {
   /** Continues the most recently played game from its latest save. */
   continueGame(): void;
+  /** Opens one game at its latest save. */
+  playGame(game: GameRecord): void;
   /** Starts a game: a Career (funds, science, research) or a Sandbox (everything unlocked). */
   newGame(
     name: string,
@@ -49,13 +51,15 @@ const smallButton = (label: string, onClick: () => void): HTMLButtonElement => {
 const when = (savedAt: number): string =>
   new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-/** A game's saves as a list, each with Load and Delete. Used by the main menu and the in-game load screen. */
+/** A game's saves as a list, each with Load (Play in the main menu) and Delete. Used by the main menu and the in-game load screen. */
 export async function savesList(
   game: GameRecord,
   dayLengthS: number,
   actions: Pick<MainMenuActions, 'listSaves' | 'loadSave' | 'deleteSave'>,
   onError: (message: string) => void,
   refresh: () => void,
+  /** The per-save button's label: Play from the main menu, Load in a game. */
+  openLabel = 'Load',
 ): Promise<HTMLElement> {
   const list = el('div', 'library-list');
   const saves = await actions.listSaves(game.id);
@@ -69,7 +73,7 @@ export async function savesList(
     );
     row.append(
       text,
-      smallButton('Load', () => {
+      smallButton(openLabel, () => {
         actions.loadSave(game, save.id).catch((error: unknown) => onError(error instanceof Error ? error.message : String(error)));
       }),
       smallButton('Delete', () => {
@@ -81,7 +85,7 @@ export async function savesList(
   return list;
 }
 
-/** The main menu: continue, new game, load, and moving games and designs in and out as files. */
+/** The main menu: continue, new game, saved games, and moving games and designs in and out as files. */
 export class MainMenu {
   readonly element = el('div', 'space-center main-menu');
   private readonly continueButton: HTMLButtonElement;
@@ -115,7 +119,7 @@ export class MainMenu {
     };
     this.continueButton = makeButton('Continue', actions.continueGame, 'button-primary');
     this.newGameButton = makeButton('New game', () => this.showNewGame());
-    const loadGameButton = makeButton('Load game', () => void this.showGames());
+    const loadGameButton = makeButton('Saved games', () => void this.showGames());
     const settingsButton = makeButton('Settings', actions.openSettings, 'main-menu-btn-utility');
     const filesButton = makeButton('Import and export', () => this.showFiles(), 'main-menu-btn-utility');
     this.navButtons = [this.continueButton, this.newGameButton, loadGameButton, settingsButton, filesButton];
@@ -331,8 +335,12 @@ export class MainMenu {
       const text = el('div', 'library-name');
       const mode = game.mode ? `${MODE_NAMES[game.mode]} · ` : '';
       text.append(el('div', undefined, numbered.get(game.id) ?? game.name), el('div', 'library-tag', `${mode}Last played ${when(game.lastPlayedAt)}`));
+      // 2026-12-17: Play opens the game's latest save straight away; Saves still lists the older ones.
+      const play = smallButton('Play', () => this.actions.playGame(game));
+      play.classList.add('button-primary');
       row.append(
         text,
+        play,
         smallButton('Saves', () => void this.showSaves(game)),
         smallButton('Export', () => {
           this.actions.exportGame(game.id).catch((error: unknown) => void this.showGames(String(error)));
@@ -341,7 +349,7 @@ export class MainMenu {
       );
       list.append(row);
     }
-    this.overlay.show('Load game', [...(notice ? [notice] : []), list], [{ label: 'Close', onClick: this.close, primary: true }]);
+    this.overlay.show('Saved games', [...(notice ? [notice] : []), list], [{ label: 'Close', onClick: this.close, primary: true }]);
   }
 
   private async showSaves(game: GameRecord, notice = ''): Promise<void> {
@@ -351,6 +359,7 @@ export class MainMenu {
       this.actions,
       (message) => void this.showSaves(game, message),
       () => void this.showSaves(game),
+      'Play',
     );
     this.overlay.show(game.name, [...(notice ? [notice] : []), list], [
       { label: 'Back', onClick: () => void this.showGames(), primary: true },
@@ -382,7 +391,7 @@ export class MainMenu {
       'Import and export',
       [
         ...(notice ? [notice] : []),
-        'Games and rocket designs are kept in this browser. Export them to a file to keep a copy or move them to another computer. To export a game, use Load game.',
+        'Games and rocket designs are kept in this browser. Export them to a file to keep a copy or move them to another computer. To export a game, use Saved games.',
       ],
       [
         { label: 'Import a game from a file', onClick: () => report(this.actions.importGame()) },

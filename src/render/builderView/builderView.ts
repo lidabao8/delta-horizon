@@ -451,9 +451,8 @@ export class BuilderView {
     for (let y = firstY, i = Math.round((firstY - gy) / stepPx); y <= height; y += stepPx, i += 1) {
       g.rect(0, Math.round(y), width, 1).fill(i % 5 === 0 ? GRID_MAJOR_COLOR : GRID_COLOR);
     }
-    // The floor the rocket stands on: a concrete pad with a bright edge.
+    // The floor the rocket stands on: a bright line. 2026-12-17 (the user): no dark band below it, so the blue grid goes all the way down.
     const floorY = Math.round(this.origin.y);
-    g.rect(0, floorY, width, height - floorY).fill({ color: 0x163252, alpha: 0.85 });
     g.rect(0, floorY, width, 3).fill(0x9fc3ea);
   }
 }

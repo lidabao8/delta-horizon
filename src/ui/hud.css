@@ -1111,6 +1111,14 @@
   padding: 0.3rem 0.45rem 0.25rem;
   pointer-events: auto;
 }
+.hud-recover {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 0.3rem;
+  white-space: nowrap;
+}
 .hud-altblock {
   display: flex;
   flex-direction: column;
