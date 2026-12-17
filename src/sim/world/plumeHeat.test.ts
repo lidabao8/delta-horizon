@@ -4,6 +4,7 @@ import { nozzleExitWidthM } from '../vessel/engineForm';
 import { plumeShape } from '../vessel/plumeShape';
 import { blueprintFromStack } from '../vessel/blueprint';
 import { canFire } from '../vessel/feed';
+import { maxTempK, plumeWatts } from '../flight/heat';
 import { plumeHalfWidthM, plumeHeatShares, plumeTarget } from '../vessel/plume';
 import { simWithRootBody } from '../testing/sim';
 import type { SimEvent } from './events';
@@ -131,5 +132,42 @@ describe('exhaust heat follows the drawn plume', () => {
     expect(plumeHalfWidthM(6.2, 10, 1, 2)).toBeCloseTo(0.56);
     expect(plumeHalfWidthM(10, 10, 1, 2)).toBeCloseTo(0);
     expect(plumeHalfWidthM(10.1, 10, 1, 2)).toBe(0);
+  });
+});
+
+/** 2026-12-17 (the user: "Fix light parts first"): a small graze warms any part slowly, whatever it weighs. */
+describe('exhaust heat on light parts', () => {
+  const sim = simWithRootBody({ mu: 0, atmosphere: null, rotationRateRadS: 0 });
+  const heat = sim.catalog.tuning.heat!;
+  const part = assemble(blueprintFromStack('One', [{ id: 'p', partId: 'tank', params: { diameterM: 1, lengthM: 1 } }]), sim.catalog).allParts[0]!;
+  const weighing = (kg: number): StackPart => ({ ...part, dryMassKg: kg });
+  /** Seconds from equilibrium to the part's limit under `watts` for a `share` of the plume. */
+  const burnS = (kg: number, watts: number, share: number): number => {
+    const p = weighing(kg);
+    return ((maxTempK(p, heat) - heat.equilibriumK) * Math.max(kg, 1) * heat.specificHeatJKgK) / plumeWatts(watts, share, p, heat);
+  };
+
+  it('takes at least plumeFastestBurnS divided by the share, however light the part', () => {
+    const limitS = heat.plumeFastestBurnS!;
+    for (const kg of [1, 5, 50]) {
+      expect(burnS(kg, 60e6 * 0.03, 0.03)).toBeGreaterThanOrEqual(limitS / 0.03 - 1e-6);
+      expect(burnS(kg, 60e6, 1)).toBeGreaterThanOrEqual(limitS - 1e-6);
+    }
+  });
+
+  it('leaves a heavy part heating as before', () => {
+    expect(plumeWatts(1e5, 0.5, weighing(2000), heat)).toBe(1e5);
+  });
+
+  it('grows smoothly with the share, with no jumps', () => {
+    const p = weighing(3);
+    let last = plumeWatts(0, 0, p, heat);
+    for (let i = 1; i <= 1000; i += 1) {
+      const share = i / 1000;
+      const now = plumeWatts(60e6 * share, share, p, heat);
+      expect(now).toBeGreaterThanOrEqual(last);
+      expect(now - last).toBeLessThan(plumeWatts(60e6, 1, p, heat) / 500);
+      last = now;
+    }
   });
 });

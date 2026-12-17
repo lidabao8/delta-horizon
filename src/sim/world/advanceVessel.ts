@@ -6,7 +6,7 @@ import { limitedTorqueNm, sasRestAngle } from '../flight/attitude';
 import { assessTouchdown, liftsOff, lowestCorner, lowestCornerAltitude } from '../flight/contact';
 import { G0_MS2 } from '../constants';
 import { angleDelta, clamp } from '../math/angles';
-import { heatFluxWm2, leadingParts, stepHeat, surfaceHeatFluxWm2 } from '../flight/heat';
+import { heatFluxWm2, leadingParts, plumeWatts, stepHeat, surfaceHeatFluxWm2 } from '../flight/heat';
 import { landedEffects } from './surfaceHeat';
 import { crushedPart, jointLoads, overPressure, partThrusts, worstJoint } from '../flight/structure';
 import { dragAreaAt, enginesBySide, type BurningEngine, type DragAreas, type FlightParams, type FlightVars } from '../flight/forces';
@@ -918,7 +918,7 @@ function advanceFlying(
         // drawn flame each part stops and how hot that part of the flame is (the core hottest), through the part's heat capacity.
         if (tuning.heat.plumeHeatFraction !== undefined) {
           for (const { part, share } of plumeHeatShares(assembly, engine.part, output, vacuum)) {
-            engineWatts[part.instanceId] = (engineWatts[part.instanceId] ?? 0) + jetWatts * tuning.heat.plumeHeatFraction * share;
+            engineWatts[part.instanceId] = (engineWatts[part.instanceId] ?? 0) + plumeWatts(jetWatts * tuning.heat.plumeHeatFraction * share, share, part, tuning.heat);
           }
         }
       }

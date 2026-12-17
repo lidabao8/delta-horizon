@@ -100,6 +100,12 @@ export const TuningSchema = z
         engineHeatFraction: positive.optional(),
         /** Heat a burning engine's exhaust puts into the parts it plays on, as a fraction of its jet power (2026-12-16); since 2026-12-17 shared by how much of the drawn flame each part stops and how hot it is there (`plumeHeatShares`). Absent: none. */
         plumeHeatFraction: positive.optional(),
+        /**
+         * 2026-12-17 (the user: a light part grazed by a flame must not get hot in seconds): the least time (s) exhaust takes to heat a part
+         * from equilibrium to its limit, divided by the part's share of the plume (`plumeHeatShares`). The whole plume burns any part off in no
+         * less than this; a graze taking 3% of it, no less than 33 times as long, whatever the part weighs. Absent: no limit.
+         */
+        plumeFastestBurnS: positive.optional(),
       })
       .optional(),
     /** Structure (Milestone 10): what a joint carries per square meter of its smaller face (N/m²), and the most dynamic pressure a part takes unless it says otherwise (Pa). */
