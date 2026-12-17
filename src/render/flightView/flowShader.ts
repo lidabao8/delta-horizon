@@ -1,4 +1,4 @@
-import { Container, GlProgram, Mesh, MeshGeometry, Shader } from 'pixi.js';
+import { Container, GlProgram, Mesh, MeshGeometry, type Renderer, Shader } from 'pixi.js';
 import { FLOW_ROWS, type FlowRows } from './flowRows';
 
 /**
@@ -12,7 +12,9 @@ import { FLOW_ROWS, type FlowRows } from './flowRows';
 export type FlowShaderMode = 'glow' | 'rim' | 'aero';
 const MODE_INDEX: Record<FlowShaderMode, number> = { glow: 0, rim: 1, aero: 2 };
 
-const vertex = /* glsl */ `
+// Both stages start with the GLSL ES 3.00 line: PixiJS only compiles a shader as WebGL 2 GLSL when the source names that version,
+// and treats any other source as GLSL ES 1.00 (2026-12-17 fix: without it the live site's compile failed and nothing was drawn).
+const vertex = /* glsl */ `#version 300 es
 in vec2 aPosition;
 out vec2 vPos;
 
@@ -31,7 +33,7 @@ void main(void) {
 
 const ROW_VECS = FLOW_ROWS / 2;
 
-const fragment = /* glsl */ `
+const fragment = /* glsl */ `#version 300 es
 precision highp float;
 in vec2 vPos;
 out vec4 finalColor;
@@ -288,6 +290,37 @@ void main(void) {
 let program: GlProgram | null = null;
 let available: boolean | undefined;
 
+function flowProgram(): GlProgram {
+  return GlProgram.from({ vertex, fragment, name: 'flow-fx' });
+}
+
+/**
+ * The check in the renderer itself, the first time a flow quad is drawn: the renderer must be WebGL 2 and PixiJS's own program
+ * must have linked. If not, `flowShaderAvailable` says no from then on and the flight view goes back to the shapes.
+ */
+function checkInRenderer(renderer: Renderer): void {
+  if (available === false || checkedInRenderer) return;
+  checkedInRenderer = true;
+  try {
+    const r = renderer as unknown as {
+      type?: number;
+      gl?: WebGL2RenderingContext;
+      context?: { webGLVersion?: number };
+      shader?: { _getProgramData?: (p: GlProgram) => { program?: WebGLProgram } };
+    };
+    const gl = r.gl;
+    const data = program && r.shader?._getProgramData ? r.shader._getProgramData(program) : undefined;
+    const linked = Boolean(gl && data?.program && gl.getProgramParameter(data.program, gl.LINK_STATUS));
+    if (r.context?.webGLVersion !== 2 || !linked) {
+      console.warn('Flow shader could not run in this renderer; drawing the flow effects as shapes.');
+      available = false;
+    }
+  } catch {
+    available = false;
+  }
+}
+let checkedInRenderer = false;
+
 /**
  * Whether this browser can build the flow shader: compiled once in a throwaway WebGL 2 context (no in tests or without a
  * document). The dev build can force the simple shapes with `window.__dhFlowShader = false`.
@@ -311,8 +344,10 @@ export function flowShaderAvailable(): boolean {
       }
       return shader;
     };
-    const vs = compile(gl.VERTEX_SHADER, `#version 300 es\nprecision highp float;\n${vertex}`);
-    const fs = compile(gl.FRAGMENT_SHADER, `#version 300 es\n${fragment}`);
+    // The exact sources PixiJS will compile, after its own steps (version line, precision, program name).
+    program ??= flowProgram();
+    const vs = compile(gl.VERTEX_SHADER, program.vertex ?? '');
+    const fs = compile(gl.FRAGMENT_SHADER, program.fragment ?? '');
     if (vs && fs) {
       const linked = gl.createProgram();
       if (linked) {
@@ -330,6 +365,9 @@ export function flowShaderAvailable(): boolean {
   return available;
 }
 
+/** The GLSL sources as written, for tests. */
+export const flowShaderSource = { vertex, fragment };
+
 /** One effect layer's quad for one vessel: a container turned to the flow, holding the mesh scaled to the effect's domain. */
 export class FlowFxQuad {
   /** Place it at the vessel's centre, turned to the flow (`flowRotation`), like the effect shapes. */
@@ -338,7 +376,7 @@ export class FlowFxQuad {
   private readonly uniforms: Record<string, unknown>;
 
   constructor(mode: FlowShaderMode) {
-    program ??= GlProgram.from({ vertex, fragment, name: 'flow-fx' });
+    program ??= flowProgram();
     const shader = new Shader({
       glProgram: program,
       resources: {
@@ -359,6 +397,7 @@ export class FlowFxQuad {
     const geometry = new MeshGeometry({ positions: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) });
     this.mesh = new Mesh({ geometry, shader });
     this.container.addChild(this.mesh);
+    this.container.onRender = (renderer: Renderer): void => checkInRenderer(renderer);
   }
 
   set visible(on: boolean) {
