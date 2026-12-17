@@ -9,6 +9,8 @@ export interface ThrustPathPoint {
   readonly x: number;
   readonly y: number;
   readonly bodyId: string;
+  /** World time at the point (s), where known: a burn program's path gives it, so a click on the path can place a burn (2026-12-17). */
+  readonly timeS?: number;
 }
 
 /** Hard cap on simulated tick slices so low warp factors cannot stall a frame. */

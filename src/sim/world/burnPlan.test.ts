@@ -6,7 +6,7 @@ import { warpIndexOf } from '../testing/golden';
 import { testSim } from '../testing/sim';
 import { staged } from '../vessel/deltaV';
 import { blueprintFromStack } from '../vessel/blueprint';
-import { planFromDraft, TEMPLATES } from '../../ui/flightPlanEditor';
+import { insertBurnAt, planFromDraft, planTimeline, TEMPLATES } from '../../ui/flightPlanEditor';
 import { stopSpeedMS, validPlan, type PlanProgram } from './burnPlan';
 import { programReadout } from './burnProgram';
 import type { Command } from './commands';
@@ -163,5 +163,63 @@ describe('flight plans', () => {
     const started = tickWorld(world, [{ type: 'setBurnProgram', program: plan }], sim).world;
     const readout = programReadout(activeVessel(started)!, started.timeS, sim);
     expect(readout?.plan).toMatchObject({ index: 0, count: 4 });
+  });
+
+  it('flies a burn picked on the map: coasts to the picked time, then burns the node Δv held at its angle to prograde', () => {
+    const world = ship();
+    const atS = world.timeS + 600;
+    const plan: PlanProgram = {
+      kind: 'plan',
+      index: 0,
+      steps: [
+        { kind: 'coast', until: { kind: 'at', s: atS } },
+        { kind: 'node', progradeMS: 150, radialMS: 0, throttle: 1 },
+      ],
+    };
+    expect(validPlan(plan, sim.bodies)).toBe(true);
+    expect(validPlan({ ...plan, steps: [{ kind: 'node', progradeMS: Number.NaN, radialMS: 0, throttle: 1 }] }, sim.bodies)).toBe(false);
+    // The map's path marks the burn where the picked time comes.
+    const path = programPath(world, sim, plan, 20_000);
+    expect(path!.complete).toBe(true);
+    const burnMark = path!.marks.find((mark) => mark.index === 1)!;
+    expect(burnMark.timeS).toBeGreaterThanOrEqual(atS - 1e-6);
+    expect(burnMark.timeS).toBeLessThan(atS + 60);
+    expect(path!.after.every((point) => point.timeS !== undefined)).toBe(true);
+    const before = orbitAround(world);
+    const { world: flown, events } = fly(world, plan, 30_000);
+    expect(events.find((event) => event.type === 'burnProgramEnded')).toMatchObject({ kind: 'plan', reason: 'done' });
+    expect(flown.timeS).toBeGreaterThan(atS);
+    const after = orbitAround(flown);
+    expect(after.semiMajorAxisM).toBeGreaterThan(before.semiMajorAxisM * 1.05);
+  });
+
+  it('adds a burn where a click on the path lands: inside a coast, after a burning step, or past the end', () => {
+    const drafts = TEMPLATES[1]!.steps(); // burn, coast, brake, program
+    const timeline = planTimeline(
+      [
+        { index: 0, timeS: 0 },
+        { index: 1, timeS: 100 },
+        { index: 2, timeS: 500 },
+        { index: 3, timeS: 900 },
+        { index: 4, timeS: 1000 },
+      ],
+      drafts.length,
+    );
+    expect(timeline).toEqual({ starts: [0, 100, 500, 900], endS: 1000 });
+    const inCoast = insertBurnAt(drafts, timeline, 300);
+    if (typeof inCoast === 'string') throw new Error(inCoast);
+    expect(inCoast.drafts.map((step) => step.kind)).toEqual(['burn', 'coast', 'node', 'coast', 'brake', 'program']);
+    expect(inCoast.drafts[1]).toMatchObject({ until: 'at', untilValue: '300' });
+    expect(inCoast.node).toBe(2);
+    const inBurn = insertBurnAt(drafts, timeline, 50);
+    if (typeof inBurn === 'string') throw new Error(inBurn);
+    expect(inBurn.drafts.map((step) => step.kind)).toEqual(['burn', 'node', 'coast', 'brake', 'program']);
+    expect(inBurn.words).toMatch(/after step 1/);
+    const pastEnd = insertBurnAt(drafts, timeline, 2000);
+    if (typeof pastEnd === 'string') throw new Error(pastEnd);
+    expect(pastEnd.drafts.map((step) => step.kind)).toEqual(['burn', 'coast', 'brake', 'program', 'coast', 'node']);
+    expect(pastEnd.node).toBe(5);
+    // A step passed within one tick starts with the next; a step never reached cannot be clicked.
+    expect(planTimeline([{ index: 0, timeS: 0 }, { index: 2, timeS: 40 }], 4)).toEqual({ starts: [0, 40, 40, Number.POSITIVE_INFINITY], endS: null });
   });
 });

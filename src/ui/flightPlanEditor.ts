@@ -1,5 +1,5 @@
 import type { PlanAim, PlanProgram, PlanStep, PlanStepProgram, PlanUntil } from '../sim/world/burnPlan';
-import { MAX_PLAN_STEPS } from '../sim/world/burnPlan';
+import { MAX_PLAN_STEPS, nodeStepMS } from '../sim/world/burnPlan';
 import { el } from './dom';
 
 /**
@@ -27,6 +27,9 @@ export interface DraftStep {
   program: ProgramChoice;
   /** Raise apoapsis / lower periapsis (km) or Δv (m/s). */
   programValue: string;
+  /** A node step's Δv along prograde and radial out (m/s), set with its handles on the map. */
+  progradeMS: string;
+  radialMS: string;
 }
 
 export const AIM_WORDS: Readonly<Record<PlanAim, string>> = {
@@ -45,6 +48,7 @@ export const UNTIL_WORDS: Readonly<Record<UntilKind, { label: string; unit: stri
   halfway: { label: 'Halfway to the target', unit: '', si: null, burn: true, coast: true },
   share: { label: 'Part of the way to target', unit: '%', si: 0.01, burn: true, coast: true },
   time: { label: 'Time passed', unit: 'min', si: 60, burn: true, coast: true },
+  at: { label: 'The point picked on the map', unit: '', si: null, burn: true, coast: true },
   deltaV: { label: 'Δv burned', unit: 'm/s', si: 1, burn: true, coast: false },
   speedAbove: { label: 'Speed to target above', unit: 'km/s', si: 1000, burn: true, coast: true },
   speedBelow: { label: 'Speed to target below', unit: 'km/s', si: 1000, burn: true, coast: true },
@@ -57,6 +61,7 @@ const STEP_WORDS: Readonly<Record<StepKind, string>> = {
   coast: 'Coast',
   brake: 'Brake to stop at target',
   program: 'Program',
+  node: 'Node burn (handles on the map)',
 };
 
 const PROGRAM_WORDS: Readonly<Record<ProgramChoice, { label: string; unit: string }>> = {
@@ -77,6 +82,8 @@ export const blankStep = (kind: StepKind = 'burn'): DraftStep => ({
   stopKm: '',
   program: 'circularize',
   programValue: '100',
+  progradeMS: '0',
+  radialMS: '0',
 });
 
 /** The ready-made plans. */
@@ -96,8 +103,8 @@ export const TEMPLATES: readonly { readonly name: string; readonly help: string;
 /** Whether a step needs a target (the sim's rule, worked from the draft). */
 function draftNeedsTarget(step: DraftStep): boolean {
   if (step.kind === 'brake') return true;
-  if (step.kind === 'program') return false;
-  if (step.until !== 'time' && step.until !== 'deltaV') return true;
+  if (step.kind === 'program' || step.kind === 'node') return false;
+  if (step.until !== 'time' && step.until !== 'deltaV' && step.until !== 'at') return true;
   return step.kind === 'burn' && (step.aim === 'toTarget' || step.aim === 'fromTarget' || step.aim === 'targetPrograde' || step.aim === 'targetRetrograde');
 }
 
@@ -126,7 +133,11 @@ function stepFromDraft(draft: DraftStep): PlanStep | string {
       if (draft.kind === 'burn' && !words.burn) return `"${words.label}" is for a coast`;
       if (draft.kind === 'coast' && !words.coast) return `"${words.label}" is for a burn`;
       let until: PlanUntil;
-      if (words.si === null) until = { kind: draft.until } as PlanUntil;
+      if (draft.until === 'at') {
+        const atS = Number(draft.untilValue);
+        if (!Number.isFinite(atS)) return 'pick its point on the map again';
+        until = { kind: 'at', s: atS };
+      } else if (words.si === null) until = { kind: draft.until } as PlanUntil;
       else {
         const value = Number(draft.untilValue);
         if (!Number.isFinite(value) || value <= 0) return `enter a ${words.label.toLowerCase()} above 0`;
@@ -156,6 +167,13 @@ function stepFromDraft(draft: DraftStep): PlanStep | string {
       const program = programFromDraft(draft);
       return typeof program === 'string' ? program : { kind: 'program', program };
     }
+    case 'node': {
+      if (!throttleOk) return 'throttle between 1 and 100%';
+      const progradeMS = Number(draft.progradeMS);
+      const radialMS = Number(draft.radialMS);
+      if (!Number.isFinite(progradeMS) || !Number.isFinite(radialMS)) return 'enter a number of m/s';
+      return { kind: 'node', progradeMS, radialMS, throttle };
+    }
   }
 }
 
@@ -177,6 +195,8 @@ export function stepWords(step: PlanStep): string {
       return 'Coast';
     case 'brake':
       return 'Brake to stop at the target';
+    case 'node':
+      return `Node burn, ${Math.round(nodeStepMS(step))} m/s`;
     case 'program':
       switch (step.program.kind) {
         case 'circularize':
@@ -193,6 +213,72 @@ export function stepWords(step: PlanStep): string {
           return 'Burn the node';
       }
   }
+}
+
+/** Where a plan's path says each step began (world time, s, by step number), and when the plan ended (null: not on the path). */
+export interface PlanTimeline {
+  readonly starts: readonly number[];
+  readonly endS: number | null;
+}
+
+/** A coast that ends at a point picked on the map (world time, s). */
+const coastUntil = (atS: number): DraftStep => ({ ...blankStep('coast'), until: 'at', untilValue: String(atS) });
+const nodeDraft = (): DraftStep => blankStep('node');
+
+/**
+ * When each step of a drawn plan starts, from the path's step marks (`index`: the step running from `timeS` on; the step count when
+ * the plan is over). A step the path never reached starts at infinity, so no click lands in it.
+ */
+export function planTimeline(marks: readonly { readonly index: number; readonly timeS: number }[], stepCount: number): PlanTimeline {
+  const starts: number[] = Array.from({ length: stepCount }, () => Number.POSITIVE_INFINITY);
+  let endS: number | null = null;
+  for (const mark of marks) {
+    if (mark.index >= stepCount) endS ??= mark.timeS;
+    else starts[mark.index] = Math.min(starts[mark.index]!, mark.timeS);
+  }
+  // Steps passed within one tick start when the next step does.
+  for (let index = stepCount - 2; index >= 0; index -= 1) {
+    if (starts[index] === Number.POSITIVE_INFINITY && Number.isFinite(starts[index + 1]!)) starts[index] = starts[index + 1]!;
+  }
+  if (endS !== null) for (let index = 0; index < stepCount; index += 1) if (!Number.isFinite(starts[index]!)) starts[index] = endS;
+  return { starts, endS };
+}
+
+/**
+ * The drafts with a node burn added where the path passes at `atS` (2026-12-17, the user: "click on the preview to add a burn
+ * there"): inside a coast, the coast is cut there; after the plan's end, a coast to there is added first; inside a step that burns,
+ * the new burn follows that step. Returns the new drafts and the node step's number, or why it cannot be added.
+ */
+export function insertBurnAt(drafts: readonly DraftStep[], timeline: PlanTimeline, atS: number): { drafts: DraftStep[]; node: number; words: string } | string {
+  const copy = drafts.map((step) => ({ ...step }));
+  let at = -1;
+  timeline.starts.forEach((startS, index) => {
+    if (startS <= atS) at = index;
+  });
+  if (timeline.endS !== null && atS >= timeline.endS) at = copy.length;
+  if (at < 0) at = 0;
+  if (at >= copy.length) {
+    const fromS = timeline.endS ?? timeline.starts[timeline.starts.length - 1] ?? atS;
+    const added = atS - fromS > 1 ? [coastUntil(atS), nodeDraft()] : [nodeDraft()];
+    if (copy.length + added.length > MAX_PLAN_STEPS) return `A plan holds at most ${MAX_PLAN_STEPS} steps`;
+    copy.push(...added);
+    return { drafts: copy, node: copy.length - 1, words: `Burn added as step ${copy.length}` };
+  }
+  const step = copy[at]!;
+  if (step.kind !== 'coast') {
+    if (copy.length + 1 > MAX_PLAN_STEPS) return `A plan holds at most ${MAX_PLAN_STEPS} steps`;
+    copy.splice(at + 1, 0, nodeDraft());
+    return { drafts: copy, node: at + 1, words: `The engines run there, so the burn goes after step ${at + 1}` };
+  }
+  // A coast cut at the point: to there, the burn, then the rest of the coast (a time end keeps only what is left of it).
+  const rest: DraftStep[] = [];
+  if (step.until === 'time') {
+    const leftMin = Number(step.untilValue) - (atS - (timeline.starts[at] ?? atS)) / 60;
+    if (leftMin > 1 / 60) rest.push({ ...step, untilValue: String(Math.round(leftMin * 1000) / 1000) });
+  } else if (!(step.until === 'at' && Number(step.untilValue) <= atS)) rest.push(step);
+  if (copy.length - 1 + 2 + rest.length > MAX_PLAN_STEPS) return `A plan holds at most ${MAX_PLAN_STEPS} steps`;
+  copy.splice(at, 1, coastUntil(atS), nodeDraft(), ...rest);
+  return { drafts: copy, node: at + 1, words: `Burn added as step ${at + 2}` };
 }
 
 /** A select of fixed choices. */
@@ -235,6 +321,8 @@ export class FlightPlanEditor {
   private targetsKey = '';
   /** Bumped on every change, so the window knows the plan (and its path) changed. */
   revision = 0;
+  /** The step chosen for the map's handles (a node step), or null. */
+  private selected: number | null = null;
 
   constructor() {
     const targetRow = el('label', 'readout burn-program-field');
@@ -247,6 +335,7 @@ export class FlightPlanEditor {
     for (const template of TEMPLATES) {
       templates.append(smallButton(template.name, template.help, () => {
         this.steps = template.steps();
+        this.selected = null;
         this.render();
       }));
     }
@@ -284,6 +373,69 @@ export class FlightPlanEditor {
     this.revision += 1;
   }
 
+  /** The node step whose handles the map shows, or null. */
+  nodeStep(): number | null {
+    return this.selected !== null && this.steps[this.selected]?.kind === 'node' ? this.selected : null;
+  }
+
+  /** A node step's Δv along prograde and radial out (m/s), or null. */
+  nodeDeltaV(index: number): { progradeMS: number; radialMS: number } | null {
+    const step = this.steps[index];
+    if (step?.kind !== 'node') return null;
+    return { progradeMS: Number(step.progradeMS) || 0, radialMS: Number(step.radialMS) || 0 };
+  }
+
+  /** A new plan from a click on the orbit: coast to that point, then a node burn there to set with its handles. */
+  startAt(atS: number): void {
+    this.steps = [coastUntil(atS), nodeDraft()];
+    this.selected = 1;
+    this.render();
+  }
+
+  /** A burn added where the plan's path passes at `atS` (see `insertBurnAt`); returns what was done, in words. */
+  addBurnAt(atS: number, timeline: PlanTimeline): string {
+    const result = insertBurnAt(this.steps, timeline, atS);
+    if (typeof result === 'string') return result;
+    this.steps = result.drafts;
+    this.selected = result.node;
+    this.render();
+    return result.words;
+  }
+
+  /** The selected node step's Δv changed by a pull of its handles (m/s). */
+  adjustNode(progradeMS: number, radialMS: number): void {
+    const index = this.nodeStep();
+    if (index === null) return;
+    const step = this.steps[index]!;
+    const round = (value: number): string => String(Math.round(value * 10) / 10);
+    step.progradeMS = round((Number(step.progradeMS) || 0) + progradeMS);
+    step.radialMS = round((Number(step.radialMS) || 0) + radialMS);
+    this.render();
+  }
+
+  /** The selected node step moved to where the path passes at `atS`, when the coast before it ends at a picked point. */
+  moveNode(atS: number): void {
+    const index = this.nodeStep();
+    const before = index === null ? undefined : this.steps[index - 1];
+    if (before?.kind !== 'coast' || before.until !== 'at') return;
+    before.untilValue = String(atS);
+    this.render();
+  }
+
+  /** Whether the selected node step can be moved along the path (the coast before it ends at a picked point). */
+  nodeMovable(): boolean {
+    const index = this.nodeStep();
+    const before = index === null ? undefined : this.steps[index - 1];
+    return before?.kind === 'coast' && before.until === 'at';
+  }
+
+  /** Chooses the step whose handles the map shows (a node step). */
+  select(index: number | null): void {
+    if (index === this.selected) return;
+    this.selected = index;
+    this.render();
+  }
+
   private render(): void {
     this.changed();
     const rows = this.steps.map((step, at) => this.row(step, at));
@@ -292,6 +444,11 @@ export class FlightPlanEditor {
 
   private row(step: DraftStep, at: number): HTMLElement {
     const row = el('div', 'plan-step');
+    if (step.kind === 'node') {
+      row.classList.toggle('plan-step-selected', at === this.selected);
+      row.title = 'Its handles show on the map while it is chosen';
+      row.addEventListener('mousedown', () => this.select(at));
+    }
     const head = el('div', 'plan-step-head');
     const kind = select(
       (Object.keys(STEP_WORDS) as StepKind[]).map((id) => [id, STEP_WORDS[id]] as const),
@@ -310,6 +467,7 @@ export class FlightPlanEditor {
       smallButton('↓', 'Move down', () => this.move(at, 1), at === this.steps.length - 1),
       smallButton('×', 'Remove this step', () => {
         this.steps.splice(at, 1);
+        if (this.selected !== null && this.selected >= at) this.selected = this.selected === at ? null : this.selected - 1;
         this.render();
       }),
     );
@@ -320,7 +478,7 @@ export class FlightPlanEditor {
       if (unit) line.append(el('span', 'readout-label plan-unit', unit));
       row.append(line);
     };
-    const set = (key: 'throttle' | 'untilValue' | 'stopKm' | 'programValue') => (value: string): void => {
+    const set = (key: 'throttle' | 'untilValue' | 'stopKm' | 'programValue' | 'progradeMS' | 'radialMS') => (value: string): void => {
       step[key] = value;
       this.changed();
     };
@@ -332,13 +490,23 @@ export class FlightPlanEditor {
       field('Throttle', numberInput(step.throttle, set('throttle')), '%');
     }
     if (step.kind === 'burn' || step.kind === 'coast') {
-      const kinds = (Object.keys(UNTIL_WORDS) as UntilKind[]).filter((id) => (step.kind === 'burn' ? UNTIL_WORDS[id].burn : UNTIL_WORDS[id].coast));
+      // A picked point can only come from the map, so that end is offered only where it is already set.
+      const kinds = (Object.keys(UNTIL_WORDS) as UntilKind[]).filter(
+        (id) => (step.kind === 'burn' ? UNTIL_WORDS[id].burn : UNTIL_WORDS[id].coast) && (id !== 'at' || step.until === 'at'),
+      );
       field('Until', select(kinds.map((id) => [id, UNTIL_WORDS[id].label] as const), step.until, (value) => {
         step.until = value;
         this.render();
       }));
       const words = UNTIL_WORDS[step.until];
       if (words.si !== null) field('Value', numberInput(step.untilValue, set('untilValue')), words.unit);
+      if (step.until === 'at') row.append(el('div', 'readout-label plan-note', 'Drag the next burn\'s ring along the path to move it'));
+    }
+    if (step.kind === 'node') {
+      field('Prograde', numberInput(step.progradeMS, set('progradeMS')), 'm/s');
+      field('Radial out', numberInput(step.radialMS, set('radialMS')), 'm/s');
+      field('Throttle', numberInput(step.throttle, set('throttle')), '%');
+      row.append(el('div', 'readout-label plan-note', 'Pull its handles on the map, as for a maneuver node'));
     }
     if (step.kind === 'brake') {
       field('Throttle', numberInput(step.throttle, set('throttle')), '%');
@@ -360,6 +528,8 @@ export class FlightPlanEditor {
     if (to < 0 || to >= this.steps.length) return;
     const [step] = this.steps.splice(at, 1);
     this.steps.splice(to, 0, step!);
+    if (this.selected === at) this.selected = to;
+    else if (this.selected === to) this.selected = at;
     this.render();
   }
 }

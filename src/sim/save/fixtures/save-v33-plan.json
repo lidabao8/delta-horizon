@@ -1,0 +1,136 @@
+{
+  "kind": "delta-horizon-save",
+  "formatVersion": 33,
+  "world": {
+    "timeS": 4321.5,
+    "vessels": [
+      {
+        "id": "vessel-1",
+        "name": "Planner",
+        "blueprint": {
+          "formatVersion": 5,
+          "name": "Planner",
+          "parts": [
+            {
+              "id": "core",
+              "partId": "probe-core",
+              "attachedTo": null
+            },
+            {
+              "id": "pack",
+              "partId": "battery-pack",
+              "attachedTo": {
+                "instanceId": "core",
+                "node": "bottom"
+              }
+            }
+          ]
+        },
+        "propellant": {},
+        "bodyId": "cradle",
+        "motion": {
+          "kind": "physics",
+          "r": {
+            "x": 1640000,
+            "y": 0
+          },
+          "v": {
+            "x": 0,
+            "y": 1565.2865396532075
+          }
+        },
+        "angleRad": 1.5,
+        "angularRateRadS": 0,
+        "throttle": 0,
+        "steer": 0,
+        "translate": {
+          "along": 0,
+          "across": 0
+        },
+        "nextStage": 0,
+        "legs": {
+          "deployed": true,
+          "changedAtS": null
+        },
+        "launchedAtS": 0,
+        "isDebris": false,
+        "sasMode": "hold",
+        "sasHoldAngleRad": 1.5,
+        "velocityReference": "orbit",
+        "parachute": {
+          "status": "stowed"
+        },
+        "nodes": [],
+        "records": [],
+        "science": [],
+        "fundedShare": 1,
+        "docked": [],
+        "controlPartId": null,
+        "disabledEngines": [],
+        "burnProgram": {
+          "kind": "plan",
+          "targetId": "lumen",
+          "steps": [
+            {
+              "kind": "burn",
+              "aim": "toTarget",
+              "throttle": 1,
+              "until": {
+                "kind": "share",
+                "share": 0.25
+              }
+            },
+            {
+              "kind": "coast",
+              "until": {
+                "kind": "brakePoint"
+              }
+            },
+            {
+              "kind": "brake",
+              "throttle": 1,
+              "stopM": 2000000
+            }
+          ],
+          "index": 1,
+          "stepStartS": 4000,
+          "stepBurnedMS": 0,
+          "stepStartDistanceM": 35000000000
+        }
+      }
+    ],
+    "activeVesselId": "vessel-1",
+    "nextVesselNumber": 2,
+    "warpTarget": null,
+    "target": null,
+    "landedOn": [],
+    "career": null,
+    "rules": {
+      "preset": "standard",
+      "fundsRewardMult": 1,
+      "scienceRewardMult": 1,
+      "partCostMult": 1,
+      "startFundsMult": 1,
+      "revertAllowed": true,
+      "quickloadAllowed": true,
+      "heatMultiplier": 1,
+      "structureFailure": true,
+      "engineHeat": true,
+      "scienceMode": false
+    },
+    "warp": {
+      "kind": "physics",
+      "factor": 1
+    }
+  },
+  "revertToLaunch": null,
+  "revertToBuilder": null,
+  "records": {
+    "highestM": {},
+    "fastestMS": {},
+    "farthestFromHomeM": 0,
+    "longestFlightS": 0,
+    "landings": {},
+    "fastestTripS": {}
+  }
+}

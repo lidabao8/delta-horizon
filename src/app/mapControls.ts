@@ -3,8 +3,25 @@ import type { FlightScene } from './flightScene';
 
 type MapGesture =
   | { kind: 'pan'; x: number; y: number; moved: boolean }
-  | { kind: 'node' }
-  | { kind: 'handle'; part: Exclude<NodePart, 'node'>; startX: number; startY: number; x: number; y: number };
+  | { kind: 'node'; onPlan: boolean }
+  | { kind: 'handle'; part: Exclude<NodePart, 'node'>; startX: number; startY: number; x: number; y: number; onPlan: boolean };
+
+/**
+ * A flight plan made on the map (2026-12-17, the user: "make the burn planner be planner sort of like the transfer nodes, so you
+ * click on the map and the preview is shown and you click on the preview to add a burn there").
+ */
+export interface MapPlanHooks {
+  /** Whether a plan is being made: its path is drawn and clicks on it add burns. */
+  readonly active: () => boolean;
+  /** A click on the plan's drawn path at world time `timeS`. */
+  readonly onPathClick: (timeS: number, screenX: number, screenY: number) => void;
+  /** The chosen burn's handles pulled (m/s along prograde and radial out). */
+  readonly adjust: (progradeMS: number, radialMS: number) => void;
+  /** The chosen burn's ring dragged to where the path passes at `timeS`. */
+  readonly move: (timeS: number) => void;
+  /** A click on another of the plan's burns: its handles show instead. */
+  readonly select: (step: number) => void;
+}
 
 /**
  * How fast a pulled handle changes the burn (m/s per second) for a pull of `pulledPx` along its direction. 2026-12-16 (the
@@ -39,6 +56,7 @@ export class MapControls {
     private readonly onOrbitClick: (nu: number, screenX: number, screenY: number, orbit: number) => void = (nu) => this.scene.placeNodeAt(nu),
     /** A click on a body or vessel: the app centers on it, or offers to target it. */
     private readonly onPick: (picked: MapFocus, screenX: number, screenY: number) => void = (picked) => this.mapView.setFocus(picked),
+    private readonly plan: MapPlanHooks | null = null,
   ) {
     canvas.addEventListener('pointerdown', (event) => this.onDown(event));
     canvas.addEventListener('contextmenu', (event) => this.onRightClick(event));
@@ -49,27 +67,38 @@ export class MapControls {
   /** While a handle is held, the burn grows faster the farther the handle is pulled. Call once per frame. */
   pullHandle(frameS: number): void {
     const gesture = this.gesture;
-    const node = this.frame?.node;
-    if (gesture?.kind !== 'handle' || !node) return;
+    if (gesture?.kind !== 'handle') return;
+    const node = gesture.onPlan ? this.frame?.planNode : this.frame?.node;
+    if (!node) return;
     const direction = this.mapView.handleDirection(node, gesture.part);
     const pulledPx = (gesture.x - gesture.startX) * direction.x + (gesture.y - gesture.startY) * direction.y;
-    this.mapView.setHandlePull(gesture.part, pulledPx);
+    this.mapView.setHandlePull(gesture.part, pulledPx, gesture.onPlan);
     const changeMS = handlePullRateMS(pulledPx) * frameS;
-    if (gesture.part === 'prograde') this.scene.adjustNode(changeMS, 0);
-    if (gesture.part === 'retrograde') this.scene.adjustNode(-changeMS, 0);
-    if (gesture.part === 'radialOut') this.scene.adjustNode(0, changeMS);
-    if (gesture.part === 'radialIn') this.scene.adjustNode(0, -changeMS);
+    if (changeMS === 0) return;
+    const adjust = gesture.onPlan ? (p: number, r: number) => this.plan?.adjust(p, r) : (p: number, r: number) => this.scene.adjustNode(p, r);
+    if (gesture.part === 'prograde') adjust(changeMS, 0);
+    if (gesture.part === 'retrograde') adjust(-changeMS, 0);
+    if (gesture.part === 'radialOut') adjust(0, changeMS);
+    if (gesture.part === 'radialIn') adjust(0, -changeMS);
+  }
+
+  /** The plan burn's part under the pointer, while a plan is made on the map. */
+  private pickPlanNode(x: number, y: number): NodePart | null {
+    const planNode = this.frame?.planNode;
+    return planNode && this.plan?.active() ? this.mapView.pickNode(planNode, x, y, true) : null;
   }
 
   private onDown(event: PointerEvent): void {
     const { open, canEditNode } = this.state();
     if (!open || event.button !== 0) return;
+    const planPart = this.pickPlanNode(event.clientX, event.clientY);
     const part =
-      canEditNode && this.frame?.node ? this.mapView.pickNode(this.frame.node, event.clientX, event.clientY) : null;
-    if (part) this.nodeSelected = true;
-    if (part === 'node') this.gesture = { kind: 'node' };
+      planPart ?? (canEditNode && this.frame?.node ? this.mapView.pickNode(this.frame.node, event.clientX, event.clientY) : null);
+    const onPlan = planPart !== null;
+    if (part && !onPlan) this.nodeSelected = true;
+    if (part === 'node') this.gesture = { kind: 'node', onPlan };
     else if (part) {
-      this.gesture = { kind: 'handle', part, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY };
+      this.gesture = { kind: 'handle', part, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, onPlan };
     } else this.gesture = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false };
   }
 
@@ -80,7 +109,9 @@ export class MapControls {
       // Hovering: the handle under the pointer is highlighted and named.
       const { open, canEditNode } = this.state();
       const node = this.frame?.node;
-      this.mapView.setHovered(open && canEditNode && node ? this.mapView.pickNode(node, event.clientX, event.clientY) : null);
+      const planPart = open ? this.pickPlanNode(event.clientX, event.clientY) : null;
+      if (planPart) this.mapView.setHovered(planPart, true);
+      else this.mapView.setHovered(open && canEditNode && node ? this.mapView.pickNode(node, event.clientX, event.clientY) : null);
       return;
     }
     if (gesture.kind === 'pan') {
@@ -92,6 +123,11 @@ export class MapControls {
     } else if (gesture.kind === 'handle') {
       gesture.x = event.clientX;
       gesture.y = event.clientY;
+    } else if (gesture.onPlan) {
+      // The plan's burn slides along its drawn path (the time where the path passes the pointer).
+      if (!this.frame) return;
+      const timeS = this.mapView.pickProgramPath(this.frame, event.clientX, event.clientY);
+      if (timeS !== null) this.plan?.move(timeS);
     } else {
       const picked = this.mapView.pickOrbit(event.clientX, event.clientY, true);
       if (picked !== null) this.scene.placeNodeAt(picked.nu);
@@ -120,6 +156,19 @@ export class MapControls {
     if (picked) {
       this.onPick(picked, event.clientX, event.clientY);
       return;
+    }
+    // While a plan is made, a click on its drawn path adds a burn there (before the orbit, which the path often runs along).
+    if (this.plan?.active()) {
+      const burn = this.mapView.pickPlanBurn(this.frame, event.clientX, event.clientY);
+      if (burn !== null) {
+        this.plan.select(burn);
+        return;
+      }
+      const timeS = this.mapView.pickProgramPath(this.frame, event.clientX, event.clientY);
+      if (timeS !== null) {
+        this.plan.onPathClick(timeS, event.clientX, event.clientY);
+        return;
+      }
     }
     const point = this.mapView.pickOrbit(event.clientX, event.clientY);
     if (point !== null) this.onOrbitClick(point.nu, event.clientX, event.clientY, point.orbit);

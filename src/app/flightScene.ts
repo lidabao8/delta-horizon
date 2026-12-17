@@ -20,7 +20,8 @@ import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapStraightPath, 
 import { TITANUS_RINGS } from '../render/mapView/gasGiantMap';
 import { burnSpanS, burnWarpMaxFactor, burnWarpOnly } from '../sim/world/burnWarp';
 import { thrustPath, type ThrustPathPoint } from '../sim/world/thrustPath';
-import { programPathJob, type ProgramPath } from '../sim/world/programPath';
+import { programPathJob, type PlanMark, type ProgramPath } from '../sim/world/programPath';
+import { nodeStepMS, type PlanProgram } from '../sim/world/burnPlan';
 import { programReadout, type BurnProgram } from '../sim/world/burnProgram';
 import { programName } from '../ui/burnProgramPanel';
 
@@ -98,6 +99,8 @@ const THRUST_PATH_MAX_SLICES = 240;
 const PROGRAM_PATH_MAX_STEPS = 20_000;
 /** Real time a frame may spend flying the path ahead (ms). */
 const PROGRAM_PATH_FRAME_MS = 4;
+/** While a draft changes, the job flying its path ahead starts again with the newest draft at most this often (ms). */
+const DRAFT_PATH_RESTART_MS = 250;
 
 /** A step's events, with the vessel that was being flown when they happened. */
 export type EventListener = (events: readonly SimEvent[], activeVesselId: string | null) => void;
@@ -923,6 +926,9 @@ export class FlightScene {
     const planned = this.programPathNow();
     const thrust = planned ? planned.burn : this.thrustPathNow();
     const after = planned?.after ?? [];
+    // A flight plan being drawn up (2026-12-17): its burns marked on the path, and the chosen node burn with its handles.
+    const planMarks = this.planMapMarks(planned, bodies);
+    otherNodes = [...(otherNodes ?? []), ...planMarks.marks];
     // Milestone R: above 1% of c, the distance to the trip's star both ways (home measure, and as seen from the ship).
     const flownNow = activeVessel(this.world);
     const relativity = flownNow ? relativityReadouts(flownNow, timeS, this.sim) : null;
@@ -934,7 +940,58 @@ export class FlightScene {
       ...(flags.length > 0 ? { flags } : {}),
       ...(thrust.length > 1 ? { thrustPath: thrust } : {}),
       ...(after.length > 1 ? { thrustPathAfter: after } : {}),
+      planNode: planMarks.node,
+      ...(planMarks.burns.length > 0 ? { planBurns: planMarks.burns } : {}),
     };
+  }
+
+  /** The node step of the plan being drawn up whose handles the map shows (set by the burn program window), or null. */
+  planNodeStep: number | null = null;
+
+  /** The plan being drawn up (not yet started): the window's choice, when it is a plan and nothing runs. */
+  private draftPlan(): PlanProgram | null {
+    const vessel = activeVessel(this.world);
+    const program = this.previewProgram;
+    return vessel && !vessel.burnProgram && program?.kind === 'plan' ? program : null;
+  }
+
+  /** The draft plan's last drawn path, for clicks on it: where each step began and the points with their times; null when none. */
+  draftPlanPath(): ProgramPath | null {
+    return this.draftPlan() ? (this.programPathCache?.path ?? null) : null;
+  }
+
+  private planMapMarks(
+    planned: ProgramPath | null,
+    bodies: readonly MapBody[],
+  ): { marks: { position: Vec2; label: string }[]; node: MapNode | null; burns: { position: Vec2; step: number }[] } {
+    const plan = this.draftPlan();
+    const burns: { position: Vec2; step: number }[] = [];
+    if (!plan || !planned) return { marks: [], node: null, burns };
+    const at = (mark: PlanMark): Vec2 => {
+      const centre = bodies.find((body) => body.id === mark.bodyId)?.position ?? { x: 0, y: 0 };
+      return { x: centre.x + mark.r.x, y: centre.y + mark.r.y };
+    };
+    const marks: { position: Vec2; label: string }[] = [];
+    let node: MapNode | null = null;
+    for (const mark of planned.marks) {
+      const step = plan.steps[mark.index];
+      if (!step || step.kind === 'coast') continue;
+      const words = step.kind === 'node' ? `Burn ${mark.index + 1}: ${formatSpeed(nodeStepMS(step))}` : `Step ${mark.index + 1}: ${step.kind === 'brake' ? 'brake' : step.kind === 'program' ? 'program' : 'burn'}`;
+      if (step.kind === 'node' && mark.index === this.planNodeStep) {
+        const speed = Math.hypot(mark.v.x, mark.v.y) || 1;
+        const distance = Math.hypot(mark.r.x, mark.r.y) || 1;
+        node = {
+          position: at(mark),
+          prograde: { x: mark.v.x / speed, y: mark.v.y / speed },
+          radial: { x: mark.r.x / distance, y: mark.r.y / distance },
+          label: words,
+        };
+      } else {
+        marks.push({ position: at(mark), label: words });
+        if (step.kind === 'node') burns.push({ position: at(mark), step: mark.index });
+      }
+    }
+    return { marks, node, burns };
   }
 
   /** The node panel's "Show real path" (2026-12-05): draw the path a "Burn the node" program would fly. */
@@ -970,17 +1027,20 @@ export class FlightScene {
           ? `flipBurn:${running.bodyId}:${running.cruiseMS ?? ''}:${running.accelMS2 ?? ''}`
           : `${running.kind}`;
     const key = `${vessel.id}|${asked}|${node ? `${node.timeS}|${node.progradeMS}|${node.radialMS}` : ''}|${this.world.warpIndex}`;
-    if (this.programPathCache && this.programPathCache.key !== key) this.programPathCache = null;
+    // A draft being edited (handles pulled on the map, 2026-12-17) keeps its last path drawn until the new one is done, and a job
+    // for an older draft runs on for a moment rather than starting again every frame; a running program that changed drops its path.
+    const draft = !running;
+    if (this.programPathCache && this.programPathCache.key !== key && !draft) this.programPathCache = null;
     let work = this.programPathWork;
-    if (work && work.key !== key) work = null;
-    if (!work && (!this.programPathCache || nowMs - this.programPathLastMs >= THRUST_PATH_REFRESH_MS)) {
+    if (work && work.key !== key && (!draft || nowMs - work.startedMs > DRAFT_PATH_RESTART_MS)) work = null;
+    if (!work && (!this.programPathCache || this.programPathCache.key !== key || nowMs - this.programPathLastMs >= THRUST_PATH_REFRESH_MS)) {
       work = { key, startedMs: nowMs, job: programPathJob(this.world, this.sim, program, PROGRAM_PATH_MAX_STEPS) };
     }
     if (work) {
       for (;;) {
         const next = work.job.next();
         if (next.done) {
-          this.programPathCache = { key, path: next.value };
+          this.programPathCache = { key: work.key, path: next.value };
           this.programPathLastMs = nowMs;
           work = null;
           break;

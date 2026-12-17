@@ -81,6 +81,7 @@ const singleProgramSchema = z.discriminatedUnion('kind', [...singleProgramSchema
 /** A flight plan's step (2026-12-17, format 33). */
 const planUntilSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('time'), s: finite.positive() }),
+  z.strictObject({ kind: z.literal('at'), s: finite }),
   z.strictObject({ kind: z.literal('deltaV'), ms: finite.nonnegative() }),
   z.strictObject({ kind: z.literal('halfway') }),
   z.strictObject({ kind: z.literal('share'), share: finite.positive().lt(1) }),
@@ -99,6 +100,8 @@ const planStepSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('coast'), until: planUntilSchema }),
   z.strictObject({ kind: z.literal('brake'), throttle: finite.positive().max(1), stopM: finite.positive().optional() }),
   z.strictObject({ kind: z.literal('program'), program: singleProgramSchema }),
+  // Format 34 (2026-12-17): a burn placed on the map like a maneuver node.
+  z.strictObject({ kind: z.literal('node'), progradeMS: finite, radialMS: finite, throttle: finite.positive().max(1) }),
 ]);
 
 export const VesselSchema = z.strictObject({

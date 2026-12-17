@@ -22,7 +22,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 33;
+export const SAVE_FORMAT_VERSION = 34;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -385,6 +385,9 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
   // Version 33 (2026-12-17): a vessel's burn program may be a flight plan (`kind: 'plan'`, its steps and where it is in them).
   // Older saves cannot hold one, so they load unchanged.
   32: (file) => file,
+  // Version 34 (2026-12-17): a flight plan may hold a node step (a burn placed on the map: prograde and radial Δv). A format 33
+  // plan has none, so it loads unchanged.
+  33: (file) => file,
 };
 
 /** Milestone X: what a career that researched the old single Fusion node gets in format 32. */

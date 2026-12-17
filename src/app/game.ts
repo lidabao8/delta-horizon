@@ -51,6 +51,7 @@ import { OrbitMenu, type OrbitMenuChoice } from '../ui/orbitMenu';
 import { TransferPanel, type TransferView } from '../ui/transferPanel';
 import { PumpPanel } from '../ui/pumpPanel';
 import { BurnProgramPanel } from '../ui/burnProgramPanel';
+import { planTimeline } from '../ui/flightPlanEditor';
 import { programReadout } from '../sim/world/burnProgram';
 import { flipBurnCruiseMS } from '../sim/world/flipBurn';
 import { planTrip } from '../sim/world/relPlanner';
@@ -1496,6 +1497,23 @@ export async function startGame(root: HTMLElement): Promise<void> {
         },
       });
     }
+    // 2026-12-17 (the user: plan burns "sort of like the transfer nodes"): a flight plan's burn at this point, with handles on the map.
+    const flownForPlan = activeVessel(scene.state);
+    if (flownForPlan && !flownForPlan.burnProgram && flownForPlan.motion.kind !== 'landed') {
+      const planning = burnProgramPanel.planningOnMap();
+      choices.push({
+        label: planning ? 'Add plan burn here' : 'Plan a burn here',
+        onChoose: () => {
+          const atS = orbit === 0 ? scene.timeAtTrueAnomaly(nu) : scene.timeOnMapOrbit(orbit, nu);
+          if (atS === null) messages.show('The vessel will not reach that point.');
+          else if (planning) addPlanBurn(atS);
+          else {
+            burnProgramPanel.startPlanAt(atS);
+            messages.show('Pull the orange burn\'s handles to set it; click the dashed path to add more burns', 'info');
+          }
+        },
+      });
+    }
     choices.push({
       label: 'Warp to here',
       onChoose: () => {
@@ -1505,6 +1523,16 @@ export async function startGame(root: HTMLElement): Promise<void> {
       },
     });
     orbitMenu.show(screenX, screenY, choices);
+  };
+  /** Adds a burn to the plan being made where its drawn path passes at `atS`, and says what was done. */
+  const addPlanBurn = (atS: number): void => {
+    const plan = scene.previewProgram;
+    const path = scene.draftPlanPath();
+    if (plan?.kind !== 'plan' || !path) {
+      messages.show('The plan\'s path is still being worked out; try again in a moment.');
+      return;
+    }
+    messages.show(burnProgramPanel.addPlanBurnAt(atS, planTimeline(path.marks, plan.steps.length)), 'info');
   };
   const mapControls = new MapControls(
     pixi.canvas,
@@ -1532,6 +1560,18 @@ export async function startGame(root: HTMLElement): Promise<void> {
           ? { label: 'Clear target', onChoose: () => scene.queue({ type: 'setTarget', kind: null }) }
           : { label: 'Set as target', onChoose: () => scene.queue({ type: 'setTarget', kind: picked.kind, id: picked.id }) },
       ]);
+    },
+    {
+      // A flight plan made on the map (2026-12-17): click its dashed path to add a burn; pull the orange burn's handles.
+      active: () => mode === 'flight' && burnProgramPanel.planningOnMap(),
+      onPathClick: (timeS, screenX, screenY) =>
+        orbitMenu.show(screenX, screenY, [
+          { label: 'Add burn here', onChoose: () => addPlanBurn(timeS) },
+          { label: 'Warp to here', onChoose: () => scene.queue({ type: 'setWarpTarget', kind: 'point', timeS }) },
+        ]),
+      adjust: (progradeMS, radialMS) => burnProgramPanel.adjustPlanNode(progradeMS, radialMS),
+      move: (timeS) => burnProgramPanel.movePlanNode(timeS),
+      select: (step) => burnProgramPanel.selectPlanStep(step),
     },
   );
   /** Applies an edit to the node being edited, if there is one. */
@@ -1641,6 +1681,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (!vessel) {
       burnProgramPanel.update(null);
       scene.previewProgram = null;
+      scene.planNodeStep = null;
       return;
     }
     const target = scene.state.target;
@@ -1655,6 +1696,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     });
     // The window's choice is drawn on the map before it starts (2026-12-17).
     scene.previewProgram = burnProgramPanel.preview();
+    scene.planNodeStep = burnProgramPanel.planNodeStep();
   };
   // The experiments panel (Milestone 8e): the flown vessel's instruments and their Run buttons.
   const experimentPanel = new ExperimentPanel(

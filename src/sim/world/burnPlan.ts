@@ -38,6 +38,8 @@ export type PlanAim = 'prograde' | 'retrograde' | 'radialOut' | 'radialIn' | 'to
 export type PlanUntil =
   /** After this many seconds (world time). */
   | { readonly kind: 'time'; readonly s: number }
+  /** Until this world time (s): a point picked on the map's path (2026-12-17, format 34). */
+  | { readonly kind: 'at'; readonly s: number }
   /** After this much Δv burned (burn steps only). */
   | { readonly kind: 'deltaV'; readonly ms: number }
   /** Half way from where the step began to the target's stop distance. */
@@ -75,6 +77,11 @@ export type PlanStep =
   | { readonly kind: 'coast'; readonly until: PlanUntil }
   /** `stopM`: the distance from the target's center to stop at; absent: the flip and burn's arrival distance. */
   | { readonly kind: 'brake'; readonly throttle: number; readonly stopM?: number }
+  /**
+   * A burn placed on the map like a maneuver node (2026-12-17): a Δv along prograde and radial out (m/s, either may be negative),
+   * pushed at the same angle to prograde all through the burn, until the whole Δv is burned.
+   */
+  | { readonly kind: 'node'; readonly progradeMS: number; readonly radialMS: number; readonly throttle: number }
   | { readonly kind: 'program'; readonly program: PlanStepProgram };
 
 export interface PlanProgram {
@@ -130,7 +137,7 @@ export const currentStep = (plan: PlanProgram): PlanStep | null => plan.steps[pl
 /** Whether a step needs the plan's target (its aim or its end refers to it). */
 export function stepNeedsTarget(step: PlanStep): boolean {
   if (step.kind === 'brake') return true;
-  if (step.kind === 'program') return false;
+  if (step.kind === 'program' || step.kind === 'node') return false;
   const until = step.until.kind;
   if (until === 'halfway' || until === 'share' || until === 'within' || until === 'speedAbove' || until === 'speedBelow' || until === 'brakePoint') return true;
   return step.kind === 'burn' && (step.aim === 'toTarget' || step.aim === 'fromTarget' || step.aim === 'targetPrograde' || step.aim === 'targetRetrograde');
@@ -143,9 +150,10 @@ export function validPlan(plan: PlanProgram, system: BodySystem): boolean {
   if (plan.targetId !== undefined && !system.list.some((body) => body.id === plan.targetId)) return false;
   return plan.steps.every((step) => {
     if (stepNeedsTarget(step) && plan.targetId === undefined) return false;
-    if (step.kind === 'burn' || step.kind === 'brake') {
+    if (step.kind === 'burn' || step.kind === 'brake' || step.kind === 'node') {
       if (!(Number.isFinite(step.throttle) && step.throttle > 0 && step.throttle <= 1)) return false;
     }
+    if (step.kind === 'node') return Number.isFinite(step.progradeMS) && Number.isFinite(step.radialMS);
     if (step.kind === 'brake') return step.stopM === undefined || (Number.isFinite(step.stopM) && step.stopM > 0);
     if (step.kind === 'program') {
       const program = step.program;
@@ -158,6 +166,7 @@ export function validPlan(plan: PlanProgram, system: BodySystem): boolean {
     if (until.kind === 'deltaV' && step.kind === 'coast') return false;
     if (until.kind === 'brakePoint' && step.kind === 'burn') return false;
     if (until.kind === 'time') return Number.isFinite(until.s) && until.s > 0;
+    if (until.kind === 'at') return Number.isFinite(until.s);
     if (until.kind === 'deltaV' || until.kind === 'speedAbove' || until.kind === 'speedBelow') return Number.isFinite(until.ms) && until.ms >= 0;
     if (until.kind === 'within') return Number.isFinite(until.m) && until.m > 0;
     if (until.kind === 'share') return Number.isFinite(until.share) && until.share > 0 && until.share < 1;
@@ -182,6 +191,8 @@ const nextStep = (plan: PlanProgram): PlanStep | null => plan.steps[plan.index +
 
 /** What a step's end needs to know about the ship now. */
 interface Measured {
+  /** World time now (s). */
+  readonly nowS: number;
   readonly elapsedS: number;
   readonly burnedMS: number;
   readonly relation: TargetRelation | null;
@@ -198,6 +209,8 @@ function untilMet(until: PlanUntil, plan: PlanProgram, m: Measured): boolean {
   switch (until.kind) {
     case 'time':
       return m.elapsedS >= until.s;
+    case 'at':
+      return m.nowS >= until.s;
     case 'deltaV':
       return m.burnedMS >= until.ms - PLAN_DONE_MS;
     case 'halfway':
@@ -245,7 +258,7 @@ function measure(vessel: VesselState, plan: PlanProgram, timeS: number, accelMS2
   const relation = plan.targetId === undefined ? null : targetRelation(motion.r, motion.v, vessel.bodyId, plan.targetId, timeS, sim.bodies);
   const step = currentStep(plan);
   const after = nextStep(plan);
-  const brakeAccel = accelMS2 * (after && (after.kind === 'burn' || after.kind === 'brake') ? after.throttle : 1);
+  const brakeAccel = accelMS2 * (after && (after.kind === 'burn' || after.kind === 'brake' || after.kind === 'node') ? after.throttle : 1);
   const arriveM = stopDistanceM(plan, step?.kind === 'coast' && after ? after : step, accelMS2, sim);
   const brakeSpeedMS = relation ? stopSpeedMS(brakeAccel, relation.distanceM - arriveM, sim.catalog.tuning.relativity !== undefined) : Infinity;
   let brakeActs: boolean | null = null;
@@ -255,6 +268,7 @@ function measure(vessel: VesselState, plan: PlanProgram, timeS: number, accelMS2
     brakeActs = guided.arrived || guided.profileMS <= relation.closingMS || guided.errorMS >= Math.max(REST_EXIT_MS, REST_EXIT_SHARE * scale);
   }
   return {
+    nowS: timeS,
     elapsedS: timeS - (plan.stepStartS ?? timeS),
     burnedMS: plan.stepBurnedMS ?? 0,
     relation,
@@ -323,6 +337,20 @@ export function aimRadFor(aim: PlanAim, vessel: VesselState, plan: PlanProgram, 
     default:
       return null;
   }
+}
+
+/** A node step's Δv (m/s). */
+export const nodeStepMS = (step: { readonly progradeMS: number; readonly radialMS: number }): number => Math.hypot(step.progradeMS, step.radialMS);
+
+/** A node step's push (rad): at its angle to prograde now, with radial out away from the body; null with no Δv or no speed. */
+export function nodeAimRad(step: { readonly progradeMS: number; readonly radialMS: number }, vessel: VesselState): number | null {
+  const { r, v } = vessel.motion as { r: Vec2; v: Vec2 };
+  const speed = Math.hypot(v.x, v.y);
+  const distance = Math.hypot(r.x, r.y);
+  if (nodeStepMS(step) === 0 || speed === 0 || distance === 0) return null;
+  const x = (step.progradeMS * v.x) / speed + (step.radialMS * r.x) / distance;
+  const y = (step.progradeMS * v.y) / speed + (step.radialMS * r.y) / distance;
+  return Math.atan2(y, x);
 }
 
 /**
@@ -450,6 +478,7 @@ export function steerPlan(vessel: VesselState, given: PlanProgram, timeS: number
       const turnRad = burnTurnRad(current, assembly);
       let holdRad: number | null = null;
       if (after?.kind === 'burn') holdRad = aimRadFor(after.aim, current, plan, timeS, accelMS2, sim);
+      else if (after?.kind === 'node') holdRad = nodeAimRad(after, current);
       else if (after?.kind === 'brake' && plan.targetId !== undefined) holdRad = brakeGuidance(current, plan, after, timeS, accelMS2, spoolS, sim).aimRad;
       const noseRad = holdRad === null ? (current.sasMode === 'hold' ? current.sasHoldAngleRad : current.angleRad) : holdRad - turnRad;
       return { vessel: { ...current, burnProgram: plan, throttle: 0, sasMode: 'hold', sasHoldAngleRad: noseRad }, events };
@@ -485,6 +514,21 @@ export function steerPlan(vessel: VesselState, given: PlanProgram, timeS: number
       if (hot) throttle = Math.max(throttle, TURNING_FUSION_THROTTLE);
       if (!snap && Math.abs(angleDelta(current.angleRad, noseRad)) > AIM_GATE_RAD) throttle = hot ? TURNING_FUSION_THROTTLE : 0;
       return { vessel: { ...current, burnProgram: awake, throttle, sasMode: 'hold', sasHoldAngleRad: noseRad }, events };
+    }
+
+    if (step.kind === 'node') {
+      const leftMS = nodeStepMS(step) - m.burnedMS;
+      const aimRad = leftMS <= PLAN_DONE_MS ? null : nodeAimRad(step, current);
+      if (aimRad === null) {
+        plan = advance(plan);
+        continue;
+      }
+      const noseRad = aimRad - turnRad;
+      let throttle = accelMS2 > 0 ? Math.min(step.throttle, leftMS / (accelMS2 * dtS)) : step.throttle;
+      throttle = Math.max(0, throttle);
+      if (hot) throttle = Math.max(throttle, TURNING_FUSION_THROTTLE);
+      if (!snap && Math.abs(angleDelta(current.angleRad, noseRad)) > AIM_GATE_RAD) throttle = hot ? TURNING_FUSION_THROTTLE : 0;
+      return { vessel: { ...current, burnProgram: plan, throttle, sasMode: 'hold', sasHoldAngleRad: noseRad }, events };
     }
 
     // A burn step.
@@ -530,6 +574,7 @@ export function planRestEndAtS(vessel: VesselState, plan: PlanProgram, timeS: nu
   const step = currentStep(plan);
   if (!step || !planRests(plan)) return null;
   if (step.kind === 'coast' && step.until.kind === 'time') return (plan.stepStartS ?? timeS) + step.until.s;
+  if (step.kind === 'coast' && step.until.kind === 'at') return Math.max(step.until.s, timeS);
   const motion = vessel.motion;
   let start: { r: Vec2; v: Vec2 };
   let fromS: number;
@@ -576,7 +621,7 @@ function searchRestEnd(
     }
     if (step.kind !== 'coast') return -1;
     const m = measure(probe, plan, t, fullMS2, spoolS, sim);
-    return untilMet(step.until, plan, { ...m, elapsedS: t - (plan.stepStartS ?? fromS) }) ? -1 : 1;
+    return untilMet(step.until, plan, { ...m, nowS: t, elapsedS: t - (plan.stepStartS ?? fromS) }) ? -1 : 1;
   };
   // The horizon: twice the time to the target at the closing speed now (or a long while), held inside the sphere it coasts in.
   let horizonS = 3e7;

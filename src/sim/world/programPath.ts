@@ -31,6 +31,17 @@ export interface ProgramPath {
   readonly after: readonly ThrustPathPoint[];
   /** Whether the program reached its target within the steps allowed (false: cut short, the path shows how far it got). */
   readonly complete: boolean;
+  /** A flight plan's steps where each began on the path, and (index = the step count) where the plan ended (2026-12-17). */
+  readonly marks: readonly PlanMark[];
+}
+
+/** Where a plan's step began on its path: its number, the world time, and the vessel's state relative to its body then. */
+export interface PlanMark {
+  readonly index: number;
+  readonly timeS: number;
+  readonly bodyId: string;
+  readonly r: { readonly x: number; readonly y: number };
+  readonly v: { readonly x: number; readonly y: number };
 }
 
 /** At most this many burn steps are flown ahead. */
@@ -76,13 +87,24 @@ export function* programPathJob(world: WorldState, sim: SimContext, asked: BurnP
 
   const burn: ThrustPathPoint[] = [];
   const mark = (): void => {
-    if (vessel.motion.kind === 'physics') burn.push({ x: vessel.motion.r.x, y: vessel.motion.r.y, bodyId: vessel.bodyId });
+    if (vessel.motion.kind === 'physics') burn.push({ x: vessel.motion.r.x, y: vessel.motion.r.y, bodyId: vessel.bodyId, timeS });
   };
   mark();
+  // Where each step of a plan began: noted when the steered copy's step number moves on.
+  const marks: PlanMark[] = [];
+  const stepCount = program.kind === 'plan' ? program.steps.length : 0;
+  const noteStep = (steered: VesselState): void => {
+    if (program.kind !== 'plan' || steered.motion.kind !== 'physics') return;
+    const plan = steered.burnProgram;
+    const index = plan?.kind === 'plan' ? plan.index : stepCount;
+    if (marks.length > 0 && marks[marks.length - 1]!.index === index) return;
+    marks.push({ index, timeS, bodyId: steered.bodyId, r: steered.motion.r, v: steered.motion.v });
+  };
   let complete = false;
   for (let step = 0; step < maxSteps; step += 1) {
     if (step > 0 && step % JOB_CHUNK === 0) yield;
     const aimed = steerProgram(vessel, timeS, FIXED_DT_S, sim, true).vessel;
+    noteStep(aimed);
     if (!aimed.burnProgram) {
       complete = true;
       vessel = aimed;
@@ -117,11 +139,11 @@ export function* programPathJob(world: WorldState, sim: SimContext, asked: BurnP
     if (inAtmosphere(body, Math.hypot(r.x, r.y) - body.radiusM)) break;
   }
   if (burn.length < 2 || vessel.motion.kind !== 'physics') return null;
-  return { burn, after: coast(vessel, sim), complete };
+  return { burn, after: coast(vessel, timeS, sim), complete, marks };
 }
 
 /** One orbit after the burn (or out to the edge of the sphere on an open path), as points. */
-function coast(vessel: VesselState, sim: SimContext): ThrustPathPoint[] {
+function coast(vessel: VesselState, fromS: number, sim: SimContext): ThrustPathPoint[] {
   if (vessel.motion.kind !== 'physics') return [];
   const body = getBody(sim.bodies, vessel.bodyId);
   const state = { r: vessel.motion.r, v: vessel.motion.v };
@@ -133,7 +155,7 @@ function coast(vessel: VesselState, sim: SimContext): ThrustPathPoint[] {
     const at = propagateKepler(state, body.mu, (spanS * index) / AFTER_POINTS);
     const distanceM = Math.hypot(at.r.x, at.r.y);
     if (distanceM > body.soiRadiusM || distanceM < body.radiusM) break;
-    points.push({ x: at.r.x, y: at.r.y, bodyId: vessel.bodyId });
+    points.push({ x: at.r.x, y: at.r.y, bodyId: vessel.bodyId, timeS: fromS + (spanS * index) / AFTER_POINTS });
   }
   return points;
 }
@@ -186,7 +208,7 @@ function coastTo(given: VesselState, fromS: number, toS: number, sim: SimContext
     const { r } = vessel.motion as { r: { x: number; y: number } };
     const heightM = Math.hypot(r.x, r.y) - body.radiusM;
     if (heightM < 0 || inAtmosphere(body, heightM)) return null;
-    points.push({ x: r.x, y: r.y, bodyId: vessel.bodyId });
+    points.push({ x: r.x, y: r.y, bodyId: vessel.bodyId, timeS });
   }
   return { vessel, timeS };
 }

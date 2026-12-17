@@ -156,6 +156,10 @@ export interface MapFrame {
   readonly orbits: readonly MapOrbit[];
   /** The selected maneuver node, drawn with its handles. */
   readonly node: MapNode | null;
+  /** The flight plan's chosen node burn, drawn with handles like a node (2026-12-17); null or left out for none. */
+  readonly planNode?: MapNode | null;
+  /** The plan's other node burns (drawn among `otherNodes`), by step, so a click on one chooses it. */
+  readonly planBurns?: readonly { readonly position: Vec2; readonly step: number }[];
   /** The other nodes of the chain: plain marks, relative to the root body. */
   readonly otherNodes?: readonly { readonly position: Vec2; readonly label: string }[];
   /** The closest approach to the target vessel: where each will be then, relative to the root body (Milestone 7). */
@@ -180,6 +184,8 @@ export interface MapFrame {
 }
 
 const HANDLE_DISTANCE_PX = 40;
+/** A flight plan's node burn's ring: the color of the plan's drawn path. */
+const PLAN_NODE_COLOR = 0xff8c32;
 /** How far a held handle can be drawn out past its rest place (2026-12-16). */
 const HANDLE_PULL_MAX_PX = 90;
 /** How close the pointer must be to a handle's centre to grab it (the handles are drawn 7 px across). */
@@ -933,7 +939,8 @@ export class MapView {
       this.label(flag.label, at.x + 9, at.y - 8, 0);
     }
     if (frame.approach && inSystems) this.drawApproach(frame.approach);
-    if (frame.node && inSystems) this.drawNode(frame.node);
+    if (frame.node && inSystems) this.drawNode(frame.node, this.hoveredOnPlan ? null : this.hovered, this.nodeSelected, false);
+    if (frame.planNode && inSystems) this.drawNode(frame.planNode, this.hoveredOnPlan ? this.hovered : null, true, true);
     for (let i = this.usedLabels; i < this.labels.length; i += 1) this.labels[i]!.visible = false;
   }
 
@@ -957,17 +964,58 @@ export class MapView {
   }
 
   /** Which part of the maneuver node is under a screen position. */
-  pickNode(node: MapNode, screenX: number, screenY: number): NodePart | null {
+  pickNode(node: MapNode, screenX: number, screenY: number, onPlan = false): NodePart | null {
     const centre = this.toScreen(node.position);
-    for (const [part, at] of Object.entries(this.handlePositions(node, centre)) as [NodePart, Vec2][]) {
+    for (const [part, at] of Object.entries(this.handlePositions(node, centre, onPlan)) as [NodePart, Vec2][]) {
       if (Math.hypot(at.x - screenX, at.y - screenY) <= HANDLE_HIT_PX) return part;
     }
     return Math.hypot(centre.x - screenX, centre.y - screenY) <= HANDLE_HIT_PX ? 'node' : null;
   }
 
-  /** The node part under the pointer, drawn highlighted and named; null for none. */
-  setHovered(part: NodePart | null): void {
+  /** The node part under the pointer, drawn highlighted and named; null for none. `onPlan`: the part is the flight plan's burn's. */
+  setHovered(part: NodePart | null, onPlan = false): void {
     this.hovered = part;
+    this.hoveredOnPlan = onPlan;
+  }
+
+  private hoveredOnPlan = false;
+
+  /** The plan burn (its step) drawn within a click of a screen position, or null. */
+  pickPlanBurn(frame: MapFrame, screenX: number, screenY: number): number | null {
+    for (const burn of frame.planBurns ?? []) {
+      const at = this.toScreen(burn.position);
+      if (Math.hypot(at.x - screenX, at.y - screenY) <= 10) return burn.step;
+    }
+    return null;
+  }
+
+  /**
+   * The world time where a burn program's drawn path passes nearest a screen position, if it is close enough to click (2026-12-17:
+   * a click on a flight plan's path adds a burn there). Only points that know their time count.
+   */
+  pickProgramPath(frame: MapFrame, screenX: number, screenY: number): number | null {
+    const bodyAt = new Map(frame.bodies.map((body) => [body.id, body.position]));
+    let best: { timeS: number; distance: number } | null = null;
+    for (const points of [frame.thrustPath ?? [], frame.thrustPathAfter ?? []]) {
+      let previous: { x: number; y: number; timeS: number; bodyId: string } | null = null;
+      for (const point of points) {
+        if (point.timeS === undefined) {
+          previous = null;
+          continue;
+        }
+        const centre = bodyAt.get(point.bodyId) ?? { x: 0, y: 0 };
+        const at = this.toScreen({ x: centre.x + point.x, y: centre.y + point.y });
+        const here = { x: at.x, y: at.y, timeS: point.timeS, bodyId: point.bodyId };
+        if (previous && previous.bodyId === here.bodyId) {
+          const lengthSq = (here.x - previous.x) ** 2 + (here.y - previous.y) ** 2;
+          const t = lengthSq === 0 ? 0 : Math.min(1, Math.max(0, ((screenX - previous.x) * (here.x - previous.x) + (screenY - previous.y) * (here.y - previous.y)) / lengthSq));
+          const distance = Math.hypot(previous.x + t * (here.x - previous.x) - screenX, previous.y + t * (here.y - previous.y) - screenY);
+          if (!best || distance < best.distance) best = { timeS: previous.timeS + t * (here.timeS - previous.timeS), distance };
+        }
+        previous = here;
+      }
+    }
+    return best && best.distance <= 12 ? best.timeS : null;
   }
 
   /** Whether the node is selected (its panel open), drawn with a heavier ring. */
@@ -983,34 +1031,36 @@ export class MapView {
   }
 
   /** The handle being pulled and how far along its direction (px), drawn where the pointer holds it (2026-12-16). */
-  private pull: { part: NodePart; px: number } | null = null;
+  private pull: { part: NodePart; px: number; onPlan: boolean } | null = null;
 
   /** Draws a held handle moved out (or in) along its direction by `px`, so it visibly follows the drag; null when let go. */
-  setHandlePull(part: NodePart | null, px = 0): void {
-    this.pull = part ? { part, px: Math.max(12 - HANDLE_DISTANCE_PX, Math.min(HANDLE_PULL_MAX_PX, px)) } : null;
+  setHandlePull(part: NodePart | null, px = 0, onPlan = false): void {
+    this.pull = part ? { part, px: Math.max(12 - HANDLE_DISTANCE_PX, Math.min(HANDLE_PULL_MAX_PX, px)), onPlan } : null;
   }
 
-  private handlePositions(node: MapNode, centre: Vec2): Record<Exclude<NodePart, 'node'>, Vec2> {
+  private handlePositions(node: MapNode, centre: Vec2, onPlan = false): Record<Exclude<NodePart, 'node'>, Vec2> {
     const at = (part: Exclude<NodePart, 'node'>): Vec2 => {
       const direction = this.handleDirection(node, part);
-      const distance = HANDLE_DISTANCE_PX + (this.pull?.part === part ? this.pull.px : 0);
+      const distance = HANDLE_DISTANCE_PX + (this.pull?.part === part && this.pull.onPlan === onPlan ? this.pull.px : 0);
       return { x: centre.x + direction.x * distance, y: centre.y + direction.y * distance };
     };
     return { prograde: at('prograde'), retrograde: at('retrograde'), radialOut: at('radialOut'), radialIn: at('radialIn') };
   }
 
   /** The node: a ring on the orbit, with a handle each for prograde, retrograde, radial out and radial in. */
-  private drawNode(node: MapNode): void {
+  private drawNode(node: MapNode, hovered: NodePart | null, selected: boolean, onPlan: boolean): void {
     const centre = this.toScreen(node.position);
-    const handles = this.handlePositions(node, centre);
+    const handles = this.handlePositions(node, centre, onPlan);
+    // A flight plan's burn has the path's orange ring, so it reads apart from a maneuver node.
+    const ringColor = onPlan ? PLAN_NODE_COLOR : NODE_COLOR;
     const g = this.icons;
     for (const at of Object.values(handles)) g.moveTo(centre.x, centre.y).lineTo(at.x, at.y);
     g.stroke({ width: 1, color: NODE_COLOR, alpha: 0.6 });
     // The hovered part gets a soft ring behind it; a selected node a second ring.
-    const hoveredAt = this.hovered === null ? null : this.hovered === 'node' ? centre : handles[this.hovered];
+    const hoveredAt = hovered === null ? null : hovered === 'node' ? centre : handles[hovered];
     if (hoveredAt) g.circle(hoveredAt.x, hoveredAt.y, 13).fill({ color: 0xffffff, alpha: 0.14 }).stroke({ width: 1.5, color: 0xffffff, alpha: 0.7 });
-    if (this.nodeSelected) g.circle(centre.x, centre.y, 11).stroke({ width: 1.5, color: NODE_COLOR });
-    g.circle(centre.x, centre.y, 7).fill(0x0b0f17).stroke({ width: 2.5, color: NODE_COLOR });
+    if (selected) g.circle(centre.x, centre.y, 11).stroke({ width: 1.5, color: ringColor });
+    g.circle(centre.x, centre.y, 7).fill(0x0b0f17).stroke({ width: 2.5, color: ringColor });
 
     // Prograde: a ring with a dot. Retrograde: a ring with a cross. Radial: squares, filled for outward.
     const p = handles.prograde;
@@ -1025,7 +1075,7 @@ export class MapView {
     const inward = handles.radialIn;
     g.rect(inward.x - 6, inward.y - 6, 12, 12).fill(0x0b0f17).stroke({ width: 2, color: 0x7fd0e8 });
     this.label(node.label, centre.x + 12, centre.y + 10, 0);
-    if (this.hovered && this.hovered !== 'node' && hoveredAt) this.label(HANDLE_NAMES[this.hovered], hoveredAt.x + 14, hoveredAt.y - 18, 0);
+    if (hovered && hovered !== 'node' && hoveredAt) this.label(HANDLE_NAMES[hovered], hoveredAt.x + 14, hoveredAt.y - 18, 0);
   }
 
   /** 2026-12-17: one quiet line under the scale's name: what the view follows, or what it moves with once dragged off. */

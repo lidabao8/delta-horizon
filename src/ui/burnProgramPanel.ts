@@ -6,7 +6,7 @@ import { SPEED_OF_LIGHT_MS } from '../sim/math/units';
 import { el, TextCell } from './dom';
 import { BURN_PROGRAM_NAMES } from './eventMessages';
 import { formatClock, formatDistance, formatMass, formatSpeed } from './format';
-import { FlightPlanEditor, stepWords } from './flightPlanEditor';
+import { FlightPlanEditor, stepWords, type PlanTimeline } from './flightPlanEditor';
 
 /**
  * The burn program window (2026-12-05, `docs/design-constant-thrust.md` part 1): choose one of the five programs, give its target,
@@ -293,6 +293,50 @@ export class BurnProgramPanel {
 
   private previewKey = '';
   private previewProgram: BurnProgram | null = null;
+
+  /**
+   * Whether a flight plan is being made on the map (2026-12-17, the user: "click on the map and the preview is shown and you click on
+   * the preview to add a burn there"): the window is on Flight plan, its path is drawn and nothing runs.
+   */
+  planningOnMap(): boolean {
+    return !this.element.hidden && this.kind === 'plan' && this.previewCheck.checked && this.input !== null && !this.input.readout && !this.input.landed;
+  }
+
+  /** A new plan from a click on the orbit: coast to the point at `atS`, then a burn there whose handles show on the map. */
+  startPlanAt(atS: number): void {
+    this.show('plan');
+    this.previewCheck.checked = true;
+    this.planEditor.startAt(atS);
+  }
+
+  /** A burn added where the plan's drawn path passes at `atS`; returns what was done, in words. */
+  addPlanBurnAt(atS: number, timeline: PlanTimeline): string {
+    return this.planEditor.addBurnAt(atS, timeline);
+  }
+
+  /** The plan's step whose handles the map shows, while planning on the map. */
+  planNodeStep(): number | null {
+    return this.planningOnMap() ? this.planEditor.nodeStep() : null;
+  }
+
+  /** A pull of the map handles on the chosen burn (m/s along prograde and radial out). */
+  adjustPlanNode(progradeMS: number, radialMS: number): void {
+    this.planEditor.adjustNode(progradeMS, radialMS);
+  }
+
+  /** The chosen burn moved to where the path passes at `atS`, if it can move. */
+  movePlanNode(atS: number): void {
+    this.planEditor.moveNode(atS);
+  }
+
+  planNodeMovable(): boolean {
+    return this.planEditor.nodeMovable();
+  }
+
+  /** Chooses the plan step whose handles the map shows. */
+  selectPlanStep(index: number | null): void {
+    this.planEditor.select(index);
+  }
 
   private refresh(): void {
     for (const [kind, b] of this.kindButtons) b.classList.toggle('pump-from', kind === this.kind);

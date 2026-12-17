@@ -22,7 +22,7 @@ import { flipThrust, type FlipBurnProgram, type FlipPhase, type FlipRefusal } fr
 import { relTripActive, tripAccelMS2, tripBrakeAtS, tripGuidance, tripRefusal } from './relFlipBurn';
 import { relTrip } from './relPlanner';
 import { SPEED_OF_LIGHT_MS } from '../math/units';
-import { currentStep, planRestEndAtS, planRests, planThrust, steerPlan, targetRelation, type PlanProgram } from './burnPlan';
+import { currentStep, planRestEndAtS, planRests, planThrust, steerPlan, targetRelation, type PlanProgram, nodeStepMS } from './burnPlan';
 
 /**
  * Burn programs (2026-12-05, `docs/design-constant-thrust.md` part 1): one simple instruction the sim carries out step by step for
@@ -353,14 +353,14 @@ export function countProgramStep(before: VesselState, after: VesselState, dtS: n
   return gainedMS > 0 ? { ...after, burnProgram: { ...program, leftMS: program.leftMS - gainedMS } } : after;
 }
 
-/** A plan's step: a burn step counts the Δv it burned; a program step's Burn for Δv counts down as on its own. */
+/** A plan's step: a burn or node step counts the Δv it burned; a program step's Burn for Δv counts down as on its own. */
 function countPlanStep(before: VesselState, after: VesselState, plan: PlanProgram, dtS: number, sim: SimContext): VesselState {
   const step = currentStep(plan);
   if (step?.kind === 'program' && plan.inner) {
     const counted = countProgramStep({ ...before, burnProgram: plan.inner }, { ...after, burnProgram: plan.inner }, dtS, sim).burnProgram;
     return counted && counted.kind !== 'plan' ? { ...after, burnProgram: { ...plan, inner: counted } } : after;
   }
-  if (step?.kind !== 'burn' || before.throttle <= 0 || before.motion.kind !== 'physics') return after;
+  if ((step?.kind !== 'burn' && step?.kind !== 'node') || before.throttle <= 0 || before.motion.kind !== 'physics') return after;
   return { ...after, burnProgram: { ...plan, stepBurnedMS: (plan.stepBurnedMS ?? 0) + stepGainMS(before, after, dtS, sim) } };
 }
 
@@ -497,6 +497,7 @@ function planReadout(given: VesselState, vessel: VesselState, plan: PlanProgram,
   }
   let leftMS = 0;
   if (step?.kind === 'burn' && step.until.kind === 'deltaV') leftMS = Math.max(0, step.until.ms - figures.burnedMS);
+  if (step?.kind === 'node') leftMS = Math.max(0, nodeStepMS(step) - figures.burnedMS);
   if (step?.kind === 'brake' && relation) leftMS = Math.max(0, relation.closingMS);
   let burnTimeS: number | null = null;
   if (engines.length > 0) {

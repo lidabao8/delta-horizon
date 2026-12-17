@@ -827,6 +827,19 @@
   padding: 0 0.35rem;
 }
 
+/* The plan burn whose handles show on the map (2026-12-17): the orange of its ring. */
+.plan-step-selected {
+  border-color: #ff8c32;
+  box-shadow: 0 0 0 1px rgba(255, 140, 50, 0.4);
+}
+
+.plan-note {
+  display: block;
+  font-size: 0.78em;
+  opacity: 0.75;
+  margin-top: 0.15rem;
+}
+
 .burn-program-kinds {
   display: flex;
   flex-wrap: wrap;
