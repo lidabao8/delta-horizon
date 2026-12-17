@@ -145,9 +145,10 @@ export function lockedIssues(blueprint: Blueprint, rules: Allowed, catalog: Cata
         issues.push(`Tanks longer than ${rules.tankMaxLengthM} m need more research.`);
       }
     }
-    // A nose cone wider than its catalog size needs the same research as a tank that wide.
+    // A resizable part (nose cone, stack decoupler, fairing...) wider than its catalog size needs the same research as a tank that
+    // wide (2026-12-17: the message names the part, not always nose cones).
     if (part.def.resize && part.diameterM > part.def.diameterM + TOLERANCE && part.diameterM > rules.tankMaxDiameterM + TOLERANCE) {
-      issues.push(`Nose cones wider than ${Math.max(rules.tankMaxDiameterM, part.def.diameterM)} m need more research.`);
+      issues.push(`A ${part.def.name} wider than ${Math.max(rules.tankMaxDiameterM, part.def.diameterM)} m needs more research.`);
     }
     if (part.def.engine && part.thrustLimit < rules.minThrustLimit - TOLERANCE) {
       issues.push(`Thrust limits below ${Math.round(rules.minThrustLimit * 100)}% need more research.`);
