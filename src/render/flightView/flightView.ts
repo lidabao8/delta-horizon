@@ -593,6 +593,13 @@ export class FlightView {
       const sprite = this.sprites.get(vessel.id);
       if (!sprite || !sprite.lit.visible || !sprite.container.visible || !sprite.assembly) continue;
       let fx = this.fx.get(vessel.id);
+      // The renderer's own check can turn the shader off after the quads exist (2026-12-17): then drop them for the shapes.
+      if (fx?.shader && !flowShaderAvailable()) {
+        fx.shader.glow.destroy();
+        fx.shader.rim.destroy();
+        fx.shader.aero.destroy();
+        fx.shader = null;
+      }
       if (!fx) {
         // 2026-12-17: with the flow shader, a quad per layer draws the envelope, rim, halo, vapor and shock from the real
         // silhouette, under the shapes (rays and sparks); without it the shapes draw everything.
