@@ -145,3 +145,9 @@ describe('light on the ground', () => {
     expect(high.radiusM).toBeGreaterThan(low.radiusM);
   });
 });
+
+describe('beam-core light (2026-12-17)', () => {
+  it('is white at full power', () => {
+    expect(exhaustLightColor('beamCore', 1)).toEqual([1, 1, 1]);
+  });
+});

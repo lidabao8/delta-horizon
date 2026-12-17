@@ -27,7 +27,7 @@ import { plumeVisible, stepPlumeEase, type PlumeEase } from './plumeEase';
 import { SkyLayer } from './sky';
 import { placeOutline, silhouetteQuads, vesselOutline } from './reentry';
 import { aeroTargets } from './aero';
-import { aeroSizes, drawAeroFx, drawAeroStreaks, drawReentryFx, drawReentryParticles, flowGeometry, flowRotation, flowShape, flowShapeOf, reentrySizes, type FlowGeometry, type FlowShape } from './flowFx';
+import { aeroSizes, drawAeroFx, drawReentryFx, flowGeometry, flowRotation, flowShape, flowShapeOf, reentrySizes, type FlowGeometry, type FlowShape } from './flowFx';
 import { flowRows, makeFlowRows, type FlowRows } from './flowRows';
 import { FlowFxQuad, flowShaderAvailable } from './flowShader';
 import { OutlineEase } from './outlineEase';
@@ -440,7 +440,7 @@ export class FlightView {
       sprite.sources.forEach((source, index) => {
         const turn = (source.turnRad ?? (source.up ? Math.PI : 0)) + (sprite.bells.get(source.id)?.swingRad || 0);
         const light = exhaustLight(
-          { x: source.x, y: source.y, dirX: Math.sin(turn), dirY: -Math.cos(turn), nozzleWidthM: source.nozzleWidthM, output: source.output, kind: source.fusion ? 'fusion' : source.electric ? 'electric' : 'chemical', ...(source.spool !== undefined ? { spool: source.spool } : {}) },
+          { x: source.x, y: source.y, dirX: Math.sin(turn), dirY: -Math.cos(turn), nozzleWidthM: source.nozzleWidthM, output: source.output, kind: source.beamCore ? 'beamCore' : source.fusion ? 'fusion' : source.electric ? 'electric' : 'chemical', ...(source.spool !== undefined ? { spool: source.spool } : {}) },
           vacuum,
           flameFlicker(frame.timeS + index * 0.37, this.flicker),
         );
@@ -671,24 +671,25 @@ export class FlightView {
       const { vapor, shock, streaks } = fade;
       if (!vessel.debris && vapor + shock + streaks > 0.005) {
         placed ??= shape();
-        const aeroFx = { mach: this.lastMach.get(vessel.id) ?? vessel.mach ?? 1, vapor, shock, streaks, timeS: frame.timeS, flicker: this.flicker, seed: vessel.id.length * 2.11 };
+        // 2026-12-17 (third round): the effects move on wall-clock time, so they change smoothly at any time warp and frame rate.
+        const aeroFx = { mach: this.lastMach.get(vessel.id) ?? vessel.mach ?? 1, vapor, shock, streaks, timeS: nowS, flicker: this.flicker, seed: vessel.id.length * 2.11 };
         const silhouette = silhouetteRows();
-        if (fx.shader && silhouette && placed.geometry) {
-          drawAeroShader(fx.shader.aero, silhouette, placed.shape, placed.geometry, aeroFx);
-          drawAeroStreaks(fx.aero, placed.shape, aeroFx, placed.geometry);
-        } else drawAeroFx(fx.aero, placed.shape, aeroFx, placed.geometry);
+        // With the shader, the air streaks are a smooth texture in it; the separate streak lines started from the outline's hull
+        // and floated in the gaps beside boosters.
+        if (fx.shader && silhouette && placed.geometry) drawAeroShader(fx.shader.aero, silhouette, placed.shape, placed.geometry, aeroFx);
+        else drawAeroFx(fx.aero, placed.shape, aeroFx, placed.geometry);
       }
       const strength = fade.reentry;
       if (strength > 0.02) this.plasmaGlow.set(vessel.id, { strength, flowX: flow.x, flowY: flow.y });
       else this.plasmaGlow.delete(vessel.id);
       if (strength < 0.004) continue;
       placed ??= shape();
-      const reentryFx = { strength, timeS: frame.timeS, flicker: this.flicker, seed: vessel.id.length * 1.37 };
+      const reentryFx = { strength, timeS: nowS, flicker: this.flicker, seed: vessel.id.length * 1.37 };
       const silhouette = silhouetteRows();
-      if (fx.shader && silhouette && placed.geometry) {
-        drawReentryShader(fx.shader.glow, fx.shader.rim, silhouette, placed.shape, reentryFx);
-        drawReentryParticles(fx.glow, fx.core, placed.shape, reentryFx, placed.geometry);
-      } else drawReentryFx(fx.glow, fx.core, placed.shape, reentryFx, placed.geometry);
+      // With the shader, the plasma streaming back is a smooth texture in it, in place of the rays and sparks, which started from
+      // the outline's hull (so they floated beside boosters) and came and went one by one.
+      if (fx.shader && silhouette && placed.geometry) drawReentryShader(fx.shader.glow, fx.shader.rim, silhouette, placed.shape, reentryFx);
+      else drawReentryFx(fx.glow, fx.core, placed.shape, reentryFx, placed.geometry);
     }
     this.flowFade.prune(seen);
     this.outlineEase.prune(seen);
@@ -940,6 +941,7 @@ export class FlightView {
         fusion: source.fusion,
         spool: source.spool,
         electric: source.electric,
+        beamCore: source.beamCore,
       });
       // An engine fired against the ground leaves a scorch mark there (Milestone LF).
       if (!source.up && source.output > 0.3 && nozzleClearanceM(vessel, frame.body.radiusM, source.x, source.y) < source.nozzleWidthM * 3) {
@@ -958,6 +960,7 @@ export class FlightView {
           fusion: source.fusion,
           spool: source.spool,
           electric: source.electric,
+          beamCore: source.beamCore,
         });
       }
     });
@@ -1204,21 +1207,24 @@ function drawReentryShader(glow: FlowFxQuad, rim: FlowFxQuad, rows: FlowRows, sh
   for (const q of [glow, rim]) {
     q.setRows(rows);
     q.setReentry(look.fade * look.bright, look.length, look.spread, look.lead, look.thick, look.colorShift, look.shimmer);
+    q.setAnim(fx.timeS, fx.flicker ? 1 : 0, fx.seed);
     q.visible = true;
   }
+  // Each quad reaches past everything it draws (the halo reaches 2.8 rim widths from any face), so no straight cut-off shows.
+  const reach = 3 * look.thick + pad;
   const across = halfW * look.spread + pad;
-  glow.setDomain(rows.frontMin - ahead, midY - across, rows.frontMin + look.length, midY + across);
-  rim.setDomain(rows.frontMin - 1.2 * look.thick - pad, rows.yMin - pad, rows.backMax + pad, rows.yMax + pad);
+  glow.setDomain(rows.frontMin - ahead, Math.min(midY - across, rows.yMin - reach), Math.max(rows.frontMin + look.length, rows.backMax + reach), Math.max(midY + across, rows.yMax + reach));
+  const rimReach = 1.5 * look.thick + pad;
+  rim.setDomain(rows.frontMin - rimReach, rows.yMin - rimReach, rows.backMax + rimReach, rows.yMax + rimReach);
 }
 
 /** The vapor shell and the shock envelope through the flow shader (2026-12-17). */
 function drawAeroShader(aero: FlowFxQuad, rows: FlowRows, shape: FlowShape, geometry: FlowGeometry, fx: { mach: number; vapor: number; shock: number; streaks: number; timeS: number; flicker: boolean; seed: number }): void {
-  if (fx.vapor + fx.shock < 0.005) return;
+  if (fx.vapor + fx.shock + fx.streaks < 0.005) return;
   const sizes = aeroSizes(shape, fx);
   const halfW = Math.max(0.2, (rows.yMax - rows.yMin) / 2);
   const midY = (rows.yMax + rows.yMin) / 2;
   const pad = 0.05 * shape.sizeM + 0.2;
-  const noseY = geometry.nose.y;
   let x0 = Infinity;
   let x1 = -Infinity;
   let y0 = Infinity;
@@ -1234,6 +1240,13 @@ function drawAeroShader(aero: FlowFxQuad, rows: FlowRows, shape: FlowShape, geom
     y0 = Math.min(y0, rows.yMin - reach - pad);
     y1 = Math.max(y1, rows.yMax + reach + pad);
   }
+  if (fx.streaks > 0.005) {
+    const reach = 0.12 * sizes.shockLength + 0.1 * shape.sizeM;
+    x0 = Math.min(x0, rows.frontMin - pad);
+    x1 = Math.max(x1, rows.frontMin + sizes.shockLength);
+    y0 = Math.min(y0, rows.yMin - reach - pad);
+    y1 = Math.max(y1, rows.yMax + reach + pad);
+  }
   if (fx.vapor > 0.005) {
     const across = halfW * sizes.vaporFlare * 1.05 + pad;
     x0 = Math.min(x0, geometry.widestX - pad);
@@ -1242,7 +1255,8 @@ function drawAeroShader(aero: FlowFxQuad, rows: FlowRows, shape: FlowShape, geom
     y1 = Math.max(y1, midY + across);
   }
   aero.setRows(rows);
-  aero.setAero(fx.vapor, fx.shock, slope, geometry.widestX, sizes.vaporLength, sizes.vaporFlare, sizes.shockLength, noseY);
+  aero.setAero(fx.vapor, fx.shock, slope, geometry.widestX, sizes.vaporLength, sizes.vaporFlare, sizes.shockLength, fx.streaks);
+  aero.setAnim(fx.timeS, fx.flicker ? 1 : 0, fx.seed);
   aero.setDomain(x0, y0, x1, y1);
   aero.visible = true;
 }

@@ -186,14 +186,7 @@ export class BuilderView {
       }
       if (Math.abs(point.y - part.centreM) <= part.heightM / 2 + slackM && Math.abs(point.x - drawnX(part)) <= part.diameterM / 2 + slackM) return part;
     }
-    const parts = [...assembly.sideParts, ...assembly.allParts.filter((p) => p.column >= 0)];
-    for (const part of parts) {
-      const halfWidth = acrossSpanM(part) / 2 + slackM;
-      if (point.y >= part.bottomM && point.y < part.bottomM + alongSpanM(part) && Math.abs(point.x - drawnX(part)) <= halfWidth) {
-        return part;
-      }
-    }
-    return null;
+    return pickStackPart([...assembly.sideParts, ...assembly.allParts.filter((p) => p.column >= 0)], point, slackM);
   }
 
   /** The resize handle of `part` under a point, if any: one in the middle of each side of its drawn box. */
@@ -451,11 +444,28 @@ export class BuilderView {
     for (let y = firstY, i = Math.round((firstY - gy) / stepPx); y <= height; y += stepPx, i += 1) {
       g.rect(0, Math.round(y), width, 1).fill(i % 5 === 0 ? GRID_MAJOR_COLOR : GRID_COLOR);
     }
-    // The floor the rocket stands on: a concrete pad with a bright edge.
+    // The floor the rocket stands on: a bright line. 2026-12-17 (the user): no dark band below it, so the blue grid goes all the way down.
     const floorY = Math.round(this.origin.y);
-    g.rect(0, floorY, width, height - floorY).fill({ color: 0x163252, alpha: 0.85 });
     g.rect(0, floorY, width, 3).fill(0x9fc3ea);
   }
+}
+
+/**
+ * The stacked or side part under a point (drawing metres), with `slackM` of slack across. The first hit wins, except that a
+ * stack decoupler wins over any other part it shares the point with (2026-12-17, the user: "stack decoupler dosent scale, no
+ * handels"): tucked up under an engine (`tuck.ts`) it is drawn in front, as the engine's shroud, but the engine came first in
+ * the list, so a click on the decoupler picked the engine, which has no handles.
+ */
+export function pickStackPart(parts: readonly StackPart[], point: Vec2, slackM: number): StackPart | null {
+  let first: StackPart | null = null;
+  for (const part of parts) {
+    const halfWidth = acrossSpanM(part) / 2 + slackM;
+    if (point.y >= part.bottomM && point.y < part.bottomM + alongSpanM(part) && Math.abs(point.x - drawnX(part)) <= halfWidth) {
+      if (part.def.decoupler && part.def.resize) return part;
+      first ??= part;
+    }
+  }
+  return first;
 }
 
 /** The four resize handles of a part, in the middle of each side of its drawn box (drawing metres). */

@@ -226,7 +226,7 @@ export interface ResourceLine {
 }
 
 /** The windows the app toolbar opens that live outside the HUD. */
-export type AppButton = 'map' | 'power' | 'science' | 'pump' | 'program' | 'upcoming' | 'records' | 'settings';
+export type AppButton = 'map' | 'power' | 'science' | 'pump' | 'program' | 'upcoming' | 'records' | 'settings' | 'recover';
 
 /** Where the HUD's own windows (flight data, resources) start, right of the left stack. */
 const RIGHT_EDGE_GAP_PX = 64;
@@ -325,6 +325,9 @@ export class FlightHud {
   private readonly resourceWindow: GameWindow;
   private readonly resourceEntries = new Map<string, { kind: 'bar'; bar: ValueBar; element: HTMLElement } | { kind: 'rate'; readout: Readout; element: HTMLElement }>();
   private readonly toolbarButtons = new Map<string, HTMLButtonElement>();
+  /** 2026-12-17: "Recover vessel" under the altimeter, shown while the flown vessel is landed at home. */
+  private readonly recoverButton: HTMLButtonElement;
+  private recoverShown = false;
   private readonly crewPanel = new CrewPanel();
   private lastSas: SasMode = 'off';
   private lastReference: 'orbit' | 'surface' = 'surface';
@@ -383,6 +386,12 @@ export class FlightHud {
     this.vsiValue = new TextCell(vsiValue);
     guideTarget(vsiWrap, 'vertical');
     topCenter.append(altBlock, vsiWrap);
+    this.recoverButton = el('button', 'button button-small hud-recover', 'Recover vessel');
+    this.recoverButton.type = 'button';
+    this.recoverButton.dataset.tip = 'Recover the vessel and go back to the space center';
+    this.recoverButton.hidden = true;
+    this.recoverButton.addEventListener('click', () => this.onApp('recover'));
+    topCenter.append(this.recoverButton);
 
     // ---- Left edge: the staging stack; bottom left: Δv, stage counter, inputs.
     const left = el('div', 'hud-left');
@@ -536,6 +545,13 @@ export class FlightHud {
     hidden[which] = false;
     writeHidden(hidden);
     this.applyWindowVisibility();
+  }
+
+  /** Shows the Recover vessel button while the flown vessel can be recovered. */
+  setRecoverable(on: boolean): void {
+    if (on === this.recoverShown) return;
+    this.recoverShown = on;
+    this.recoverButton.hidden = !on;
   }
 
   /** Marks a toolbar button as showing its window. */

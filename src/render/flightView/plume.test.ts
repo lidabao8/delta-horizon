@@ -85,3 +85,13 @@ describe('exhaust plumes', () => {
     expect(mixColor(0xff0000, 0x0000ff, 0.5)).toBe(0x800080);
   });
 });
+
+describe('the beam-core drive (2026-12-17)', () => {
+  it('draws a white exhaust at full power, and spools from the same violet as the fusion drives', () => {
+    const full = plumeColors(true, 1, false, true);
+    expect(full.core).toBe(0xffffff);
+    expect(full.throat).toBe(0xffffff);
+    expect(full.outer).not.toBe(plumeColors(true, 1).outer);
+    expect(plumeColors(true, 0, false, true)).toEqual(plumeColors(true, 0));
+  });
+});

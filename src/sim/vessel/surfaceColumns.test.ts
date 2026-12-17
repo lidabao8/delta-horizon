@@ -113,6 +113,6 @@ describe('the nose cone sizes like a tank', () => {
   it('needs the tank research when wider than its catalog size, and the catalog size never does', () => {
     const rules = { ...allowed(null, catalog), tankMaxDiameterM: 1 };
     expect(lockedIssues(cone(), rules, catalog)).toEqual([]);
-    expect(lockedIssues(cone({ diameterM: 2 }), rules, catalog).join()).toMatch(/Nose cones wider than/);
+    expect(lockedIssues(cone({ diameterM: 2 }), rules, catalog).join()).toMatch(/wider than 1 m needs more research/);
   });
 });

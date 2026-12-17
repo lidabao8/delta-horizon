@@ -26,6 +26,8 @@ export interface PlumeState {
   readonly spool?: number;
   /** An electric (ion) thruster (2026-12-12): its beam of ionised xenon glows a faint blue, not like a chemical flame. */
   readonly electric?: boolean;
+  /** 2026-12-17 (the user): the beam-core antimatter drive's exhaust is white, not the fusion blue. */
+  readonly beamCore?: boolean;
   /**
    * 2026-12-13: a cut flame letting go of the nozzle, 0 attached to 1 gone (`plumeEase.ts`): its near end drifts down toward
    * the tail with a rounded end, the tail runs on a little, and it fades.
@@ -43,18 +45,21 @@ export interface PlumeColors {
 const SPOOL_START: PlumeColors = { outer: 0x7a4dff, core: 0xe6c8ff, throat: 0xf4e8ff };
 const FUSION_FULL: PlumeColors = { outer: 0x4da6ff, core: 0xd8f3ff, throat: 0xffffff };
 /** Ionised xenon: a pale blue glow, brightest at the grid. */
+/** The beam-core drive at full power (2026-12-17): a white exhaust, the outer layer a touch greyer so the layers still read. */
+export const BEAM_CORE_PLUME: PlumeColors = { outer: 0xe4e9f2, core: 0xffffff, throat: 0xffffff };
 export const ELECTRIC_PLUME: PlumeColors = { outer: 0x3f78ff, core: 0x9cc2ff, throat: 0xdde9ff };
 
 /**
  * Exhaust palette for chemical (orange-yellow) vs. fusion (blue-white) engines. A fusion engine still spooling up (`spool` below 1)
  * shifts from violet toward its blue-white.
  */
-export function plumeColors(fusion = false, spool = 1, electric = false): PlumeColors {
+export function plumeColors(fusion = false, spool = 1, electric = false, beamCore = false): PlumeColors {
   if (electric && !fusion) return ELECTRIC_PLUME;
   if (!fusion) return { outer: PALETTE.plumeOuter, core: PALETTE.plumeCore, throat: 0xffffff };
-  if (spool >= 1) return FUSION_FULL;
+  const full = beamCore ? BEAM_CORE_PLUME : FUSION_FULL;
+  if (spool >= 1) return full;
   const t = Math.sqrt(Math.max(0, spool));
-  return { outer: mixColor(SPOOL_START.outer, FUSION_FULL.outer, t), core: mixColor(SPOOL_START.core, FUSION_FULL.core, t), throat: mixColor(SPOOL_START.throat, FUSION_FULL.throat, t) };
+  return { outer: mixColor(SPOOL_START.outer, full.outer, t), core: mixColor(SPOOL_START.core, full.core, t), throat: mixColor(SPOOL_START.throat, full.throat, t) };
 }
 
 /** How unsteady a plume is while its fusion engine spools up: 1 just lit, 0 at full power or for any other engine. */
@@ -115,7 +120,7 @@ export function drawPlume(g: Graphics, plume: PlumeState): void {
     if (points.length > 0 && alpha * fade > 0.005) g2.poly(points).fill({ color, alpha: alpha * fade });
   };
 
-  const colors = plumeColors(plume.fusion, plume.spool, plume.electric);
+  const colors = plumeColors(plume.fusion, plume.spool, plume.electric, plume.beamCore);
 
   fill(g, flame(lengthM, w, bulgeM), colors.outer, shape.outerAlpha);
   fill(g, flame(lengthM * 0.62, w * 0.7, bulgeM * 0.55), colors.outer, 0.75);
