@@ -94,6 +94,7 @@ function cueFor(event: SimEvent, active: boolean, inFlightView: boolean): SoundC
     case 'nodeCompleted':
     case 'nodeRefused':
     case 'burnProgramEnded':
+    case 'burnPlanStep':
     case 'firstLanding':
     case 'milestoneReached':
       return active ? cue('chime') : null;

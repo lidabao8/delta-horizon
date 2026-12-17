@@ -24,6 +24,7 @@ import { DOCK_SEPARATOR, activeVessel, findVessel, withVessel, type VesselState,
 import { warpTargetTime } from './warpTarget';
 import { burnNode, placeNode, withoutNode } from './nodes';
 import { endProgram, type BurnProgram } from './burnProgram';
+import { validPlan } from './burnPlan';
 import { research, upgradeLaunchpad } from '../career/launch';
 import { allowed } from '../career/tech';
 import { allResults, collectedOf, experimentAt, experimentParts, placeOf, subjectPayout, transmitShare } from '../career/experiments';
@@ -231,7 +232,7 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
       if (program.kind !== 'deltaV' && program.kind !== 'flipBurn' && getBody(sim.bodies, vessel.bodyId).isSpace) {
         return { world, events: [{ type: 'burnProgramEnded', timeS: world.timeS, vesselId: vessel.id, kind: program.kind, reason: 'noOrbit' }] };
       }
-      if (vessel.motion.kind === 'landed' || !validProgram(program) || (program.kind === 'node' && !burnNode(vessel))) return unchanged(world);
+      if (vessel.motion.kind === 'landed' || !validProgram(program, sim) || (program.kind === 'node' && !burnNode(vessel))) return unchanged(world);
       return updated(world, { ...vessel, burnProgram: program });
     }
 
@@ -818,9 +819,11 @@ function setWarpTarget(world: WorldState, kind: Exclude<WarpTargetKind, 'event'>
   return setWarp(aimed, warpToIndex(sim.catalog.tuning), sim);
 }
 
-/** Whether a burn program's numbers make sense (2026-12-05): finite targets, a positive Δv. */
-function validProgram(program: BurnProgram): boolean {
+/** Whether a burn program's numbers make sense (2026-12-05): finite targets, a positive Δv; a flight plan's steps (2026-12-17). */
+function validProgram(program: BurnProgram, sim: SimContext): boolean {
   switch (program.kind) {
+    case 'plan':
+      return validPlan(program, sim.bodies);
     case 'node':
     case 'circularize':
       return true;

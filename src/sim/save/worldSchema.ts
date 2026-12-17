@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { BlueprintSchema } from '../data/blueprintSchema';
 import type { DockedPartner } from '../world/state';
+import { MAX_PLAN_STEPS } from '../world/burnPlan';
 
 /**
  * The shape of a saved world. It mirrors `WorldState`, except that the warp
@@ -65,6 +66,41 @@ const DockedSchema = z.lazy(() =>
   }),
 ) as unknown as z.ZodType<DockedPartner>;
 
+
+/** The single burn programs (2026-12-05, format 22), each on its own and as a flight plan's step. */
+const singleProgramSchemas = [
+  z.strictObject({ kind: z.literal('node') }),
+  z.strictObject({ kind: z.literal('apoapsis'), altitudeM: finite, escape: z.literal(true).optional() }),
+  z.strictObject({ kind: z.literal('periapsis'), altitudeM: finite }),
+  z.strictObject({ kind: z.literal('circularize') }),
+  z.strictObject({ kind: z.literal('deltaV'), side: z.enum(['prograde', 'retrograde']), leftMS: finite }),
+  z.strictObject({ kind: z.literal('flipBurn'), bodyId: z.string().min(1), cruiseMS: finite.positive().optional(), coasting: z.literal(true).optional(), accelMS2: finite.positive().optional(), interstellar: z.literal(true).optional(), staged: z.literal(true).optional() }),
+] as const;
+const singleProgramSchema = z.discriminatedUnion('kind', [...singleProgramSchemas]);
+
+/** A flight plan's step (2026-12-17, format 33). */
+const planUntilSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('time'), s: finite.positive() }),
+  z.strictObject({ kind: z.literal('deltaV'), ms: finite.nonnegative() }),
+  z.strictObject({ kind: z.literal('halfway') }),
+  z.strictObject({ kind: z.literal('share'), share: finite.positive().lt(1) }),
+  z.strictObject({ kind: z.literal('within'), m: finite.positive() }),
+  z.strictObject({ kind: z.literal('speedAbove'), ms: finite.nonnegative() }),
+  z.strictObject({ kind: z.literal('speedBelow'), ms: finite.nonnegative() }),
+  z.strictObject({ kind: z.literal('brakePoint') }),
+]);
+const planStepSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('burn'),
+    aim: z.enum(['prograde', 'retrograde', 'radialOut', 'radialIn', 'toTarget', 'fromTarget', 'targetPrograde', 'targetRetrograde']),
+    throttle: finite.positive().max(1),
+    until: planUntilSchema,
+  }),
+  z.strictObject({ kind: z.literal('coast'), until: planUntilSchema }),
+  z.strictObject({ kind: z.literal('brake'), throttle: finite.positive().max(1), stopM: finite.positive().optional() }),
+  z.strictObject({ kind: z.literal('program'), program: singleProgramSchema }),
+]);
+
 export const VesselSchema = z.strictObject({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -98,15 +134,21 @@ export const VesselSchema = z.strictObject({
   lightsOn: z.literal(true).optional(),
   rcsOff: z.literal(true).optional(),
   panels: z.record(z.string(), z.strictObject({ out: z.boolean(), atS: finite })).optional(),
-  /** The burn program the flown vessel runs (2026-12-05, format 22); absent: none. */
+  /** The burn program the flown vessel runs (2026-12-05, format 22); absent: none. A flight plan (2026-12-17, format 33). */
   burnProgram: z
     .discriminatedUnion('kind', [
-      z.strictObject({ kind: z.literal('node') }),
-      z.strictObject({ kind: z.literal('apoapsis'), altitudeM: finite, escape: z.literal(true).optional() }),
-      z.strictObject({ kind: z.literal('periapsis'), altitudeM: finite }),
-      z.strictObject({ kind: z.literal('circularize') }),
-      z.strictObject({ kind: z.literal('deltaV'), side: z.enum(['prograde', 'retrograde']), leftMS: finite }),
-      z.strictObject({ kind: z.literal('flipBurn'), bodyId: z.string().min(1), cruiseMS: finite.positive().optional(), coasting: z.literal(true).optional(), accelMS2: finite.positive().optional(), interstellar: z.literal(true).optional(), staged: z.literal(true).optional() }),
+      ...singleProgramSchemas,
+      z.strictObject({
+        kind: z.literal('plan'),
+        targetId: z.string().min(1).optional(),
+        steps: z.array(planStepSchema).min(1).max(MAX_PLAN_STEPS),
+        index: z.number().int().nonnegative(),
+        stepStartS: finite.optional(),
+        stepBurnedMS: finite.nonnegative().optional(),
+        stepStartDistanceM: finite.nonnegative().optional(),
+        inner: singleProgramSchema.optional(),
+        resting: z.literal(true).optional(),
+      }),
     ])
     .optional(),
   /** Fusion engines lit or refused (Milestone F, format 21), by engine id; absent: all cold. */

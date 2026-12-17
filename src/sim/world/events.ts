@@ -103,6 +103,8 @@ export type SimEvent =
   /** Milestone X: another star (or a body of its system) cannot be the target before the Stellar cartography research. */
   | { readonly type: 'targetRefused'; readonly timeS: number; readonly vesselId: string; readonly bodyId: string; readonly reason: 'starTargets' }
   /** A burn program ended (2026-12-05): its target reached, no engine to burn, taken over by the player, or out of reach. */
+  /** A flight plan began its next step (2026-12-17): `index` counts from 0, of `count` steps. */
+  | { readonly type: 'burnPlanStep'; readonly timeS: number; readonly vesselId: string; readonly index: number; readonly count: number }
   | { readonly type: 'burnProgramEnded'; readonly timeS: number; readonly vesselId: string; readonly kind: BurnProgramKind; readonly reason: BurnProgramEnd }
   | {
       /** The first landing on a body other than the one launched from. */

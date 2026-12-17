@@ -20,8 +20,8 @@ import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapStraightPath, 
 import { TITANUS_RINGS } from '../render/mapView/gasGiantMap';
 import { burnSpanS, burnWarpMaxFactor, burnWarpOnly } from '../sim/world/burnWarp';
 import { thrustPath, type ThrustPathPoint } from '../sim/world/thrustPath';
-import { programPath, type ProgramPath } from '../sim/world/programPath';
-import { programReadout } from '../sim/world/burnProgram';
+import { programPathJob, type ProgramPath } from '../sim/world/programPath';
+import { programReadout, type BurnProgram } from '../sim/world/burnProgram';
 import { programName } from '../ui/burnProgramPanel';
 
 import { hexToNumber } from '../render/palette';
@@ -91,8 +91,13 @@ import { biomeArcsOf } from '../render/biomeSurface';
 const THRUST_PATH_REFRESH_MS = 1000;
 /** How many warp ticks ahead the map's thrust path is flown: each is a full burn-warp tick, so this keeps a refresh to a few ms. */
 const THRUST_PATH_MAX_SLICES = 240;
-/** Burn steps a burn program's drawn path may fly ahead (2026-12-05): a long spiral is drawn as far as this reaches. */
-const PROGRAM_PATH_MAX_STEPS = 800;
+/**
+ * Burn steps a burn program's drawn path may fly ahead (2026-12-05): a long spiral is drawn as far as this reaches. Flown a few
+ * milliseconds a frame (2026-12-17), so a whole flight plan fits.
+ */
+const PROGRAM_PATH_MAX_STEPS = 20_000;
+/** Real time a frame may spend flying the path ahead (ms). */
+const PROGRAM_PATH_FRAME_MS = 4;
 
 /** A step's events, with the vessel that was being flown when they happened. */
 export type EventListener = (events: readonly SimEvent[], activeVesselId: string | null) => void;
@@ -934,25 +939,60 @@ export class FlightScene {
 
   /** The node panel's "Show real path" (2026-12-05): draw the path a "Burn the node" program would fly. */
   showRealPath = false;
-  private programPathCache: { atMs: number; key: string; path: ProgramPath | null } | null = null;
+  /** The burn program window's choice before it starts (2026-12-17): its path is drawn while nothing runs. */
+  previewProgram: BurnProgram | null = null;
+  /** The last finished path and what it was for; the job flying the next one ahead, a little each frame (2026-12-17). */
+  private programPathCache: { key: string; path: ProgramPath | null } | null = null;
+  private programPathWork: { key: string; startedMs: number; job: Generator<void, ProgramPath | null> } | null = null;
 
-  /** The burn program's path, or the node's real path when asked for: worked out again at most every second (it flies the burn ahead). */
+  /**
+   * The burn program's path, or the window's choice before it starts, or the node's real path when asked for. The path is flown
+   * ahead by a job that runs a few milliseconds a frame, and started again at most every second once done; the last finished path
+   * is drawn meanwhile (none while the program itself changed).
+   */
   private programPathNow(): ProgramPath | null {
     const vessel = activeVessel(this.world);
-    const program = vessel?.burnProgram ?? (vessel && this.showRealPath && burnNode(vessel) ? ({ kind: 'node' } as const) : null);
+    const program = vessel?.burnProgram ?? this.previewProgram ?? (vessel && this.showRealPath && burnNode(vessel) ? ({ kind: 'node' } as const) : null);
     if (!vessel || !program || vessel.motion.kind === 'landed') {
       this.programPathCache = null;
+      this.programPathWork = null;
       return null;
     }
     const nowMs = performance.now();
     const node = burnNode(vessel);
-    const key = `${vessel.id}|${JSON.stringify(program)}|${node ? `${node.timeS}|${node.progradeMS}|${node.radialMS}` : ''}|${this.world.warpIndex}`;
-    const cached = this.programPathCache;
-    if (cached && cached.key === key && nowMs - cached.atMs < THRUST_PATH_REFRESH_MS) return cached.path;
-    const path = programPath(this.world, this.sim, program, PROGRAM_PATH_MAX_STEPS);
-    this.programPathCache = { atMs: nowMs, key, path };
-    return path;
+    // A running program's own counters change every step: its path is keyed by what it was asked to do (a plan, by its step).
+    const running = vessel.burnProgram;
+    const asked = !running
+      ? `draft:${JSON.stringify(program)}`
+      : running.kind === 'plan'
+        ? `plan:${running.targetId ?? ''}:${running.index}:${JSON.stringify(running.steps)}`
+        : running.kind === 'flipBurn'
+          ? `flipBurn:${running.bodyId}:${running.cruiseMS ?? ''}:${running.accelMS2 ?? ''}`
+          : `${running.kind}`;
+    const key = `${vessel.id}|${asked}|${node ? `${node.timeS}|${node.progradeMS}|${node.radialMS}` : ''}|${this.world.warpIndex}`;
+    if (this.programPathCache && this.programPathCache.key !== key) this.programPathCache = null;
+    let work = this.programPathWork;
+    if (work && work.key !== key) work = null;
+    if (!work && (!this.programPathCache || nowMs - this.programPathLastMs >= THRUST_PATH_REFRESH_MS)) {
+      work = { key, startedMs: nowMs, job: programPathJob(this.world, this.sim, program, PROGRAM_PATH_MAX_STEPS) };
+    }
+    if (work) {
+      for (;;) {
+        const next = work.job.next();
+        if (next.done) {
+          this.programPathCache = { key, path: next.value };
+          this.programPathLastMs = nowMs;
+          work = null;
+          break;
+        }
+        if (performance.now() - nowMs > PROGRAM_PATH_FRAME_MS) break;
+      }
+    }
+    this.programPathWork = work;
+    return this.programPathCache?.path ?? null;
   }
+
+  private programPathLastMs = 0;
 
   /** Milestone F: the burn-warp thrust path, worked out again at most every `THRUST_PATH_REFRESH_MS` of real time (it flies the burn ahead). */
   private thrustPathCache: { atMs: number; key: string; points: readonly ThrustPathPoint[] } | null = null;

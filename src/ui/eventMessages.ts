@@ -218,6 +218,8 @@ export function eventMessage(
       return concernsActive ? { text: `Choosing ${bodyName(event.bodyId)} as the target needs the Stellar cartography research`, tone: 'bad' } : null;
     case 'burnProgramEnded':
       return concernsActive ? burnProgramEndedMessage(event.kind, event.reason) : null;
+    case 'burnPlanStep':
+      return concernsActive && event.index > 0 ? { text: `Flight plan: step ${event.index + 1} of ${event.count}`, tone: 'info' } : null;
     case 'experimentDone': {
       // Milestone KS: a run stores the result; the panel offers Send, and recovery pays the rest.
       const place = subjectPlace(event.key, bodyName);
@@ -355,6 +357,7 @@ export const BURN_PROGRAM_NAMES: Readonly<Record<BurnProgramKind, string>> = {
   circularize: 'Circularize',
   deltaV: 'Burn for Δv',
   flipBurn: 'Flip and burn',
+  plan: 'Flight plan',
 };
 
 /** The message when a burn program ends. */

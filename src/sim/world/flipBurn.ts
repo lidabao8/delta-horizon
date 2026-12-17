@@ -198,6 +198,9 @@ function relative(r: Vec2, v: Vec2, bodyId: string, targetId: string, timeS: num
   };
 }
 
+/** The same, for other modules (flight plans, 2026-12-17). */
+export const relativeToTarget = relative;
+
 /** Why a flip and burn cannot be flown now, or null when it can ('sameBody' is judged when it is set, in the command). */
 export type FlipRefusal = 'root' | 'interstellar' | 'sameBody' | 'starInWay' | 'planetInWay' | 'weakEngines' | 'notBurnWarp';
 

@@ -1640,6 +1640,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     const vessel = mode === 'flight' && !overlay.open ? activeVessel(scene.state) : undefined;
     if (!vessel) {
       burnProgramPanel.update(null);
+      scene.previewProgram = null;
       return;
     }
     const target = scene.state.target;
@@ -1652,6 +1653,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
       fuelCruiseMS: fuelCruise(vessel),
       trip: (bodyId, accelMS2, cruiseMS) => planTrip(vessel, bodyId, scene.state.timeS, sim, accelMS2, cruiseMS, scene.state.rules.infinitePropellant === true),
     });
+    // The window's choice is drawn on the map before it starts (2026-12-17).
+    scene.previewProgram = burnProgramPanel.preview();
   };
   // The experiments panel (Milestone 8e): the flown vessel's instruments and their Run buttons.
   const experimentPanel = new ExperimentPanel(

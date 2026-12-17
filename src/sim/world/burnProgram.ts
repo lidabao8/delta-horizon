@@ -22,6 +22,7 @@ import { flipThrust, type FlipBurnProgram, type FlipPhase, type FlipRefusal } fr
 import { relTripActive, tripAccelMS2, tripBrakeAtS, tripGuidance, tripRefusal } from './relFlipBurn';
 import { relTrip } from './relPlanner';
 import { SPEED_OF_LIGHT_MS } from '../math/units';
+import { currentStep, planRestEndAtS, planRests, planThrust, steerPlan, targetRelation, type PlanProgram } from './burnPlan';
 
 /**
  * Burn programs (2026-12-05, `docs/design-constant-thrust.md` part 1): one simple instruction the sim carries out step by step for
@@ -50,7 +51,12 @@ export type BurnProgram =
       readonly leftMS: number;
     }
   /** Flip and burn to a body, with a coast at a cruise speed if one is set (`flipBurn.ts`). */
-  | FlipBurnProgram;
+  | FlipBurnProgram
+  /** A flight plan (2026-12-17): steps flown one after the other (`burnPlan.ts`). */
+  | PlanProgram;
+
+/** Every program but a plan: what a plan's program step runs. */
+export type SingleProgram = Exclude<BurnProgram, PlanProgram>;
 
 export type BurnProgramKind = BurnProgram['kind'];
 
@@ -166,6 +172,9 @@ export function programAim(vessel: VesselState, program: BurnProgram, timeS: num
       let guided = tripGuidance(vessel, program, timeS, accelMS2, spoolS, sim);
       return { leftMS: guided.errorMS, aimRad: guided.aimRad, waitS: 0 };
     }
+    case 'plan':
+      // A plan is steered step by step (`burnPlan.ts`), never by one aim.
+      return { leftMS: 0, aimRad: null, waitS: 0 };
   }
 }
 
@@ -211,6 +220,7 @@ export function withoutProgram(vessel: VesselState): VesselState {
 export function steerProgram(vessel: VesselState, timeS: number, dtS: number, sim: SimContext, snap: boolean): { vessel: VesselState; events: SimEvent[] } {
   const program = vessel.burnProgram;
   if (!program || vessel.motion.kind !== 'physics') return { vessel, events: [] };
+  if (program.kind === 'plan') return steerPlan(vessel, program, timeS, dtS, sim, snap, PLAN_HOOKS);
   if (program.kind === 'node' && !burnNode(vessel)) return endProgram(vessel, timeS, 'done');
   if (program.kind === 'flipBurn') return steerFlipBurn(vessel, program, timeS, dtS, sim, snap);
   const aim = programAim(vessel, program, timeS, sim);
@@ -251,6 +261,13 @@ export function steerProgram(vessel: VesselState, timeS: number, dtS: number, si
   }
   return { vessel: { ...steered, throttle }, events: [] };
 }
+
+/** What a plan's steps need of the single programs (passed in, so `burnPlan.ts` does not import this module). */
+const PLAN_HOOKS = {
+  steerSingle: (vessel: VesselState, timeS: number, dtS: number, sim: SimContext, snap: boolean) => steerProgram(vessel, timeS, dtS, sim, snap),
+  engines: (vessel: VesselState, assembly: Assembly) => programEngines(vessel, assembly),
+  end: (vessel: VesselState, timeS: number, reason: 'done' | 'noEngine' | 'unreachable') => endProgram(vessel, timeS, reason),
+};
 
 /** A flip and burn's step: refused, coasting (engines off, nose held), turned into Circularize on arrival, or pushing. */
 function steerFlipBurn(
@@ -330,20 +347,35 @@ const FLIP_DEAD_ZONE_MS = 1;
 /** After a step under a Δv program: what the step burned is taken off what is left, from the thrust and the mass used. */
 export function countProgramStep(before: VesselState, after: VesselState, dtS: number, sim: SimContext): VesselState {
   const program = after.burnProgram;
+  if (program?.kind === 'plan') return countPlanStep(before, after, program, dtS, sim);
   if (!program || program.kind !== 'deltaV' || before.throttle <= 0 || before.motion.kind !== 'physics') return after;
+  const gainedMS = stepGainMS(before, after, dtS, sim);
+  return gainedMS > 0 ? { ...after, burnProgram: { ...program, leftMS: program.leftMS - gainedMS } } : after;
+}
+
+/** A plan's step: a burn step counts the Δv it burned; a program step's Burn for Δv counts down as on its own. */
+function countPlanStep(before: VesselState, after: VesselState, plan: PlanProgram, dtS: number, sim: SimContext): VesselState {
+  const step = currentStep(plan);
+  if (step?.kind === 'program' && plan.inner) {
+    const counted = countProgramStep({ ...before, burnProgram: plan.inner }, { ...after, burnProgram: plan.inner }, dtS, sim).burnProgram;
+    return counted && counted.kind !== 'plan' ? { ...after, burnProgram: { ...plan, inner: counted } } : after;
+  }
+  if (step?.kind !== 'burn' || before.throttle <= 0 || before.motion.kind !== 'physics') return after;
+  return { ...after, burnProgram: { ...plan, stepBurnedMS: (plan.stepBurnedMS ?? 0) + stepGainMS(before, after, dtS, sim) } };
+}
+
+/** The Δv a step burned (m/s), from the thrust and the mass used (0 with no thrust). */
+function stepGainMS(before: VesselState, after: VesselState, dtS: number, sim: SimContext): number {
+  if (before.motion.kind !== 'physics') return 0;
   const assembly = vesselAssembly(before, sim.catalog);
   const body = getBody(sim.bodies, before.bodyId);
   const { r } = before.motion;
   const thrustN = netThrustN(engineStatus(before, assembly).burningEngines, airAt(body, Math.hypot(r.x, r.y) - body.radiusM).pressurePa);
-  if (thrustN <= 0) return after;
+  if (thrustN <= 0) return 0;
   const m0 = massProps(assembly, before.propellant).massKg;
   const m1 = massProps(vesselAssembly(after, sim.catalog), after.propellant).massKg;
   // Rocket equation over the step at a steady flow; with nothing used (infinite propellant), thrust over mass.
-  const gainedMS = m1 < m0 ? ((thrustN * dtS) / (m0 - m1)) * Math.log(m0 / m1) : (thrustN * dtS) / m0;
-  return {
-    ...after,
-    burnProgram: { ...program, leftMS: program.leftMS - gainedMS },
-  };
+  return m1 < m0 ? ((thrustN * dtS) / (m0 - m1)) * Math.log(m0 / m1) : (thrustN * dtS) / m0;
 }
 
 /** What the HUD shows for a running program. */
@@ -362,12 +394,29 @@ export interface ProgramReadout {
     readonly closingMS: number;
     readonly brakeInS: number | null;
   };
+  /** For a flight plan: the step flown (counted from 0) of how many, and its figures. */
+  readonly plan?: PlanReadout;
+}
+
+export interface PlanReadout {
+  readonly index: number;
+  readonly count: number;
+  /** Seconds and Δv (m/s) the step has run for. */
+  readonly elapsedS: number;
+  readonly burnedMS: number;
+  /** Distance to the target's center (m) and speed relative to it (m/s, and closing along the line), or null with no target. */
+  readonly distanceM: number | null;
+  readonly speedMS: number | null;
+  readonly closingMS: number | null;
+  /** Resting (a coast, or a brake step waiting): seconds until it acts again, or null when not found. */
+  readonly restEndInS: number | null;
+  readonly resting: boolean;
 }
 
 export function programReadout(given: VesselState, timeS: number, sim: SimContext): ProgramReadout | null {
   // A flip and burn coasting on rails is read as if in physics where it is now.
   const vessel: VesselState =
-    given.motion.kind === 'rails' && given.burnProgram?.kind === 'flipBurn'
+    given.motion.kind === 'rails' && (given.burnProgram?.kind === 'flipBurn' || given.burnProgram?.kind === 'plan')
       ? {
           ...given,
           motion: {
@@ -378,6 +427,7 @@ export function programReadout(given: VesselState, timeS: number, sim: SimContex
       : given;
   const program = vessel.burnProgram;
   if (!program || vessel.motion.kind !== 'physics') return program ? { program, leftMS: 0, waitS: 0, burnTimeS: null } : null;
+  if (program.kind === 'plan') return planReadout(given, vessel, program, timeS, sim);
   const aim = programAim(vessel, program, timeS, sim);
   const leftMS = Math.max(0, aim.leftMS);
   const assembly = vesselAssembly(vessel, sim.catalog);
@@ -421,6 +471,41 @@ export function programReadout(given: VesselState, timeS: number, sim: SimContex
   return { program, leftMS, waitS: aim.waitS, burnTimeS };
 }
 
+/** A plan's readout: a program step reads as its program does; a burn step shows the Δv left of a Δv end. */
+function planReadout(given: VesselState, vessel: VesselState, plan: PlanProgram, timeS: number, sim: SimContext): ProgramReadout {
+  const step = currentStep(plan);
+  const motion = vessel.motion as { r: Vec2; v: Vec2 };
+  const relation = plan.targetId === undefined ? null : targetRelation(motion.r, motion.v, vessel.bodyId, plan.targetId, timeS, sim.bodies);
+  const assembly = vesselAssembly(vessel, sim.catalog);
+  const engines = programEngines(vessel, assembly);
+  const { accelMS2, spoolS } = planThrust(vessel, engines, sim);
+  const restEndAtS = planRests(plan) ? planRestEndAtS(given, plan, timeS, accelMS2, spoolS, sim) : null;
+  const figures: PlanReadout = {
+    index: plan.index,
+    count: plan.steps.length,
+    elapsedS: plan.stepStartS === undefined ? 0 : timeS - plan.stepStartS,
+    burnedMS: plan.stepBurnedMS ?? 0,
+    distanceM: relation?.distanceM ?? null,
+    speedMS: relation?.speedMS ?? null,
+    closingMS: relation?.closingMS ?? null,
+    restEndInS: restEndAtS === null ? null : restEndAtS - timeS,
+    resting: planRests(plan),
+  };
+  if (step?.kind === 'program') {
+    const inner = programReadout({ ...given, burnProgram: plan.inner ?? step.program }, timeS, sim);
+    if (inner) return { ...inner, program: plan, plan: figures };
+  }
+  let leftMS = 0;
+  if (step?.kind === 'burn' && step.until.kind === 'deltaV') leftMS = Math.max(0, step.until.ms - figures.burnedMS);
+  if (step?.kind === 'brake' && relation) leftMS = Math.max(0, relation.closingMS);
+  let burnTimeS: number | null = null;
+  if (engines.length > 0) {
+    const { flowKgS, ispS } = enginesTogether(engines, 0);
+    if (flowKgS > 0) burnTimeS = burnTimeFor(leftMS, massProps(assembly, vessel.propellant).massKg, ispS, flowKgS);
+  }
+  return { program: plan, leftMS, waitS: 0, burnTimeS, plan: figures };
+}
+
 /** The profile's peak speed half way, √(2 · 0.8a · d/2) = √(0.8a · d). */
 const PROFILE_PEAK_SHARE = 0.8;
 
@@ -428,6 +513,11 @@ const PROFILE_PEAK_SHARE = 0.8;
 export function programBurning(vessel: VesselState, timeS: number, sim: SimContext): boolean {
   const program = vessel.burnProgram;
   if (!program) return false;
+  if (program.kind === 'plan') {
+    if (planRests(program)) return false;
+    const inner = currentStep(program)?.kind === 'program' ? program.inner : undefined;
+    return inner ? programBurning({ ...vessel, burnProgram: inner }, timeS, sim) : true;
+  }
   if (program.kind === 'flipBurn') return !program.coasting;
   if (program.kind !== 'node') return true;
   const node = burnNode(vessel);
@@ -440,6 +530,13 @@ export function programBurning(vessel: VesselState, timeS: number, sim: SimConte
 /** When a coasting flip and burn should start braking (world time, s), or null: rails warp stops a little before it. */
 export function programBrakeAtS(vessel: VesselState, timeS: number, sim: SimContext): number | null {
   const program = vessel.burnProgram;
+  if (program?.kind === 'plan') {
+    const engines = programEngines(vessel, vesselAssembly(vessel, sim.catalog));
+    const { accelMS2, spoolS } = planThrust(vessel, engines, sim);
+    if (planRests(program)) return planRestEndAtS(vessel, program, timeS, accelMS2, spoolS, sim);
+    const inner = currentStep(program)?.kind === 'program' ? program.inner : undefined;
+    return inner ? programBrakeAtS({ ...vessel, burnProgram: inner }, timeS, sim) : null;
+  }
   if (!program || program.kind !== 'flipBurn' || !program.coasting) return null;
   const engines = programEngines(vessel, vesselAssembly(vessel, sim.catalog));
   const { accelMS2, spoolS } = flipThrust(vessel, engines, sim);

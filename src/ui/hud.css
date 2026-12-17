@@ -771,6 +771,62 @@
   width: 17rem;
 }
 
+/* The flight plan editor (2026-12-17): the window widens for it, and a long list scrolls. */
+.burn-program-panel:has(.flight-plan:not([hidden])) {
+  width: 21rem;
+}
+
+.flight-plan[hidden] {
+  display: none;
+}
+
+.plan-steps {
+  max-height: 45vh;
+  overflow-y: auto;
+  margin: 0.2rem 0;
+}
+
+.plan-step {
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  padding: 0.25rem 0.35rem;
+  margin-bottom: 0.25rem;
+}
+
+.plan-step-head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.plan-step-head .plan-input {
+  flex: 1;
+  width: auto;
+  margin-left: 0;
+}
+
+.plan-step-number {
+  min-width: 1.1rem;
+  opacity: 0.7;
+}
+
+.plan-field .plan-input,
+.plan-field .plan-number {
+  width: 9rem;
+}
+
+.plan-field .plan-number {
+  width: 5rem;
+}
+
+.plan-unit {
+  min-width: 2rem;
+}
+
+.plan-small {
+  padding: 0 0.35rem;
+}
+
 .burn-program-kinds {
   display: flex;
   flex-wrap: wrap;

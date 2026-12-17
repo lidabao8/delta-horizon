@@ -22,7 +22,7 @@ import { experimentDefs, parseSubjectKey, subjectKey, subjectPayout, subjectValu
  * adds a step to `MIGRATIONS`, with a fixture of the old version kept in
  * `fixtures/` so that it goes on loading.
  */
-export const SAVE_FORMAT_VERSION = 32;
+export const SAVE_FORMAT_VERSION = 33;
 const SAVE_KIND = 'delta-horizon-save';
 
 /** What a save holds besides its envelope. */
@@ -382,6 +382,9 @@ const MIGRATIONS: Readonly<Record<number, (file: Raw, catalog: Catalog) => Raw>>
       const added = FUSION_SPLIT_GRANTS.filter((id) => !researched.includes(id));
       return added.length === 0 ? world : { ...world, career: { ...career, researched: [...researched, ...added] } };
     }),
+  // Version 33 (2026-12-17): a vessel's burn program may be a flight plan (`kind: 'plan'`, its steps and where it is in them).
+  // Older saves cannot hold one, so they load unchanged.
+  32: (file) => file,
 };
 
 /** Milestone X: what a career that researched the old single Fusion node gets in format 32. */
@@ -610,6 +613,14 @@ function worldIssues(world: SavedWorld, label: string, catalog: Catalog): string
     issues.push(...dockIssues(vessel, where, catalog));
     const program = vessel.burnProgram;
     if (program?.kind === 'flipBurn' && !catalog.bodies[program.bodyId]) issues.push(`${where}.burnProgram.bodyId: unknown body "${program.bodyId}"`);
+    if (program?.kind === 'plan') {
+      if (program.targetId !== undefined && !catalog.bodies[program.targetId]) issues.push(`${where}.burnProgram.targetId: unknown body "${program.targetId}"`);
+      if (program.index > program.steps.length) issues.push(`${where}.burnProgram.index: past the plan's last step`);
+      const flips = [program.inner, ...program.steps.map((step) => (step.kind === 'program' ? step.program : undefined))];
+      for (const flip of flips) {
+        if (flip?.kind === 'flipBurn' && !catalog.bodies[flip.bodyId]) issues.push(`${where}.burnProgram: unknown body "${flip.bodyId}" in a step`);
+      }
+    }
     vessel.nodes.forEach((node, at) => {
       if (!catalog.bodies[node.bodyId]) issues.push(`${where}.nodes[${at}].bodyId: unknown body "${node.bodyId}"`);
       if (at > 0 && node.timeS <= vessel.nodes[at - 1]!.timeS) issues.push(`${where}.nodes[${at}].timeS: must be later than the node before it`);

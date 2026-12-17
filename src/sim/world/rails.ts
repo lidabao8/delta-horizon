@@ -5,6 +5,7 @@ import { massProps, standingHeightM } from '../vessel/massProps';
 import { thrusting } from './advanceVessel';
 import type { SimContext } from './context';
 import type { VesselState } from './state';
+import type { BurnProgram } from './burnProgram';
 import { vesselAssembly } from '../vessel/merged';
 import { vesselKinematics } from './kinematics';
 
@@ -64,14 +65,34 @@ export function toPhysics(vessel: VesselState, timeS: number, sim: SimContext): 
   return { ...vessel, motion: { kind: 'physics', r: state.r, v: state.v }, sasHoldAngleRad: vessel.angleRad };
 }
 
+/** Whether a burn program has its engines off for now, so the vessel may coast on rails: a node not begun, a coasting flip and burn,
+ * a flight plan's begun coast or waiting brake, or a plan's program step that rests. */
+function programRests(program: BurnProgram, vessel: VesselState): boolean {
+  switch (program.kind) {
+    case 'flipBurn':
+      return program.coasting === true;
+    case 'node':
+      return (vessel.nodes[0]?.remaining ?? null) === null;
+    case 'plan': {
+      const step = program.steps[program.index];
+      if (!step || program.stepStartS === undefined) return false;
+      if (step.kind === 'coast') return true;
+      if (step.kind === 'brake') return program.resting === true;
+      return step.kind === 'program' && programRests(program.inner ?? step.program, vessel);
+    }
+    default:
+      return false;
+  }
+}
+
 /** Why a vessel cannot go on rails right now, or null if it can. Landed vessels always can. */
 export function railsBlocker(vessel: VesselState, sim: SimContext, heatZone = true): 'thrusting' | 'atmosphere' | null {
   if (vessel.motion.kind !== 'physics') return null;
   if (thrusting(vessel, sim)) return 'thrusting';
   // A burn program that is burning (any but a node not yet begun) keeps the vessel in physics, as thrust does (2026-12-05).
   const program = vessel.burnProgram;
-  // A flip and burn coasting (engines off) may go on rails too.
-  if (program && !(program.kind === 'flipBurn' && program.coasting) && (program.kind !== 'node' || (vessel.nodes[0]?.remaining ?? null) !== null)) return 'thrusting';
+  // A flip and burn coasting (engines off) may go on rails too, and so may a flight plan's coast or waiting brake (2026-12-17).
+  if (program && !programRests(program, vessel)) return 'thrusting';
   const body = getBody(sim.bodies, vessel.bodyId);
   const { r } = vessel.motion;
   const altitudeM = Math.hypot(r.x, r.y) - body.radiusM;

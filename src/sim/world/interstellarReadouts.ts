@@ -82,7 +82,9 @@ export function relativityReadouts(vessel: VesselState, timeS: number, sim: SimC
   const system = sim.bodies;
   const own = starOf(system, vessel.bodyId);
   const program = vessel.burnProgram;
-  const programStar = program?.kind === 'flipBurn' ? starOf(system, program.bodyId) : undefined;
+  // A flight plan's target counts as a flip and burn's would (2026-12-17).
+  const tripBodyId = program?.kind === 'flipBurn' ? program.bodyId : program?.kind === 'plan' ? (program.inner?.kind === 'flipBurn' ? program.inner.bodyId : program.targetId) : undefined;
+  const programStar = tripBodyId !== undefined ? starOf(system, tripBodyId) : undefined;
   let starId: string | null = programStar && programStar.id !== own?.id ? programStar.id : null;
   if (starId === null) {
     const space = interstellarReadouts(vessel, timeS, sim);

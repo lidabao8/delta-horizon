@@ -6,6 +6,7 @@ import { SPEED_OF_LIGHT_MS } from '../sim/math/units';
 import { el, TextCell } from './dom';
 import { BURN_PROGRAM_NAMES } from './eventMessages';
 import { formatClock, formatDistance, formatMass, formatSpeed } from './format';
+import { FlightPlanEditor, stepWords } from './flightPlanEditor';
 
 /**
  * The burn program window (2026-12-05, `docs/design-constant-thrust.md` part 1): choose one of the five programs, give its target,
@@ -20,6 +21,7 @@ const FIELD: Readonly<Record<BurnProgramKind, { label: string; unit: string; ini
   circularize: null,
   deltaV: { label: 'Δv to burn', unit: 'm/s', initial: 100 },
   flipBurn: { label: 'Cruise speed', unit: 'km/s', initial: 0 },
+  plan: null,
 };
 
 const HELP: Readonly<Record<BurnProgramKind, string>> = {
@@ -29,9 +31,10 @@ const HELP: Readonly<Record<BurnProgramKind, string>> = {
   circularize: 'Burns toward a circle at the present height.',
   deltaV: 'Burns this much Δv, prograde or retrograde.',
   flipBurn: 'Burns straight at a planet, flips half way and brakes, arriving in orbit. With a cruise speed it coasts between the two burns (set from the fuel on board). To a planet of another star: choose the push in g and the cruise as a share of light speed.',
+  plan: 'Your own list of steps, flown one after the other: burns (direction, throttle, when to stop), coasts, a guided brake at the target and an insertion. The dashed line on the map shows the path before you start.',
 };
 
-const KINDS: readonly BurnProgramKind[] = ['node', 'apoapsis', 'periapsis', 'circularize', 'deltaV', 'flipBurn'];
+const KINDS: readonly BurnProgramKind[] = ['plan', 'node', 'apoapsis', 'periapsis', 'circularize', 'deltaV', 'flipBurn'];
 
 /** The program the window's choices describe, or why it cannot be started. */
 export function programFromChoice(
@@ -46,6 +49,7 @@ export function programFromChoice(
     readonly interstellar?: { readonly accelG: number };
   } = { bodyId: null, noCoast: false },
 ): BurnProgram | string {
+  if (kind === 'plan') return 'Make the plan in the step list';
   if (kind === 'node' || kind === 'circularize') return { kind };
   if (kind === 'flipBurn') {
     if (!flip.bodyId) return 'Choose a planet or moon to fly to';
@@ -133,12 +137,16 @@ export class BurnProgramPanel {
   private readonly distanceRow: HTMLElement;
   private readonly status: TextCell;
   private input: BurnProgramPanelInput | null = null;
+  /** The flight plan editor (2026-12-17), shown for Flight plan. */
+  private readonly planEditor = new FlightPlanEditor();
+  private readonly previewRow: HTMLElement;
+  private readonly previewCheck: HTMLInputElement;
   private refusalShown = false;
 
   constructor(onStart: (program: BurnProgram) => void, onStop: () => void, onClose: () => void) {
     this.element.hidden = true;
     const head = el('div', 'node-head');
-    head.append(el('span', 'node-title', 'Burn program'), button('×', 'Close (a running program goes on)', onClose, 'node-close'));
+    head.append(el('span', 'node-title', 'Burn program and flight plan'), button('×', 'Close (a running program goes on)', onClose, 'node-close'));
     const kinds = el('div', 'burn-program-kinds');
     for (const kind of KINDS) {
       const b = button(BURN_PROGRAM_NAMES[kind], HELP[kind], () => this.choose(kind));
@@ -192,11 +200,7 @@ export class BurnProgramPanel {
 
     const actions = el('div', 'node-time');
     this.startButton = button('Start', 'Start the program: it sets the throttle and SAS until it is done', () => {
-      const program = programFromChoice(this.kind, Number(this.field.value), this.escape.checked, this.retrograde.checked, {
-        bodyId: this.bodySelect.value || null,
-        noCoast: this.noCoast.checked,
-        ...(this.interstellar ? { interstellar: { accelG: Number(this.accelField.value) } } : {}),
-      });
+      const program = this.chosenProgram();
       if (typeof program === 'string') this.status.set(program);
       else onStart(program);
     }, 'node-delete node-warp');
@@ -210,7 +214,12 @@ export class BurnProgramPanel {
       this.element.append(row);
       return new TextCell(value);
     };
-    this.element.append(head, kinds, help, this.bodyRow, this.accelRow, this.fieldRow, this.coastRow, this.planRow, this.escapeRow, this.sideRow, actions);
+    this.previewRow = el('label', 'readout burn-program-check');
+    this.previewCheck = el('input');
+    this.previewCheck.type = 'checkbox';
+    this.previewCheck.checked = true;
+    this.previewRow.append(this.previewCheck, el('span', 'readout-label', 'Show the path on the map before starting'));
+    this.element.append(head, kinds, help, this.planEditor.element, this.bodyRow, this.accelRow, this.fieldRow, this.coastRow, this.planRow, this.escapeRow, this.sideRow, this.previewRow, actions);
     this.running = line('Running');
     this.left = line('Δv to go');
     this.time = line('Burn time left');
@@ -225,7 +234,7 @@ export class BurnProgramPanel {
     this.field.addEventListener('keydown', (event) => event.stopPropagation());
     this.accelField.addEventListener('keydown', (event) => event.stopPropagation());
     this.bodySelect.addEventListener('keydown', (event) => event.stopPropagation());
-    this.choose('apoapsis');
+    this.choose('plan');
   }
 
   get open(): boolean {
@@ -256,8 +265,38 @@ export class BurnProgramPanel {
     this.refresh();
   }
 
+  /** The program the window's choices describe now, or why it cannot start. */
+  private chosenProgram(): BurnProgram | string {
+    if (this.kind === 'plan') return this.planEditor.plan();
+    return programFromChoice(this.kind, Number(this.field.value), this.escape.checked, this.retrograde.checked, {
+      bodyId: this.bodySelect.value || null,
+      noCoast: this.noCoast.checked,
+      ...(this.interstellar ? { interstellar: { accelG: Number(this.accelField.value) } } : {}),
+    });
+  }
+
+  /**
+   * The program to draw on the map before it starts (2026-12-17): the window's choice while the window is open, the box is ticked
+   * and nothing runs; null otherwise. The same object comes back while nothing changes, so the map's path is not worked out again.
+   */
+  preview(): BurnProgram | null {
+    if (this.element.hidden || !this.previewCheck.checked || !this.input || this.input.readout || this.input.landed) return null;
+    if (this.kind === 'node' && !this.input.hasNode) return null;
+    const key = this.kind === 'plan' ? `plan|${this.planEditor.revision}` : `${this.kind}|${this.field.value}|${this.escape.checked}|${this.retrograde.checked}|${this.bodySelect.value}|${this.noCoast.checked}|${this.accelField.value}|${this.interstellar}`;
+    if (key !== this.previewKey) {
+      this.previewKey = key;
+      const program = this.chosenProgram();
+      this.previewProgram = typeof program === 'string' ? null : program;
+    }
+    return this.previewProgram;
+  }
+
+  private previewKey = '';
+  private previewProgram: BurnProgram | null = null;
+
   private refresh(): void {
     for (const [kind, b] of this.kindButtons) b.classList.toggle('pump-from', kind === this.kind);
+    this.planEditor.element.hidden = this.kind !== 'plan';
     this.fieldRow.hidden = FIELD[this.kind] === null || (this.kind === 'apoapsis' && this.escape.checked) || (this.kind === 'flipBurn' && this.noCoast.checked);
     this.bodyRow.hidden = this.kind !== 'flipBurn';
     this.coastRow.hidden = this.kind !== 'flipBurn';
@@ -285,6 +324,7 @@ export class BurnProgramPanel {
       if (input.bodies.some((body) => body.id === kept)) this.bodySelect.value = kept;
       else if (input.targetBodyId) this.bodySelect.value = input.targetBodyId;
     }
+    this.planEditor.setTargets(input.bodies, input.targetBodyId);
     // Milestone R: a body of another star turns the cruise field into a share of light speed and shows the planner's numbers.
     const chosen = this.kind === 'flipBurn' && this.bodySelect.value ? this.bodySelect.value : null;
     const accelMS2 = Number(this.accelField.value) * G0_MS2;
@@ -313,7 +353,9 @@ export class BurnProgramPanel {
             : 'Not enough Δv to get there and stop'
           : this.kind === 'flipBurn' && this.interstellar && !(Number(this.accelField.value) > 0)
             ? 'Enter a push above 0 g'
-            : null;
+            : this.kind === 'plan'
+              ? planRefusal(this.planEditor.plan())
+              : null;
     this.startButton.disabled = refusal !== null;
     this.startButton.textContent = readout ? 'Replace' : 'Start';
     this.stopButton.disabled = readout === null;
@@ -321,8 +363,9 @@ export class BurnProgramPanel {
     else if (this.refusalShown) this.status.set('');
     this.refusalShown = refusal !== null;
     const flip = readout?.flip;
-    this.phaseRow.hidden = !flip;
-    this.distanceRow.hidden = !flip;
+    const plan = readout?.plan;
+    this.phaseRow.hidden = !flip && !plan;
+    this.distanceRow.hidden = !flip && !(plan && plan.distanceM !== null);
     if (!readout) {
       this.running.set('None');
       this.left.set('—');
@@ -332,6 +375,13 @@ export class BurnProgramPanel {
     if (flip) {
       this.phase.set(flip.phase === 'coast' && flip.brakeInS !== null ? `Coast · brake in ${formatClock(Math.max(0, flip.brakeInS))}` : PHASE_WORDS[flip.phase]);
       this.distance.set(`${formatDistance(flip.distanceM)} · closing ${formatSpeed(flip.closingMS)}`);
+    }
+    if (plan && readout.program.kind === 'plan') {
+      const step = readout.program.steps[plan.index];
+      const inner = flip ? ` · ${PHASE_WORDS[flip.phase]}` : '';
+      const waiting = plan.resting ? (plan.restEndInS !== null ? ` · acts in ${formatClock(Math.max(0, plan.restEndInS))}` : ' · engines off') : '';
+      this.phase.set(`${step ? stepWords(step) : 'Done'}${inner}${waiting}`);
+      if (!flip && plan.distanceM !== null) this.distance.set(`${formatDistance(plan.distanceM)} · closing ${formatSpeed(plan.closingMS ?? 0)}`);
     }
     this.running.set(programName(readout.program));
     this.left.set(formatSpeed(readout.leftMS));
@@ -381,7 +431,14 @@ export function programName(program: BurnProgram): string {
         return `Flip and burn at ${(program.accelMS2 / G0_MS2).toFixed(2)} g${cruise}`;
       }
       return `Flip and burn${program.cruiseMS === undefined ? '' : `, cruise ${formatSpeed(program.cruiseMS)}`}`;
+    case 'plan':
+      return `Flight plan: step ${Math.min(program.index + 1, program.steps.length)} of ${program.steps.length}`;
     default:
       return BURN_PROGRAM_NAMES[program.kind];
   }
+}
+
+/** A plan's refusal for the window's status line, or null when it can start. */
+function planRefusal(plan: BurnProgram | string): string | null {
+  return typeof plan === 'string' ? plan : null;
 }
