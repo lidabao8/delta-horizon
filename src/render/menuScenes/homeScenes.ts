@@ -1,6 +1,7 @@
 import { Graphics } from 'pixi.js';
 import type { Blueprint } from '../../sim/data/blueprintSchema';
 import type { SimContext } from '../../sim/world/context';
+import { assemble } from '../../sim/vessel/assemble';
 import { MenuShip } from './menuShip';
 import { MenuScene, drawWorld } from './sceneKit';
 import { glow } from './textures';
@@ -16,9 +17,8 @@ export class LeavingCradle extends MenuScene {
 
   constructor(private readonly sim: SimContext, rocket: Blueprint) {
     super('Leaving Cradle', 'Chemical rockets');
-    const probe = new MenuShip(sim.catalog, rocket);
     // The lowest engine burns: the first stage's.
-    const lowest = probe.assembly.allParts.filter((part) => part.def.engine).sort((a, b) => a.bottomM - b.bottomM)[0];
+    const lowest = assemble(rocket, sim.catalog).allParts.filter((part) => part.def.engine).sort((a, b) => a.bottomM - b.bottomM)[0];
     this.engineId = lowest?.instanceId ?? null;
     this.ship = new MenuShip(sim.catalog, rocket, this.engineId ? { burning: { [this.engineId]: 1 } } : {});
     this.front.addChild(this.ship.container);
