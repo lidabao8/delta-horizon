@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closingText, formatDecimalOfC, formatGamma, legsText, relativisticSpeedText } from './flightHud';
+import { G_METER_MAX_G, closingText, formatDecimalOfC, formatGamma, gForceText, gMeterFraction, legsText, relativisticSpeedText } from './flightHud';
 import type { RelativityReadouts } from '../../sim/world/interstellarReadouts';
 
 describe('the HUD legs line', () => {
@@ -43,5 +43,21 @@ describe('the speed above the navball near light speed (2026-12-17)', () => {
     expect(formatDecimalOfC(0.99999999999)).toBe('0.999999999c');
     expect(formatGamma(22.366)).toBe('22.37');
     expect(formatGamma(70_888.4)).toBe('70,888');
+  });
+});
+
+describe('the g-force meter text', () => {
+  it('shows g and m/s² to three figures', () => {
+    expect(gForceText(9.80665)).toEqual({ g: '1.00 g', ms2: '9.81 m/s²' });
+    expect(gForceText(0)).toEqual({ g: '0.00 g', ms2: '0.00 m/s²' });
+    expect(gForceText(245)).toEqual({ g: '25.0 g', ms2: '245 m/s²' });
+    expect(gForceText(98_066.5)).toEqual({ g: '10,000 g', ms2: '98,067 m/s²' });
+  });
+
+  it('fills the arc on a log scale: a quarter-ish at 1 g, full at the top mark', () => {
+    expect(gMeterFraction(0)).toBe(0);
+    expect(gMeterFraction(9.80665)).toBeCloseTo(Math.log10(2) / Math.log10(21), 6);
+    expect(gMeterFraction(G_METER_MAX_G * 9.80665)).toBeCloseTo(1, 6);
+    expect(gMeterFraction(1e6)).toBe(1);
   });
 });

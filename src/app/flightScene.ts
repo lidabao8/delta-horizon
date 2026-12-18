@@ -65,6 +65,7 @@ import { vesselsInRange } from '../sim/world/fleet';
 import type { SimContext } from '../sim/world/context';
 import type { SimEvent } from '../sim/world/events';
 import { vesselKinematics } from '../sim/world/kinematics';
+import { Accelerometer } from './accelerometer';
 import { flightReadouts, heatLook, partHeatFractions } from '../sim/world/readouts';
 import { activeVessel, findVessel, type VesselState, type WorldState } from '../sim/world/state';
 import { crewGamma, isRailsWarp, tickWorld, warpFactor, warpLevels } from '../sim/world/warp';
@@ -155,6 +156,8 @@ export class FlightScene {
   private world: WorldState;
   /** The world one step ago, for interpolating between steps. */
   private previous: WorldState;
+  /** 2026-12-18: the g-force meter's reading, sampled after each step. */
+  private readonly accelerometer = new Accelerometer();
   /** What "revert to launch" restores. */
   private revertPoint: WorldState;
   private liftedOff = false;
@@ -262,6 +265,7 @@ export class FlightScene {
   load(world: WorldState): void {
     this.world = world;
     this.previous = world;
+    this.accelerometer.reset();
     this.revertPoint = world;
     this.trail = [];
     this.burnPoint = null;
@@ -431,6 +435,7 @@ export class FlightScene {
   replaceWorld(world: WorldState): void {
     this.world = world;
     this.previous = world;
+    this.accelerometer.reset();
   }
 
   /** Adds a command to be applied on the next step. */
@@ -511,6 +516,9 @@ export class FlightScene {
       this.highestAltitudeM = Math.max(this.highestAltitudeM, readouts.altitudeM);
       this.topSpeedMS = Math.max(this.topSpeedMS, readouts.surfaceSpeedMS);
       this.lastFlightTimeS = readouts.missionTimeS;
+      this.accelerometer.sample(this.world, this.sim, readouts, FIXED_DT_S);
+    } else {
+      this.accelerometer.reset();
     }
 
     this.log = logForWorld(this.log, this.world);
@@ -1650,6 +1658,7 @@ export class FlightScene {
     return {
       readouts,
       planning: vessel && readouts ? planningReadouts(vessel, this.world.timeS, readouts, this.sim) : null,
+      gForceMS2: readouts ? this.accelerometer.readingMS2 : null,
       target: targetReadouts(this.world, this.sim),
       interstellar: vessel ? interstellarReadouts(vessel, this.world.timeS, this.sim) : null,
       relativity: vessel ? relativityReadouts(vessel, this.world.timeS, this.sim) : null,

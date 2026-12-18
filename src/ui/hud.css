@@ -1586,6 +1586,42 @@
   text-anchor: middle;
   letter-spacing: 0.1em;
 }
+.hud-gmeter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: 0.3rem;
+}
+.hud-gmeter .hud-gmeter-arc {
+  margin-bottom: 0.2rem;
+}
+.hud-gmeter-fill {
+  stroke: #5fd0ff;
+}
+.hud-gmeter-tick {
+  stroke: #8b8f96;
+  stroke-width: 1;
+}
+.hud-gmeter-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 4.2rem;
+  padding: 0.05rem 0.35rem;
+  background: #0b0c0e;
+  border: 1px solid #3a3d44;
+  font-family: var(--digits);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.hud-gmeter-g {
+  font-size: 0.85rem;
+  color: #fff;
+}
+.hud-gmeter-ms2 {
+  font-size: 0.66rem;
+  color: var(--text-dim);
+}
 .hud-ball {
   padding: 0.35rem;
   border-radius: 50% 50% 0 0;
