@@ -2,6 +2,7 @@ import type { PlanAim, PlanProgram, PlanStep, PlanStepProgram, PlanUntil } from 
 import { MAX_PLAN_STEPS, nodeStepMS } from '../sim/world/burnPlan';
 import { el } from './dom';
 import { formatSpan } from './partMenu';
+import { planStepCss } from '../render/mapView/planColors';
 
 /**
  * The flight plan editor (2026-12-17), inside the burn program window: a target and a list of steps the ship flies one after the
@@ -54,7 +55,7 @@ export const UNTIL_WORDS: Readonly<Record<UntilKind, { label: string; unit: stri
   speedAbove: { label: 'Speed to target above', unit: 'km/s', si: 1000, burn: true, coast: true },
   speedBelow: { label: 'Speed to target below', unit: 'km/s', si: 1000, burn: true, coast: true },
   within: { label: 'Within distance of target', unit: 'km', si: 1000, burn: true, coast: true },
-  brakePoint: { label: 'Time to brake (next step)', unit: '', si: null, burn: false, coast: true },
+  brakePoint: { label: 'Time to brake (next step)', unit: '', si: null, burn: true, coast: true },
 };
 
 const STEP_WORDS: Readonly<Record<StepKind, string>> = {
@@ -91,8 +92,8 @@ export const blankStep = (kind: StepKind = 'burn'): DraftStep => ({
 export const TEMPLATES: readonly { readonly name: string; readonly help: string; readonly steps: () => DraftStep[] }[] = [
   {
     name: 'Flip at halfway',
-    help: 'Full thrust toward the target to the halfway point, flip, brake to a stop at the target, then circularize.',
-    steps: () => [{ ...blankStep('burn'), until: 'halfway' }, blankStep('brake'), blankStep('program')],
+    help: 'Full thrust toward the target until the brake must start (a little before halfway, a safety margin so it does not overshoot), flip, brake to a stop at the target, then circularize.',
+    steps: () => [{ ...blankStep('burn'), until: 'brakePoint' }, blankStep('brake'), blankStep('program')],
   },
   {
     name: 'Burn, coast, brake',
@@ -257,6 +258,24 @@ export function planTimeline(marks: readonly { readonly index: number; readonly 
 }
 
 /**
+ * The drafts without step `at` (2026-12-18, the user: "add ability to delete a plan or delete a step in the plan"). A burn picked on
+ * the map goes with the coast that led to its point, when nothing else needs that coast (the step after it is a coast too, or there is
+ * none). Returns the new drafts, which steps went, and what was done in words; or why nothing could be.
+ */
+export function removeDraftStep(drafts: readonly DraftStep[], at: number): { drafts: DraftStep[]; from: number; count: number; words: string } | string {
+  const step = drafts[at];
+  if (!step) return 'There is no such step';
+  const before = drafts[at - 1];
+  const after = drafts[at + 1];
+  const withCoast = step.kind === 'node' && before?.kind === 'coast' && before.until === 'at' && (!after || after.kind === 'coast');
+  const from = withCoast ? at - 1 : at;
+  const count = withCoast ? 2 : 1;
+  const copy = drafts.map((entry) => ({ ...entry }));
+  copy.splice(from, count);
+  return { drafts: copy, from, count, words: withCoast ? `Step ${at + 1} and the coast to it removed` : `Step ${at + 1} removed` };
+}
+
+/**
  * The drafts with a node burn added where the path passes at `atS` (2026-12-17, the user: "click on the preview to add a burn
  * there"): inside a coast, the coast is cut there; after the plan's end, a coast to there is added first; inside a step that burns,
  * the new burn follows that step. Returns the new drafts and the node step's number, or why it cannot be added.
@@ -358,7 +377,11 @@ export class FlightPlanEditor {
       this.steps.push(blankStep('burn'));
       this.render();
     });
-    this.element.append(targetRow, templates, this.list, add);
+    // 2026-12-18 (the user: "add ability to delete a plan or delete a step in the plan").
+    const clear = smallButton('Delete plan', 'Remove every step of the plan', () => this.clear());
+    const buttons = el('div', 'burn-program-kinds');
+    buttons.append(add, clear);
+    this.element.append(targetRow, templates, this.list, buttons);
     this.render();
   }
 
@@ -421,10 +444,18 @@ export class FlightPlanEditor {
     const index = this.nodeStep();
     if (index === null) return;
     const step = this.steps[index]!;
-    const round = (value: number): string => String(Math.round(value * 10) / 10);
+    // Kept to a thousandth (was a tenth, 2026-12-18), so a slow pull's small changes add up.
+    const round = (value: number): string => String(Math.round(value * 1000) / 1000);
     step.progradeMS = round((Number(step.progradeMS) || 0) + progradeMS);
     step.radialMS = round((Number(step.radialMS) || 0) + radialMS);
     this.render();
+  }
+
+  /** The chosen node step's Δv size (m/s), 0 with none (2026-12-18). */
+  chosenDeltaV(): number {
+    const index = this.nodeStep();
+    const dv = index === null ? null : this.nodeDeltaV(index);
+    return dv ? Math.hypot(dv.progradeMS, dv.radialMS) : 0;
   }
 
   /** The selected node step moved to where the path passes at `atS`, when the coast before it ends at a picked point. */
@@ -470,6 +501,8 @@ export class FlightPlanEditor {
 
   private row(step: DraftStep, at: number): HTMLElement {
     const row = el('div', 'plan-step');
+    // Its color on the map's path (2026-12-18).
+    row.style.borderLeft = `3px solid ${planStepCss(at)}`;
     if (step.kind === 'node') {
       row.classList.toggle('plan-step-selected', at === this.selected);
       row.title = 'Its handles show on the map while it is chosen';
@@ -488,8 +521,10 @@ export class FlightPlanEditor {
     );
     const time = el('span', 'plan-step-time', '');
     this.spanTexts.push(time);
+    const number = el('span', 'plan-step-number', `${at + 1}`);
+    number.style.color = planStepCss(at);
     head.append(
-      el('span', 'plan-step-number', `${at + 1}`),
+      number,
       kind,
       time,
       smallButton('↑', 'Move up', () => this.move(at, -1), at === 0),
@@ -550,6 +585,30 @@ export class FlightPlanEditor {
       if (unit) field('Value', numberInput(step.programValue, set('programValue')), unit);
     }
     return row;
+  }
+
+  /** Removes every step (2026-12-18). */
+  clear(): void {
+    this.steps = [];
+    this.selected = null;
+    this.render();
+  }
+
+  /**
+   * Removes step `at` (2026-12-18); a burn picked on the map goes with the coast that led to its point, when nothing else needs that
+   * coast (the step after it is a coast too, or there is none). Returns what was done, in words.
+   */
+  removeStep(at: number): string {
+    const removed = removeDraftStep(this.steps, at);
+    if (typeof removed === 'string') return removed;
+    const { from, count } = removed;
+    this.steps = removed.drafts;
+    if (this.selected !== null) {
+      if (this.selected >= from && this.selected < from + count) this.selected = null;
+      else if (this.selected >= from + count) this.selected -= count;
+    }
+    this.render();
+    return removed.words;
   }
 
   private move(at: number, by: number): void {

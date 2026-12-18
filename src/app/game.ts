@@ -1535,6 +1535,19 @@ export async function startGame(root: HTMLElement): Promise<void> {
     }
     messages.show(burnProgramPanel.addPlanBurnAt(atS, planTimeline(path.marks, plan.steps.length)), 'info');
   };
+  /** The plan step being flown where the drawn path passes at `atS`, or null after the plan's end (2026-12-18). */
+  const planStepAt = (atS: number): number | null => {
+    const plan = scene.previewProgram;
+    const path = scene.draftPlanPath();
+    if (plan?.kind !== 'plan' || !path) return null;
+    const timeline = planTimeline(path.marks, plan.steps.length);
+    if (timeline.endS !== null && atS >= timeline.endS) return null;
+    let at: number | null = null;
+    timeline.starts.forEach((startS, index) => {
+      if (startS <= atS) at = index;
+    });
+    return at;
+  };
   const mapControls = new MapControls(
     pixi.canvas,
     mapView,
@@ -1569,9 +1582,15 @@ export async function startGame(root: HTMLElement): Promise<void> {
         orbitMenu.show(screenX, screenY, [
           // The same words and act as the first burn's (2026-12-17, the user: add a step "in the same way as the first time").
           { label: 'Plan a burn here', onChoose: () => addPlanBurn(timeS) },
+          // 2026-12-18 (the user: "add ability to delete a plan or delete a step in the plan").
+          ...((step) => (step === null ? [] : [{ label: `Delete step ${step + 1}`, onChoose: () => messages.show(burnProgramPanel.removePlanStep(step), 'info') }]))(
+            planStepAt(timeS),
+          ),
+          { label: 'Delete the whole plan', onChoose: () => burnProgramPanel.clearPlan() },
           { label: 'Warp to here', onChoose: () => scene.queue({ type: 'setWarpTarget', kind: 'point', timeS }) },
         ]),
       adjust: (progradeMS, radialMS) => burnProgramPanel.adjustPlanNode(progradeMS, radialMS),
+      deltaV: () => burnProgramPanel.planNodeDeltaV(),
       move: (timeS) => burnProgramPanel.movePlanNode(timeS),
       select: (step) => burnProgramPanel.selectPlanStep(step),
     },

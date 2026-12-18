@@ -164,7 +164,6 @@ export function validPlan(plan: PlanProgram, system: BodySystem): boolean {
     }
     const until = step.until;
     if (until.kind === 'deltaV' && step.kind === 'coast') return false;
-    if (until.kind === 'brakePoint' && step.kind === 'burn') return false;
     if (until.kind === 'time') return Number.isFinite(until.s) && until.s > 0;
     if (until.kind === 'at') return Number.isFinite(until.s);
     if (until.kind === 'deltaV' || until.kind === 'speedAbove' || until.kind === 'speedBelow') return Number.isFinite(until.ms) && until.ms >= 0;
@@ -229,7 +228,10 @@ function untilMet(until: PlanUntil, plan: PlanProgram, m: Measured): boolean {
     case 'brakePoint':
       // Before a brake step: when it would act, braking or taking out the sideways drift that gravity and the target's own motion
       // build up over a long coast (it then rests again, on rails, until it must act once more). Before a burn: when its push
-      // could just stop the speed relative to the target.
+      // could just stop the speed relative to the target. After a burn toward the target (2026-12-18, the user: the ready-made flip
+      // at halfway "overshoots, build in a safety margin"): when the brake after it, counting on 80% of its thrust, must start; that
+      // is a little before halfway (4/9 of the way with even thrust), so the brake keeps a fifth of its thrust spare for the flip and
+      // for gravity, and the trip takes only a fraction of a percent longer.
       if (m.brakeActs !== null) return m.brakeActs;
       return rel === null || (rel.closingMS > 0 && rel.speedMS >= m.brakeSpeedMS);
   }
@@ -259,7 +261,9 @@ function measure(vessel: VesselState, plan: PlanProgram, timeS: number, accelMS2
   const step = currentStep(plan);
   const after = nextStep(plan);
   const brakeAccel = accelMS2 * (after && (after.kind === 'burn' || after.kind === 'brake' || after.kind === 'node') ? after.throttle : 1);
-  const arriveM = stopDistanceM(plan, step?.kind === 'coast' && after ? after : step, accelMS2, sim);
+  // A coast, or a burn that ends at the brake point (2026-12-18), measures to where the step after it stops.
+  const handsOver = step?.kind === 'coast' || (step?.kind === 'burn' && step.until.kind === 'brakePoint');
+  const arriveM = stopDistanceM(plan, handsOver && after ? after : step, accelMS2, sim);
   const brakeSpeedMS = relation ? stopSpeedMS(brakeAccel, relation.distanceM - arriveM, sim.catalog.tuning.relativity !== undefined) : Infinity;
   let brakeActs: boolean | null = null;
   if (step?.kind === 'coast' && after?.kind === 'brake' && relation) {

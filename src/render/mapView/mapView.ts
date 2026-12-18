@@ -174,6 +174,13 @@ export interface MapFrame {
   readonly thrustPath?: readonly ThrustPathPoint[];
   /** The coast after a burn program's path (2026-12-05), drawn fainter. */
   readonly thrustPathAfter?: readonly ThrustPathPoint[];
+  /**
+   * Where the worlds and craft will be at a moment on the planned path (2026-12-18), drawn faint, in the frame of that part of the
+   * path, relative to the root; the target's ghost carries a label.
+   */
+  readonly ghosts?: readonly { readonly id: string; readonly kind: 'body' | 'vessel'; readonly position: Vec2; readonly radiusM: number; readonly color: number; readonly target?: boolean; readonly label?: string }[];
+  /** The flown vessel's place at the ghosts' moment, while the pointer picks it, with how long until then. */
+  readonly ghostMark?: { readonly position: Vec2; readonly label: string } | null;
   /** Milestone N: the path's straight stretches between the stars, relative to the root. */
   readonly straightPaths?: readonly MapStraightPath[];
   /**
@@ -940,6 +947,7 @@ export class MapView {
       this.icons.poly([at.x, at.y - 10, at.x + 7, at.y - 7.5, at.x, at.y - 5]).fill(0xd9743a);
       this.label(flag.label, at.x + 9, at.y - 8, 0);
     }
+    if (inSystems) this.drawGhosts(frame);
     if (frame.approach && inSystems) this.drawApproach(frame.approach);
     if (frame.node && inSystems) this.drawNode(frame.node, this.hoveredOnPlan ? null : this.hovered, this.nodeSelected, false);
     if (frame.planNode && inSystems) this.drawNode(frame.planNode, this.hoveredOnPlan ? this.hovered : null, true, true);
@@ -1280,6 +1288,34 @@ export class MapView {
    * The closest approach to the target: a hollow hexagon in the target's color
    * where each vessel will be, joined by a thin line, labeled at the flown vessel's.
    */
+  /**
+   * Ghosts (2026-12-18): each world faint and hollow, at least 4 px across, each craft a small hollow diamond, where they will be
+   * at the planned moment; the target's brighter and named. The flown vessel's place then gets a small ring and the time to it.
+   */
+  private drawGhosts(frame: MapFrame): void {
+    const g = this.icons;
+    const { screenWidth: width, screenHeight: height } = frame;
+    for (const ghost of frame.ghosts ?? []) {
+      const at = this.toScreen(ghost.position);
+      const radiusPx = Math.max(4, ghost.radiusM * this.zoom);
+      if (at.x + radiusPx < -20 || at.x - radiusPx > width + 20 || at.y + radiusPx < -20 || at.y - radiusPx > height + 20) continue;
+      const color = ghost.target ? TARGET_COLOR : ghost.color;
+      const alpha = ghost.target ? 0.85 : 0.5;
+      if (ghost.kind === 'vessel') {
+        g.poly([at.x, at.y - 5, at.x + 5, at.y, at.x, at.y + 5, at.x - 5, at.y]).stroke({ width: 1.5, color, alpha });
+      } else {
+        g.circle(at.x, at.y, radiusPx).fill({ color: ghost.color, alpha: 0.12 }).stroke({ width: ghost.target ? 2 : 1.5, color, alpha });
+      }
+      if (ghost.label) this.label(ghost.label, at.x + radiusPx + 6, at.y + 4, 0);
+    }
+    const mark = frame.ghostMark;
+    if (mark) {
+      const at = this.toScreen(mark.position);
+      g.circle(at.x, at.y, 5).stroke({ width: 2, color: 0xffffff, alpha: 0.8 });
+      this.label(mark.label, at.x + 9, at.y - 10, 0);
+    }
+  }
+
   private drawApproach(approach: NonNullable<MapFrame['approach']>): void {
     const g = this.icons;
     const own = this.toScreen(approach.vessel);

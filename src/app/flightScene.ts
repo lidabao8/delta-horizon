@@ -20,6 +20,8 @@ import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapStraightPath, 
 import { TITANUS_RINGS } from '../render/mapView/gasGiantMap';
 import { burnSpanS, burnWarpMaxFactor, burnWarpOnly } from '../sim/world/burnWarp';
 import { thrustPath, type ThrustPathPoint } from '../sim/world/thrustPath';
+import { anchorPath, legAt, pathFromNow, type PathLeg } from './pathAnchor';
+import { closestOnPath, ghostsAt, pathPointAt, targetRootAt, type GhostAnchor, type GhostTarget, type MapGhost } from './ghosts';
 import { planStepSpans, programPathJob, type PlanMark, type ProgramPath } from '../sim/world/programPath';
 import { nodeStepMS, type PlanProgram } from '../sim/world/burnPlan';
 import { programReadout, type BurnProgram } from '../sim/world/burnProgram';
@@ -149,6 +151,18 @@ function atmosphereBarInput(body: Body, appearance: BodyAppearance): AtmosphereB
 interface TrailEntry {
   readonly world: WorldState;
   readonly realS: number;
+}
+
+
+/** A drawn orbit's patch, for ghosts on it (2026-12-18): its body, where the body is drawn, the patch's start, and its closest pass. */
+interface OrbitPatchFrame {
+  readonly bodyId: string;
+  readonly centre: Vec2;
+  readonly state: StateVector;
+  readonly startS: number;
+  readonly endS: number;
+  readonly mu: number;
+  readonly closest: { readonly atS: number; readonly childId: string } | null;
 }
 
 export class FlightScene {
@@ -925,8 +939,9 @@ export class FlightScene {
     });
     // A burn program's path (2026-12-05) when one runs or the node panel asks for it; otherwise burn warp's own path.
     const planned = this.programPathNow();
-    const thrust = planned ? planned.burn : this.thrustPathNow();
-    const after = planned?.after ?? [];
+    const { thrust, after } = this.anchoredPath(planned ? planned.burn : this.thrustPathNow(), planned?.after ?? [], bodies, timeS);
+    const ghostFrame = this.ghostFrame(planned, [...thrust, ...after], bodies, timeS);
+    if (ghostFrame.approach) approach = ghostFrame.approach;
     // A flight plan being drawn up (2026-12-17): its burns marked on the path, and the chosen node burn with its handles.
     const planMarks = this.planMapMarks(planned, bodies);
     otherNodes = [...(otherNodes ?? []), ...planMarks.marks];
@@ -942,8 +957,48 @@ export class FlightScene {
       ...(thrust.length > 1 ? { thrustPath: thrust } : {}),
       ...(after.length > 1 ? { thrustPathAfter: after } : {}),
       planNode: planMarks.node,
+      ...(ghostFrame.ghosts.length > 0 ? { ghosts: ghostFrame.ghosts } : {}),
+      ...(ghostFrame.mark ? { ghostMark: ghostFrame.mark } : {}),
       ...(planMarks.burns.length > 0 ? { planBurns: planMarks.burns } : {}),
     };
+  }
+
+  /** The drawn path's stretches, one per sphere, with where each body's centre is drawn (2026-12-18). */
+  private pathLegs: PathLeg[] = [];
+
+  /**
+   * The drawn path from the vessel on, put together across spheres (2026-12-18): what is already flown is dropped every frame (the
+   * path is worked out again only every second or so), and each stretch in another sphere is drawn joined to the one before it.
+   */
+  private anchoredPath(
+    burn: readonly ThrustPathPoint[],
+    after: readonly ThrustPathPoint[],
+    bodies: readonly MapBody[],
+    timeS: number,
+  ): { thrust: ThrustPathPoint[]; after: ThrustPathPoint[] } {
+    const vessel = activeVessel(this.world);
+    const kinematics = vessel && vessel.motion.kind !== 'landed' ? vesselKinematics(vessel, timeS, this.sim) : null;
+    const here: ThrustPathPoint | null = vessel && kinematics ? { x: kinematics.r.x, y: kinematics.r.y, bodyId: vessel.bodyId, timeS } : null;
+    let trimmed = pathFromNow(burn, timeS, here);
+    let rest: ThrustPathPoint[];
+    if (trimmed.length >= 2) {
+      rest = after.filter((point) => point.timeS === undefined || point.timeS >= timeS);
+    } else {
+      trimmed = [];
+      rest = pathFromNow(after, timeS, here);
+    }
+    const rootNow = new Map<string, Vec2>();
+    const bodyNow = (bodyId: string): Vec2 => {
+      let at = rootNow.get(bodyId);
+      if (!at) {
+        at = bodies.find((body) => body.id === bodyId)?.position ?? bodyRootStateAt(this.sim.bodies, bodyId, timeS).r;
+        rootNow.set(bodyId, at);
+      }
+      return at;
+    };
+    const joined = anchorPath([...trimmed, ...rest], bodyNow);
+    this.pathLegs = joined.legs;
+    return { thrust: joined.points.slice(0, trimmed.length), after: joined.points.slice(Math.max(0, trimmed.length - 1)) };
   }
 
   /** The node step of the plan being drawn up whose handles the map shows (set by the burn program window), or null. */
@@ -969,7 +1024,8 @@ export class FlightScene {
     const burns: { position: Vec2; step: number }[] = [];
     if (!plan || !planned) return { marks: [], node: null, burns };
     const at = (mark: PlanMark): Vec2 => {
-      const centre = bodies.find((body) => body.id === mark.bodyId)?.position ?? { x: 0, y: 0 };
+      // Drawn on the joined path (2026-12-18): around where the mark's body is drawn on that stretch.
+      const centre = legAt(this.pathLegs, mark.timeS, mark.bodyId)?.origin ?? bodies.find((body) => body.id === mark.bodyId)?.position ?? { x: 0, y: 0 };
       return { x: centre.x + mark.r.x, y: centre.y + mark.r.y };
     };
     const marks: { position: Vec2; label: string }[] = [];
@@ -1115,6 +1171,7 @@ export class FlightScene {
     const prediction = chain.prediction;
 
     const timings: ((nu: number) => number | null)[] = [];
+    const patchFrames: OrbitPatchFrame[] = [];
     const toOrbit = (patch: Patch, style: MapOrbit['style'], fromNow: boolean): MapOrbit | null => {
       const body = getBody(this.sim.bodies, patch.bodyId);
       const centre = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
@@ -1130,6 +1187,7 @@ export class FlightScene {
         const atS = startS + waitS;
         return waitS >= 0 && atS <= patch.endS && atS > this.world.timeS ? atS : null;
       });
+      patchFrames.push({ bodyId: body.id, centre, state: startState, startS, endS: patch.endS, mu: body.mu, closest: patch.closest ? { atS: patch.closest.atS, childId: patch.closest.childId } : null });
       const closed = Number.isFinite(elements.apoapsisRadiusM);
       const markers: MapMarker[] = [];
 
@@ -1200,6 +1258,7 @@ export class FlightScene {
     const orbits: MapOrbit[] = [];
     const straight: MapStraightPath[] = [];
     this.orbitTimings = [];
+    this.orbitPatches = [];
     this.orbitLegs = [];
     let crashed = false;
     for (const [legIndex, leg] of prediction.legs.entries()) {
@@ -1219,6 +1278,7 @@ export class FlightScene {
         }
         orbits.push(orbit);
         this.orbitTimings[orbits.length - 1] = timings[timings.length - 1]!;
+        this.orbitPatches[orbits.length - 1] = patchFrames[patchFrames.length - 1]!;
         this.orbitLegs[orbits.length - 1] = legIndex === prediction.legs.length - 1 && legIndex > 0 ? 'last' : legIndex;
         if (patch.end === 'impact' || orbit.markers.some((marker) => marker.kind === 'impact')) {
           crashed = true;
@@ -1476,6 +1536,114 @@ export class FlightScene {
 
   /** For each orbit of the last map frame, when the vessel reaches a point of it (2026-12-01: warp to a later patch). */
   private orbitTimings: ((nu: number) => number | null)[] = [];
+  /** For each orbit of the last map frame, the patch it draws: its body, where it is drawn, and its start (2026-12-18, for ghosts). */
+  private orbitPatches: OrbitPatchFrame[] = [];
+  /** Where the pointer rests on the plan's path or a node's orbit (a time on it), for ghosts there; null when on neither. */
+  private ghostHover: { readonly timeS: number; readonly orbit: number | null } | null = null;
+  /** The plan path's closest pass by its target, kept for the path it was worked out on. */
+  private planClosest: { readonly path: ProgramPath; readonly targetId: string; readonly value: { timeS: number; distanceM: number } | null } | null = null;
+
+  /**
+   * The pointer rests on the plan's drawn path at `timeS` (orbit null), or on map orbit `orbit` at `timeS`, or on neither (null):
+   * the map shows where everything else will be then (2026-12-18).
+   */
+  setGhostHover(hover: { timeS: number; orbit: number | null } | null): void {
+    this.ghostHover = hover;
+  }
+
+  /** Whether ghosts are shown at all: while a plan is drawn up or nodes are planned. */
+  ghostsWanted(): boolean {
+    return this.draftPlan() !== null || this.editedNodes.length > 0;
+  }
+
+  /**
+   * The ghosts for this frame (2026-12-18): at the pointer's time on the plan path or a node's orbit; otherwise, for a plan, at its
+   * closest pass by the target, and for nodes at the closest pass the chain shows. The plan's closest pass also gives the approach
+   * marks (the path's point and the target's ghost, joined).
+   */
+  private ghostFrame(
+    planned: ProgramPath | null,
+    anchored: readonly ThrustPathPoint[],
+    bodies: readonly MapBody[],
+    timeS: number,
+  ): { ghosts: MapGhost[]; mark: { position: Vec2; label: string } | null; approach: MapFrame['approach'] } {
+    const none = { ghosts: [], mark: null, approach: null };
+    if (!this.ghostsWanted()) return none;
+    const plan = this.draftPlan();
+    const target: GhostTarget | null = plan?.targetId ? { kind: 'body', id: plan.targetId } : liveTarget(this.world);
+    const colorOf = (bodyId: string): number => bodies.find((body) => body.id === bodyId)?.color ?? 0xffffff;
+    const fromPath = (atS: number): { anchor: GhostAnchor; at: Vec2 | null } | null => {
+      const leg = legAt(this.pathLegs, atS);
+      return leg ? { anchor: { bodyId: leg.bodyId, origin: leg.origin }, at: pathPointAt(anchored, atS) } : null;
+    };
+    const fromOrbit = (orbit: number, atS: number): { anchor: GhostAnchor; at: Vec2 | null } | null => {
+      const frame = this.orbitPatches[orbit];
+      if (!frame) return null;
+      let at: Vec2 | null = null;
+      try {
+        const local = propagateKepler(frame.state, frame.mu, atS - frame.startS).r;
+        at = { x: frame.centre.x + local.x, y: frame.centre.y + local.y };
+      } catch {
+        at = null;
+      }
+      return { anchor: { bodyId: frame.bodyId, origin: frame.centre }, at };
+    };
+    let atS: number | null = null;
+    let where: { anchor: GhostAnchor; at: Vec2 | null } | null = null;
+    let approach: MapFrame['approach'] = null;
+    const hover = this.ghostHover;
+    if (hover && hover.timeS > timeS) {
+      atS = hover.timeS;
+      where = hover.orbit === null ? fromPath(atS) : fromOrbit(hover.orbit, atS);
+    } else if (plan && planned) {
+      if (target) {
+        const key = `${target.kind}:${target.id}`;
+        if (!this.planClosest || this.planClosest.path !== planned || this.planClosest.targetId !== key) {
+          const value = closestOnPath(
+            [...planned.burn, ...planned.after],
+            (at) => targetRootAt(target, this.world, timeS, at, this.sim),
+            (bodyId, at) => bodyRootStateAt(this.sim.bodies, bodyId, at).r,
+          );
+          this.planClosest = { path: planned, targetId: key, value };
+        }
+        const closest = this.planClosest.value;
+        if (closest && closest.timeS > timeS) {
+          atS = closest.timeS;
+          where = fromPath(atS);
+        }
+      }
+    } else {
+      const closest = this.targetApproach;
+      if (closest?.kind === 'approach' && closest.atS > timeS) {
+        atS = closest.atS;
+        where = { anchor: { bodyId: closest.bodyId, origin: bodyRootStateAt(this.sim.bodies, closest.bodyId, timeS).r }, at: null };
+      } else {
+        const index = this.orbitPatches.findIndex((frame) => frame.closest && frame.closest.atS > timeS && (target?.kind !== 'body' || frame.closest.childId === target.id));
+        const frame = this.orbitPatches[index];
+        if (frame?.closest) {
+          atS = frame.closest.atS;
+          where = fromOrbit(index, atS);
+        }
+      }
+    }
+    if (atS === null || !where) return none;
+    const ghosts = ghostsAt(this.world, this.sim, atS, where.anchor, colorOf, target);
+    const inWords = `in ${formatClock(atS - timeS)}`;
+    const labelled = ghosts.map((ghost) => (ghost.target ? { ...ghost, label: `${this.ghostName(ghost)} ${inWords}` } : ghost));
+    if (!hover && plan && where.at) {
+      const theirs = labelled.find((ghost) => ghost.target);
+      const closest = this.planClosest?.value;
+      if (theirs && closest) {
+        approach = { vessel: where.at, target: theirs.position, label: `Closest to target ${formatDistance(closest.distanceM)} ${inWords}` };
+      }
+    }
+    return { ghosts: approach ? ghosts : labelled, mark: hover && where.at ? { position: where.at, label: inWords } : null, approach };
+  }
+
+  private ghostName(ghost: MapGhost): string {
+    if (ghost.kind === 'body') return getBody(this.sim.bodies, ghost.id).name;
+    return this.world.vessels.find((vessel) => vessel.id === ghost.id)?.name ?? 'Target';
+  }
 
   /** When the flown vessel reaches the point at true anomaly `nu` of the map's orbit `orbit`; null if it will not. */
   timeOnMapOrbit(orbit: number, nu: number): number | null {
@@ -1517,6 +1685,12 @@ export class FlightScene {
     let waitS = time(nu) - time(el.trueAnomalyRad);
     if (waitS <= 0 && Number.isFinite(el.periodS)) waitS += el.periodS;
     return waitS > 0 ? this.world.timeS + waitS : null;
+  }
+
+  /** The selected node's Δv size (m/s), 0 with none (2026-12-18: its handles change it faster the bigger it is). */
+  editedNodeDeltaV(): number {
+    const current = this.editedNode;
+    return current ? Math.hypot(current.progradeMS, current.radialMS) : 0;
   }
 
   /** Changes the selected node's Δv by the given amounts. */

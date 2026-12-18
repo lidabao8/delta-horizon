@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getBody } from '../bodies/system';
+import { bodyRootStateAt, getBody } from '../bodies/system';
+import { anchorPath, pathFromNow } from '../../app/pathAnchor';
 import { elementsFromState } from '../orbit/elements';
 import { SPEED_OF_LIGHT_MS } from '../math/units';
 import { warpIndexOf } from '../testing/golden';
@@ -264,5 +265,42 @@ describe('flight plans', () => {
     expect(bodies[0]).toBe('cradle');
     expect(bodies.length).toBeGreaterThan(1);
     expect(escape.after.length).toBeGreaterThan(100);
+  });
+
+  it('draws the path joined where it crosses into another sphere, each step tagged, and from the vessel on (2026-12-18)', () => {
+    const world = ship();
+    const atS = world.timeS + 600;
+    const plan: PlanProgram = {
+      kind: 'plan',
+      index: 0,
+      steps: [
+        { kind: 'coast', until: { kind: 'at', s: atS } },
+        { kind: 'node', progradeMS: 4000, radialMS: 0, throttle: 1 },
+      ],
+    };
+    const path = programPath(world, sim, plan, 20_000)!;
+    const all = [...path.burn, ...path.after];
+    // Each point says which step flies it: the coast, then the burn.
+    expect(path.burn.filter((point) => (point.timeS ?? 0) < atS - 1).every((point) => point.step === 0)).toBe(true);
+    expect(path.burn.some((point) => point.step === 1)).toBe(true);
+    // Put together across spheres, the line has no gap where it leaves Cradle: no jump there is bigger than the usual step.
+    const joined = anchorPath(all, (bodyId) => bodyRootStateAt(sim.bodies, bodyId, world.timeS).r);
+    expect(joined.legs.length).toBeGreaterThan(1);
+    const jumps: number[] = [];
+    for (let i = 1; i < joined.points.length; i += 1) {
+      const a = joined.points[i - 1]!;
+      const b = joined.points[i]!;
+      jumps.push(Math.hypot(b.x - a.x, b.y - a.y));
+    }
+    const crossings = all.flatMap((point, i) => (i > 0 && all[i - 1]!.bodyId !== point.bodyId ? [i] : []));
+    expect(crossings.length).toBeGreaterThan(0);
+    const usual = [...jumps].sort((a, b) => a - b)[Math.floor(jumps.length / 2)]!;
+    for (const at of crossings) expect(jumps[at - 1]!).toBeLessThan(Math.max(usual, 1));
+    // Later in the flight, the path starts at the vessel: what is flown is dropped.
+    const laterS = atS + 100;
+    const here = { x: 1, y: 2, bodyId: 'cradle', timeS: laterS };
+    const rest = pathFromNow(all, laterS, here);
+    expect(rest[0]).toMatchObject({ x: 1, y: 2, bodyId: 'cradle', step: 1 });
+    expect(rest.slice(1).every((point) => (point.timeS ?? 0) > laterS)).toBe(true);
   });
 });

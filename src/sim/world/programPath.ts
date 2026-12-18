@@ -86,10 +86,10 @@ export function* programPathJob(world: WorldState, sim: SimContext, asked: BurnP
   if (node && !node.remaining) vessel = { ...vessel, nodes: [{ ...node, remaining: nodeVector(vessel, node, timeS, sim) }, ...vessel.nodes.slice(1)] };
 
   const burn: ThrustPathPoint[] = [];
-  const mark = (lit = false): void => {
-    if (vessel.motion.kind === 'physics') burn.push({ x: vessel.motion.r.x, y: vessel.motion.r.y, bodyId: vessel.bodyId, timeS, ...(lit ? { lit } : {}) });
+  const mark = (lit = false, step?: number): void => {
+    if (vessel.motion.kind === 'physics') burn.push({ x: vessel.motion.r.x, y: vessel.motion.r.y, bodyId: vessel.bodyId, timeS, ...(lit ? { lit } : {}), ...(step !== undefined ? { step } : {}) });
   };
-  mark();
+  mark(false, program.kind === 'plan' ? program.index : undefined);
   // Where each step of a plan began: noted when the steered copy's step number moves on.
   const marks: PlanMark[] = [];
   const stepCount = program.kind === 'plan' ? program.steps.length : 0;
@@ -123,7 +123,7 @@ export function* programPathJob(world: WorldState, sim: SimContext, asked: BurnP
         vessel = aimed;
         break;
       }
-      const coasted = coastTo(aimed, timeS, Math.max(untilS, timeS + FIXED_DT_S), sim, burn);
+      const coasted = coastTo(aimed, timeS, Math.max(untilS, timeS + FIXED_DT_S), sim, burn, aimed.burnProgram.index);
       if (!coasted) break;
       vessel = coasted.vessel;
       timeS = coasted.timeS;
@@ -136,13 +136,18 @@ export function* programPathJob(world: WorldState, sim: SimContext, asked: BurnP
     if (!advanced || advanced.motion.kind !== 'physics') break;
     // Engine on in this step (2026-12-17): the map draws these parts of the path bright, and each step's burn time is summed.
     const firing = given.throttle > 0;
-    if (firing && given.burnProgram?.kind === 'plan' && given.burnProgram.index < stepCount) stepBurnS[given.burnProgram.index]! += dtS;
-    fillBurnStep(lit, advanced, timeS, dtS, sim, burn, firing);
+    const planStep = given.burnProgram?.kind === 'plan' ? given.burnProgram.index : undefined;
+    if (firing && planStep !== undefined && planStep < stepCount) stepBurnS[planStep]! += dtS;
+    fillBurnStep(lit, advanced, timeS, dtS, sim, burn, firing, planStep);
     vessel = countProgramStep(lit, advanced, dtS, sim);
     timeS += dtS;
     const target = soiTarget(vessel, timeS, sim);
-    if (target !== null) vessel = changeBody(vessel, target, timeS, sim);
-    mark(firing);
+    if (target !== null) {
+      // The same moment in both spheres (2026-12-18, the user: "path disconnected at soi change"): the map joins the two there.
+      mark(firing, planStep);
+      vessel = changeBody(vessel, target, timeS, sim);
+    }
+    mark(firing, planStep);
     const body = getBody(sim.bodies, vessel.bodyId);
     const { r } = vessel.motion as { r: { x: number; y: number } };
     if (inAtmosphere(body, Math.hypot(r.x, r.y) - body.radiusM)) break;
@@ -177,7 +182,7 @@ function coast(vessel: VesselState, fromS: number, sim: SimContext): ThrustPathP
  * Points between the start and end of one long burn step, so a slow burn's path is as smooth as a coast's (2026-12-17): the
  * coast from the start, bent evenly onto the step's true end so the line stays joined.
  */
-function fillBurnStep(from: VesselState, to: VesselState, fromS: number, dtS: number, sim: SimContext, points: ThrustPathPoint[], lit: boolean): void {
+function fillBurnStep(from: VesselState, to: VesselState, fromS: number, dtS: number, sim: SimContext, points: ThrustPathPoint[], lit: boolean, step?: number): void {
   if (from.motion.kind !== 'physics' || to.motion.kind !== 'physics' || from.bodyId !== to.bodyId) return;
   const { r, v } = from.motion;
   const end = to.motion.r;
@@ -190,7 +195,7 @@ function fillBurnStep(from: VesselState, to: VesselState, fromS: number, dtS: nu
   for (let index = 1; index < count; index += 1) {
     const share = index / count;
     const at = propagateKepler({ r, v }, mu, share * dtS).r;
-    points.push({ x: at.x + share * offset.x, y: at.y + share * offset.y, bodyId: from.bodyId, timeS: fromS + share * dtS, ...(lit ? { lit } : {}) });
+    points.push({ x: at.x + share * offset.x, y: at.y + share * offset.y, bodyId: from.bodyId, timeS: fromS + share * dtS, ...(lit ? { lit } : {}), ...(step !== undefined ? { step } : {}) });
   }
 }
 
@@ -226,7 +231,9 @@ function coastAlong(
   sim: SimContext,
   points: ThrustPathPoint[],
   stopOnChange = false,
+  step?: number,
 ): { vessel: VesselState; timeS: number; end: 'time' | 'changed' | 'ground' } {
+  const tag = step !== undefined ? { step } : {};
   let vessel = given;
   let timeS = fromS;
   const shortestS = (toS - fromS) / MAX_COAST_POINTS;
@@ -259,7 +266,7 @@ function coastAlong(
         // The last point inside, so the line reaches the edge, then the first one in the new sphere.
         const inside = along(vessel, lowS);
         const { r: edge } = inside.motion as { r: { x: number; y: number } };
-        points.push({ x: edge.x, y: edge.y, bodyId: inside.bodyId, timeS: timeS + lowS });
+        points.push({ x: edge.x, y: edge.y, bodyId: inside.bodyId, timeS: timeS + lowS, ...tag });
         next = changeBody(next, target, nextS, sim);
         changed = true;
       }
@@ -270,15 +277,15 @@ function coastAlong(
     const { r: at } = vessel.motion as { r: { x: number; y: number } };
     const heightM = Math.hypot(at.x, at.y) - body.radiusM;
     if (heightM < 0 || inAtmosphere(body, heightM)) return { vessel, timeS, end: 'ground' };
-    points.push({ x: at.x, y: at.y, bodyId: vessel.bodyId, timeS });
+    points.push({ x: at.x, y: at.y, bodyId: vessel.bodyId, timeS, ...tag });
     if (changed && stopOnChange) return { vessel, timeS, end: 'changed' };
   }
   return { vessel, timeS, end: 'time' };
 }
 
 /** The vessel coasted from `fromS` to `toS` (see `coastAlong`), with its points; null when it would hit the body or its air first. */
-function coastTo(given: VesselState, fromS: number, toS: number, sim: SimContext, points: ThrustPathPoint[]): { vessel: VesselState; timeS: number } | null {
-  const result = coastAlong(given, fromS, toS, sim, points);
+function coastTo(given: VesselState, fromS: number, toS: number, sim: SimContext, points: ThrustPathPoint[], step?: number): { vessel: VesselState; timeS: number } | null {
+  const result = coastAlong(given, fromS, toS, sim, points, false, step);
   return result.end === 'ground' ? null : { vessel: result.vessel, timeS: result.timeS };
 }
 

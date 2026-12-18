@@ -13,6 +13,8 @@ export interface ThrustPathPoint {
   readonly timeS?: number;
   /** Whether the engine runs on the way to this point (a burn program's path, 2026-12-17): the map draws these parts bright. */
   readonly lit?: boolean;
+  /** The flight plan step flown on the way to this point, where it is one (2026-12-18: each step is drawn in its own color). */
+  readonly step?: number;
 }
 
 /** Hard cap on simulated tick slices so low warp factors cannot stall a frame. */

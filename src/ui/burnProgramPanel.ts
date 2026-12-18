@@ -324,6 +324,11 @@ export class BurnProgramPanel {
     this.planEditor.adjustNode(progradeMS, radialMS);
   }
 
+  /** The chosen plan burn's Δv size (m/s). */
+  planNodeDeltaV(): number {
+    return this.planEditor.chosenDeltaV();
+  }
+
   /** The chosen burn moved to where the path passes at `atS`, if it can move. */
   movePlanNode(atS: number): void {
     this.planEditor.moveNode(atS);
@@ -331,6 +336,16 @@ export class BurnProgramPanel {
 
   planNodeMovable(): boolean {
     return this.planEditor.nodeMovable();
+  }
+
+  /** Removes a step of the plan being made (2026-12-18); returns what was done, in words. */
+  removePlanStep(index: number): string {
+    return this.planEditor.removeStep(index);
+  }
+
+  /** Removes every step of the plan being made (2026-12-18). */
+  clearPlan(): void {
+    this.planEditor.clear();
   }
 
   /** Each plan step's time on the drawn path, shown in its row (2026-12-17). */

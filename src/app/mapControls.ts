@@ -17,6 +17,8 @@ export interface MapPlanHooks {
   readonly onPathClick: (timeS: number, screenX: number, screenY: number) => void;
   /** The chosen burn's handles pulled (m/s along prograde and radial out). */
   readonly adjust: (progradeMS: number, radialMS: number) => void;
+  /** The chosen burn's Δv size now (m/s), which sets how fast its handles change it. */
+  readonly deltaV?: () => number;
   /** The chosen burn's ring dragged to where the path passes at `timeS`. */
   readonly move: (timeS: number) => void;
   /** A click on another of the plan's burns: its handles show instead. */
@@ -31,6 +33,15 @@ export interface MapPlanHooks {
 export function handlePullRateMS(pulledPx: number): number {
   const px = Math.sign(pulledPx) * Math.max(0, Math.abs(pulledPx) - 2);
   return 0.6 * px + 0.02 * px * Math.abs(px);
+}
+
+/**
+ * How much faster a handle changes a burn that is already big (2026-12-18, the user: "not increase dv linearly, but in a way so that
+ * i can make small changes for low dv and still not have to type in values for too high dv"): the change grows in step with the burn,
+ * so a held pull multiplies it (about tenfold every 2.3 s at a full pull) while a burn of a few m/s still moves in small steps.
+ */
+export function handleRateScale(deltaVMS: number): number {
+  return 1 + Math.abs(deltaVMS) / 100;
 }
 
 /**
@@ -73,7 +84,8 @@ export class MapControls {
     const direction = this.mapView.handleDirection(node, gesture.part);
     const pulledPx = (gesture.x - gesture.startX) * direction.x + (gesture.y - gesture.startY) * direction.y;
     this.mapView.setHandlePull(gesture.part, pulledPx, gesture.onPlan);
-    const changeMS = handlePullRateMS(pulledPx) * frameS;
+    const sizeMS = gesture.onPlan ? (this.plan?.deltaV?.() ?? 0) : this.scene.editedNodeDeltaV();
+    const changeMS = handlePullRateMS(pulledPx) * handleRateScale(sizeMS) * frameS;
     if (changeMS === 0) return;
     const adjust = gesture.onPlan ? (p: number, r: number) => this.plan?.adjust(p, r) : (p: number, r: number) => this.scene.adjustNode(p, r);
     if (gesture.part === 'prograde') adjust(changeMS, 0);
@@ -112,6 +124,7 @@ export class MapControls {
       const planPart = open ? this.pickPlanNode(event.clientX, event.clientY) : null;
       if (planPart) this.mapView.setHovered(planPart, true);
       else this.mapView.setHovered(open && canEditNode && node ? this.mapView.pickNode(node, event.clientX, event.clientY) : null);
+      this.hoverGhosts(open, event.clientX, event.clientY);
       return;
     }
     if (gesture.kind === 'pan') {
@@ -132,6 +145,25 @@ export class MapControls {
       const picked = this.mapView.pickOrbit(event.clientX, event.clientY, true);
       if (picked !== null) this.scene.placeNodeAt(picked.nu);
     }
+  }
+
+  /**
+   * Ghosts follow the pointer (2026-12-18): resting on the plan's path or a node's orbit, the map shows where every world and craft
+   * will be when the ship gets there.
+   */
+  private hoverGhosts(open: boolean, x: number, y: number): void {
+    if (!open || !this.frame || !this.scene.ghostsWanted()) {
+      this.scene.setGhostHover(null);
+      return;
+    }
+    const onPath = this.plan?.active() ? this.mapView.pickProgramPath(this.frame, x, y) : null;
+    if (onPath !== null) {
+      this.scene.setGhostHover({ timeS: onPath, orbit: null });
+      return;
+    }
+    const picked = this.mapView.pickOrbit(x, y);
+    const timeS = picked ? this.scene.timeOnMapOrbit(picked.orbit, picked.nu) : null;
+    this.scene.setGhostHover(picked && timeS !== null ? { timeS, orbit: picked.orbit } : null);
   }
 
   /** 2026-12-17 (the user): right-click a ship or a world to have the camera follow it; on empty space, stop following. */
