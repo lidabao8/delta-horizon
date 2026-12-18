@@ -185,7 +185,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
   const builderView = new BuilderView();
   const mapView = new MapView();
   // Milestone LF: the drawn backdrops behind the main menu and the space center.
-  const backdrop = new SceneBackdrop(assemble(rocket, catalog));
+  const backdrop = new SceneBackdrop(sim, rocket);
   pixi.stage.addChild(backdrop.container, view.container, mapView.container, builderView.container);
 
   const library = new DesignLibrary(catalog, rocket);
@@ -1161,6 +1161,8 @@ export async function startGame(root: HTMLElement): Promise<void> {
       return count === 1 ? 'Imported 1 design.' : `Imported ${count} designs.`;
     },
   });
+  // 2026-12-18: the menu names the scene drawn behind it.
+  backdrop.onScene = (caption) => mainMenu.showScene(caption);
   const trackingPanel = new TrackingPanel({
     fly: (id) => {
       scene.applyNow({ type: 'switchVessel', vesselId: id });

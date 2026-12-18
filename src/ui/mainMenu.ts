@@ -94,6 +94,11 @@ export class MainMenu {
   private readonly navButtons: readonly HTMLButtonElement[];
   private readonly continueNote: TextCell;
   private readonly detachNav: () => void;
+  private readonly scene = el('div', 'main-menu-scene');
+  private readonly sceneEra = el('div', 'main-menu-scene-era');
+  private readonly sceneTitle = el('div', 'main-menu-scene-title');
+  private readonly sceneDots = el('div', 'main-menu-scene-dots');
+  private sceneTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly overlay: Overlay,
@@ -101,14 +106,16 @@ export class MainMenu {
     private readonly actions: MainMenuActions,
   ) {
     const panel = el('div', 'main-menu-panel');
-    const bar = el('div', 'main-menu-bar');
-    bar.append(el('span', undefined, 'Main menu'));
-
     const body = el('div', 'main-menu-body');
     const header = el('header', 'main-menu-header');
+    // 2026-12-18 (the user: make the main menu look better): a wide-set title over a thin glowing horizon line.
+    const title = el('h1', 'main-menu-title');
+    title.setAttribute('aria-label', 'Delta Horizon');
+    title.append(el('span', 'main-menu-title-word', 'Delta'), el('span', 'main-menu-title-word', 'Horizon'));
     header.append(
-      el('h1', 'main-menu-title', 'Delta Horizon'),
-      el('div', 'main-menu-tagline', 'Build a rocket. Reach orbit. Explore the worlds of Halcyon.'),
+      title,
+      el('div', 'main-menu-horizon'),
+      el('div', 'main-menu-tagline', 'Build a rocket. Reach orbit. Explore the worlds of Halcyon, and the stars beyond.'),
     );
 
     const makeButton = (label: string, onClick: () => void, extraClass = ''): HTMLButtonElement => {
@@ -151,8 +158,11 @@ export class MainMenu {
     };
     footer.append(hint('↑↓', 'Navigate'), hint('Enter', 'Select'));
 
-    panel.append(bar, body, footer);
-    this.element.append(panel);
+    panel.append(body, footer);
+    // The scene behind the menu: its name and the stage of the game it is from, with a dot for each scene.
+    this.scene.setAttribute('aria-hidden', 'true');
+    this.scene.append(this.sceneEra, this.sceneTitle, this.sceneDots);
+    this.element.append(panel, this.scene);
     this.detachNav = attachMenuNavigation(this.element, () => this.navButtons);
   }
 
@@ -176,6 +186,27 @@ export class MainMenu {
     const active = typeof document !== 'undefined' ? document.activeElement : null;
     if (active && visible.some((button) => button === active)) return;
     visible[0]?.focus();
+  }
+
+  /** Names the scene behind the menu (2026-12-18): the old name fades out and the new one in. */
+  showScene(caption: { readonly title: string; readonly era: string; readonly index: number; readonly count: number }): void {
+    if (this.sceneTimer !== null) clearTimeout(this.sceneTimer);
+    const write = (): void => {
+      this.sceneEra.textContent = caption.era;
+      this.sceneTitle.textContent = caption.title;
+      if (this.sceneDots.childElementCount !== caption.count) {
+        this.sceneDots.replaceChildren(...Array.from({ length: caption.count }, () => el('span', 'main-menu-scene-dot')));
+      }
+      Array.from(this.sceneDots.children).forEach((dot, index) => dot.classList.toggle('is-current', index === caption.index));
+      this.scene.classList.remove('is-changing');
+      this.sceneTimer = null;
+    };
+    if (!this.sceneTitle.textContent) {
+      write();
+      return;
+    }
+    this.scene.classList.add('is-changing');
+    this.sceneTimer = setTimeout(write, 450);
   }
 
   /** Releases the keyboard listener when the main menu is torn down. */
