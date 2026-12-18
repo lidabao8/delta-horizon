@@ -69,6 +69,8 @@ export interface HudState {
   readonly rcsOff?: boolean;
   /** The portraits at the bottom right (Milestone LF: derived crew). */
   readonly crew?: readonly CrewCard[];
+  /** 2026-12-18: the acceleration the crew feels (m/s²), for the g-force meter; null or left out: not known yet. */
+  readonly gForceMS2?: number | null;
 }
 
 /** The legs' state in a word, or the warning when they are stowed close above the ground on the way down. */
@@ -142,6 +144,30 @@ export function relativisticSpeedText(referenceSpeedMS: number, relativity: Rela
   const fraction = referenceSpeedMS / SPEED_OF_LIGHT_MS;
   if (!(fraction >= 0.01)) return null;
   return { speed: formatDecimalOfC(fraction), dilation: formatGamma(gammaOf(referenceSpeedMS)) };
+}
+
+/** Standard gravity (m/s²): one g. */
+const ONE_G_MS2 = 9.80665;
+
+/** Three figures, with thousands separators above 1,000: "0.00", "9.81", "24.5", "1,250". */
+function threeFigures(value: number): string {
+  if (value >= 999.5) return Math.round(value).toLocaleString('en-US');
+  return value.toFixed(value < 9.995 ? 2 : value < 99.95 ? 1 : 0);
+}
+
+/** The g-force meter's text (2026-12-18): the felt acceleration in g and in m/s², e.g. "1.00 g" and "9.81 m/s²". */
+export function gForceText(accelerationMS2: number): { g: string; ms2: string } {
+  const a = Math.max(0, accelerationMS2);
+  return { g: `${threeFigures(a / ONE_G_MS2)} g`, ms2: `${threeFigures(a)} m/s²` };
+}
+
+/** The g-force meter's highest mark (g): the arc is full at and above it. */
+export const G_METER_MAX_G = 20;
+
+/** How full the g-force arc is, 0–1: logarithmic, so 1 g is a quarter and small loads still move it. */
+export function gMeterFraction(accelerationMS2: number): number {
+  const g = Math.max(0, accelerationMS2) / ONE_G_MS2;
+  return Math.min(1, Math.log10(1 + g) / Math.log10(1 + G_METER_MAX_G));
 }
 
 /** Sets a readout row's label (Milestone N: the flight rows read differently between the stars). */
@@ -291,6 +317,7 @@ export class FlightHud {
   private readonly atmosphereBar = new AtmosphereBar();
   private readonly airflow = readout('Mach · Q');
   private readonly heat = readout('Heat');
+  private readonly gForce = readout('G-force');
   private maxQPa = 0;
   private lastMissionS = -1;
   private readonly parachute = readout('Parachute');
@@ -318,6 +345,10 @@ export class FlightHud {
   private readonly stageCounter = new Odometer('hud-stage-odo');
   private readonly inputBars: { turn: HTMLElement; x: HTMLElement; y: HTMLElement };
   private readonly throttleArc: SVGPathElement;
+  /** 2026-12-18: the g-force meter right of the navball: an arc and the value in g and m/s². */
+  private readonly gArc: SVGPathElement;
+  private readonly gValue: TextCell;
+  private readonly gValueMs2: TextCell;
   private readonly heading: TextCell;
   private readonly sasToggle = el('button', 'hud-round hud-sas-toggle', 'SAS');
   private readonly rcsLight = el('span', 'hud-round hud-rcs-light', 'RCS');
@@ -454,7 +485,32 @@ export class FlightHud {
     guideTarget(this.sasMenu.element, 'sas');
     const ball = el('div', 'hud-ball');
     ball.append(this.attitude.element);
-    ballRow.append(this.sasMenu.element, throttle, ball);
+    // The g-force meter, the throttle arc's mirror on the other side of the ball, with ticks at 1, 2, 5 and 10 g.
+    const gMeter = el('div', 'hud-gmeter');
+    gMeter.dataset.tip = 'G-force: the acceleration you feel (engines, drag, the ground; not gravity), in g and in m/s². About 1 g standing at home, 0 g coasting in orbit';
+    const gSvg = svg('svg', { viewBox: '0 0 40 120', class: 'hud-throttle hud-gmeter-arc' });
+    gSvg.append(svg('path', { d: 'M6 6 A 60 60 0 0 1 6 114', class: 'hud-throttle-track' }));
+    this.gArc = svg('path', { d: 'M6 114 A 60 60 0 0 0 6 6', class: 'hud-throttle-fill hud-gmeter-fill', pathLength: 100 });
+    gSvg.append(this.gArc);
+    const centerX = 6 - Math.sqrt(60 * 60 - 54 * 54);
+    const endRad = Math.atan2(54, 6 - centerX);
+    for (const g of [1, 2, 5, 10]) {
+      const a = endRad - 2 * endRad * gMeterFraction(g * ONE_G_MS2);
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      gSvg.append(svg('line', { x1: centerX + cos * 55, y1: 60 + sin * 55, x2: centerX + cos * 65, y2: 60 + sin * 65, class: 'hud-gmeter-tick' }));
+    }
+    const gLabel = svg('text', { x: 34, y: 64, class: 'hud-throttle-label', transform: 'rotate(90 34 64)' });
+    gLabel.textContent = 'G-FORCE';
+    gSvg.append(gLabel);
+    const gText = el('div', 'hud-gmeter-text');
+    const gValue = el('span', 'hud-gmeter-g', '—');
+    const gValueMs2 = el('span', 'hud-gmeter-ms2', '');
+    gText.append(gValue, gValueMs2);
+    gMeter.append(gSvg, gText);
+    this.gValue = new TextCell(gValue);
+    this.gValueMs2 = new TextCell(gValueMs2);
+    ballRow.append(this.sasMenu.element, throttle, ball, gMeter);
 
     const headingBox = el('div', 'hud-heading');
     const headingValue = el('span');
@@ -485,7 +541,7 @@ export class FlightHud {
     this.dataWindow = new GameWindow({ id: 'flight-data', title: 'Flight data', onClose: () => this.toggleWindow('flightData'), fixed: true, className: 'hud-data' });
     draggableByTitle(this.dataWindow.element, 'flight-data');
     const flight = this.dataWindow.section('Flight');
-    flight.append(this.altitude.row, this.vertical.row, this.horizontal.row, this.apoapsis.row, this.periapsis.row, this.mass.row, this.impact.row, this.braking.row);
+    flight.append(this.altitude.row, this.vertical.row, this.horizontal.row, this.apoapsis.row, this.periapsis.row, this.mass.row, this.gForce.row, this.impact.row, this.braking.row);
     flight.append(this.shipClock.row, this.homeClock.row, this.gammaRow.row, this.rateRow.row, this.seenRow.row);
     for (const row of [this.shipClock, this.homeClock, this.gammaRow, this.rateRow, this.seenRow]) row.row.hidden = true;
     const engines = this.dataWindow.section('Engines and stages');
@@ -567,6 +623,22 @@ export class FlightHud {
     this.setToolActive('resources', !hidden.resources);
   }
 
+  /** The g-force meter and its Flight data row; null shows dashes and an empty arc. */
+  private updateGForce(accelerationMS2: number | null): void {
+    if (accelerationMS2 === null) {
+      this.gValue.set('—');
+      this.gValueMs2.set('');
+      this.gForce.value.set('—');
+      this.gArc.style.strokeDasharray = '0 100';
+      return;
+    }
+    const text = gForceText(accelerationMS2);
+    this.gValue.set(text.g);
+    this.gValueMs2.set(text.ms2);
+    this.gForce.value.set(`${text.g} · ${text.ms2}`);
+    this.gArc.style.strokeDasharray = `${(gMeterFraction(accelerationMS2) * 100).toFixed(1)} 100`;
+  }
+
   update(state: HudState): void {
     this.date.set(formatGameDate(state.gameTimeS, state.dayLengthS).replace(/\n/g, '  '));
     this.warp.update(state.warp);
@@ -598,7 +670,8 @@ export class FlightHud {
       this.missionTime.set('No vessel');
       this.updateRelativity(null, state.dayLengthS);
       this.body.set('');
-      for (const cell of [this.altitude, this.vertical, this.horizontal, this.mass, this.nextStage, this.apoapsis, this.periapsis, this.stageDeltaV, this.totalDeltaV]) {
+      this.updateGForce(null);
+      for (const cell of [this.altitude, this.vertical, this.horizontal, this.mass, this.gForce, this.nextStage, this.apoapsis, this.periapsis, this.stageDeltaV, this.totalDeltaV]) {
         cell.value.set('—');
       }
       this.reference.set('');
@@ -629,6 +702,7 @@ export class FlightHud {
     relabel(this.apoapsis.row, space ? 'Next star' : 'Apoapsis');
     this.periapsis.row.hidden = space !== null;
     this.mass.value.set(formatMass(readouts.massKg));
+    this.updateGForce(state.gForceMS2 ?? null);
     if (space) {
       // Milestone N: between the stars there is no altitude and no orbit.
       this.body.set('Interstellar space');
