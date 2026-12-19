@@ -102,8 +102,10 @@ describe('maneuver nodes in the world', () => {
     expect(info.timeToNodeS).toBeCloseTo(600 - world.timeS, 9);
     // t = m₀ (1 − e^(−Δv / (Isp g₀))) / ṁ for the stage that will burn.
     const mass = flightReadouts(activeVessel(world)!, world.timeS, sim).massKg;
-    const flow = 400_000 / (320 * 9.80665);
-    expect(info.burnTimeS!).toBeCloseTo((mass * (1 - Math.exp(-880 / (320 * 9.80665)))) / flow, 6);
+    // The low-orbit scenario keeps the starter's upper stages: the Vacuum Engine burns first.
+    const engine = sim.catalog.parts['engine-v']!.engine!;
+    const flow = engine.thrustVacN / (engine.ispVacS * 9.80665);
+    expect(info.burnTimeS!).toBeCloseTo((mass * (1 - Math.exp(-880 / (engine.ispVacS * 9.80665)))) / flow, 6);
     expect(info.startInS!).toBeCloseTo(info.timeToNodeS - info.burnTimeS! / 2, 9);
 
     const readouts = flightReadouts(activeVessel(world)!, world.timeS, sim);
@@ -200,7 +202,9 @@ describe('from low orbit to Lumen', () => {
     const period = elementsFromState(state, cradle.mu).periodS;
     let node: { timeS: number; progradeMS: number; radialMS: number } | null = null;
     for (let i = 1; i <= 72 && !node; i += 1) {
-      const candidate = { timeS: (i / 72) * period, progradeMS, radialMS: 0 };
+      // A whole orbit ahead (2026-12-19): the starter's Vacuum Engine burns about a minute, so a node in the next few minutes
+      // would start its burn before the warp could begin.
+      const candidate = { timeS: (1 + i / 72) * period, progradeMS, radialMS: 0 };
       const prediction = predictWithNode(state, 'cradle', 0, candidate, sim.bodies, options);
       if (prediction.after[0]?.end === 'soiEntry') node = candidate;
     }

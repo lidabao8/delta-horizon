@@ -376,13 +376,14 @@ describe('the parachute', () => {
 
 describe('a suborbital hop', () => {
   it('lifts off, coasts, and lands under a parachute armed on the way up', () => {
-    // Ten seconds of thrust, then cut the engine and arm the parachute while still climbing.
+    // Fifteen seconds of thrust (ten before the 2026-12-19 rebalance made Engine A heavier), then cut the engine and arm the
+    // parachute while still climbing.
     const script = (step: number): Command[] => {
       if (step === 0) return [{ type: 'stage' }, { type: 'setThrottle', value: 1 }];
-      if (step === 600) return [{ type: 'setThrottle', value: 0 }, { type: 'stage' }];
+      if (step === 900) return [{ type: 'setThrottle', value: 0 }, { type: 'stage' }];
       return [];
     };
-    const climb = run(spawnOnPad(emptyWorld(), hopper(), 'cradle', sim).world, sim, 601, script);
+    const climb = run(spawnOnPad(emptyWorld(), hopper(), 'cradle', sim).world, sim, 901, script);
     expect(climb.events.map((event) => event.type)).toEqual(['engineIgnited', 'liftoff', 'parachuteArmed']);
 
     // It waits over the top and opens by itself on the way down, below its opening height.

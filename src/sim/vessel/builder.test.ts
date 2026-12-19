@@ -71,8 +71,8 @@ describe('builder operations', () => {
     expect(movePart(design, 'capsule', 2)).toEqual(withoutPlaces(design));
     expect(movePart(design, 'missing', 2)).toEqual(withoutPlaces(design));
     // Parameters travel with the part.
-    const moved = movePart(design, 'lander-engine', 10);
-    expect(assemble(moved, catalog).core.at(-1)!.thrustLimit).toBe(0.1);
+    const moved = movePart(design, 'stage-1-tank', 0);
+    expect(assemble(moved, catalog).core[0]!.diameterM).toBe(1.75);
   });
 
   it('resizes a tank within its limits and leaves other parts alone', () => {

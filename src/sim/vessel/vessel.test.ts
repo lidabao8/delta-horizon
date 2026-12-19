@@ -14,6 +14,9 @@ import { activeEngine, feedingTanks, nextStageAction, splitAtDecoupler, stageLis
 
 const catalog = testCatalog();
 const CRADLE_GRAVITY = 9.81;
+/** Read from the data file, so these tests follow a rebalance of tank and engine masses. */
+const TANK_DRY = catalog.parts['tank']!.tank!.dryMassFraction;
+const ENGINE_A_KG = catalog.parts['engine-a']!.dryMassKg;
 
 const tank = (id: string, diameterM: number, lengthM: number) => ({
   id,
@@ -119,7 +122,7 @@ describe('assemble', () => {
     const part = assembly.core[1]!;
     const volume = Math.PI * 0.625 ** 2 * 2;
     expect(part.propellantCapacityKg).toBeCloseTo(volume * 1000, 9);
-    expect(part.dryMassKg).toBeCloseTo(volume * 100, 9);
+    expect(part.dryMassKg).toBeCloseTo(volume * 1000 * TANK_DRY, 9);
     expect(part.diameterM).toBe(1.25);
     expect(part.heightM).toBe(2);
   });
@@ -133,7 +136,7 @@ describe('assemble', () => {
     expect(capacity(1, 4).prop).toBeCloseTo(2 * base.prop, 9);
     expect(capacity(2, 2).prop).toBeCloseTo(4 * base.prop, 9);
     expect(capacity(2, 4).dry).toBeCloseTo(8 * base.dry, 9);
-    expect(base.dry / base.prop).toBeCloseTo(0.1, 12);
+    expect(base.dry / base.prop).toBeCloseTo(TANK_DRY, 12);
   });
 
   it('uses the part’s default size when a tank has no parameters', () => {
@@ -153,10 +156,18 @@ describe('assemble', () => {
   });
 
   it('applies the thrust limit to engines only, defaulting to 1', () => {
-    const assembly = assemble(starterRocket(), catalog);
+    const blueprint = blueprintFromStack('Limited', [
+      { id: 'capsule', partId: 'capsule' },
+      tank('upper-tank', 1.25, 2),
+      { id: 'upper-engine', partId: 'engine-a', params: { thrustLimit: 0.1 } },
+      { id: 'decoupler', partId: 'decoupler' },
+      tank('lower-tank', 1.25, 2),
+      { id: 'lower-engine', partId: 'engine-a' },
+    ]);
+    const assembly = assemble(blueprint, catalog);
     const limit = (id: string): number => assembly.core.find((part) => part.instanceId === id)!.thrustLimit;
-    expect(limit('lander-engine')).toBe(0.1);
-    expect(limit('stage-1-engine')).toBe(1);
+    expect(limit('upper-engine')).toBe(0.1);
+    expect(limit('lower-engine')).toBe(1);
     expect(limit('capsule')).toBe(1);
   });
 
@@ -177,7 +188,7 @@ describe('massProps', () => {
   it('gives a single cylinder its textbook values', () => {
     const assembly = assemble(blueprintFromStack('T', [tank('t', 2, 4)]), catalog);
     const props = massProps(assembly, fullPropellant(assembly));
-    const mass = Math.PI * 1 ** 2 * 4 * 1000 * 1.1;
+    const mass = Math.PI * 1 ** 2 * 4 * 1000 * (1 + TANK_DRY);
     expect(props.massKg).toBeCloseTo(mass, 6);
     expect(props.comM).toBeCloseTo(2, 12);
     expect(props.inertiaKgM2).toBeCloseTo((mass * (3 * 1 ** 2 + 4 ** 2)) / 12, 6);
@@ -204,7 +215,7 @@ describe('massProps', () => {
     expect(empty.propellantKg).toBe(0);
     expect(full.massKg - empty.massKg).toBeCloseTo(full.propellantKg, 6);
     // Empty, the heavy capsule (top) and engine (bottom) dominate.
-    expect(empty.massKg).toBeCloseTo(800 + 700 + full.propellantKg * 0.1, 6);
+    expect(empty.massKg).toBeCloseTo(800 + ENGINE_A_KG + full.propellantKg * TANK_DRY, 6);
     expect(empty.comM).not.toBeCloseTo(full.comM, 3);
     expect(empty.inertiaKgM2).toBeLessThan(full.inertiaKgM2 + 1e-9);
   });
@@ -247,7 +258,7 @@ describe('vesselStats', () => {
   it('matches the rocket equation for a known stage', () => {
     const stats = vesselStats(staged(singleStage(), catalog), catalog, { gravityMS2: CRADLE_GRAVITY });
     const propellant = Math.PI * 0.625 ** 2 * 2 * 1000;
-    const dry = 800 + 700 + propellant * 0.1;
+    const dry = 800 + ENGINE_A_KG + propellant * TANK_DRY;
 
     expect(stats.stages).toHaveLength(1);
     const stage = stats.stages[0]!;
@@ -275,8 +286,8 @@ describe('vesselStats', () => {
     const stats = vesselStats(staged(twoStage(), catalog), catalog, { gravityMS2: CRADLE_GRAVITY });
     const upperProp = Math.PI * 0.625 ** 2 * 2 * 1000;
     const lowerProp = 2 * upperProp;
-    const upperWet = 800 + 700 + upperProp * 1.1;
-    const lowerDry = 50 + 700 + lowerProp * 0.1;
+    const upperWet = 800 + ENGINE_A_KG + upperProp * (1 + TANK_DRY);
+    const lowerDry = 50 + ENGINE_A_KG + lowerProp * TANK_DRY;
 
     expect(stats.stages.map((stage) => stage.engineId)).toEqual(['lower-engine', 'upper-engine']);
     const first = 320 * G0_MS2 * Math.log((upperWet + lowerDry + lowerProp) / (upperWet + lowerDry));

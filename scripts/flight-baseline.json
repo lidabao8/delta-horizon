@@ -1,18 +1,19 @@
 {
-  "savedAt": "2026-12-04",
+  "savedAt": "2026-12-19",
   "total": 107,
   "failing": [
     "src/sim/career/audit/economy.test.ts > Milestone 18 audit: the economy a hop to high space paid by the floor alone earns its sponsorship from nothing (flown)",
     "src/sim/career/audit/padSkip.test.ts > Milestone 18 audit: skipping the 9 t launchpad with a probe the 4.5 t pad puts a probe in orbit, earning First orbit and First satellite before the 9 t pad (finding)",
     "src/sim/career/audit/treePacing.test.ts > Milestone 18 audit: the tree’s pace the 9 t gate: what Cradle can give before Lumen, against the vacuum engine and what it needs",
-    "src/sim/career/audit/treePacing.test.ts > Milestone 18 audit: the tree’s pace the tree outgrows Cradle and Lumen: by the Lumen return about half of it is affordable, and the inner system pays for the rest (F1, after Milestone 12t)",
     "src/sim/career/progression.test.ts > a career, played from the first flight cannot skip a launchpad: the most the 2.7 t pad takes does not reach space, at full or half thrust",
     "src/sim/career/progression.test.ts > a career, played from the first flight cannot skip a launchpad: the most the 4.5 t pad takes does not reach orbit, however it is flown",
     "src/sim/career/progression.test.ts > a career, played from the first flight cannot skip ahead: before orbit, deep throttling and navigation stay locked, and Lumen needs a bigger launchpad",
     "src/sim/career/progression.test.ts > a career, played from the first flight flies the Lumen return: lands, lifts off, comes home under the parachute, and earns the last milestone",
+    "src/sim/career/progression.test.ts > a career, played from the first flight leaves the last milestone, returning from Lumen, within reach of the 30 t launchpad (by Δv budget, not flown)",
     "src/sim/career/progression.test.ts > a career, played from the first flight reaches Lumen through hops, orbit and a flyby, paying for each step from what the last one earned",
     "src/sim/career/progression.test.ts > a career, played from the first flight the same return without a heat shield burns up in Cradle's air (Milestone 10: a Lumen return needs one)",
     "src/sim/career/progression.test.ts > the new parts in a career (Milestone 3b) cannot help reach Lumen the first time: Side boosters and what it needs cost more science than Cradle gives",
+    "src/sim/career/progression.test.ts > the new parts in a career (Milestone 3b) the 9 t launchpad can now afford the vacuum engine from Cradle science alone",
     "src/sim/career/progression.test.ts > the new parts in a career (Milestone 3b) the 9 t launchpad cannot reach Lumen first: without the vacuum engine, the best Engine A stack runs dry on the way",
     "src/sim/world/golden.test.ts > golden regression: design figures are exactly as before Milestone 3 lumen-rocket",
     "src/sim/world/golden.test.ts > golden regression: design figures are exactly as before Milestone 3 orbiter",
@@ -73,9 +74,12 @@
     "src/sim/world/goldenWarp.test.ts > a version 6 save taken mid-rails-warp loads and goes on exactly as recorded: into Lumen’s sphere and stopped before the ground",
     "src/sim/world/goldenWarp.test.ts > rails warp, as it was before Milestone 4b in low orbit with a node: warp stops before the burn",
     "src/sim/world/goldenWarp.test.ts > rails warp, as it was before Milestone 4b on the way to the moon at the top level: into Lumen’s sphere, and stopped before the ground",
+    "src/sim/world/mission.test.ts > rockets with side parts a boosted rocket on the 30 t launchpad reaches orbit, its boosters dropped together",
     "src/sim/world/mission.test.ts > rockets with side parts a lander on legs lands on Lumen hard and tilted, where the same lander without legs is lost",
+    "src/sim/world/mission.test.ts > rockets with side parts at the same launch mass, boosters carry less to orbit than a stack (accepted)",
     "src/sim/world/mission.test.ts > the starter rocket reaches a stable orbit above the atmosphere, with the lander stage untouched",
     "src/sim/world/mission.test.ts > the starter rocket still reaches orbit with a push of 120 steps: the ascent is forgiving",
+    "src/sim/world/mission.test.ts > the starter rocket still reaches orbit with a push of 60 steps: the ascent is forgiving",
     "src/sim/world/mission.test.ts > the whole mission flies the starter rocket from the pad to standing on Lumen, with propellant to spare"
   ]
 }

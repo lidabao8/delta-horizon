@@ -52,7 +52,9 @@ describe('a blocked engine', () => {
     const stack = blueprintFromStack('Stack', [
       { id: 'capsule', partId: 'capsule' },
       { id: 'upper', partId: 'solid-motor' },
-      { id: 'lower', partId: 'solid-motor' },
+      // A short lower motor (2 m before the 2026-12-19 rebalance): the upper motor now burns for about 18 s, not 21, and the
+      // heavier case warms more slowly, so a full-size lower motor outlasts the burn.
+      { id: 'lower', partId: 'solid-motor', params: { diameterM: 1, lengthM: 1 } },
     ]);
     let world: WorldState = spawnInFlight(emptyWorld(), stack, 'cradle', { r: { x: 0, y: 7.4e6 }, v: { x: 0, y: 0 } }, Math.PI / 2, sim, true).world;
     world = stepWorld(world, [{ type: 'setThrottle', value: 1 }, { type: 'stage' }], sim).world;

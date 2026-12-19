@@ -26,10 +26,11 @@ describe('save format 25', () => {
     const loaded = deserializeSave(raw, catalog, 'v24');
     const vessel = loaded.world.vessels[0]!;
     expect(vessel.motion).toEqual({ kind: 'landed', longitudeRad: expect.any(Number), tiltRad: 0.12 });
-    // Where the version 24 code placed it, recorded with that code.
+    // Where the version 24 code placed it, recorded with that code. Re-recorded 2026-12-19 after the KSP-style rebalance: the
+    // vessel stands on the same spot, but its heavier engine and tank moved its center of mass about 0.29 m along it.
     const { r, angleRad } = vesselKinematics(vessel, loaded.world.timeS, sim);
-    expect(r.x).toBeCloseTo(-172003.3609111125, 6);
-    expect(r.y).toBeCloseTo(-53205.7444248909, 6);
+    expect(r.x).toBeCloseTo(-172003.0817391451, 6);
+    expect(r.y).toBeCloseTo(-53205.65806871583, 6);
     expect(angleRad).toBeCloseTo(3.561586656833713, 9);
     const saved = serializeSave(loaded, catalog);
     expect(saved.formatVersion).toBe(SAVE_FORMAT_VERSION);

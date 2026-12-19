@@ -51,9 +51,11 @@ describe('crash breakup', () => {
     }
   });
 
-  it('a heavy landing costs only the engine; a fast crash destroys everything', () => {
+  // Changed 2026-12-19 (the user's KSP-style rebalance, accepted "as is"): Engine A weighs 1.5 t, and a heavy landing now breaks
+  // the tank above it too. It cost only the engine when Engine A weighed 700 kg.
+  it('a heavy landing costs the engine and the tank above it; a fast crash destroys everything', () => {
     const heavy = drop(5);
-    expect(heavy.lost).toEqual(['Engine A']);
+    expect(heavy.lost).toEqual(['Engine A', 'Propellant Tank']);
     expect(heavy.landed).toBe(true);
     const fast = drop(45);
     expect(fast.survived).toBe(false);

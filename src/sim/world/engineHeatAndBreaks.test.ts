@@ -22,8 +22,9 @@ const burn = (engineHeat: boolean): WorldState => {
 
 describe('engine heat is a game rule (Milestone 10)', () => {
   it('a burning engine warms its own part when the rule is on', () => {
+    // Warmer than the air alone makes it (the rule off). Compared, not a fixed figure: a heavier engine warms more slowly.
     const heat = burn(true).vessels[0]!.heat;
-    expect(heat?.tempsK['engine']).toBeGreaterThan(251);
+    expect(heat?.tempsK['engine']).toBeGreaterThan((burn(false).vessels[0]!.heat?.tempsK['engine'] ?? 0) + 0.5);
   });
 
   it('and leaves it as cold as the air alone makes it when it is off', () => {

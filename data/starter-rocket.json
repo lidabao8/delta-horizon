@@ -10,25 +10,20 @@
       "params": { "diameterM": 1, "lengthM": 3 },
       "attachedTo": { "instanceId": "capsule", "node": "bottom" }
     },
-    {
-      "id": "lander-engine",
-      "partId": "engine-a",
-      "params": { "thrustLimit": 0.1 },
-      "attachedTo": { "instanceId": "lander-tank", "node": "bottom" }
-    },
+    { "id": "lander-engine", "partId": "engine-l", "attachedTo": { "instanceId": "lander-tank", "node": "bottom" } },
     { "id": "decoupler-2", "partId": "decoupler", "attachedTo": { "instanceId": "lander-engine", "node": "bottom" } },
     {
       "id": "stage-2-tank",
       "partId": "tank",
-      "params": { "diameterM": 1, "lengthM": 6.25 },
+      "params": { "diameterM": 1.25, "lengthM": 2.75 },
       "attachedTo": { "instanceId": "decoupler-2", "node": "bottom" }
     },
-    { "id": "stage-2-engine", "partId": "engine-a", "attachedTo": { "instanceId": "stage-2-tank", "node": "bottom" } },
+    { "id": "stage-2-engine", "partId": "engine-v", "attachedTo": { "instanceId": "stage-2-tank", "node": "bottom" } },
     { "id": "decoupler-1", "partId": "decoupler", "attachedTo": { "instanceId": "stage-2-engine", "node": "bottom" } },
     {
       "id": "stage-1-tank",
       "partId": "tank",
-      "params": { "diameterM": 1.75, "lengthM": 5.5 },
+      "params": { "diameterM": 1.75, "lengthM": 5 },
       "attachedTo": { "instanceId": "decoupler-1", "node": "bottom" }
     },
     { "id": "stage-1-engine", "partId": "engine-a", "attachedTo": { "instanceId": "stage-1-tank", "node": "bottom" } }

@@ -59,14 +59,14 @@
         "minLengthM": 0.375,
         "maxLengthM": 9.5,
         "propellantDensityKgM3": 1000,
-        "dryMassFraction": 0.1
+        "dryMassFraction": 0.125
       },
       "maxAmbientPressurePa": 400000
     },
     {
       "id": "engine-a",
       "name": "Engine A",
-      "dryMassKg": 700,
+      "dryMassKg": 1500,
       "diameterM": 1.0,
       "heightM": 1.25,
       "crashToleranceMS": 8,
@@ -85,7 +85,7 @@
     {
       "id": "engine-g",
       "name": "Gimbal Engine",
-      "dryMassKg": 850,
+      "dryMassKg": 1650,
       "diameterM": 1.0,
       "heightM": 1.25,
       "crashToleranceMS": 8,
@@ -145,7 +145,7 @@
     {
       "id": "engine-v",
       "name": "Vacuum Engine",
-      "dryMassKg": 380,
+      "dryMassKg": 700,
       "diameterM": 1.25,
       "heightM": 1.5,
       "crashToleranceMS": 8,
@@ -156,7 +156,7 @@
       },
       "engine": {
         "thrustVacN": 100000,
-        "ispVacS": 375,
+        "ispVacS": 345,
         "ispSlS": 90,
         "gimbalDeg": 2
       }
@@ -164,7 +164,7 @@
     {
       "id": "engine-l",
       "name": "Lander Engine",
-      "dryMassKg": 180,
+      "dryMassKg": 250,
       "diameterM": 0.75,
       "heightM": 0.75,
       "crashToleranceMS": 10,
@@ -273,12 +273,12 @@
         "minLengthM": 1.0,
         "maxLengthM": 9.5,
         "propellantDensityKgM3": 1700,
-        "dryMassFraction": 0.08
+        "dryMassFraction": 0.14
       },
       "engine": {
         "thrustVacN": 307200,
-        "ispVacS": 250,
-        "ispSlS": 225,
+        "ispVacS": 210,
+        "ispSlS": 180,
         "solid": true
       },
       "maxAmbientPressurePa": 3000000
@@ -286,7 +286,7 @@
     {
       "id": "engine-h",
       "name": "Heavy Engine",
-      "dryMassKg": 2400,
+      "dryMassKg": 5500,
       "diameterM": 2.0,
       "heightM": 1.75,
       "crashToleranceMS": 8,

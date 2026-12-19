@@ -30,9 +30,10 @@ describe('joint loads', () => {
     const capsule = assembly.core[0]!;
     expect(loads.map((load) => `${load.upperId}/${load.lowerId}`)).toEqual(['capsule/tank', 'tank/engine']);
     expect(loads[0]!.loadN).toBeCloseTo((capsule.dryMassKg * engineThrustN) / total, 6);
-    // The joint right above the engine carries almost all of the thrust, never more.
+    // The joint right above the engine carries the thrust that pushes everything above the engine, never more.
+    const engine = assembly.core.at(-1)!;
     expect(loads[1]!.loadN).toBeLessThan(engineThrustN);
-    expect(loads[1]!.loadN).toBeGreaterThan(0.8 * engineThrustN);
+    expect(loads[1]!.loadN).toBeCloseTo((engineThrustN * (total - engine.dryMassKg)) / total, 6);
   });
 
   it('a joint is as strong as the smaller of its two faces', () => {
