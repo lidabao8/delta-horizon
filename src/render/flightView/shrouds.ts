@@ -24,8 +24,10 @@ const shieldOn = (assembly: Assembly, topM: number, cx: number, widthM: number):
 
 /**
  * Every shroud of an assembly. A stack decoupler shrouds all the engines standing on its top face within its width (one engine
- * or a cluster), as soon as they are attached. In flight a decoupler with nothing left below it has dropped its stage: it
- * shrouds nothing, and with nothing above it either it keeps an empty cup (`inFlight`); the builder shows no cup.
+ * or a cluster), as soon as they are attached, in the builder and in flight alike. A dropped stage takes its decoupler with it,
+ * so in flight a decoupler at the top of a piece keeps an empty cup (`inFlight`); the builder shows no cup. (2026-12-19, the
+ * user: "Decoupler shroud not showing in flight": a decoupler with nothing below it, at the bottom of a rocket, lost its shroud
+ * in flight, read as a dropped stage; it is not one.)
  */
 export function shroudsOf(assembly: Assembly, inFlight: boolean): Shroud[] {
   const shrouds: Shroud[] = [];
@@ -45,9 +47,7 @@ export function shroudsOf(assembly: Assembly, inFlight: boolean): Shroud[] {
           part.bottomM < topM + TOUCH_M &&
           Math.abs(drawnX(part) - cx) <= decoupler.diameterM / 2 + TOUCH_M,
       );
-      const hasBelow = column[index + 1] !== undefined;
       if (engines.length > 0) {
-        if (inFlight && !hasBelow) return;
         // The shroud stands on the decoupler's top face, up to the top of the engines. An engine tucked down into the decoupler
         // (2026-12-12, the user: the overlap "shouldnt be transparent, it should look like the rest of the shroud") brings the
         // shroud's foot down to that engine's bottom, so the band where the bell sits inside the decoupler is shroud, drawn over
@@ -63,7 +63,6 @@ export function shroudsOf(assembly: Assembly, inFlight: boolean): Shroud[] {
         shrouds.push({ cx, bottomY: footM, heightM, diameterM: footWidth, topDiameterM: above ? above.diameterM : width, engineIds: engines.map((engine) => engine.instanceId) });
       } else if (shieldOn(assembly, topM, cx, decoupler.diameterM)) {
         // A heat shield standing on the decoupler (2026-12-01): the shroud wraps its dish, from the decoupler's width up to the shield's.
-        if (inFlight && !hasBelow) return;
         const shield = shieldOn(assembly, topM, cx, decoupler.diameterM)!;
         shrouds.push({ cx, bottomY: topM, heightM: shield.heightM, diameterM: width, topDiameterM: shield.diameterM, engineIds: [] });
       } else if (inFlight && index === 0) {

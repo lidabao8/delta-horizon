@@ -107,6 +107,14 @@ export function stageList(assembly: Assembly): StageAction[] {
  *   in the lift-off press: the core's first action gets its own press, after the side rings;
  * - a fairing opens in a press of its own, after the press that lights the stage it stands on and before the core's next
  *   action (it used to open last, after the parachutes and after its payload had left).
+ *
+ * 2026-12-19 (the user: "engines and decouplers should ideally be paired according to what makes sense, so a decoupler which
+ * shrouds an engine goes in the same stage, also engines lower get staged first"):
+ * - a side column (a booster) with stack decouplers of its own stages like a little core: its lowest engine lights at lift-off,
+ *   then each of its stack decouplers drops bottom up, lighting the engine it shrouds in the same press, before the side
+ *   rings drop (the engine above a booster's decoupler used to light at lift-off, and the decoupler dropped last);
+ * - a decoupler at the very bottom of a column that shrouds an engine drops in the press that lights that engine, at
+ *   lift-off for the core and the boosters alike (a core whose first press drops its bottom shroud is not held back).
  */
 export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
   const byId = new Map(blueprint.parts.map((part) => [part.id, part]));
@@ -137,12 +145,24 @@ export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
     }
     return null;
   };
+  /** Whether an action belongs in the lift-off press: lighting an engine, or dropping a bottom shroud with the engine it covers. */
+  const atLiftOff = (action: StageAction | undefined): boolean =>
+    action !== undefined && (action.kind === 'ignite' || (action.kind === 'decouple' && action.igniteEngineId !== null));
 
-  // Side engines light with the first press. When the core's own first action is not lighting an engine (its bottom is a
-  // tank, say) and side engines light that press, the core's sequence starts after the side rings instead.
+  // Each side column with stack decouplers of its own runs a little sequence: what lights at lift-off, then its drops.
+  const sideColumns = assembly.columns.filter((column) => column.length > 0 && !coreIndex.has(column[0]!.instanceId));
+  const sideSequences = sideColumns.map((column) => {
+    const list = stageList({ ...assembly, core: column }).filter((action) => action.kind !== 'parachute');
+    const first = atLiftOff(list[0]) ? list[0]! : null;
+    return { first, drops: first ? list.slice(1) : list };
+  });
+  const sideDepth = Math.max(0, ...sideSequences.map((sequence) => sequence.drops.length));
+
+  // Side engines light with the first press. When the core's own first action does not belong there (its bottom is a tank,
+  // say) and side engines light that press, the core's sequence starts after the side rings instead.
   const sideEngines = blueprint.parts.filter((part) => defOf(part.id)?.engine && !coreIndex.has(part.id));
-  const shift = actions.length > 0 && actions[0]!.kind !== 'ignite' && sideEngines.length > 0 ? 1 : 0;
-  const coreStage = (index: number): number => (index === 0 && !shift ? 0 : index + outermost + shift);
+  const shift = actions.length > 0 && !atLiftOff(actions[0]) && sideEngines.length > 0 ? 1 : 0;
+  const coreStage = (index: number): number => (index === 0 && !shift ? 0 : index + sideDepth + outermost + shift);
 
   const stageById = new Map<string, number>();
   let parachuteStage = null as number | null;
@@ -150,6 +170,13 @@ export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
   const makeRoom = (from: number) => {
     for (const [id, stage] of stageById) if (stage >= from) stageById.set(id, stage + 1);
     if (parachuteStage !== null && parachuteStage >= from) parachuteStage += 1;
+  };
+  const place = (action: StageAction, stage: number) => {
+    if (action.kind === 'ignite') stageById.set(action.engineId, stage);
+    else if (action.kind === 'decouple') {
+      stageById.set(action.decouplerId, stage);
+      if (action.igniteEngineId !== null) stageById.set(action.igniteEngineId, stage);
+    }
   };
 
   /** The action, by index, that leaves each core part's stage at the bottom: the lift-off press (-1) for the lowest stage. */
@@ -159,12 +186,8 @@ export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
     for (let index = assembly.core.length - 1; index >= 0; index -= 1) {
       const part = assembly.core[index]!;
       const dropped = actions.findIndex((action) => action.kind === 'decouple' && action.decouplerId === part.instanceId);
-      if (dropped >= 0) {
-        segmentOf.set(part.instanceId, segment);
-        segment = dropped;
-        continue;
-      }
       segmentOf.set(part.instanceId, segment);
+      if (dropped >= 0) segment = dropped;
     }
   }
   /** The press that lights a core segment (-1: lift-off, press 0). */
@@ -174,21 +197,22 @@ export function autoStage(blueprint: Blueprint, catalog: Catalog): Blueprint {
 
   actions.forEach((action, index) => {
     const stage = coreStage(index);
-    if (action.kind === 'ignite') stageById.set(action.engineId, stage);
-    else if (action.kind === 'decouple') {
-      stageById.set(action.decouplerId, stage);
-      if (action.igniteEngineId !== null) stageById.set(action.igniteEngineId, stage);
-    } else {
+    if (action.kind === 'parachute') {
       parachuteStage = stage;
       for (const id of action.parachuteIds) stageById.set(id, stage);
-    }
+    } else place(action, stage);
   });
-  for (const part of blueprint.parts) {
-    if (isRadial(part.id)) stageById.set(part.id, 1 + outermost - ringOf(part.id));
+  // Side columns: lift-off, then their own drops on the presses straight after it, bottom up (twins and parallel boosters together).
+  for (const { first, drops } of sideSequences) {
+    if (first) place(first, 0);
+    drops.forEach((action, index) => place(action, 1 + index));
   }
-  // Side engines on no ring light with the stage of the core they hang from (the lift-off press for the lowest stage).
+  for (const part of blueprint.parts) {
+    if (isRadial(part.id)) stageById.set(part.id, 1 + sideDepth + outermost - ringOf(part.id));
+  }
+  // Side engines on no ring that would light at lift-off light with the stage of the core they hang from instead.
   for (const part of sideEngines) {
-    if (stageById.has(part.id) || ringOf(part.id) > 0) continue;
+    if ((stageById.get(part.id) ?? 0) !== 0 || ringOf(part.id) > 0) continue;
     const host = coreHost(part.id);
     const segment = host === null ? -1 : (segmentOf.get(host) ?? -1);
     if (segment >= 0) stageById.set(part.id, segmentStage(segment));

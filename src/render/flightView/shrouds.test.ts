@@ -28,8 +28,8 @@ describe('decoupler shrouds', () => {
     expect(shroud!.topDiameterM).toBe(1.5);
   });
 
-  it('in flight a decoupler with nothing below it has dropped its stage: no shroud on the engine', () => {
-    expect(shroudsOf(assemble(rocket(false), catalog), true)).toHaveLength(0);
+  it('in flight a decoupler at the bottom of the rocket keeps its shroud, as in the builder (2026-12-19)', () => {
+    expect(shroudsOf(assemble(rocket(false), catalog), true).map((shroud) => shroud.engineIds)).toEqual([['engine']]);
     expect(shroudsOf(assemble(rocket(true), catalog), true)).toHaveLength(1);
   });
 });

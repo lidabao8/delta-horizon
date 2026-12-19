@@ -49,6 +49,10 @@ export function separateStage(world: WorldState, vessel: VesselState, decouplerI
 
   // A landed vessel separates from where it stands.
   const { r, v, angleRad, angularRateRadS } = vesselKinematics(vessel, world.timeS, sim);
+  // 2026-12-19 (the user: the craft is "exploding when decoupling"): on the ground a stack decoupler's push along the axis
+  // goes into the ground, not into the pieces. A decoupler at the bottom of a rocket on the pad used to fire its own 50 kg
+  // down into the pad at about 50 m/s, and it was destroyed at once. In the air nothing changes.
+  const onGround = vessel.motion.kind === 'landed';
   const axis: Vec2 = { x: Math.cos(angleRad), y: Math.sin(angleRad) };
   // Across the axis, a quarter turn counter-clockwise: the vessel's left.
   const across: Vec2 = { x: -axis.y, y: axis.x };
@@ -94,8 +98,10 @@ export function separateStage(world: WorldState, vessel: VesselState, decouplerI
     if (inCore(decouplerId)) {
       // Cut from the core: this piece keeps the whole vessel's base, and the vessel's base moves up past it.
       keptBaseAlongM = assembly.heightM;
-      kickAlongMS = -impulseNs / props.massKg;
-      keptAlongNs += impulseNs;
+      if (!onGround) {
+        kickAlongMS = -impulseNs / props.massKg;
+        keptAlongNs += impulseNs;
+      }
     } else {
       const lowest = wholePart(coreColumn(blueprint).at(-1)!.id);
       baseAlongM = lowest.bottomM;
@@ -110,8 +116,10 @@ export function separateStage(world: WorldState, vessel: VesselState, decouplerI
         // The piece leaves away from what it was held by: down for a decoupler below its parent, up for one above it.
         const parent = decoupler.parentId === null ? undefined : whole.allParts.find((part) => part.instanceId === decoupler.parentId);
         const up = parent !== undefined && decoupler.centreM > parent.centreM;
-        kickAlongMS = (up ? impulseNs : -impulseNs) / props.massKg;
-        keptAlongNs += up ? -impulseNs : impulseNs;
+        if (!onGround) {
+          kickAlongMS = (up ? impulseNs : -impulseNs) / props.massKg;
+          keptAlongNs += up ? -impulseNs : impulseNs;
+        }
       }
     }
     return { decouplerId, blueprint, propellant, props, baseAlongM, baseAcrossM, kickAlongMS, kickAcrossMS };

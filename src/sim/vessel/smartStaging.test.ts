@@ -62,4 +62,30 @@ describe('smarter automatic staging', () => {
     const s = stages(orbiter);
     expect([s.get('stage-engine'), s.get('decoupler'), s.get('lander-engine'), s.get('chute')]).toEqual([0, 1, 1, 2]);
   });
+
+  it('stages a booster with a lower stage of its own like a little core: lower engine first, then its decoupler with the engine it shrouds, then the boosters drop', () => {
+    const base = boosterRocket({ upperStage: true });
+    const parts: PartInstance[] = base.parts.filter((part) => part.id !== 'be-l' && part.id !== 'be-r');
+    for (const [s, o] of [['l', 'r'], ['r', 'l']] as const) {
+      parts.push(
+        { id: `bue-${s}`, partId: 'engine-a', mirror: `bue-${o}`, attachedTo: { instanceId: `bt-${s}`, node: 'bottom' } },
+        { id: `bd-${s}`, partId: 'decoupler', mirror: `bd-${o}`, attachedTo: { instanceId: `bue-${s}`, node: 'bottom' } },
+        { id: `bl-${s}`, partId: 'tank', mirror: `bl-${o}`, params: { diameterM: 1, lengthM: 1.5 }, attachedTo: { instanceId: `bd-${s}`, node: 'bottom' } },
+        { id: `ble-${s}`, partId: 'engine-a', mirror: `ble-${o}`, attachedTo: { instanceId: `bl-${s}`, node: 'bottom' } },
+      );
+    }
+    const s = stages({ ...base, parts });
+    expect([s.get('engine'), s.get('ble-l'), s.get('ble-r')]).toEqual([0, 0, 0]);
+    expect([s.get('bd-l'), s.get('bd-r'), s.get('bue-l'), s.get('bue-r')]).toEqual([1, 1, 1, 1]);
+    expect([s.get('rd-l'), s.get('rd-r')]).toEqual([2, 2]);
+    expect([s.get('decoupler'), s.get('upper-engine')]).toEqual([3, 3]);
+  });
+
+  it('drops a bottom shroud with the engine it covers at lift-off, with boosters too', () => {
+    const base = boosterRocket();
+    const shroud: PartInstance = { id: 'shroud', partId: 'decoupler', attachedTo: { instanceId: 'engine', node: 'bottom' } };
+    const s = stages({ ...base, parts: [...base.parts, shroud] });
+    expect([s.get('shroud'), s.get('engine'), s.get('be-l')]).toEqual([0, 0, 0]);
+    expect(s.get('rd-l')).toBe(1);
+  });
 });
