@@ -1,5 +1,6 @@
 import { getBody, bodyStateAt } from '../bodies/system';
 import { beamsOn } from './laserLight';
+import { physicsPulsarFailureInS } from './pulsarBeam';
 import { fieldPushing, fieldPushN } from './fieldParams';
 import { FIXED_DT_S } from '../constants';
 import { sasTarget } from '../flight/sas';
@@ -162,7 +163,7 @@ export interface BurnAdvance {
   readonly world: WorldState;
   readonly events: readonly SimEvent[];
   /** Why burn warp ended during the advance (the world is then at that moment), or null if it ran to the end. */
-  readonly ended: 'engines' | 'atmosphere' | 'parachute' | 'destroyed' | 'program' | 'trapPower' | 'dust' | null;
+  readonly ended: 'engines' | 'atmosphere' | 'parachute' | 'destroyed' | 'program' | 'trapPower' | 'dust' | 'heat' | null;
 }
 
 /**
@@ -196,7 +197,17 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
       break;
     }
     // The step is chosen at full throttle, as for a burn without a program.
-    const dtS = Math.min(toS - timeS, burnStepAtS(program ? { ...aimed, throttle: 1 } : vessel, timeS, sim, world.rules.infinitePropellant === true));
+    let dtS = Math.min(toS - timeS, burnStepAtS(program ? { ...aimed, throttle: 1 } : vessel, timeS, sim, world.rules.infinitePropellant === true));
+    // 2026-12-19: round Lantern, a step ends a little before the beam would burn a part away, and burn warp stops there (physics then
+    // takes over at 1×, as after rails warp's heat stop). Away from a pulsar nothing here runs.
+    if (getBody(sim.bodies, vessel.bodyId).compact?.pulsar) {
+      const safeS = physicsPulsarFailureInS(vessel, timeS, sim, world.rules.heatMultiplier) - sim.catalog.tuning.warpStopBeforeEventS;
+      if (safeS <= FIXED_DT_S) {
+        ended = 'heat';
+        break;
+      }
+      dtS = Math.min(dtS, safeS);
+    }
     // Milestone A: burn warp stops a little before the traps would lose power (at the rate the batteries run down now).
     if (carriesTraps(vessel, sim)) {
       const assembly = vesselAssembly(vessel, sim.catalog);
