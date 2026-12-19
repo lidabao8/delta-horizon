@@ -71,7 +71,21 @@ function drawVesselNow(
     drawPart(quarterTurned(g, drawnX(part), part.centreM, part.turns === 1 ? 1 : 3) as unknown as Graphics, upright, assembly, false, fold, inflations[part.instanceId], radiatorTempK);
   };
   // Engines under an opaque shroud keep their nozzle in the hull drawing (a shroud hides the swing).
-  const covered = new Set(animatedBells ? shroudsOf(assembly, true).flatMap((shroud) => shroud.engineIds) : []);
+  const shrouds = shroudsOf(assembly, animatedBells);
+  const covered = new Set(animatedBells ? shrouds.flatMap((shroud) => shroud.engineIds) : []);
+  // 2026-12-19 (the user: the decoupler's "bottom cylindrical part sticks out since it goes straight up"): where an engine is
+  // tucked down into a decoupler, the shroud starts at the engine's bottom, inside the decoupler, and goes up on its own slope.
+  // The decoupler is drawn only up to that foot, so above it there is only the shroud's diagonal.
+  const shroudFoot = new Map(shrouds.map((shroud) => [shroud.decouplerId, shroud.bottomY]));
+  const trimmed = (part: StackPart): StackPart | null => {
+    const foot = part.def.decoupler ? shroudFoot.get(part.instanceId) : undefined;
+    if (foot === undefined || foot >= part.bottomM + part.heightM - 1e-9) return part;
+    const heightM = foot - part.bottomM;
+    if (heightM <= 1e-6) return null;
+    const fraction = part.topFraction ?? 1;
+    const topFraction = 1 + (fraction - 1) * (heightM / part.heightM);
+    return { ...part, heightM, ...(topFraction < 1 - 1e-9 ? { topFraction } : { topFraction: undefined }) };
+  };
   // Side parts behind, then each column bottom first, so each part overlaps the one below it cleanly.
   // A part hung on a slanted wall leans against it (2026-12-01).
   const placedPen = (part: StackPart): Graphics => {
@@ -86,21 +100,25 @@ function drawVesselNow(
   }
   for (const column of [...assembly.columns].reverse()) {
     for (let index = column.length - 1; index >= 0; index -= 1) {
-      const part = column[index]!;
-      if (isSideways(part)) drawTurned(part);
-      else
-        drawPart(
-          placedPen(part),
-          part,
-          assembly,
-          animatedBells && swings(part.def) && !covered.has(part.instanceId) && !leanOf(assembly, part),
-          0,
-          inflations[part.instanceId],
-        );
+      const whole = column[index]!;
+      if (isSideways(whole)) {
+        drawTurned(whole);
+        continue;
+      }
+      const part = trimmed(whole);
+      if (part === null) continue;
+      drawPart(
+        placedPen(part),
+        part,
+        assembly,
+        animatedBells && swings(part.def) && !covered.has(part.instanceId) && !leanOf(assembly, part),
+        0,
+        inflations[part.instanceId],
+      );
     }
   }
   // The shroud: glass over the engine in the builder, opaque once launched.
-  for (const shroud of shroudsOf(assembly, animatedBells)) drawShroud(g, shroud.cx, shroud.bottomY, shroud.heightM, shroud.diameterM, shroud.topDiameterM, animatedBells);
+  for (const shroud of shrouds) drawShroud(g, shroud.cx, shroud.bottomY, shroud.heightM, shroud.diameterM, shroud.topDiameterM, animatedBells);
   // Surface-mounted parts sit in front of their host.
   for (const part of assembly.overlays ?? []) drawOverlay(g, part);
 }

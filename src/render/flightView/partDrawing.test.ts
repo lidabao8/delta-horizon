@@ -42,9 +42,9 @@ describe('every kind of part reaches its own drawing', () => {
     expect(without.has(PALETTE.shroud)).toBe(false);
   });
 
-  it('after staging: the upper piece (engine on a spent decoupler, nothing below) has no shroud; the dropped piece keeps an empty cup', () => {
+  it('in flight a decoupler at the bottom keeps its shroud (2026-12-19: a dropped stage takes its decoupler); a dropped piece keeps an empty cup', () => {
     const upper = colorsFor([{ id: 'c', partId: 'capsule' }, { id: 'e', partId: 'engine-v' }, { id: 'd', partId: 'decoupler' }], true);
-    expect(upper.has(PALETTE.shroud)).toBe(false);
+    expect(upper.has(PALETTE.shroud)).toBe(true);
     const dropped = colorsFor([{ id: 'd', partId: 'decoupler' }, { id: 't', partId: 'tank' }, { id: 'e', partId: 'engine-a' }], true);
     expect(dropped.has(PALETTE.shroud)).toBe(true);
   });

@@ -11,6 +11,8 @@ export interface Shroud {
   readonly topDiameterM: number;
   /** The engines it covers (instance ids); none for the empty cup of a dropped stage. */
   readonly engineIds: readonly string[];
+  /** The decoupler it stands on. */
+  readonly decouplerId: string;
 }
 
 const TOUCH_M = 0.03;
@@ -60,13 +62,13 @@ export function shroudsOf(assembly: Assembly, inFlight: boolean): Shroud[] {
         );
         // A tapering decoupler is narrower toward its top: the foot takes its width at the foot's height.
         const footWidth = decoupler.diameterM * (1 + ((decoupler.topFraction ?? 1) - 1) * ((footM - decoupler.bottomM) / decoupler.heightM));
-        shrouds.push({ cx, bottomY: footM, heightM, diameterM: footWidth, topDiameterM: above ? above.diameterM : width, engineIds: engines.map((engine) => engine.instanceId) });
+        shrouds.push({ cx, bottomY: footM, heightM, diameterM: footWidth, topDiameterM: above ? above.diameterM : width, engineIds: engines.map((engine) => engine.instanceId), decouplerId: decoupler.instanceId });
       } else if (shieldOn(assembly, topM, cx, decoupler.diameterM)) {
         // A heat shield standing on the decoupler (2026-12-01): the shroud wraps its dish, from the decoupler's width up to the shield's.
         const shield = shieldOn(assembly, topM, cx, decoupler.diameterM)!;
-        shrouds.push({ cx, bottomY: topM, heightM: shield.heightM, diameterM: width, topDiameterM: shield.diameterM, engineIds: [] });
+        shrouds.push({ cx, bottomY: topM, heightM: shield.heightM, diameterM: width, topDiameterM: shield.diameterM, engineIds: [], decouplerId: decoupler.instanceId });
       } else if (inFlight && index === 0) {
-        shrouds.push({ cx, bottomY: topM, heightM: decoupler.diameterM * 0.45, diameterM: width, topDiameterM: width, engineIds: [] });
+        shrouds.push({ cx, bottomY: topM, heightM: decoupler.diameterM * 0.45, diameterM: width, topDiameterM: width, engineIds: [], decouplerId: decoupler.instanceId });
       }
     });
   }
