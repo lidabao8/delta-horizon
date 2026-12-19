@@ -13,8 +13,8 @@ import { neighborFace } from '../../sim/vessel/inflatableRules';
 import { smoothPen, withTier, type Tier } from '../parts/kit';
 import { drawBatteryCell, drawBatteryPack, drawFoldingWing, drawReactor, drawRtg, drawSolarCells, drawWingHousing } from '../parts/power';
 import { drawChutePack, drawDroguePack, drawHeatShield, drawInflatableShield, drawLegShape } from '../parts/recovery';
-import { drawBarometer, drawMagnetometer, drawSeismometer, drawThermometer } from '../parts/science';
-import { drawDecouplerCage, drawRadialDecoupler, drawRadialMount, drawShroud, drawSidePort, drawStackPort, drawStrut, drawStrutSpan, drawTank, drawTaperedDecoupler } from '../parts/structure';
+import { drawBarometer, drawDeepFieldCamera, drawMagnetometer, drawMediumSampler, drawSeismometer, drawThermometer } from '../parts/science';
+import { drawBeamSpan, drawDecouplerCage, drawRadialDecoupler, drawRadialMount, drawShroud, drawSidePort, drawStackPort, drawStrut, drawStrutSpan, drawTank, drawTaperedDecoupler } from '../parts/structure';
 import { shroudsOf } from './shrouds';
 import { leanGraphics, leanOf } from './lean';
 import { LEG_HOUSING_M, LEG_PAD_M, legPose, type LegPose } from './legs';
@@ -130,7 +130,8 @@ export function drawOverlay(g: Graphics, part: StackPart): void {
   const h = part.heightM;
   const bottom = part.centreM - h / 2;
   const def = part.def;
-  if (def.strut) {
+  if (def.beam) drawBeamSpan(g, cx, part.centreM, part.strutSpan ?? { x: 0, y: h }, w, def.beam.look);
+  else if (def.strut) {
     // A strut placed end to end (2026-11-30) is drawn along its span; an older one stands upright.
     if (part.strutSpan) drawStrutSpan(g, cx, part.centreM, part.strutSpan, w);
     else drawStrut(g, cx, bottom, h, w);
@@ -139,6 +140,8 @@ export function drawOverlay(g: Graphics, part: StackPart): void {
   else if (def.id === 'barometer') drawBarometer(g, cx, bottom, w, h);
   else if (def.id === 'magnetometer') drawMagnetometer(g, cx, bottom, w, h);
   else if (def.id === 'seismometer') drawSeismometer(g, cx, bottom, w, h);
+  else if (def.id === 'medium-sampler') drawMediumSampler(g, cx, bottom, w, h);
+  else if (def.id === 'deep-field-camera') drawDeepFieldCamera(g, cx, bottom, w, h);
   else if (def.solar) drawSolarCells(g, cx, bottom, w, h);
   else if (def.battery) drawBatteryCell(g, cx, bottom, w, h);
   else if (def.fuelCell) {
@@ -336,6 +339,7 @@ function drawPart(g: Graphics, part: StackPart, assembly: Assembly, bellApart = 
   else if (def.battery) drawBatteryPack(g, cx, y, h, d);
   else if (def.parachute?.drogue) drawDroguePack(g, cx, y, h, d);
   else if (def.parachute) drawChutePack(g, cx, y, h, d);
+  else if (def.beam) drawBeamSpan(g, cx, y + h / 2, part.strutSpan ?? { x: 0, y: h }, d, def.beam.look);
   else if (def.strut) {
     if (part.strutSpan) drawStrutSpan(g, cx, part.centreM, part.strutSpan, d);
     else drawStrut(g, cx, y, h, d);

@@ -44,6 +44,7 @@ const G: Record<string, Glyph> = {
   wheel: { fill: ['M12 4a8 8 0 1 0 .01 0z'], accent: ['M12 8a4 4 0 1 0 .01 0z'] },
   adapter: { fill: ['M8 4h8l4 16H4z'] },
   part: { fill: ['M6 6h12v12H6z'] },
+  truss: { fill: ['M3 5h18v2H3z', 'M3 17h18v2H3z'], stroke: ['M4 7l5 10 5-10 5 10'] },
 
   // App toolbar
   flightData: { fill: ['M4 18h3v-6H4zM10 18h3V8h-3zM16 18h3V4h-3z'] },

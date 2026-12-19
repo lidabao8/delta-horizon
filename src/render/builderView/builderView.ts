@@ -4,7 +4,7 @@ import type { Vec2 } from '../../sim/math/vec2';
 import { acrossSpanM, alongSpanM, type Assembly, type StackPart } from '../../sim/vessel/assemble';
 import { drawVessel, drawnX } from '../flightView/vesselGraphic';
 import { tierFor, type Tier } from '../parts/kit';
-import { drawStrutSpan } from '../parts/structure';
+import { drawBeamSpan, drawStrutSpan, type BeamLook } from '../parts/structure';
 import { inflatedBounds, inflatedDiameterM } from '../../sim/vessel/inflatableRules';
 
 /** Where a dragged part would snap, for the old drop marks (unused by the free builder, which shows the ghost instead). */
@@ -30,6 +30,9 @@ const AXIS_COLOR = 0x6fb3ff;
 
 /** A resize handle, by the side of the part's drawn box it sits on (2026-12-05: one on each side). */
 export type BuilderHandle = 'top' | 'bottom' | 'left' | 'right';
+
+/** A grip of a part placed end to end (2026-12-19): its first end, its second end, or (a beam or panel) either side, for its width. */
+export type SpanGrip = 'a' | 'b' | 'left' | 'right';
 
 /** Centre of mass full and empty, and the first stage's centre of thrust, in drawing metres. */
 export interface BuilderMarkers {
@@ -61,7 +64,7 @@ export interface BuilderFrame {
   /** Parts the staging list points at (hovered or dragged), outlined (2026-12-05). */
   readonly highlightIds?: readonly string[];
   /** A strut being placed (2026-11-30): its first end and the pointer, in the rocket's drawing metres (the same point until the first end is set). */
-  readonly strutPreview?: { readonly a: Vec2; readonly b: Vec2 } | null;
+  readonly strutPreview?: { readonly a: Vec2; readonly b: Vec2; readonly look?: BeamLook; readonly widthM?: number } | null;
   /** In mirror mode the other half of what is being placed, on the other side of the rocket. */
   readonly ghostTwin?: { readonly assembly: Assembly; readonly offset: Vec2; readonly snapped: boolean } | null;
   /** Loose sections left on the workbench, each drawn with its drawing origin at `offset`. */
@@ -189,6 +192,13 @@ export class BuilderView {
     return pickStackPart([...assembly.sideParts, ...assembly.allParts.filter((p) => p.column >= 0)], point, slackM);
   }
 
+  /** The grip of a part placed end to end under a point (drawing metres), if any (2026-12-19). */
+  spanGripAt(part: StackPart, point: Vec2): SpanGrip | null {
+    const reach = (HANDLE_PX + 5) / this.zoom;
+    for (const [grip, at] of spanGrips(part)) if (Math.abs(point.x - at.x) <= reach && Math.abs(point.y - at.y) <= reach) return grip;
+    return null;
+  }
+
   /** The resize handle of `part` under a point, if any: one in the middle of each side of its drawn box. */
   handleAt(part: StackPart, point: Vec2): BuilderHandle | null {
     const reach = (HANDLE_PX + 5) / this.zoom;
@@ -225,6 +235,9 @@ export class BuilderView {
 
     const selected = frame.assembly.allParts.find((part) => part.instanceId === frame.selectedId);
     if (selected) drawSelection(g, selected, frame.selectedIsTank, { x: 0, y: 0 }, px);
+    // A selected part placed end to end (2026-12-19): outlined along its span, with its grips.
+    const spanSelected = (frame.assembly.overlays ?? []).find((part) => part.instanceId === frame.selectedId && part.strutSpan);
+    if (spanSelected) drawSpanSelection(g, spanSelected, { x: 0, y: 0 }, px);
 
     // Milestone F: each packed Inflatable Sphere shows the sphere it will become, dashed, where the overlap check puts it.
     for (const part of frame.assembly.allParts) {
@@ -256,7 +269,9 @@ export class BuilderView {
     if (frame.strutPreview) {
       const { a, b } = frame.strutPreview;
       if (Math.hypot(b.x - a.x, b.y - a.y) > 1e-6) {
-        drawStrutSpan(g, (a.x + b.x) / 2, (a.y + b.y) / 2, { x: b.x - a.x, y: b.y - a.y }, 0.125);
+        const preview = frame.strutPreview;
+        if (preview.look) drawBeamSpan(g, (a.x + b.x) / 2, (a.y + b.y) / 2, { x: b.x - a.x, y: b.y - a.y }, preview.widthM ?? 0.5, preview.look);
+        else drawStrutSpan(g, (a.x + b.x) / 2, (a.y + b.y) / 2, { x: b.x - a.x, y: b.y - a.y }, 0.125);
         g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 1.5 * px, color: SELECT_COLOR, alpha: 0.7 });
       }
       for (const end of [a, b]) g.circle(end.x, end.y, 6 * px).stroke({ width: 2 * px, color: SELECT_COLOR });
@@ -491,5 +506,43 @@ function drawSelection(g: Graphics, part: StackPart, handles: boolean, offset: V
   const size = HANDLE_PX * px;
   for (const [, { x, y }] of handlePoints(part)) {
     g.rect(x + offset.x - size, y + offset.y - size, 2 * size, 2 * size).fill(SELECT_COLOR).stroke({ width: 1.5 * px, color: 0x0b0f17 });
+  }
+}
+
+/** The grips of a part placed end to end (drawing metres): its two ends, and for a beam or panel the middle of each long side. */
+export function spanGrips(part: StackPart): [SpanGrip, Vec2][] {
+  if (!part.strutSpan) return [];
+  const cx = drawnX(part);
+  const { x: sx, y: sy } = part.strutSpan;
+  const grips: [SpanGrip, Vec2][] = [
+    ['a', { x: cx - sx / 2, y: part.centreM - sy / 2 }],
+    ['b', { x: cx + sx / 2, y: part.centreM + sy / 2 }],
+  ];
+  if (!part.def.beam) return grips;
+  const length = Math.hypot(sx, sy) || 1;
+  const nx = (-sy / length) * (part.diameterM / 2);
+  const ny = (sx / length) * (part.diameterM / 2);
+  grips.push(['left', { x: cx + nx, y: part.centreM + ny }], ['right', { x: cx - nx, y: part.centreM - ny }]);
+  return grips;
+}
+
+/** The selection of a part placed end to end: an outline turned with its span, and its grips (round at the ends, square at the sides). */
+function drawSpanSelection(g: Graphics, part: StackPart, offset: Vec2, px: number): void {
+  if (!part.strutSpan) return;
+  const cx = drawnX(part) + offset.x;
+  const cy = part.centreM + offset.y;
+  const { x: sx, y: sy } = part.strutSpan;
+  const length = Math.hypot(sx, sy) || 1;
+  const ux = sx / length;
+  const uy = sy / length;
+  const half = length / 2 + 2 * px;
+  const across = part.diameterM / 2 + 2 * px;
+  const corner = (s: number, t: number): [number, number] => [cx + ux * s - uy * t, cy + uy * s + ux * t];
+  const outline = [corner(-half, -across), corner(half, -across), corner(half, across), corner(-half, across)];
+  g.poly(outline.flat()).stroke({ width: 2 * px, color: SELECT_COLOR });
+  const size = HANDLE_PX * px;
+  for (const [grip, at] of spanGrips(part)) {
+    if (grip === 'a' || grip === 'b') g.circle(at.x + offset.x, at.y + offset.y, size * 1.1).fill(SELECT_COLOR).stroke({ width: 1.5 * px, color: 0x0b0f17 });
+    else g.rect(at.x + offset.x - size, at.y + offset.y - size, 2 * size, 2 * size).fill(SELECT_COLOR).stroke({ width: 1.5 * px, color: 0x0b0f17 });
   }
 }

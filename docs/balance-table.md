@@ -3,7 +3,7 @@
 > Generated from `data/*.json` by `src/sim/career/balanceTable.ts`. Do not edit by hand: run
 > `UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts` after a data change. The test fails while this file is stale.
 
-**82 parts, 60 tech nodes (68543 science in all), 17 milestones.**
+**90 parts, 60 tech nodes (68543 science in all), 17 milestones.**
 
 ## Parts
 
@@ -28,6 +28,12 @@
 | Resistojet | 40 | ₣1,500 | 0.5 × 0.5 | 0.4 kN, Isp 600/150 s; draws 300 W | Electric propulsion |
 | Fairing | 60 | ₣600 | 1.25 × 1.5 | fairing | Side boosters |
 | Strut | 12 | ₣80 | 0.125 × 1 | strut | Side boosters |
+| Truss | 40 | ₣150 | 0.5 × 2 | structural truss, braces 900 kN; up to 20 m long, 0.25–2 m wide | Side boosters |
+| Girder | 60 | ₣120 | 0.25 × 2 | structural girder, braces 1200 kN; up to 20 m long, 0.125–1 m wide | Side boosters |
+| Box Frame | 30 | ₣100 | 1 × 1 | structural frame, braces 500 kN; up to 10 m long, 0.25–4 m wide | Side boosters |
+| Pipe | 6 | ₣30 | 0.125 × 1 | cosmetic pipe; up to 20 m long, 0.0625–0.5 m wide | Side boosters |
+| Hull Panel | 15 | ₣40 | 1 × 1 | cosmetic panel; up to 10 m long, 0.0625–4 m wide | Side boosters |
+| Foil Panel | 5 | ₣30 | 1 × 1 | cosmetic foil; up to 10 m long, 0.0625–4 m wide | Side boosters |
 | Heat Shield | 200 | ₣1,200 | 1 × 0.25 | ablator 50% of mass | Re-entry |
 | Inflatable Heat Shield | 150 | ₣4,000 | 1 × 0.25 | ablator 50% of mass; inflates to 3.25 m | Aerobraking |
 | Nose Cone | 40 | ₣200 | 1 × 0.75 |  | Side boosters |
@@ -41,6 +47,8 @@
 | Thermometer | 10 | ₣300 | 0.25 × 0.125 | Thermometer: base 8, cap 8, sent 50% (landed, lowAir, highAir, lowSpace; biomes landed, lowSpace) | Basic instruments |
 | Barometer | 10 | ₣400 | 0.25 × 0.125 | Barometer: base 12, cap 12, sent 50% (landed, lowAir, highAir; biomes landed, lowAir) | Basic instruments |
 | Magnetometer | 15 | ₣900 | 0.25 × 0.125 | Magnetometer: base 16, cap 20, sent 50% (highAir, lowSpace, highSpace; biomes none) | Magnetic fields |
+| Medium Sampler | 20 | ₣2,500 | 0.25 × 0.125 | Interstellar medium sample: base 12, cap 16, sent 50% (lowSpace, highSpace; biomes none) | Magnetic sails |
+| Deep Field Camera | 20 | ₣2,500 | 0.25 × 0.125 | Far-out observation: base 12, cap 15, sent 100% (lowSpace, highSpace; biomes none) | Relativistic navigation |
 | Seismometer | 30 | ₣1,200 | 0.25 × 0.125 | Seismometer: base 24, cap 30, sent 50% (landed; biomes landed) | Surface science |
 | Probe Core | 60 | ₣1,500 | 1 × 0.5 | probe, 25 W (+30 W SAS); battery 100 kJ; radio 30 Mm | Probes |
 | Battery Pack | 90 | ₣1,200 | 1 × 0.5 | battery 1.5 MJ | Solar power |
@@ -110,7 +118,7 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Deep throttling | 45 | Stability system | orbit | thrust limit down to 10% |
 | Vacuum engine | 45 | Staging, Wider tanks, Stability system | reachSpace | Vacuum Engine |
 | Lander engine | 90 | Deep throttling | lumenFlyby | Lander Engine |
-| Side boosters | 45 | Staging, Heavy tanks | orbit | Radial Decoupler, Nose Cone, Strut, Fairing |
+| Side boosters | 45 | Staging, Heavy tanks | orbit | Radial Decoupler, Nose Cone, Strut, Fairing, Truss, Girder, Box Frame, Pipe, Hull Panel, Foil Panel |
 | Landing legs | 90 | Lander engine | — | Landing Leg |
 | Docking | 160 | Orbital navigation | orbit | Docking Port, Side Docking Port, RCS Block, SAS target, SAS antiTarget |
 | Basic instruments | 5 | Sounding rockets | — | Thermometer, Barometer |
@@ -149,9 +157,9 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Production: kilograms | 2200 | Production: grams | — | Accelerator Ring V |
 | Beam-core drive | 2500 | Penning traps III, Production: kilograms | — | Beam-Core Drive |
 | Production: tons | 2000 | Production: kilograms | — | Accelerator Ring VI |
-| Relativistic navigation | 2800 | Beam-core drive | — | Interstellar Probe Core |
+| Relativistic navigation | 2800 | Beam-core drive | — | Interstellar Probe Core, Deep Field Camera |
 | Whipple shields | 2800 | Beam-core drive | — | Whipple Shield, Whipple Shield L |
-| Magnetic sails | 3200 | Relativistic navigation, Deep space network | — | Magnetic Sail Coil |
+| Magnetic sails | 3200 | Relativistic navigation, Deep space network | — | Magnetic Sail Coil, Medium Sampler |
 | Light sails | 3200 | Relativistic navigation | — | Light Sail |
 | Laser arrays I | 3600 | Light sails | — | Laser Array I |
 | Interstellar probes | 3600 | Light sails, Deep space network | — | Light Sail L |

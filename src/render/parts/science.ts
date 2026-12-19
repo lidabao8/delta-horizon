@@ -7,7 +7,9 @@ import { lod, type Pen } from './kit';
  * - thermometer: an old mercury thermometer laid along a white scale, with its red bulb and column and the graduations;
  * - barometer: an aneroid gauge in a brass bezel, with a needle, and vents either side;
  * - magnetometer: a copper fluxgate coil between dark end caps, with a blue label;
- * - seismometer: a silver sensor dome on a base ring, with its cable to a connector.
+ * - seismometer: a silver sensor dome on a base ring, with its cable to a connector;
+ * - medium sampler (2026-12-19): a gold-foil collection funnel facing forward, into a sample canister;
+ * - deep field camera (2026-12-19): a dark lens barrel with a sunshade and a blue glint on the glass.
  * `cx` the centre, `bottom` the base, `w` wide, `h` tall.
  */
 
@@ -100,4 +102,24 @@ export function drawSeismometer(g: Pen, cx: number, bottom: number, w: number, h
   // The cable to its connector.
   g.rect(cx + r, base, w * 0.12, h * 0.05).fill(PALETTE.metalBlack);
   g.rect(cx + r + w * 0.1, base - h * 0.05, w * 0.06, h * 0.16).fill(PALETTE.accentOrange);
+}
+
+export function drawMediumSampler(g: Pen, cx: number, bottom: number, w: number, h: number): void {
+  mountPlate(g, cx, bottom, w, h);
+  const y = bottom + h / 2;
+  // The canister at the left, and the funnel opening to the right (wide mouth, gold foil).
+  g.roundRect(cx - w * 0.38, y - h * 0.18, w * 0.3, h * 0.36, h * 0.08).fill(PALETTE.metalDark);
+  g.poly([cx - w * 0.1, y - h * 0.1, cx + w * 0.38, y - h * 0.32, cx + w * 0.38, y + h * 0.32, cx - w * 0.1, y + h * 0.1]).fill(PALETTE.foilGold);
+  if (lod(1)) g.rect(cx + w * 0.34, y - h * 0.32, w * 0.04, h * 0.64).fill(PALETTE.metalBlack);
+  if (lod(2)) g.circle(cx - w * 0.23, y, h * 0.06).fill(PALETTE.accentAmber);
+}
+
+export function drawDeepFieldCamera(g: Pen, cx: number, bottom: number, w: number, h: number): void {
+  mountPlate(g, cx, bottom, w, h);
+  const y = bottom + h / 2;
+  // The barrel, its sunshade a little wider at the front, and the lens.
+  g.roundRect(cx - w * 0.36, y - h * 0.2, w * 0.5, h * 0.4, h * 0.06).fill(PALETTE.metalBlack);
+  g.rect(cx + w * 0.14, y - h * 0.28, w * 0.2, h * 0.56).fill(PALETTE.metalDark);
+  g.ellipse(cx + w * 0.34, y, w * 0.04, h * 0.24).fill(PALETTE.accentBlue);
+  if (lod(2)) g.circle(cx + w * 0.34, y - h * 0.08, h * 0.05).fill(PALETTE.glassPale);
 }

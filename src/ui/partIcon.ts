@@ -20,6 +20,7 @@ export function partIconName(def: PartDef): string {
   if (def.reactionWheel) return 'wheel';
   if (def.light) return 'light';
   if (def.fairing) return 'fairing';
+  if (def.beam || def.strut) return 'truss';
   if (def.tank) return 'tank';
   return 'part';
 }

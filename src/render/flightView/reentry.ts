@@ -15,7 +15,7 @@ import { profile } from '../partLighting';
 const hulls = new WeakMap<Assembly, Vec2[]>();
 
 /** Parts left out of the outline: thin or flat ones, which would give the effects stray corners and lines. */
-const leftOut = (part: StackPart): boolean => Boolean(part.def.overlay || part.def.leg || part.def.solar || part.def.antenna || part.def.strut || part.def.radiator || part.def.rcs || part.def.launchClamp);
+const leftOut = (part: StackPart): boolean => Boolean(part.def.overlay || part.def.leg || part.def.solar || part.def.antenna || part.def.strut || part.def.beam || part.def.radiator || part.def.rcs || part.def.launchClamp);
 
 export function vesselOutline(assembly: Assembly): Vec2[] {
   const known = hulls.get(assembly);

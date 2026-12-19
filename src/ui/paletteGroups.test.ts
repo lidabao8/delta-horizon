@@ -9,7 +9,7 @@ describe('the parts grid model', () => {
     const model = paletteModel(catalog.partList, new Set());
     expect(model.flatMap((group) => group.entries.map((entry) => entry.id)).sort()).toEqual(catalog.partList.filter((part) => !part.retired).map((part) => part.id).sort());
     expect(model.flatMap((group) => group.entries.map((entry) => entry.id))).not.toContain('engine-g');
-    expect(model.map((group) => group.group)).toEqual(['Command', 'Propellant', 'Engines', 'Coupling', 'Utility', 'Power and radio', 'Science']);
+    expect(model.map((group) => group.group)).toEqual(['Command', 'Propellant', 'Engines', 'Coupling', 'Structure', 'Utility', 'Power and radio', 'Science']);
   });
 
   it('sorts by what a part is', () => {
@@ -17,6 +17,10 @@ describe('the parts grid model', () => {
     expect([group('capsule'), group('tank'), group('engine-a'), group('radial-decoupler'), group('docking-port'), group('parachute'), group('landing-leg'), group('nose-cone'), group('rcs-block')]).toEqual([
       'Command', 'Propellant', 'Engines', 'Coupling', 'Coupling', 'Utility', 'Utility', 'Utility', 'Utility',
     ]);
+  });
+
+  it('puts the strut, beams and panels in Structure (2026-12-19)', () => {
+    for (const id of ['strut', 'truss', 'girder', 'box-frame', 'pipe', 'hull-panel', 'foil-panel']) expect(groupOf(catalog.parts[id]!)).toBe('Structure');
   });
 
   it('marks locked parts and says what is needed, and gives figures for the others', () => {

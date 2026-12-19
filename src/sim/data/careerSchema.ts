@@ -72,6 +72,8 @@ const ScienceBodySchema = z.strictObject({
   lowAirBelowM: positive.optional(),
   /** Below this height space is "low"; above it, "high". */
   lowSpaceBelowM: positive,
+  /** 2026-12-19: only these experiments pay here (the space between the stars: its own two). Absent: every experiment. */
+  experiments: z.array(z.string().min(1)).min(1).optional(),
 });
 
 /** The game's rules (Milestone 8a): chosen when a game is created and fixed after. Standard is today's game exactly. */

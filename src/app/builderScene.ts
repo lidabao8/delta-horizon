@@ -1,8 +1,9 @@
 import { withStoredPlaces } from '../sim/vessel/placement';
-import { isSurfaceMounted } from '../sim/vessel/surfaceMount';
+import { isSpanPart, isSurfaceMounted } from '../sim/vessel/surfaceMount';
 import { twinOnTable } from './builderTwins';
-import { beyond, growthOf, flipped, lift, moveParts, pairTwins, newPiece, placedParts, placeStrut, removeParts, renamed, reorient, resizePlaced, rootOf, turned, twinOf, rectsOf, type Retreed } from '../sim/vessel/freeBuilder';
-import type { BuilderHandle, BuilderMarkers, BuilderView } from '../render/builderView/builderView';
+import { beyond, growthOf, flipped, lift, moveParts, pairTwins, newPiece, placedParts, placeStrut, removeParts, renamed, reorient, resizePlaced, respan, SPAN_TURN_RAD, rootOf, turned, twinOf, rectsOf, type Retreed } from '../sim/vessel/freeBuilder';
+import type { BuilderHandle, BuilderMarkers, BuilderView, SpanGrip } from '../render/builderView/builderView';
+import type { BeamLook } from '../render/parts/structure';
 import { boundsOf, boxesOverlap, crossesAxis, FINE_GRID_M, GRID_M, gridMove, movedBox, type Box } from './builderGrid';
 import { regroup, tablePartsOf, type TablePart } from './builderRegroup';
 import { isTuck } from '../sim/vessel/tuck';
@@ -101,7 +102,9 @@ type Gesture =
     }
   | { readonly kind: 'pressLoose'; readonly index: number; readonly startX: number; readonly startY: number }
   | { readonly kind: 'carry' }
-  | { readonly kind: 'strut'; readonly startX: number; readonly startY: number; dragging: boolean };
+  | { readonly kind: 'strut'; readonly startX: number; readonly startY: number; dragging: boolean }
+  /** A grip of a selected beam, panel or strut dragged (2026-12-19): an end moves that end, a side grip changes a beam's width. */
+  | { readonly kind: 'span'; readonly partId: string; readonly grip: SpanGrip; moved: boolean };
 
 const snap = (value: number, step: number): number => Math.round(value / step) * step;
 
@@ -163,7 +166,7 @@ export class BuilderScene {
   private continuousTag: string | null = null;
   private engineerPanelOpen = false;
   /** Placing a strut end to end (2026-11-30): null when not; otherwise its first end once set, in place coordinates. */
-  private strutMode: { a: Vec2 | null } | null = null;
+  private strutMode: { a: Vec2 | null; readonly partId: string } | null = null;
   private active = false;
   private fitted = false;
   /** The body the engineer's panel measures TWR and sea-level figures against. */
@@ -462,9 +465,11 @@ export class BuilderScene {
    * pause key or a right click cancels.
    */
   private startStrutMode(partId: string): boolean {
-    if (!this.sim.catalog.parts[partId]?.strut) return false;
-    this.strutMode = this.strutMode ? null : { a: null };
-    if (this.strutMode) this.say('Strut: click its first end, then click (or drag to) its second end. Esc cancels.');
+    const def = this.sim.catalog.parts[partId];
+    if (!isSpanPart(def)) return false;
+    // Beams and panels (2026-12-19) are placed the same way; picking another one switches to it.
+    this.strutMode = this.strutMode?.partId === partId ? null : { a: null, partId };
+    if (this.strutMode) this.say(`${def!.name}: click its first end, then click (or drag to) its second end. Esc cancels.`);
     return true;
   }
 
@@ -485,15 +490,16 @@ export class BuilderScene {
   private finishStrut(b: Vec2): void {
     const a = this.strutMode?.a;
     if (!a) return;
-    let result = placeStrut(this.design, this.sim.catalog, a, b);
+    const partId = this.strutMode!.partId;
+    let result = placeStrut(this.design, this.sim.catalog, a, b, partId);
     if (!result.ok) {
-      this.say(`No strut: ${result.reason}.`);
-      this.strutMode = { a: null };
+      this.say(`Not placed: ${result.reason}.`);
+      this.strutMode = { a: null, partId };
       return;
     }
     // In mirror mode a strut off the centre line gets its twin on the other side.
     if (this.symmetric && Math.abs(a.x + b.x) > 0.1) {
-      const twin = placeStrut(result.rocket, this.sim.catalog, { x: -a.x, y: a.y }, { x: -b.x, y: b.y });
+      const twin = placeStrut(result.rocket, this.sim.catalog, { x: -a.x, y: a.y }, { x: -b.x, y: b.y }, partId);
       if (twin.ok) result = { ...twin, rocket: pairTwins(twin.rocket, result.ids, twin.ids), loose: [...result.loose, ...twin.loose] };
     }
     this.strutMode = null;
@@ -1259,6 +1265,13 @@ export class BuilderScene {
       }
     }
     const selected = massParts(assembly).find((part) => part.instanceId === this.selectedId);
+    // A selected beam, panel or strut placed end to end (2026-12-19) has a grip at each end, and a beam one on each side.
+    const grip = selected?.strutSpan && isSpanPart(selected.def) ? this.view.spanGripAt(selected, local) : null;
+    if (selected && grip) {
+      this.gesture = { kind: 'span', partId: selected.instanceId, grip, moved: false };
+      this.continuousTag = null;
+      return;
+    }
     const handle = selected?.def.tank || selected?.def.resize ? this.view.handleAt(selected, local) : null;
     if (selected && handle) {
       this.gesture = { kind: 'resize', handle, partId: selected.instanceId };
@@ -1337,6 +1350,9 @@ export class BuilderScene {
       gesture.lastY = event.clientY;
     } else if (gesture.kind === 'strut') {
       if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > DRAG_THRESHOLD_PX) gesture.dragging = true;
+    } else if (gesture.kind === 'span') {
+      gesture.moved = true;
+      this.dragSpanGrip(gesture.partId, gesture.grip, event.clientX, event.clientY);
     } else if (gesture.kind === 'carry') {
       if (this.carry && !this.carry.moved) this.carry.moved = true;
     } else if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > DRAG_THRESHOLD_PX) {
@@ -1478,6 +1494,7 @@ export class BuilderScene {
         stageCount: loose ? 0 : this.stagingRows().length,
         canDelete: true,
         canTurn: !staysUpright(part.def),
+        ...(part.def.beam && part.strutSpan ? { turnStepDeg: Math.round((SPAN_TURN_RAD * 180) / Math.PI) } : {}),
         mirrored: instance?.mirror !== undefined,
         minThrustLimit: this.rules.minThrustLimit,
         // Parts an action group can do something with (Milestone UX).
@@ -1886,6 +1903,12 @@ export class BuilderScene {
       this.drop(event);
       return;
     }
+    if (gesture.kind === 'span') {
+      // What now touches or no longer touches a structural beam joins the rocket or comes loose, folded into the same undo step.
+      this.gesture = null;
+      if (gesture.moved) this.settleSpanEdit();
+      return;
+    }
     if (gesture.kind === 'strut') {
       // The end of a drag sets the second end; a click leaves the first end set and waits for a second click.
       this.gesture = null;
@@ -1926,12 +1949,65 @@ export class BuilderScene {
   }
 
   /** The strut being placed, from its first end to the pointer, in the rocket's drawing metres; or where its first end would go. */
-  private strutPreview(): { a: Vec2; b: Vec2 } | null {
+  private strutPreview(): { a: Vec2; b: Vec2; look?: BeamLook; widthM: number } | null {
     if (!this.strutMode) return null;
     const anchor = this.anchorOf(this.design);
     const b = this.strutPoint(this.cursor.x, this.cursor.y);
     const a = this.strutMode.a ?? b;
-    return { a: { x: a.x + anchor.x, y: a.y + anchor.y }, b: { x: b.x + anchor.x, y: b.y + anchor.y } };
+    const def = this.sim.catalog.parts[this.strutMode.partId];
+    const look = def?.beam ? { look: def.beam.look } : {};
+    return { a: { x: a.x + anchor.x, y: a.y + anchor.y }, b: { x: b.x + anchor.x, y: b.y + anchor.y }, widthM: def?.beam ? def.diameterM : 0.125, ...look };
+  }
+
+  /**
+   * A grip of a placed beam, panel or strut dragged to the pointer (2026-12-19). An end grip moves that end to the pointer, snapped
+   * to the grid (Shift: the finer grid), and the other end stays: so the part takes any length and any angle. A side grip sets a
+   * beam's width, evenly about its centre line, in grid steps. A mirror twin follows the mirror way.
+   */
+  private dragSpanGrip(partId: string, grip: SpanGrip, clientX: number, clientY: number): void {
+    const instance = this.design.parts.find((part) => part.id === partId);
+    const def = instance ? this.sim.catalog.parts[instance.partId] : undefined;
+    if (!instance?.place || !def || instance.params?.strutDx === undefined) return;
+    const half = { x: instance.params.strutDx / 2, y: (instance.params.strutDy ?? 0) / 2 };
+    const a = { x: instance.place.x - half.x, y: instance.place.y - half.y };
+    const b = { x: instance.place.x + half.x, y: instance.place.y + half.y };
+    const pointer = this.strutPoint(clientX, clientY);
+    let ends = { a, b };
+    let widthM: number | undefined;
+    if (grip === 'a') ends = { a: pointer, b };
+    else if (grip === 'b') ends = { a, b: pointer };
+    else if (def.beam) {
+      // The pointer's distance from the centre line, taken unsnapped, then the width snapped to the grid.
+      const anchor = this.anchorOf(this.design);
+      const offset = this.rocketOffset(this.design);
+      const raw = this.view.toMetres(clientX, clientY);
+      const p = { x: raw.x - offset.x - anchor.x, y: raw.y - offset.y - anchor.y };
+      const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const across = Math.abs(((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / length);
+      const step = this.snapTankSizes() ? this.gridStepM() / 2 : FREE_SIZE_STEP_M;
+      widthM = Math.min(def.beam.maxWidthM, Math.max(def.beam.minWidthM, snap(2 * across, step)));
+    } else return;
+    if (Math.hypot(ends.b.x - ends.a.x, ends.b.y - ends.a.y) < 0.1) return;
+    let result = respan(this.design, this.sim.catalog, partId, ends.a, ends.b, widthM);
+    const twinId = instance.mirror;
+    if (result.ok && twinId !== undefined && result.rocket.parts.some((part) => part.id === twinId)) {
+      const twin = respan(result.rocket, this.sim.catalog, twinId, { x: -ends.a.x, y: ends.a.y }, { x: -ends.b.x, y: ends.b.y }, widthM);
+      if (twin.ok) result = { ...twin, ids: result.ids };
+    }
+    if (!result.ok) {
+      this.say(`It does not fit: ${result.reason}.`);
+      return;
+    }
+    this.edit(restage(this.design, result.rocket, this.sim.catalog), `span-${partId}`);
+  }
+
+  /** After a grip drag: works out the rocket and the loose parts again, in the same undo step as the drag. */
+  private settleSpanEdit(): void {
+    const present = this.history.present;
+    const next = this.settled(this.tableParts(present), present, BuilderScene.rootIdOf(present), present.blank ? [] : present.design.parts.map((part) => part.id));
+    if (next.design === present.design && next.loose === present.loose && next.rocket === present.rocket) return;
+    this.history = amend(this.history, next);
+    this.onChange(next);
   }
 
   /** The parts picked by a drag rectangle: placed parts and loose ones, by their ids and indices. */

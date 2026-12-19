@@ -25,6 +25,8 @@ export interface BuilderMenuFacts {
   readonly canDelete: boolean;
   /** Whether the part can be turned and flipped (legs, clamps and side ports stay upright). */
   readonly canTurn?: boolean;
+  /** A beam or panel (2026-12-19): it turns by this many degrees, not a quarter. */
+  readonly turnStepDeg?: number;
   readonly mirrored: boolean;
   /** The lowest thrust limit research allows (0 in Sandbox). */
   readonly minThrustLimit: number;
@@ -106,8 +108,8 @@ export function builderMenuModel(facts: BuilderMenuFacts): BuilderMenuModel {
   }
   if (facts.canTurn) {
     items.push(
-      { label: 'Turn left a quarter (E)', action: { kind: 'turn' } },
-      { label: 'Turn right a quarter (Q)', action: { kind: 'turnBack' } },
+      { label: `Turn left ${facts.turnStepDeg !== undefined ? `${facts.turnStepDeg}°` : 'a quarter'} (E)`, action: { kind: 'turn' } },
+      { label: `Turn right ${facts.turnStepDeg !== undefined ? `${facts.turnStepDeg}°` : 'a quarter'} (Q)`, action: { kind: 'turnBack' } },
       { label: 'Flip (F)', action: { kind: 'flip' } },
     );
   }

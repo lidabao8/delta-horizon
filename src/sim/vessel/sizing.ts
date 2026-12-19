@@ -78,8 +78,15 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
   }
 
   // A strut placed end to end (2026-11-30): as long as its span; its mass and strength stay the catalog's.
-  const strutSpan = def.strut && params.strutDx !== undefined ? { x: params.strutDx, y: params.strutDy ?? 0 } : undefined;
-  if (strutSpan) heightM = Math.max(def.diameterM, Math.hypot(strutSpan.x, strutSpan.y));
+  const strutSpan = (def.strut || def.beam) && params.strutDx !== undefined ? { x: params.strutDx, y: params.strutDy ?? 0 } : undefined;
+  if (strutSpan && def.strut) heightM = Math.max(def.diameterM, Math.hypot(strutSpan.x, strutSpan.y));
+  // A beam or panel (2026-12-19): as long as its span (its catalog length when it has none) and as wide as its params say; its mass
+  // scales from the catalog's figure by length and by width.
+  if (def.beam) {
+    diameterM = Math.min(def.beam.maxWidthM, Math.max(def.beam.minWidthM, params.diameterM ?? def.diameterM));
+    heightM = strutSpan ? Math.max(0.0625, Math.hypot(strutSpan.x, strutSpan.y)) : def.heightM;
+    if (diameterM !== def.diameterM || heightM !== def.heightM) dryMassKg = def.dryMassKg * (heightM / def.heightM) * (diameterM / def.diameterM);
+  }
 
   // An inflatable heat shield the stage key has inflated (Milestone 12t): wide, with the same mass.
   if (def.heatShield?.inflatedDiameterM && params.inflated) diameterM = def.heatShield.inflatedDiameterM;

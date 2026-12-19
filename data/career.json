@@ -825,7 +825,7 @@
           }
         ]
       },
-      "neighborhood": {"sponsorshipMultiplier": 6, "situations": {"lowSpace": 500, "highSpace": 900}, "lowSpaceBelowM": 2000000000000000},
+      "neighborhood": {"sponsorshipMultiplier": 6, "situations": {"lowSpace": 500, "highSpace": 900}, "lowSpaceBelowM": 2000000000000000, "experiments": ["mediumSample", "farObservation"]},
       "kindle": {"sponsorshipMultiplier": 6, "situations": {"lowSpace": 30, "highSpace": 15}, "lowSpaceBelowM": 1000000000},
       "spark": {"sponsorshipMultiplier": 6, "situations": {"lowSpace": 30, "highSpace": 15}, "lowSpaceBelowM": 500000000},
       "tinder": {"sponsorshipMultiplier": 12, "situations": {"landed": 40, "lowAir": 25, "highAir": 25, "lowSpace": 25, "highSpace": 18}, "lowAirBelowM": 20000, "lowSpaceBelowM": 150000},
