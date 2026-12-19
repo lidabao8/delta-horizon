@@ -174,30 +174,45 @@ describe('picking up and setting down without a root (2026-12-11)', () => {
     expect(built.design.parts.find((part) => part.id === 'bt-l')!.mirror).toBe('bt-r');
   });
 
-  it('a part set down across the axis goes down alone; the twin picked up with it goes back where it was, never lost', () => {
+  it('a part set down on the axis goes down alone, and the twin picked up with it goes (2026-12-19)', () => {
     const { built, at, pickUp, setDown } = driven();
-    const twinWas = at('bt-r');
-    const count = built.design.parts.length + built.workbench.loose.length;
-    pickUp('bt-l');
-    setDown(0.04, 30);
-    expect(built.design.parts.length + built.workbench.loose.length).toBe(count);
-    expect(at('bt-r').x).toBeCloseTo(twinWas.x, 9);
-    expect(at('bt-l').x).toBeCloseTo(0, 9);
-  });
-
-  it('a part set down on the axis keeps its twin: moved off the axis again, the old twin follows, and no third part appears (2026-12-16)', () => {
-    const { built, at, pickUp, setDown } = driven();
-    const count = built.design.parts.length + built.workbench.loose.length;
-    pickUp('bt-l');
-    setDown(0.04, 30);
     const ids = () => [...built.design.parts, ...built.workbench.loose.flatMap((piece) => piece.blueprint.parts)].map((part) => part.id);
     const before = ids();
     pickUp('bt-l');
+    setDown(0.04, 30);
+    expect(ids().sort()).toEqual(before.filter((id) => id !== 'bt-r').sort());
+    expect(at('bt-l').x).toBeCloseTo(0, 9);
+    expect(built.design.parts.find((part) => part.id === 'bt-l')?.mirror).toBeUndefined();
+  });
+
+  it('while carrying, the table is shown exactly as setting the piece down there makes it (2026-12-19)', () => {
+    const { built, inside, at, pickUp, setDown } = driven();
+    const place = at('bt-l');
+    pickUp('bt-l');
+    inside.cursor = { x: place.x - 2, y: place.y };
+    inside.shiftDown = true;
+    const carrying = built as unknown as { carry: { moved: boolean }; previewFor(carry: unknown): Workbench | null };
+    carrying.carry.moved = true;
+    const preview = carrying.previewFor(carrying.carry)!;
+    expect(preview).not.toBeNull();
+    setDown(place.x - 2, place.y);
+    const shape = (wb: Workbench) => inside.tableParts(wb).map((part) => [part.id, part.place.x, part.place.y]).sort();
+    expect(shape(preview)).toEqual(shape(built.workbench));
+  });
+
+  it('a part moved off the axis again gets one new twin: never a third part (2026-12-16, 2026-12-19)', () => {
+    const { built, inside, at, pickUp, setDown } = driven();
+    const all = () => inside.tableParts(built.workbench);
+    const count = all().length;
+    pickUp('bt-l');
+    setDown(0.04, 30);
+    expect(all().length).toBe(count - 1);
+    pickUp('bt-l');
     setDown(-6, 30);
-    expect(built.design.parts.length + built.workbench.loose.length).toBe(count);
-    expect(ids().sort()).toEqual(before.sort());
-    expect(at('bt-l').x).toBeCloseTo(-at('bt-r').x, 9);
-    expect(at('bt-r').y).toBeCloseTo(at('bt-l').y, 9);
+    expect(all().length).toBe(count);
+    // The new twin lies loose beside it, on the other side of the axis (a loose pair is linked by the scene, not the design).
+    const twins = all().filter((part) => Math.abs(part.place.x + at('bt-l').x) < 1e-9 && Math.abs(part.place.y - at('bt-l').y) < 1e-9);
+    expect(twins).toHaveLength(1);
   });
 
   it('a loose part can be resized from its menu, its loose twin with it, and deleted (2026-12-16)', () => {

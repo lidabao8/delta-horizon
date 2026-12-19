@@ -549,8 +549,13 @@ export class BuilderScene {
 
   /** The table as drawn: the workbench, or during a carry the table without what is carried. */
   private get shown(): Workbench {
-    return this.carry?.base ?? this.history.present;
+    const carry = this.carry;
+    if (carry && this.preview?.carry === carry && this.preview.piece === carry.piece && this.previewShown) return this.preview.next;
+    return carry?.base ?? this.history.present;
   }
+
+  /** Whether the frame being drawn shows the preview table (set by `frame` each frame). */
+  private previewShown = false;
 
   /** The rocket as drawn. */
   private get shownDesign(): Blueprint {
@@ -840,6 +845,23 @@ export class BuilderScene {
       // Let go anywhere off the table (over a panel): everything goes back where it was.
       return;
     }
+    const layout = this.dropLayout(carry, spot);
+    if (layout.pair) this.pair(layout.pair[0], layout.pair[1]);
+    if (layout.unpair !== null) this.unpair(layout.unpair);
+    if (layout.overlaps) this.say('It overlaps another part: move it before launching.');
+    const next = layout.next;
+    // A part moved stays selected when it is in the rocket; one set down from the parts list is not (no window pops up over the build).
+    this.selectedId = carry.origin === 'placed' && next.design.parts.some((part) => part.id === layout.mineId) && !next.blank ? layout.mineId : null;
+    this.commit(next);
+  }
+
+  /**
+   * What setting the carried piece down at `spot` makes: the table after it, and the pairing to record. Used by the drop and, while
+   * carrying (2026-12-19, the user: "the placement preview that is faded when you are dragging the part should be identical to what
+   * it looks like when placed"), to draw the table as it would be, so the preview is the placed parts themselves.
+   */
+  private dropLayout(carry: Carry, spot: { readonly at: Vec2; readonly box: Box }): { next: Workbench; mineId: string; overlaps: boolean; pair: [string, string] | null; unpair: string | null } {
+    const base = carry.base;
     const others = this.tableParts(base);
     const taken = new Set(others.map((part) => part.id));
     const mine = this.placedPiece(carry.piece, spot.at, others, taken);
@@ -847,6 +869,8 @@ export class BuilderScene {
     const solid = this.solidBoxes(others);
     const myBoxes = this.solidBoxes(mine);
     const overlaps = myBoxes.some((box) => solid.some((other) => clashes(box, other)));
+    let pair: [string, string] | null = null;
+    let unpair: string | null = null;
     // The mirror twin (2026-12-11): on the other side of the axis, unless the piece crosses the axis (its twin would overlap it), the
     // piece overlaps something (it goes down, its twin does not), or the twin itself would overlap something.
     let twin: TablePart[] = [];
@@ -864,25 +888,43 @@ export class BuilderScene {
       mine[0] = { ...mine[0]!, mirror: b };
       twin[0] = { ...twin[0]!, mirror: a };
       for (const part of twin) taken.add(part.id);
-      this.pair(a, b);
-    } else if (carry.twin) {
-      // The twin picked up with it cannot go down there: it goes back where it was, never lost. The two stay a pair
+      pair = [a, b];
+    } else if (carry.twin && !crossesAxis(spot.box)) {
+      // The twin picked up with it cannot go down there (something is in its way): it goes back where it was, never lost.
+      // Set down on the axis, the part has no other side, and its twin goes (below). The two stay a pair
       // (2026-12-16, the user: "symmetry still making duplicates"): unlinked, the next drag off the axis made a new twin and left
       // this one behind.
       const back = this.placedPiece(carry.twin.piece, carry.twin.from, [...others, ...mine], taken);
       twin = back.map((part, index) => (index === 0 ? { ...part, mirror: mine[0]!.id } : part)) as TablePart[];
       mine[0] = { ...mine[0]!, mirror: twin[0]!.id };
-      this.pair(mine[0]!.id, twin[0]!.id);
+      pair = [mine[0]!.id, twin[0]!.id];
     } else {
-      // Set down without a twin (mirror mode off, or across the axis with none): it no longer pairs with anything.
-      if (carry.origin === 'placed') this.unpair(carry.piece.parts[0]!.id);
+      // Set down without a twin (mirror mode off, or across the axis): it no longer pairs with anything. A twin picked up with it
+      // is not put back (2026-12-19, the user: "picking up one of the pairs and placing it centered, the other mirrored twin stays
+      // rather than disappearing"): a part on the axis is its own mirror image.
+      if (carry.origin === 'placed') unpair = carry.piece.parts[0]!.id;
       if (mine[0]!.mirror !== undefined) mine[0] = (({ mirror: _m, ...rest }) => rest)(mine[0]!) as TablePart;
     }
-    if (overlaps) this.say('It overlaps another part: move it before launching.');
     const next = this.settled([...others, ...mine, ...twin], base, carry.oldRootId, carry.order);
-    // A part moved stays selected when it is in the rocket; one set down from the parts list is not (no window pops up over the build).
-    this.selectedId = carry.origin === 'placed' && next.design.parts.some((part) => part.id === mine[0]!.id) && !next.blank ? mine[0]!.id : null;
-    this.commit(next);
+    return { next, mineId: mine[0]!.id, overlaps, pair, unpair };
+  }
+
+  /** The table as it would be if the carried piece were set down where it is now, worked out once per grid place. */
+  private preview: { readonly carry: Carry; readonly piece: Blueprint; readonly key: string; readonly next: Workbench } | null = null;
+
+  private previewFor(carry: Carry | null): Workbench | null {
+    if (!carry || !carry.moved || !this.overCanvas()) return null;
+    const spot = this.spotFor(carry, this.carriedCentre());
+    const key = `${spot.at.x}|${spot.at.y}|${this.symmetric}`;
+    if (this.preview && this.preview.carry === carry && this.preview.piece === carry.piece && this.preview.key === key) return this.preview.next;
+    let next: Workbench | null = null;
+    try {
+      next = this.dropLayout(carry, spot).next;
+    } catch {
+      next = null;
+    }
+    this.preview = next ? { carry, piece: carry.piece, key, next } : null;
+    return next;
   }
 
   /** The mirror image of each carried piece, made once so its drawing is too. */
@@ -937,6 +979,10 @@ export class BuilderScene {
   }
 
   frame(screenWidth: number, screenHeight: number): void {
+    // While carrying over the table, the table is drawn as it would be with the piece set down (2026-12-19), not with a separate ghost.
+    this.previewShown = false;
+    const previewed = this.previewFor(this.carry);
+    this.previewShown = previewed !== null;
     const shown = this.assemblyOf(this.shownDesign);
     if (!this.fitted) {
       this.view.fit(shown, screenHeight);
@@ -965,11 +1011,11 @@ export class BuilderScene {
         const target = this.looseSelected();
         return target ? { part: target.part, offset: target.entry.offset, handles: resizable(target.part.def) } : null;
       })(),
-      ghost: carry && ghostOrigin ? { assembly: carry.assembly, offset: ghostOrigin, snapped: true } : null,
+      ghost: carry && ghostOrigin && !previewed ? { assembly: carry.assembly, offset: ghostOrigin, snapped: true } : null,
       multiBoxes: this.multiBoxes(rocketOffset),
       highlightIds: this.highlighted,
       strutPreview: this.strutPreview(),
-      ghostTwin: this.twinGhost(carry, spot),
+      ghostTwin: previewed ? null : this.twinGhost(carry, spot),
       loose: loose.map((entry) => ({ assembly: entry.assembly, offset: entry.offset })),
       highlightLoose: performance.now() < this.looseFlashUntilMs,
       overlapBoxes: this.overlapBoxes(),
@@ -978,7 +1024,7 @@ export class BuilderScene {
       flow: carry ? [] : this.flowArrows(shown, selected?.instanceId ?? null),
       portMarks: [
         ...portMarks(shown),
-        ...(carry && ghostOrigin ? portMarks(carry.assembly).map((mark) => ({ ...mark, at: { x: mark.at.x + ghostOrigin.x - rocketOffset.x, y: mark.at.y + ghostOrigin.y - rocketOffset.y } })) : []),
+        ...(carry && ghostOrigin && !previewed ? portMarks(carry.assembly).map((mark) => ({ ...mark, at: { x: mark.at.x + ghostOrigin.x - rocketOffset.x, y: mark.at.y + ghostOrigin.y - rocketOffset.y } })) : []),
       ],
       rocketOffset,
       gridOrigin: null,
