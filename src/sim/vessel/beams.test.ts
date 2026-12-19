@@ -3,6 +3,7 @@ import { radialJointLoads } from '../flight/structure';
 import { testCatalog } from '../testing/catalog';
 import { boosterRocket } from '../testing/designs';
 import { assemble } from './assemble';
+import { beamReach, dragProfile } from './drag';
 import { placeStrut, rectsOf, reorient, respan, SPAN_TURN_RAD, strutJoins, turned } from './freeBuilder';
 import { withStoredPlaces } from './placement';
 import { isSurfaceMounted } from './surfaceMount';
@@ -122,5 +123,24 @@ describe('beams and panels', () => {
     expect(after.place!.rot).toBe(0);
     expect(after.params!.strutDx).toBeCloseTo(-(before.params!.strutDy ?? 0), 9);
     expect(after.params!.strutDy).toBeCloseTo(before.params!.strutDx!, 9);
+  });
+
+  it('add drag (2026-12-19): their width times how far they reach across, end on, and along, from the side', () => {
+    const before = dragProfile(assembly);
+    const result = placeStrut(rocket, catalog, a, b, 'hull-panel', 0.5);
+    if (!result.ok) throw new Error(result.reason);
+    const after = assemble(result.rocket, catalog);
+    const panel = after.overlays!.find((part) => part.instanceId === result.ids[0])!;
+    const reach = beamReach(panel)!;
+    const dx = Math.abs(b.x - a.x);
+    const dy = Math.abs(b.y - a.y);
+    const length = Math.hypot(dx, dy);
+    expect(reach.acrossM).toBeCloseTo(dx + (0.5 * dy) / length, 9);
+    expect(reach.alongM).toBeCloseTo(dy + (0.5 * dx) / length, 9);
+    const drag = dragProfile(after);
+    const def = catalog.parts['hull-panel']!;
+    expect(drag.noseFirstM2 - before.noseFirstM2).toBeCloseTo(def.drag.topCd * 0.5 * reach.acrossM, 9);
+    expect(drag.tailFirstM2 - before.tailFirstM2).toBeCloseTo(def.drag.bottomCd * 0.5 * reach.acrossM, 9);
+    expect(drag.sideAreaM2 - before.sideAreaM2).toBeCloseTo(0.5 * reach.alongM, 9);
   });
 });

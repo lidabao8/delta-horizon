@@ -2,7 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import { BUILDER_LIGHT, PartLightingFilter, litShapes } from '../partLighting';
 import type { Vec2 } from '../../sim/math/vec2';
 import { acrossSpanM, alongSpanM, type Assembly, type StackPart } from '../../sim/vessel/assemble';
-import { drawVessel, drawnX } from '../flightView/vesselGraphic';
+import { drawVessel, drawnBehind, drawnX } from '../flightView/vesselGraphic';
 import { tierFor, type Tier } from '../parts/kit';
 import { drawBeamSpan, drawStrutSpan, type BeamLook } from '../parts/structure';
 import { inflatedBounds, inflatedDiameterM } from '../../sim/vessel/inflatableRules';
@@ -174,22 +174,7 @@ export class BuilderView {
 
   /** The part under a point (metres), with a little slack so narrow parts are easy to hit. The last drawn (on top) wins. */
   partAt(assembly: Assembly, point: Vec2): StackPart | null {
-    const slackM = 6 / this.zoom;
-    // Surface-mounted parts are in front of their host: they win where they are.
-    for (const part of assembly.overlays ?? []) {
-      if (part.strutSpan) {
-        // A strut placed end to end is hit near its line, not anywhere in its bounding box.
-        const sx = part.strutSpan.x;
-        const sy = part.strutSpan.y;
-        const ax = drawnX(part) - sx / 2;
-        const ay = part.centreM - sy / 2;
-        const t = Math.max(0, Math.min(1, ((point.x - ax) * sx + (point.y - ay) * sy) / Math.max(1e-9, sx * sx + sy * sy)));
-        if (Math.hypot(point.x - (ax + sx * t), point.y - (ay + sy * t)) <= part.diameterM / 2 + slackM) return part;
-        continue;
-      }
-      if (Math.abs(point.y - part.centreM) <= part.heightM / 2 + slackM && Math.abs(point.x - drawnX(part)) <= part.diameterM / 2 + slackM) return part;
-    }
-    return pickStackPart([...assembly.sideParts, ...assembly.allParts.filter((p) => p.column >= 0)], point, slackM);
+    return pickPart(assembly, point, 6 / this.zoom);
   }
 
   /** The grip of a part placed end to end under a point (drawing metres), if any (2026-12-19). */
@@ -463,6 +448,36 @@ export class BuilderView {
     const floorY = Math.round(this.origin.y);
     g.rect(0, floorY, width, 3).fill(0x9fc3ea);
   }
+}
+
+/**
+ * The part of an assembly under a point (drawing metres), with `slackM` of slack so narrow parts are easy to hit: the one drawn on top
+ * wins. Surface-mounted parts in front of their host win where they are; beams and panels are behind everything (2026-12-19), so they
+ * are found only where no other part is.
+ */
+export function pickPart(assembly: Assembly, point: Vec2, slackM: number): StackPart | null {
+  const overlays = assembly.overlays ?? [];
+  return overlayAt(overlays.filter((part) => !drawnBehind(part)), point, slackM)
+    ?? pickStackPart([...assembly.sideParts, ...assembly.allParts.filter((p) => p.column >= 0)], point, slackM)
+    ?? overlayAt([...overlays.filter(drawnBehind)].reverse(), point, slackM);
+}
+
+/** The first of `parts` (surface-mounted) under a point, with `slackM` of slack. */
+function overlayAt(parts: readonly StackPart[], point: Vec2, slackM: number): StackPart | null {
+  for (const part of parts) {
+    if (part.strutSpan) {
+      // A strut placed end to end is hit near its line, not anywhere in its bounding box.
+      const sx = part.strutSpan.x;
+      const sy = part.strutSpan.y;
+      const ax = drawnX(part) - sx / 2;
+      const ay = part.centreM - sy / 2;
+      const t = Math.max(0, Math.min(1, ((point.x - ax) * sx + (point.y - ay) * sy) / Math.max(1e-9, sx * sx + sy * sy)));
+      if (Math.hypot(point.x - (ax + sx * t), point.y - (ay + sy * t)) <= part.diameterM / 2 + slackM) return part;
+      continue;
+    }
+    if (Math.abs(point.y - part.centreM) <= part.heightM / 2 + slackM && Math.abs(point.x - drawnX(part)) <= part.diameterM / 2 + slackM) return part;
+  }
+  return null;
 }
 
 /**

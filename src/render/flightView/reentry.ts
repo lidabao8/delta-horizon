@@ -7,8 +7,8 @@ import { profile } from '../partLighting';
  *
  * 2026-12-01: built from what each part looks like, not its box: every part's drawn profile (the capsule's cone, a nose cone's
  * curve, an engine's bell, a heat shield's dish; the same profiles the part lighting uses), turned the way the part lies. Thin
- * parts that would stick out as odd corners or lines (legs, antennas, struts, panels, radiators, RCS blocks) and surface-mounted
- * parts are left out. The convex hull of those points is then resampled evenly, so the effects' edges follow it smoothly.
+ * parts that would stick out as odd corners or lines (legs, antennas, struts, radiators, RCS blocks) and surface-mounted
+ * parts are left out, except beams and panels placed end to end, which add their drawn strip (2026-12-19). The convex hull of those points is then resampled evenly, so the effects' edges follow it smoothly.
  */
 
 /** The outline of a vessel's parts in its drawing frame (x across, y along, metres from the core's base). */
@@ -61,9 +61,35 @@ export function silhouetteQuads(assembly: Assembly): Float64Array {
       }
     }
   }
+  // Beams and panels (2026-12-19, the user: "draw them with the aero and reentry effects"): each adds its drawn strip, so the
+  // shock, vapor and plasma wrap round panels bridging a step and trusses reaching out to side boosters.
+  for (const part of assembly.overlays ?? []) {
+    const corners = beamCorners(part);
+    if (corners) out.push(...corners);
+  }
   const quads = Float64Array.from(out);
   silhouettes.set(assembly, quads);
   return quads;
+}
+
+/**
+ * The four corners of a beam or panel placed end to end, in order round its drawn strip (drawing frame, x, y pairs), as
+ * `drawBeamSpan` draws it: from its middle half its span each way, half its width each side. Null for any other part.
+ */
+export function beamCorners(part: StackPart): number[] | null {
+  if (!part.def.beam || !part.strutSpan) return null;
+  const { x: sx, y: sy } = part.strutSpan;
+  const length = Math.hypot(sx, sy);
+  if (!(length > 1e-9)) return null;
+  const cx = -part.acrossM;
+  const cy = part.centreM;
+  const nx = (-sy / length) * (part.diameterM / 2);
+  const ny = (sx / length) * (part.diameterM / 2);
+  const ax = cx - sx / 2;
+  const ay = cy - sy / 2;
+  const bx = cx + sx / 2;
+  const by = cy + sy / 2;
+  return [ax - nx, ay - ny, ax + nx, ay + ny, bx + nx, by + ny, bx - nx, by - ny];
 }
 
 /** A closed outline with `count` points evenly spaced along it (the same shape, finer). */

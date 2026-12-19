@@ -92,6 +92,11 @@ function drawVesselNow(
     const lean = leanOf(assembly, part);
     return lean ? (smoothPen(leanGraphics(graphics, lean)) as unknown as Graphics) : pen(part);
   };
+  // 2026-12-19 (the user: panels and other structural and aesthetic parts "layered and overlap behind other parts so you can
+  // aesthetically bridge any gaps in diameter"): beams and panels go first, behind every other part, so only what shows past the
+  // parts in front is seen. Among themselves they stack in the order they were placed.
+  const overlays = assembly.overlays ?? [];
+  for (const part of overlays) if (drawnBehind(part)) drawOverlay(g, part);
   for (const part of assembly.sideParts) {
     if (part.def.leg) drawLeg(pen(part), legPose(assembly, part, legsOut, part.reversed === true, legCompression[part.instanceId] ?? 0));
     // A side part turned a quarter (2026-12-04), like a Radial Mount on top of a lying tank.
@@ -119,9 +124,12 @@ function drawVesselNow(
   }
   // The shroud: glass over the engine in the builder, opaque once launched.
   for (const shroud of shrouds) drawShroud(g, shroud.cx, shroud.bottomY, shroud.heightM, shroud.diameterM, shroud.topDiameterM, animatedBells);
-  // Surface-mounted parts sit in front of their host.
-  for (const part of assembly.overlays ?? []) drawOverlay(g, part);
+  // Other surface-mounted parts sit in front of their host.
+  for (const part of overlays) if (!drawnBehind(part)) drawOverlay(g, part);
 }
+
+/** Whether a surface-mounted part is drawn behind the rest of the vessel (2026-12-19): beams and panels are; instruments, cells, struts are not. */
+export const drawnBehind = (part: StackPart): boolean => Boolean(part.def.beam);
 
 /** A surface-mounted part (an instrument, a cell, an antenna, a fairing): drawn on its own, so it looks the same loose, in the parts list, placed and in flight. */
 export function drawOverlay(g: Graphics, part: StackPart): void {

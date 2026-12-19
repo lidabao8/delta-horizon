@@ -29,6 +29,20 @@ export interface DragProfile {
 const faceArea = (diameterM: number): number => (Math.PI / 4) * diameterM * diameterM;
 
 /**
+ * How far a beam or panel placed end to end reaches across the axis and along it (m): its drawn strip, a span `L` long and
+ * `diameterM` wide, seen along each. Null for any other part.
+ */
+export function beamReach(part: StackPart): { acrossM: number; alongM: number } | null {
+  if (!part.def.beam || !part.strutSpan) return null;
+  const sx = Math.abs(part.strutSpan.x);
+  const sy = Math.abs(part.strutSpan.y);
+  const length = Math.hypot(sx, sy);
+  if (!(length > 1e-9)) return null;
+  const w = part.diameterM;
+  return { acrossM: sx + (w * sy) / length, alongM: sy + (w * sx) / length };
+}
+
+/**
  * Cd·A for air arriving along the axis, meeting `parts` in the order given.
  * The first part presents its whole face. Each later part presents only the
  * ring that sticks out beyond everything ahead of it, so a wide stage under
@@ -116,15 +130,26 @@ export function dragProfile(assembly: Assembly): DragProfile {
         tailFirstM2 += tail;
       }
     }
+    // Beams and panels (2026-12-19, the user: "make them contribute to drag"): each is a strip as deep as it is wide, so air along
+    // the axis meets its width times how far it reaches across, and air from the side its width times how far it reaches along.
+    // Drawn behind the other parts, they add to the drag of what they cover; they do not smooth a step between widths.
+    let beamSideM2 = 0;
+    for (const part of assembly.overlays ?? []) {
+      const reach = beamReach(part);
+      if (!reach) continue;
+      noseFirstM2 += top(part) * part.diameterM * reach.acrossM;
+      tailFirstM2 += bottom(part) * part.diameterM * reach.acrossM;
+      beamSideM2 += part.diameterM * reach.alongM;
+    }
     profile = {
       noseFirstM2,
       tailFirstM2,
       // Air across the axis meets a part lying on its side with its round end.
       sideAreaM2:
-        enclosed.size === 0
+        (enclosed.size === 0
           ? assembly.allParts.reduce((sum, part) => sum + (isSideways(part) ? faceArea(part.diameterM) : part.diameterM * part.heightM), 0)
           : assembly.allParts.reduce((sum, part) => sum + (enclosed.has(part.instanceId) ? 0 : isSideways(part) ? faceArea(part.diameterM) : part.diameterM * part.heightM), 0) +
-            [...new Set(enclosed.values())].reduce((sum, fairing) => sum + fairing.diameterM * fairing.heightM, 0),
+            [...new Set(enclosed.values())].reduce((sum, fairing) => sum + fairing.diameterM * fairing.heightM, 0)) + beamSideM2,
       legsNoseFirstM2,
       legsTailFirstM2,
       ...(lyingAreaM2 > 0 ? { lyingAreaM2 } : {}),
