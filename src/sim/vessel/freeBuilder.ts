@@ -88,17 +88,38 @@ export function joinsOf(blueprint: Blueprint, catalog: Catalog): [string, string
   const parts = placedParts(blueprint).filter((part) => !isOverlay(catalog, part));
   const rects = rectsOf(blueprint, catalog);
   const joins: [string, string][] = [];
+  /** Tucked pairs, engine first. */
+  const tucks: [string, string][] = [];
   for (let i = 0; i < parts.length; i += 1) {
     for (let j = i + 1; j < parts.length; j += 1) {
       const ra = rects.get(parts[i]!.id)!;
       const rb = rects.get(parts[j]!.id)!;
       const touching = contact(ra, rb);
-      const how = touching === 'overlap' && tucked(catalog, parts[i]!, ra, parts[j]!, rb) ? 'stacked' : touching;
+      const isTucked = touching === 'overlap' && tucked(catalog, parts[i]!, ra, parts[j]!, rb);
+      const how = isTucked ? 'stacked' : touching;
       if (how === null || how === 'overlap') continue;
-      if (mayJoin(catalog, parts[i]!, how) && mayJoin(catalog, parts[j]!, how)) joins.push([parts[i]!.id, parts[j]!.id]);
+      if (mayJoin(catalog, parts[i]!, how) && mayJoin(catalog, parts[j]!, how)) {
+        joins.push([parts[i]!.id, parts[j]!.id]);
+        if (isTucked) tucks.push(catalog.parts[parts[i]!.partId]!.decoupler ? [parts[j]!.id, parts[i]!.id] : [parts[i]!.id, parts[j]!.id]);
+      }
     }
   }
-  return joins;
+  // 2026-12-19 (the user's "test 1": "exploding when decoupling"): a decoupler tucked all the way up into an engine shares the
+  // engine's bottom face, so the stage under it touched the engine too, and could hang from the engine instead of the decoupler.
+  // Firing the decoupler then dropped only the decoupler, into that stage. A part under a tucked decoupler joins the decoupler
+  // only, never the engine above it.
+  if (tucks.length === 0) return joins;
+  const joinedTo = (a: string, b: string) => joins.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+  const cut = new Set<string>();
+  for (const [engineId, decouplerId] of tucks) {
+    const dec = rects.get(decouplerId)!;
+    for (const [x, y] of joins) {
+      const other = x === engineId ? y : y === engineId ? x : null;
+      if (other === null || other === decouplerId || !joinedTo(other, decouplerId)) continue;
+      if (rects.get(other)!.y1 <= dec.y0 + 1e-6) cut.add(`${x}|${y}`);
+    }
+  }
+  return joins.filter(([x, y]) => !cut.has(`${x}|${y}`));
 }
 
 /** Pairs of parts that interpenetrate, as words. */

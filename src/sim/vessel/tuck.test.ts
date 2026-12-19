@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { testCatalog } from '../testing/catalog';
 import type { Blueprint } from '../data/blueprintSchema';
-import { joinsOf, overlapsOf, rectsOf } from './freeBuilder';
+import { joinsOf, overlapsOf, rectsOf, retree } from './freeBuilder';
 import { assemblePlaced } from './placed';
 import { overlapIssues } from './overlap';
 
@@ -41,5 +41,21 @@ describe('a decoupler tucked under an engine', () => {
     };
     expect(rectsOf(blueprint, catalog).size).toBe(2);
     expect(overlapsOf(blueprint, catalog)).toHaveLength(1);
+  });
+
+  it('a stage under a decoupler tucked all the way up hangs from the decoupler, not the engine (2026-12-19)', () => {
+    // The decoupler's bottom is level with the engine's: the tank under it touches both.
+    const blueprint: Blueprint = {
+      formatVersion: 5,
+      name: 'Tuck',
+      parts: [
+        { id: 'engine', partId: 'engine-a', attachedTo: null, place: { x: 0, y: engineH / 2, rot: 0, flip: false } },
+        { id: 'dec', partId: 'decoupler', attachedTo: { instanceId: 'engine', node: 'bottom' }, place: { x: 0, y: decouplerH / 2, rot: 0, flip: false } },
+        { id: 'tank', partId: 'tank', params: { diameterM: 1, lengthM: 1 }, attachedTo: { instanceId: 'engine', node: 'bottom' }, place: { x: 0, y: -0.5, rot: 0, flip: false } },
+      ],
+    };
+    expect(joinsOf(blueprint, catalog)).toEqual([['engine', 'dec'], ['dec', 'tank']]);
+    const tank = retree(blueprint, catalog, 'engine').rocket.parts.find((part) => part.id === 'tank')!;
+    expect(tank.attachedTo!.instanceId).toBe('dec');
   });
 });
