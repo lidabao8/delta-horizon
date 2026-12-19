@@ -138,3 +138,19 @@ describe('switching fusion fuel (Milestone F)', () => {
     expect(vessel.blueprint.parts.find((part) => part.id === 'tank')!.params?.fuel).toBeUndefined();
   });
 });
+
+describe('a part lost during burn warp (2026-12-19)', () => {
+  // The user: the "part lost" message could repeat. Burn warp dropped the step's cut, so the part stayed on, still over its limit,
+  // and was "lost" again on every step after.
+  it('is lost once: burn warp ends, and the next physics step breaks the vessel there', () => {
+    const burning = run(fusionShip(), 2, lit).world;
+    expect(warpFactor(burning, tuning)).toBe(1000);
+    const vessel = activeVessel(burning)!;
+    const roasting = { ...vessel, heat: { timeS: burning.timeS, tempsK: { tank: 1e6 }, ablatorKg: {} } };
+    const { world, events } = run({ ...burning, vessels: burning.vessels.map((each) => (each.id === vessel.id ? roasting : each)) }, 30);
+    const lost = events.filter((event) => event.type === 'partLost');
+    expect(lost).toHaveLength(1);
+    expect(lost[0]).toMatchObject({ partId: 'tank', cause: 'heat' });
+    expect(activeVessel(world)!.blueprint.parts.map((part) => part.id)).toEqual(['capsule']);
+  });
+});

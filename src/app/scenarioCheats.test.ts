@@ -47,3 +47,24 @@ describe('dev scenarios and the infinite propellant cheat', () => {
     expect(total(cheated)).toBeLessThanOrEqual(0.01 * total(plain));
   });
 });
+
+describe('dev scenarios and the no crash damage cheat', () => {
+  const noCrash = { ...emptyWorld(), rules: { ...emptyWorld().rules, noCrashDamage: true as const } };
+  const both = { ...emptyWorld(), rules: { ...emptyWorld().rules, infinitePropellant: true as const, noCrashDamage: true as const } };
+
+  it.each(['pad', 'low-orbit', 'landed-gloam', 'relativity-gloam'])('keep no crash damage on in %s', (id) => {
+    const scenario = findScenario(id).build(sim, starterRocket());
+    expect(withGameCheats(scenario, noCrash).rules.noCrashDamage).toBe(true);
+  });
+
+  it('carry both cheats together and leave every other rule alone', () => {
+    const scenario = findScenario('pad').build(sim, starterRocket());
+    const loaded = withGameCheats(scenario, both);
+    expect(loaded.rules).toEqual({ ...scenario.rules, infinitePropellant: true, noCrashDamage: true });
+  });
+
+  it('add no crash damage only, when only that cheat is on', () => {
+    const scenario = findScenario('pad').build(sim, starterRocket());
+    expect(withGameCheats(scenario, noCrash).rules.infinitePropellant).toBeUndefined();
+  });
+});

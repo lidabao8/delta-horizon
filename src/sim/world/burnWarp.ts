@@ -163,7 +163,7 @@ export interface BurnAdvance {
   readonly world: WorldState;
   readonly events: readonly SimEvent[];
   /** Why burn warp ended during the advance (the world is then at that moment), or null if it ran to the end. */
-  readonly ended: 'engines' | 'atmosphere' | 'parachute' | 'destroyed' | 'program' | 'trapPower' | 'dust' | 'heat' | null;
+  readonly ended: 'engines' | 'atmosphere' | 'parachute' | 'destroyed' | 'program' | 'trapPower' | 'dust' | 'heat' | 'partLost' | null;
 }
 
 /**
@@ -226,8 +226,11 @@ export function burnAdvanceFlown(world: WorldState, toS: number, sim: SimContext
     const beams = lit.vessel.laserLit ? beamsOn(lit.vessel, world, timeS, sim) : [];
     const advanced = advanceVessel(heldAttitude(lit.vessel), timeS, dtS, sim, null, world.rules, beams);
     // Milestone I: dust that would break a part off ends burn warp before the step, so the physics steps that follow make the cut.
-    if (advanced.cutAt !== undefined && advanced.events.some((event) => event.type === 'partLost' && event.cause === 'dust')) {
-      ended = 'dust';
+    // 2026-12-19 (the user: the "part lost" message could repeat): so does a part lost to anything else (heat, load). Burn warp does not
+    // split the vessel, so the part stayed on, still past its limit, and was lost again on every step after.
+    if (advanced.cutAt !== undefined) {
+      const cause = advanced.events.find((event) => event.type === 'partLost')?.cause;
+      ended = cause === 'dust' ? 'dust' : cause === 'heat' ? 'heat' : 'partLost';
       break;
     }
     const stepped = advanced.vessel && advanced.vessel.burnProgram ? { ...advanced, vessel: countProgramStep(lit.vessel, advanced.vessel, dtS, sim) } : advanced;

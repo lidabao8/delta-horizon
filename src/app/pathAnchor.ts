@@ -59,3 +59,32 @@ export function pathFromNow(points: readonly ThrustPathPoint[], nowS: number, he
   const first = rest[0]!;
   return here ? [{ ...here, ...(first.step !== undefined ? { step: first.step } : {}), ...(first.lit ? { lit: true } : {}) }, ...rest] : rest;
 }
+
+/** One conic patch of a node path, as `anchorPatches` needs it: its body, and where it starts and ends relative to that body. */
+export interface PatchEnds {
+  readonly bodyId: string;
+  readonly startR: Vec2;
+  /** Where it ends (relative to its body), or null when it runs on with no end. */
+  readonly endR: Vec2 | null;
+  /** Drawn where its body is now, joined to nothing (the straight paths between the stars, which are not conics). */
+  readonly fixed?: boolean;
+}
+
+/**
+ * Where each patch of a maneuver node path is drawn (2026-12-19, the user: node paths still break at a change of sphere; burn plans
+ * were joined on 2026-12-18 by `anchorPath`). The first patch is drawn around its body where it is now. A patch in the same sphere as
+ * the one before (after a node's burn) keeps its centre; one in another sphere is drawn around where its body is, as seen from the
+ * patch before, at the moment the path crosses into it, so the line stays joined. A fixed patch, and the patch after one, are drawn
+ * around their bodies as they are now.
+ */
+export function anchorPatches(patches: readonly PatchEnds[], bodyNow: (bodyId: string) => Vec2): Vec2[] {
+  const origins: Vec2[] = [];
+  patches.forEach((patch, index) => {
+    const before = index > 0 ? patches[index - 1]! : null;
+    const beforeOrigin = index > 0 ? origins[index - 1]! : null;
+    if (!before || !beforeOrigin || patch.fixed || before.fixed || !before.endR) origins.push(bodyNow(patch.bodyId));
+    else if (before.bodyId === patch.bodyId) origins.push(beforeOrigin);
+    else origins.push({ x: beforeOrigin.x + before.endR.x - patch.startR.x, y: beforeOrigin.y + before.endR.y - patch.startR.y });
+  });
+  return origins;
+}

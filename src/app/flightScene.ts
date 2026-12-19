@@ -20,7 +20,7 @@ import type { MapBody, MapFrame, MapMarker, MapNode, MapOrbit, MapStraightPath, 
 import { TITANUS_RINGS } from '../render/mapView/gasGiantMap';
 import { burnSpanS, burnWarpMaxFactor, burnWarpOnly } from '../sim/world/burnWarp';
 import { thrustPath, type ThrustPathPoint } from '../sim/world/thrustPath';
-import { anchorPath, legAt, pathFromNow, type PathLeg } from './pathAnchor';
+import { anchorPatches, anchorPath, legAt, pathFromNow, type PathLeg } from './pathAnchor';
 import { closestOnPath, ghostsAt, pathPointAt, targetRootAt, type GhostAnchor, type GhostTarget, type MapGhost } from './ghosts';
 import { planStepSpans, programPathJob, type PlanMark, type ProgramPath } from '../sim/world/programPath';
 import { nodeStepMS, type PlanProgram } from '../sim/world/burnPlan';
@@ -922,7 +922,7 @@ export class FlightScene {
       straightPaths = predicted.straight;
       const closest = this.targetApproach;
       if (closest?.kind === 'approach') {
-        const centre = bodyRootStateAt(this.sim.bodies, closest.bodyId, timeS).r;
+        const centre = this.drawnCentre(closest.bodyId, closest.atS, timeS);
         approach = {
           vessel: { x: centre.x + closest.vesselR.x, y: centre.y + closest.vesselR.y },
           target: { x: centre.x + closest.targetR.x, y: centre.y + closest.targetR.y },
@@ -1180,9 +1180,29 @@ export class FlightScene {
 
     const timings: ((nu: number) => number | null)[] = [];
     const patchFrames: OrbitPatchFrame[] = [];
+    // Where each patch is drawn, joined across spheres (2026-12-19), in path order: leg by leg, patch by patch.
+    const flat = prediction.legs.flatMap((leg, legIndex) => leg.map((patch, index) => ({ patch, fromNow: legIndex === 0 && index === 0 })));
+    const origins = anchorPatches(
+      flat.map(({ patch, fromNow }) => {
+        const mu = getBody(this.sim.bodies, patch.bodyId).mu;
+        const start = fromNow ? state : patch.state;
+        const startS = fromNow ? timeS : patch.startS;
+        let endR: Vec2 | null = null;
+        if (mu > 0 && Number.isFinite(patch.endS)) {
+          try {
+            endR = propagateKepler(start, mu, patch.endS - startS).r;
+          } catch {
+            endR = null;
+          }
+        }
+        return { bodyId: patch.bodyId, startR: patch.state.r, endR, ...(mu === 0 ? { fixed: true } : {}) };
+      }),
+      (bodyId) => bodyRootStateAt(this.sim.bodies, bodyId, timeS).r,
+    );
+    const originOf = new Map(flat.map(({ patch }, index) => [patch, origins[index]!]));
     const toOrbit = (patch: Patch, style: MapOrbit['style'], fromNow: boolean): MapOrbit | null => {
       const body = getBody(this.sim.bodies, patch.bodyId);
-      const centre = bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
+      const centre = originOf.get(patch) ?? bodyRootStateAt(this.sim.bodies, body.id, timeS).r;
       // The patch being flown is drawn from where the vessel is now, so it never trails behind it.
       const startState = fromNow ? state : patch.state;
       const startS = fromNow ? timeS : patch.startS;
@@ -1303,7 +1323,10 @@ export class FlightScene {
       const index = at + chain.skipped;
       const node = nodes[index];
       if (!node) return;
-      const centre = bodyRootStateAt(this.sim.bodies, reached.bodyId, timeS).r;
+      // On the joined path: around where the leg that ends at this node is drawn (2026-12-19).
+      const endingLeg = prediction.legs[at];
+      const cut = endingLeg?.[endingLeg.length - 1];
+      const centre = (cut && originOf.get(cut)) ?? bodyRootStateAt(this.sim.bodies, reached.bodyId, timeS).r;
       const position = { x: centre.x + reached.state.r.x, y: centre.y + reached.state.r.y };
       const label = `${nodes.length > 1 ? `Node ${index + 1} · ` : ''}Δv ${formatSpeed(nodeDeltaVSize(node))}`;
       if (index === selected) {
@@ -1624,7 +1647,7 @@ export class FlightScene {
       const closest = this.targetApproach;
       if (closest?.kind === 'approach' && closest.atS > timeS) {
         atS = closest.atS;
-        where = { anchor: { bodyId: closest.bodyId, origin: bodyRootStateAt(this.sim.bodies, closest.bodyId, timeS).r }, at: null };
+        where = { anchor: { bodyId: closest.bodyId, origin: this.drawnCentre(closest.bodyId, closest.atS, timeS) }, at: null };
       } else {
         const index = this.orbitPatches.findIndex((frame) => frame.closest && frame.closest.atS > timeS && (target?.kind !== 'body' || frame.closest.childId === target.id));
         const frame = this.orbitPatches[index];
@@ -1651,6 +1674,15 @@ export class FlightScene {
   private ghostName(ghost: MapGhost): string {
     if (ghost.kind === 'body') return getBody(this.sim.bodies, ghost.id).name;
     return this.world.vessels.find((vessel) => vessel.id === ghost.id)?.name ?? 'Target';
+  }
+
+  /**
+   * Where body `bodyId` is drawn as the centre of the node path at `atS` (2026-12-19: a patch in a later sphere is drawn joined to the
+   * one before it, around where its body will be then), or where the body is now when no drawn patch fits.
+   */
+  private drawnCentre(bodyId: string, atS: number, timeS: number): Vec2 {
+    const frame = this.orbitPatches.find((patch) => patch.bodyId === bodyId && patch.startS <= atS && atS <= patch.endS);
+    return frame?.centre ?? bodyRootStateAt(this.sim.bodies, bodyId, timeS).r;
   }
 
   /** When the flown vessel reaches the point at true anomaly `nu` of the map's orbit `orbit`; null if it will not. */

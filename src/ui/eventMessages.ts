@@ -346,6 +346,8 @@ export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKi
       return 'Timewarp stopped: the antimatter traps are about to lose power';
     case 'dust':
       return 'Timewarp stopped: dust between the stars broke a part or wore through a shield';
+    case 'partLost':
+      return 'Timewarp stopped: a part is breaking off';
   }
 }
 
