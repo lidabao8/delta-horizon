@@ -1,6 +1,7 @@
 import { getBody } from '../bodies/system';
 import { catchUpDust } from './dust';
 import { markLitSails } from './laserLight';
+import { pushBackgroundSails } from './backgroundSails';
 import { FIXED_DT_S } from '../constants';
 import type { Tuning } from '../data/tuningSchema';
 import { findNextEvent, type OrbitEvent } from '../orbit/events';
@@ -411,8 +412,10 @@ function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepR
   const antimatter = catchUpAntimatter(world, fuelled, sim, flown.id);
   // Milestone I: dust on the vessels on rails (the flown one took its dust in each burn step).
   const dusted = catchUpDust(world, antimatter.world, sim);
-  const career = updateCareer(dusted.world, sim);
-  return { world: career.world, events: [...out, ...antimatter.events, ...dusted.events, ...career.events] };
+  // 2026-12-19: light sails on rails that are not flown, pushed by the arrays across the tick.
+  const sailed = pushBackgroundSails(world, dusted.world, sim);
+  const career = updateCareer(sailed.world, sim);
+  return { world: career.world, events: [...out, ...antimatter.events, ...dusted.events, ...sailed.events, ...career.events] };
 }
 
 /** Milestone I: dust that broke a part or wore through a shield on the flown vessel stops warp. */
@@ -489,8 +492,10 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     const antimatter = catchUpAntimatter(current, fuelled, sim);
     // Milestone I: dust between the stars on the vessels on rails.
     const dusted = withDustStop(catchUpDust(current, antimatter.world, sim), sim);
-    const career = updateCareer(dusted.world, sim);
-    return { world: career.world, events: [...events, ...result.events, ...ground.events, ...antimatter.events, ...dusted.events, ...career.events] };
+    // 2026-12-19: light sails on rails that are not flown, pushed by the arrays across the tick.
+    const sailed = pushBackgroundSails(current, dusted.world, sim);
+    const career = updateCareer(sailed.world, sim);
+    return { world: career.world, events: [...events, ...result.events, ...ground.events, ...antimatter.events, ...dusted.events, ...sailed.events, ...career.events] };
   }
 
   let steps = warpFactor(current, tuning);
@@ -556,6 +561,8 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
   const clocked = advanceRailsClocks(current, startS, sim);
   // Milestone I: dust on the vessels on rails over the tick's steps.
   const dusted = withDustStop(catchUpDust(beforeSteps, clocked, sim), sim);
-  const career = updateCareer(dusted.world, sim);
-  return { world: career.world, events: [...events, ...dusted.events, ...career.events] };
+  // 2026-12-19: light sails on rails that are not flown, pushed by the arrays over the tick's steps.
+  const sailed = pushBackgroundSails(beforeSteps, dusted.world, sim);
+  const career = updateCareer(sailed.world, sim);
+  return { world: career.world, events: [...events, ...dusted.events, ...sailed.events, ...career.events] };
 }

@@ -9,7 +9,8 @@ import type { SimContext } from './context';
 import type { SimEvent } from './events';
 import { vesselKinematics } from './kinematics';
 import { toPhysics } from './rails';
-import type { WorldState } from './state';
+import type { VesselState, WorldState } from './state';
+import { loseBackgroundPart } from './backgroundLoss';
 
 /**
  * Milestone I: dust between the stars (`docs/milestone-i.md`, section 1.5). Above `dustMinSpeedFraction` of c the dust in the gas
@@ -119,9 +120,9 @@ export function wearDust(
 /**
  * Dust on the vessels on rails across a tick (`before` → `after`): at constant speed between the stars the wear is a function of the
  * time alone, so it is caught up in one closed-form step (ship time = home time less the clock's lag). A part the dust would destroy
- * is not cut on rails: the flown vessel drops to 1× and leaves rails, so its next physics step makes the cut; any other vessel keeps
- * the dose and loses the part when it is next flown (a stated limit). A worn-through shield on the flown vessel stops warp too
- * (`stopFlown`: the caller drops warp to 1×).
+ * on the flown vessel is not cut on rails: it drops to 1× and leaves rails, so its next physics step makes the cut. Any other vessel
+ * loses the part at the end of the tick (2026-12-19, the plan check: as A's background blasts), what hung beyond it going off as a
+ * piece of its own. A worn-through shield on the flown vessel stops warp too (`stopFlown`: the caller drops warp to 1×).
  */
 export function catchUpDust(before: WorldState, after: WorldState, sim: SimContext): { world: WorldState; events: SimEvent[]; stopFlown: boolean } {
   const tuning = sim.catalog.tuning.interstellar;
@@ -130,20 +131,29 @@ export function catchUpDust(before: WorldState, after: WorldState, sim: SimConte
   const events: SimEvent[] = [];
   let stopFlown = false;
   let changed = false;
-  const vessels = after.vessels.map((vessel) => {
-    if (vessel.motion.kind !== 'rails' || vessel.isDebris) return vessel;
-    if (!getBody(sim.bodies, vessel.bodyId).isSpace) return vessel;
-    const was = before.vessels.find((candidate) => candidate.id === vessel.id);
-    if (!was || was.bodyId !== vessel.bodyId) return vessel;
+  let nextVesselNumber = after.nextVesselNumber;
+  const vessels: VesselState[] = [];
+  for (const vessel of after.vessels) {
+    const was = vessel.motion.kind !== 'rails' || vessel.isDebris || !getBody(sim.bodies, vessel.bodyId).isSpace ? undefined : before.vessels.find((candidate) => candidate.id === vessel.id);
+    if (!was || was.bodyId !== vessel.bodyId) {
+      vessels.push(vessel);
+      continue;
+    }
     const { v } = vesselKinematics(vessel, after.timeS, sim);
     const speedMS = Math.hypot(v.x, v.y);
-    if (speedMS / SPEED_OF_LIGHT_MS < tuning.dustMinSpeedFraction) return vessel;
+    if (speedMS / SPEED_OF_LIGHT_MS < tuning.dustMinSpeedFraction) {
+      vessels.push(vessel);
+      continue;
+    }
     const assembly = vesselAssembly(vessel, sim.catalog);
     const noseFirst = v.x * Math.cos(vessel.angleRad) + v.y * Math.sin(vessel.angleRad) >= 0;
     const shielded = vessel.machines !== undefined && assembly.allParts.some((part) => part.def.activeDustShield !== undefined && vessel.machines![part.instanceId] === true);
     const shipS = Math.max(0, dtS - ((vessel.clockLagS ?? 0) - (was.clockLagS ?? 0)));
     const worn = wearDust(vessel.dust, assembly, speedMS, noseFirst, shipS, speedMS * dtS, shielded, false, vessel.id, tuning);
-    if (worn.dust === vessel.dust) return vessel;
+    if (worn.dust === vessel.dust) {
+      vessels.push(vessel);
+      continue;
+    }
     changed = true;
     if (worn.wornThroughPartId !== null) {
       const part = assembly.allParts.find((candidate) => candidate.instanceId === worn.wornThroughPartId);
@@ -152,8 +162,19 @@ export function catchUpDust(before: WorldState, after: WorldState, sim: SimConte
     const flown = vessel.id === after.activeVesselId;
     if (flown && (worn.destroyedPartId !== null || worn.wornThroughPartId !== null)) stopFlown = true;
     const dusted = { ...vessel, dust: worn.dust! };
-    return flown && worn.destroyedPartId !== null ? toPhysics(dusted, after.timeS, sim) : dusted;
-  });
+    if (flown) {
+      vessels.push(worn.destroyedPartId !== null ? toPhysics(dusted, after.timeS, sim) : dusted);
+      continue;
+    }
+    if (worn.destroyedPartId === null) {
+      vessels.push(dusted);
+      continue;
+    }
+    const lost = loseBackgroundPart({ ...after, nextVesselNumber }, dusted, worn.destroyedPartId, after.timeS, 'dust', sim);
+    nextVesselNumber = lost.nextVesselNumber;
+    vessels.push(...lost.vessels);
+    events.push(...lost.events);
+  }
   if (!changed) return { world: after, events, stopFlown: false };
-  return { world: { ...after, vessels }, events, stopFlown };
+  return { world: { ...after, vessels, nextVesselNumber }, events, stopFlown };
 }
