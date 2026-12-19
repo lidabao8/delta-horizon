@@ -62,7 +62,8 @@ export type BurnProgramKind = BurnProgram['kind'];
 
 /** Why a program ended. */
 /** `noOrbit` (Milestone N): between the stars only Burn for Δv (and flip and burn's own refusal) applies; the rest need a conic. */
-export type BurnProgramEnd = 'done' | 'noEngine' | 'takenOver' | 'unreachable' | 'noOrbit' | FlipRefusal;
+/** `noNavigation` (2026-12-19): a trip to another star waits for the Relativistic navigation research (Science and Career). */
+export type BurnProgramEnd = 'done' | 'noEngine' | 'takenOver' | 'unreachable' | 'noOrbit' | 'noNavigation' | FlipRefusal;
 
 /** A program is done with less than this left (m/s). */
 export const PROGRAM_DONE_MS = 0.1;

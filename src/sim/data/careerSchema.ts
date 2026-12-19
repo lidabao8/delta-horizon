@@ -174,6 +174,8 @@ const UnlocksSchema = z.strictObject({
   unlimitedLaunchMass: z.literal(true).optional(),
   /** Milestone X (Stellar cartography): another star, or a world round one, may be the map target. Without it only the home system can. */
   starTargets: z.literal(true).optional(),
+  /** Relativistic navigation (2026-12-19): the trip planner to other stars and the HUD's ship clock. Without it neither is offered. */
+  relativisticNavigation: z.literal(true).optional(),
 });
 
 export const TechNodeSchema = z.strictObject({

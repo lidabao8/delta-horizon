@@ -25,6 +25,7 @@ import { warpTargetTime } from './warpTarget';
 import { burnNode, placeNode, withoutNode } from './nodes';
 import { endProgram, type BurnProgram } from './burnProgram';
 import { validPlan } from './burnPlan';
+import { interstellarTrip } from './relPlanner';
 import { research, upgradeLaunchpad } from '../career/launch';
 import { allowed } from '../career/tech';
 import { allResults, collectedOf, experimentAt, experimentParts, placeOf, subjectPayout, transmitShare } from '../career/experiments';
@@ -233,6 +234,10 @@ export function applyCommand(given: WorldState, command: Command, sim: SimContex
         return { world, events: [{ type: 'burnProgramEnded', timeS: world.timeS, vesselId: vessel.id, kind: program.kind, reason: 'noOrbit' }] };
       }
       if (vessel.motion.kind === 'landed' || !validProgram(program, sim) || (program.kind === 'node' && !burnNode(vessel))) return unchanged(world);
+      // 2026-12-19: a flip and burn to another star (the relativistic trip planner) waits for Relativistic navigation (Science and Career).
+      if (toAnotherStar(vessel.bodyId, program, sim) && !allowed(world.career, sim.catalog).relativisticNavigation) {
+        return { world, events: [{ type: 'burnProgramEnded', timeS: world.timeS, vesselId: vessel.id, kind: program.kind, reason: 'noNavigation' }] };
+      }
       return updated(world, { ...vessel, burnProgram: program });
     }
 
@@ -840,4 +845,11 @@ function validProgram(program: BurnProgram, sim: SimContext): boolean {
         program.interstellar === undefined
       );
   }
+}
+
+/** Whether a program flies a flip and burn (alone or as a plan's step) to a body of another star than the ship's (2026-12-19). */
+function toAnotherStar(bodyId: string, program: BurnProgram, sim: SimContext): boolean {
+  if (program.kind === 'flipBurn') return interstellarTrip(sim.bodies, bodyId, program.bodyId);
+  if (program.kind !== 'plan') return false;
+  return program.steps.some((step) => step.kind === 'program' && step.program.kind === 'flipBurn' && interstellarTrip(sim.bodies, bodyId, step.program.bodyId));
 }

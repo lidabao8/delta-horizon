@@ -831,7 +831,7 @@
     {
       "id": "relativistic-navigation",
       "name": "Relativistic navigation",
-      "description": "Guidance for craft that fly close to the speed of light, and a probe core light enough for a sail: 0.4 kg. Opens: interstellar probes.",
+      "description": "Guidance for craft that fly close to the speed of light: the trip planner to other stars, the ship clock, and a probe core light enough for a sail: 0.4 kg. Opens: interstellar probes.",
       "costScience": 2800,
       "requires": [
         "beam-core"
@@ -840,7 +840,8 @@
       "unlocks": {
         "parts": [
           "interstellar-probe-core"
-        ]
+        ],
+        "relativisticNavigation": true
       }
     },
     {

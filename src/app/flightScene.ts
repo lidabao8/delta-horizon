@@ -1836,6 +1836,7 @@ export class FlightScene {
       target: targetReadouts(this.world, this.sim),
       interstellar: vessel ? interstellarReadouts(vessel, this.world.timeS, this.sim) : null,
       relativity: vessel ? relativityReadouts(vessel, this.world.timeS, this.sim) : null,
+      shipClockLocked: !allowed(this.world.career, this.sim.catalog).relativisticNavigation,
       gameTimeS: this.world.timeS,
       dayLengthS: TWO_PI / Math.abs(root.rotationRateRadS),
       sasModes: allowed(this.world.career, this.sim.catalog).sasModes,
