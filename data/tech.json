@@ -839,7 +839,8 @@
       "branch": "interstellar",
       "unlocks": {
         "parts": [
-          "interstellar-probe-core"
+          "interstellar-probe-core",
+          "deep-field-camera"
         ],
         "relativisticNavigation": true
       }
@@ -872,7 +873,8 @@
       "branch": "deep-space",
       "unlocks": {
         "parts": [
-          "magnetic-sail-coil"
+          "magnetic-sail-coil",
+          "medium-sampler"
         ]
       }
     },

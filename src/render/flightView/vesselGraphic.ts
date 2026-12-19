@@ -13,7 +13,7 @@ import { neighborFace } from '../../sim/vessel/inflatableRules';
 import { smoothPen, withTier, type Tier } from '../parts/kit';
 import { drawBatteryCell, drawBatteryPack, drawFoldingWing, drawReactor, drawRtg, drawSolarCells, drawWingHousing } from '../parts/power';
 import { drawChutePack, drawDroguePack, drawHeatShield, drawInflatableShield, drawLegShape } from '../parts/recovery';
-import { drawBarometer, drawMagnetometer, drawSeismometer, drawThermometer } from '../parts/science';
+import { drawBarometer, drawDeepFieldCamera, drawMagnetometer, drawMediumSampler, drawSeismometer, drawThermometer } from '../parts/science';
 import { drawDecouplerCage, drawRadialDecoupler, drawRadialMount, drawShroud, drawSidePort, drawStackPort, drawStrut, drawStrutSpan, drawTank, drawTaperedDecoupler } from '../parts/structure';
 import { shroudsOf } from './shrouds';
 import { leanGraphics, leanOf } from './lean';
@@ -121,6 +121,8 @@ export function drawOverlay(g: Graphics, part: StackPart): void {
   else if (def.id === 'barometer') drawBarometer(g, cx, bottom, w, h);
   else if (def.id === 'magnetometer') drawMagnetometer(g, cx, bottom, w, h);
   else if (def.id === 'seismometer') drawSeismometer(g, cx, bottom, w, h);
+  else if (def.id === 'medium-sampler') drawMediumSampler(g, cx, bottom, w, h);
+  else if (def.id === 'deep-field-camera') drawDeepFieldCamera(g, cx, bottom, w, h);
   else if (def.solar) drawSolarCells(g, cx, bottom, w, h);
   else if (def.battery) drawBatteryCell(g, cx, bottom, w, h);
   else if (def.fuelCell) {

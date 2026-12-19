@@ -684,6 +684,66 @@
       }
     },
     {
+     "id": "medium-sampler",
+     "name": "Medium Sampler",
+     "dryMassKg": 20,
+     "diameterM": 0.25,
+     "heightM": 0.125,
+     "crashToleranceMS": 20,
+     "costFunds": 2500,
+     "drag": {
+      "topCd": 0.0156,
+      "bottomCd": 0.0156
+     },
+     "overlay": true,
+     "instrument": {
+      "id": "mediumSample",
+      "name": "Interstellar medium sample",
+      "base": 12,
+      "cap": 16,
+      "transmit": 0.5,
+      "bands": [
+       "lowSpace",
+       "highSpace"
+      ],
+      "biomeBands": [],
+      "bodies": [
+       "neighborhood"
+      ],
+      "needsFieldOn": true
+     }
+    },
+    {
+     "id": "deep-field-camera",
+     "name": "Deep Field Camera",
+     "dryMassKg": 20,
+     "diameterM": 0.25,
+     "heightM": 0.125,
+     "crashToleranceMS": 20,
+     "costFunds": 2500,
+     "drag": {
+      "topCd": 0.0156,
+      "bottomCd": 0.0156
+     },
+     "overlay": true,
+     "instrument": {
+      "id": "farObservation",
+      "name": "Far-out observation",
+      "base": 12,
+      "cap": 15,
+      "transmit": 1.0,
+      "bands": [
+       "lowSpace",
+       "highSpace"
+      ],
+      "biomeBands": [],
+      "bodies": [
+       "neighborhood"
+      ],
+      "minStarDistanceM": 946070000000000
+     }
+    },
+    {
       "id": "seismometer",
       "name": "Seismometer",
       "dryMassKg": 30,

@@ -222,6 +222,12 @@ export const InstrumentSchema = z
     biomeBands: z.array(z.enum(['landed', 'lowAir', 'highAir', 'lowSpace', 'highSpace'])),
     /** Works only at worlds with air (the barometer, landed included). */
     needsAir: z.boolean().optional(),
+    /** 2026-12-19 (the plan's science between the stars): works only at these bodies (the space between the stars). Absent: anywhere. */
+    bodies: z.array(z.string().min(1)).min(1).optional(),
+    /** Works only while a Bussard ramjet or magnetic sail of the vessel is switched on (the interstellar medium sample). */
+    needsFieldOn: z.literal(true).optional(),
+    /** Works only at least this far (m) from every star (the far-out observation). */
+    minStarDistanceM: positive.optional(),
   })
   .refine((instrument) => instrument.base <= instrument.cap, 'base must not exceed cap');
 

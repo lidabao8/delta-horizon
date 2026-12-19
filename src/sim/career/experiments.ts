@@ -1,5 +1,5 @@
 import { longitudeAt } from '../bodies/rotation';
-import { getBody, type Body } from '../bodies/system';
+import { bodyRootStateAt, getBody, type Body } from '../bodies/system';
 import type { Catalog } from '../data/catalog';
 import type { SituationBand } from '../data/careerSchema';
 import type { PartDef } from '../data/partSchema';
@@ -8,7 +8,8 @@ import { vesselKinematics } from '../world/kinematics';
 import { flightReadouts } from '../world/readouts';
 import type { ExperimentResult, VesselState, WorldState } from '../world/state';
 import { vesselAssembly } from '../vessel/merged';
-import { transmitStatus, type TransmitStatus } from '../world/comms';
+import { transmitStatus, vesselRootPosition, type TransmitStatus } from '../world/comms';
+import { fieldAreas } from '../world/fieldParams';
 import { bandHeightM } from './science';
 
 /**
@@ -28,6 +29,10 @@ export interface Place {
   readonly bodyId: string;
   readonly band: SituationBand;
   readonly regionId: string | null;
+  /** 2026-12-19, only between the stars: whether a Bussard ramjet or magnetic sail of the vessel is switched on. */
+  readonly fieldOn?: boolean;
+  /** 2026-12-19, only between the stars: how far the vessel is from the nearest star (m). */
+  readonly starDistanceM?: number;
 }
 
 /** The region of `body` that the body-fixed longitude `longitudeRad` lies in, if the body has regions. */
@@ -66,7 +71,18 @@ export function placeOf(vessel: VesselState, world: WorldState, sim: SimContext)
   if (values.situations[band] === undefined) return null;
   const kin = vesselKinematics(vessel, world.timeS, sim);
   const region = regionAt(body, longitudeAt(body, kin.r, world.timeS), sim.catalog);
-  return { situation: `${body.id}:${band}`, bodyId: body.id, band, regionId: region?.id ?? null };
+  const place: Place = { situation: `${body.id}:${band}`, bodyId: body.id, band, regionId: region?.id ?? null };
+  if (!body.isSpace) return place;
+  // Between the stars (2026-12-19): what its own two experiments need, the field drives and the distance to the nearest star.
+  const at = vesselRootPosition(vessel, world.timeS, sim);
+  let starDistanceM = Infinity;
+  for (const star of sim.bodies.list) {
+    if (!star.isStar) continue;
+    const r = bodyRootStateAt(sim.bodies, star.id, world.timeS).r;
+    starDistanceM = Math.min(starDistanceM, Math.hypot(at.x - r.x, at.y - r.y));
+  }
+  const areas = fieldAreas(vessel, vesselAssembly(vessel, sim.catalog));
+  return { ...place, fieldOn: areas.ramjetAreaM2 > 0 || areas.magSailAreaM2 > 0, starDistanceM };
 }
 
 export const subjectKey = (experimentId: string, situation: string, regionId: string | null): string => `${experimentId}@${situation}${regionId ? `#${regionId}` : ''}`;
@@ -90,13 +106,23 @@ export function experimentDefs(catalog: Catalog): ReadonlyMap<string, NonNullabl
   return defs;
 }
 
+/**
+ * 2026-12-19: whether an experiment can pay at a body at all: the body may name the only experiments that pay there (the space between
+ * the stars has its own two), and the experiment the only bodies it works at.
+ */
+function paysAt(experiment: NonNullable<PartDef['instrument']>, bodyId: string, catalog: Catalog): boolean {
+  if (experiment.bodies && !experiment.bodies.includes(bodyId)) return false;
+  const only = catalog.career.science.bodies[bodyId]?.experiments;
+  return !only || only.includes(experiment.id);
+}
+
 /** A subject's cap and base value (unscaled by the game's reward rate), or zeros for a subject that pays nothing. */
 export function subjectValues(key: string, catalog: Catalog): { cap: number; base: number } {
   const { experimentId, bodyId, band, regionId } = parseSubjectKey(key);
   const experiment = experimentDefs(catalog).get(experimentId);
   const science = catalog.career.science.bodies[bodyId];
   const multiplier = science?.situations[band as SituationBand];
-  if (!experiment || multiplier === undefined) return { cap: 0, base: 0 };
+  if (!experiment || multiplier === undefined || !paysAt(experiment, bodyId, catalog)) return { cap: 0, base: 0 };
   // A subject that cannot be recorded is worth nothing: a biome-dependent band at a body with biomes needs one of its biomes,
   // and any other band no biome at all (old or hand-made keys).
   const regions = science?.regions ?? [];
@@ -128,6 +154,9 @@ export function experimentAt(def: PartDef, place: Place | null, catalog: Catalog
   if (!experiment) return { refusal: 'notInstrument' };
   if (!place || !experiment.bands.includes(place.band)) return { refusal: 'wrongPlace' };
   if (experiment.needsAir && !catalog.bodies[place.bodyId]?.atmosphere) return { refusal: 'wrongPlace' };
+  if (!paysAt(experiment, place.bodyId, catalog)) return { refusal: 'wrongPlace' };
+  if (experiment.needsFieldOn && place.fieldOn !== true) return { refusal: 'wrongPlace' };
+  if (experiment.minStarDistanceM !== undefined && !((place.starDistanceM ?? 0) >= experiment.minStarDistanceM)) return { refusal: 'wrongPlace' };
   const regional = experiment.biomeBands.includes(place.band);
   return { key: subjectKey(experiment.id, place.situation, regional ? place.regionId : null) };
 }
@@ -255,6 +284,7 @@ export function scienceList(career: { readonly scienceCollected: Readonly<Record
         if (science.situations[band] === undefined) continue;
         if ((band === 'lowAir' || band === 'highAir') && !body.atmosphere) continue;
         if (experiment.needsAir && !body.atmosphere) continue;
+        if (!paysAt(experiment, bodyId, catalog)) continue;
         const regions = experiment.biomeBands.includes(band) ? (science.regions ?? []) : [];
         for (const region of regions.length > 0 ? regions : [null]) {
           const key = subjectKey(experiment.id, `${bodyId}:${band}`, region?.id ?? null);
