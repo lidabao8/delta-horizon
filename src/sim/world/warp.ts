@@ -1,6 +1,7 @@
 import { getBody } from '../bodies/system';
 import { catchUpDust } from './dust';
 import { markLitSails } from './laserLight';
+import { pushBackgroundSails } from './backgroundSails';
 import { FIXED_DT_S } from '../constants';
 import type { Tuning } from '../data/tuningSchema';
 import { findNextEvent, type OrbitEvent } from '../orbit/events';
@@ -23,7 +24,7 @@ import { burnAdvanceFlown, burnSpanS, burnWarpBlocker, burnWarpMaxFactor } from 
 import { catchUpCharge } from './charge';
 import { catchUpAntimatter, trapPowerOutAtS } from './antimatterCatchUp';
 import { catchUpLanded, landedHeatFailureInS } from './surfaceHeat';
-import { catchUpPulsar, pulsarHeatFailureInS } from './pulsarBeam';
+import { catchUpPulsar, physicsPulsarFailureInS, pulsarHeatFailureInS } from './pulsarBeam';
 import { capDeepWarp, topOfferedWarpIndex, topRailsIndex } from './deepWarp';
 import { advanceRailsClocks, clockRateNow, relativisticGamma } from './shipClock';
 
@@ -135,6 +136,20 @@ function dropFastWarp(world: WorldState, sim: SimContext): StepResult | null {
     world: { ...world, warpIndex: index },
     events: [{ type: 'warpStopped', timeS: world.timeS, vesselId: vessel.id, reason: DROP_REASON[blocker], toFactor: tuning.physicsWarpLevels[index]! }],
   };
+}
+
+/**
+ * 2026-12-19 (interstellar plan check): back to 1× when the flown vessel, in physics warp round a pulsar, is within the usual margin
+ * of losing a part to the beam. Null at 1×, away from a pulsar, and for every vessel of a world without one.
+ */
+function pulsarHeatStop(world: WorldState, sim: SimContext): StepResult | null {
+  if (world.warpIndex === 0 || isRailsWarp(world, sim.catalog.tuning)) return null;
+  const vessel = activeVessel(world);
+  if (!vessel || vessel.motion.kind !== 'physics' || !getBody(sim.bodies, vessel.bodyId).compact?.pulsar) return null;
+  const failsInS = physicsPulsarFailureInS(vessel, world.timeS, sim, world.rules.heatMultiplier);
+  if (!(failsInS <= sim.catalog.tuning.warpStopBeforeEventS)) return null;
+  const dropped = setWarp(world, 0, sim);
+  return { world: dropped.world, events: [...dropped.events, { type: 'warpStopped', timeS: world.timeS, vesselId: vessel.id, reason: 'heat' }] };
 }
 
 const lost = (vessel: VesselState, timeS: number, cause: 'atmosphere' | 'impact' | 'horizon'): SimEvent =>
@@ -375,7 +390,10 @@ function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepR
   const burned = burnAdvanceFlown({ ...rails.world, timeS: world.timeS }, rails.world.timeS, sim);
   // Milestone R: the clocks of the vessels on rails (the flown one's clock moves in its own steps).
   let next = advanceRailsClocks(burned.world, world.timeS, sim);
-  const out = [...events, ...rails.events, ...burned.events];
+  // 2026-12-19: Lantern's beam on the other vessels on rails round it, as in a rails tick (the flown one is heated in its own steps).
+  const beamed = catchUpPulsar(world, next, sim);
+  next = beamed.world;
+  const out = [...events, ...rails.events, ...burned.events, ...beamed.events];
   const stopped = activeVessel(next);
   if (burned.ended === 'engines' && stopped && stopped.motion.kind === 'physics' && railsBlocker(stopped, sim) === null) {
     // The burn ended mid-tick (fuel out, throttle shut) where the vessel may coast on rails: it goes on rails and warp carries on.
@@ -383,7 +401,7 @@ function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepR
   } else if (burned.ended && burned.ended !== 'destroyed' && isRailsWarp(next, tuning)) {
     const dropped = setWarp(next, 0, sim);
     next = dropped.world;
-    const reason = burned.ended === 'atmosphere' ? 'atmosphere' : burned.ended === 'parachute' ? 'parachute' : burned.ended === 'program' ? 'program' : burned.ended === 'trapPower' ? 'trapPower' : burned.ended === 'dust' ? 'dust' : 'engines';
+    const reason = burned.ended === 'atmosphere' ? 'atmosphere' : burned.ended === 'parachute' ? 'parachute' : burned.ended === 'program' ? 'program' : burned.ended === 'trapPower' ? 'trapPower' : burned.ended === 'dust' ? 'dust' : burned.ended === 'heat' ? 'heat' : 'engines';
     out.push(...dropped.events, { type: 'warpStopped', timeS: next.timeS, vesselId: flown.id, reason });
   }
   // If the burn stopped short, the clock stays where it stopped: the rails vessels are functions of time and simply read
@@ -394,8 +412,10 @@ function burnTick(world: WorldState, events: SimEvent[], sim: SimContext): StepR
   const antimatter = catchUpAntimatter(world, fuelled, sim, flown.id);
   // Milestone I: dust on the vessels on rails (the flown one took its dust in each burn step).
   const dusted = catchUpDust(world, antimatter.world, sim);
-  const career = updateCareer(dusted.world, sim);
-  return { world: career.world, events: [...out, ...antimatter.events, ...dusted.events, ...career.events] };
+  // 2026-12-19: light sails on rails that are not flown, pushed by the arrays across the tick.
+  const sailed = pushBackgroundSails(world, dusted.world, sim);
+  const career = updateCareer(sailed.world, sim);
+  return { world: career.world, events: [...out, ...antimatter.events, ...dusted.events, ...sailed.events, ...career.events] };
 }
 
 /** Milestone I: dust that broke a part or wore through a shield on the flown vessel stops warp. */
@@ -472,8 +492,10 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
     const antimatter = catchUpAntimatter(current, fuelled, sim);
     // Milestone I: dust between the stars on the vessels on rails.
     const dusted = withDustStop(catchUpDust(current, antimatter.world, sim), sim);
-    const career = updateCareer(dusted.world, sim);
-    return { world: career.world, events: [...events, ...result.events, ...ground.events, ...antimatter.events, ...dusted.events, ...career.events] };
+    // 2026-12-19: light sails on rails that are not flown, pushed by the arrays across the tick.
+    const sailed = pushBackgroundSails(current, dusted.world, sim);
+    const career = updateCareer(sailed.world, sim);
+    return { world: career.world, events: [...events, ...result.events, ...ground.events, ...antimatter.events, ...dusted.events, ...sailed.events, ...career.events] };
   }
 
   let steps = warpFactor(current, tuning);
@@ -527,11 +549,20 @@ export function tickWorld(world: WorldState, commands: readonly Command[], sim: 
       events.push(...slowed.events);
       break;
     }
+    // 2026-12-19: round Lantern, physics warp stops a little before the beam would burn a part away, as rails warp does.
+    const roasting = pulsarHeatStop(current, sim);
+    if (roasting) {
+      current = roasting.world;
+      events.push(...roasting.events);
+      break;
+    }
   }
   // Milestone R: the clocks of the vessels on rails over the tick's steps.
   const clocked = advanceRailsClocks(current, startS, sim);
   // Milestone I: dust on the vessels on rails over the tick's steps.
   const dusted = withDustStop(catchUpDust(beforeSteps, clocked, sim), sim);
-  const career = updateCareer(dusted.world, sim);
-  return { world: career.world, events: [...events, ...dusted.events, ...career.events] };
+  // 2026-12-19: light sails on rails that are not flown, pushed by the arrays over the tick's steps.
+  const sailed = pushBackgroundSails(beforeSteps, dusted.world, sim);
+  const career = updateCareer(sailed.world, sim);
+  return { world: career.world, events: [...events, ...dusted.events, ...sailed.events, ...career.events] };
 }

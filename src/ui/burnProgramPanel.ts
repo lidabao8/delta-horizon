@@ -97,6 +97,8 @@ export interface BurnProgramPanelInput {
    * body in the ship's own system.
    */
   readonly trip: (bodyId: string, accelMS2: number, cruiseMS: number | null) => TripPlan | null;
+  /** 2026-12-19: false before Relativistic navigation is researched (Science and Career): no trip planner to other stars. */
+  readonly relativisticNavigation?: boolean;
 }
 
 export class BurnProgramPanel {
@@ -404,11 +406,14 @@ export class BurnProgramPanel {
       this.refresh();
       return;
     }
-    if (planned) this.plan.set(tripWords(planned, accelMS2));
+    const navLocked = input.relativisticNavigation === false;
+    if (planned) this.plan.set(navLocked ? 'The trip planner to other stars comes with the Relativistic navigation research.' : tripWords(planned, accelMS2));
     if (this.kind === 'flipBurn' && !this.interstellar && !this.cruiseTyped && this.bodySelect.value) this.field.value = (Math.floor(input.fuelCruiseMS(this.bodySelect.value) / 100) / 10).toString();
     const readout = input.readout;
     const refusal = input.landed
       ? 'Not while landed'
+      : this.kind === 'flipBurn' && this.interstellar && navLocked
+        ? 'Research Relativistic navigation first'
       : this.kind === 'node' && !input.hasNode
         ? 'Place a maneuver node first'
         : this.kind === 'flipBurn' && !this.noCoast.checked && !(Number(this.field.value) > 0)

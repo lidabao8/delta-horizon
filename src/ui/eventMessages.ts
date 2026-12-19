@@ -321,7 +321,7 @@ export function warpStoppedText(reason: WarpStoppedReason, target?: WarpTargetKi
     case 'atmosphere':
       return 'Timewarp stopped: entering the atmosphere';
     case 'heat':
-      return "Timewarp stopped: the day side's heat is close";
+      return 'Timewarp stopped: a part is close to burning up';
     case 'impact':
       return 'Timewarp stopped: the ground is close';
     case 'maneuver':
@@ -378,6 +378,8 @@ export function burnProgramEndedMessage(kind: BurnProgramKind, reason: BurnProgr
       return { text: `${name}: choose a planet or moon, not the star`, tone: 'bad' };
     case 'interstellar':
       return { text: `${name}: interstellar flip and burn comes later. Choose a planet or moon of this star`, tone: 'bad' };
+    case 'noNavigation':
+      return { text: `${name}: a trip to another star needs the Relativistic navigation research`, tone: 'bad' };
     case 'sameBody':
       return { text: `${name}: the ship is already at that body (use Circularize)`, tone: 'bad' };
     case 'starInWay':

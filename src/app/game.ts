@@ -1716,6 +1716,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
       targetBodyId: target && target.kind === 'body' ? target.id : null,
       fuelCruiseMS: fuelCruise(vessel),
       trip: (bodyId, accelMS2, cruiseMS) => planTrip(vessel, bodyId, scene.state.timeS, sim, accelMS2, cruiseMS, scene.state.rules.infinitePropellant === true),
+      relativisticNavigation: allowed(scene.state.career, sim.catalog).relativisticNavigation,
     });
     // The window's choice is drawn on the map before it starts (2026-12-17).
     scene.previewProgram = burnProgramPanel.preview();

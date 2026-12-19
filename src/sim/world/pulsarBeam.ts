@@ -176,3 +176,18 @@ export function pulsarHeatFailureInS(vessel: VesselState, nowS: number, sim: Sim
   const flux = heatMultiplier * railsBeamFluxWm2(vessel, body, nowS, nowS + spanS, sim);
   return flux > 0 ? ambientTimeToFailureS(vessel.heat, nowS, flux, vesselAssembly(vessel, sim.catalog), heatTuning) : Infinity;
 }
+
+/**
+ * 2026-12-19 (interstellar plan check): seconds until the beam takes a part of a vessel in physics round a pulsar over its limit
+ * (Infinity elsewhere, landed, or in rails), for physics warp and burn warp to stop before, as rails warp does. The beam turns once a
+ * second, so its average at the vessel's distance now (the same steady flux the physics step cools against) stands for the pulses.
+ */
+export function physicsPulsarFailureInS(vessel: VesselState, nowS: number, sim: SimContext, heatMultiplier: number): number {
+  const heatTuning = sim.catalog.tuning.heat;
+  if (!heatTuning || heatMultiplier <= 0 || vessel.motion.kind !== 'physics') return Infinity;
+  const body = getBody(sim.bodies, vessel.bodyId);
+  const pulsar = pulsarOf(body);
+  if (!pulsar) return Infinity;
+  const flux = heatMultiplier * beamDuty(pulsar) * beamPeakFluxWm2(pulsar, Math.hypot(vessel.motion.r.x, vessel.motion.r.y));
+  return flux > 0 ? ambientTimeToFailureS(vessel.heat, nowS, flux, vesselAssembly(vessel, sim.catalog), heatTuning) : Infinity;
+}

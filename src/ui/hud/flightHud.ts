@@ -53,6 +53,8 @@ export interface HudState {
   readonly interstellar?: InterstellarReadouts | null;
   /** Milestone R: the ship's and home clocks, γ and the distance seen from the ship; null or left out below 1% of c. */
   readonly relativity?: RelativityReadouts | null;
+  /** 2026-12-19: true before Relativistic navigation is researched (Science and Career): the ship clock, home clock and rate are hidden. */
+  readonly shipClockLocked?: boolean;
   /** The key that chooses the next target, for the strip's tooltip. */
   readonly targetKey?: string;
   /** The air around the flown vessel's body, for the atmosphere bar; null or left out without air. */
@@ -668,7 +670,7 @@ export class FlightHud {
     }
     if (!readouts) {
       this.missionTime.set('No vessel');
-      this.updateRelativity(null, state.dayLengthS);
+      this.updateRelativity(null, state.dayLengthS, false);
       this.body.set('');
       this.updateGForce(null);
       for (const cell of [this.altitude, this.vertical, this.horizontal, this.mass, this.gForce, this.nextStage, this.apoapsis, this.periapsis, this.stageDeltaV, this.totalDeltaV]) {
@@ -694,7 +696,7 @@ export class FlightHud {
     }
 
     this.missionTime.set(formatMissionTime(readouts.missionTimeS));
-    this.updateRelativity(state.relativity ?? null, state.dayLengthS);
+    this.updateRelativity(state.relativity ?? null, state.dayLengthS, state.shipClockLocked === true);
     const space = state.interstellar ?? null;
     relabel(this.altitude.row, space ? 'Nearest star' : 'Altitude');
     relabel(this.vertical.row, space ? 'Speed' : 'Vertical');
@@ -839,20 +841,21 @@ export class FlightHud {
    * Milestone R (`docs/milestone-r.md` §1.7): the two clocks, γ with the speed as a share of c, home days per ship day, and the
    * distance to the trip's star as seen from the ship (user, 2026-12-14: the HUD shows that one; the map shows both).
    */
-  private updateRelativity(relativity: RelativityReadouts | null, dayLengthS: number): void {
+  private updateRelativity(relativity: RelativityReadouts | null, dayLengthS: number, clockLocked: boolean): void {
     const rows = [this.shipClock, this.homeClock, this.gammaRow, this.rateRow, this.seenRow];
     if (!relativity) {
       for (const row of rows) row.row.hidden = true;
       return;
     }
     const moving = relativity.gamma > 1;
-    this.shipClock.row.hidden = false;
-    this.homeClock.row.hidden = false;
+    // The clocks and their rate come with Relativistic navigation (2026-12-19); γ and the distance seen from the ship always show.
+    this.shipClock.row.hidden = clockLocked;
+    this.homeClock.row.hidden = clockLocked;
     this.shipClock.value.set(formatGameDate(relativity.shipTimeS, dayLengthS).replace(/\n/g, '  '));
     this.homeClock.value.set(formatGameDate(relativity.homeTimeS, dayLengthS).replace(/\n/g, '  '));
     this.shipClock.row.dataset.tip = relativity.lagS > 0 ? `${formatClock(relativity.lagS)} behind home time` : '';
     this.gammaRow.row.hidden = !moving;
-    this.rateRow.row.hidden = !moving;
+    this.rateRow.row.hidden = !moving || clockLocked;
     this.seenRow.row.hidden = !moving || relativity.star === null;
     if (!moving) return;
     this.gammaRow.value.set(`${relativity.gamma.toFixed(relativity.gamma < 10 ? 3 : 1)} · ${formatFractionOfC(relativity.fractionOfC)}`);

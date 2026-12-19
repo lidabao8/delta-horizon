@@ -28,6 +28,7 @@ function unlockSummary(node: TechNode, catalog: Catalog): string {
   for (const mode of unlocks.sasModes ?? []) items.push(`SAS ${mode}`);
   if (unlocks.maneuverNodes) items.push('maneuver nodes');
   if (unlocks.starTargets) items.push('other stars as map targets');
+  if (unlocks.relativisticNavigation) items.push('the trip planner to other stars and the ship clock');
   if (unlocks.unlimitedLaunchMass) items.push('a launchpad with no weight limit');
   else if (unlocks.launchMassLimitKg) items.push(`a launchpad for rockets up to ${formatMass(unlocks.launchMassLimitKg)}`);
   return items.join(', ');
