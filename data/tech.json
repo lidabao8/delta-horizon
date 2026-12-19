@@ -215,7 +215,13 @@
           "radial-decoupler",
           "nose-cone",
           "strut",
-          "fairing"
+          "fairing",
+          "truss",
+          "girder",
+          "box-frame",
+          "pipe",
+          "hull-panel",
+          "foil-panel"
         ]
       }
     },

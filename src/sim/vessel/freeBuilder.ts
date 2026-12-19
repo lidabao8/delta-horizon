@@ -1,7 +1,7 @@
 import type { Blueprint, PartInstance, Place } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import { staysUpright } from '../data/partSchema';
-import { isSurfaceMounted } from './surfaceMount';
+import { isSpanPart, isSurfaceMounted, spanJoins } from './surfaceMount';
 import { sizePart } from './sizing';
 import { partUp } from './assemble';
 import { isTuck } from './tuck';
@@ -220,7 +220,8 @@ function segmentTouches(a: { x: number; y: number }, b: { x: number; y: number }
 
 /** The joins struts placed end to end make: the parts each strut's line touches, chained together (a strut only near its ends counts). */
 export function strutJoins(blueprint: Blueprint, catalog: Catalog): [string, string][] {
-  const struts = blueprint.parts.filter((part) => part.place && catalog.parts[part.partId]?.strut && part.params?.strutDx !== undefined);
+  // Structural beams placed end to end (2026-12-19) tie parts together the same way; cosmetic panels tie nothing.
+  const struts = blueprint.parts.filter((part) => part.place && spanJoins(catalog.parts[part.partId]) && part.params?.strutDx !== undefined);
   if (struts.length === 0) return [];
   const rects = rectsOf({ ...blueprint, parts: blueprint.parts.filter((part) => !isOverlay(catalog, part)) }, catalog);
   const joins: [string, string][] = [];
@@ -390,12 +391,17 @@ export function renamed(piece: Blueprint, taken: ReadonlySet<string>): Blueprint
 export function turned(piece: Blueprint, clockwise = false): Blueprint {
   return {
     ...piece,
-    parts: placedParts(piece).map((part) => ({
-      ...part,
-      place: clockwise
-        ? { ...part.place, x: part.place.y + 0, y: -part.place.x + 0, rot: ((part.place.rot + 3) % 4) as 0 | 1 | 2 | 3 }
-        : { ...part.place, x: -part.place.y + 0, y: part.place.x, rot: ((part.place.rot + 1) % 4) as 0 | 1 | 2 | 3 },
-    })),
+    parts: placedParts(piece).map((part) => {
+      // A part placed end to end (a strut, beam or panel) turns its span and keeps no quarter turn of its own (2026-12-19).
+      const span = part.params?.strutDx !== undefined ? { x: part.params.strutDx, y: part.params.strutDy ?? 0 } : null;
+      const params = span ? { params: { ...part.params, strutDx: clockwise ? span.y + 0 : -span.y + 0, strutDy: clockwise ? -span.x + 0 : span.x + 0 } } : {};
+      const rot = (turn: number): 0 | 1 | 2 | 3 => (span ? part.place.rot : (((part.place.rot + turn) % 4) as 0 | 1 | 2 | 3));
+      return {
+        ...part,
+        ...params,
+        place: clockwise ? { ...part.place, x: part.place.y + 0, y: -part.place.x + 0, rot: rot(3) } : { ...part.place, x: -part.place.y + 0, y: part.place.x, rot: rot(1) },
+      };
+    }),
   };
 }
 
@@ -456,16 +462,57 @@ function strutHost(rocket: Blueprint, catalog: Catalog, rects: ReturnType<typeof
  * Puts a strut on the rocket from table point `a` to `b` (place coordinates, as `mergePiece` takes them): a surface-mounted strut
  * whose place is the middle and whose params hold the span. Refused only on an empty rocket or a strut too short to see.
  */
-export function placeStrut(rocket: Blueprint, catalog: Catalog, a: { x: number; y: number }, b: { x: number; y: number }): Merged {
+export function placeStrut(
+  rocket: Blueprint,
+  catalog: Catalog,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  partId = 'strut',
+  widthM?: number,
+): Merged {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
-  if (Math.hypot(dx, dy) < 0.1) return { ok: false, reason: 'the strut is too short' };
+  const def = catalog.parts[partId];
+  if (!def || !isSpanPart(def)) return { ok: false, reason: 'that part is not placed by its ends' };
+  const name = def.strut ? 'strut' : def.name.toLowerCase();
+  if (Math.hypot(dx, dy) < 0.1) return { ok: false, reason: `the ${name} is too short` };
+  if (def.beam && Math.hypot(dx, dy) > def.beam.maxLengthM + 1e-9) return { ok: false, reason: `the ${name} can be at most ${def.beam.maxLengthM} m long` };
+  // A beam or panel keeps the width it is given (the catalog's when none).
+  const width = def.beam && widthM !== undefined && widthM !== def.diameterM ? { diameterM: widthM } : {};
   const piece: Blueprint = {
     formatVersion: rocket.formatVersion,
     name: 'Piece',
-    parts: [{ id: 'strut-1', partId: 'strut', params: { strutDx: dx, strutDy: dy }, attachedTo: null, place: { x: 0, y: 0, rot: 0, flip: false } }],
+    parts: [{ id: `${partId}-1`, partId, params: { strutDx: dx, strutDy: dy, ...width }, attachedTo: null, place: { x: 0, y: 0, rot: 0, flip: false } }],
   };
   return mergePiece(rocket, piece, catalog, (a.x + b.x) / 2, (a.y + b.y) / 2);
+}
+
+const withoutWidth = (params: PartInstance['params']): PartInstance['params'] => {
+  if (!params) return params;
+  const { diameterM: _width, ...rest } = params;
+  return rest;
+};
+
+/** How far Q or E turns a beam or panel (2026-12-19): 15°. */
+export const SPAN_TURN_RAD = Math.PI / 12;
+
+/**
+ * Moves a span part's ends (a strut, beam or panel already on the rocket) to table points `a` and `b` (place coordinates), and a beam
+ * or panel to width `widthM` when given; its host is found again for its new middle. Refused as `placeStrut` refuses.
+ */
+export function respan(rocket: Blueprint, catalog: Catalog, id: string, a: { x: number; y: number }, b: { x: number; y: number }, widthM?: number): Merged {
+  const old = rocket.parts.find((part) => part.id === id);
+  const def = old ? catalog.parts[old.partId] : undefined;
+  if (!old || !def || !isSpanPart(def) || !isSurfaceMounted(def, old)) return { ok: false, reason: 'that part is not placed by its ends' };
+  const rest = { ...rocket, parts: rocket.parts.filter((part) => part.id !== id) };
+  const placed = placeStrut(rest, catalog, a, b, old.partId, widthM ?? (old.params?.diameterM ?? def.diameterM));
+  if (!placed.ok) return placed;
+  const newId = placed.ids[0]!;
+  // The part keeps its id, its other params (none but the span and width today) and its mirror link.
+  const parts = placed.rocket.parts.map((part) =>
+    part.id === newId ? { ...part, id, params: { ...withoutWidth(old.params), ...part.params }, ...(old.mirror !== undefined ? { mirror: old.mirror } : {}) } : part,
+  );
+  return { ...placed, rocket: { ...placed.rocket, parts }, ids: [id] };
 }
 
 export type Merged =
@@ -491,7 +538,7 @@ export function mergePiece(rocket: Blueprint, piece: Blueprint, catalog: Catalog
     });
     // A strut need not touch anything (2026-11-30): with no part under its middle it hangs from the part under one of its ends, or
     // else the nearest part.
-    const fallback = !host && catalog.parts[instrument.partId]?.strut ? strutHost(rocket, catalog, rects, instrument, x, y) : undefined;
+    const fallback = !host && isSpanPart(catalog.parts[instrument.partId]) ? strutHost(rocket, catalog, rects, instrument, x, y) : undefined;
     if (!host && !fallback) return { ok: false, reason: 'it would join nothing' };
     const hostId = (host ?? fallback)!.id;
     const taken = new Set(rocket.parts.map((part) => part.id));
@@ -656,6 +703,18 @@ export function pairTwins(rocket: Blueprint, first: readonly string[], second: r
  * again (along the side it was on, else along the other axis).
  */
 export function reorient(rocket: Blueprint, catalog: Catalog, id: string, how: 'turn' | 'turnBack' | 'flip'): Merged {
+  // A beam or panel (2026-12-19) turns by `SPAN_TURN_RAD` about its middle, not by a quarter: its span turns and it stays on its host.
+  const spanned = rocket.parts.find((part) => part.id === id);
+  if (how !== 'flip' && spanned && catalog.parts[spanned.partId]?.beam && spanned.params?.strutDx !== undefined) {
+    const angle = how === 'turn' ? SPAN_TURN_RAD : -SPAN_TURN_RAD;
+    const x = spanned.params.strutDx;
+    const y = spanned.params.strutDy ?? 0;
+    const round = (value: number): number => Math.round(value * 1e6) / 1e6 + 0;
+    const strutDx = round(x * Math.cos(angle) - y * Math.sin(angle));
+    const strutDy = round(x * Math.sin(angle) + y * Math.cos(angle));
+    const parts = rocket.parts.map((part) => (part.id === id ? { ...part, params: { ...part.params, strutDx, strutDy } } : part));
+    return { ok: true, rocket: { ...rocket, parts }, loose: [], ids: [id] };
+  }
   // The root turns the whole rocket about its centre (what hangs from it turns with it, as for any part).
   if (rootOf(rocket).id === id) {
     const whole = how === 'flip' ? flipped(rocket) : turned(rocket, how === 'turnBack');

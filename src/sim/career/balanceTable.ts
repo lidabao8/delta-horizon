@@ -39,6 +39,7 @@ function role(def: PartDef): string {
   if (def.decoupler) bits.push('stack decoupler');
   if (def.radialDecoupler) bits.push(def.radialDecoupler.fixed ? 'radial mount (never separates)' : 'radial decoupler');
   if (def.strut) bits.push('strut');
+  if (def.beam) bits.push(`${def.beam.strengthN ? `structural ${def.beam.look}, braces ${def.beam.strengthN / 1000} kN` : `cosmetic ${def.beam.look}`}; up to ${def.beam.maxLengthM} m long, ${def.beam.minWidthM}–${def.beam.maxWidthM} m wide`);
   if (def.fairing) bits.push('fairing');
   if (def.launchClamp) bits.push('launch clamp: holds the rocket until staged');
   if (def.light) bits.push(`light, ${def.light.rangeM} m`);

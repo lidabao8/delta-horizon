@@ -82,7 +82,7 @@ export function profile(part: StackPart): { readonly t0: number; readonly t1: nu
 }
 
 /** Parts with no round body to light (flat panels, struts, legs drawn apart): lit as flat surfaces. */
-const flat = (part: StackPart): boolean => Boolean(part.def.leg || part.def.solar || part.def.antenna || part.def.strut || part.def.radiator || part.def.rcs);
+const flat = (part: StackPart): boolean => Boolean(part.def.leg || part.def.solar || part.def.antenna || part.def.strut || part.def.beam || part.def.radiator || part.def.rcs);
 
 /** The lit shapes of every part of an assembly, in drawing order (a later shape wins where two overlap). */
 export function litShapes(assembly: Assembly, inFlight = false): LitShape[] {

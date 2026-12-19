@@ -401,6 +401,129 @@
       "maxAmbientPressurePa": 3000000
     },
     {
+      "id": "truss",
+      "name": "Truss",
+      "dryMassKg": 40,
+      "diameterM": 0.5,
+      "heightM": 2.0,
+      "crashToleranceMS": 8,
+      "costFunds": 150,
+      "drag": {
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
+      },
+      "beam": {
+        "look": "truss",
+        "minWidthM": 0.25,
+        "maxWidthM": 2.0,
+        "maxLengthM": 20,
+        "strengthN": 900000
+      },
+      "maxAmbientPressurePa": 3000000
+    },
+    {
+      "id": "girder",
+      "name": "Girder",
+      "dryMassKg": 60,
+      "diameterM": 0.25,
+      "heightM": 2.0,
+      "crashToleranceMS": 8,
+      "costFunds": 120,
+      "drag": {
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
+      },
+      "beam": {
+        "look": "girder",
+        "minWidthM": 0.125,
+        "maxWidthM": 1.0,
+        "maxLengthM": 20,
+        "strengthN": 1200000
+      },
+      "maxAmbientPressurePa": 3000000
+    },
+    {
+      "id": "box-frame",
+      "name": "Box Frame",
+      "dryMassKg": 30,
+      "diameterM": 1.0,
+      "heightM": 1.0,
+      "crashToleranceMS": 8,
+      "costFunds": 100,
+      "drag": {
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
+      },
+      "beam": {
+        "look": "frame",
+        "minWidthM": 0.25,
+        "maxWidthM": 4.0,
+        "maxLengthM": 10,
+        "strengthN": 500000
+      },
+      "maxAmbientPressurePa": 3000000
+    },
+    {
+      "id": "pipe",
+      "name": "Pipe",
+      "dryMassKg": 6,
+      "diameterM": 0.125,
+      "heightM": 1.0,
+      "crashToleranceMS": 8,
+      "costFunds": 30,
+      "drag": {
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
+      },
+      "beam": {
+        "look": "pipe",
+        "minWidthM": 0.0625,
+        "maxWidthM": 0.5,
+        "maxLengthM": 20
+      },
+      "maxAmbientPressurePa": 3000000
+    },
+    {
+      "id": "hull-panel",
+      "name": "Hull Panel",
+      "dryMassKg": 15,
+      "diameterM": 1.0,
+      "heightM": 1.0,
+      "crashToleranceMS": 8,
+      "costFunds": 40,
+      "drag": {
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
+      },
+      "beam": {
+        "look": "panel",
+        "minWidthM": 0.0625,
+        "maxWidthM": 4.0,
+        "maxLengthM": 10
+      },
+      "maxAmbientPressurePa": 3000000
+    },
+    {
+      "id": "foil-panel",
+      "name": "Foil Panel",
+      "dryMassKg": 5,
+      "diameterM": 1.0,
+      "heightM": 1.0,
+      "crashToleranceMS": 8,
+      "costFunds": 30,
+      "drag": {
+        "topCd": 0.4688,
+        "bottomCd": 0.4688
+      },
+      "beam": {
+        "look": "foil",
+        "minWidthM": 0.0625,
+        "maxWidthM": 4.0,
+        "maxLengthM": 10
+      },
+      "maxAmbientPressurePa": 3000000
+    },
+    {
       "id": "heat-shield",
       "name": "Heat Shield",
       "dryMassKg": 200,

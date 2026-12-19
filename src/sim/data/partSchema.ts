@@ -281,6 +281,21 @@ export const PartSchema = z
     fairing: z.boolean().optional(),
     /** A strut (Milestone 10): touching the core and a side column, it adds `strengthN` to the radial joint that holds that column. */
     strut: z.strictObject({ strengthN: positive }).optional(),
+    /**
+     * A beam or panel (2026-12-19): structural or cosmetic, placed by its two ends like a strut (any length, any angle) and as wide as
+     * its `params.diameterM` (absent: `diameterM`). It is surface-mounted: it adds mass (scaled from `dryMassKg` at the catalog's
+     * `diameterM` × `heightM` by length and width) and no drag. `look` picks its drawing. With `strengthN` it is structural: it joins
+     * the parts it touches and braces a side column like a strut; without it, it is cosmetic and joins nothing.
+     */
+    beam: z
+      .strictObject({
+        look: z.enum(['truss', 'girder', 'frame', 'pipe', 'panel', 'foil']),
+        minWidthM: positive,
+        maxWidthM: positive,
+        maxLengthM: positive,
+        strengthN: positive.optional(),
+      })
+      .optional(),
     instrument: InstrumentSchema.optional(),
     battery: BatterySchema.optional(),
     solar: SolarSchema.optional(),

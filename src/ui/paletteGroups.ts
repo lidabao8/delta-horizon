@@ -1,12 +1,14 @@
 import type { PartDef } from '../sim/data/partSchema';
 
 /** The groups the builder's parts grid is sorted into, in the order shown. */
-export const PALETTE_GROUPS = ['Command', 'Propellant', 'Engines', 'Coupling', 'Utility', 'Power and radio', 'Science'] as const;
+export const PALETTE_GROUPS = ['Command', 'Propellant', 'Engines', 'Coupling', 'Structure', 'Utility', 'Power and radio', 'Science'] as const;
 export type PaletteGroup = (typeof PALETTE_GROUPS)[number];
 
 /** Which group a part belongs to. */
 export function groupOf(part: PartDef): PaletteGroup {
   if (part.fairing) return 'Utility';
+  // Beams, panels and the strut (2026-12-19): parts placed by their two ends.
+  if (part.beam || part.strut) return 'Structure';
   if (!part.command && (part.battery || part.solar || part.fuelCell || part.antenna || part.generator || part.reactor || part.radiator)) return 'Power and radio';
   if (part.overlay) return 'Science';
   if (part.command) return 'Command';
@@ -44,6 +46,14 @@ const figures = (part: PartDef): string => {
   if (part.fairing) facts.unshift('a shell around the parts it covers: drop it on a part and resize it; it takes their drag and heat and is jettisoned by staging');
   else if (part.overlay) facts.unshift('sits inside a part: drop it on a tank, the capsule or the probe core');
   if (part.sideMount) facts.unshift('goes on the side of a tank or capsule');
+  if (part.strut) facts.unshift('click one end, then the other: it braces side boosters and holds what it touches');
+  if (part.beam) {
+    facts.unshift(
+      `click one end, then the other: any length up to ${part.beam.maxLengthM} m at any angle, ${part.beam.minWidthM}–${part.beam.maxWidthM} m wide; ` +
+        (part.beam.strengthN ? 'it holds the parts it touches and braces side boosters' : 'for looks: it holds nothing'),
+    );
+    facts[facts.length - 2] = `${part.dryMassKg} kg at ${part.diameterM} × ${part.heightM} m`;
+  }
   return facts.join(' · ');
 };
 

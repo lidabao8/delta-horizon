@@ -135,6 +135,7 @@ const GROUP_ICONS: Readonly<Record<string, string>> = {
   Propellant: 'tank',
   Engines: 'engine',
   Coupling: 'decoupler',
+  Structure: 'truss',
   Utility: 'parachute',
   'Power and radio': 'battery',
   Science: 'science',

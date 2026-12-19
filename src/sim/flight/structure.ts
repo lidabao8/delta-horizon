@@ -2,6 +2,7 @@ import { thrustAt } from '../vessel/engine';
 import type { Assembly, PropellantState, StackPart } from '../vessel/assemble';
 import type { Tuning } from '../data/tuningSchema';
 import { acrossSpanM, alongSpanM, partDirection } from '../vessel/assemble';
+import { spanJoins, spanStrengthN } from '../vessel/surfaceMount';
 
 type StructureTuning = NonNullable<Tuning['structure']>;
 
@@ -163,7 +164,8 @@ export function radialJointLoads(
   }
   const struts = assembly.allParts.filter((part) => part.def.strut);
   // Struts placed end to end (2026-11-30) are surface-mounted: they hold a column when one end is on the core and the other on it.
-  const spans = (assembly.overlays ?? []).filter((part) => part.def.strut && part.strutSpan);
+  // Structural beams placed the same way (2026-12-19) brace it by their own strength.
+  const spans = (assembly.overlays ?? []).filter((part) => spanJoins(part.def) && part.strutSpan);
   const loads: JointLoad[] = [];
   for (const decoupler of radial) {
     const column: StackPart[] = [];
@@ -187,7 +189,7 @@ export function radialJointLoads(
       const [a, b] = strutEnds(strut);
       const onCore = (end: StrutEnd) => assembly.core.some((part) => pointTouches(part, end));
       const onColumn = (end: StrutEnd) => column.some((part) => pointTouches(part, end));
-      if ((onCore(a) && onColumn(b)) || (onCore(b) && onColumn(a))) limitN += strut.def.strut!.strengthN;
+      if ((onCore(a) && onColumn(b)) || (onCore(b) && onColumn(a))) limitN += spanStrengthN(strut.def);
     }
     loads.push({ upperId: decoupler.parentId ?? decoupler.instanceId, lowerId: decoupler.instanceId, loadN: Math.abs(thrustN - massKg * axialAcceleration), limitN });
   }

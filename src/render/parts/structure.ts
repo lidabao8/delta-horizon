@@ -279,3 +279,167 @@ export function drawRibs(g: Pen, at: (t: number, k: number) => number, bottomY: 
     });
   }
 }
+
+/** What a beam or panel looks like (2026-12-19): the part data's `beam.look`. */
+export type BeamLook = 'truss' | 'girder' | 'frame' | 'pipe' | 'panel' | 'foil';
+
+/**
+ * A beam or panel placed end to end (2026-12-19), centred on (`cx`, `cy`) along `span` and `w` wide: an open lattice truss, a girder
+ * (an I-beam seen from the side, its web pierced by round holes), a box frame (an outline braced by a cross in every square bay), a
+ * pipe with flanges, a riveted hull panel, or a panel of crinkled gold foil. Drawn in the part's own frame and turned to its span,
+ * so it looks alike at any angle and from 0.1 m to 20 m long.
+ */
+export function drawBeamSpan(g: Pen, cx: number, cy: number, span: { readonly x: number; readonly y: number }, w: number, look: BeamLook): void {
+  const length = Math.hypot(span.x, span.y) || 1e-3;
+  const ux = span.x / length;
+  const uy = span.y / length;
+  // Local (s along, t across) to drawing metres; s runs −length/2 to length/2, t −w/2 to w/2.
+  const at = (s: number, t: number): [number, number] => [cx + ux * s - uy * t, cy + uy * s + ux * t];
+  const quad = (s0: number, s1: number, t0: number, t1: number, color: number): void => {
+    const [ax, ay] = at(s0, t0);
+    const [bx, by] = at(s1, t0);
+    const [qx, qy] = at(s1, t1);
+    const [dx, dy] = at(s0, t1);
+    g.poly([ax, ay, bx, by, qx, qy, dx, dy]).fill(color);
+  };
+  const bar = (s0: number, t0: number, s1: number, t1: number, thick: number, color: number): void => {
+    const [ax, ay] = at(s0, t0);
+    const [bx, by] = at(s1, t1);
+    const len = Math.hypot(bx - ax, by - ay) || 1e-6;
+    const nx = (-(by - ay) / len) * (thick / 2);
+    const ny = ((bx - ax) / len) * (thick / 2);
+    g.poly([ax + nx, ay + ny, bx + nx, by + ny, bx - nx, by - ny, ax - nx, ay - ny]).fill(color);
+  };
+  const L = length / 2;
+  const H = w / 2;
+  const bays = (size: number): number => Math.max(1, Math.round(length / Math.max(size, 0.05)));
+
+  if (look === 'truss') {
+    const chord = Math.max(0.03, Math.min(0.12, w * 0.12));
+    const lace = chord * 0.6;
+    const n = bays(w);
+    const bay = length / n;
+    // Everything stays inside the part's box (the art is tested so): rungs and lacing are inset by half their own width.
+    const inset = lace / 2;
+    const rungAt = (i: number): number => Math.min(L - inset, Math.max(-L + inset, -L + i * bay));
+    for (let i = 0; i < n; i += 1) {
+      // Diagonals alternate, so the lacing zigzags; a rung closes each bay.
+      const t0 = i % 2 === 0 ? -H + chord : H - chord;
+      bar(rungAt(i) + inset, t0, rungAt(i + 1) - inset, -t0, lace, PALETTE.metalMid);
+      bar(rungAt(i), -H, rungAt(i), H, lace, PALETTE.metalMid);
+    }
+    bar(rungAt(n), -H, rungAt(n), H, lace, PALETTE.metalMid);
+    quad(-L, L, H - chord, H, PALETTE.metalLight);
+    quad(-L, L, -H, -H + chord, PALETTE.metalLight);
+    if (lod(1)) {
+      quad(-L, L, H - chord * 0.35, H, shade(PALETTE.metalLight, 1.12));
+      quad(-L, L, -H, -H + chord * 0.3, shade(PALETTE.metalLight, 0.82));
+    }
+    if (lod(2)) for (let i = 0; i <= n; i += 1) for (const t of [H - chord / 2, -H + chord / 2]) g.circle(...at(Math.min(L - chord / 2, Math.max(-L + chord / 2, -L + i * bay)), t), chord * 0.32).fill(PALETTE.bolt);
+    return;
+  }
+
+  if (look === 'girder') {
+    const flangeT = Math.max(0.02, w * 0.18);
+    quad(-L, L, -H + flangeT, H - flangeT, PALETTE.metalDark);
+    quad(-L, L, H - flangeT, H, PALETTE.metalMid);
+    quad(-L, L, -H, -H + flangeT, PALETTE.metalMid);
+    if (lod(1)) {
+      quad(-L, L, H - flangeT * 0.3, H, PALETTE.metalLight);
+      const web = w - 2 * flangeT;
+      const n = bays(Math.max(web * 1.6, 0.2));
+      const bay = length / n;
+      // Round lightening holes in the web, a stiffener between each pair.
+      for (let i = 0; i < n; i += 1) {
+        const s = -L + (i + 0.5) * bay;
+        g.circle(...at(s, 0), Math.min(web * 0.32, bay * 0.3)).fill(PALETTE.metalBlack);
+        if (i > 0) bar(-L + i * bay, -H + flangeT, -L + i * bay, H - flangeT, Math.max(0.01, flangeT * 0.4), PALETTE.metalMid);
+      }
+    }
+    quad(-L, -L + Math.min(0.04, length * 0.05), -H, H, PALETTE.metalBlack);
+    quad(L - Math.min(0.04, length * 0.05), L, -H, H, PALETTE.metalBlack);
+    return;
+  }
+
+  if (look === 'frame') {
+    const rail = Math.max(0.025, Math.min(0.1, w * 0.08));
+    const n = bays(w);
+    const bay = length / n;
+    for (let i = 0; i < n; i += 1) {
+      // The cross braces run corner to corner inside the rails, so nothing pokes past the frame.
+      const s0 = -L + i * bay + rail;
+      const s1 = -L + (i + 1) * bay - rail;
+      bar(s0, -H + rail, s1, H - rail, rail * 0.55, PALETTE.metalMid);
+      bar(s0, H - rail, s1, -H + rail, rail * 0.55, PALETTE.metalMid);
+      if (i > 0) quad(-L + i * bay - rail * 0.4, -L + i * bay + rail * 0.4, -H, H, PALETTE.metalLight);
+    }
+    quad(-L, L, H - rail, H, PALETTE.metalLight);
+    quad(-L, L, -H, -H + rail, PALETTE.metalLight);
+    quad(-L, -L + rail, -H, H, PALETTE.metalLight);
+    quad(L - rail, L, -H, H, PALETTE.metalLight);
+    if (lod(2)) for (let i = 0; i <= n; i += 1) for (const t of [H - rail / 2, -H + rail / 2]) g.circle(...at(Math.min(L - rail / 2, Math.max(-L + rail / 2, -L + i * bay)), t), rail * 0.35).fill(PALETTE.metalDark);
+    return;
+  }
+
+  if (look === 'pipe') {
+    // The tube is 80% of the width; the flanges take the full width.
+    quad(-L, L, -H * 0.8, H * 0.8, PALETTE.metalMid);
+    quad(-L, L, H * 0.12, H * 0.5, PALETTE.metalLight);
+    if (lod(1)) quad(-L, L, H * 0.24, H * 0.36, shade(PALETTE.metalLight, 1.12));
+    quad(-L, L, -H * 0.8, -H * 0.45, PALETTE.metalDark);
+    const flange = Math.max(0.02, w * 0.3);
+    const n = Math.max(1, Math.round(length / 2));
+    for (let i = 0; i <= n; i += 1) {
+      const s = Math.min(L - flange / 2, Math.max(-L + flange / 2, -L + (length * i) / n));
+      quad(s - flange / 2, s + flange / 2, -H, H, PALETTE.metalDark);
+      if (lod(1)) quad(s - flange / 2, s - flange / 4, -H, H, PALETTE.metalMid);
+    }
+    return;
+  }
+
+  if (look === 'panel') {
+    quad(-L, L, -H, H, PALETTE.hullWhite);
+    const edge = Math.max(0.015, Math.min(0.05, Math.min(w, length) * 0.06));
+    quad(-L, L, -H, -H + edge, PALETTE.hullGrey);
+    quad(-L, -L + edge, -H, H, PALETTE.hullGrey);
+    quad(L - edge, L, -H, H, PALETTE.hullGrey);
+    if (lod(1)) quad(-L, L, H - edge * 0.6, H, shade(PALETTE.hullWhite, 1.04));
+    // Seams about every metre each way, rivets along the edges.
+    const seamW = Math.max(0.008, edge * 0.35);
+    const along = Math.max(1, Math.round(length));
+    for (let i = 1; i < along; i += 1) quad(-L + (length * i) / along - seamW / 2, -L + (length * i) / along + seamW / 2, -H + edge, H, PALETTE.hullSeam);
+    const across = Math.max(1, Math.round(w));
+    for (let i = 1; i < across; i += 1) quad(-L + edge, L - edge, -H + (w * i) / across - seamW / 2, -H + (w * i) / across + seamW / 2, PALETTE.hullSeam);
+    if (lod(2)) {
+      const step = Math.max(0.12, edge * 4);
+      for (let s = -L + step / 2; s < L; s += step) for (const t of [H - edge * 0.9, -H + edge * 1.4]) if (w > edge * 4) g.circle(...at(s, t), edge * 0.22).fill(PALETTE.hullSeam);
+    }
+    return;
+  }
+
+  // Foil: a gold sheet crinkled into facets, darker and lighter by turns.
+  quad(-L, L, -H, H, PALETTE.foilGold);
+  if (lod(1)) {
+    const cell = Math.max(0.12, Math.min(0.4, Math.min(length, w) / 2));
+    const ns = Math.max(1, Math.round(length / cell));
+    const nt = Math.max(1, Math.round(w / cell));
+    for (let i = 0; i < ns; i += 1) {
+      for (let j = 0; j < nt; j += 1) {
+        const s0 = -L + (length * i) / ns;
+        const s1 = -L + (length * (i + 1)) / ns;
+        const t0 = -H + (w * j) / nt;
+        const t1 = -H + (w * (j + 1)) / nt;
+        const [ax, ay] = at(s0, t0);
+        const [bx, by] = at(s1, t0);
+        const [qx, qy] = at(s1, t1);
+        const [dx, dy] = at(s0, t1);
+        const dark = (i * 7 + j * 3) % 3 === 0;
+        if ((i + j) % 2 === 0) g.poly([ax, ay, bx, by, qx, qy]).fill(dark ? PALETTE.foilGoldDark : PALETTE.foilGoldLight);
+        else g.poly([ax, ay, qx, qy, dx, dy]).fill(dark ? PALETTE.foilGoldLight : PALETTE.foilGoldDark);
+      }
+    }
+  }
+  const hem = Math.max(0.01, Math.min(0.03, Math.min(w, length) * 0.04));
+  quad(-L, L, H - hem, H, PALETTE.foilGoldDark);
+  quad(-L, L, -H, -H + hem, PALETTE.foilGoldDark);
+}

@@ -3,7 +3,7 @@
 > Generated from `data/*.json` by `src/sim/career/balanceTable.ts`. Do not edit by hand: run
 > `UPDATE_BALANCE_TABLE=1 npx vitest run src/sim/career/balanceTable.test.ts` after a data change. The test fails while this file is stale.
 
-**84 parts, 60 tech nodes (68543 science in all), 17 milestones.**
+**90 parts, 60 tech nodes (68543 science in all), 17 milestones.**
 
 ## Parts
 
@@ -28,6 +28,12 @@
 | Resistojet | 40 | ₣1,500 | 0.5 × 0.5 | 0.4 kN, Isp 600/150 s; draws 300 W | Electric propulsion |
 | Fairing | 60 | ₣600 | 1.25 × 1.5 | fairing | Side boosters |
 | Strut | 12 | ₣80 | 0.125 × 1 | strut | Side boosters |
+| Truss | 40 | ₣150 | 0.5 × 2 | structural truss, braces 900 kN; up to 20 m long, 0.25–2 m wide | Side boosters |
+| Girder | 60 | ₣120 | 0.25 × 2 | structural girder, braces 1200 kN; up to 20 m long, 0.125–1 m wide | Side boosters |
+| Box Frame | 30 | ₣100 | 1 × 1 | structural frame, braces 500 kN; up to 10 m long, 0.25–4 m wide | Side boosters |
+| Pipe | 6 | ₣30 | 0.125 × 1 | cosmetic pipe; up to 20 m long, 0.0625–0.5 m wide | Side boosters |
+| Hull Panel | 15 | ₣40 | 1 × 1 | cosmetic panel; up to 10 m long, 0.0625–4 m wide | Side boosters |
+| Foil Panel | 5 | ₣30 | 1 × 1 | cosmetic foil; up to 10 m long, 0.0625–4 m wide | Side boosters |
 | Heat Shield | 200 | ₣1,200 | 1 × 0.25 | ablator 50% of mass | Re-entry |
 | Inflatable Heat Shield | 150 | ₣4,000 | 1 × 0.25 | ablator 50% of mass; inflates to 3.25 m | Aerobraking |
 | Nose Cone | 40 | ₣200 | 1 × 0.75 |  | Side boosters |
@@ -112,7 +118,7 @@ Propellant costs ₣0.4 per kg. Recovery refunds 80% of parts and 80% of propell
 | Deep throttling | 45 | Stability system | orbit | thrust limit down to 10% |
 | Vacuum engine | 45 | Staging, Wider tanks, Stability system | reachSpace | Vacuum Engine |
 | Lander engine | 90 | Deep throttling | lumenFlyby | Lander Engine |
-| Side boosters | 45 | Staging, Heavy tanks | orbit | Radial Decoupler, Nose Cone, Strut, Fairing |
+| Side boosters | 45 | Staging, Heavy tanks | orbit | Radial Decoupler, Nose Cone, Strut, Fairing, Truss, Girder, Box Frame, Pipe, Hull Panel, Foil Panel |
 | Landing legs | 90 | Lander engine | — | Landing Leg |
 | Docking | 160 | Orbital navigation | orbit | Docking Port, Side Docking Port, RCS Block, SAS target, SAS antiTarget |
 | Basic instruments | 5 | Sounding rockets | — | Thermometer, Barometer |
