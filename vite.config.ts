@@ -24,6 +24,13 @@ export default defineConfig({
     target: 'es2022',
     // PixiJS alone is larger than Vite's default warning threshold.
     chunkSizeWarningLimit: 900,
+    // The game, and the 3D part gallery (3D look plan, L0), which is published with it.
+    rollupOptions: {
+      input: {
+        main: 'index.html',
+        gallery3d: 'gallery3d.html',
+      },
+    },
   },
   test: {
     // Sim tests run in plain Node: no DOM, which is the point.

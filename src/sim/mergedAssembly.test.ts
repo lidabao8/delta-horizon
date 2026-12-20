@@ -29,6 +29,7 @@ const ALLOWED: Readonly<Record<string, number>> = {
   'app/builderScene.ts': 3, // the builder's design (one cached helper)
   'app/game.ts': 1, // the design library's cards (Milestone UX): designs, not flying vessels
   'app/dev/partGallery.ts': 5, // the developer part gallery: single parts and sample designs
+  'app/dev/partGallery3d.ts': 3, // the 3D part gallery (3D look plan, L0): single parts and sample designs
 };
 
 function sources(dir: string): string[] {

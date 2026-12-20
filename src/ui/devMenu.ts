@@ -134,6 +134,11 @@ export class DevMenu {
       gallery.setAttribute('target', '_blank');
       list.append(gallery);
     }
+    // 3D look plan, L0 (2026-12-20): the 3D part gallery is published with the game, next to index.html.
+    const gallery3d = el('a', 'button button-small', '3D part gallery');
+    gallery3d.setAttribute('href', 'gallery3d.html');
+    gallery3d.setAttribute('target', '_blank');
+    list.append(gallery3d);
     this.element.append(el('div', 'dev-hint', '` hides this panel · drag it by its title'));
   }
 
