@@ -24,9 +24,11 @@ const onPad = (): Pilot => new Pilot(findScenario('pad').build(sim, starterRocke
 const destroyed = (pilot: Pilot): boolean => pilot.events.some((event) => event.type === 'destroyed' && !event.isDebris);
 
 describe('the starter rocket', () => {
+  // Since the 2026-12-19 rebalance its upper stage pushes less than its weight, so it flies a pitch program (turn ending at
+  // 45 km) rather than the kick-and-coast ascent, which leaves such a stage too little time at apoapsis.
   it('reaches a stable orbit above the atmosphere, with the lander stage untouched', () => {
     const pilot = onPad();
-    pilot.flyToOrbit(100);
+    pilot.flyToOrbitProgram();
     const readouts = pilot.read();
     const vessel = pilot.vessel();
     const summary = pilot.log.join('\n');
@@ -36,14 +38,14 @@ describe('the starter rocket', () => {
     expect(readouts.apoapsisAltitudeM!, summary).toBeLessThan(400_000);
     // Stage 1 is gone and the lander has not been needed yet.
     expect(vessel.blueprint.parts.map((part) => part.id), summary).toContain('stage-2-engine');
-    expect(vessel.propellant['lander-tank'], summary).toBeCloseTo(Math.PI * 0.625 ** 2 * 2 * 1000, 3);
+    expect(vessel.propellant['lander-tank'], summary).toBeCloseTo(Math.PI * 0.5 ** 2 * 3 * 1000, 3);
     // With a reasonable turn there is propellant left in stage 2 towards the transfer burn.
     expect(vessel.propellant['stage-2-tank']!, summary).toBeGreaterThan(500);
   }, 60_000);
 
-  it.each([60, 120])('still reaches orbit with a push of %i steps: the ascent is forgiving', (kickSteps) => {
+  it.each([35_000, 60_000])('still reaches orbit with the turn ending at %i m: the ascent is forgiving', (turnEndM) => {
     const pilot = onPad();
-    pilot.flyToOrbit(kickSteps);
+    pilot.flyToOrbitProgram({ turnEndM });
     const readouts = pilot.read();
     expect(destroyed(pilot), pilot.log.join('\n')).toBe(false);
     expect(readouts.periapsisAltitudeM!, pilot.log.join('\n')).toBeGreaterThan(70_000);
@@ -73,7 +75,7 @@ describe('landing on Lumen', () => {
 describe('the whole mission', () => {
   it('flies the starter rocket from the pad to standing on Lumen, with propellant to spare', () => {
     const pilot = onPad();
-    pilot.flyToOrbit(100);
+    pilot.flyToOrbitProgram();
     pilot.log.push(`in orbit: ${pilot.propellantLeft()}`);
     pilot.transferToLumen();
     expect(pilot.meetsLumen(), pilot.log.join('\n')).toBe(true);
@@ -88,7 +90,7 @@ describe('the whole mission', () => {
     // Margin: even after this wasteful approach (a late correction, then killing all sideways speed
     // high up and falling straight down), the lander keeps about a quarter of its propellant,
     // some 900 m/s. Fail if a change to parts or bodies eats most of that.
-    const landerTankKg = Math.PI * 0.625 ** 2 * 2 * 1000;
+    const landerTankKg = Math.PI * 0.5 ** 2 * 3 * 1000;
     expect(pilot.vessel().propellant['lander-tank']!, summary).toBeGreaterThan(0.15 * landerTankKg);
   }, 240_000);
 });
@@ -99,24 +101,29 @@ describe('the whole mission', () => {
  */
 describe('rockets with side parts', () => {
   const { catalog } = sim;
-  /** Flies a design to orbit with each push in `kicks` and keeps the best: the most Δv left in orbit (vacuum), as a player would tune the turn. */
+  /**
+   * Flies a design to orbit with each push in `kicks`, and on a pitch program with each turn end in `TURN_ENDS`, and keeps the
+   * best: the most Δv left in orbit (vacuum), as a player would tune the turn.
+   */
   function bestOrbit(design: Blueprint, kicks: readonly number[]): { deltaVLeftMS: number; text: string } {
     let best = { deltaVLeftMS: -1, text: 'never reached orbit' };
-    for (const kick of kicks) {
+    const ascents = [...kicks.map((kick) => ({ label: `push ${kick}`, fly: (pilot: Pilot) => pilot.flyToOrbit(kick) })), ...TURN_ENDS.map((turnEndM) => ({ label: `turn to ${turnEndM / 1000} km`, fly: (pilot: Pilot) => pilot.flyToOrbitProgram({ turnEndM }) }))];
+    for (const { label, fly } of ascents) {
       const pilot = new Pilot(spawnOnPad(emptyWorld(), design, 'cradle', sim).world, sim);
-      pilot.flyToOrbit(kick);
+      fly(pilot);
       if (!pilot.flying || destroyed(pilot)) continue;
       const r = pilot.read();
       if ((r.periapsisAltitudeM ?? 0) < 70_000 || (r.apoapsisAltitudeM ?? Infinity) > 400_000) continue;
       const vessel = pilot.vessel();
       const deltaVLeftMS = vesselStats(staged(vessel.blueprint, catalog), catalog, { gravityMS2: 9.80665, propellant: vessel.propellant }).totalVacuumDeltaVMS;
       if (deltaVLeftMS > best.deltaVLeftMS) {
-        best = { deltaVLeftMS, text: `push ${kick}: ${((r.periapsisAltitudeM ?? 0) / 1000).toFixed(0)} × ${((r.apoapsisAltitudeM ?? 0) / 1000).toFixed(0)} km, ${(r.massKg / 1000).toFixed(2)} t in orbit, ${deltaVLeftMS.toFixed(0)} m/s left` };
+        best = { deltaVLeftMS, text: `${label}: ${((r.periapsisAltitudeM ?? 0) / 1000).toFixed(0)} × ${((r.apoapsisAltitudeM ?? 0) / 1000).toFixed(0)} km, ${(r.massKg / 1000).toFixed(2)} t in orbit, ${deltaVLeftMS.toFixed(0)} m/s left` };
       }
     }
     return best;
   }
   const KICKS = [70, 100, 150, 200] as const;
+  const TURN_ENDS = [35_000, 45_000, 60_000] as const;
   const boosted = comparisonBoosted(false);
   const launchKg = designCost(boosted, catalog).massKg;
   /** The stack's first stage sized so the two rockets weigh exactly the same at launch. */
@@ -187,7 +194,7 @@ describe('rockets with side parts', () => {
    * the way, braking under power to 3 m/s at 30 m, then the engine cut and
    * the lander steered to 23° off vertical (SAS off). It hits at about 10 m/s, 23° over: the touchdown
    * the golden record `legless-landing` shows destroying the same lander
-   * without legs. Flown without legs, the same script loses it.
+   * without legs. Flown without legs, the same script breaks its engine off.
    */
   function hardLanding(withLegs: boolean): Pilot {
     const pilot = new Pilot(overLumen(legLander(withLegs), LEGS_STOWED, { gapM: 2_000, descentMS: 40 }), sim);
@@ -210,20 +217,23 @@ describe('rockets with side parts', () => {
     return pilot;
   }
 
-  it('a lander on legs lands on Lumen hard and tilted, where the same lander without legs is lost', () => {
+  it('a lander on legs lands on Lumen hard and tilted, where the same lander without legs loses its engine', () => {
     const legged = hardLanding(true);
     const landed = legged.events.find((event) => event.type === 'landed' || event.type === 'destroyed');
     expect(landed, legged.log.join('\n')).toMatchObject({ type: 'landed', bodyId: 'lumen' });
-    const touchdown = landed as Extract<typeof landed, { type: 'landed' }>;
+    // Landed is only a status, reached at rest (2026-12-12); the first touchdown carries the speed it hit at.
+    const touchdown = legged.events.find((event) => event.type === 'touchdown') as Extract<SimEvent, { type: 'touchdown' }>;
     // Harder than an engine takes (8 m/s), and the record shows the tilt.
     expect(touchdown.descentSpeedMS).toBeGreaterThan(8);
     expect(legged.events.filter((event) => event.type === 'legsMoving')).toHaveLength(1);
     const tiltRad = Math.abs(legged.read().noseFromVerticalRad);
     expect(tiltRad).toBeLessThan(0.05); // it stands upright once landed
+    expect(legged.events.some((event) => event.type === 'partLost')).toBe(false);
+    // Since 2026-12-01 a crash breaks a vessel part by part: without legs the engine takes the same hit, past its 8 m/s, and
+    // breaks off; the rest comes down on its tank.
     const legless = hardLanding(false);
-    expect(legless.events.find((event) => event.type === 'landed' || event.type === 'destroyed'), legless.log.join('\n')).toMatchObject({ type: 'destroyed' });
-    const lost = legless.events.find((event) => event.type === 'destroyed') as Extract<SimEvent, { type: 'destroyed' }>;
-    console.log(`legs landing: on legs ${touchdown.descentSpeedMS.toFixed(1)} m/s; without legs lost by ${lost.cause} at ${lost.descentSpeedMS.toFixed(1)} m/s, ${((lost.tiltRad * 180) / Math.PI).toFixed(0)}°`);
-    expect(lost.tiltRad).toBeGreaterThan(0.35);
+    const lost = legless.events.find((event) => event.type === 'partLost') as Extract<SimEvent, { type: 'partLost' }> | undefined;
+    expect(lost, legless.log.join('\n')).toMatchObject({ partId: 'engine', cause: 'impact' });
+    console.log(`legs landing: on legs ${touchdown.descentSpeedMS.toFixed(1)} m/s with every part; without legs the engine breaks off`);
   }, 120_000);
 });

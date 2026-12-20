@@ -131,7 +131,8 @@ export function comparisonBoosted(crossfeed: boolean): Blueprint {
   for (const [s, o, side] of [['l', 'r', 'left'], ['r', 'l', 'right']] as const) {
     parts.push(
       { id: `rd-${s}`, partId: 'radial-decoupler', mirror: `rd-${o}`, ...(crossfeed ? { params: { crossfeed: true } } : {}), attachedTo: { instanceId: 'core', node: side, alongM: 2 } },
-      { id: `bt-${s}`, partId: 'tank', mirror: `bt-${o}`, params: { diameterM: 1.25, lengthM: 5 }, attachedTo: { instanceId: `rd-${s}`, node: side } },
+      // 4.5 m (5 m before the 2026-12-19 rebalance, whose heavier engines and tanks took it to 31.2 t, over the 30 t launchpad).
+      { id: `bt-${s}`, partId: 'tank', mirror: `bt-${o}`, params: { diameterM: 1.25, lengthM: 4.5 }, attachedTo: { instanceId: `rd-${s}`, node: side } },
       { id: `be-${s}`, partId: 'engine-a', mirror: `be-${o}`, attachedTo: { instanceId: `bt-${s}`, node: 'bottom' } },
       { id: `nc-${s}`, partId: 'nose-cone', mirror: `nc-${o}`, attachedTo: { instanceId: `bt-${s}`, node: 'top' } },
     );
