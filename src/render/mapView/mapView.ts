@@ -14,6 +14,7 @@ import { boxClipFills } from './boxClip';
 import { fanFills } from './fanFill';
 import type { ArcView } from '../flightView/arc';
 import { faceSpinRad } from '../planetSpin';
+import { TINY_WORLD_PX, TinyWorlds } from './tinyWorlds';
 export { TITANUS_RINGS, type MapRingBand, type MapRings } from './gasGiantMap';
 import { sampleConic } from './conicPath';
 import { createLitPathLayer, createThrustPathLayer } from './thrustPathLayer';
@@ -309,6 +310,8 @@ export class MapView {
   private readonly planets = new Graphics();
   /** Each world's ring of clouds (`cloudField`), over its night side, tinted slice by slice. */
   private readonly cloudLayer = new Container();
+  /** 2026-12-20: worlds a few pixels across, each drawn once and moved (`tinyWorlds.ts`), over the bigger worlds. */
+  private readonly tinyWorlds = new TinyWorlds();
   private readonly cloudRings = new Map<string, CloudRingView>();
 
   /** Milestone F: the thrust path, over the orbit lines. */
@@ -323,7 +326,7 @@ export class MapView {
   private scale: MapScale = 'system';
 
   constructor() {
-    this.container.addChild(this.skyLens.container, this.stellar.backdrop, this.lines, this.thrustAfterLayer.graphics, this.thrustPathLayer.graphics, this.thrustLitLayer.graphics, this.planets, this.cloudLayer, this.stellar.overlay, this.icons, this.labelLayer, this.scaleText, this.followText);
+    this.container.addChild(this.skyLens.container, this.stellar.backdrop, this.lines, this.thrustAfterLayer.graphics, this.thrustPathLayer.graphics, this.thrustLitLayer.graphics, this.planets, this.tinyWorlds.container, this.cloudLayer, this.stellar.overlay, this.icons, this.labelLayer, this.scaleText, this.followText);
   }
 
   /** Milestone N: which of the three scales the map is at (the star systems, the Neighborhood, the galactic disk). */
@@ -786,6 +789,7 @@ export class MapView {
     const lensOn = this.skyLens.update(this.frameLens, this.size.width, this.size.height);
 
     this.planets.clear();
+    this.tinyWorlds.begin();
     for (const ring of this.cloudRings.values()) ring.container.visible = false;
     for (const body of inSystems ? frame.bodies : []) {
       const at = this.toScreen(body.position);
@@ -808,64 +812,37 @@ export class MapView {
         continue;
       }
       const piece = near?.piece ?? null;
+      const isWorld = body.gasGiant || (!body.isStar && (body.surface || body.orbit));
+      // The face's slight extra turn, shared with the flight view (called every frame: it keeps the turn going).
+      const spinRad = faceSpinRad(body.id, body.rotationRad ?? 0, radiusPx);
+      // Milestone N: the night side faces away from the world's own star (Halcyon at the origin, or Cinder).
+      const sun = body.starPosition ?? { x: 0, y: 0 };
+      const lit = body.starPosition !== null && (body.position.x !== sun.x || body.position.y !== sun.y);
+      const sunRad = Math.atan2(sun.y - body.position.y, sun.x - body.position.x);
+      if (isWorld && near === null && radiusPx < TINY_WORLD_PX) {
+        // 2026-12-20 speed pass: a world a few pixels across is drawn once and moved (`tinyWorlds.ts`).
+        const key = { radiusPx, outerPx, rotationRad: body.rotationRad ?? 0, faceSpinRad: spinRad, sunRad: lit ? sunRad : null };
+        this.tinyWorlds.show(body.id, at.x, at.y, key, (g) => {
+          this.drawWorld(fanFills(g, 0, 0), body, { x: 0, y: 0 }, radiusPx, k, null, spinRad, lit, sunRad);
+        });
+        if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
+        this.label(body.name, at.x, at.y + outerPx + 6, 0.5, false, `body:${body.id}`);
+        continue;
+      }
       // 2026-12-13: the world's star-shaped layers filled as fans from its centre (`fanFills`): the same pixels, far less work.
       const fans = fanFills(this.planets, at.x, at.y);
       // 2026-12-13 speed pass: a world drawn whole while far bigger than the screen (zoomed in on its centre) has its plain
       // fills cut to the screen first (`boxClipFills`): the same pixels from far smaller shapes.
       const screenDiagPx = Math.hypot(this.size.width, this.size.height);
       const pg = near === null && radiusPx > screenDiagPx ? boxClipFills(fans, this.screenBox()) : fans;
-      const shape: PlanetFrame = {
-        cx: at.x,
-        cy: at.y,
-        k,
-        flip: true,
-        rotationRad: body.rotationRad ?? 0,
-        // The face's slight extra turn, shared with the flight view.
-        faceSpinRad: faceSpinRad(body.id, body.rotationRad ?? 0, radiusPx),
-        radiusM: body.radiusM,
-        // As fine as the flight view's facets when only a piece is drawn, so zooming in stays as detailed and hands over cleanly.
-        n: piece ? facetCount(body.radiusM, k) : radiusPx < 8 ? 32 : facetCount(body.radiusM, k, 4096),
-        heightAt: body.heightAt,
-      };
-      if (body.atmosphereM > 0) {
-        const rings = atmosphereRings(body.atmosphereM, body.scaleHeightM, body.skyColor, body.skyHighColor);
-        if (piece) drawAtmospherePiece(pg, shape, rings, piece);
-        else drawAtmosphereBands(pg, shape, rings);
-      }
-      if (body.gasGiant) {
-        // The same giant as the flight view draws, at every zoom (bands, storm, cloud layers), with the map's own rings.
-        const giantPiece = near ? this.giantPiece(near.view, body) : null;
-        const giantShown = !near || giantPiece !== null;
-        if (giantShown) drawGasGiant(pg, pg, shape, {
-          groundColor: body.color,
-          soilColor: body.soilColor ?? body.color,
-          planetId: body.id,
-          gasGiant: true,
-          ...(body.cloudColor !== undefined ? { cloudColor: body.cloudColor } : {}),
-          hazeColor: body.skyColor,
-          ...(body.floorDepthM !== undefined ? { floorDepthM: body.floorDepthM } : {}),
-        }, k, giantPiece);
-        // Milestone N: the night side faces away from the world's own star (Halcyon at the origin, or Cinder).
-        const sun = body.starPosition ?? { x: 0, y: 0 };
-        const lit = body.starPosition !== null && (body.position.x !== sun.x || body.position.y !== sun.y);
-        const sunRad = Math.atan2(sun.y - body.position.y, sun.x - body.position.x);
-        if (radiusPx >= 4 && lit && giantShown) drawNight(pg, shape, sunRad, giantPiece);
-        if (body.rings) drawPlanetRings(pg, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
-      } else if (!body.isStar && (body.surface || body.orbit)) {
-        drawPlanet(pg, shape, { planetId: body.id, groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null, biomes: body.biomes }, k, piece);
-        // The night side, away from the root star (at the origin).
-        // Milestone N: the night side faces away from the world's own star (Halcyon at the origin, or Cinder).
-        const sun = body.starPosition ?? { x: 0, y: 0 };
-        const lit = body.starPosition !== null && (body.position.x !== sun.x || body.position.y !== sun.y);
-        const sunRad = Math.atan2(sun.y - body.position.y, sun.x - body.position.x);
-        if (radiusPx >= 4 && lit) drawNight(pg, shape, sunRad, piece);
-        if (body.cloudColor !== undefined && body.atmosphereM > 0 && radiusPx >= 12) this.showClouds(body, at, k, sunRad, piece);
-        if (body.rings) drawPlanetRings(pg, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
+      if (isWorld) {
+        this.drawWorld(pg, body, at, radiusPx, k, near, spinRad, lit, sunRad);
       } else if (body.compact?.kind === 'blackHole') {
         // Milestone T: the Maw. A glowing disk of hot gas from 3 to 12 Schwarzschild radii, a thin bright ring and a black centre.
         this.drawBlackHole(pg, at, k, body.compact.schwarzschildM, lensOn ? null : this.frameLens);
       } else {
         if (body.compact?.kind === 'neutronStar' && body.compact.beamAxisRad !== null) this.drawPulsarBeams(pg, at, k, radiusPx, body.compact);
+        const shape = this.worldShape(body, at, radiusPx, k, piece, spinRad);
         // The star: a bright polygon with a soft corona that fades out smoothly (the two old rings, blended into one gradient).
         drawAtmosphereBands(pg, shape, [
           { altitudeM: body.radiusM * 0.6, color: 0xffe9b0, alpha: 0.08 },
@@ -879,6 +856,7 @@ export class MapView {
       if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
       this.label(body.name, at.x, at.y + outerPx + 6, 0.5, false, `body:${body.id}`);
     }
+    this.tinyWorlds.end();
 
     if (frame.thrustPath && frame.thrustPath.length > 1) {
       const bodyAt = new Map(frame.bodies.map((body) => [body.id, body.position]));
@@ -1164,7 +1142,7 @@ export class MapView {
       const local = positionAtTrueAnomaly(shape, nu);
       return this.toScreen({ x: centre.x + local.x, y: centre.y + local.y });
     };
-    const points = sampleConic(at, fromNu, toNu, this.size);
+    const points = sampleConic(at, fromNu, toNu, this.size, { baseSteps: baseStepsFor(shape, range, this.zoom) });
     if (pickable !== null) points.forEach((point, at) => this.pickable.push({ x: point.x, y: point.y, nu: point.nu, orbit: pickable, first: at === 0 }));
 
     if (fadeFrom && !range && shape.eccentricity < 1) {
@@ -1225,6 +1203,66 @@ export class MapView {
   /** The half of a world away from the star in shadow, with a soft edge (two overlapping half-discs), inside its circle. */
 
   /** The target's mark: a ring broken into four arcs with ticks pointing inward, unlike any other marker. */
+  /** Where and how finely a world is drawn (`planetShape`). */
+  private worldShape(body: MapBody, at: { x: number; y: number }, radiusPx: number, k: number, piece: unknown, spinRad: number): PlanetFrame {
+    return {
+      cx: at.x,
+      cy: at.y,
+      k,
+      flip: true,
+      rotationRad: body.rotationRad ?? 0,
+      // The face's slight extra turn, shared with the flight view.
+      faceSpinRad: spinRad,
+      radiusM: body.radiusM,
+      // As fine as the flight view's facets when only a piece is drawn, so zooming in stays as detailed and hands over cleanly.
+      n: piece ? facetCount(body.radiusM, k) : radiusPx < 8 ? 32 : facetCount(body.radiusM, k, 4096),
+      heightAt: body.heightAt,
+    };
+  }
+
+  /** A rocky world or a gas giant, with its air, night side, clouds and rings, centred at `at` (screen px, or (0, 0) for `tinyWorlds`). */
+  private drawWorld(
+    pg: Graphics,
+    body: MapBody,
+    at: { x: number; y: number },
+    radiusPx: number,
+    k: number,
+    near: Exclude<ReturnType<MapView['planetPiece']>, 'none'>,
+    spinRad: number,
+    lit: boolean,
+    sunRad: number,
+  ): void {
+    const piece = near?.piece ?? null;
+    const shape = this.worldShape(body, at, radiusPx, k, piece, spinRad);
+    if (body.atmosphereM > 0) {
+      const rings = atmosphereRings(body.atmosphereM, body.scaleHeightM, body.skyColor, body.skyHighColor);
+      if (piece) drawAtmospherePiece(pg, shape, rings, piece);
+      else drawAtmosphereBands(pg, shape, rings);
+    }
+    if (body.gasGiant) {
+      // The same giant as the flight view draws, at every zoom (bands, storm, cloud layers), with the map's own rings.
+      const giantPiece = near ? this.giantPiece(near.view, body) : null;
+      const giantShown = !near || giantPiece !== null;
+      if (giantShown) drawGasGiant(pg, pg, shape, {
+        groundColor: body.color,
+        soilColor: body.soilColor ?? body.color,
+        planetId: body.id,
+        gasGiant: true,
+        ...(body.cloudColor !== undefined ? { cloudColor: body.cloudColor } : {}),
+        hazeColor: body.skyColor,
+        ...(body.floorDepthM !== undefined ? { floorDepthM: body.floorDepthM } : {}),
+      }, k, giantPiece);
+      if (radiusPx >= 4 && lit && giantShown) drawNight(pg, shape, sunRad, giantPiece);
+      if (body.rings) drawPlanetRings(pg, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
+      return;
+    }
+    drawPlanet(pg, shape, { planetId: body.id, groundColor: body.color, soilColor: body.soilColor ?? body.color, surface: body.surface, seaColor: body.seaColor, padLongitudeRad: body.padLongitudeRad ?? null, biomes: body.biomes }, k, piece);
+    // The night side, away from the world's own star.
+    if (radiusPx >= 4 && lit) drawNight(pg, shape, sunRad, piece);
+    if (body.cloudColor !== undefined && body.atmosphereM > 0 && radiusPx >= 12) this.showClouds(body, at, k, sunRad, piece);
+    if (body.rings) drawPlanetRings(pg, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
+  }
+
   /**
    * Milestone T: the Maw seen from far off. A disk of hot gas (3 to 12 Schwarzschild radii, its colour going from white-hot inside
    * to dull red outside), a thin bright photon ring at 1.5 radii and the black horizon. The stars behind it are bent by the lens
@@ -1408,6 +1446,18 @@ export class MapView {
  * (`drawAtmosphereBands`), or, without a ramp, each band a filled slice of the same faceted ring, closed below the screen at
  * the piece's deep radius.
  */
+/**
+ * 2026-12-20 speed pass: how many even steps a whole closed orbit starts from before `sampleConic` refines the ones on screen.
+ * 256 for anything over about 80 px across (as before); a smaller orbit (a moon's, seen from far out) starts from about one
+ * step per 2 px of its length, at least 16, since 256 steps on an orbit a few pixels across draw the same line far more slowly.
+ */
+export function baseStepsFor(shape: ConicShape, range: unknown, zoom: number): number {
+  if (range || shape.eccentricity >= 1) return 256;
+  const apoapsisPx = (shape.semiLatusRectumM / (1 - shape.eccentricity)) * zoom;
+  const lengthPx = 2 * Math.PI * apoapsisPx;
+  return Math.min(256, Math.max(16, 2 ** Math.ceil(Math.log2(Math.max(1, lengthPx / 2)))));
+}
+
 function drawAtmospherePiece(
   g: Graphics,
   frame: PlanetFrame,
