@@ -5,6 +5,7 @@ import { drawAtmosphereBands, drawNight, drawPlanet, facetCount, pushRing, type 
 import type { Vec2 } from '../../sim/math/vec2';
 import { atmosphereRings } from '../skyColour';
 import { StarLayer } from '../flightView/stars';
+import { einsteinRadiusM, screenLens, SkyLens, type ScreenLens } from '../lensing';
 import { asymptoteTrueAnomaly } from '../../sim/orbit/anomaly';
 import { positionAtTrueAnomaly, type ConicShape } from '../../sim/orbit/elements';
 import { drawPlanetRings, type MapRings } from './gasGiantMap';
@@ -295,6 +296,9 @@ export class MapView {
 
   /** Milestone LF: the stars behind the map, and its filters, hover point and pinned labels. */
   private readonly stars = new StarLayer();
+  /** 2026-12-20: the Maw's lens over the stars (`lensing.ts`), and the lens found while drawing this frame. */
+  private readonly skyLens = new SkyLens(this.stars.container);
+  private frameLens: ScreenLens | null = null;
   readonly filters: MapFilters = { debris: true, flags: true, soi: true, comms: true, vessels: true };
   private pointer: Vec2 | null = null;
   private readonly pinned = new Set<string>();
@@ -319,7 +323,7 @@ export class MapView {
   private scale: MapScale = 'system';
 
   constructor() {
-    this.container.addChild(this.stars.container, this.stellar.backdrop, this.lines, this.thrustAfterLayer.graphics, this.thrustPathLayer.graphics, this.thrustLitLayer.graphics, this.planets, this.cloudLayer, this.stellar.overlay, this.icons, this.labelLayer, this.scaleText, this.followText);
+    this.container.addChild(this.skyLens.container, this.stellar.backdrop, this.lines, this.thrustAfterLayer.graphics, this.thrustPathLayer.graphics, this.thrustLitLayer.graphics, this.planets, this.cloudLayer, this.stellar.overlay, this.icons, this.labelLayer, this.scaleText, this.followText);
   }
 
   /** Milestone N: which of the three scales the map is at (the star systems, the Neighborhood, the galactic disk). */
@@ -702,6 +706,7 @@ export class MapView {
     this.eventIcons = [];
     this.stars.container.visible = this.overlayHides === null;
     this.stars.update(frame.screenWidth, frame.screenHeight, 0);
+    this.frameLens = null;
 
     // Milestone N: past the star systems the planets, their orbits and the path's markers sit on their star: only the
     // stars, the straight paths and the flown vessel are drawn there.
@@ -769,6 +774,16 @@ export class MapView {
     this.stellar.drawPaths(frame.straightPaths ?? [], { toScreen: (point) => this.toScreen(point), size: this.size }, (a, b) =>
       clipToBox(a, b, -margin, -margin, this.size.width + margin, this.size.height + margin),
     );
+
+    // 2026-12-20: the Maw bends the stars behind it (`lensing.ts`), also while its centre is off screen.
+    for (const body of inSystems ? frame.bodies : []) {
+      if (body.compact?.kind !== 'blackHole' || this.overlayHides !== null) continue;
+      const at = this.toScreen(body.position);
+      const rsPx = body.compact.schwarzschildM * this.zoom;
+      const halfDiagonalM = Math.hypot(this.size.width, this.size.height) / 2 / this.zoom;
+      this.frameLens = screenLens(at.x, at.y, rsPx, einsteinRadiusM(body.compact.schwarzschildM, halfDiagonalM) * this.zoom);
+    }
+    const lensOn = this.skyLens.update(this.frameLens, this.size.width, this.size.height);
 
     this.planets.clear();
     for (const ring of this.cloudRings.values()) ring.container.visible = false;
@@ -848,7 +863,7 @@ export class MapView {
         if (body.rings) drawPlanetRings(pg, at.x, at.y, radiusPx, body.rings, lit ? sunRad : null);
       } else if (body.compact?.kind === 'blackHole') {
         // Milestone T: the Maw. A glowing disk of hot gas from 3 to 12 Schwarzschild radii, a thin bright ring and a black centre.
-        this.drawBlackHole(pg, at, k, body.compact.schwarzschildM);
+        this.drawBlackHole(pg, at, k, body.compact.schwarzschildM, lensOn ? null : this.frameLens);
       } else {
         if (body.compact?.kind === 'neutronStar' && body.compact.beamAxisRad !== null) this.drawPulsarBeams(pg, at, k, radiusPx, body.compact);
         // The star: a bright polygon with a soft corona that fades out smoothly (the two old rings, blended into one gradient).
@@ -1212,9 +1227,10 @@ export class MapView {
   /** The target's mark: a ring broken into four arcs with ticks pointing inward, unlike any other marker. */
   /**
    * Milestone T: the Maw seen from far off. A disk of hot gas (3 to 12 Schwarzschild radii, its colour going from white-hot inside
-   * to dull red outside), a thin bright photon ring at 1.5 radii and the black horizon. Looks only: no light is bent here.
+   * to dull red outside), a thin bright photon ring at 1.5 radii and the black horizon. The stars behind it are bent by the lens
+   * shader (`lensing.ts`, 2026-12-20); without that shader, `ringOnly` adds a faint ring at the Einstein radius.
    */
-  private drawBlackHole(pg: Graphics, at: { x: number; y: number }, k: number, rsM: number): void {
+  private drawBlackHole(pg: Graphics, at: { x: number; y: number }, k: number, rsM: number, ringOnly: ScreenLens | null): void {
     const px = (m: number) => Math.max(0.5, m * k);
     // [outer edge (r_s), colour, alpha], drawn from the outside in, so each band shows as a ring round the next.
     const bands: readonly [number, number, number][] = [
@@ -1228,6 +1244,8 @@ export class MapView {
     pg.circle(at.x, at.y, px(3 * rsM)).fill({ color: 0x000000, alpha: 1 });
     pg.circle(at.x, at.y, px(1.5 * rsM)).stroke({ color: 0xfff6e0, alpha: 0.8, width: 1 });
     pg.circle(at.x, at.y, px(rsM)).fill({ color: 0x000000, alpha: 1 });
+    // 2026-12-20: without the lens shader, a faint ring where the bent starlight would gather (the Einstein radius).
+    if (ringOnly && ringOnly.einsteinPx > 2) pg.circle(at.x, at.y, ringOnly.einsteinPx).stroke({ color: 0xd0e0ff, alpha: 0.18, width: Math.max(1, ringOnly.einsteinPx * 0.04) });
   }
 
   /** Milestone T: Lantern's two pulsar beams, as faint wedges out to where they stop heating (they sweep round once a second). */

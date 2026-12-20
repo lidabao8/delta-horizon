@@ -69,3 +69,15 @@ describe('the game day', () => {
     expect(GAME_DAY_S).toBe(home.rotationPeriodS);
   });
 });
+
+describe('formatSpan (the crew age)', () => {
+  it('shows the two largest units, in game days (6 h) and years (464 days)', async () => {
+    const { formatSpan, GAME_YEAR_DAYS } = await import('./format');
+    expect(formatSpan(5)).toBe('5 s');
+    expect(formatSpan(12 * 60 + 5)).toBe('12 min 5 s');
+    expect(formatSpan(3 * 3600 + 12 * 60)).toBe('3 h 12 min');
+    expect(formatSpan(41 * GAME_DAY_S + 3 * 3600)).toBe('41 d 3 h');
+    expect(formatSpan((2 * GAME_YEAR_DAYS + 41) * GAME_DAY_S)).toBe('2 y 41 d');
+    expect(formatSpan(-3)).toBe('0 s');
+  });
+});

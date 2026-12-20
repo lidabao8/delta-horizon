@@ -60,6 +60,22 @@ export function formatClock(seconds: number): string {
   return `${two(Math.floor(whole / 3600))}:${two(Math.floor(whole / 60) % 60)}:${two(whole % 60)}`;
 }
 
+/**
+ * A span of time in words, its two largest units in game days and years (2026-12-20, the crew age): "2 y 41 d", "41 d 3 h",
+ * "3 h 12 min", "12 min 5 s", "5 s".
+ */
+export function formatSpan(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const days = Math.floor(whole / GAME_DAY_S);
+  if (days >= GAME_YEAR_DAYS) return `${grouped(Math.floor(days / GAME_YEAR_DAYS), 0)} y ${days % GAME_YEAR_DAYS} d`;
+  const hours = Math.floor((whole % GAME_DAY_S) / 3600);
+  if (days > 0) return `${days} d ${hours} h`;
+  const minutes = Math.floor((whole % 3600) / 60);
+  if (whole >= 3600) return `${hours} h ${minutes} min`;
+  if (whole >= 60) return `${minutes} min ${whole % 60} s`;
+  return `${whole} s`;
+}
+
 /** Mission time since lift-off: "T+ 00:01:23", or "T− --:--:--" before launch. */
 export const formatMissionTime = (seconds: number | null): string =>
   seconds === null ? 'T− --:--:--' : `T+ ${formatClock(seconds)}`;

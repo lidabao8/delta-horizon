@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { capsuleOnly, testSim } from '../testing/sim';
-import { interstellarReadouts, relativityReadouts } from './interstellarReadouts';
+import { crewAgeReadout, interstellarReadouts, relativityReadouts } from './interstellarReadouts';
+import { blueprintFromStack } from '../vessel/blueprint';
 import { SPEED_OF_LIGHT_MS } from '../math/units';
 import { spawnInFlight } from './spawn';
 import { activeVessel, emptyWorld } from './state';
@@ -62,5 +63,26 @@ describe('the clocks and distances of Milestone R', () => {
     const slowed = relativityReadouts(at(2e6, 86_400), 1e7, sim)!;
     expect(slowed.gamma).toBe(1);
     expect(slowed.shipTimeS).toBe(1e7 - 86_400);
+  });
+});
+
+describe('the crew age readout (2026-12-20)', () => {
+  const launch = (blueprint = capsuleOnly()) =>
+    activeVessel(spawnInFlight(emptyWorld(), blueprint, 'neighborhood', { r: { x: 1.6e15, y: 1.2e15 }, v: { x: 0, y: 0 } }, 0, sim).world)!;
+
+  it('gives the time aged on the ship, the time passed at home, and how much younger the crew is', () => {
+    const vessel = { ...launch(), launchedAtS: 1000, clockLagS: 86_400 };
+    const crew = crewAgeReadout(vessel, 1e7, sim)!;
+    expect(crew.homeS).toBe(1e7 - 1000);
+    expect(crew.agedS).toBe(1e7 - 1000 - 86_400);
+    expect(crew.youngerS).toBe(86_400);
+    expect(relativityReadouts(vessel, 1e7, sim)!.crew).toEqual(crew);
+  });
+
+  it('is null for a probe, before launch, and while the clock was never behind', () => {
+    const probe = { ...launch(blueprintFromStack('Probe', [{ id: 'core', partId: 'probe-core' }])), launchedAtS: 0, clockLagS: 500 };
+    expect(crewAgeReadout(probe, 1e6, sim)).toBeNull();
+    expect(crewAgeReadout({ ...launch(), launchedAtS: null, clockLagS: 500 }, 1e6, sim)).toBeNull();
+    expect(crewAgeReadout({ ...launch(), launchedAtS: 0 }, 1e6, sim)).toBeNull();
   });
 });

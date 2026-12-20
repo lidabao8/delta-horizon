@@ -4,9 +4,8 @@
  *
  * The Maw: its glowing disk of hot gas from 3 to 12 Schwarzschild radii, its shadow (black out to √27/2 ≈ 2.6 radii, where light
  * from behind is bent round it), a thin bright photon ring at the shadow's edge and a faint ring of bent starlight just outside it.
- * The plan asked for a lensing shader here. It is drawn with plain shapes instead, so a shader that fails to compile can never blank
- * the screen (the engine light shader is still the first suspect for that). It bends nothing: lensed images of stars or ships are
- * not drawn.
+ * Here it is drawn with plain shapes and bends nothing: the flight view's widest zoom is far smaller than the shadow. The stars
+ * behind the Maw are bent in the map, where it is seen whole (`../lensing.ts`, 2026-12-20).
  *
  * Lantern: its two beams as faint wedges, only while time runs slowly enough to see them turn.
  *

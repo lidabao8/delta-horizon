@@ -18,6 +18,7 @@ import {
   formatMass,
   formatMissionTime,
   formatPercent,
+  formatSpan,
   formatSpeed,
 } from '../format';
 import { AttitudeIndicator } from './attitudeIndicator';
@@ -315,6 +316,9 @@ export class FlightHud {
   private readonly gammaRow = readout('γ');
   private readonly rateRow = readout('Home days per ship day');
   private readonly seenRow = readout('Seen from the ship');
+  /** 2026-12-20: for a crewed ship whose clock fell behind, how much the crew aged since launch and how much younger they are. */
+  private readonly crewAgedRow = readout('Crew aged');
+  private readonly crewYoungerRow = readout('Younger than home');
   private readonly sasMenu: SasMenu;
   private readonly atmosphereBar = new AtmosphereBar();
   private readonly airflow = readout('Mach · Q');
@@ -544,7 +548,7 @@ export class FlightHud {
     draggableByTitle(this.dataWindow.element, 'flight-data');
     const flight = this.dataWindow.section('Flight');
     flight.append(this.altitude.row, this.vertical.row, this.horizontal.row, this.apoapsis.row, this.periapsis.row, this.mass.row, this.gForce.row, this.impact.row, this.braking.row);
-    flight.append(this.shipClock.row, this.homeClock.row, this.gammaRow.row, this.rateRow.row, this.seenRow.row);
+    flight.append(this.shipClock.row, this.homeClock.row, this.crewAgedRow.row, this.crewYoungerRow.row, this.gammaRow.row, this.rateRow.row, this.seenRow.row);
     for (const row of [this.shipClock, this.homeClock, this.gammaRow, this.rateRow, this.seenRow]) row.row.hidden = true;
     const engines = this.dataWindow.section('Engines and stages');
     engines.append(this.throttle.row, this.propellant.row, this.stageDeltaV.row, this.totalDeltaV.row, this.nextStage.row);
@@ -842,7 +846,7 @@ export class FlightHud {
    * distance to the trip's star as seen from the ship (user, 2026-12-14: the HUD shows that one; the map shows both).
    */
   private updateRelativity(relativity: RelativityReadouts | null, dayLengthS: number, clockLocked: boolean): void {
-    const rows = [this.shipClock, this.homeClock, this.gammaRow, this.rateRow, this.seenRow];
+    const rows = [this.shipClock, this.homeClock, this.crewAgedRow, this.crewYoungerRow, this.gammaRow, this.rateRow, this.seenRow];
     if (!relativity) {
       for (const row of rows) row.row.hidden = true;
       return;
@@ -854,6 +858,16 @@ export class FlightHud {
     this.shipClock.value.set(formatGameDate(relativity.shipTimeS, dayLengthS).replace(/\n/g, '  '));
     this.homeClock.value.set(formatGameDate(relativity.homeTimeS, dayLengthS).replace(/\n/g, '  '));
     this.shipClock.row.dataset.tip = relativity.lagS > 0 ? `${formatClock(relativity.lagS)} behind home time` : '';
+    // The crew's age comes with the clocks: since launch, the crew aged by ship time while home time ran on.
+    const crew = relativity.crew;
+    this.crewAgedRow.row.hidden = clockLocked || crew === null;
+    this.crewYoungerRow.row.hidden = clockLocked || crew === null;
+    if (crew && !clockLocked) {
+      this.crewAgedRow.value.set(`${formatSpan(crew.agedS)} · home ${formatSpan(crew.homeS)}`);
+      this.crewAgedRow.row.dataset.tip = 'Since launch: time on the ship clock, then time at home';
+      this.crewYoungerRow.value.set(formatSpan(crew.youngerS));
+      this.crewYoungerRow.row.dataset.tip = 'How much younger the crew is than if they had stayed home';
+    }
     this.gammaRow.row.hidden = !moving;
     this.rateRow.row.hidden = !moving || clockLocked;
     this.seenRow.row.hidden = !moving || relativity.star === null;

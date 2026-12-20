@@ -11,6 +11,7 @@ import { realSpeedMS, relativisticGamma, shipTimeS } from './shipClock';
 import type { SimContext } from './context';
 import type { VesselState } from './state';
 import { vesselKinematics } from './kinematics';
+import { vesselAssembly } from '../vessel/merged';
 
 export interface InterstellarReadouts {
   readonly nearestStarId: string;
@@ -69,6 +70,22 @@ export interface RelativityReadouts {
    * star's system with no trip to another star.
    */
   readonly star: { readonly id: string; readonly name: string; readonly homeM: number; readonly seenM: number } | null;
+  /**
+   * 2026-12-20 (the user: crew age): for a vessel with a crewed capsule whose clock is behind home time, how much the crew aged
+   * since launch (ship time) and how much time passed at home in the same trip. Their difference is how much younger the crew is
+   * than people at home. Null for a probe, before launch, or while the clock has never fallen behind.
+   */
+  readonly crew: { readonly agedS: number; readonly homeS: number; readonly youngerS: number } | null;
+}
+
+/** The crew's age on the trip (see `RelativityReadouts.crew`). */
+export function crewAgeReadout(vessel: VesselState, timeS: number, sim: SimContext): RelativityReadouts['crew'] {
+  const lagS = vessel.clockLagS ?? 0;
+  if (!(lagS > 0) || vessel.launchedAtS === null) return null;
+  if (!vesselAssembly(vessel, sim.catalog).allParts.some((part) => part.def.command && !part.def.command.uncrewed)) return null;
+  const homeS = Math.max(0, timeS - vessel.launchedAtS);
+  const agedS = Math.max(0, shipTimeS(vessel, timeS) - vessel.launchedAtS);
+  return { agedS, homeS, youngerS: homeS - agedS };
 }
 
 export function relativityReadouts(vessel: VesselState, timeS: number, sim: SimContext): RelativityReadouts | null {
@@ -107,5 +124,5 @@ export function relativityReadouts(vessel: VesselState, timeS: number, sim: SimC
     star = { id: starId, name: getBody(system, starId).name, homeM, seenM };
   }
   const g = gamma ?? 1;
-  return { shipTimeS: shipTimeS(vessel, timeS), homeTimeS: timeS, lagS, gamma: g, fractionOfC: speedMS / SPEED_OF_LIGHT_MS, homeDaysPerShipDay: g, star };
+  return { shipTimeS: shipTimeS(vessel, timeS), homeTimeS: timeS, lagS, gamma: g, fractionOfC: speedMS / SPEED_OF_LIGHT_MS, homeDaysPerShipDay: g, star, crew: crewAgeReadout(vessel, timeS, sim) };
 }
