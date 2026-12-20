@@ -232,9 +232,9 @@ export class MainMenu {
     input.value = 'My space program';
     const rulesSelect = el('select', 'builder-name');
     for (const [value, text] of [
-      ['relaxed', 'Relaxed: bigger rewards, cheaper parts, 1.5x starting funds'],
+      ['relaxed', 'Relaxed: 1.5x science, half the heat from re-entry'],
       ['standard', 'Standard'],
-      ['hardcore', 'Hardcore: smaller rewards, dearer parts, half the starting funds, no reverting or quickloading'],
+      ['hardcore', 'Hardcore: 0.75x science, more heat from re-entry, no reverting or quickloading'],
     ] as const) {
       const option = el('option', '', text);
       option.value = value;
@@ -242,7 +242,7 @@ export class MainMenu {
     }
     rulesSelect.value = 'standard';
     const rulesLabel = el('label', 'overlay-field');
-    rulesLabel.append(el('span', 'readout-label', 'Rules (career; fixed once the game starts)'), rulesSelect);
+    rulesLabel.append(el('span', 'readout-label', 'Rules (fixed once the game starts)'), rulesSelect);
     const preset = (): 'relaxed' | 'standard' | 'hardcore' => rulesSelect.value as 'relaxed' | 'standard' | 'hardcore';
     // The heat slider (0 to 2) starts at the preset's value; moving it away from that makes the rules Custom.
     const heatSlider = el('input', 'overlay-slider');
@@ -291,7 +291,8 @@ export class MainMenu {
       label.append(el('span', 'readout-label', text), input, out);
       return { label, input };
     };
-    const { label: costLabel, input: costSlider } = slider('Part prices (career)', 0.25, 2, 0.05, 1, (v) => `${v.toFixed(2)}x`);
+    // Part prices matter only in a career, which a new game no longer offers (2026-12-20): the slider is kept, unshown, at 1x.
+    const { input: costSlider } = slider('Part prices (career)', 0.25, 2, 0.05, 1, (v) => `${v.toFixed(2)}x`);
     const { label: scienceLabel, input: scienceSlider } = slider('Science rewards', 0.25, 3, 0.05, 1, (v) => `${v.toFixed(2)}x`);
     const ignition = slider('Engines can fail to light', 0, 30, 1, 0, (v) => (v === 0 ? 'never' : `${v}% of lightings`));
     const shutdown = slider('Engines can shut down by themselves', 0, 20, 1, 0, (v) => (v === 0 ? 'never' : `${v} a burn-hour per engine`));
@@ -299,7 +300,7 @@ export class MainMenu {
     // Milestone F: fusion fuel at launch.
     const fusionSelect = el('select', 'builder-name');
     for (const [value, text] of [
-      ['default', 'Mode default: full in Sandbox, empty in Science and Career'],
+      ['default', 'Mode default: full in Sandbox, empty in Science'],
       ['full', 'Full'],
       ['empty', 'Empty: harvest the first fuel at a gas giant'],
     ] as const) {
@@ -327,7 +328,7 @@ export class MainMenu {
     };
     input.addEventListener('keydown', (event) => {
       event.stopPropagation();
-      if (event.key === 'Enter') start('career');
+      if (event.key === 'Enter') start('science');
     });
     const label = el('label', 'overlay-field');
     label.append(el('span', 'readout-label', 'Name of the game'), input);
@@ -336,7 +337,6 @@ export class MainMenu {
       rulesLabel,
       heatLabel,
       engineHeatLabel,
-      costLabel,
       scienceLabel,
       ignition.label,
       shutdown.label,
@@ -344,10 +344,10 @@ export class MainMenu {
       fusionLabel,
       infinite.label,
       noCrash.label,
-      'Career (incomplete): earn funds and science by flying, and research new parts on the way to the other worlds. It can be played, but money, contracts and facilities are still being worked on and will change. Science: the same tree with no money, and every building fully upgraded. Sandbox: every part unlocked and nothing costs anything.',
+      // 2026-12-20 (the user): Career is no longer offered for a new game; its code stays, and career saves still load and play.
+      'Science: earn science by flying and research new parts on the way to the other worlds, with no money. Sandbox: every part unlocked and nothing costs anything.',
     ], [
-      { label: 'Start a career (incomplete)', onClick: () => start('career'), primary: true },
-      { label: 'Start a science game', onClick: () => start('science') },
+      { label: 'Start a science game', onClick: () => start('science'), primary: true },
       { label: 'Start a sandbox game', onClick: () => start('sandbox') },
       { label: 'Cancel', onClick: this.close },
     ]);
