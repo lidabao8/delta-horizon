@@ -479,7 +479,8 @@
         "look": "pipe",
         "minWidthM": 0.0625,
         "maxWidthM": 0.5,
-        "maxLengthM": 20
+        "maxLengthM": 20,
+        "layer": "front"
       },
       "maxAmbientPressurePa": 3000000
     },

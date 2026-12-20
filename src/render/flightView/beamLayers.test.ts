@@ -6,7 +6,10 @@ import { placeStrut, rectsOf } from '../../sim/vessel/freeBuilder';
 import { withStoredPlaces } from '../../sim/vessel/placement';
 import { pickPart } from '../builderView/builderView';
 import { beamCorners, silhouetteQuads } from './reentry';
-import { drawnX, drawVessel } from './vesselGraphic';
+import { drawnBehind, drawnX, drawVessel } from './vesselGraphic';
+import { parseBlueprint, type Blueprint } from '../../sim/data/blueprintSchema';
+import { setBeamLayer } from '../../sim/vessel/builder';
+import { dragProfile } from '../../sim/vessel/drag';
 
 const catalog = testCatalog();
 
@@ -21,7 +24,7 @@ function recorder(): { g: never; calls: string[] } {
 }
 
 /** The booster rocket with a hull panel from the middle of the core's tank across to the side booster. */
-function withPanel(): { plain: Assembly; panelled: Assembly; panel: StackPart } {
+function withPanel(): { plain: Assembly; panelled: Assembly; panel: StackPart; design: Blueprint } {
   const rocket = withStoredPlaces(boosterRocket({}), catalog);
   const plain = assemble(rocket, catalog);
   const decoupler = plain.sideParts.find((part) => part.def.radialDecoupler)!;
@@ -33,7 +36,7 @@ function withPanel(): { plain: Assembly; panelled: Assembly; panel: StackPart } 
   const placed = placeStrut(rocket, catalog, { x: (core.x0 + core.x1) / 2, y }, { x: (side.x0 + side.x1) / 2, y: y + 0.5 }, 'hull-panel', 0.5);
   if (!placed.ok) throw new Error(placed.reason);
   const panelled = assemble(placed.rocket, catalog);
-  return { plain, panelled, panel: panelled.overlays!.find((part) => part.instanceId === placed.ids[0])! };
+  return { plain, panelled, panel: panelled.overlays!.find((part) => part.instanceId === placed.ids[0])!, design: placed.rocket };
 }
 
 /** 2026-12-19, the user: panels and other structural parts "layered and overlap behind other parts". */
@@ -74,5 +77,57 @@ describe('beams and panels behind the other parts', () => {
     const [ax, ay, bx, by, cx, cy] = corners;
     expect(Math.hypot(bx! - ax!, by! - ay!)).toBeCloseTo(panel.diameterM, 9);
     expect(Math.hypot(cx! - bx!, cy! - by!)).toBeCloseTo(Math.hypot(panel.strutSpan!.x, panel.strutSpan!.y), 9);
+  });
+});
+
+/** 2026-12-20, the user asked for a front or behind choice per part (a pipe laid along a tank was hidden behind it). */
+describe('a beam or panel set to draw in front', () => {
+  const { plain, panelled, panel, design } = withPanel();
+  const front = assemble(setBeamLayer(design, catalog, panel.instanceId, 'front'), catalog);
+  const frontPanel = front.overlays!.find((part) => part.instanceId === panel.instanceId)!;
+
+  it('is drawn after every other part', () => {
+    expect(frontPanel.inFront).toBe(true);
+    expect(drawnBehind(frontPanel)).toBe(false);
+    expect(drawnBehind(panel)).toBe(true);
+    const before = recorder();
+    drawVessel(before.g, plain);
+    const after = recorder();
+    drawVessel(after.g, front);
+    const plainCalls = before.calls.filter((call) => !call.startsWith('clear'));
+    const frontCalls = after.calls.filter((call) => !call.startsWith('clear'));
+    // The plain rocket's drawing comes first, unchanged; the panel follows it.
+    expect(frontCalls.slice(0, plainCalls.length)).toEqual(plainCalls);
+    expect(frontCalls.length).toBeGreaterThan(plainCalls.length);
+  });
+
+  it('is picked in the builder even where it covers a tank', () => {
+    const end = { x: drawnX(frontPanel) - frontPanel.strutSpan!.x / 2, y: frontPanel.centreM - frontPanel.strutSpan!.y / 2 };
+    expect(pickPart(front, end, 0)?.instanceId).toBe(panel.instanceId);
+  });
+
+  it('keeps the same drag and flow-effect outline as behind', () => {
+    expect(dragProfile(front)).toEqual(dragProfile(panelled));
+    expect(Array.from(silhouetteQuads(front))).toEqual(Array.from(silhouetteQuads(panelled)));
+  });
+});
+
+describe('the layer setting', () => {
+  it('starts in front for the Pipe and behind for the other beams and panels', () => {
+    expect(catalog.parts['pipe']!.beam!.layer).toBe('front');
+    for (const id of ['truss', 'girder', 'box-frame', 'hull-panel', 'foil-panel']) expect(catalog.parts[id]!.beam!.layer ?? 'behind').toBe('behind');
+  });
+
+  it('is stored only where the player changed it, and survives a save and load', () => {
+    const { panel, design } = withPanel();
+    const front = setBeamLayer(design, catalog, panel.instanceId, 'front');
+    expect(front.parts.find((part) => part.id === panel.instanceId)!.params!.layer).toBe('front');
+    const back = setBeamLayer(front, catalog, panel.instanceId, 'behind');
+    expect(back.parts.find((part) => part.id === panel.instanceId)!.params!.layer).toBeUndefined();
+    const loaded = parseBlueprint(JSON.parse(JSON.stringify(front)), 'test');
+    expect(assemble(loaded, catalog).overlays!.find((part) => part.instanceId === panel.instanceId)!.inFront).toBe(true);
+    // Other parts are left alone.
+    const tank = design.parts.find((part) => catalog.parts[part.partId]?.tank)!;
+    expect(setBeamLayer(design, catalog, tank.id, 'front')).toBe(design);
   });
 });

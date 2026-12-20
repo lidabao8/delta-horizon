@@ -294,6 +294,8 @@ export const PartSchema = z
         maxWidthM: positive,
         maxLengthM: positive,
         strengthN: positive.optional(),
+        /** Where it is drawn when the player has not chosen (2026-12-20): in front of the other parts or behind them. Absent: behind. */
+        layer: z.enum(['front', 'behind']).optional(),
       })
       .optional(),
     instrument: InstrumentSchema.optional(),

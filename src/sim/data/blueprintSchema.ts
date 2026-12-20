@@ -77,6 +77,12 @@ const PartParamsSchema = z.strictObject({
    */
   strutDx: z.number().finite().optional(),
   strutDy: z.number().finite().optional(),
+  /**
+   * Beams and panels only (2026-12-20, the user: let each structural part draw in front of or behind other parts): where it is drawn.
+   * Drawing only: drag, heat and the flow effects ignore it. Absent means the catalog's `beam.layer`. A widening of blueprint format 5
+   * with no version bump (no older file has it).
+   */
+  layer: z.enum(['front', 'behind']).optional(),
 });
 
 /**

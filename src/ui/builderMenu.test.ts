@@ -25,4 +25,8 @@ describe('the builder part menu', () => {
   it('says when a twin goes too', () => {
     expect(labels({ mirrored: true })).toEqual(['Save as subassembly', 'Remove symmetry', 'Delete (and its twin)']);
   });
+  it('offers a front or behind choice for beams and panels (2026-12-20)', () => {
+    expect(labels({ layer: { front: false } })[0]).toBe('Layer: behind other parts (click for in front)');
+    expect(builderMenuModel({ ...base, layer: { front: true } }).items[0]).toMatchObject({ label: 'Layer: in front of other parts (click for behind)', action: { kind: 'layer', front: false } });
+  });
 });

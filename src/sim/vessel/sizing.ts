@@ -1,4 +1,4 @@
-import type { Blueprint, PartInstance } from '../data/blueprintSchema';
+import type { Blueprint, PartInstance, PartParams } from '../data/blueprintSchema';
 import type { Catalog } from '../data/catalog';
 import type { PartDef } from '../data/partSchema';
 import type { FusionFuel, StackPart } from './assemble';
@@ -105,6 +105,7 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
     ...(fuel ? { fuel } : {}),
     ...(def.tank && params.skin ? { skin: params.skin } : {}),
     ...(strutSpan ? { strutSpan } : {}),
+    ...(def.beam && beamLayer(def, params) === 'front' ? { inFront: true as const } : {}),
     ...(def.decoupler && def.resize && params.topFraction !== undefined && params.topFraction < 1 ? { topFraction: params.topFraction } : {}),
     ...(inflatedDiameterM !== undefined ? { inflatedDiameterM } : {}),
   };
@@ -113,3 +114,6 @@ export function sizePart(instance: PartInstance, blueprint: Blueprint, catalog: 
 /** Whether a radial decoupler or mount lets fuel through: its `crossfeed` param, which a radial mount (2026-12-04) defaults on. */
 export const crossfeedOf = (def: PartDef, params: { readonly crossfeed?: boolean } | undefined): boolean =>
   def.radialDecoupler ? (params?.crossfeed ?? def.radialDecoupler.fixed === true) : false;
+
+/** Where a beam or panel is drawn (2026-12-20): the player's choice, else the catalog's, else behind the other parts. */
+export const beamLayer = (def: PartDef, params: PartParams | undefined): 'front' | 'behind' => params?.layer ?? def.beam?.layer ?? 'behind';

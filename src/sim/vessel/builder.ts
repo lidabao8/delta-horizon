@@ -413,6 +413,18 @@ export function resizeTank(
   }));
 }
 
+/**
+ * Sets whether a beam or panel (and its twin) draws in front of the other parts or behind them (2026-12-20). The catalog's own
+ * choice is stored as no param, so a design only carries the setting where the player changed it. Other parts are left alone.
+ */
+export function setBeamLayer(blueprint: Blueprint, catalog: Catalog, id: string, layer: 'front' | 'behind'): Blueprint {
+  const part = byId(blueprint, id);
+  const def = part ? catalog.parts[part.partId] : undefined;
+  if (!def?.beam) return blueprint;
+  const fallback = def.beam.layer ?? 'behind';
+  return withParams(blueprint, id, ({ layer: _old, ...params }) => (layer === fallback ? params : { ...params, layer }));
+}
+
 /** Sets an engine's thrust limit (and its twin's), kept within 1–100%. Other parts are left alone. */
 export function setThrustLimit(blueprint: Blueprint, catalog: Catalog, id: string, thrustLimit: number): Blueprint {
   const part = byId(blueprint, id);

@@ -30,6 +30,7 @@ import {
   setTaper,
   setInflatedDiameter,
   setLegDeployedAtLaunch,
+  setBeamLayer,
   setStage,
   setThrustLimit,
 } from '../sim/vessel/builder';
@@ -1486,6 +1487,7 @@ export class BuilderScene {
         isTank: Boolean(part.def.tank || part.def.resize),
         ...(part.def.tank ? { skin: { name: tankSkin(part.skin).name, next: nextSkin(part.skin), nextName: tankSkin(nextSkin(part.skin) ?? undefined).name, current: part.skin ?? null, swatches: TANK_SKIN_ORDER.map((id) => ({ id: id === 'white' ? null : id, name: tankSkin(id).name, color: tankSkin(id).body, band: tankSkin(id).band })) } } : {}),
         ...(part.def.leg ? { legAtLaunch: { deployed: instance?.params?.deployedAtLaunch === true } } : {}),
+        ...(part.def.beam ? { layer: { front: part.inFront === true } } : {}),
         ...(part.def.decoupler && part.def.resize ? { taper: nextTaper(part.topFraction ?? 1) } : {}),
         ...(part.def.tank?.inflatable
           ? { inflatedSize: { diameterM: part.inflatedDiameterM ?? part.def.tank.inflatable.defaultDiameterM, minM: part.def.tank.inflatable.minDiameterM, maxM: part.def.tank.inflatable.maxDiameterM } }
@@ -1666,6 +1668,9 @@ export class BuilderScene {
       case 'legLaunch':
         each((blueprint, partId) => setLegDeployedAtLaunch(blueprint, catalog, partId, action.deployed));
         break;
+      case 'layer':
+        each((blueprint, partId) => setBeamLayer(blueprint, catalog, partId, action.front ? 'front' : 'behind'));
+        break;
       case 'taper':
         each((blueprint, partId) => setTaper(blueprint, catalog, partId, action.topFraction));
         break;
@@ -1762,6 +1767,9 @@ export class BuilderScene {
         break;
       case 'legLaunch':
         this.edit(setLegDeployedAtLaunch(this.design, this.sim.catalog, id, action.deployed));
+        break;
+      case 'layer':
+        this.edit(setBeamLayer(this.design, this.sim.catalog, id, action.front ? 'front' : 'behind'));
         break;
       case 'taper':
         this.edit(setTaper(this.design, this.sim.catalog, id, action.topFraction));

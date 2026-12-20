@@ -128,8 +128,11 @@ function drawVesselNow(
   for (const part of overlays) if (!drawnBehind(part)) drawOverlay(g, part);
 }
 
-/** Whether a surface-mounted part is drawn behind the rest of the vessel (2026-12-19): beams and panels are; instruments, cells, struts are not. */
-export const drawnBehind = (part: StackPart): boolean => Boolean(part.def.beam);
+/**
+ * Whether a surface-mounted part is drawn behind the rest of the vessel (2026-12-19): beams and panels are, unless set to draw in front
+ * (2026-12-20: a per-part choice in the builder's part menu; the Pipe starts in front); instruments, cells, struts are not.
+ */
+export const drawnBehind = (part: StackPart): boolean => Boolean(part.def.beam) && !part.inFront;
 
 /** A surface-mounted part (an instrument, a cell, an antenna, a fairing): drawn on its own, so it looks the same loose, in the parts list, placed and in flight. */
 export function drawOverlay(g: Graphics, part: StackPart): void {

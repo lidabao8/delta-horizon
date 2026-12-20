@@ -18,6 +18,8 @@ export interface BuilderMenuFacts {
   /** A stack decoupler's taper: its top width as a percent of its bottom one, and what a click sets next (as a fraction). */
   /** A landing leg's launch state: whether it is deployed at launch (click toggles). */
   readonly legAtLaunch?: { readonly deployed: boolean };
+  /** A beam or panel (2026-12-20): whether it draws in front of the other parts (click toggles). */
+  readonly layer?: { readonly front: boolean };
   readonly taper?: { readonly percent: number; readonly nextPercent: number; readonly next: number };
   /** The part's place in the staging list (1 is the first press), or null when the stage key does not fire it. */
   readonly stageNumber: number | null;
@@ -49,6 +51,8 @@ export type BuilderMenuAction =
   | { readonly kind: 'skin'; readonly skin: string | null }
   | { readonly kind: 'taper'; readonly topFraction: number }
   | { readonly kind: 'legLaunch'; readonly deployed: boolean }
+  /** A beam or panel: draw it in front of the other parts or behind them (2026-12-20). */
+  | { readonly kind: 'layer'; readonly front: boolean }
   /** An Inflatable Sphere's inflated diameter (Milestone F). */
   | { readonly kind: 'inflatedSize'; readonly diameterM: number }
   /** Save the part and everything hanging from it to the library as a subassembly (Milestone UX). */
@@ -127,6 +131,7 @@ export function builderMenuModel(facts: BuilderMenuFacts): BuilderMenuModel {
   } else if (facts.skin) items.push({ label: `Color: ${facts.skin.name} (click for ${facts.skin.nextName})`, action: { kind: 'skin', skin: facts.skin.next } });
   if (facts.taper) items.push({ label: `Taper: ${facts.taper.percent}% at the top (click for ${facts.taper.nextPercent}%)`, action: { kind: 'taper', topFraction: facts.taper.next } });
   if (facts.legAtLaunch) items.push({ label: `At launch: ${facts.legAtLaunch.deployed ? 'deployed' : 'retracted'} (click for ${facts.legAtLaunch.deployed ? 'retracted' : 'deployed'})`, action: { kind: 'legLaunch', deployed: !facts.legAtLaunch.deployed } });
+  if (facts.layer) items.push({ label: `Layer: ${facts.layer.front ? 'in front of' : 'behind'} other parts (click for ${facts.layer.front ? 'behind' : 'in front'})`, action: { kind: 'layer', front: !facts.layer.front } });
   items.push({ label: 'Save as subassembly', action: { kind: 'subassembly' } });
   if (facts.mirrored) items.push({ label: 'Remove symmetry', action: { kind: 'unmirror' } });
   items.push({ label: facts.mirrored ? 'Delete (and its twin)' : 'Delete', action: { kind: 'delete' }, disabled: !facts.canDelete });
