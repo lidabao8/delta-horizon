@@ -1,6 +1,6 @@
 {
  "built": {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Built",
   "parts": [
    {
@@ -20,8 +20,8 @@
     "id": "tank-1",
     "partId": "tank",
     "params": {
-     "diameterM": 1.25,
-     "lengthM": 2
+     "diameterM": 1,
+     "lengthM": 1.5
     },
     "attachedTo": {
      "instanceId": "capsule-1",
@@ -50,7 +50,7 @@
   ]
  },
  "moved": {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Built",
   "parts": [
    {
@@ -70,8 +70,8 @@
     "id": "tank-1",
     "partId": "tank",
     "params": {
-     "diameterM": 1.25,
-     "lengthM": 2
+     "diameterM": 1,
+     "lengthM": 1.5
     },
     "attachedTo": {
      "instanceId": "capsule-1",
@@ -100,7 +100,7 @@
   ]
  },
  "resized": {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Built",
   "parts": [
    {
@@ -150,7 +150,7 @@
   ]
  },
  "limited": {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Built",
   "parts": [
    {
@@ -170,8 +170,8 @@
     "id": "tank-1",
     "partId": "tank",
     "params": {
-     "diameterM": 1.25,
-     "lengthM": 2
+     "diameterM": 1,
+     "lengthM": 1.5
     },
     "attachedTo": {
      "instanceId": "capsule-1",
@@ -200,7 +200,7 @@
   ]
  },
  "removed": {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Built",
   "parts": [
    {
@@ -220,8 +220,8 @@
     "id": "tank-1",
     "partId": "tank",
     "params": {
-     "diameterM": 1.25,
-     "lengthM": 2
+     "diameterM": 1,
+     "lengthM": 1.5
     },
     "attachedTo": {
      "instanceId": "capsule-1",
@@ -242,7 +242,7 @@
   ]
  },
  "starterStaged": {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Lumen Starter",
   "parts": [
    {
@@ -263,8 +263,8 @@
     "id": "lander-tank",
     "partId": "tank",
     "params": {
-     "diameterM": 1.25,
-     "lengthM": 2
+     "diameterM": 1,
+     "lengthM": 3
     },
     "attachedTo": {
      "instanceId": "capsule",
@@ -273,10 +273,7 @@
    },
    {
     "id": "lander-engine",
-    "partId": "engine-a",
-    "params": {
-     "thrustLimit": 0.1
-    },
+    "partId": "engine-l",
     "attachedTo": {
      "instanceId": "lander-tank",
      "node": "bottom"
@@ -297,7 +294,7 @@
     "partId": "tank",
     "params": {
      "diameterM": 1.25,
-     "lengthM": 4
+     "lengthM": 2.75
     },
     "attachedTo": {
      "instanceId": "decoupler-2",
@@ -306,7 +303,7 @@
    },
    {
     "id": "stage-2-engine",
-    "partId": "engine-a",
+    "partId": "engine-v",
     "attachedTo": {
      "instanceId": "stage-2-tank",
      "node": "bottom"
@@ -326,8 +323,8 @@
     "id": "stage-1-tank",
     "partId": "tank",
     "params": {
-     "diameterM": 2,
-     "lengthM": 4
+     "diameterM": 1.75,
+     "lengthM": 5
     },
     "attachedTo": {
      "instanceId": "decoupler-1",
@@ -346,7 +343,7 @@
   ]
  },
  "starterWithoutChute": {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Lumen Starter",
   "parts": [
    {
@@ -358,8 +355,8 @@
     "id": "lander-tank",
     "partId": "tank",
     "params": {
-     "diameterM": 1.25,
-     "lengthM": 2
+     "diameterM": 1,
+     "lengthM": 3
     },
     "attachedTo": {
      "instanceId": "capsule",
@@ -368,10 +365,7 @@
    },
    {
     "id": "lander-engine",
-    "partId": "engine-a",
-    "params": {
-     "thrustLimit": 0.1
-    },
+    "partId": "engine-l",
     "attachedTo": {
      "instanceId": "lander-tank",
      "node": "bottom"
@@ -390,7 +384,7 @@
     "partId": "tank",
     "params": {
      "diameterM": 1.25,
-     "lengthM": 4
+     "lengthM": 2.75
     },
     "attachedTo": {
      "instanceId": "decoupler-2",
@@ -399,7 +393,7 @@
    },
    {
     "id": "stage-2-engine",
-    "partId": "engine-a",
+    "partId": "engine-v",
     "attachedTo": {
      "instanceId": "stage-2-tank",
      "node": "bottom"
@@ -417,8 +411,8 @@
     "id": "stage-1-tank",
     "partId": "tank",
     "params": {
-     "diameterM": 2,
-     "lengthM": 4
+     "diameterM": 1.75,
+     "lengthM": 5
     },
     "attachedTo": {
      "instanceId": "decoupler-1",
@@ -436,7 +430,7 @@
   ]
  },
  "boosted": {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Boosters",
   "parts": [
    {
@@ -549,7 +543,7 @@
   ]
  },
  "boostedCrossfeed": {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Boosters",
   "parts": [
    {
@@ -668,7 +662,7 @@
   ]
  },
  "boostedSlid": {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Boosters",
   "parts": [
    {
@@ -781,7 +775,7 @@
   ]
  },
  "boostedLessBooster": {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Boosters",
   "parts": [
    {
@@ -812,7 +806,7 @@
   ]
  },
  "legs": {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Lumen Starter",
   "parts": [
    {
@@ -832,8 +826,8 @@
     "id": "lander-tank",
     "partId": "tank",
     "params": {
-     "diameterM": 1.25,
-     "lengthM": 2
+     "diameterM": 1,
+     "lengthM": 3
     },
     "attachedTo": {
      "instanceId": "capsule",
@@ -842,10 +836,7 @@
    },
    {
     "id": "lander-engine",
-    "partId": "engine-a",
-    "params": {
-     "thrustLimit": 0.1
-    },
+    "partId": "engine-l",
     "attachedTo": {
      "instanceId": "lander-tank",
      "node": "bottom"
@@ -864,7 +855,7 @@
     "partId": "tank",
     "params": {
      "diameterM": 1.25,
-     "lengthM": 4
+     "lengthM": 2.75
     },
     "attachedTo": {
      "instanceId": "decoupler-2",
@@ -873,7 +864,7 @@
    },
    {
     "id": "stage-2-engine",
-    "partId": "engine-a",
+    "partId": "engine-v",
     "attachedTo": {
      "instanceId": "stage-2-tank",
      "node": "bottom"
@@ -891,8 +882,8 @@
     "id": "stage-1-tank",
     "partId": "tank",
     "params": {
-     "diameterM": 2,
-     "lengthM": 4
+     "diameterM": 1.75,
+     "lengthM": 5
     },
     "attachedTo": {
      "instanceId": "decoupler-1",

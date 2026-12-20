@@ -17,18 +17,18 @@
       "engine"
      ],
      "propellant": {
-      "tank": 2454.369260617026
+      "tank": 1256.6370614359173
      },
      "bodyId": "lumen",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": -172031.97149942286,
-       "y": -53215.72487658101
+       "x": -172031.26425717713,
+       "y": -53215.50610091714
       },
       "v": {
-       "x": 0.1306840795339701,
-       "y": 9.729123983620777
+       "x": 0.13069532475573498,
+       "y": 9.729087630875897
       }
      },
      "angleRad": -2.4415926535897934,
@@ -78,18 +78,18 @@
       "engine"
      ],
      "propellant": {
-      "tank": 2454.369260617026
+      "tank": 1256.6370614359173
      },
      "bodyId": "lumen",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": -172028.65547340343,
-       "y": -53195.321826900814
+       "x": -172027.94818355038,
+       "y": -53195.10311617384
       },
       "v": {
-       "x": 3.185410131315396,
-       "y": 10.67388943938038
+       "x": 3.1854464941821714,
+       "y": 10.673860855018914
       }
      },
      "angleRad": -2.4415926535897934,
@@ -139,18 +139,18 @@
       "engine"
      ],
      "propellant": {
-      "tank": 2454.369260617026
+      "tank": 1256.6370614359173
      },
      "bodyId": "lumen",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": -172019.22951379913,
-       "y": -53173.02944152586
+       "x": -172018.52212609656,
+       "y": -53172.8107801997
       },
       "v": {
-       "x": 6.240653837421989,
-       "y": 11.618470840282768
+       "x": 6.240715325704287,
+       "y": 11.618450023877461
       }
      },
      "angleRad": -2.4415926535897934,
@@ -185,45 +185,212 @@
   },
   {
    "timeS": 5.999999999999984,
-   "activeVesselId": null,
-   "nextVesselNumber": 2,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
    "warpIndex": 0,
    "landedOn": [],
    "career": null,
-   "vessels": []
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Legged lander",
+     "parts": [
+      "capsule",
+      "tank"
+     ],
+     "propellant": {
+      "tank": 1256.6370614359173
+     },
+     "bodyId": "lumen",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": -172018.57219707707,
+       "y": -53153.60282073424
+      },
+      "v": {
+       "x": -2.763774628568723,
+       "y": 8.987549970595769
+      }
+     },
+     "angleRad": -2.50099805368619,
+     "angularRateRadS": -0.07057116484265084,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "off",
+     "sasHoldAngleRad": -2.4415926535897934,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "tank",
+      "leg-l",
+      "leg-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": false,
+      "changedAtS": null
+     }
+    }
+   ]
   },
   {
    "timeS": 7.999999999999977,
-   "activeVesselId": null,
-   "nextVesselNumber": 2,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
    "warpIndex": 0,
    "landedOn": [],
    "career": null,
-   "vessels": []
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Legged lander",
+     "parts": [
+      "capsule",
+      "tank"
+     ],
+     "propellant": {
+      "tank": 1256.6370614359173
+     },
+     "bodyId": "lumen",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": -172024.0991195861,
+       "y": -53135.188094810845
+      },
+      "v": {
+       "x": -3.0546190241893316,
+       "y": 9.21522995799868
+      }
+     },
+     "angleRad": -2.854103360378623,
+     "angularRateRadS": -0.23362458504498743,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "off",
+     "sasHoldAngleRad": -2.4415926535897934,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "tank",
+      "leg-l",
+      "leg-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": false,
+      "changedAtS": null
+     }
+    }
+   ]
   },
   {
    "timeS": 10.000000000000076,
-   "activeVesselId": null,
-   "nextVesselNumber": 2,
+   "activeVesselId": "vessel-1",
+   "nextVesselNumber": 3,
    "warpIndex": 0,
    "landedOn": [],
    "career": null,
-   "vessels": []
+   "vessels": [
+    {
+     "id": "vessel-1",
+     "name": "Legged lander",
+     "parts": [
+      "capsule",
+      "tank"
+     ],
+     "propellant": {
+      "tank": 1256.6370614359173
+     },
+     "bodyId": "lumen",
+     "motion": {
+      "kind": "physics",
+      "r": {
+       "x": -172029.59984049352,
+       "y": -53117.45248866981
+      },
+      "v": {
+       "x": -2.479506055237032,
+       "y": 8.534276146603364
+      }
+     },
+     "angleRad": -2.8851653283788314,
+     "angularRateRadS": 0.18789624010526748,
+     "throttle": 0,
+     "steer": 0,
+     "launchedAtS": 0,
+     "isDebris": false,
+     "sasMode": "off",
+     "sasHoldAngleRad": -2.4415926535897934,
+     "velocityReference": "surface",
+     "parachute": {
+      "status": "stowed"
+     },
+     "node": null,
+     "records": [],
+     "fundedShare": 1,
+     "allParts": [
+      "capsule",
+      "tank",
+      "leg-l",
+      "leg-r"
+     ],
+     "nextStage": 0,
+     "legs": {
+      "deployed": false,
+      "changedAtS": null
+     }
+    }
+   ]
   }
  ],
  "events": [
   {
-   "type": "destroyed",
-   "timeS": 4.616666666666656,
+   "type": "partLost",
+   "timeS": 4.599999999999989,
    "vesselId": "vessel-1",
    "vesselName": "Legged lander",
-   "isDebris": false,
+   "partName": "Engine A",
+   "partId": "engine",
+   "cause": "impact"
+  },
+  {
+   "type": "destroyed",
+   "timeS": 4.599999999999989,
+   "vesselId": "vessel-2",
+   "vesselName": "Legged lander debris",
+   "isDebris": true,
    "bodyId": "lumen",
-   "longitudeRad": 0.2999999667798203,
-   "cause": "tilt",
-   "descentSpeedMS": 10.37937244855486,
-   "horizontalSpeedMS": 0.0031750957703553517,
-   "tiltRad": 0.40023733310794407
+   "longitudeRad": 0.29999757320610243,
+   "cause": "vertical speed",
+   "descentSpeedMS": 0,
+   "horizontalSpeedMS": 0,
+   "tiltRad": 0
+  },
+  {
+   "type": "touchdown",
+   "timeS": 4.733333333333322,
+   "vesselId": "vessel-1",
+   "bodyId": "lumen",
+   "descentSpeedMS": 2.5659591901642993,
+   "horizontalSpeedMS": 0.000714909017765053
   }
  ]
 }

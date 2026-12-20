@@ -23,7 +23,8 @@ function mission() {
   const pilot = new Pilot(findScenario('pad').build(sim, starterRocket()), sim);
   const stages: unknown[] = [];
   const mark = (label: string) => stages.push({ label, world: worldSnapshot(pilot.world) });
-  pilot.flyToOrbit(100);
+  // A pitch program since the 2026-12-19 rebalance (its upper stage pushes less than its weight); re-recorded 2026-12-20.
+  pilot.flyToOrbitProgram();
   mark('in orbit');
   pilot.transferToLumen();
   mark('transfer burn done');

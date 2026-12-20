@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { newCareer } from '../career/state';
-import { launchDesign } from '../career/launch';
 import { capsuleParts, stack } from '../testing/designs';
 import { Pilot } from '../testing/flights';
 import { golden, normalise } from '../testing/golden';
 import { testSim } from '../testing/sim';
+import { spawnOnPad } from './spawn';
 import { emptyWorld } from './state';
 
 /**
@@ -18,34 +17,30 @@ import { emptyWorld } from './state';
  * `UPDATE_GOLDEN=1 npx vitest run src/sim/world/goldenReturn.test.ts`.
  */
 const sim = testSim();
-const catalog = sim.catalog;
 
 function fly() {
   const tank = (d: number, l: number) => ({ diameterM: d, lengthM: l });
   const returner = stack('Lumen return', [
     ['shield', 'heat-shield'],
     ...capsuleParts,
-    ['ascent-tank', 'tank', tank(1.25, 1.2)],
+    // Stages enlarged and a Heavy Engine below (2026-12-20, 76 t): the 2026-12-19 rebalance left the 30 t design short of Δv.
+    ['ascent-tank', 'tank', tank(1.25, 2)],
     ['ascent-engine', 'engine-l'],
     ['d3', 'decoupler'],
-    ['descent-tank', 'tank', tank(1.25, 1.4)],
+    ['descent-tank', 'tank', tank(1.25, 2)],
     ['descent-engine', 'engine-a', { thrustLimit: 0.15 }],
     ['d2', 'decoupler'],
-    ['transfer-tank', 'tank', tank(1.25, 2.0)],
+    ['transfer-tank', 'tank', tank(1.25, 4)],
     ['transfer-engine', 'engine-v'],
     ['d1', 'decoupler'],
-    ['booster-tank', 'tank', tank(2.5, 3.4)],
-    ['booster-engine', 'engine-a'],
+    ['booster-tank', 'tank', tank(3, 7)],
+    ['booster-engine', 'engine-h'],
   ]);
-  // The tree as it was when this was recorded: the Milestone 9 nodes (probes, power, radio) do not change a flight, only the list.
-  // The nodes as they were when this was recorded (before Milestone 9), written out so later changes to the tree leave the record alone.
-  // Three of them (drogueChutes, structure, thrustVectoring) are retired since Milestone 12t; a career that bought them keeps their parts.
-  const researched = ['basics', 'staging', 'tankage', 'sas', 'heavyTankage', 'navigation', 'drogueChutes', 'solidMotors', 'heatShields', 'deepThrottle', 'vacuumEngine', 'thrustVectoring', 'landerEngine', 'sideBoosters', 'structure', 'landingLegs', 'docking', 'instruments', 'fields', 'surfaceScience'];
-  const career = { ...newCareer(catalog), researched, launchpadLevel: 3, funds: 1e6 };
-  const pilot = new Pilot(launchDesign({ ...emptyWorld(), career }, returner, 'cradle', sim), sim);
+  // Launched in Sandbox since 2026-12-20 (it was launched from a career with the tree of the time).
+  const pilot = new Pilot(spawnOnPad(emptyWorld(), returner, 'cradle', sim).world, sim);
   const stages: unknown[] = [];
   const mark = (label: string) => stages.push({ label, world: normalise(pilot.world) });
-  pilot.flyToOrbit(100);
+  pilot.flyToOrbitProgram();
   mark('in orbit');
   pilot.transferToLumen();
   pilot.arriveAtLumen(30_000);
@@ -71,6 +66,7 @@ describe('the whole Lumen return, as it was before Milestone 11', () => {
     expect(fresh).toEqual(recorded);
     const kinds = fresh.events.map((event: { type: string }) => event.type);
     expect(kinds).toContain('landed');
-    expect(kinds).not.toContain('destroyed');
+    // Dropped stages fall and crash since 2026-11-29; the vessel flown is never lost.
+    expect(fresh.events.some((event: { type: string; isDebris?: boolean }) => event.type === 'destroyed' && !event.isDebris)).toBe(false);
   }, 600_000);
 });

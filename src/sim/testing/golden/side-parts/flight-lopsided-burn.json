@@ -52,7 +52,7 @@
      ],
      "nextStage": 0,
      "legs": {
-      "deployed": true,
+      "deployed": false,
       "changedAtS": null
      }
     }
@@ -82,16 +82,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 409.97508489624846,
-       "y": 640032.9972869748
+       "x": 411.20218781179653,
+       "y": 640037.8387118594
       },
       "v": {
-       "x": 204.99963685436228,
-       "y": 1.9768715585604277
+       "x": 205.1872750779861,
+       "y": 9.644275813473955
       }
      },
-     "angleRad": -10.584148781933488,
-     "angularRateRadS": -12.323894771989142,
+     "angleRad": -4.990888563711609,
+     "angularRateRadS": -6.630295257293227,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -117,7 +117,7 @@
      ],
      "nextStage": 1,
      "legs": {
-      "deployed": true,
+      "deployed": false,
       "changedAtS": null
      }
     }
@@ -147,16 +147,16 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 829.4361880106235,
-       "y": 640022.6742111244
+       "x": 837.8769696367006,
+       "y": 640035.1158142977
       },
       "v": {
-       "x": 206.67401664208106,
-       "y": -15.739957275373166
+       "x": 213.95025242965036,
+       "y": -7.3378994250698835
       }
      },
-     "angleRad": -48.443342971092605,
-     "angularRateRadS": -25.725760607723604,
+     "angleRad": -25.369642069302245,
+     "angularRateRadS": -13.858696463790759,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -182,7 +182,7 @@
      ],
      "nextStage": 1,
      "legs": {
-      "deployed": true,
+      "deployed": false,
       "changedAtS": null
      }
     }
@@ -226,16 +226,16 @@
   },
   {
    "type": "destroyed",
-   "timeS": 5.049999999999987,
+   "timeS": 5.6833333333333185,
    "vesselId": "vessel-1",
    "vesselName": "Lopsided",
    "isDebris": false,
    "bodyId": "cradle",
-   "longitudeRad": 1.5706259635442992,
-   "cause": "tilt",
-   "descentSpeedMS": 26.15271324803147,
-   "horizontalSpeedMS": 21.215456494408407,
-   "tiltRad": 0.742737815797625
+   "longitudeRad": 1.5705807846885786,
+   "cause": "vertical speed",
+   "descentSpeedMS": 29.42449313406278,
+   "horizontalSpeedMS": 23.623917294073127,
+   "tiltRad": 0.7809510121455432
   }
  ]
 }

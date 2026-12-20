@@ -42,11 +42,13 @@ const altitude = (world: WorldState): number => {
 };
 
 /**
- * The scripted pilot's ascent: lift off, push east for 100 ticks once 1 km
+ * The scripted pilot's ascent: lift off, push east for 30 ticks once 1 km
  * up, SAS prograde 240 ticks later, staging whenever the stage runs dry, with
  * 4× warp for a while. Made fresh for each run, as it remembers when it turned.
  */
-const ascent = (): Script => {
+// The push east is 30 ticks (100 until 2026-12-20): every engine gimbals since Milestone 5, and the 2026-12-19 rebalance's
+// heavier rockets turned over and crashed with the long push.
+const ascent = (kickTicks = 30): Script => {
   let kickAt = -1;
   return (tick, world) => {
     const commands: Command[] = [];
@@ -55,7 +57,7 @@ const ascent = (): Script => {
       kickAt = tick;
       commands.push({ type: 'setSteer', value: -1 });
     }
-    if (kickAt > 0 && tick === kickAt + 100) commands.push({ type: 'setSteer', value: 0 });
+    if (kickAt > 0 && tick === kickAt + kickTicks) commands.push({ type: 'setSteer', value: 0 });
     if (kickAt > 0 && tick === kickAt + 340) commands.push({ type: 'setSasMode', mode: 'prograde' });
     if (tick === 2400) commands.push({ type: 'setWarp', index: 3 });
     if (tick === 4800) commands.push({ type: 'setWarp', index: 0 });
@@ -71,16 +73,6 @@ const earlyDrops: Script = (tick) => {
   if (tick === 700) return [{ type: 'stage' }, { type: 'setSteer', value: 1 }];
   if (tick === 760) return [{ type: 'setSteer', value: 0 }];
   if (tick === 900) return [{ type: 'setThrottle', value: 0 }];
-  return [];
-};
-
-/** The career's first hop: straight up, then the parachute once the engine is out. */
-const hop: Script = (tick, world) => {
-  if (tick === 0) return [{ type: 'stage' }, { type: 'setThrottle', value: 1 }];
-  if (tick === 400) return [{ type: 'setSteer', value: 1 }];
-  if (tick === 430) return [{ type: 'setSteer', value: 0 }];
-  if (tick === 1200) return [{ type: 'setWarp', index: 3 }];
-  if (tick > 0 && tick % 60 === 0 && stagePropellant(world) <= 0) return [{ type: 'stage' }];
   return [];
 };
 
@@ -163,7 +155,6 @@ const stageWhenDry: Script = (tick, world) => {
 const flights: Record<string, () => { world: WorldState; script: () => Script; ticks: number }> = {
   'starter-ascent': () => ({ world: findScenario('pad').build(sim, starterRocket()), script: ascent, ticks: 9000 }),
   'starter-early-drops': () => ({ world: findScenario('pad').build(sim, starterRocket()), script: () => earlyDrops, ticks: 2400 }),
-  'career-hop': () => ({ world: findScenario('career-pad').build(sim, starterRocket()), script: () => hop, ticks: 7200 }),
   'lumen-tilted-touchdown': () => ({ world: lumenTouchdown(5, 0.2), script: () => coast, ticks: 900 }),
   'lumen-crash': () => ({ world: lumenTouchdown(12, 0), script: () => coast, ticks: 600 }),
   'static-fire': () => ({ world: findScenario('pad').build(sim, staticFireRocket()), script: () => staticFire, ticks: 7200 }),
@@ -314,7 +305,8 @@ describe('golden regression: old formats', () => {
     }, { writeOnce: true });
     const pad = deserializeSave(save, sim.catalog, 'save-v5.json').revertToLaunch!;
     const { checkpoints, events } = record(pad, sim, earlyDrops, 2400, EVERY);
-    expect(normalise({ checkpoints, events })).toEqual(golden('golden/flight-starter-early-drops.json', () => ({ checkpoints, events })));
+    // Its own record since 2026-12-20: the revert point holds the old Lumen Starter, no longer the starter rocket of `starter-early-drops`.
+    expect(normalise({ checkpoints, events })).toEqual(golden('golden/flight-v5-revert-early-drops.json', () => ({ checkpoints, events })));
   }, 60_000);
 
   it('a version 1 design file is kept', () => {

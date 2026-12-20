@@ -3,13 +3,13 @@
   {
    "label": "in orbit",
    "world": {
-    "timeS": 360.31666666666763,
+    "timeS": 276.1833333334108,
     "vessels": [
      {
       "id": "vessel-1",
       "name": "Lumen return",
       "blueprint": {
-       "formatVersion": 4,
+       "formatVersion": 5,
        "name": "Lumen return",
        "parts": [
         {
@@ -39,7 +39,7 @@
          "partId": "tank",
          "params": {
           "diameterM": 1.25,
-          "lengthM": 1.2
+          "lengthM": 2
          },
          "attachedTo": {
           "instanceId": "capsule",
@@ -69,7 +69,7 @@
          "partId": "tank",
          "params": {
           "diameterM": 1.25,
-          "lengthM": 1.4
+          "lengthM": 2
          },
          "attachedTo": {
           "instanceId": "d3",
@@ -102,7 +102,7 @@
          "partId": "tank",
          "params": {
           "diameterM": 1.25,
-          "lengthM": 2
+          "lengthM": 4
          },
          "attachedTo": {
           "instanceId": "d2",
@@ -121,24 +121,24 @@
        ]
       },
       "propellant": {
-       "ascent-tank": 1472.6215563702156,
-       "descent-tank": 1718.058482431918,
-       "transfer-tank": 826.9021847040981
+       "ascent-tank": 2454.369260617026,
+       "descent-tank": 2454.369260617026,
+       "transfer-tank": 3546.653821290518
       },
       "bodyId": "cradle",
       "motion": {
        "kind": "physics",
        "r": {
-        "x": 509571.79929432675,
-        "y": 515707.74566284294
+        "x": 351647.9031990966,
+        "y": 631874.3541035238
        },
        "v": {
-        "x": 1670.3725530174402,
-        "y": -1647.46716138457
+        "x": 2047.927519142272,
+        "y": -1188.022294237293
        }
       },
-      "angleRad": -0.7752151112250949,
-      "angularRateRadS": -0.0032577450100358483,
+      "angleRad": -0.5045470553663994,
+      "angularRateRadS": -0.0031558459523952803,
       "throttle": 0,
       "steer": 0,
       "translate": {
@@ -152,31 +152,27 @@
       },
       "launchedAtS": 0,
       "isDebris": false,
-      "sasMode": "prograde",
-      "sasHoldAngleRad": 1.2267149775885553,
+      "sasMode": "hold",
+      "sasHoldAngleRad": -0.5061249783425971,
       "velocityReference": "orbit",
       "parachute": {
        "status": "stowed"
       },
       "nodes": [],
-      "records": [
-       "cradle:lowAir",
-       "cradle:highAir",
-       "cradle:lowSpace"
-      ],
+      "records": [],
       "science": [],
       "fundedShare": 1,
       "docked": [],
       "controlPartId": null,
       "disabledEngines": [],
       "heat": {
-       "timeS": 360.31666666666763,
+       "timeS": 276.1833333334108,
        "tempsK": {
-        "booster-engine": 296.66545553247573,
-        "transfer-engine": 263.87180541170375
+        "booster-engine": 252.1871945617357,
+        "transfer-engine": 256.06543436899614
        },
        "ablatorKg": {
-        "shield": 99.99505262158017
+        "shield": 99.9999819291118
        }
       }
      },
@@ -184,7 +180,7 @@
       "id": "vessel-2",
       "name": "Lumen return debris",
       "blueprint": {
-       "formatVersion": 4,
+       "formatVersion": 5,
        "name": "Lumen return debris",
        "parts": [
         {
@@ -197,8 +193,8 @@
          "id": "booster-tank",
          "partId": "tank",
          "params": {
-          "diameterM": 2.5,
-          "lengthM": 3.4
+          "diameterM": 3,
+          "lengthM": 7
          },
          "attachedTo": {
           "instanceId": "d1",
@@ -207,7 +203,7 @@
         },
         {
          "id": "booster-engine",
-         "partId": "engine-a",
+         "partId": "engine-h",
          "attachedTo": {
           "instanceId": "booster-tank",
           "node": "bottom"
@@ -221,18 +217,19 @@
       },
       "bodyId": "cradle",
       "motion": {
-       "kind": "physics",
-       "r": {
-        "x": 396285.96509676223,
-        "y": 519219.1039192802
+       "kind": "rails",
+       "r0": {
+        "x": 330109.01074619824,
+        "y": 643356.686377852
        },
-       "v": {
-        "x": 364.4140755545735,
-        "y": -669.1747568260354
-       }
+       "v0": {
+        "x": 1780.119082073495,
+        "y": -993.6688374418261
+       },
+       "t0": 267.8666666667517
       },
-      "angleRad": -1.2298149886920526,
-      "angularRateRadS": -0.00589524493607658,
+      "angleRad": -0.46831453563002223,
+      "angularRateRadS": 0,
       "throttle": 0,
       "steer": 0,
       "translate": {
@@ -247,8 +244,8 @@
       "launchedAtS": 0,
       "isDebris": true,
       "sasMode": "off",
-      "sasHoldAngleRad": 0.12235769147954856,
-      "velocityReference": "surface",
+      "sasHoldAngleRad": -0.36511379533426486,
+      "velocityReference": "orbit",
       "parachute": {
        "status": "stowed"
       },
@@ -258,14 +255,7 @@
       "fundedShare": 1,
       "docked": [],
       "controlPartId": null,
-      "disabledEngines": [],
-      "heat": {
-       "timeS": 360.31666666666763,
-       "tempsK": {
-        "d1": 250.40595232522702
-       },
-       "ablatorKg": {}
-      }
+      "disabledEngines": []
      }
     ],
     "activeVesselId": "vessel-1",
@@ -274,48 +264,7 @@
     "warpTarget": null,
     "target": null,
     "landedOn": [],
-    "career": {
-     "funds": 1011615.8818506118,
-     "science": 51,
-     "researched": [
-      "basics",
-      "staging",
-      "tankage",
-      "sas",
-      "heavyTankage",
-      "navigation",
-      "drogueChutes",
-      "solidMotors",
-      "heatShields",
-      "deepThrottle",
-      "vacuumEngine",
-      "thrustVectoring",
-      "landerEngine",
-      "sideBoosters",
-      "structure",
-      "landingLegs",
-      "docking",
-      "instruments",
-      "fields",
-      "surfaceScience"
-     ],
-     "milestones": [
-      "reach10km",
-      "reachSpace",
-      "orbit"
-     ],
-     "recorded": [
-      "cradle:lowAir",
-      "cradle:highAir",
-      "cradle:lowSpace"
-     ],
-     "returned": [],
-     "experiments": [],
-     "experimentsReturned": [],
-     "flybys": [],
-     "sampleBonus": [],
-     "launchpadLevel": 3
-    },
+    "career": null,
     "rules": {
      "preset": "standard",
      "fundsRewardMult": 1,
@@ -334,13 +283,13 @@
   {
    "label": "arrived at Lumen",
    "world": {
-    "timeS": 25714.90606677205,
+    "timeS": 28090.95408226052,
     "vessels": [
      {
       "id": "vessel-1",
       "name": "Lumen return",
       "blueprint": {
-       "formatVersion": 4,
+       "formatVersion": 5,
        "name": "Lumen return",
        "parts": [
         {
@@ -370,7 +319,7 @@
          "partId": "tank",
          "params": {
           "diameterM": 1.25,
-          "lengthM": 1.2
+          "lengthM": 2
          },
          "attachedTo": {
           "instanceId": "capsule",
@@ -400,7 +349,7 @@
          "partId": "tank",
          "params": {
           "diameterM": 1.25,
-          "lengthM": 1.4
+          "lengthM": 2
          },
          "attachedTo": {
           "instanceId": "d3",
@@ -422,23 +371,23 @@
        ]
       },
       "propellant": {
-       "ascent-tank": 1472.6215563702156,
-       "descent-tank": 513.8373671684465
+       "ascent-tank": 2454.369260617026,
+       "descent-tank": 2021.3085314177265
       },
       "bodyId": "lumen",
       "motion": {
        "kind": "physics",
        "r": {
-        "x": -1668988.9007872336,
-        "y": 1122952.0993407362
+        "x": -1775149.3213165428,
+        "y": 934758.773256513
        },
        "v": {
-        "x": 60.923446627262905,
-        "y": 42.99286588907768
+        "x": 71.0110367895282,
+        "y": 41.78679208437253
        }
       },
-      "angleRad": -8.81007718095426,
-      "angularRateRadS": -0.0001599754917965925,
+      "angleRad": -8.89275385288148,
+      "angularRateRadS": -0.00013287336437007582,
       "throttle": 0,
       "steer": 0,
       "translate": {
@@ -453,31 +402,26 @@
       "launchedAtS": 0,
       "isDebris": false,
       "sasMode": "retrograde",
-      "sasHoldAngleRad": -6.178577887492255,
+      "sasHoldAngleRad": -6.31705559319635,
       "velocityReference": "orbit",
       "parachute": {
        "status": "stowed"
       },
       "nodes": [],
-      "records": [
-       "cradle:lowAir",
-       "cradle:highAir",
-       "cradle:lowSpace",
-       "cradle:highSpace",
-       "lumen:highSpace"
-      ],
+      "records": [],
       "science": [],
       "fundedShare": 1,
       "docked": [],
       "controlPartId": null,
       "disabledEngines": [],
       "heat": {
-       "timeS": 25714.90606677205,
+       "timeS": 28090.95408226052,
        "tempsK": {
-        "descent-engine": 251.85957304007627
+        "transfer-engine": 251.6266234704636,
+        "descent-engine": 250.75820825289202
        },
        "ablatorKg": {
-        "shield": 99.99505262158017
+        "shield": 99.9999819291118
        }
       }
      },
@@ -485,7 +429,7 @@
       "id": "vessel-3",
       "name": "Lumen return debris",
       "blueprint": {
-       "formatVersion": 4,
+       "formatVersion": 5,
        "name": "Lumen return debris",
        "parts": [
         {
@@ -499,7 +443,7 @@
          "partId": "tank",
          "params": {
           "diameterM": 1.25,
-          "lengthM": 2
+          "lengthM": 4
          },
          "attachedTo": {
           "instanceId": "d2",
@@ -520,21 +464,20 @@
       "propellant": {
        "transfer-tank": 0
       },
-      "bodyId": "cradle",
+      "bodyId": "lumen",
       "motion": {
-       "kind": "rails",
-       "r0": {
-        "x": -47700.319143392735,
-        "y": 723971.8405410313
+       "kind": "physics",
+       "r": {
+        "x": -1773497.8337673908,
+        "y": 935733.6550871901
        },
-       "v0": {
-        "x": 2753.7836628555906,
-        "y": 324.4786218742104
-       },
-       "t0": 2007.5666666651696
+       "v": {
+        "x": 215.52100938858038,
+        "y": 127.0397673460465
+       }
       },
-      "angleRad": -6.163214396174863,
-      "angularRateRadS": 0,
+      "angleRad": -8.892108480043916,
+      "angularRateRadS": -0.00004402501396717088,
       "throttle": 0,
       "steer": 0,
       "translate": {
@@ -549,7 +492,7 @@
       "launchedAtS": 0,
       "isDebris": true,
       "sasMode": "off",
-      "sasHoldAngleRad": -6.081767286971318,
+      "sasHoldAngleRad": -8.89111057972822,
       "velocityReference": "orbit",
       "parachute": {
        "status": "stowed"
@@ -569,51 +512,7 @@
     "warpTarget": null,
     "target": null,
     "landedOn": [],
-    "career": {
-     "funds": 1036615.8818506118,
-     "science": 111,
-     "researched": [
-      "basics",
-      "staging",
-      "tankage",
-      "sas",
-      "heavyTankage",
-      "navigation",
-      "drogueChutes",
-      "solidMotors",
-      "heatShields",
-      "deepThrottle",
-      "vacuumEngine",
-      "thrustVectoring",
-      "landerEngine",
-      "sideBoosters",
-      "structure",
-      "landingLegs",
-      "docking",
-      "instruments",
-      "fields",
-      "surfaceScience"
-     ],
-     "milestones": [
-      "reach10km",
-      "reachSpace",
-      "orbit",
-      "lumenFlyby"
-     ],
-     "recorded": [
-      "cradle:lowAir",
-      "cradle:highAir",
-      "cradle:lowSpace",
-      "cradle:highSpace",
-      "lumen:highSpace"
-     ],
-     "returned": [],
-     "experiments": [],
-     "experimentsReturned": [],
-     "flybys": [],
-     "sampleBonus": [],
-     "launchpadLevel": 3
-    },
+    "career": null,
     "rules": {
      "preset": "standard",
      "fundsRewardMult": 1,
@@ -632,13 +531,13 @@
   {
    "label": "landed on Lumen",
    "world": {
-    "timeS": 39841.6060669348,
+    "timeS": 41065.73741575749,
     "vessels": [
      {
       "id": "vessel-1",
       "name": "Lumen return",
       "blueprint": {
-       "formatVersion": 4,
+       "formatVersion": 5,
        "name": "Lumen return",
        "parts": [
         {
@@ -668,7 +567,7 @@
          "partId": "tank",
          "params": {
           "diameterM": 1.25,
-          "lengthM": 1.2
+          "lengthM": 2
          },
          "attachedTo": {
           "instanceId": "capsule",
@@ -687,16 +586,26 @@
        ]
       },
       "propellant": {
-       "ascent-tank": 871.59011977859
+       "ascent-tank": 2155.9916512595632
       },
       "bodyId": "lumen",
       "motion": {
        "kind": "landed",
-       "longitudeRad": -0.3650804981178052
+       "longitudeRad": -0.1673468115218485,
+       "tiltRad": 0.0040931061058451235,
+       "heightM": 2.152508750261511,
+       "r": {
+        "x": 116995.1032875925,
+        "y": 136845.14097011962
+       },
+       "v": {
+        "x": 7.03392984205792,
+        "y": -6.013621487621407
+       }
       },
-      "angleRad": 0.7286258057122413,
-      "angularRateRadS": -0.000051400697710811424,
-      "throttle": 0.08072891519178697,
+      "angleRad": -11.698839221364292,
+      "angularRateRadS": -0.00004719199437774096,
+      "throttle": 0,
       "steer": 0,
       "translate": {
        "along": 0,
@@ -704,40 +613,32 @@
       },
       "nextStage": 4,
       "legs": {
-       "deployed": false,
+       "deployed": true,
        "changedAtS": null
       },
       "launchedAtS": 0,
       "isDebris": false,
       "sasMode": "hold",
-      "sasHoldAngleRad": 0.7286258057122413,
+      "sasHoldAngleRad": -11.698839221364292,
       "velocityReference": "surface",
       "parachute": {
        "status": "stowed"
       },
       "nodes": [],
-      "records": [
-       "cradle:lowAir",
-       "cradle:highAir",
-       "cradle:lowSpace",
-       "cradle:highSpace",
-       "lumen:highSpace",
-       "lumen:lowSpace",
-       "lumen:landed"
-      ],
+      "records": [],
       "science": [],
       "fundedShare": 1,
       "docked": [],
       "controlPartId": null,
       "disabledEngines": [],
       "heat": {
-       "timeS": 39841.58940026813,
+       "timeS": 41065.73741575749,
        "tempsK": {
-        "descent-engine": 251.02959212651558,
-        "ascent-engine": 257.7003790512689
+        "descent-engine": 250.37792178041377,
+        "ascent-engine": 253.0551785212997
        },
        "ablatorKg": {
-        "shield": 99.99505262158017
+        "shield": 99.9999819291118
        }
       }
      },
@@ -745,7 +646,7 @@
       "id": "vessel-3",
       "name": "Lumen return debris",
       "blueprint": {
-       "formatVersion": 4,
+       "formatVersion": 5,
        "name": "Lumen return debris",
        "parts": [
         {
@@ -759,7 +660,7 @@
          "partId": "tank",
          "params": {
           "diameterM": 1.25,
-          "lengthM": 2
+          "lengthM": 4
          },
          "attachedTo": {
           "instanceId": "d2",
@@ -780,20 +681,20 @@
       "propellant": {
        "transfer-tank": 0
       },
-      "bodyId": "cradle",
+      "bodyId": "lumen",
       "motion": {
        "kind": "rails",
        "r0": {
-        "x": -47700.319143392735,
-        "y": 723971.8405410313
+        "x": -1773497.8337673908,
+        "y": 935733.6550871901
        },
        "v0": {
-        "x": 2753.7836628555906,
-        "y": 324.4786218742104
+        "x": 215.52100938858038,
+        "y": 127.0397673460465
        },
-       "t0": 2007.5666666651696
+       "t0": 28090.95408226052
       },
-      "angleRad": -6.163214396174863,
+      "angleRad": -8.892108480043916,
       "angularRateRadS": 0,
       "throttle": 0,
       "steer": 0,
@@ -809,7 +710,7 @@
       "launchedAtS": 0,
       "isDebris": true,
       "sasMode": "off",
-      "sasHoldAngleRad": -6.081767286971318,
+      "sasHoldAngleRad": -8.89111057972822,
       "velocityReference": "orbit",
       "parachute": {
        "status": "stowed"
@@ -831,55 +732,7 @@
     "landedOn": [
      "lumen"
     ],
-    "career": {
-     "funds": 1116615.881850612,
-     "science": 271,
-     "researched": [
-      "basics",
-      "staging",
-      "tankage",
-      "sas",
-      "heavyTankage",
-      "navigation",
-      "drogueChutes",
-      "solidMotors",
-      "heatShields",
-      "deepThrottle",
-      "vacuumEngine",
-      "thrustVectoring",
-      "landerEngine",
-      "sideBoosters",
-      "structure",
-      "landingLegs",
-      "docking",
-      "instruments",
-      "fields",
-      "surfaceScience"
-     ],
-     "milestones": [
-      "reach10km",
-      "reachSpace",
-      "orbit",
-      "lumenFlyby",
-      "lumenOrbit",
-      "lumenLanding"
-     ],
-     "recorded": [
-      "cradle:lowAir",
-      "cradle:highAir",
-      "cradle:lowSpace",
-      "cradle:highSpace",
-      "lumen:highSpace",
-      "lumen:lowSpace",
-      "lumen:landed"
-     ],
-     "returned": [],
-     "experiments": [],
-     "experimentsReturned": [],
-     "flybys": [],
-     "sampleBonus": [],
-     "launchpadLevel": 3
-    },
+    "career": null,
     "rules": {
      "preset": "standard",
      "fundsRewardMult": 1,
@@ -898,13 +751,13 @@
   {
    "label": "in orbit round Lumen",
    "world": {
-    "timeS": 40081.439400316995,
+    "timeS": 41323.35408247664,
     "vessels": [
      {
       "id": "vessel-1",
       "name": "Lumen return",
       "blueprint": {
-       "formatVersion": 4,
+       "formatVersion": 5,
        "name": "Lumen return",
        "parts": [
         {
@@ -934,7 +787,7 @@
          "partId": "tank",
          "params": {
           "diameterM": 1.25,
-          "lengthM": 1.2
+          "lengthM": 2
          },
          "attachedTo": {
           "instanceId": "capsule",
@@ -953,22 +806,22 @@
        ]
       },
       "propellant": {
-       "ascent-tank": 336.7246871141318
+       "ascent-tank": 1284.1342891632326
       },
       "bodyId": "lumen",
       "motion": {
        "kind": "physics",
        "r": {
-        "x": 171039.4286591767,
-        "y": 123743.45690286603
+        "x": 154437.77847797028,
+        "y": 144404.62009326826
        },
        "v": {
-        "x": 402.165284661312,
-        "y": -399.3947418674905
+        "x": 417.62325456350356,
+        "y": -339.3168827329809
        }
       },
-      "angleRad": -0.7799231984869273,
-      "angularRateRadS": -0.0020237492115841044,
+      "angleRad": -13.246546843727987,
+      "angularRateRadS": -0.0021343158205167096,
       "throttle": 0,
       "steer": 0,
       "translate": {
@@ -977,40 +830,32 @@
       },
       "nextStage": 5,
       "legs": {
-       "deployed": false,
+       "deployed": true,
        "changedAtS": null
       },
       "launchedAtS": 0,
       "isDebris": false,
       "sasMode": "prograde",
-      "sasHoldAngleRad": 0.1534869169948514,
+      "sasHoldAngleRad": -12.273978110251518,
       "velocityReference": "orbit",
       "parachute": {
        "status": "armed"
       },
       "nodes": [],
-      "records": [
-       "cradle:lowAir",
-       "cradle:highAir",
-       "cradle:lowSpace",
-       "cradle:highSpace",
-       "lumen:highSpace",
-       "lumen:lowSpace",
-       "lumen:landed"
-      ],
+      "records": [],
       "science": [],
       "fundedShare": 1,
       "docked": [],
       "controlPartId": null,
       "disabledEngines": [],
       "heat": {
-       "timeS": 40081.439400316995,
+       "timeS": 41323.35408247664,
        "tempsK": {
-        "descent-engine": 250.84306411349814,
-        "ascent-engine": 263.566939180746
+        "descent-engine": 250.00516072014207,
+        "ascent-engine": 255.4687917964454
        },
        "ablatorKg": {
-        "shield": 99.99505262158017
+        "shield": 99.9999819291118
        }
       }
      },
@@ -1018,7 +863,7 @@
       "id": "vessel-3",
       "name": "Lumen return debris",
       "blueprint": {
-       "formatVersion": 4,
+       "formatVersion": 5,
        "name": "Lumen return debris",
        "parts": [
         {
@@ -1032,7 +877,7 @@
          "partId": "tank",
          "params": {
           "diameterM": 1.25,
-          "lengthM": 2
+          "lengthM": 4
          },
          "attachedTo": {
           "instanceId": "d2",
@@ -1053,20 +898,20 @@
       "propellant": {
        "transfer-tank": 0
       },
-      "bodyId": "cradle",
+      "bodyId": "lumen",
       "motion": {
        "kind": "rails",
        "r0": {
-        "x": -47700.319143392735,
-        "y": 723971.8405410313
+        "x": -1773497.8337673908,
+        "y": 935733.6550871901
        },
        "v0": {
-        "x": 2753.7836628555906,
-        "y": 324.4786218742104
+        "x": 215.52100938858038,
+        "y": 127.0397673460465
        },
-       "t0": 2007.5666666651696
+       "t0": 28090.95408226052
       },
-      "angleRad": -6.163214396174863,
+      "angleRad": -8.892108480043916,
       "angularRateRadS": 0,
       "throttle": 0,
       "steer": 0,
@@ -1082,7 +927,7 @@
       "launchedAtS": 0,
       "isDebris": true,
       "sasMode": "off",
-      "sasHoldAngleRad": -6.081767286971318,
+      "sasHoldAngleRad": -8.89111057972822,
       "velocityReference": "orbit",
       "parachute": {
        "status": "stowed"
@@ -1104,55 +949,7 @@
     "landedOn": [
      "lumen"
     ],
-    "career": {
-     "funds": 1116615.881850612,
-     "science": 271,
-     "researched": [
-      "basics",
-      "staging",
-      "tankage",
-      "sas",
-      "heavyTankage",
-      "navigation",
-      "drogueChutes",
-      "solidMotors",
-      "heatShields",
-      "deepThrottle",
-      "vacuumEngine",
-      "thrustVectoring",
-      "landerEngine",
-      "sideBoosters",
-      "structure",
-      "landingLegs",
-      "docking",
-      "instruments",
-      "fields",
-      "surfaceScience"
-     ],
-     "milestones": [
-      "reach10km",
-      "reachSpace",
-      "orbit",
-      "lumenFlyby",
-      "lumenOrbit",
-      "lumenLanding"
-     ],
-     "recorded": [
-      "cradle:lowAir",
-      "cradle:highAir",
-      "cradle:lowSpace",
-      "cradle:highSpace",
-      "lumen:highSpace",
-      "lumen:lowSpace",
-      "lumen:landed"
-     ],
-     "returned": [],
-     "experiments": [],
-     "experimentsReturned": [],
-     "flybys": [],
-     "sampleBonus": [],
-     "launchpadLevel": 3
-    },
+    "career": null,
     "rules": {
      "preset": "standard",
      "fundsRewardMult": 1,
@@ -1171,13 +968,13 @@
   {
    "label": "burn home planned and flown",
    "world": {
-    "timeS": 65732.012131938,
+    "timeS": 61767.87275126797,
     "vessels": [
      {
       "id": "vessel-1",
       "name": "Lumen return",
       "blueprint": {
-       "formatVersion": 4,
+       "formatVersion": 5,
        "name": "Lumen return",
        "parts": [
         {
@@ -1207,7 +1004,7 @@
          "partId": "tank",
          "params": {
           "diameterM": 1.25,
-          "lengthM": 1.2
+          "lengthM": 2
          },
          "attachedTo": {
           "instanceId": "capsule",
@@ -1226,21 +1023,21 @@
        ]
       },
       "propellant": {
-       "ascent-tank": 226.49822028270842
+       "ascent-tank": 1056.1548786902572
       },
       "bodyId": "cradle",
       "motion": {
        "kind": "physics",
        "r": {
-        "x": 100148.50018204519,
-        "y": 702887.5349059422
+        "x": 37117.581043196646,
+        "y": 709014.9773678795
        },
        "v": {
-        "x": 3008.752825578083,
-        "y": -1256.2694873688467
+        "x": 3104.5366526271328,
+        "y": -1010.7016281150981
        }
       },
-      "angleRad": 0.3219646466928004,
+      "angleRad": -12.028033539613812,
       "angularRateRadS": 0,
       "throttle": 0,
       "steer": 0,
@@ -1250,37 +1047,29 @@
       },
       "nextStage": 5,
       "legs": {
-       "deployed": false,
+       "deployed": true,
        "changedAtS": null
       },
       "launchedAtS": 0,
       "isDebris": false,
       "sasMode": "maneuver",
-      "sasHoldAngleRad": 0.3219646466928004,
-      "velocityReference": "orbit",
+      "sasHoldAngleRad": -12.028033539613812,
+      "velocityReference": "surface",
       "parachute": {
        "status": "armed"
       },
       "nodes": [],
-      "records": [
-       "cradle:lowAir",
-       "cradle:highAir",
-       "cradle:lowSpace",
-       "cradle:highSpace",
-       "lumen:highSpace",
-       "lumen:lowSpace",
-       "lumen:landed"
-      ],
+      "records": [],
       "science": [],
       "fundedShare": 1,
       "docked": [],
       "controlPartId": null,
       "disabledEngines": [],
       "heat": {
-       "timeS": 65732.012131938,
+       "timeS": 61767.87275126797,
        "tempsK": {},
        "ablatorKg": {
-        "shield": 99.9938317382551
+        "shield": 99.99996977399469
        }
       }
      },
@@ -1288,7 +1077,7 @@
       "id": "vessel-3",
       "name": "Lumen return debris",
       "blueprint": {
-       "formatVersion": 4,
+       "formatVersion": 5,
        "name": "Lumen return debris",
        "parts": [
         {
@@ -1302,7 +1091,7 @@
          "partId": "tank",
          "params": {
           "diameterM": 1.25,
-          "lengthM": 2
+          "lengthM": 4
          },
          "attachedTo": {
           "instanceId": "d2",
@@ -1327,16 +1116,16 @@
       "motion": {
        "kind": "rails",
        "r0": {
-        "x": -47700.319143392735,
-        "y": 723971.8405410313
+        "x": -4403759.112993706,
+        "y": -8490060.269181073
        },
        "v0": {
-        "x": 2753.7836628555906,
-        "y": 324.4786218742104
+        "x": -268.8152023089367,
+        "y": 234.9773626247362
        },
-       "t0": 2007.5666666651696
+       "t0": 41323.37074914331
       },
-      "angleRad": -6.163214396174863,
+      "angleRad": -8.892108480043916,
       "angularRateRadS": 0,
       "throttle": 0,
       "steer": 0,
@@ -1352,7 +1141,7 @@
       "launchedAtS": 0,
       "isDebris": true,
       "sasMode": "off",
-      "sasHoldAngleRad": -6.081767286971318,
+      "sasHoldAngleRad": -8.89111057972822,
       "velocityReference": "orbit",
       "parachute": {
        "status": "stowed"
@@ -1374,55 +1163,7 @@
     "landedOn": [
      "lumen"
     ],
-    "career": {
-     "funds": 1116615.881850612,
-     "science": 271,
-     "researched": [
-      "basics",
-      "staging",
-      "tankage",
-      "sas",
-      "heavyTankage",
-      "navigation",
-      "drogueChutes",
-      "solidMotors",
-      "heatShields",
-      "deepThrottle",
-      "vacuumEngine",
-      "thrustVectoring",
-      "landerEngine",
-      "sideBoosters",
-      "structure",
-      "landingLegs",
-      "docking",
-      "instruments",
-      "fields",
-      "surfaceScience"
-     ],
-     "milestones": [
-      "reach10km",
-      "reachSpace",
-      "orbit",
-      "lumenFlyby",
-      "lumenOrbit",
-      "lumenLanding"
-     ],
-     "recorded": [
-      "cradle:lowAir",
-      "cradle:highAir",
-      "cradle:lowSpace",
-      "cradle:highSpace",
-      "lumen:highSpace",
-      "lumen:lowSpace",
-      "lumen:landed"
-     ],
-     "returned": [],
-     "experiments": [],
-     "experimentsReturned": [],
-     "flybys": [],
-     "sampleBonus": [],
-     "launchpadLevel": 3
-    },
+    "career": null,
     "rules": {
      "preset": "standard",
      "fundsRewardMult": 1,
@@ -1441,13 +1182,13 @@
   {
    "label": "home",
    "world": {
-    "timeS": 66163.49546517087,
+    "timeS": 62138.57275134349,
     "vessels": [
      {
       "id": "vessel-1",
       "name": "Lumen return",
       "blueprint": {
-       "formatVersion": 4,
+       "formatVersion": 5,
        "name": "Lumen return",
        "parts": [
         {
@@ -1477,7 +1218,7 @@
          "partId": "tank",
          "params": {
           "diameterM": 1.25,
-          "lengthM": 1.2
+          "lengthM": 2
          },
          "attachedTo": {
           "instanceId": "capsule",
@@ -1496,15 +1237,25 @@
        ]
       },
       "propellant": {
-       "ascent-tank": 226.49822028270842
+       "ascent-tank": 1056.1548786902572
       },
       "bodyId": "cradle",
       "motion": {
        "kind": "landed",
-       "longitudeRad": 1.2661262940802598
+       "longitudeRad": 0.2380273792897334,
+       "tiltRad": 0.03003728958296037,
+       "heightM": 2.316223948082893,
+       "r": {
+        "x": 339330.49714290746,
+        "y": 542938.668307804
+       },
+       "v": {
+        "x": 157.934316494724,
+        "y": -98.70710381013679
+       }
       },
-      "angleRad": 0.8695015406928708,
-      "angularRateRadS": -0.0002908882086657216,
+      "angleRad": -11.524128140630648,
+      "angularRateRadS": -0.00021499812542345053,
       "throttle": 0,
       "steer": 0,
       "translate": {
@@ -1513,40 +1264,30 @@
       },
       "nextStage": 5,
       "legs": {
-       "deployed": false,
+       "deployed": true,
        "changedAtS": null
       },
       "launchedAtS": 0,
       "isDebris": false,
       "sasMode": "hold",
-      "sasHoldAngleRad": 0.8695015406928708,
+      "sasHoldAngleRad": -11.524128140630648,
       "velocityReference": "surface",
       "parachute": {
        "status": "deployed",
-       "deployedAtS": 65943.96213188865
+       "deployedAtS": 61968.022751308745
       },
       "nodes": [],
-      "records": [
-       "cradle:lowAir",
-       "cradle:highAir",
-       "cradle:lowSpace",
-       "cradle:highSpace",
-       "lumen:highSpace",
-       "lumen:lowSpace",
-       "lumen:landed"
-      ],
+      "records": [],
       "science": [],
       "fundedShare": 1,
       "docked": [],
       "controlPartId": null,
       "disabledEngines": [],
       "heat": {
-       "timeS": 66163.4787985042,
-       "tempsK": {
-        "ascent-engine": 250
-       },
+       "timeS": 62138.57275134349,
+       "tempsK": {},
        "ablatorKg": {
-        "shield": 60.08343154530515
+        "shield": 76.35213640474836
        }
       }
      },
@@ -1554,7 +1295,7 @@
       "id": "vessel-3",
       "name": "Lumen return debris",
       "blueprint": {
-       "formatVersion": 4,
+       "formatVersion": 5,
        "name": "Lumen return debris",
        "parts": [
         {
@@ -1568,7 +1309,7 @@
          "partId": "tank",
          "params": {
           "diameterM": 1.25,
-          "lengthM": 2
+          "lengthM": 4
          },
          "attachedTo": {
           "instanceId": "d2",
@@ -1593,16 +1334,16 @@
       "motion": {
        "kind": "rails",
        "r0": {
-        "x": -47700.319143392735,
-        "y": 723971.8405410313
+        "x": -4403759.112993706,
+        "y": -8490060.269181073
        },
        "v0": {
-        "x": 2753.7836628555906,
-        "y": 324.4786218742104
+        "x": -268.8152023089367,
+        "y": 234.9773626247362
        },
-       "t0": 2007.5666666651696
+       "t0": 41323.37074914331
       },
-      "angleRad": -6.163214396174863,
+      "angleRad": -8.892108480043916,
       "angularRateRadS": 0,
       "throttle": 0,
       "steer": 0,
@@ -1618,7 +1359,7 @@
       "launchedAtS": 0,
       "isDebris": true,
       "sasMode": "off",
-      "sasHoldAngleRad": -6.081767286971318,
+      "sasHoldAngleRad": -8.89111057972822,
       "velocityReference": "orbit",
       "parachute": {
        "status": "stowed"
@@ -1640,55 +1381,7 @@
     "landedOn": [
      "lumen"
     ],
-    "career": {
-     "funds": 1116615.881850612,
-     "science": 271,
-     "researched": [
-      "basics",
-      "staging",
-      "tankage",
-      "sas",
-      "heavyTankage",
-      "navigation",
-      "drogueChutes",
-      "solidMotors",
-      "heatShields",
-      "deepThrottle",
-      "vacuumEngine",
-      "thrustVectoring",
-      "landerEngine",
-      "sideBoosters",
-      "structure",
-      "landingLegs",
-      "docking",
-      "instruments",
-      "fields",
-      "surfaceScience"
-     ],
-     "milestones": [
-      "reach10km",
-      "reachSpace",
-      "orbit",
-      "lumenFlyby",
-      "lumenOrbit",
-      "lumenLanding"
-     ],
-     "recorded": [
-      "cradle:lowAir",
-      "cradle:highAir",
-      "cradle:lowSpace",
-      "cradle:highSpace",
-      "lumen:highSpace",
-      "lumen:lowSpace",
-      "lumen:landed"
-     ],
-     "returned": [],
-     "experiments": [],
-     "experimentsReturned": [],
-     "flybys": [],
-     "sampleBonus": [],
-     "launchpadLevel": 3
-    },
+    "career": null,
     "rules": {
      "preset": "standard",
      "fundsRewardMult": 1,
@@ -1722,30 +1415,8 @@
    "bodyId": "cradle"
   },
   {
-   "type": "scienceRecorded",
-   "timeS": 0.016666666666666666,
-   "vesselId": "vessel-1",
-   "situation": "cradle:lowAir",
-   "science": 2
-  },
-  {
-   "type": "milestoneReached",
-   "timeS": 71.29999999999724,
-   "vesselId": "vessel-1",
-   "milestone": "reach10km",
-   "funds": 6000,
-   "science": 5
-  },
-  {
-   "type": "scienceRecorded",
-   "timeS": 96.61666666666247,
-   "vesselId": "vessel-1",
-   "situation": "cradle:highAir",
-   "science": 4
-  },
-  {
    "type": "engineBurnout",
-   "timeS": 130.93612328438311,
+   "timeS": 230.08010706183492,
    "vesselId": "vessel-1",
    "engineId": "booster-engine",
    "engineIds": [
@@ -1754,7 +1425,7 @@
   },
   {
    "type": "stageSeparated",
-   "timeS": 130.94999999999635,
+   "timeS": 230.08333333340858,
    "vesselId": "vessel-1",
    "debrisId": "vessel-2",
    "decouplerId": "d1",
@@ -1767,7 +1438,7 @@
   },
   {
    "type": "engineIgnited",
-   "timeS": 130.94999999999635,
+   "timeS": 230.08333333340858,
    "vesselId": "vessel-1",
    "engineId": "transfer-engine",
    "engineIds": [
@@ -1775,36 +1446,20 @@
    ]
   },
   {
-   "type": "scienceRecorded",
-   "timeS": 235.06666666674587,
-   "vesselId": "vessel-1",
-   "situation": "cradle:lowSpace",
-   "science": 10
-  },
-  {
-   "type": "milestoneReached",
-   "timeS": 235.06666666674587,
-   "vesselId": "vessel-1",
-   "milestone": "reachSpace",
-   "funds": 12000,
-   "science": 10
-  },
-  {
-   "type": "milestoneReached",
-   "timeS": 360.06666666666786,
-   "vesselId": "vessel-1",
-   "milestone": "orbit",
-   "funds": 25000,
-   "science": 20
-  },
-  {
    "type": "debrisRemoved",
-   "timeS": 384.2166666666459,
+   "timeS": 353.05000000000757,
    "vesselId": "vessel-2"
   },
   {
+   "type": "soiChanged",
+   "timeS": 28020.420748928213,
+   "vesselId": "vessel-1",
+   "fromBodyId": "cradle",
+   "toBodyId": "lumen"
+  },
+  {
    "type": "engineBurnout",
-   "timeS": 1978.0683259016128,
+   "timeS": 28068.28115039732,
    "vesselId": "vessel-1",
    "engineId": "transfer-engine",
    "engineIds": [
@@ -1813,7 +1468,7 @@
   },
   {
    "type": "stageSeparated",
-   "timeS": 1978.083333331863,
+   "timeS": 28068.287415594183,
    "vesselId": "vessel-1",
    "debrisId": "vessel-3",
    "decouplerId": "d2",
@@ -1826,7 +1481,7 @@
   },
   {
    "type": "engineIgnited",
-   "timeS": 1978.083333331863,
+   "timeS": 28068.287415594183,
    "vesselId": "vessel-1",
    "engineId": "descent-engine",
    "engineIds": [
@@ -1834,45 +1489,8 @@
    ]
   },
   {
-   "type": "scienceRecorded",
-   "timeS": 3682.599999998495,
-   "vesselId": "vessel-1",
-   "situation": "cradle:highSpace",
-   "science": 8
-  },
-  {
-   "type": "soiChanged",
-   "timeS": 25659.706066772855,
-   "vesselId": "vessel-1",
-   "fromBodyId": "cradle",
-   "toBodyId": "lumen"
-  },
-  {
-   "type": "scienceRecorded",
-   "timeS": 25659.706066772855,
-   "vesselId": "vessel-1",
-   "situation": "lumen:highSpace",
-   "science": 32
-  },
-  {
-   "type": "milestoneReached",
-   "timeS": 25659.706066772855,
-   "vesselId": "vessel-1",
-   "milestone": "lumenFlyby",
-   "funds": 25000,
-   "science": 20
-  },
-  {
-   "type": "milestoneReached",
-   "timeS": 39026.939400102165,
-   "vesselId": "vessel-1",
-   "milestone": "lumenOrbit",
-   "funds": 30000,
-   "science": 30
-  },
-  {
    "type": "engineBurnout",
-   "timeS": 39053.76419059692,
+   "timeS": 41021.691721825344,
    "vesselId": "vessel-1",
    "engineId": "descent-engine",
    "engineIds": [
@@ -1881,7 +1499,7 @@
   },
   {
    "type": "stageSeparated",
-   "timeS": 39053.772733440965,
+   "timeS": 41021.704082415185,
    "vesselId": "vessel-1",
    "debrisId": "vessel-4",
    "decouplerId": "d3",
@@ -1894,7 +1512,7 @@
   },
   {
    "type": "engineIgnited",
-   "timeS": 39053.772733440965,
+   "timeS": 41021.704082415185,
    "vesselId": "vessel-1",
    "engineId": "ascent-engine",
    "engineIds": [
@@ -1902,93 +1520,104 @@
    ]
   },
   {
-   "type": "debrisRemoved",
-   "timeS": 39651.40606689605,
-   "vesselId": "vessel-4"
+   "type": "destroyed",
+   "timeS": 41043.320749086255,
+   "vesselId": "vessel-4",
+   "vesselName": "Lumen return debris",
+   "isDebris": true,
+   "bodyId": "lumen",
+   "longitudeRad": -0.16747733242942375,
+   "cause": "vertical speed",
+   "descentSpeedMS": 201.46684361360906,
+   "horizontalSpeedMS": 13.64738161321614,
+   "tiltRad": 0.06606280245597063
   },
   {
-   "type": "scienceRecorded",
-   "timeS": 39657.20606689723,
+   "type": "touchdown",
+   "timeS": 41065.52074909078,
    "vesselId": "vessel-1",
-   "situation": "lumen:lowSpace",
-   "science": 40
+   "bodyId": "lumen",
+   "descentSpeedMS": 2.4199666792487537,
+   "horizontalSpeedMS": 0.02048871240541117
   },
   {
    "type": "landed",
-   "timeS": 39841.6060669348,
+   "timeS": 41065.73741575749,
    "vesselId": "vessel-1",
    "bodyId": "lumen",
-   "descentSpeedMS": 2.7699520464407117,
-   "horizontalSpeedMS": 0.02717368708713286
+   "descentSpeedMS": -0.000002600391175168832,
+   "horizontalSpeedMS": 0.00000996202241376638,
+   "settled": true
   },
   {
    "type": "firstLanding",
-   "timeS": 39841.6060669348,
+   "timeS": 41065.73741575749,
    "vesselId": "vessel-1",
    "bodyId": "lumen"
   },
   {
-   "type": "scienceRecorded",
-   "timeS": 39841.6060669348,
-   "vesselId": "vessel-1",
-   "situation": "lumen:landed",
-   "science": 40
-  },
-  {
-   "type": "milestoneReached",
-   "timeS": 39841.6060669348,
-   "vesselId": "vessel-1",
-   "milestone": "lumenLanding",
-   "funds": 50000,
-   "science": 50
-  },
-  {
    "type": "parachuteArmed",
-   "timeS": 39841.6060669348,
+   "timeS": 41065.73741575749,
    "vesselId": "vessel-1"
   },
   {
    "type": "liftoff",
-   "timeS": 39841.6060669348,
+   "timeS": 41065.77074909083,
    "vesselId": "vessel-1",
    "bodyId": "lumen"
   },
   {
+   "type": "soiChanged",
+   "timeS": 41323.37074914331,
+   "vesselId": "vessel-3",
+   "fromBodyId": "lumen",
+   "toBodyId": "cradle"
+  },
+  {
    "type": "warpStopped",
-   "timeS": 44198.49541502283,
+   "timeS": 44381.567518794276,
    "vesselId": "vessel-1",
    "reason": "maneuver"
   },
   {
    "type": "nodeCompleted",
-   "timeS": 44216.062081693075,
+   "timeS": 44407.2175187995,
    "vesselId": "vessel-1"
   },
   {
    "type": "soiChanged",
-   "timeS": 48964.27535830348,
+   "timeS": 48639.49827792374,
    "vesselId": "vessel-1",
    "fromBodyId": "lumen",
    "toBodyId": "cradle"
   },
   {
    "type": "warpStopped",
-   "timeS": 65731.99546527133,
+   "timeS": 61767.8560846013,
    "vesselId": "vessel-1",
    "reason": "atmosphere"
   },
   {
    "type": "parachuteDeployed",
-   "timeS": 65943.96213188865,
+   "timeS": 61968.022751308745,
    "vesselId": "vessel-1"
   },
   {
-   "type": "landed",
-   "timeS": 66163.49546517087,
+   "type": "touchdown",
+   "timeS": 62138.35608467678,
    "vesselId": "vessel-1",
    "bodyId": "cradle",
-   "descentSpeedMS": 4.174509553908784,
-   "horizontalSpeedMS": 0.001040444443122901
+   "descentSpeedMS": 5.312704281790473,
+   "horizontalSpeedMS": 0.0016849471173130404
+  },
+  {
+   "type": "landed",
+   "timeS": 62138.57275134349,
+   "vesselId": "vessel-1",
+   "bodyId": "cradle",
+   "descentSpeedMS": -0.000041603498293489154,
+   "horizontalSpeedMS": 0.00019126615930021359,
+   "settled": true
   }
  ]
 }

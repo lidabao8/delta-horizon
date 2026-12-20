@@ -1,5 +1,4 @@
-// Runs the flight checks (golden records, scripted missions and careers, the balance
-// audit) and compares them with the known state in scripts/flight-baseline.json, so a
+// Runs the flight checks (golden records, scripted missions, the balance table) and compares them with the known state in scripts/flight-baseline.json, so a
 // change that alters how rockets fly is reported instead of lost among old failures.
 //
 //   npm run flight-check                    -> run and compare with the baseline

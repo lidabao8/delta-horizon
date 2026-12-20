@@ -21,8 +21,8 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3374.7577333484105
      },
      "bodyId": "cradle",
      "motion": {
@@ -75,8 +75,8 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3374.7577333484105
      },
      "bodyId": "cradle",
      "motion": {
@@ -87,7 +87,7 @@
       },
       "v": {
        "x": 2362.327880506486,
-       "y": -15.502203554978152
+       "y": -15.502203554978154
       }
      },
      "angleRad": -0.08493212516799341,
@@ -134,8 +134,8 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3374.7577333484105
      },
      "bodyId": "cradle",
      "motion": {
@@ -193,8 +193,8 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3374.7577333484105
      },
      "bodyId": "cradle",
      "motion": {
@@ -252,8 +252,8 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3374.7577333484105
      },
      "bodyId": "cradle",
      "motion": {
@@ -311,8 +311,8 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3374.7577333484105
      },
      "bodyId": "cradle",
      "motion": {
@@ -370,8 +370,8 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3374.7577333484105
      },
      "bodyId": "cradle",
      "motion": {
@@ -429,8 +429,8 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3374.7577333484105
      },
      "bodyId": "cradle",
      "motion": {
@@ -488,8 +488,8 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3374.7577333484105
      },
      "bodyId": "cradle",
      "motion": {
@@ -547,8 +547,8 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3374.7577333484105
      },
      "bodyId": "cradle",
      "motion": {
@@ -606,8 +606,8 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3374.7577333484105
      },
      "bodyId": "cradle",
      "motion": {
@@ -665,8 +665,8 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3374.7577333484105
      },
      "bodyId": "cradle",
      "motion": {
@@ -724,8 +724,8 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3374.7577333484105
      },
      "bodyId": "cradle",
      "motion": {
@@ -783,24 +783,24 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3371.8020341803594
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 61347.37513320229,
-       "y": 717381.6972604354
+       "x": 61347.434749747365,
+       "y": 717381.6913732069
       },
       "v": {
-       "x": 2353.7878797683074,
-       "y": -201.28574313446512
+       "x": 2354.9802810409037,
+       "y": -201.40349465315109
       }
      },
      "angleRad": -0.09843244769515427,
-     "angularRateRadS": -4.0587699604637104e-16,
-     "throttle": 0,
+     "angularRateRadS": -3.9921075839971573e-16,
+     "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
@@ -814,7 +814,10 @@
       "timeS": 30,
       "progradeMS": 100,
       "radialMS": 0,
-      "remaining": null
+      "remaining": {
+       "x": 98.32357758065025,
+       "y": -9.709609310811325
+      }
      },
      "records": [],
      "fundedShare": 1
@@ -842,24 +845,24 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4908.738521234052
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3312.688050819338
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 66053.59624139949,
-       "y": 716963.6827786851
+       "x": 66079.94933126825,
+       "y": 716961.0803663046
       },
       "v": {
-       "x": 2352.416340147951,
-       "y": -216.7272385702801
+       "x": 2377.545681219242,
+       "y": -219.2088058512277
       }
      },
-     "angleRad": -0.09843244769515466,
-     "angularRateRadS": -4.0780218423013984e-16,
-     "throttle": 0,
+     "angleRad": -0.09843244769515444,
+     "angularRateRadS": -4.125817341180557e-16,
+     "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
@@ -873,7 +876,10 @@
       "timeS": 30,
       "progradeMS": 100,
       "radialMS": 0,
-      "remaining": null
+      "remaining": {
+       "x": 74.3871479671388,
+       "y": -7.345848902965183
+      }
      },
      "records": [],
      "fundedShare": 1
@@ -901,23 +907,23 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4745.159045402173
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3253.5740674583167
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 70788.50753515786,
-       "y": 716511.6804384493
+       "x": 70857.66348546295,
+       "y": 716504.8511542901
       },
       "v": {
-       "x": 2400.217796541039,
-       "y": -237.02531664921636
+       "x": 2400.1800995058547,
+       "y": -237.0216084254219
       }
      },
-     "angleRad": -0.09843244769515495,
-     "angularRateRadS": -4.112549163570999e-16,
+     "angleRad": -0.09843244769515447,
+     "angularRateRadS": -3.824860978295489e-16,
      "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
@@ -933,8 +939,8 @@
       "progradeMS": 100,
       "radialMS": 0,
       "remaining": {
-       "x": 50.24655146358087,
-       "y": -4.961926690744835
+       "x": 50.279327864236684,
+       "y": -4.965163412320783
       }
      },
      "records": [],
@@ -963,24 +969,24 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4583.703978347332
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3194.4600840972953
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 75654.82741780872,
-       "y": 716015.5459782647
+       "x": 75680.71674212217,
+       "y": 716012.9893214568
       },
       "v": {
-       "x": 2448.0504806785225,
-       "y": -257.3264488028586
+       "x": 2422.885038997,
+       "y": -254.84132579776133
       }
      },
-     "angleRad": -0.098432447695156,
-     "angularRateRadS": -6.753291716510684e-17,
-     "throttle": 0,
+     "angleRad": -0.09843244769515466,
+     "angularRateRadS": -4.04163160029214e-16,
+     "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
@@ -990,7 +996,15 @@
      "parachute": {
       "status": "stowed"
      },
-     "node": null,
+     "node": {
+      "timeS": 30,
+      "progradeMS": 100,
+      "radialMS": 0,
+      "remaining": {
+       "x": 25.997645167689583,
+       "y": -2.567308714660171
+      }
+     },
      "records": [],
      "fundedShare": 1
     }
@@ -1017,24 +1031,24 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4583.703978347332
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3135.346100736274
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 80549.26433922895,
-       "y": 715485.4804605969
+       "x": 80549.2516954588,
+       "y": 715485.481662733
       },
       "v": {
-       "x": 2446.3688819378035,
-       "y": -272.7371240780162
+       "x": 2445.6620615717866,
+       "y": -272.6673237705372
       }
      },
-     "angleRad": -0.098432447695156,
-     "angularRateRadS": -2.2654801401295647e-20,
-     "throttle": 0,
+     "angleRad": -0.09843244769515551,
+     "angularRateRadS": -5.355635553898277e-16,
+     "throttle": 1,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
@@ -1044,7 +1058,15 @@
      "parachute": {
       "status": "stowed"
      },
-     "node": null,
+     "node": {
+      "timeS": 30,
+      "progradeMS": 100,
+      "radialMS": 0,
+      "remaining": {
+       "x": 1.5395738987182161,
+       "y": -0.15203536557053232
+      }
+     },
      "records": [],
      "fundedShare": 1
     }
@@ -1071,23 +1093,23 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4583.703978347332
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3133.8682511522484
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 85440.23274265793,
-       "y": 714924.6055389548
+       "x": 85440.01862102177,
+       "y": 714924.6266385989
       },
       "v": {
-       "x": 2444.5819791115937,
-       "y": -288.13571388269384
+       "x": 2444.488913945476,
+       "y": -288.12652301884145
       }
      },
-     "angleRad": -0.098432447695156,
-     "angularRateRadS": -7.599849792914469e-24,
+     "angleRad": -0.09843244769515563,
+     "angularRateRadS": -2.6095784476682497e-19,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
@@ -1125,23 +1147,23 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4583.703978347332
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3133.8682511522484
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 90327.52212114375,
-       "y": 714332.9462173069
+       "x": 90327.1218750706,
+       "y": 714332.9856976792
       },
       "v": {
-       "x": 2442.689874755193,
-       "y": -303.5213853621689
+       "x": 2442.5968161429446,
+       "y": -303.51219563360485
       }
      },
-     "angleRad": -0.098432447695156,
-     "angularRateRadS": -2.549469132470915e-27,
+     "angleRad": -0.09843244769515563,
+     "angularRateRadS": -8.754172624956829e-23,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
@@ -1179,23 +1201,23 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4583.703978347332
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3133.8682511522484
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 95210.9221808585,
-       "y": 713710.5291642623
+       "x": 95210.33582739865,
+       "y": 713710.5870222206
       },
       "v": {
-       "x": 2440.6926794351207,
-       "y": -318.8933067463118
+       "x": 2440.5996313144506,
+       "y": -318.88411905183926
       }
      },
-     "angleRad": -0.098432447695156,
-     "angularRateRadS": -8.55252805585963e-31,
+     "angleRad": -0.09843244769515563,
+     "angularRateRadS": -2.936701842246596e-26,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
@@ -1233,23 +1255,23 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4583.703978347332
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3133.8682511522484
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 100090.22285710668,
-       "y": 713057.3827108063
+       "x": 100089.45042115585,
+       "y": 713057.4589412484
       },
       "v": {
-       "x": 2438.590511714593,
-       "y": -334.25064744585234
+       "x": 2438.497477992973,
+       "y": -334.241462846708
       }
      },
-     "angleRad": -0.098432447695156,
-     "angularRateRadS": -2.869057531023103e-34,
+     "angleRad": -0.09843244769515563,
+     "angularRateRadS": -9.851550888622195e-30,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
@@ -1287,23 +1309,23 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4583.703978347332
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3133.8682511522484
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 104965.21433030233,
-       "y": 712373.5368478411
+       "x": 104964.25584453827,
+       "y": 712373.6314433804
       },
       "v": {
-       "x": 2436.3834981375653,
-       "y": -349.5925781484041
+       "x": 2436.290482688607,
+       "y": -349.58339786756494
       }
      },
-     "angleRad": -0.098432447695156,
-     "angularRateRadS": -9.624629188653417e-38,
+     "angleRad": -0.09843244769515563,
+     "angularRateRadS": -3.304831750875549e-33,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
@@ -1341,23 +1363,23 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4583.703978347332
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3133.8682511522484
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 109835.68704191413,
-       "y": 711659.0232235363
+       "x": 109834.54254672506,
+       "y": 711659.1361741791
       },
       "v": {
-       "x": 2434.071773211377,
-       "y": -364.91827091422755
+       "x": 2433.978779871225,
+       "y": -364.9090963356418
       }
      },
-     "angleRad": -0.098432447695156,
-     "angularRateRadS": -3.228707895099136e-41,
+     "angleRad": -0.09843244769515563,
+     "angularRateRadS": -1.1086490873441195e-36,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
@@ -1395,23 +1417,23 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4583.703978347332
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3133.8682511522484
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 114701.43171037352,
-       "y": 710913.8751404901
+       "x": 114700.10125377907,
+       "y": 710914.0064333151
       },
       "v": {
-       "x": 2431.6554793880173,
-       "y": -380.226899271703
+       "x": 2431.562511951738,
+       "y": -380.2177319394503
       }
      },
-     "angleRad": -0.098432447695156,
-     "angularRateRadS": -1.083112343087993e-44,
+     "angleRad": -0.09843244769515563,
+     "angularRateRadS": -3.719108540225456e-40,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
@@ -1449,23 +1471,23 @@
       "stage-2-engine"
      ],
      "propellant": {
-      "lander-tank": 2454.369260617026,
-      "stage-2-tank": 4583.703978347332
+      "lander-tank": 2356.194490192345,
+      "stage-2-tank": 3133.8682511522484
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 119562.2393469435,
-       "y": 710138.1275526967
+       "x": 119560.72298450959,
+       "y": 710138.2771715336
       },
       "v": {
-       "x": 2429.134767043947,
-       "y": -395.51763831249224
+       "x": 2429.0418292619656,
+       "y": -395.5084799298686
       }
      },
-     "angleRad": -0.098432447695156,
-     "angularRateRadS": -3.633442187601621e-48,
+     "angleRad": -0.09843244769515563,
+     "angularRateRadS": -1.247623661253653e-43,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
@@ -1486,7 +1508,7 @@
  "events": [
   {
    "type": "nodeCompleted",
-   "timeS": 31.266666666666172,
+   "timeS": 34.04999999999935,
    "vesselId": "vessel-1"
   }
  ]

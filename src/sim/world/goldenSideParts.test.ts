@@ -48,7 +48,9 @@ const altitude = (world: WorldState): number => {
  * both booster tanks are dry, drop the core when its tank is dry. 4× warp
  * for a while in the middle.
  */
-const boostedAscent = (): Script => {
+// The push east is 30 ticks (100 until 2026-12-20): every engine gimbals since Milestone 5, and the 2026-12-19 rebalance's
+// heavier rockets turned over and crashed with the long push.
+const boostedAscent = (kickTicks = 30): Script => {
   let kickAt = -1;
   return (tick, world) => {
     const commands: Command[] = [];
@@ -57,7 +59,7 @@ const boostedAscent = (): Script => {
       kickAt = tick;
       commands.push({ type: 'setSteer', value: -1 });
     }
-    if (kickAt > 0 && tick === kickAt + 100) commands.push({ type: 'setSteer', value: 0 });
+    if (kickAt > 0 && tick === kickAt + kickTicks) commands.push({ type: 'setSteer', value: 0 });
     if (kickAt > 0 && tick === kickAt + 340) commands.push({ type: 'setSasMode', mode: 'prograde' });
     if (tick === 2400) commands.push({ type: 'setWarp', index: 3 });
     if (tick === 4200) commands.push({ type: 'setWarp', index: 0 });

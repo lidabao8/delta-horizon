@@ -5,10 +5,10 @@
    "partId": "docking-port",
    "parentId": "capsule",
    "column": 0,
-   "diameterM": 1.25,
-   "heightM": 0.3,
-   "bottomM": 4,
-   "centreM": 4.15,
+   "diameterM": 1,
+   "heightM": 0.25,
+   "bottomM": 3.35,
+   "centreM": 3.475,
    "acrossM": 0,
    "dryMassKg": 50,
    "propellantCapacityKg": 0,
@@ -19,10 +19,10 @@
    "partId": "capsule",
    "parentId": null,
    "column": 0,
-   "diameterM": 1.25,
-   "heightM": 1.2,
-   "bottomM": 2.8,
-   "centreM": 3.4,
+   "diameterM": 1,
+   "heightM": 1,
+   "bottomM": 2.35,
+   "centreM": 2.85,
    "acrossM": 0,
    "dryMassKg": 800,
    "propellantCapacityKg": 0,
@@ -33,13 +33,13 @@
    "partId": "tank",
    "parentId": "capsule",
    "column": 0,
-   "diameterM": 1.25,
-   "heightM": 2,
-   "bottomM": 0.7999999999999998,
-   "centreM": 1.7999999999999998,
+   "diameterM": 1,
+   "heightM": 1.6,
+   "bottomM": 0.75,
+   "centreM": 1.55,
    "acrossM": 0,
-   "dryMassKg": 245.43692606170262,
-   "propellantCapacityKg": 2454.369260617026,
+   "dryMassKg": 157.07963267948966,
+   "propellantCapacityKg": 1256.6370614359173,
    "stage": null
   },
   {
@@ -47,12 +47,12 @@
    "partId": "engine-l",
    "parentId": "tank",
    "column": 0,
-   "diameterM": 0.8,
-   "heightM": 0.8,
+   "diameterM": 0.75,
+   "heightM": 0.75,
    "bottomM": 0,
-   "centreM": 0.4,
+   "centreM": 0.375,
    "acrossM": 0,
-   "dryMassKg": 180,
+   "dryMassKg": 250,
    "propellantCapacityKg": 0,
    "stage": null
   },
@@ -61,11 +61,11 @@
    "partId": "side-docking-port",
    "parentId": "tank",
    "column": -1,
-   "diameterM": 0.4,
-   "heightM": 1,
-   "bottomM": 1.6333333333333333,
-   "centreM": 2.1333333333333333,
-   "acrossM": 0.825,
+   "diameterM": 0.375,
+   "heightM": 0.75,
+   "bottomM": 1.4416666666666669,
+   "centreM": 1.8166666666666669,
+   "acrossM": 0.6875,
    "dryMassKg": 50,
    "propellantCapacityKg": 0,
    "stage": null
@@ -75,11 +75,11 @@
    "partId": "rcs-block",
    "parentId": "tank",
    "column": -1,
-   "diameterM": 0.3,
-   "heightM": 0.5,
-   "bottomM": 1.5499999999999998,
-   "centreM": 1.7999999999999998,
-   "acrossM": 0.775,
+   "diameterM": 0.25,
+   "heightM": 0.375,
+   "bottomM": 1.3625,
+   "centreM": 1.55,
+   "acrossM": 0.625,
    "dryMassKg": 40,
    "propellantCapacityKg": 0,
    "stage": null
@@ -89,11 +89,11 @@
    "partId": "rcs-block",
    "parentId": "tank",
    "column": -1,
-   "diameterM": 0.3,
-   "heightM": 0.5,
-   "bottomM": 1.5499999999999998,
-   "centreM": 1.7999999999999998,
-   "acrossM": -0.775,
+   "diameterM": 0.25,
+   "heightM": 0.375,
+   "bottomM": 1.3625,
+   "centreM": 1.55,
+   "acrossM": -0.625,
    "dryMassKg": 40,
    "propellantCapacityKg": 0,
    "stage": null
@@ -112,93 +112,93 @@
   "rcs-l",
   "rcs-r"
  ],
- "heightM": 4.3,
+ "heightM": 3.6,
  "lowestM": 0,
  "massFull": {
-  "massKg": 3859.806186678729,
-  "propellantKg": 2454.369260617026,
-  "comM": 2.1010945654933737,
-  "comAcrossM": 0.010687065102482423,
-  "inertiaKgM2": 3780.753385899951
+  "massKg": 2643.716694115407,
+  "propellantKg": 1256.6370614359173,
+  "comM": 1.8737235424046437,
+  "comAcrossM": 0.013002527871656818,
+  "inertiaKgM2": 2197.9187948704935
  },
  "massHalf": {
-  "massKg": 2632.621556370216,
-  "propellantKg": 1227.184630308513,
-  "comM": 2.2414484352506134,
-  "comAcrossM": 0.015668792158974165,
-  "inertiaKgM2": 3088.529508199594
+  "massKg": 2015.3981633974483,
+  "propellantKg": 628.3185307179587,
+  "comM": 1.9746472726216127,
+  "comAcrossM": 0.01705618305320498,
+  "inertiaKgM2": 1938.0943633065679
  },
  "massEmpty": {
-  "massKg": 1405.4369260617027,
+  "massKg": 1387.0796326794898,
   "propellantKg": 0,
-  "comM": 2.626907736032861,
-  "comAcrossM": 0.029350303265184743,
-  "inertiaKgM2": 2111.093402650957
+  "comM": 2.1670037488619727,
+  "comAcrossM": 0.02478228299956804,
+  "inertiaKgM2": 1599.8924996488329
  },
  "drag": {
-  "noseFirstM2": 0.8965320035181873,
-  "tailFirstM2": 1.2707742283770715,
-  "sideAreaM2": 5.715000000000002,
+  "noseFirstM2": 0.9318933286405269,
+  "tailFirstM2": 1.3460681413696503,
+  "sideAreaM2": 3.88125,
   "legsNoseFirstM2": 0,
   "legsTailFirstM2": 0
  },
  "contactStowed": [
   {
-   "alongMinM": -2.1010945654933737,
-   "alongMaxM": 2.198905434506626,
-   "acrossMinM": -0.6356870651024824,
-   "acrossMaxM": 0.6143129348975176,
+   "alongMinM": -1.8737235424046437,
+   "alongMaxM": 1.7262764575953564,
+   "acrossMinM": -0.5130025278716568,
+   "acrossMaxM": 0.48699747212834316,
    "bottomPartId": "engine"
   },
   {
-   "alongMinM": -0.4677612321600404,
-   "alongMaxM": 0.5322387678399596,
-   "acrossMinM": 0.6143129348975176,
-   "acrossMaxM": 1.0143129348975175,
+   "alongMinM": -0.4320568757379768,
+   "alongMaxM": 0.3179431242620232,
+   "acrossMinM": 0.48699747212834316,
+   "acrossMaxM": 0.8619974721283432,
    "bottomPartId": "side-port"
   },
   {
-   "alongMinM": -0.5510945654933739,
-   "alongMaxM": -0.05109456549337388,
-   "acrossMinM": 0.6143129348975176,
-   "acrossMaxM": 0.9143129348975176,
+   "alongMinM": -0.5112235424046436,
+   "alongMaxM": -0.13622354240464363,
+   "acrossMinM": 0.48699747212834316,
+   "acrossMaxM": 0.7369974721283432,
    "bottomPartId": "rcs-l"
   },
   {
-   "alongMinM": -0.5510945654933739,
-   "alongMaxM": -0.05109456549337388,
-   "acrossMinM": -0.9356870651024825,
-   "acrossMaxM": -0.6356870651024824,
+   "alongMinM": -0.5112235424046436,
+   "alongMaxM": -0.13622354240464363,
+   "acrossMinM": -0.7630025278716568,
+   "acrossMaxM": -0.5130025278716568,
    "bottomPartId": "rcs-r"
   }
  ],
  "contactOut": [
   {
-   "alongMinM": -2.1010945654933737,
-   "alongMaxM": 2.198905434506626,
-   "acrossMinM": -0.6356870651024824,
-   "acrossMaxM": 0.6143129348975176,
+   "alongMinM": -1.8737235424046437,
+   "alongMaxM": 1.7262764575953564,
+   "acrossMinM": -0.5130025278716568,
+   "acrossMaxM": 0.48699747212834316,
    "bottomPartId": "engine"
   },
   {
-   "alongMinM": -0.4677612321600404,
-   "alongMaxM": 0.5322387678399596,
-   "acrossMinM": 0.6143129348975176,
-   "acrossMaxM": 1.0143129348975175,
+   "alongMinM": -0.4320568757379768,
+   "alongMaxM": 0.3179431242620232,
+   "acrossMinM": 0.48699747212834316,
+   "acrossMaxM": 0.8619974721283432,
    "bottomPartId": "side-port"
   },
   {
-   "alongMinM": -0.5510945654933739,
-   "alongMaxM": -0.05109456549337388,
-   "acrossMinM": 0.6143129348975176,
-   "acrossMaxM": 0.9143129348975176,
+   "alongMinM": -0.5112235424046436,
+   "alongMaxM": -0.13622354240464363,
+   "acrossMinM": 0.48699747212834316,
+   "acrossMaxM": 0.7369974721283432,
    "bottomPartId": "rcs-l"
   },
   {
-   "alongMinM": -0.5510945654933739,
-   "alongMaxM": -0.05109456549337388,
-   "acrossMinM": -0.9356870651024825,
-   "acrossMaxM": -0.6356870651024824,
+   "alongMinM": -0.5112235424046436,
+   "alongMaxM": -0.13622354240464363,
+   "acrossMinM": -0.7630025278716568,
+   "acrossMaxM": -0.5130025278716568,
    "bottomPartId": "rcs-r"
   }
  ],
@@ -212,36 +212,36 @@
      "engine"
     ],
     "thrustLimit": 1,
-    "startMassKg": 3859.806186678729,
-    "endMassKg": 1405.4369260617027,
-    "propellantKg": 2454.369260617026,
-    "burnTimeS": 168.48398216740972,
+    "startMassKg": 2643.716694115407,
+    "endMassKg": 1387.0796326794896,
+    "propellantKg": 1256.6370614359173,
+    "burnTimeS": 86.26379886971377,
     "vacuum": {
      "ispS": 315,
      "thrustN": 45000,
-     "deltaVMS": 3120.8158536136725,
-     "twrAtIgnition": 1.1888480240893038,
-     "twrAtBurnout": 3.2649796467630443
+     "deltaVMS": 1992.4204336570458,
+     "twrAtIgnition": 1.735709037437566,
+     "twrAtBurnout": 3.308189991613111
     },
     "seaLevel": {
      "ispS": 270,
      "thrustN": 38571.42857142857,
-     "deltaVMS": 2674.985017383148,
-     "twrAtIgnition": 1.019012592076546,
-     "twrAtBurnout": 2.7985539829397523
+     "deltaVMS": 1707.7889431346107,
+     "twrAtIgnition": 1.4877506035179138,
+     "twrAtBurnout": 2.8355914213826665
     },
     "thrustAcrossM": 0,
     "offCentre": {
-     "torqueNm": 1320.7636469333136,
-     "offsetM": 0.029350303265184747,
-     "controlTorqueNm": 3780.753385899951,
-     "warning": false
+     "torqueNm": 1115.2027349805617,
+     "offsetM": 0.02478228299956804,
+     "controlTorqueNm": 2197.9187948704935,
+     "warning": true
     }
    }
   ],
-  "totalMassKg": 3859.806186678729,
-  "totalVacuumDeltaVMS": 3120.8158536136725,
-  "totalSeaLevelDeltaVMS": 2674.985017383148
+  "totalMassKg": 2643.716694115407,
+  "totalVacuumDeltaVMS": 1992.4204336570458,
+  "totalSeaLevelDeltaVMS": 1707.7889431346107
  },
  "reach": [
   {
@@ -271,7 +271,7 @@
     "tanks": [
      "tank"
     ],
-    "amountKg": 2454.369260617026
+    "amountKg": 1256.6370614359173
    }
   ],
   "engines": [
@@ -291,7 +291,7 @@
     "tanks": [
      "tank"
     ],
-    "amountKg": 1227.184630308513
+    "amountKg": 628.3185307179587
    }
   ],
   "engines": [
@@ -311,7 +311,7 @@
     "tanks": [
      "tank"
     ],
-    "amountKg": 2454.369260617026
+    "amountKg": 1256.6370614359173
    }
   ],
   "engines": [

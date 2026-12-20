@@ -5,22 +5,22 @@
    "name": "Host",
    "docked": 1,
    "mass": {
-    "massKg": 7619.612373357457,
+    "massKg": 7882.330836388308,
     "propellantKg": 4908.738521234052,
-    "comM": 4.300000000000001,
+    "comM": 4.000000000000001,
     "comAcrossM": 0,
-    "inertiaKgM2": 44341.302978772284
+    "inertiaKgM2": 38992.3617170863
    },
    "drag": {
-    "noseFirstM2": 2.016509784522949,
-    "tailFirstM2": 2.016509784522949,
-    "sideAreaM2": 10.630000000000003,
+    "noseFirstM2": 3.037281960013569,
+    "tailFirstM2": 3.037281960013569,
+    "sideAreaM2": 9,
     "legsNoseFirstM2": 0,
     "legsTailFirstM2": 0
    },
    "contact": [
     {
-     "alongMinM": -4.300000000000001,
+     "alongMinM": -4.000000000000001,
      "alongMaxM": -8.881784197001252e-16,
      "acrossMinM": -0.625,
      "acrossMaxM": 0.625,
@@ -28,37 +28,37 @@
     },
     {
      "alongMinM": -8.881784197001252e-16,
-     "alongMaxM": 4.299999999999999,
+     "alongMaxM": 3.999999999999999,
      "acrossMinM": -0.625,
      "acrossMaxM": 0.625,
      "bottomPartId": "d1/port"
     },
     {
-     "alongMinM": -2.750000000000001,
-     "alongMaxM": -2.250000000000001,
+     "alongMinM": -2.437500000000001,
+     "alongMaxM": -2.062500000000001,
      "acrossMinM": 0.625,
-     "acrossMaxM": 0.925,
+     "acrossMaxM": 0.875,
      "bottomPartId": "rcs-l"
     },
     {
-     "alongMinM": -2.750000000000001,
-     "alongMaxM": -2.250000000000001,
-     "acrossMinM": -0.925,
+     "alongMinM": -2.437500000000001,
+     "alongMaxM": -2.062500000000001,
+     "acrossMinM": -0.875,
      "acrossMaxM": -0.625,
      "bottomPartId": "rcs-r"
     },
     {
-     "alongMinM": 2.249999999999999,
-     "alongMaxM": 2.749999999999999,
-     "acrossMinM": -0.925,
+     "alongMinM": 2.062499999999999,
+     "alongMaxM": 2.437499999999999,
+     "acrossMinM": -0.875,
      "acrossMaxM": -0.625,
      "bottomPartId": "d1/rcs-l"
     },
     {
-     "alongMinM": 2.249999999999999,
-     "alongMaxM": 2.749999999999999,
+     "alongMinM": 2.062499999999999,
+     "alongMaxM": 2.437499999999999,
      "acrossMinM": 0.625,
-     "acrossMaxM": 0.925,
+     "acrossMaxM": 0.875,
      "bottomPartId": "d1/rcs-r"
     }
    ]
@@ -70,38 +70,38 @@
    "name": "Host",
    "docked": 0,
    "mass": {
-    "massKg": 3809.806186678729,
+    "massKg": 3941.1654181941544,
     "propellantKg": 2454.369260617026,
-    "comM": 2.1006714630275223,
+    "comM": 1.9942171027779438,
     "comAcrossM": 0,
-    "inertiaKgM2": 3742.443661746061
+    "inertiaKgM2": 3640.22196751147
    },
    "drag": {
-    "noseFirstM2": 0.8211337798320323,
-    "tailFirstM2": 1.1953760046909165,
-    "sideAreaM2": 5.315000000000001,
+    "noseFirstM2": 1.2425244381873692,
+    "tailFirstM2": 1.7947575218262002,
+    "sideAreaM2": 4.5,
     "legsNoseFirstM2": 0,
     "legsTailFirstM2": 0
    },
    "contact": [
     {
-     "alongMinM": -2.1006714630275223,
-     "alongMaxM": 2.1993285369724775,
+     "alongMinM": -1.9942171027779438,
+     "alongMaxM": 2.005782897222056,
      "acrossMinM": -0.625,
      "acrossMaxM": 0.625,
      "bottomPartId": "engine"
     },
     {
-     "alongMinM": -0.5506714630275225,
-     "alongMaxM": -0.050671463027522456,
+     "alongMinM": -0.43171710277794384,
+     "alongMaxM": -0.05671710277794384,
      "acrossMinM": 0.625,
-     "acrossMaxM": 0.925,
+     "acrossMaxM": 0.875,
      "bottomPartId": "rcs-l"
     },
     {
-     "alongMinM": -0.5506714630275225,
-     "alongMaxM": -0.050671463027522456,
-     "acrossMinM": -0.925,
+     "alongMinM": -0.43171710277794384,
+     "alongMaxM": -0.05671710277794384,
+     "acrossMinM": -0.875,
      "acrossMaxM": -0.625,
      "bottomPartId": "rcs-r"
     }
@@ -112,38 +112,38 @@
    "name": "Visitor",
    "docked": 0,
    "mass": {
-    "massKg": 3809.806186678729,
+    "massKg": 3941.1654181941544,
     "propellantKg": 2454.369260617026,
-    "comM": 2.1006714630275223,
+    "comM": 1.9942171027779438,
     "comAcrossM": 0,
-    "inertiaKgM2": 3742.443661746061
+    "inertiaKgM2": 3640.22196751147
    },
    "drag": {
-    "noseFirstM2": 0.8211337798320323,
-    "tailFirstM2": 1.1953760046909165,
-    "sideAreaM2": 5.315000000000001,
+    "noseFirstM2": 1.2425244381873692,
+    "tailFirstM2": 1.7947575218262002,
+    "sideAreaM2": 4.5,
     "legsNoseFirstM2": 0,
     "legsTailFirstM2": 0
    },
    "contact": [
     {
-     "alongMinM": -2.1006714630275223,
-     "alongMaxM": 2.1993285369724775,
+     "alongMinM": -1.9942171027779438,
+     "alongMaxM": 2.005782897222056,
      "acrossMinM": -0.625,
      "acrossMaxM": 0.625,
      "bottomPartId": "engine"
     },
     {
-     "alongMinM": -0.5506714630275225,
-     "alongMaxM": -0.050671463027522456,
+     "alongMinM": -0.43171710277794384,
+     "alongMaxM": -0.05671710277794384,
      "acrossMinM": 0.625,
-     "acrossMaxM": 0.925,
+     "acrossMaxM": 0.875,
      "bottomPartId": "rcs-l"
     },
     {
-     "alongMinM": -0.5506714630275225,
-     "alongMaxM": -0.050671463027522456,
-     "acrossMinM": -0.925,
+     "alongMinM": -0.43171710277794384,
+     "alongMaxM": -0.05671710277794384,
+     "acrossMinM": -0.875,
      "acrossMaxM": -0.625,
      "bottomPartId": "rcs-r"
     }
@@ -183,7 +183,7 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": -2.199328536928391,
+       "x": -2.0057828971779696,
        "y": 720000
       },
       "v": {
@@ -236,7 +236,7 @@
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 2.199328537016565,
+       "x": 2.005782897266143,
        "y": 720000
       },
       "v": {
@@ -296,81 +296,29 @@
       "engine"
      ],
      "propellant": {
-      "tank": 2454.369260617026
+      "tank": 2454.369260617026,
+      "d1/tank": 2454.369260617026
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 23615.35119139085,
-       "y": 719612.4768406769
+       "x": 23621.58991024761,
+       "y": 719612.4769371238
       },
       "v": {
-       "x": 2360.9075937082944,
-       "y": -77.49768601985512
+       "x": 2361.3669861770863,
+       "y": -77.49765637635588
       }
      },
-     "angleRad": 0,
-     "angularRateRadS": 0,
+     "angleRad": -1.674248567036736e-10,
+     "angularRateRadS": 2.9333941614917e-10,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "hold",
      "sasHoldAngleRad": 0,
-     "velocityReference": "orbit",
-     "parachute": {
-      "status": "stowed"
-     },
-     "node": null,
-     "records": [],
-     "fundedShare": 1,
-     "allParts": [
-      "capsule",
-      "port",
-      "tank",
-      "engine",
-      "rcs-l",
-      "rcs-r"
-     ],
-     "nextStage": 0,
-     "legs": {
-      "deployed": true,
-      "changedAtS": null
-     }
-    },
-    {
-     "id": "vessel-1",
-     "name": "Visitor",
-     "parts": [
-      "port",
-      "capsule",
-      "tank",
-      "engine"
-     ],
-     "propellant": {
-      "tank": 2454.369260617026
-     },
-     "bodyId": "cradle",
-     "motion": {
-      "kind": "physics",
-      "r": {
-       "x": 23623.746765299264,
-       "y": 719612.476953653
-      },
-      "v": {
-       "x": 2361.3069058226356,
-       "y": -77.49764860168598
-      }
-     },
-     "angleRad": 3.141592653589793,
-     "angularRateRadS": 0,
-     "throttle": 0,
-     "steer": 0,
-     "launchedAtS": 0,
-     "isDebris": false,
-     "sasMode": "hold",
-     "sasHoldAngleRad": 3.141592653589793,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -415,81 +363,29 @@
       "engine"
      ],
      "propellant": {
-      "tank": 2454.369260617026
+      "tank": 2454.369260617026,
+      "d1/tank": 2454.369260617026
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 47207.48087484967,
-       "y": 718450.3241464483
+       "x": 47218.30936233059,
+       "y": 718450.3251011643
       },
       "v": {
-       "x": 2357.0950325626486,
-       "y": -154.91201496297927
+       "x": 2357.553513586972,
+       "y": -154.9118457904481
       }
      },
-     "angleRad": 0,
-     "angularRateRadS": 0,
+     "angleRad": -1.2006795540142473e-18,
+     "angularRateRadS": 2.315799990365473e-18,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "hold",
      "sasHoldAngleRad": 0,
-     "velocityReference": "orbit",
-     "parachute": {
-      "status": "stowed"
-     },
-     "node": null,
-     "records": [],
-     "fundedShare": 1,
-     "allParts": [
-      "capsule",
-      "port",
-      "tank",
-      "engine",
-      "rcs-l",
-      "rcs-r"
-     ],
-     "nextStage": 0,
-     "legs": {
-      "deployed": true,
-      "changedAtS": null
-     }
-    },
-    {
-     "id": "vessel-1",
-     "name": "Visitor",
-     "parts": [
-      "port",
-      "capsule",
-      "tank",
-      "engine"
-     ],
-     "propellant": {
-      "tank": 2454.369260617026
-     },
-     "bodyId": "cradle",
-     "motion": {
-      "kind": "physics",
-      "r": {
-       "x": 47219.86436682951,
-       "y": 718450.325331776
-      },
-      "v": {
-       "x": 2357.493234869091,
-       "y": -154.91180906996598
-      }
-     },
-     "angleRad": 3.141592653589793,
-     "angularRateRadS": 0,
-     "throttle": 0,
-     "steer": 0,
-     "launchedAtS": 0,
-     "isDebris": false,
-     "sasMode": "hold",
-     "sasHoldAngleRad": 3.141592653589793,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -534,81 +430,29 @@
       "engine"
      ],
      "propellant": {
-      "tank": 2454.369260617026
+      "tank": 2454.369260617026,
+      "d1/tank": 2454.369260617026
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 70748.79382662449,
-       "y": 716514.7920550532
+       "x": 70764.20059380379,
+       "y": 716514.7962380255
       },
       "v": {
-       "x": 2350.745157529037,
-       "y": -232.15969577057731
+       "x": 2351.2022557925857,
+       "y": -232.15917620635278
       }
      },
-     "angleRad": 0,
-     "angularRateRadS": 0,
+     "angleRad": -4.238290668042164e-27,
+     "angularRateRadS": 8.300230813471929e-27,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "hold",
      "sasHoldAngleRad": 0,
-     "velocityReference": "orbit",
-     "parachute": {
-      "status": "stowed"
-     },
-     "node": null,
-     "records": [],
-     "fundedShare": 1,
-     "allParts": [
-      "capsule",
-      "port",
-      "tank",
-      "engine",
-      "rcs-l",
-      "rcs-r"
-     ],
-     "nextStage": 0,
-     "legs": {
-      "deployed": true,
-      "changedAtS": null
-     }
-    },
-    {
-     "id": "vessel-1",
-     "name": "Visitor",
-     "parts": [
-      "port",
-      "capsule",
-      "tank",
-      "engine"
-     ],
-     "propellant": {
-      "tank": 2454.369260617026
-     },
-     "bodyId": "cradle",
-     "motion": {
-      "kind": "physics",
-      "r": {
-       "x": 70765.15209502031,
-       "y": 716514.797001226
-      },
-      "v": {
-       "x": 2351.141844823988,
-       "y": -232.1591068588697
-      }
-     },
-     "angleRad": 3.141592653589793,
-     "angularRateRadS": 0,
-     "throttle": 0,
-     "steer": 0,
-     "launchedAtS": 0,
-     "isDebris": false,
-     "sasMode": "hold",
-     "sasHoldAngleRad": 3.141592653589793,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -653,81 +497,29 @@
       "engine"
      ],
      "propellant": {
-      "tank": 2454.369260617026
+      "tank": 2454.369260617026,
+      "d1/tank": 2454.369260617026
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 94213.94875512675,
-       "y": 713807.9627959329
+       "x": 94233.91772387987,
+       "y": 713807.9751600979
       },
       "v": {
-       "x": 2341.8647920793205,
-       "y": -309.157616037405
+       "x": 2342.320062709997,
+       "y": -309.1564407184873
       }
      },
-     "angleRad": 0,
-     "angularRateRadS": 0,
+     "angleRad": -1.2370625772202782e-35,
+     "angularRateRadS": 2.437776594900536e-35,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "hold",
      "sasHoldAngleRad": 0,
-     "velocityReference": "orbit",
-     "parachute": {
-      "status": "stowed"
-     },
-     "node": null,
-     "records": [],
-     "fundedShare": 1,
-     "allParts": [
-      "capsule",
-      "port",
-      "tank",
-      "engine",
-      "rcs-l",
-      "rcs-r"
-     ],
-     "nextStage": 0,
-     "legs": {
-      "deployed": true,
-      "changedAtS": null
-     }
-    },
-    {
-     "id": "vessel-1",
-     "name": "Visitor",
-     "parts": [
-      "port",
-      "capsule",
-      "tank",
-      "engine"
-     ],
-     "propellant": {
-      "tank": 2454.369260617026
-     },
-     "bodyId": "cradle",
-     "motion": {
-      "kind": "physics",
-      "r": {
-       "x": 94234.26472596491,
-       "y": 713807.9767475275
-      },
-      "v": {
-       "x": 2342.259584534415,
-       "y": -309.1563477782582
-      }
-     },
-     "angleRad": 3.141592653589793,
-     "angularRateRadS": 0,
-     "throttle": 0,
-     "steer": 0,
-     "launchedAtS": 0,
-     "isDebris": false,
-     "sasMode": "hold",
-     "sasHoldAngleRad": 3.141592653589793,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -772,81 +564,29 @@
       "engine"
      ],
      "propellant": {
-      "tank": 2454.369260617026
+      "tank": 2454.369260617026,
+      "d1/tank": 2454.369260617026
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 117577.68621030098,
-       "y": 710332.7484577388
+       "x": 117602.19702698759,
+       "y": 710332.7774717208
       },
       "v": {
-       "x": 2330.463479592022,
-       "y": -385.82293116523164
+       "x": 2330.9165139780116,
+       "y": -385.8207028161255
       }
      },
-     "angleRad": 0,
-     "angularRateRadS": 0,
+     "angleRad": -3.298976321968093e-44,
+     "angularRateRadS": 6.523032662919809e-44,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "hold",
      "sasHoldAngleRad": 0,
-     "velocityReference": "orbit",
-     "parachute": {
-      "status": "stowed"
-     },
-     "node": null,
-     "records": [],
-     "fundedShare": 1,
-     "allParts": [
-      "capsule",
-      "port",
-      "tank",
-      "engine",
-      "rcs-l",
-      "rcs-r"
-     ],
-     "nextStage": 0,
-     "legs": {
-      "deployed": true,
-      "changedAtS": null
-     }
-    },
-    {
-     "id": "vessel-1",
-     "name": "Visitor",
-     "parts": [
-      "port",
-      "capsule",
-      "tank",
-      "engine"
-     ],
-     "propellant": {
-      "tank": 2454.369260617026
-     },
-     "bodyId": "cradle",
-     "motion": {
-      "kind": "physics",
-      "r": {
-       "x": 117601.93917371379,
-       "y": 710332.7800217636
-      },
-      "v": {
-       "x": 2330.8560312587547,
-       "y": -385.82060786184144
-      }
-     },
-     "angleRad": 3.141592653589793,
-     "angularRateRadS": 0,
-     "throttle": 0,
-     "steer": 0,
-     "launchedAtS": 0,
-     "isDebris": false,
-     "sasMode": "hold",
-     "sasHoldAngleRad": 3.141592653589793,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -891,81 +631,29 @@
       "engine"
      ],
      "propellant": {
-      "tank": 2454.369260617026
+      "tank": 2454.369260617026,
+      "d1/tank": 2454.369260617026
      },
      "bodyId": "cradle",
      "motion": {
       "kind": "physics",
       "r": {
-       "x": 140814.85573416523,
-       "y": 706092.8878656317
+       "x": 140843.88418040925,
+       "y": 706092.9464165473
       },
       "v": {
-       "x": 2316.5534731634434,
-       "y": -462.07315323296297
+       "x": 2317.0039085465787,
+       "y": -462.0693860636814
       }
      },
-     "angleRad": 0,
-     "angularRateRadS": 0,
+     "angleRad": -8.343914582118861e-53,
+     "angularRateRadS": 1.6533407541303405e-52,
      "throttle": 0,
      "steer": 0,
      "launchedAtS": 0,
      "isDebris": false,
      "sasMode": "hold",
      "sasHoldAngleRad": 0,
-     "velocityReference": "orbit",
-     "parachute": {
-      "status": "stowed"
-     },
-     "node": null,
-     "records": [],
-     "fundedShare": 1,
-     "allParts": [
-      "capsule",
-      "port",
-      "tank",
-      "engine",
-      "rcs-l",
-      "rcs-r"
-     ],
-     "nextStage": 0,
-     "legs": {
-      "deployed": true,
-      "changedAtS": null
-     }
-    },
-    {
-     "id": "vessel-1",
-     "name": "Visitor",
-     "parts": [
-      "port",
-      "capsule",
-      "tank",
-      "engine"
-     ],
-     "propellant": {
-      "tank": 2454.369260617026
-     },
-     "bodyId": "cradle",
-     "motion": {
-      "kind": "physics",
-      "r": {
-       "x": 140843.02172488114,
-       "y": 706092.9497902038
-      },
-      "v": {
-       "x": 2316.943480272963,
-       "y": -462.06932293934113
-      }
-     },
-     "angleRad": 3.141592653589793,
-     "angularRateRadS": 0,
-     "throttle": 0,
-     "steer": 0,
-     "launchedAtS": 0,
-     "isDebris": false,
-     "sasMode": "hold",
-     "sasHoldAngleRad": 3.141592653589793,
      "velocityReference": "orbit",
      "parachute": {
       "status": "stowed"
@@ -994,5 +682,15 @@
    }
   }
  ],
- "events": []
+ "events": [
+  {
+   "type": "docked",
+   "timeS": 5.966666666666651,
+   "vesselId": "vessel-2",
+   "partnerId": "vessel-1",
+   "partnerName": "Visitor",
+   "hostPortId": "port",
+   "portId": "port"
+  }
+ ]
 }
