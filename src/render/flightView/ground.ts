@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import { drawNight, drawPlanet, facetCount, facetHeightM, isSea, mixColor, pushSurface, surfaceStripDepths, type PlanetFrame, type PlanetLook } from '../planetShape';
+import { drawNight, drawPlanet, nightShade, facetCount, facetHeightM, isSea, mixColor, pushSurface, surfaceStripDepths, type PlanetFrame, type PlanetLook } from '../planetShape';
 import { PALETTE, shade } from '../palette';
 import {
   defaultFloorDepthM,
@@ -15,6 +15,7 @@ import { pushArc, visibleHalfAngle, type ArcView } from './arc';
 import { PAD_BLEND_M, PAD_FLAT_M } from '../../sim/bodies/terrain';
 import { faceSpinRad } from '../planetSpin';
 import { biomeAt, biomeGroundColorAt, type BiomeArc } from '../biomeSurface';
+import { drawBackdropRidges } from './backdropRidges';
 
 /** Candidate spacings for the surface markings, in metres along the ground. */
 const MARK_SPACINGS_M = [10, 100, 1000, 10_000, 100_000, 1_000_000];
@@ -207,6 +208,18 @@ export class GroundLayer {
     // The camera sits at the drawing's origin; the box keeps the world's face shapes near the view.
     const piece = { fromRad: view.focusAngleRad - fill, toRad: view.focusAngleRad + fill, deepRadiusM: 0, box: { x0: -half, y0: -half, x1: half, y1: half } };
     drawPlanet(this.soil, frame, look, view.zoom, piece);
+    // 2026-12-20: soft mountains and hills on the horizon behind the ground (drawing only).
+    if (style.surface) {
+      drawBackdropRidges(this.hills, view, bodyRadiusM, bodyRotationRad, halfAngle, {
+        surface: style.surface,
+        groundColor: style.groundColor,
+        ...(style.hazeColor !== undefined ? { hazeColor: style.hazeColor } : {}),
+        ...(style.biomes ? { biomes: style.biomes } : {}),
+        ...(style.heightAt ? { heightAt: style.heightAt } : {}),
+        ...(style.terrainMaxM !== undefined ? { terrainMaxM: style.terrainMaxM } : {}),
+        dark: style.sunRad === undefined ? 0 : nightShade(Math.cos(view.focusAngleRad - style.sunRad)),
+      });
+    }
     this.drawSurfaceBands(view, bodyRadiusM, bodyRotationRad, halfAngle, style);
     if (style.surface) this.drawDetail(view, bodyRadiusM, bodyRotationRad, halfAngle, style);
     if (pad) this.drawPad(view, bodyRadiusM, bodyRotationRad + pad.longitudeRad, halfAngle);
