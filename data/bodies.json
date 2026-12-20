@@ -48,7 +48,7 @@
         "surface": "scorched"
       },
       "surfaceHeat": {
-        "fluxWm2": 600000,
+        "fluxWm2": 937500,
         "reachM": 20000
       }
     },

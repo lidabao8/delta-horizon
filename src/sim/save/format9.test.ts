@@ -3,7 +3,7 @@ import { tanker, tug } from '../testing/docking';
 import { testSim } from '../testing/sim';
 import { spawnInFlight } from '../world/spawn';
 import { emptyWorld, type DockedPartner, type PartnerState, type VesselState, type WorldState } from '../world/state';
-import { deserializeSave, serializeSave } from './game';
+import { deserializeSave, SAVE_FORMAT_VERSION, serializeSave } from './game';
 
 /** Milestone 7b step B1: save format 9, docked partners and the control part. */
 
@@ -44,7 +44,7 @@ describe('save format 9', () => {
   it('a vessel with nothing docked saves its new fields empty, controlled from its own capsule', () => {
     const world = spawnInFlight(emptyWorld(), tug(), 'cradle', { r: { x: 0, y: 7.4e6 }, v: { x: -2300, y: 0 } }, 0, sim).world;
     const saved = serializeSave({ world, revertToLaunch: null, revertToBuilder: null }, sim.catalog);
-    expect(saved.formatVersion).toBe(16);
+    expect(saved.formatVersion).toBe(SAVE_FORMAT_VERSION);
     expect(saved.world.vessels[0]).toMatchObject({ docked: [], controlPartId: null, disabledEngines: [] });
     expect(roundTrip(world)).toEqual(world);
   });

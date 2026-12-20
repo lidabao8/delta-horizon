@@ -2,10 +2,12 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { deserializeDesign } from './design';
-import { deserializeSave, serializeSave } from './game';
+import { deserializeSave, SAVE_FORMAT_VERSION, serializeSave } from './game';
 import { golden, normalise, record } from '../testing/golden';
-import { starterRocket, testCatalog } from '../testing/catalog';
+import { testCatalog } from '../testing/catalog';
 import { testSim } from '../testing/sim';
+import { BLUEPRINT_FORMAT_VERSION } from '../data/blueprintSchema';
+import { expectScaledFromOld } from '../testing/migrated';
 
 /**
  * Milestone 5b step B1: design format 3 and save format 11 (blueprints are
@@ -21,9 +23,10 @@ const fixture = (name: string): any => JSON.parse(readFileSync(fileURLToPath(new
 
 describe('design format 3', () => {
   it('a format 2 design file loads as the same design, format 3', () => {
-    const design = deserializeDesign(fixture('design-v2.json'), catalog, 'design-v2.json');
-    expect(design).toEqual(starterRocket());
-    expect(design.formatVersion).toBe(4);
+    const raw = fixture('design-v2.json');
+    const design = deserializeDesign(raw, catalog, 'design-v2.json');
+    // The old Lumen Starter, scaled 0.8 by format 5 (the starter rocket has since changed, so it is not compared with it).
+    expectScaledFromOld(raw.blueprint, design, catalog);
   });
 });
 
@@ -34,9 +37,9 @@ describe('save format 11', () => {
     const loaded = deserializeSave(raw, sim.catalog, 'save-v10-docked.json').world;
     const docked = loaded.vessels.flatMap((vessel) => [vessel, ...vessel.docked.map((dock) => dock.partner)]);
     expect(docked.length).toBeGreaterThan(1);
-    for (const vessel of docked) expect(vessel.blueprint.formatVersion).toBe(4);
+    for (const vessel of docked) expect(vessel.blueprint.formatVersion).toBe(BLUEPRINT_FORMAT_VERSION);
     const saved = serializeSave({ world: loaded, revertToLaunch: null, revertToBuilder: null }, sim.catalog);
-    expect(saved.formatVersion).toBe(16);
+    expect(saved.formatVersion).toBe(SAVE_FORMAT_VERSION);
     // Loading the saved file again (the migration is safe to apply twice) gives the same world.
     expect(normalise(deserializeSave(JSON.parse(JSON.stringify(saved)), sim.catalog, 'again').world)).toEqual(normalise(loaded));
   });

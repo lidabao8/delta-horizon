@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { parseBlueprint } from '../data/blueprintSchema';
+import { BLUEPRINT_FORMAT_VERSION, parseBlueprint } from '../data/blueprintSchema';
 import { starterRocket, testCatalog } from '../testing/catalog';
 import { boosterRocket } from '../testing/designs';
 import { golden, normalise, record } from '../testing/golden';
@@ -11,8 +11,8 @@ import { assemble } from '../vessel/assemble';
 import { moveSidePart, resizeTank } from '../vessel/builder';
 import { assemblyFigures } from '../testing/assemblyFigures';
 import { stackPlaces, withStoredPlaces } from '../vessel/placement';
-import { deserializeDesign, serializeDesign } from './design';
-import { deserializeSave, serializeSave } from './game';
+import { deserializeDesign, DESIGN_FORMAT_VERSION, serializeDesign } from './design';
+import { deserializeSave, SAVE_FORMAT_VERSION, serializeSave } from './game';
 
 /**
  * Milestone SFS, F1: blueprint and design format 4, save format 12. Every
@@ -30,7 +30,7 @@ describe('design format 4', () => {
     const raw = fixture('design-v3.json');
     expect(raw.formatVersion).toBe(3);
     const design = deserializeDesign(raw, catalog, 'design-v3.json');
-    expect(design.formatVersion).toBe(4);
+    expect(design.formatVersion).toBe(BLUEPRINT_FORMAT_VERSION);
     const places = stackPlaces({ ...design, parts: design.parts.map(({ place: _p, ...part }) => part) }, catalog);
     for (const part of design.parts) expect(part.place).toEqual(places.get(part.id));
     const unplaced = { ...design, parts: design.parts.map(({ place: _p, ...part }) => part) };
@@ -38,7 +38,7 @@ describe('design format 4', () => {
     const [now, then] = [assemblyFigures(design), assemblyFigures(unplaced)];
     expect(normalise({ ...now, stats: null })).toEqual(normalise({ ...then, stats: null }));
     expect(now.stats.totalVacuumDeltaVMS).toBeCloseTo(then.stats.totalVacuumDeltaVMS, 9);
-    expect(serializeDesign(design).formatVersion).toBe(4);
+    expect(serializeDesign(design).formatVersion).toBe(DESIGN_FORMAT_VERSION);
   });
 
   it('writing places twice changes nothing', () => {
@@ -88,13 +88,13 @@ describe('save format 12', () => {
     for (const world of worlds) {
       for (const vessel of world.vessels.flatMap((v) => [v, ...v.docked.map((dock) => dock.partner)])) {
         count += 1;
-        expect(vessel.blueprint.formatVersion).toBe(4);
+        expect(vessel.blueprint.formatVersion).toBe(BLUEPRINT_FORMAT_VERSION);
         expect(vessel.blueprint.parts.every((part) => part.place)).toBe(true);
       }
     }
     expect(count).toBeGreaterThan(1);
     const saved = serializeSave(loaded, sim.catalog);
-    expect(saved.formatVersion).toBe(16);
+    expect(saved.formatVersion).toBe(SAVE_FORMAT_VERSION);
     expect(normalise(deserializeSave(JSON.parse(JSON.stringify(saved)), sim.catalog, 'again'))).toEqual(normalise(loaded));
   });
 

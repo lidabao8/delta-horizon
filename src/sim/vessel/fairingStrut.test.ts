@@ -45,8 +45,10 @@ describe('fairings (Milestone 10)', () => {
 
   it('show the air the fairing, not what it covers: its face and its own drag coefficient', () => {
     const profile = dragProfile(assembly);
-    expect(profile.noseFirstM2).toBeCloseTo(0.2 * face(1.5), 9);
-    expect(dragProfile(assemble(plain, catalog)).noseFirstM2).toBeCloseTo(0.25 * face(1.25), 9);
+    // The fairing's own coefficient (0.3125) on its 1.5 m face; the 1.25 m tank behind it is narrower and adds nothing.
+    expect(profile.noseFirstM2).toBeCloseTo(0.3125 * face(1.5), 9);
+    // Uncovered: the 1 m capsule (0.3906) and the shoulder of the 1.25 m tank (0.9375).
+    expect(dragProfile(assemble(plain, catalog)).noseFirstM2).toBeCloseTo(0.3906 * face(1) + 0.9375 * (face(1.25) - face(1)), 9);
   });
 
   it('take the heat in place of what they cover', () => {
@@ -96,7 +98,10 @@ describe('struts (Milestone 10)', () => {
     const decoupler = assembly.sideParts.find((part) => part.def.radialDecoupler)!;
     const core = assembly.core.find((part) => part.instanceId === decoupler.parentId)!;
     const side = assembly.allParts.find((part) => part.parentId === decoupler.instanceId)!;
-    const strut = { ...core, instanceId: 'strut', def: catalog.parts['strut']!, bottomM: Math.max(core.bottomM, side.bottomM), acrossM: (core.acrossM + side.acrossM) / 2, diameterM: 0.12, heightM: 0.3, turns: 1 as const, parentId: core.instanceId, column: -1 };
+    // Laid across the gap between the core's side and the booster's, overlapping each by 5 cm.
+    const coreEdgeM = core.acrossM + core.diameterM / 2;
+    const sideEdgeM = side.acrossM - side.diameterM / 2;
+    const strut = { ...core, instanceId: 'strut', def: catalog.parts['strut']!, bottomM: Math.max(core.bottomM, side.bottomM), acrossM: (coreEdgeM + sideEdgeM) / 2, diameterM: 0.12, heightM: sideEdgeM - coreEdgeM + 0.1, turns: 1 as const, parentId: core.instanceId, column: -1 };
     const strutted = { ...assembly, allParts: [...assembly.allParts, strut] };
     const withStrut = radialJointLoads(strutted, {}, thrusts, 5, tuning);
     const without = radialJointLoads(assembly, {}, thrusts, 5, tuning);

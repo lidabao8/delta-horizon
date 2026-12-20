@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DataError } from '../data/errors';
-import { deserializeDesign, serializeDesign } from '../save/design';
+import { deserializeDesign, DESIGN_FORMAT_VERSION, serializeDesign } from '../save/design';
 import { starterRocket, testCatalog } from '../testing/catalog';
 import { assemble } from './assemble';
 import { designIssues } from './blueprint';
@@ -33,8 +33,9 @@ describe('builder operations', () => {
     expect(ids(design)).toEqual(['parachute-1', 'capsule-1', 'tank-1', 'engine-a-1', 'tank-2']);
     expect([tank.id, engine.id, chute.id, second.id]).toEqual(['tank-1', 'engine-a-1', 'parachute-1', 'tank-2']);
     const parts = assemble(design, catalog).core;
-    expect(parts[2]!.diameterM).toBe(1.25);
-    expect(parts[2]!.heightM).toBe(2);
+    // The tank's catalog size (1 × 1.5 m since the 2026-11-30 0.8 scale).
+    expect(parts[2]!.diameterM).toBe(1);
+    expect(parts[2]!.heightM).toBe(1.5);
     expect(parts[3]!.thrustLimit).toBe(1);
     expect(designIssues(design, catalog)).toEqual([]);
     expect(() => addPart(design, catalog, 'warp-drive', 0)).toThrow('Unknown part "warp-drive"');
@@ -81,10 +82,11 @@ describe('builder operations', () => {
       const part = assemble(blueprint, catalog).core.find((p) => p.instanceId === 'lander-tank')!;
       return [part.diameterM, part.heightM];
     };
-    expect(size(resizeTank(design, catalog, 'lander-tank', { lengthM: 5 }))).toEqual([1.25, 5]);
-    expect(size(resizeTank(design, catalog, 'lander-tank', { diameterM: 2 }))).toEqual([2, 2]);
-    expect(size(resizeTank(design, catalog, 'lander-tank', { diameterM: 9, lengthM: 99 }))).toEqual([5, 12]);
-    expect(size(resizeTank(design, catalog, 'lander-tank', { diameterM: 0.1, lengthM: 0 }))).toEqual([0.6, 0.5]);
+    expect(size(resizeTank(design, catalog, 'lander-tank', { lengthM: 5 }))).toEqual([1, 5]);
+    expect(size(resizeTank(design, catalog, 'lander-tank', { diameterM: 2 }))).toEqual([2, 3]);
+    // Clamped to the tank's limits: 0.5–4 m across, 0.375–9.5 m long.
+    expect(size(resizeTank(design, catalog, 'lander-tank', { diameterM: 9, lengthM: 99 }))).toEqual([4, 9.5]);
+    expect(size(resizeTank(design, catalog, 'lander-tank', { diameterM: 0.1, lengthM: 0 }))).toEqual([0.5, 0.375]);
     expect(resizeTank(design, catalog, 'capsule', { lengthM: 5 })).toEqual(withoutPlaces(design));
   });
 
@@ -165,7 +167,7 @@ describe('the design file format', () => {
     const design = resizeTank(starterRocket(), catalog, 'lander-tank', { lengthM: 3.3 });
     const stored = JSON.parse(JSON.stringify(serializeDesign(design)));
     expect(stored.kind).toBe('delta-horizon-design');
-    expect(stored.formatVersion).toBe(4);
+    expect(stored.formatVersion).toBe(DESIGN_FORMAT_VERSION);
     expect(deserializeDesign(stored, catalog, "test")).toEqual(withStoredPlaces(design, catalog));
   });
 

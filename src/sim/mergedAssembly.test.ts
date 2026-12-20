@@ -17,15 +17,18 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Files allowed to call `assemble(`, and how many times. Each is a design, not a flying vessel, or noted. */
 const ALLOWED: Readonly<Record<string, number>> = {
-  'sim/world/spawn.ts': 3, // a new vessel from its design
+  'sim/world/spawn.ts': 2, // a new vessel from its design
   'sim/world/scenarios.ts': 1, // a design's first stage, for a developer scenario
   'sim/world/separation.ts': 3, // B2b: separation of a merged vessel
   'sim/world/commands.ts': 1, // B2b: the stage key's look at the kept half
   'sim/career/costs.ts': 2, // a design's price
-  'sim/career/tech.ts': 1, // a design's parts, for research
+  'sim/career/tech.ts': 2, // a design's parts, for research and for the loaned starter's allowances
   'render/builderView/thumbnails.ts': 1, // a single part's picture, a design
+  'render/menuScenes/homeScenes.ts': 1, // the menu backdrop's starter rocket, a design
+  'render/menuScenes/menuShip.ts': 1, // a menu backdrop ship drawn from its design
   'app/builderScene.ts': 3, // the builder's design (one cached helper)
-  'app/game.ts': 2, // the design library's cards (Milestone UX), and the menu backdrops' starter rocket (Milestone LF): designs, not flying vessels
+  'app/game.ts': 1, // the design library's cards (Milestone UX): designs, not flying vessels
+  'app/dev/partGallery.ts': 5, // the developer part gallery: single parts and sample designs
 };
 
 function sources(dir: string): string[] {

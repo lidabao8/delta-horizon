@@ -93,9 +93,17 @@ describe('Ember’s day side', () => {
     expect(flightReadouts(activeVessel(world)!, world.timeS, sim).heatFraction).toBeGreaterThan(0.9);
     let night = standing(midnight);
     night = tickWorld(night, [{ type: 'setWarp', index: LAST }], sim).world;
-    for (let tick = 0; tick < 100; tick += 1) night = tickWorld(night, [], sim).world;
+    const nightEvents: SimEvent[] = [];
+    for (let tick = 0; tick < 100; tick += 1) {
+      const result = tickWorld(night, [], sim);
+      night = result.world;
+      nightEvents.push(...result.events);
+    }
     expect(activeVessel(night)).toBeDefined();
-    expect(night.warpIndex).toBe(LAST);
+    expect(nightEvents.some((event) => event.type === 'warpStopped')).toBe(false);
+    // It runs on at rails warp. The fastest levels (10⁷ and 10⁸ ×, added for the stars) would step past a whole Ember day in a
+    // tick, so warp holds at most 10⁶ × here, where it can still stop before noon's heat.
+    expect(warpLevels(sim.catalog.tuning)[night.warpIndex]).toBeGreaterThanOrEqual(1_000_000);
   });
 
   it('a descent over noon ends the same way in physics and on rails: both meet the hot zone over noon, and warp stops at its edge', () => {

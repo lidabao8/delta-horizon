@@ -3,6 +3,7 @@ import type { Blueprint } from '../data/blueprintSchema';
 import { starterRocket } from '../testing/catalog';
 import { testSim } from '../testing/sim';
 import { blueprintFromStack } from '../vessel/blueprint';
+import { resizeTank } from '../vessel/builder';
 import type { Command } from '../world/commands';
 import type { SimEvent } from '../world/events';
 import { spawnOnPad } from '../world/spawn';
@@ -40,8 +41,8 @@ describe('a new career', () => {
 
   it('allows only what the starting node unlocks; Sandbox allows everything', () => {
     const start = allowed(newCareer(catalog), catalog);
-    // Milestone UX added the Light to the starting node.
-    expect([...start.parts!].sort()).toEqual(['capsule', 'engine-a', 'light', 'parachute', 'tank']);
+    // 2026-12-01: the start is a solid motor (Sounding rockets), as in KSP; tanks and Engine A come with Liquid engines.
+    expect([...start.parts!].sort()).toEqual(['capsule', 'parachute', 'solid-motor']);
     expect(start.sasModes).toEqual(['off', 'hold']);
     expect(start.maneuverNodes).toBe(false);
     expect(start.minThrustLimit).toBe(0.5);
@@ -67,13 +68,17 @@ describe('a new career', () => {
 
   it('refuses a launch it cannot afford, or one too heavy for the launchpad', () => {
     // The funds floor covers a sounding rocket even when the career has nothing left...
-    expect(launchRefusal(careerWorld({ funds: 0 }), sounder(), sim)).toBeNull();
+    expect(launchRefusal(careerWorld({ funds: 0, researched: ['start', 'basics'] }), sounder(), sim)).toBeNull();
     // ...but not anything dearer than the floor.
     const everything = careerWorld({ researched: catalog.tech.map((node) => node.id), funds: 0, launchpadLevel: 3 });
     expect(launchRefusal(everything, starterRocket(), sim)?.kind).toBe('tooExpensive');
-    const rich = careerWorld({ researched: catalog.tech.map((node) => node.id), funds: 1e9 });
-    expect(launchRefusal(rich, starterRocket(), sim)).toMatchObject({ kind: 'tooHeavy', limitKg: catalog.career.launchpad[0]!.massLimitKg });
-    expect(launchRefusal({ ...rich, career: { ...rich.career!, launchpadLevel: 3 } }, starterRocket(), sim)).toBeNull();
+    // The launch mass limit comes from research (2026-12-01): Sounding rockets allow 30 t, Bigger launchpad 80 t.
+    const pads = new Set(['launchpad2', 'launchpad3', 'launchpad4', 'launchpad5']);
+    const rich = careerWorld({ researched: catalog.tech.map((node) => node.id).filter((id) => !pads.has(id)), funds: 1e9 });
+    const heavy = resizeTank(starterRocket(), catalog, 'stage-1-tank', { diameterM: 2.5 });
+    expect(designCost(heavy, catalog).massKg).toBeGreaterThan(30_000);
+    expect(launchRefusal(rich, heavy, sim)).toMatchObject({ kind: 'tooHeavy', limitKg: 30_000 });
+    expect(launchRefusal({ ...rich, career: { ...rich.career!, researched: [...rich.career!.researched, 'launchpad2'] } }, heavy, sim)).toBeNull();
   });
 
   it('pays for a launch with the design’s full cost', () => {
@@ -87,16 +92,18 @@ describe('a new career', () => {
 
 describe('research', () => {
   it('spends science and unlocks what the node gives', () => {
-    const world = careerWorld({ science: 20 });
+    // Staging comes after Liquid engines and costs 5 science (2026-12-01).
+    const world = careerWorld({ science: 20, researched: ['start', 'basics'] });
     const after = applyCommand(world, { type: 'research', techId: 'staging' }, sim).world;
-    expect(after.career!.science).toBe(20 - 15);
+    expect(after.career!.science).toBe(20 - 5);
     expect(after.career!.researched).toContain('staging');
     expect(allowed(after.career, catalog).parts!.has('decoupler')).toBe(true);
   });
 
   it('is refused without the science or the earlier nodes, and changes nothing', () => {
-    const poor = careerWorld({ science: 1 });
-    expect(researchBlocker(poor.career!, 'staging', catalog)).toMatch(/Needs 15 science/);
+    const poor = careerWorld({ science: 1, researched: ['start', 'basics'] });
+    expect(researchBlocker(poor.career!, 'staging', catalog)).toMatch(/Needs 5 science/);
+    expect(researchBlocker(careerWorld({ science: 1000 }).career!, 'staging', catalog)).toMatch(/Needs Liquid engines first/);
     expect(applyCommand(poor, { type: 'research', techId: 'staging' }, sim).world).toBe(poor);
     const rich = careerWorld({ science: 1000 });
     expect(researchBlocker(rich.career!, 'heavyTankage', catalog)).toMatch(/Needs Wider tanks and Staging first/);

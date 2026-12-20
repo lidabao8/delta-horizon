@@ -3,7 +3,7 @@ import { parseBlueprint } from './blueprintSchema';
 import { DataError } from './errors';
 
 const valid = (): any => ({
-  formatVersion: 4,
+  formatVersion: 5,
   name: 'Hopper',
   parts: [
     { id: 'capsule', partId: 'capsule', attachedTo: null },
@@ -46,7 +46,7 @@ describe('parseBlueprint', () => {
 
   it('rejects an unknown format version', () => {
     const raw = valid();
-    raw.formatVersion = 5;
+    raw.formatVersion = 6;
     expect(issuesOf(raw)).toMatch(/^formatVersion: /);
   });
 

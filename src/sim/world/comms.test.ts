@@ -4,7 +4,7 @@ import { newCareer } from '../career/state';
 import { subjectPayout, transmitShare } from '../career/experiments';
 import { payRecovery } from '../career/update';
 import { starterRocket } from '../testing/catalog';
-import { probeDesign, probeInOrbit } from '../testing/probes';
+import { probeDesign, probeInOrbit, probeInOrbitOut } from '../testing/probes';
 import { testSim } from '../testing/sim';
 import { vesselAssembly } from '../vessel/merged';
 import { withStoredPlaces } from '../vessel/placement';
@@ -33,7 +33,8 @@ describe('the comm network', () => {
     expect(link(near.world, near.vesselId).state).toBe('linked');
     const farCore = probeInOrbit(sim, probeDesign(sim), 'rust', 1e5);
     expect(link(farCore.world, farCore.vesselId).state).toBe('range');
-    const farDish = probeInOrbit(sim, probeDesign(sim, ['dish-antenna']), 'rust', 1e5);
+    // The dish unfolds (2026-11-30); out, it reaches Rust.
+    const farDish = probeInOrbitOut(sim, probeDesign(sim, ['dish-antenna']), 'rust', 1e5);
     expect(link(farDish.world, farDish.vesselId).state).toBe('linked');
   });
 

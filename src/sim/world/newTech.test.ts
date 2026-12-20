@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { G0_MS2 } from '../constants';
 import type { Blueprint } from '../data/blueprintSchema';
 import { powerSummary } from '../power/summary';
-import { probeInOrbit } from '../testing/probes';
+import { probeInOrbit, probeInOrbitOut } from '../testing/probes';
 import { testSim } from '../testing/sim';
 import { blueprintFromStack } from '../vessel/blueprint';
 import { vesselAssembly } from '../vessel/merged';
@@ -124,7 +124,8 @@ describe('the nuclear engine’s heat (Milestone 12t)', () => {
   /** A nuclear stage in orbit burning at full throttle for `seconds`, with `radiators` mirrored pairs; the peak heat and whether a part was lost. */
   function burn(radiators: number, seconds: number): { peak: number; lost: boolean } {
     const design = craft([['tank', 'tank', { diameterM: 1.25, lengthM: 4 }], ['engine', 'engine-n']], Array.from({ length: radiators }, () => 'radiator'));
-    const made = probeInOrbit(sim, design, 'cradle', 400_000);
+    // Radiators unfold (2026-11-30): out, as a player sets them before a long burn.
+    const made = probeInOrbitOut(sim, design, 'cradle', 400_000);
     let world = stepWorld({ ...made.world, vessels: [{ ...activeVessel(made.world)!, sasMode: 'off' }] }, [{ type: 'setThrottle', value: 1 }, { type: 'stage' }], sim).world;
     let peak = 0;
     let lost = false;
@@ -171,13 +172,13 @@ describe('the inflatable heat shield (Milestone 12t)', () => {
     return { events, peakHeat, landed, speedAt10kmMS };
   }
 
-  it('inflates with the stage key: the part is 4 m across, with the same mass', () => {
+  it('inflates with the stage key: the part is 3.25 m across (4 m before the 2026-11-30 0.8 scale), with the same mass', () => {
     const pod = stack('Entry pod', [['shield', 'inflatable-shield'], ...capsuleParts]);
     const world = spawnInFlight(emptyWorld(), pod, 'cradle', { r: { x: 0, y: 640_000 + 300_000 }, v: { x: 2_200, y: 0 } }, 0, sim).world;
     const before = vesselAssembly(activeVessel(world)!, catalog).allParts.find((part) => part.instanceId === 'shield')!;
     const after = vesselAssembly(activeVessel(tickWorld(world, [{ type: 'stage' }], sim).world)!, catalog).allParts.find((part) => part.instanceId === 'shield')!;
-    expect(before.diameterM).toBe(1.25);
-    expect(after.diameterM).toBe(4);
+    expect(before.diameterM).toBe(1);
+    expect(after.diameterM).toBe(3.25);
     expect(after.dryMassKg).toBe(before.dryMassKg);
   });
 

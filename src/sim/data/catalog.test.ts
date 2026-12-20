@@ -22,68 +22,24 @@ describe('loadCatalog with the real data files', () => {
   const catalog = testCatalog();
 
   it('loads the five Milestone 1 parts, the two Milestone 2 engines, the three Milestone 3 parts, the Milestone 7 parts and the gimbal engine', () => {
+    // Pinned, in file order (the builder lists parts in this order); the newer parts sit beside their kind.
     expect(catalog.partList.map((part) => part.id)).toEqual([
-      'capsule',
-      'tank',
-      'engine-a',
-      'engine-g',
-      'decoupler',
-      'parachute',
-      'engine-v',
-      'engine-l',
-      'radial-decoupler',
-      'landing-leg',
-      'drogue-chute',
-      'solid-motor',
-      // Milestone 12t: heavy, nuclear and electric engines.
-      'engine-h',
-      'engine-n',
-      'engine-ion',
-      'engine-rj',
-      'fairing',
-      'strut',
-      'heat-shield',
-      'inflatable-shield',
-      'nose-cone',
-      'adapter',
-      'reaction-wheel',
-      // Milestone UX: launch clamps and lights.
-      'launch-clamp',
-      'light',
-      'rcs-block',
-      'docking-port',
-      'side-docking-port',
-      // Milestone 8: the instruments, small parts that sit inside a host part.
-      'thermometer',
-      'barometer',
-      'magnetometer',
-      'seismometer',
-      // Milestone 9: probes, power and radio.
-      'probe-core',
-      'battery-pack',
-      'battery-cell',
-      'solar-cells',
-      'fuel-cell',
-      'whip-antenna',
-      'solar-array',
-      'solar-array-large',
-      'rtg',
-      'reactor',
-      'radiator',
-      'long-antenna',
-      'dish-antenna',
-      'relay-dish',
-      'small-relay',
-      'cryo-tank',
-      'sphere-tank',
-      'inflatable-tank',
-      'fusion-drive',
-      'fusion-torch',
-      'atmo-scoop',
-      'mag-scoop',
-      'cryo-cooler',
+      'capsule', 'tank', 'engine-a', 'engine-g', 'decoupler', 'parachute', 'engine-v', 'engine-l', 'radial-decoupler',
+      'radial-mount', 'landing-leg', 'drogue-chute', 'solid-motor', 'engine-h', 'engine-n', 'engine-ion', 'engine-rj',
+      'fairing', 'strut', 'truss', 'girder', 'box-frame', 'pipe', 'hull-panel', 'foil-panel', 'heat-shield',
+      'inflatable-shield', 'nose-cone', 'adapter', 'reaction-wheel', 'launch-clamp', 'light', 'rcs-block',
+      'docking-port', 'side-docking-port', 'thermometer', 'barometer', 'magnetometer', 'medium-sampler',
+      'deep-field-camera', 'seismometer', 'probe-core', 'battery-pack', 'battery-cell', 'solar-cells', 'fuel-cell',
+      'whip-antenna', 'solar-array', 'solar-array-large', 'rtg', 'reactor', 'radiator', 'long-antenna', 'dish-antenna',
+      'relay-dish', 'small-relay', 'cryo-tank', 'sphere-tank', 'inflatable-tank', 'fusion-drive', 'fusion-torch',
+      'atmo-scoop', 'mag-scoop', 'cryo-cooler', 'penning-trap-1', 'penning-trap-2', 'penning-trap-3',
+      'accelerator-ring-1', 'accelerator-ring-2', 'accelerator-ring-3', 'accelerator-ring-4', 'accelerator-ring-5',
+      'accelerator-ring-6', 'fusion-power-plant', 'antimatter-reactor', 'catalyzed-fusion-drive', 'beam-core-drive',
+      'bussard-ramjet', 'ramjet-field-coil', 'magnetic-sail-coil', 'light-sail', 'light-sail-large', 'laser-array-1',
+      'laser-array-2', 'whipple-shield', 'whipple-shield-large', 'active-dust-shield', 'interstellar-probe-core',
+      'droplet-radiator', 'deep-space-dish',
     ]);
-    expect(catalog.parts['engine-a']?.engine).toEqual({ thrustVacN: 400000, ispVacS: 320, ispSlS: 280 });
+    expect(catalog.parts['engine-a']?.engine).toEqual({ thrustVacN: 400000, ispVacS: 320, ispSlS: 280, gimbalDeg: 3 });
     expect(catalog.parts['capsule']?.command?.torqueNm).toBe(5000);
   });
 
@@ -107,7 +63,8 @@ describe('loadCatalog with the real data files', () => {
   });
 
   it('loads the tuning constants', () => {
-    expect(catalog.tuning.sideDragCoefficient).toBe(1);
+    // 1 before the 2026-11-30 0.8 scale, which divided every drag coefficient by 0.64.
+    expect(catalog.tuning.sideDragCoefficient).toBe(1.5625);
     expect(catalog.tuning.physicsWarpLevels).toEqual([1, 2, 3, 4, 8, 16]);
     expect(catalog.tuning.fastWarp).toEqual({ enginesUpToFactor: 4, dropToFactor: 4, dropWithinImpactS: 10, dropBelowM: 500 });
     expect(catalog.tuning.railsWarpLevels).toEqual([100, 1000, 10000, 100000, 1000000]);

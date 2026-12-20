@@ -15,7 +15,8 @@ describe('resizable, tapering stack decouplers', () => {
     expect(sizeOf(design).dryMassKg).toBe(def.dryMassKg);
     const wide = sizeOf(resizeTank(design, catalog, decoupler.id, { diameterM: 2.5 }));
     expect(wide.diameterM).toBe(2.5);
-    expect(wide.dryMassKg).toBeCloseTo(def.dryMassKg * 4, 6);
+    // 2.5 m against the catalog's 1 m at the same height: 6.25 times the volume.
+    expect(wide.dryMassKg).toBeCloseTo(def.dryMassKg * (2.5 / def.diameterM) ** 2, 6);
   });
 
   it('tapers (clamped to 40–100%), back to a cylinder at 100%, and ignores parts that cannot taper', () => {
@@ -31,7 +32,7 @@ describe('resizable, tapering stack decouplers', () => {
   it('survives saving and loading, and refuses a taper on a part that is not a stack decoupler', () => {
     const tapered = setTaper(resizeTank(design, catalog, decoupler.id, { diameterM: 2 }), catalog, decoupler.id, 0.75);
     const loaded = deserializeDesign(JSON.parse(JSON.stringify(serializeDesign(tapered))), catalog, 'test');
-    expect(loaded.parts.find((p) => p.id === decoupler.id)!.params).toEqual({ diameterM: 2, lengthM: 0.2, topFraction: 0.75 });
+    expect(loaded.parts.find((p) => p.id === decoupler.id)!.params).toEqual({ diameterM: 2, lengthM: 0.25, topFraction: 0.75 });
     const engine = design.parts.find((part) => catalog.parts[part.partId]?.engine)!;
     const raw = JSON.parse(JSON.stringify(serializeDesign(design)));
     const bad = raw.blueprint.parts.find((p: { id: string }) => p.id === engine.id);

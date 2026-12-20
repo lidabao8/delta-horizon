@@ -15,14 +15,20 @@ import { joinRecords } from './dock';
 /** Milestone 7b step B4: two ports meeting slowly and straight dock. */
 
 const sim = simWithRootBody({ mu: 0, atmosphere: null, rotationRateRadS: 0 });
+/**
+ * The same without the soft pull between ports (2026-11-30), which nudges only the flown vessel and so adds momentum on purpose:
+ * with it out, the step that docks shows the dock's own momentum balance.
+ */
+const { attractDistanceM: _range, attractAccelMS2: _pull, ...dockingWithoutPull } = sim.catalog.tuning.docking ?? {};
+const noPull = { ...sim, catalog: { ...sim.catalog, tuning: { ...sim.catalog.tuning, docking: dockingWithoutPull } } } as typeof sim;
 const BASE_Y = 7.4e6;
 const noseToNose = (extra: Partial<Approach> = {}): Approach => ({ host: tug(), partner: tug({ name: 'Visitor' }), hostPort: 'port', partnerPort: 'port', ...extra });
 
-function run(world: WorldState, steps: number, commands: (step: number) => Command[] = () => []) {
+function run(world: WorldState, steps: number, commands: (step: number) => Command[] = () => [], context = sim) {
   let current = world;
   const events: SimEvent[] = [];
   for (let i = 0; i < steps; i += 1) {
-    const result = stepWorld(current, commands(i), sim);
+    const result = stepWorld(current, commands(i), context);
     current = result.world;
     events.push(...result.events);
   }
@@ -47,8 +53,8 @@ function totals(world: WorldState) {
 
 describe('capture', () => {
   it('two ports meeting at 0.3 m/s dock: one vessel, the flown one, momentum kept', () => {
-    const start = approach(sim, noseToNose({ hostRateRadS: 0.004, partnerRateRadS: -0.006 }));
-    const { world, events } = run(start, 90);
+    const start = approach(noPull, noseToNose({ hostRateRadS: 0.004, partnerRateRadS: -0.006 }));
+    const { world, events } = run(start, 90, () => [], noPull);
     expect(docked(events)).toHaveLength(1);
     expect(world.vessels).toHaveLength(1);
     const vessel = activeVessel(world)!;
@@ -56,8 +62,8 @@ describe('capture', () => {
     expect(vessel.docked).toHaveLength(1);
     // Momentum just before and just after the dock.
     const at = docked(events)[0]!.timeS;
-    const before = run(start, Math.round(at * 60) - 1).world;
-    const after = run(before, 1).world;
+    const before = run(start, Math.round(at * 60) - 1, () => [], noPull).world;
+    const after = run(before, 1, () => [], noPull).world;
     expect(after.vessels).toHaveLength(1);
     const b = totals(before);
     const a = totals(after);

@@ -7,6 +7,7 @@ import { emptyWorld } from '../world/state';
 import { launchDesign } from './launch';
 import { newCareer } from './state';
 import { allowed, researchBlocker } from './tech';
+import { scaleBlueprintMetres } from '../data/blueprintSchema';
 
 /**
  * Milestone 3b step 1 adds two tech nodes. A career saved before that (a
@@ -48,14 +49,19 @@ describe('a career saved before Milestone 3b', () => {
     // Save format 13 (Milestone 8) added the experiment lists; format 18 (Milestone KS) turned them and the situation lists into
     // science collected per subject; nothing else changed in it.
     const { recorded: _r, returned: _t, ...kept } = before.world['career'] as Record<string, unknown>;
-    expect(again.world['career']).toEqual({ ...kept, scienceCollected: {} });
+    // Format 19 (2026-12-01) put the solid-motor start first and kept the old start's long tanks (liquidBasics).
+    const researched = (kept['researched'] as string[]) ?? [];
+    expect(again.world['career']).toEqual({ ...kept, researched: ['start', ...researched, 'liquidBasics'], scienceCollected: {} });
     // Save format 8 (Milestone 7) gave vessels an RCS input and a list of nodes in place of the one node, format 9
     // docked partners and a control part, format 10 switched-off engines; the rest is as saved.
     // Save format 11 (Milestone 5b) made the blueprints format 3, which changes only their version number; format 12 gave each part a place.
-    const asSaved = (again.world.vessels as any[]).map(({ translate: _t, nodes, docked: _d, controlPartId: _c, disabledEngines: _e, science: _sc, ...vessel }: any) => ({ ...vessel, node: nodes[0] ?? null, blueprint: { ...vessel.blueprint, formatVersion: 2, parts: vessel.blueprint.parts.map(({ place: _p, ...part }: any) => part) } }));
-    expect(asSaved).toEqual(before.world.vessels);
+    // Design format 5 (2026-11-30) scaled old blueprints by 0.8, and version 19 clamped propellant to the new tanks: both have
+    // their own tests, so blueprint sizes and propellant are compared as those migrations leave them.
+    const asSaved = (again.world.vessels as any[]).map(({ translate: _t, nodes, docked: _d, controlPartId: _c, disabledEngines: _e, science: _sc, propellant: _pr, ...vessel }: any) => ({ ...vessel, node: nodes[0] ?? null, blueprint: { ...vessel.blueprint, formatVersion: 2, parts: vessel.blueprint.parts.map(({ place: _p, ...part }: any) => part) } }));
+    const scaled = (before.world.vessels as any[]).map(({ propellant: _pr, ...vessel }: any) => ({ ...vessel, blueprint: { ...scaleBlueprintMetres(vessel.blueprint, 0.8), formatVersion: 2 } }));
+    expect(asSaved).toEqual(scaled);
     const career = loaded.world.career!;
-    expect(career.researched).toEqual(['basics', 'staging', 'sas', 'tankage']);
+    expect(career.researched).toEqual(['start', 'basics', 'staging', 'sas', 'tankage', 'liquidBasics']);
     const rules = allowed(career, sim.catalog);
     for (const part of ['radial-decoupler', 'landing-leg', 'nose-cone']) expect(rules.parts!.has(part)).toBe(false);
   });

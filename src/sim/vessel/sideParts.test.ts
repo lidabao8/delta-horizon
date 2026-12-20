@@ -15,6 +15,8 @@ import { spawnInFlight } from '../world/spawn';
 import { activeVessel, emptyWorld } from '../world/state';
 import { engineLit } from '../world/advanceVessel';
 import { stepWorld } from '../world/step';
+import { BLUEPRINT_FORMAT_VERSION } from '../data/blueprintSchema';
+import { expectScaledFromOld } from '../testing/migrated';
 
 /**
  * Milestone 3, step 1: blueprint format 2 (side nodes, mirror twins, stored
@@ -146,10 +148,11 @@ describe('spawning and the stage key', () => {
 });
 
 describe('design files', () => {
-  it('a version 1 design file migrates to the starter rocket as it is now', () => {
-    const design = deserializeDesign(fixture('design-v1.json'), catalog, 'design-v1.json');
-    expect(design).toEqual(starterRocket());
-    expect(design.formatVersion).toBe(4);
+  it('a version 1 design file migrates to the old starter rocket, scaled by format 5', () => {
+    const raw = fixture('design-v1.json');
+    const design = deserializeDesign(raw, catalog, 'design-v1.json');
+    // The old Lumen Starter, scaled 0.8 by format 5 (the starter rocket has since changed, so it is not compared with it).
+    expectScaledFromOld(raw.blueprint ?? raw, design, catalog);
   });
 
   it('a version 5 save loads with every vessel staged and its engine state kept', () => {
@@ -158,7 +161,7 @@ describe('design files', () => {
     expect(stagingIssues(vessel.blueprint, catalog)).toEqual([]);
     // The first-stage engine was lit; the next press drops the first stage.
     expect(vessel.nextStage).toBe(1);
-    expect(vessel.blueprint.formatVersion).toBe(4);
+    expect(vessel.blueprint.formatVersion).toBe(BLUEPRINT_FORMAT_VERSION);
   });
 });
 

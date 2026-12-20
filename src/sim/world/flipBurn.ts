@@ -389,14 +389,14 @@ export function brakeAtS(vessel: VesselState, program: FlipBurnProgram, timeS: n
   const body = getBody(sim.bodies, vessel.bodyId);
   const epoch = { r: motion.r0, v: motion.v0 };
   const horizonS = searchBrake(epoch, motion.t0, null, vessel.bodyId, program, accelMS2, spoolS, sim, true).horizonS;
-  const window = Number.isFinite(horizonS) && horizonS > 0 ? Math.max(0, Math.floor((timeS - motion.t0) / horizonS)) : 0;
-  const key = `${program.bodyId}|${program.cruiseMS}|${accelMS2}|${spoolS}|${window}`;
+  const windowIndex = Number.isFinite(horizonS) && horizonS > 0 ? Math.max(0, Math.floor((timeS - motion.t0) / horizonS)) : 0;
+  const key = `${program.bodyId}|${program.cruiseMS}|${accelMS2}|${spoolS}|${windowIndex}`;
   const cached = brakeCache.get(motion);
   let atS: number | null;
   if (cached && cached.key === key) atS = cached.atS;
   else {
-    const anchorS = motion.t0 + window * horizonS;
-    const start = window === 0 ? epoch : propagateKepler(epoch, body.mu, anchorS - motion.t0);
+    const anchorS = motion.t0 + windowIndex * horizonS;
+    const start = windowIndex === 0 ? epoch : propagateKepler(epoch, body.mu, anchorS - motion.t0);
     atS = searchBrake(start, anchorS, horizonS, vessel.bodyId, program, accelMS2, spoolS, sim).atS;
     brakeCache.set(motion, { key, atS });
   }

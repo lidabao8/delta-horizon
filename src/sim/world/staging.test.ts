@@ -133,8 +133,8 @@ describe('stage separation', () => {
     const kept = activeVessel(world)!;
     const debris = world.vessels.find((vessel) => vessel.isDebris)!;
 
-    // Stage 1: decoupler, a 2 m × 4 m tank (full) and an engine.
-    const discarded = 50 + 700 + Math.PI * 4 * 1000 * 1.1;
+    // Stage 1: decoupler, a 1.75 m × 5 m tank (full, 12.5% structure) and Engine A (1,500 kg).
+    const discarded = 50 + 1500 + Math.PI * 0.875 ** 2 * 5 * 1000 * 1.125;
     expect(massOf(debris)).toBeCloseTo(discarded, 6);
     expect(massOf(kept)).toBeCloseTo(whole - discarded, 6);
 

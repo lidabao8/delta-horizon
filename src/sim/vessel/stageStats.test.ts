@@ -143,7 +143,7 @@ describe('thrust that misses the centre of mass', () => {
 
   it('puts the centre of thrust between the engines, weighted by thrust', () => {
     const one = vesselStats(staged(boosterRocket({ sides: ['left'] }), catalog), catalog, { gravityMS2: 9.81 });
-    const boosterAcrossM = 0.625 + 0.3 + 0.5;
+    const boosterAcrossM = 0.625 + 0.25 + 0.5; // core tank's side, the 0.25 m radial decoupler, the booster's radius
     expect(one.stages[0]!.thrustAcrossM).toBeCloseTo(boosterAcrossM / 2, 12);
     expect(vesselStats(staged(boosterRocket(), catalog), catalog, { gravityMS2: 9.81 }).stages[0]!.thrustAcrossM).toBeCloseTo(0, 12);
   });

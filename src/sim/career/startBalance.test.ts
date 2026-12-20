@@ -10,7 +10,7 @@ import { newCareer } from './state';
 
 /**
  * 2026-12-01: a Science or Career game starts with a solid motor, as KSP's does. Flown with the scripted pilot, at real propellant
- * densities: the start's biggest rocket stays in the air (as KSP's first hop does), one Engine A stage never reaches orbit, two do
+ * densities (by the kick-and-coast ascent or a pitch program, whichever does better): the start's biggest rocket stays in the air (as KSP's first hop does), one Engine A stage never reaches orbit, two do
  * once Staging is researched, and the tutorial's loaned rocket still does.
  */
 const sim = testSim();
@@ -35,6 +35,12 @@ function bestPeriapsisKm(design: Blueprint, researched: string[]): number {
   for (const kick of [60, 100, 140, 180]) {
     const pilot = new Pilot(launchDesign(world(researched), design, 'cradle', sim), sim);
     pilot.flyToOrbit(kick, { apoapsisM: 80_000, periapsisM: 71_000 });
+    if (pilot.flying) best = Math.max(best, (pilot.read().periapsisAltitudeM ?? -Infinity) / 1000);
+  }
+  // A pitch program too, as a player flies a weak upper stage (the 2026-12-19 starter's).
+  for (const turnEndM of [40_000, 50_000]) {
+    const pilot = new Pilot(launchDesign(world(researched), design, 'cradle', sim), sim);
+    pilot.flyToOrbitProgram({ apoapsisM: 80_000, periapsisM: 71_000, turnEndM });
     if (pilot.flying) best = Math.max(best, (pilot.read().periapsisAltitudeM ?? -Infinity) / 1000);
   }
   return best;

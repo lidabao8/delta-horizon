@@ -52,9 +52,10 @@ describe('Science mode (8f)', () => {
   });
 
   it('research still costs science', () => {
+    // Liquid engines (15 science) come first since 2026-12-01.
     const world = { ...scienceWorld(), career: { ...scienceWorld().career!, science: 100 } };
-    const after = applyCommand(world, { type: 'research', techId: 'staging' }, sim).world;
-    expect(after.career!.researched).toContain('staging');
+    const after = applyCommand(world, { type: 'research', techId: 'basics' }, sim).world;
+    expect(after.career!.researched).toContain('basics');
     expect(after.career!.science).toBe(85);
   });
 });

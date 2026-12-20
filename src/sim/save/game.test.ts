@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { scaleBlueprintMetres } from '../data/blueprintSchema';
 import { DataError } from '../data/errors';
 import { starterRocket, testCatalog } from '../testing/catalog';
 import { testSim } from '../testing/sim';
@@ -21,7 +22,8 @@ function busyWorld(): WorldState {
   const script = (tick: number): Command[] => {
     if (tick === 0) return [{ type: 'stage' }, { type: 'setThrottle', value: 1 }];
     if (tick === 200) return [{ type: 'setSteer', value: -1 }];
-    if (tick === 280) return [{ type: 'setSteer', value: 0 }, { type: 'setSasMode', mode: 'prograde' }];
+    // A short kick: the heavier 2026-12-19 starter turns further for the same steer, and the old 80-tick kick crashed it.
+    if (tick === 235) return [{ type: 'setSteer', value: 0 }, { type: 'setSasMode', mode: 'prograde' }];
     if (tick === 2400) return [{ type: 'stage' }];
     if (tick === 2500) return [{ type: 'setThrottle', value: 0.4 }, { type: 'setNode', timeS: 400, progradeMS: 120, radialMS: -15 }];
     return [];
@@ -124,7 +126,14 @@ describe('old save versions', () => {
     world && {
       ...world,
       career: null,
-      vessels: world.vessels.map(({ engineIgnited: _gone, ...vessel }: any) => ({ ...vessel, records: [], fundedShare: 1 })),
+      // Format 5 (2026-11-30) scaled every old blueprint's sizes by 0.8; version 19 then clamped propellant to the new tanks,
+      // checked on its own below.
+      vessels: world.vessels.map(({ engineIgnited: _gone, propellant: _p, ...vessel }: any) => ({
+        ...vessel,
+        blueprint: { ...scaleBlueprintMetres(vessel.blueprint, 0.8), formatVersion: vessel.blueprint.formatVersion },
+        records: [],
+        fundedShare: 1,
+      })),
     };
   /**
    * A loaded world with the additions of versions 6, 7 and 8 taken out again: no
@@ -134,7 +143,7 @@ describe('old save versions', () => {
   const asBefore6 = (world: any): any =>
     world && {
       ...Object.fromEntries(Object.entries(world).filter(([key]) => key !== 'warpTarget' && key !== 'target' && key !== 'rules')),
-      vessels: world.vessels.map(({ nextStage: _n, legs: _l, translate: _t, nodes, docked: _d, controlPartId: _c, disabledEngines: _e, science: _sc, ...vessel }: any) => ({
+      vessels: world.vessels.map(({ nextStage: _n, legs: _l, translate: _t, nodes, docked: _d, controlPartId: _c, disabledEngines: _e, science: _sc, propellant: _p, ...vessel }: any) => ({
         ...vessel,
         node: nodes[0] ? { timeS: nodes[0].timeS, progradeMS: nodes[0].progradeMS, radialMS: nodes[0].radialMS, remaining: nodes[0].remaining } : null,
         blueprint: { ...vessel.blueprint, formatVersion: 1, parts: vessel.blueprint.parts.map(({ stage: _s, place: _p, ...part }: any) => part) },
@@ -153,6 +162,9 @@ describe('old save versions', () => {
     // A vessel whose engine was lit is past that engine's stage; debris is at 0.
     raw.world.vessels.forEach((vessel: any, index: number) => {
       const migrated = loaded.world.vessels[index]!;
+      // Each tank keeps what it held, up to its capacity at today's density (version 19).
+      expect(Object.keys(migrated.propellant).sort()).toEqual(Object.keys(vessel.propellant).sort());
+      for (const [id, kg] of Object.entries(migrated.propellant)) expect(kg).toBeLessThanOrEqual(vessel.propellant[id]);
       if (vessel.isDebris) expect(migrated.nextStage).toBe(0);
       else if (vessel.engineIgnited) expect(migrated.nextStage).toBeGreaterThan(0);
       expect(migrated.legs).toEqual({ deployed: true, changedAtS: null });

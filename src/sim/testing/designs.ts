@@ -47,7 +47,8 @@ export const lumenRocket = (name: string, landerThrust: number): Blueprint =>
     ['stage-2-tank', 'tank', { diameterM: 1.25, lengthM: 4 }],
     ['stage-2-engine', 'engine-a'],
     ['decoupler-1', 'decoupler'],
-    ['stage-1-tank', 'tank', { diameterM: 1.25, lengthM: 10 }],
+    // 9.5 m, the longest tank since the 2026-11-30 0.8 scale (it was 10 m, which no launch check accepts now).
+    ['stage-1-tank', 'tank', { diameterM: 1.25, lengthM: 9.5 }],
     ['stage-1-engine', 'engine-a'],
   ]);
 

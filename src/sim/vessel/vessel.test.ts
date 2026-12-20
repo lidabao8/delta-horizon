@@ -90,12 +90,12 @@ describe('blueprints', () => {
     const wide = readRawStarterRocket();
     wide.parts[8].params.diameterM = 6;
     expect(() => parseDesign(wide, catalog, 'test')).toThrow(
-      /parts\[8\] \(stage-1-tank\)\.params\.diameterM: must be between 0\.6 and 5 m \(got 6\)/,
+      /parts\[8\] \(stage-1-tank\)\.params\.diameterM: must be between 0\.5 and 4 m \(got 6\)/,
     );
 
     const long = readRawStarterRocket();
     long.parts[8].params.lengthM = 0.1;
-    expect(() => parseDesign(long, catalog, 'test')).toThrow(/lengthM: must be between 0\.5 and 12 m/);
+    expect(() => parseDesign(long, catalog, 'test')).toThrow(/lengthM: must be between 0\.375 and 9\.5 m/);
 
     const resizedCapsule = readRawStarterRocket();
     resizedCapsule.parts[0].params = { diameterM: 2 };
@@ -141,18 +141,20 @@ describe('assemble', () => {
 
   it('uses the part’s default size when a tank has no parameters', () => {
     const assembly = assemble(blueprintFromStack('T', [{ id: 't', partId: 'tank' }]), catalog);
-    expect(assembly.core[0]!.diameterM).toBe(1.25);
-    expect(assembly.core[0]!.heightM).toBe(2);
+    // The tank's catalog size: 1 × 1.5 m since the 2026-11-30 0.8 scale.
+    expect(assembly.core[0]!.diameterM).toBe(1);
+    expect(assembly.core[0]!.heightM).toBe(1.5);
   });
 
   it('places parts along the axis from the bottom up', () => {
     const assembly = assemble(singleStage(), catalog);
-    expect(assembly.heightM).toBeCloseTo(1.2 + 2 + 1.5, 12);
-    expect(assembly.core.map((part) => part.bottomM)[0]).toBeCloseTo(3.5, 12);
-    expect(assembly.core.map((part) => part.bottomM).slice(1)).toEqual([1.5, 0]);
-    expect(assembly.core[2]!.centreM).toBe(0.75);
+    // Capsule 1 m, tank 2 m, Engine A 1.25 m tall.
+    expect(assembly.heightM).toBeCloseTo(1 + 2 + 1.25, 12);
+    expect(assembly.core.map((part) => part.bottomM)[0]).toBeCloseTo(3.25, 12);
+    expect(assembly.core.map((part) => part.bottomM).slice(1)).toEqual([1.25, 0]);
+    expect(assembly.core[2]!.centreM).toBe(0.625);
     expect(assembly.maxDiameterM).toBe(1.25);
-    expect(assemble(starterRocket(), catalog).maxDiameterM).toBe(2);
+    expect(assemble(starterRocket(), catalog).maxDiameterM).toBe(1.75);
   });
 
   it('applies the thrust limit to engines only, defaulting to 1', () => {
@@ -229,8 +231,9 @@ describe('massProps', () => {
     const [bounds] = shape;
     expect(bounds!.alongMaxM - bounds!.alongMinM).toBeCloseTo(assembly.heightM, 12);
     expect(bounds!.alongMinM).toBe(-props.comM);
-    expect(bounds!.acrossMinM).toBe(-1);
-    expect(bounds!.acrossMaxM).toBe(1);
+    // Half the 1.75 m first stage.
+    expect(bounds!.acrossMinM).toBe(-0.875);
+    expect(bounds!.acrossMaxM).toBe(0.875);
     expect(bounds!.bottomPartId).toBe('stage-1-engine');
     expect(standingHeightM(assembly, props)).toBe(props.comM);
   });
@@ -328,7 +331,7 @@ describe('vesselStats', () => {
     expect(stats.totalMassKg).toBe(900);
   });
 
-  it('gives the starter rocket the figures in the Milestone 1 plan', () => {
+  it('gives the starter rocket the figures of the 2026-12-19 rebalance', () => {
     const stats = vesselStats(staged(starterRocket(), catalog), catalog, { gravityMS2: CRADLE_GRAVITY });
     expect(stats.stages.map((stage) => stage.engineId)).toEqual([
       'stage-1-engine',
@@ -336,11 +339,12 @@ describe('vesselStats', () => {
       'lander-engine',
     ]);
     const within = 0.03;
-    expect(relativeError(stats.stages[0]!.vacuum.deltaVMS, 2190)).toBeLessThan(within);
-    expect(relativeError(stats.stages[1]!.vacuum.deltaVMS, 1990)).toBeLessThan(within);
-    expect(relativeError(stats.stages[2]!.vacuum.deltaVMS, 2650)).toBeLessThan(within);
-    expect(relativeError(stats.totalMassKg, 25_000)).toBeLessThan(within);
-    expect(relativeError(stats.stages[0]!.seaLevel.twrAtIgnition, 1.4)).toBeLessThan(within);
+    // docs/decisions.md, 2026-12-19: 23.4 t, liftoff TWR 1.52; stages 2,260, 1,750 and 2,990 m/s in vacuum.
+    expect(relativeError(stats.stages[0]!.vacuum.deltaVMS, 2260)).toBeLessThan(within);
+    expect(relativeError(stats.stages[1]!.vacuum.deltaVMS, 1750)).toBeLessThan(within);
+    expect(relativeError(stats.stages[2]!.vacuum.deltaVMS, 2990)).toBeLessThan(within);
+    expect(relativeError(stats.totalMassKg, 23_400)).toBeLessThan(within);
+    expect(relativeError(stats.stages[0]!.seaLevel.twrAtIgnition, 1.52)).toBeLessThan(within);
     // More than the 5.2 km/s the mission is estimated to need.
     expect(stats.totalVacuumDeltaVMS).toBeGreaterThan(5200 * 1.2);
   });
@@ -418,8 +422,8 @@ describe('staging', () => {
     expect(designIssues(upper, catalog)).toEqual([]);
     expect(stackIssues(lower, catalog)).toEqual([]);
     // Parameters survive the split.
-    expect(assemble(lower, catalog).core[1]!.diameterM).toBe(2);
-    expect(assemble(upper, catalog).core[3]!.thrustLimit).toBe(0.1);
+    expect(assemble(lower, catalog).core[1]!.diameterM).toBe(1.75);
+    expect(assemble(upper, catalog).core[2]!.heightM).toBe(3); // the 1 × 3 m lander tank
 
     // The two halves weigh what the whole did.
     const mass = (blueprint: Blueprint): number => {

@@ -68,6 +68,7 @@ const EXPECTED: Record<string, string[]> = {
   tanker: none,
   starter: none,
   nose: none,
-  // The RCS blocks on the core sit against the boosters' tanks.
-  sides: ['bt-l~rcs-block-1', 'bt-r~rcs-block-2'],
+  // The RCS blocks on the core sit against the boosters' tanks; the capsule's side port meets the left booster's nose cone
+  // since the capsule became 1 m tall (2026-11-30).
+  sides: ['nc-l~side-docking-port-1', 'bt-l~rcs-block-1', 'bt-r~rcs-block-2'],
 };

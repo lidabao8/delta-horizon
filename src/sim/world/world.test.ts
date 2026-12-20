@@ -214,7 +214,7 @@ describe('the launch pad', () => {
   });
 
   it('holds the rocket down while thrust is below its weight, draining the tanks', () => {
-    // The starter rocket needs about 70% throttle to lift at sea level.
+    // The starter rocket needs about 66% throttle to lift at sea level (liftoff TWR 1.52).
     const { world, events } = run(onPad(), sim, 600, (step) =>
       step === 0 ? [{ type: 'stage' }, { type: 'setThrottle', value: 0.5 }] : [],
     );
@@ -222,9 +222,10 @@ describe('the launch pad', () => {
     expect(vessel.motion.kind).toBe('landed');
     expect(events.map((event) => event.type)).toEqual(['engineIgnited']);
     const flow = (0.5 * 400_000) / (320 * 9.80665);
-    const full = Math.PI * 1 ** 2 * 4 * 1000;
+    // The first stage's 1.75 × 5 m tank drains; the second stage's 1.25 × 2.75 m tank stays full.
+    const full = Math.PI * 0.875 ** 2 * 5 * 1000;
     expect(vessel.propellant['stage-1-tank']).toBeCloseTo(full - flow * 10, 4);
-    expect(vessel.propellant['stage-2-tank']).toBeCloseTo(Math.PI * 0.625 ** 2 * 4 * 1000, 6);
+    expect(vessel.propellant['stage-2-tank']).toBeCloseTo(Math.PI * 0.625 ** 2 * 2.75 * 1000, 6);
   });
 
   it('lifts off at full throttle, starting with the ground’s velocity', () => {

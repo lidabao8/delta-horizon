@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deserializeSave, serializeSave } from '../save/game';
+import { deserializeSave, SAVE_FORMAT_VERSION, serializeSave } from '../save/game';
 import { TARGET_ID, pairInOrbit } from '../testing/pairs';
 import { capsuleOnly, testSim } from '../testing/sim';
 import { applyCommand, type Command } from './commands';
@@ -93,7 +93,7 @@ describe('a format 8 save with every new field', () => {
     };
     const saved = JSON.parse(JSON.stringify(serializeSave({ world, revertToLaunch: world, revertToBuilder: null }, sim.catalog)));
     // Saved in the current format (10 since Milestone 7b), which keeps every format 8 field.
-    expect(saved.formatVersion).toBe(16);
+    expect(saved.formatVersion).toBe(SAVE_FORMAT_VERSION);
     const loaded = deserializeSave(saved, sim.catalog, 'test');
     expect(loaded.world).toEqual(world);
     expect(JSON.stringify(loaded.world)).toBe(JSON.stringify(world));

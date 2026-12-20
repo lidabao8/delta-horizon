@@ -49,7 +49,7 @@ describe('refuelling across a dock', () => {
 describe('the career', () => {
   it('the Docking node: ports, RCS and the target modes, after Orbital navigation and a first orbit; nothing else needs it', () => {
     const node = sim.catalog.tech.find((candidate) => candidate.id === 'docking')!;
-    expect(node.costScience).toBe(60);
+    expect(node.costScience).toBe(160); // 60 before Milestone X's bigger tree
     expect(node.requires).toEqual(['navigation']);
     expect(node.requiresMilestones).toEqual(['orbit']);
     expect(node.unlocks.parts).toEqual(['docking-port', 'side-docking-port', 'rcs-block']);

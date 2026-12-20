@@ -168,6 +168,64 @@ export class Pilot {
     this.note('in orbit');
   }
 
+  /**
+   * From the pad to orbit on a pitch program, as a player flies a rocket whose upper stage pushes less than its weight
+   * (2026-12-20; `flyToOrbit`'s kick-and-coast leaves such a stage too little time at apoapsis). The nose follows the
+   * program east, from straight up at `turnStartM` to level at `turnEndM` (a square-root curve), on full throttle until the
+   * apoapsis reaches `apoapsisM`. It coasts prograde and starts the circularizing burn, held level, half its estimated burn
+   * time before apoapsis, burning until the periapsis reaches `periapsisM`.
+   */
+  flyToOrbitProgram({
+    apoapsisM = 85_000,
+    periapsisM = 75_000,
+    turnStartM = 1000,
+    turnEndM = 45_000,
+  }: { apoapsisM?: number; periapsisM?: number; turnStartM?: number; turnEndM?: number } = {}): void {
+    this.tick([{ type: 'setSasMode', mode: 'hold' }, { type: 'stage' }, { type: 'setThrottle', value: 1 }]);
+    // East is the way the ground carries the rocket at lift-off.
+    const east = Math.sign(this.read().orbitalProgradeFromVerticalRad ?? 1) || 1;
+    const steerTo = (fromVerticalRad: number): Command => {
+      const errorRad = angleDelta(this.read().noseFromVerticalRad, east * fromVerticalRad);
+      return { type: 'setSteer', value: Math.max(-1, Math.min(1, 3 * errorRad - 3 * this.vessel().angularRateRadS)) };
+    };
+    const programRad = (altitudeM: number): number =>
+      (Math.PI / 2) * Math.sqrt(Math.min(1, Math.max(0, (altitudeM - turnStartM) / (turnEndM - turnStartM))));
+    for (let i = 0; i < 60 * 600 && this.flying && (this.read().apoapsisAltitudeM ?? 0) < apoapsisM; i += 1) {
+      this.tick([steerTo(programRad(this.read().altitudeM)), ...(this.stageDue() ? [{ type: 'stage' } as Command] : [])]);
+    }
+    this.tick([{ type: 'setThrottle', value: 0 }, { type: 'setSteer', value: 0 }, { type: 'setSasMode', mode: 'prograde' }]);
+    this.note('engine cut');
+    const halfBurnS = (): number => {
+      const r = this.read();
+      const body = this.sim.bodies.bodies[r.bodyId]!;
+      const ra = body.radiusM + (r.apoapsisAltitudeM ?? 0);
+      const rp = body.radiusM + (r.periapsisAltitudeM ?? 0);
+      const deltaVMS = Math.sqrt(body.mu / ra) - Math.sqrt(body.mu * (2 / ra - 2 / (ra + rp)));
+      const assembly = assemble(this.vessel().blueprint, this.sim.catalog);
+      const plan = feedPlan(assembly, this.vessel().propellant);
+      let thrustN = 0;
+      let flowKgS = 0;
+      for (const engine of plan.engines) {
+        const def = engine.part.def.engine;
+        if (!def || engine.pool === null || !engineLit(this.vessel(), engine.part)) continue;
+        const thrust = def.thrustVacN * engine.part.thrustLimit;
+        thrustN += thrust;
+        flowKgS += thrust / (def.ispVacS * 9.80665);
+      }
+      if (thrustN <= 0) return 0;
+      const exhaustMS = thrustN / flowKgS;
+      return ((r.massKg * exhaustMS) / thrustN) * (1 - Math.exp(-deltaVMS / exhaustMS)) / 2;
+    };
+    for (let i = 0; i < 60 * 1200 && this.flying && (this.read().timeToApoapsisS ?? 0) > halfBurnS(); i += 1) this.tick();
+    this.note('at apoapsis');
+    this.tick([{ type: 'setSasMode', mode: 'hold' }, { type: 'setThrottle', value: 1 }]);
+    for (let i = 0; i < 60 * 600 && this.flying && (this.read().periapsisAltitudeM ?? -1) < periapsisM; i += 1) {
+      this.tick([steerTo(Math.PI / 2), ...(this.stageDue() ? [{ type: 'stage' } as Command] : [])]);
+    }
+    this.tick([{ type: 'setThrottle', value: 0 }, { type: 'setSteer', value: 0 }]);
+    this.note('in orbit');
+  }
+
   /** Whether the predicted path (no burn planned) meets Lumen's sphere of influence. */
   meetsLumen(): boolean {
     const vessel = this.vessel();

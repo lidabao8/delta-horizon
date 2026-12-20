@@ -100,9 +100,11 @@ describe('ground contact in the world', () => {
     const vessel = activeVessel(world)!;
     expect(vessel.motion.kind).toBe('landed');
     if (vessel.motion.kind === 'landed') expect(vessel.motion.longitudeRad).toBeCloseTo(Math.PI / 2, 6);
-    // It stands on its base: the centre of mass is half a capsule above the ground.
+    // It stands on its base: the centre of mass is half the 1 m capsule above the ground, less the few millimetres of give in
+    // the ground contact (2026-12-12: landed is only a status and moves the capsule not at all, so it rests where it settled).
     const { r } = vesselKinematics(vessel, world.timeS, sim);
-    expect(vlen(r) - cradle.radiusM).toBeCloseTo(0.6, 6);
+    expect(vlen(r) - cradle.radiusM).toBeLessThan(0.5);
+    expect(vlen(r) - cradle.radiusM).toBeGreaterThan(0.5 - 0.01);
     expect(flightReadouts(vessel, world.timeS, sim).altitudeM).toBe(0);
   });
 
@@ -178,8 +180,9 @@ describe('flightReadouts', () => {
 
     const assembly = assemble(starterRocket(), catalog);
     expect(readouts.massKg).toBeCloseTo(massProps(assembly, fullPropellant(assembly)).massKg, 6);
-    expect(readouts.stagePropellantKg).toBeCloseTo(Math.PI * 4 * 1000, 6);
-    expect(readouts.stagePropellantCapacityKg).toBeCloseTo(Math.PI * 4 * 1000, 6);
+    // The first stage's 1.75 × 5 m tank, full.
+    expect(readouts.stagePropellantKg).toBeCloseTo(Math.PI * 0.875 ** 2 * 5 * 1000, 6);
+    expect(readouts.stagePropellantCapacityKg).toBeCloseTo(Math.PI * 0.875 ** 2 * 5 * 1000, 6);
     expect(readouts.airDensityKgM3).toBeCloseTo(1.225, 2);
   });
 

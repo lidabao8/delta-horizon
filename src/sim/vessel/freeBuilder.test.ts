@@ -173,7 +173,8 @@ describe('the free builder: sizes, side parts, overlap and saving', () => {
     expect(mergePiece(root(), piece('tank', TANK), catalog, 0, -(capsuleDef.heightM / 2 + TANK.lengthM / 2 - 0.01))).toMatchObject({ ok: false });
     let rocket = root();
     rocket = put(rocket, 'tank', 0, -(capsuleDef.heightM / 2 + TANK.lengthM / 2), TANK);
-    rocket = put(rocket, 'tank', capsuleDef.diameterM / 2 + 1, -(capsuleDef.heightM / 2 + 1), TANK, 1);
+    // Turned on its side against the first tank's flank (that tank is wider than the 1 m capsule above it).
+    rocket = put(rocket, 'tank', TANK.diameterM / 2 + TANK.lengthM / 2, -(capsuleDef.heightM / 2 + 1), TANK, 1);
     const back = deserializeDesign(JSON.parse(JSON.stringify(serializeDesign(rocket))), catalog, 'free');
     expect(back).toEqual(rocket);
     expect(designIssues(rocket, catalog)).toEqual([]);

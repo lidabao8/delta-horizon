@@ -44,24 +44,24 @@ const booster = (side: 'left' | 'right', alongM = 2, tankLengthM = 3, mirrored =
   ];
 };
 
-const design = (parts: Instance[], name = 'Test'): Blueprint => parseBlueprint({ formatVersion: 4, name, parts }, name);
+const design = (parts: Instance[], name = 'Test'): Blueprint => parseBlueprint({ formatVersion: 5, name, parts }, name);
 const mirrored = (): Blueprint => design([...core(), ...booster('left'), ...booster('right')]);
 const part = (assembly: Assembly, id: string) => assembly.allParts.find((candidate) => candidate.instanceId === id)!;
 
 describe('placing parts in two dimensions', () => {
   it('puts a side part flush against its parent, a side column flush against the decoupler, centred on it', () => {
     const assembly = assemble(mirrored(), catalog);
-    // Core: engine 0–1.5, tank 1.5–5.5, capsule 5.5–6.7.
-    expect(part(assembly, 'core').bottomM).toBe(1.5);
+    // Core: engine 0–1.25, tank 1.25–5.25, capsule 5.25–6.25.
+    expect(part(assembly, 'core').bottomM).toBe(1.25);
     // The decoupler's centre is 2 m below the tank's top, against its 1.25 m side.
-    expect(part(assembly, 'rd-l').centreM).toBe(3.5);
-    expect(part(assembly, 'rd-l').acrossM).toBeCloseTo(0.625 + 0.15, 12);
-    expect(part(assembly, 'rd-r').acrossM).toBeCloseTo(-(0.625 + 0.15), 12);
-    // The 1 m booster tank sits against the 0.3 m decoupler, centred on it, and its column stacks from there.
-    expect(part(assembly, 'bt-l').acrossM).toBeCloseTo(0.775 + 0.15 + 0.5, 12);
-    expect(part(assembly, 'bt-l').bottomM).toBeCloseTo(2, 12);
+    expect(part(assembly, 'rd-l').centreM).toBe(3.25);
+    expect(part(assembly, 'rd-l').acrossM).toBeCloseTo(0.625 + 0.125, 12);
+    expect(part(assembly, 'rd-r').acrossM).toBeCloseTo(-(0.625 + 0.125), 12);
+    // The 1 m booster tank sits against the 0.25 m decoupler, centred on it, and its column stacks from there.
+    expect(part(assembly, 'bt-l').acrossM).toBeCloseTo(0.75 + 0.125 + 0.5, 12);
+    expect(part(assembly, 'bt-l').bottomM).toBeCloseTo(1.75, 12);
     expect(part(assembly, 'be-l').bottomM).toBeCloseTo(0.5, 12);
-    expect(part(assembly, 'nc-l').bottomM).toBeCloseTo(5, 12);
+    expect(part(assembly, 'nc-l').bottomM).toBeCloseTo(4.75, 12);
     expect(part(assembly, 'be-l').acrossM).toBe(part(assembly, 'bt-l').acrossM);
     expect(assembly.columns).toHaveLength(3);
     expect(assembly.columns[1]!.map((p) => p.instanceId)).toEqual(['nc-l', 'bt-l', 'be-l']);
@@ -87,10 +87,10 @@ describe('placing parts in two dimensions', () => {
   it('moves the centre of mass sideways by the hand-worked amount for a one-sided booster', () => {
     const assembly = assemble(design([...core(), ...booster('left', 2, 3, false)]), catalog);
     const props = massProps(assembly, fullPropellant(assembly));
-    const tankKg = Math.PI * 0.5 ** 2 * 3 * 1000 * 1.1; // propellant plus 10% structure
-    const boosterKg = tankKg + 700 + 40; // tank, engine, nose cone, all on the booster's axis
-    const boosterAxisM = 0.625 + 0.3 + 0.5;
-    const expected = (60 * (0.625 + 0.15) + boosterKg * boosterAxisM) / props.massKg;
+    const tankKg = Math.PI * 0.5 ** 2 * 3 * 1000 * 1.125; // propellant plus 12.5% structure
+    const boosterKg = tankKg + 1500 + 40; // tank, engine, nose cone, all on the booster's axis
+    const boosterAxisM = 0.625 + 0.25 + 0.5;
+    const expected = (60 * (0.625 + 0.125) + boosterKg * boosterAxisM) / props.massKg;
     expect(props.comAcrossM).toBeCloseTo(expected, 9);
     expect(props.comAcrossM).toBeGreaterThan(0);
   });
@@ -100,17 +100,18 @@ describe('placing parts in two dimensions', () => {
     const assembly = assemble(
       design([
         { id: 'capsule', partId: 'capsule', attachedTo: null },
-        { id: 'leg', partId: 'landing-leg', attachedTo: { instanceId: 'capsule', node: 'left', alongM: 0.6 } },
+        { id: 'leg', partId: 'landing-leg', attachedTo: { instanceId: 'capsule', node: 'left', alongM: 0.5 } },
       ]),
       catalog,
     );
     const props = massProps(assembly, {});
-    const legAcrossM = 0.625 + 0.2;
+    // Capsule 1 m wide and 1 m tall (800 kg); leg 0.375 m wide and 1.5 m tall (90 kg).
+    const legAcrossM = 0.5 + 0.1875;
     const comAcrossM = (90 * legAcrossM) / 890;
-    expect(props.comM).toBeCloseTo(0.6, 12);
+    expect(props.comM).toBeCloseTo(0.5, 12);
     expect(props.comAcrossM).toBeCloseTo(comAcrossM, 12);
-    const capsule = (800 * (3 * 0.625 ** 2 + 1.2 ** 2)) / 12 + 800 * comAcrossM ** 2;
-    const leg = (90 * (3 * 0.2 ** 2 + 2 ** 2)) / 12 + 90 * (legAcrossM - comAcrossM) ** 2;
+    const capsule = (800 * (3 * 0.5 ** 2 + 1 ** 2)) / 12 + 800 * comAcrossM ** 2;
+    const leg = (90 * (3 * 0.1875 ** 2 + 1.5 ** 2)) / 12 + 90 * (legAcrossM - comAcrossM) ** 2;
     expect(props.inertiaKgM2).toBeCloseTo(capsule + leg, 9);
   });
 });
@@ -125,10 +126,11 @@ describe('drag of side columns', () => {
     const coreAlone = dragProfile(assemble(design(core()), catalog));
     const one = dragProfile(assemble(boosterAlone, catalog));
     const all = dragProfile(assemble(mirrored(), catalog));
-    const decouplerFace = (Math.PI / 4) * 0.3 ** 2;
-    expect(all.noseFirstM2).toBeCloseTo(coreAlone.noseFirstM2 + 2 * one.noseFirstM2 + 2 * 0.6 * decouplerFace, 12);
-    expect(all.tailFirstM2).toBeCloseTo(coreAlone.tailFirstM2 + 2 * one.tailFirstM2 + 2 * 0.8 * decouplerFace, 12);
-    expect(all.sideAreaM2).toBeCloseTo(coreAlone.sideAreaM2 + 2 * one.sideAreaM2 + 2 * 0.3 * 0.8, 12);
+    // The radial decoupler: 0.25 m wide, 0.75 m tall, drag coefficients 0.9375 nose-first and 1.25 tail-first.
+    const decouplerFace = (Math.PI / 4) * 0.25 ** 2;
+    expect(all.noseFirstM2).toBeCloseTo(coreAlone.noseFirstM2 + 2 * one.noseFirstM2 + 2 * 0.9375 * decouplerFace, 12);
+    expect(all.tailFirstM2).toBeCloseTo(coreAlone.tailFirstM2 + 2 * one.tailFirstM2 + 2 * 1.25 * decouplerFace, 12);
+    expect(all.sideAreaM2).toBeCloseTo(coreAlone.sideAreaM2 + 2 * one.sideAreaM2 + 2 * 0.25 * 0.75, 12);
     expect(all.legsNoseFirstM2).toBe(0);
   });
 
@@ -139,9 +141,10 @@ describe('drag of side columns', () => {
       { id: 'leg-r', partId: 'landing-leg', mirror: 'leg-l', attachedTo: { instanceId: 'core', node: 'right', alongM: 3.9 } },
     ]);
     const profile = dragProfile(assemble(legs, catalog));
-    const face = (Math.PI / 4) * 0.4 ** 2;
-    expect(profile.legsNoseFirstM2).toBeCloseTo(2 * 0.6 * face, 12);
-    expect(profile.legsTailFirstM2).toBeCloseTo(2 * 0.8 * face, 12);
+    // The leg: 0.375 m wide, drag coefficients 0.9375 nose-first and 1.25 tail-first.
+    const face = (Math.PI / 4) * 0.375 ** 2;
+    expect(profile.legsNoseFirstM2).toBeCloseTo(2 * 0.9375 * face, 12);
+    expect(profile.legsTailFirstM2).toBeCloseTo(2 * 1.25 * face, 12);
     expect(profile.noseFirstM2).toBe(dragProfile(assemble(design(core()), catalog)).noseFirstM2);
   });
 });

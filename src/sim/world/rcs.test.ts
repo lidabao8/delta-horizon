@@ -224,10 +224,13 @@ describe('RCS counts as thrusting', () => {
 });
 
 describe('the RCS Block part', () => {
-  it('has a specific impulse below every engine, in vacuum and at sea level', () => {
+  it('has a specific impulse below every liquid engine, in vacuum and at sea level', () => {
     for (const part of sim.catalog.partList) {
-      if (!part.engine) continue;
+      // Solid motors sit below it since the 2026-12-19 KSP-style rebalance (210 s in vacuum against the block's 220), as in KSP.
+      if (!part.engine || part.engine.solid) continue;
       expect(rcs.ispVacS, part.id).toBeLessThan(part.engine.ispVacS);
+      // The Vacuum Engine is nearly useless in the lower air by design (Isp 90 at sea level, 2026-11-30).
+      if (part.id === 'engine-v') continue;
       expect(rcs.ispSlS, part.id).toBeLessThan(part.engine.ispSlS);
     }
   });

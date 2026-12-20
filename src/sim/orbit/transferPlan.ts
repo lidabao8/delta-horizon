@@ -52,37 +52,37 @@ export function planTransfer(state: StateVector, bodyId: string, targetId: strin
   // A planet of the same star, or a moon of one (planned to its planet first).
   const planned = target.parentId === planet.parentId ? target : target.parentId !== null ? getBody(bodies, target.parentId) : null;
   if (!planned || planned.parentId !== planet.parentId || planned.id === planet.id) return { kind: 'refused', reason: 'unsupported' };
-  const window = planetWindow(state, planet, planned, timeS, bodies, options.maxEccentricity);
-  if (window.kind === 'refused') return window;
+  const found = planetWindow(state, planet, planned, timeS, bodies, options.maxEccentricity);
+  if (found.kind === 'refused') return found;
   return {
     kind: 'window',
     route: 'planet',
     plannedId: planned.id,
-    burnAtS: window.burnAtS,
-    progradeMS: window.progradeMS,
-    arriveAtS: window.arriveAtS,
-    captureMS: captureBurnMS(planned.mu, captureRadiusM(planned), window.arrivalVInfMS),
+    burnAtS: found.burnAtS,
+    progradeMS: found.progradeMS,
+    arriveAtS: found.arriveAtS,
+    captureMS: captureBurnMS(planned.mu, captureRadiusM(planned), found.arrivalVInfMS),
   };
 }
 
 function moonPlan(state: StateVector, bodyId: string, target: Body, timeS: number, bodies: BodySystem, options: PlanOptions): TransferPlan {
-  const window = transferWindow(state, bodyId, target.id, timeS, bodies, options.maxEccentricity);
-  if (window.kind === 'refused') return window;
+  const found = transferWindow(state, bodyId, target.id, timeS, bodies, options.maxEccentricity);
+  if (found.kind === 'refused') return found;
   const parent = getBody(bodies, bodyId);
-  const arriveAtS = window.burnAtS + window.transferS;
+  const arriveAtS = found.burnAtS + found.transferS;
   // The transfer's far point is at the target's distance then; the target passes at its own speed, nearly along the same line.
   const there = bodyStateAt(target, arriveAtS);
   const farM = Math.hypot(there.r.x, there.r.y);
   // The transfer's semi-major axis, from its half-period: transferS = π √(a³ / μ).
-  const axisM = Math.cbrt(parent.mu * (window.transferS / Math.PI) ** 2);
+  const axisM = Math.cbrt(parent.mu * (found.transferS / Math.PI) ** 2);
   const transferSpeedMS = Math.sqrt(Math.max(0, parent.mu * (2 / farM - 1 / axisM)));
   const vInfMS = Math.abs(Math.hypot(there.v.x, there.v.y) - transferSpeedMS);
   return {
     kind: 'window',
     route: 'moon',
     plannedId: target.id,
-    burnAtS: window.burnAtS,
-    progradeMS: window.progradeMS,
+    burnAtS: found.burnAtS,
+    progradeMS: found.progradeMS,
     arriveAtS,
     captureMS: captureBurnMS(target.mu, captureRadiusM(target), vInfMS),
   };

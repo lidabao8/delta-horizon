@@ -105,9 +105,11 @@ describe('the nose cone sizes like a tank', () => {
 
   it('scales mass and price with volume, and is range-checked', () => {
     const sized = part(cone({ diameterM: 2.5, lengthM: 2 }));
-    expect(sized.dryMassKg).toBeCloseTo(def.dryMassKg * 4 * 2, 9);
-    expect(partCostFunds(sized, catalog)).toBeCloseTo(def.costFunds * 8, 9);
-    expect(stackIssues(cone({ diameterM: 9 }), catalog).join()).toMatch(/must be between 0.5 and 5/);
+    // Against the catalog's 1 × 0.75 m cone: 6.25 times the face and 8/3 the length.
+    const volume = (2.5 / def.diameterM) ** 2 * (2 / def.heightM);
+    expect(sized.dryMassKg).toBeCloseTo(def.dryMassKg * volume, 9);
+    expect(partCostFunds(sized, catalog)).toBeCloseTo(def.costFunds * volume, 9);
+    expect(stackIssues(cone({ diameterM: 9 }), catalog).join()).toMatch(/must be between 0.375 and 4/);
   });
 
   it('needs the tank research when wider than its catalog size, and the catalog size never does', () => {

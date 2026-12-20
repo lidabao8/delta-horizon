@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { testSim } from '../testing/sim';
 import { starterRocket, testCatalog } from '../testing/catalog';
-import { deserializeSave, serializeSave } from './game';
+import { deserializeSave, SAVE_FORMAT_VERSION, serializeSave } from './game';
 import { findScenario } from '../world/scenarios';
 import { emptyRecords, withLanding } from '../world/records';
 
@@ -12,8 +12,10 @@ const sim = testSim();
 const catalog = testCatalog();
 const fixture = (name: string): any => JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), 'utf8'));
 
+const withoutDesign = ({ blueprint: _b, propellant: _p, ...rest }: any): any => rest;
+
 describe('save format 16', () => {
-  it('a format 15 save loads with no flags, lights off, no cheats and no records, and saves as format 16 otherwise unchanged', () => {
+  it('a format 15 save loads with no flags, lights off, no cheats and no records, and saves in the current format otherwise unchanged', () => {
     const raw = fixture('save-v15-orbit.json');
     expect(raw.formatVersion).toBe(15);
     const loaded = deserializeSave(raw, catalog, 'v15');
@@ -22,8 +24,11 @@ describe('save format 16', () => {
     for (const vessel of loaded.world.vessels) expect(vessel.lightsOn).toBeUndefined();
     expect(loaded.records).toBeUndefined();
     const saved = serializeSave(loaded, catalog);
-    expect(saved.formatVersion).toBe(16);
-    expect(JSON.stringify(saved.world)).toBe(JSON.stringify(raw.world));
+    expect(saved.formatVersion).toBe(SAVE_FORMAT_VERSION);
+    // Later formats rescale old blueprints (design format 5, 0.8×) and clamp propellant to the new tanks (version 19); those
+    // have their own tests. Everything else in the world is as saved.
+    const plain = (world: any): any => ({ ...world, vessels: world.vessels.map(withoutDesign) });
+    expect(JSON.stringify(plain(saved.world))).toBe(JSON.stringify(plain(raw.world)));
   });
 
   it('flags, lights, cheats and records save and load the same, bit for bit', () => {

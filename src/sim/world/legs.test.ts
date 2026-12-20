@@ -52,8 +52,9 @@ describe('landing legs and ground contact', () => {
     const r = { x: 0, y: lumen.radiusM + 10 };
     expect(lowestCorner(lumen, r, Math.PI / 2, contactShape(assembly, props, true)).partId).toMatch(/^leg-/);
     expect(lowestCorner(lumen, r, Math.PI / 2, contactShape(assembly, props, false)).partId).toBe('engine');
-    // Mounted at the tank's foot, the feet reach 2.6 m below it: 1.1 m below Engine A.
-    expect(standingHeightM(assembly, props, true) - standingHeightM(assembly, props, false)).toBeCloseTo(1.1, 12);
+    // Mounted at the tank's foot, the feet reach 2.08 m below it (2.6 m before the 2026-11-30 0.8 scale): 0.83 m below the
+    // 1.25 m Engine A.
+    expect(standingHeightM(assembly, props, true) - standingHeightM(assembly, props, false)).toBeCloseTo(2.08 - 1.25, 12);
   });
 
   it('survives a 12 m/s touchdown on legs that destroys a lander on its engine', () => {
@@ -159,9 +160,10 @@ describe('deploying and stowing', () => {
     const assembly = assemble(lander(), catalog);
     const out = vesselDragAreas(assembly, 1, { status: 'stowed' }, 0, 2, true);
     const stowed = vesselDragAreas(assembly, 1, { status: 'stowed' }, 0, 2, false);
-    const face = (Math.PI / 4) * 0.4 ** 2;
-    expect(out.noseFirstM2 - stowed.noseFirstM2).toBeCloseTo(2 * 0.6 * face, 12);
-    expect(out.tailFirstM2 - stowed.tailFirstM2).toBeCloseTo(2 * 0.8 * face, 12);
+    // The leg: 0.375 m wide, drag coefficients 0.9375 nose-first and 1.25 tail-first.
+    const face = (Math.PI / 4) * 0.375 ** 2;
+    expect(out.noseFirstM2 - stowed.noseFirstM2).toBeCloseTo(2 * 0.9375 * face, 12);
+    expect(out.tailFirstM2 - stowed.tailFirstM2).toBeCloseTo(2 * 1.25 * face, 12);
     expect(out.sideM2).toBe(stowed.sideM2);
   });
 

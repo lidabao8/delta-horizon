@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { probeDesign, probeInOrbit } from '../testing/probes';
+import { probeDesign, probeInOrbitOut } from '../testing/probes';
 import { testSim } from '../testing/sim';
 import { vesselAssembly } from '../vessel/merged';
 import { powerSummary } from '../power/summary';
@@ -19,7 +19,8 @@ const SAS_W = 55;
 
 /** A probe on rails round `bodyId`, with its batteries with the pack it carries, so that neither a full nor an empty battery clamps the sum. */
 const rail = (extras: string[], bodyId = 'cradle'): VesselState => {
-  const made = probeInOrbit(sim, probeDesign(sim, [...extras, 'battery-pack']), bodyId, 1.2e5, 0.7);
+  // Arrays unfold (2026-11-30): out, as a player sets them in orbit.
+  const made = probeInOrbitOut(sim, probeDesign(sim, [...extras, 'battery-pack']), bodyId, 1.2e5, 0.7);
   return toRails({ ...activeVessel(made.world)!, sasMode: 'off' }, 0);
 };
 const capacity = (vessel: VesselState): number => powerSummary(vesselAssembly(vessel, sim.catalog)).capacityJ;
