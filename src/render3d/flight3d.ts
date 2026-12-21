@@ -28,6 +28,7 @@ import { cameraPose, FOV_DEG } from './camera3d';
 import { makePlume, makeStars, plumeColorsFor, tickEffects, type PlumeAir } from './effects';
 import { stripIndices, stripSpec, stripVertices } from './groundStrip';
 import { buildAssemblyModel, type EngineInfo } from './partModels';
+import { cloudAltitudeM, makeAirShell, makeCloudShell } from './worldLook';
 
 /**
  * The 3D look's flight view (3D look plan, L1, 2026-12-21). It draws, in its own WebGL canvas under the PixiJS canvas, what the 2D
@@ -66,6 +67,8 @@ export class Flight3D {
   private readonly ground = new Mesh(new BufferGeometry(), this.groundMaterial);
   private readonly pad = new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ color: 0x6c7074, roughness: 0.9 }));
   private readonly ships = new Map<string, Ship>();
+  private readonly air = makeAirShell();
+  private readonly clouds = makeCloudShell();
   private groundKey = '';
   /** Extra turn and tilt from a middle-button drag, on top of the setting (rad). */
   private dragTurnRad = 0;
@@ -87,7 +90,7 @@ export class Flight3D {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.03;
-    this.scene.add(this.sun, this.sun.target, this.ambient, this.engineLight, this.stars, this.ground, this.pad);
+    this.scene.add(this.sun, this.sun.target, this.ambient, this.engineLight, this.stars, this.ground, this.pad, this.air.mesh, this.clouds.mesh);
     this.ground.receiveShadow = true;
     this.pad.receiveShadow = true;
     (this.stars.material as PointsMaterial).transparent = true;
@@ -121,7 +124,7 @@ export class Flight3D {
     if (!on) this.dragFrom = null;
   }
 
-  render(frame: FlightFrame, catalogAppearance: { readonly groundColor: string; readonly soilColor?: string; readonly skyLowColor?: string; readonly skyHighColor?: string }): void {
+  render(frame: FlightFrame, catalogAppearance: { readonly groundColor: string; readonly soilColor?: string; readonly skyLowColor?: string; readonly skyHighColor?: string; readonly clouds?: string }): void {
     const { camera, body } = frame;
     const width = camera.screenWidth;
     const height = camera.screenHeight;
@@ -154,16 +157,29 @@ export class Flight3D {
     this.stars.scale.setScalar(this.camera.far * 0.8);
     (this.stars.material as PointsMaterial).opacity = 1 - opacity * dark;
 
-    // Sun: from the star's direction in the plane, lifted toward the viewer so the faces turned to the camera catch it.
+    // Sun: from the star's direction in the plane, lifted a little toward the viewer (as the 2D part lighting's surfaces bulge
+    // toward it), so a world's night side stays dark and a ship's lit side shows.
     const sunRad = frame.sunFromBodyRad ?? Math.PI / 2;
     const flown = frame.vessels.find((v) => !v.label) ?? frame.vessels[0];
     const sunlit = flown?.sunlit !== false;
-    this.sun.position.set(Math.cos(sunRad) * 100, Math.sin(sunRad) * 100, 55);
+    this.sun.position.set(Math.cos(sunRad) * 100, Math.sin(sunRad) * 100, 15);
     this.sun.target.position.set(0, 0, 0);
     this.sun.intensity = sunlit ? 3 : 0;
     this.ambient.color.set(hex(catalogAppearance.skyLowColor, 0x8899bb));
     this.ambient.groundColor.set(hex(catalogAppearance.groundColor, 0x404040));
     this.ambient.intensity = 0.25 + 0.45 * opacity * dark;
+    // The sky light comes from the local up (away from the world's centre), not from the scene's +y.
+    const upLen = Math.hypot(camera.focus.x, camera.focus.y) || 1;
+    this.ambient.position.set(camera.focus.x / upLen, camera.focus.y / upLen, 0);
+
+    // The world's air seen from outside, and its clouds.
+    const center = new Vector3(-camera.focus.x, -camera.focus.y, 0);
+    const sunDir = new Vector3(Math.cos(sunRad), Math.sin(sunRad), 0);
+    this.air.mesh.visible = atmosphere !== null && !body.isSpace;
+    if (atmosphere) this.air.update(center, sunDir, body.radiusM, atmosphere.topAltitudeM, atmosphere.scaleHeightM, low, high);
+    const cloudColor = catalogAppearance.clouds;
+    this.clouds.mesh.visible = Boolean(cloudColor && atmosphere);
+    if (cloudColor && atmosphere) this.clouds.update(center, sunDir, body.radiusM + cloudAltitudeM(atmosphere.topAltitudeM), frame.bodyRotationRad, hex(cloudColor, 0xffffff));
     const reach = Math.min(viewRadiusM(camera) * 1.2, 400);
     const shadowCam = this.sun.shadow.camera;
     shadowCam.left = -reach;
@@ -211,9 +227,21 @@ export class Flight3D {
     const amplitude = Math.max(1, body.terrain?.amplitudeM ?? 1);
     const colors = geometry.getAttribute('color') as BufferAttribute;
     const c = new Color();
+    const banded = body.gasGiant !== null;
     for (let i = 0; i < heights.length; i += 1) {
-      const t = Math.min(1, Math.max(0, heights[i]! / amplitude));
-      c.copy(grass).lerp(soil, t * t);
+      if (banded) {
+        // A gas giant: soft bands of its two colors by latitude, waving a little along the longitude.
+        const z = positions[i * 3 + 2]!;
+        const lat = Math.asin(Math.max(-1, Math.min(1, z / body.radiusM)));
+        const x = positions[i * 3]! + camera.focus.x;
+        const y = positions[i * 3 + 1]! + camera.focus.y;
+        const lon = Math.atan2(y, x) - frame.bodyRotationRad;
+        const band = 0.5 + 0.5 * Math.sin(lat * 22 + Math.sin(lon * 3) * 0.5);
+        c.copy(grass).lerp(soil, band * band);
+      } else {
+        const t = Math.min(1, Math.max(0, heights[i]! / amplitude));
+        c.copy(grass).lerp(soil, t * t);
+      }
       colors.setXYZ(i, c.r, c.g, c.b);
     }
     colors.needsUpdate = true;

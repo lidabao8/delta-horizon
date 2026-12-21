@@ -52,6 +52,8 @@ export function plumeShape(exitRadiusM: number, air: PlumeAir, kind: EngineKind)
 }
 
 const plumeVertex = /* glsl */ `
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
   varying float vAlong;
   varying vec3 vNormalV;
   varying vec3 vViewV;
@@ -61,10 +63,12 @@ const plumeVertex = /* glsl */ `
     vNormalV = normalize(normalMatrix * normal);
     vViewV = normalize(-mv.xyz);
     gl_Position = projectionMatrix * mv;
+    #include <logdepthbuf_vertex>
   }
 `;
 
 const plumeFragment = /* glsl */ `
+  #include <logdepthbuf_pars_fragment>
   uniform vec3 uOuter;
   uniform vec3 uCore;
   uniform float uStrength;
@@ -74,6 +78,7 @@ const plumeFragment = /* glsl */ `
   varying vec3 vNormalV;
   varying vec3 vViewV;
   void main() {
+    #include <logdepthbuf_fragment>
     // Bright where the surface faces the eye (the middle of the plume), fading to nothing at its silhouette and its far end.
     float facing = pow(abs(dot(normalize(vNormalV), normalize(vViewV))), 1.6);
     float along = pow(clamp(1.0 - vAlong, 0.0, 1.0), uFade);
@@ -132,6 +137,8 @@ export function makePlume(kind: EngineKind, exitRadiusM: number, air: PlumeAir):
 }
 
 const heatVertex = /* glsl */ `
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
   varying vec3 vNormalW;
   varying vec3 vNormalV;
   varying vec3 vViewV;
@@ -141,16 +148,19 @@ const heatVertex = /* glsl */ `
     vNormalV = normalize(normalMatrix * normal);
     vViewV = normalize(-mv.xyz);
     gl_Position = projectionMatrix * mv;
+    #include <logdepthbuf_vertex>
   }
 `;
 
 const heatFragment = /* glsl */ `
+  #include <logdepthbuf_pars_fragment>
   uniform vec3 uFlow;
   uniform float uHeat;
   varying vec3 vNormalW;
   varying vec3 vNormalV;
   varying vec3 vViewV;
   void main() {
+    #include <logdepthbuf_fragment>
     // The air comes from −uFlow: faces turned into it glow, from dull red through orange to white-yellow at full heat.
     float windward = pow(max(dot(normalize(vNormalW), -uFlow), 0.0), 1.5);
     float rim = pow(1.0 - abs(dot(normalize(vNormalV), normalize(vViewV))), 2.0) * 0.35;
@@ -184,6 +194,7 @@ export function makeHeatShell(source: Mesh, flowWorld: Vector3, heat: number): M
 }
 
 const softConeFragment = /* glsl */ `
+  #include <logdepthbuf_pars_fragment>
   uniform vec3 uColor;
   uniform float uStrength;
   uniform float uTime;
@@ -191,6 +202,7 @@ const softConeFragment = /* glsl */ `
   varying vec3 vNormalV;
   varying vec3 vViewV;
   void main() {
+    #include <logdepthbuf_fragment>
     // A thin shell: faint where it faces the eye, strongest at its silhouette, fading toward both ends.
     float edge = pow(1.0 - abs(dot(normalize(vNormalV), normalize(vViewV))), 1.5);
     float ends = smoothstep(0.0, 0.15, vAlong) * pow(1.0 - vAlong, 1.4);
