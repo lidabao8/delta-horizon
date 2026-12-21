@@ -7,9 +7,11 @@ import {
   Float32BufferAttribute,
   Group,
   Mesh,
+  MeshStandardMaterial,
   Points,
   PointsMaterial,
   ShaderMaterial,
+  SphereGeometry,
   Vector3,
 } from 'three';
 import type { EngineKind } from '../sim/vessel/engineForm';
@@ -268,4 +270,29 @@ export function makeStars(radiusM: number, count = 2500): Points {
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
   return new Points(geometry, new PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
+}
+
+/** Sets the brightness of an effect made here (a plume part, a heat shell, a vapor cone or a trail), 0 hides it in effect. */
+export function setEffectStrength(mesh: Mesh, strength: number): void {
+  const m = mesh.material as ShaderMaterial;
+  if (m.uniforms.uStrength) m.uniforms.uStrength.value = strength;
+  if (m.uniforms.uHeat) m.uniforms.uHeat.value = strength;
+}
+
+/** Points a heat shell's glow: `flowWorld` is the way the air moves past the ship. */
+export function setHeatFlow(mesh: Mesh, flowWorld: Vector3): void {
+  const m = mesh.material as ShaderMaterial;
+  (m.uniforms.uFlow!.value as Vector3).copy(flowWorld).normalize();
+}
+
+/** A parachute canopy: a shallow dome on its lines, opening along +y from the origin (where it hangs from the ship). */
+export function makeCanopy(radiusM: number, color = 0xe8573a): Group {
+  const group = new Group();
+  const geometry = new SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.42);
+  const dome = new Mesh(geometry, new MeshStandardMaterial({ color, roughness: 0.8, side: DoubleSide }));
+  dome.scale.set(radiusM, radiusM * 0.6, radiusM);
+  dome.position.y = radiusM * 1.4;
+  dome.castShadow = true;
+  group.add(dome);
+  return group;
 }

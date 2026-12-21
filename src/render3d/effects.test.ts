@@ -1,6 +1,6 @@
 import { Mesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { makeHeatShell, makePlume, plumeColorsFor, plumeShape } from './effects';
+import { makeCanopy, makeHeatShell, makePlume, makeVaporCone, plumeColorsFor, plumeShape, setEffectStrength } from './effects';
 
 describe('3D effects', () => {
   it('squeezes a plume long and narrow in thick air, wide and short in vacuum', () => {
@@ -28,5 +28,16 @@ describe('3D effects', () => {
     const shell = makeHeatShell(source, new Vector3(0, 2, 0), 1);
     expect(shell.geometry).toBe(source.geometry);
     expect(shell.scale.x).toBeGreaterThan(1);
+  });
+
+  it('dims an effect by its strength', () => {
+    const cone = makeVaporCone(3, 0.5);
+    setEffectStrength(cone, 0.2);
+    expect((cone.material as unknown as { uniforms: { uStrength: { value: number } } }).uniforms.uStrength.value).toBe(0.2);
+  });
+
+  it('opens a canopy above where it hangs', () => {
+    const canopy = makeCanopy(4);
+    expect(canopy.children[0]!.position.y).toBeGreaterThan(0);
   });
 });

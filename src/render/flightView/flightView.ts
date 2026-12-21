@@ -509,10 +509,16 @@ export class FlightView {
     this.groundGlow.container.renderable = show;
     this.clouds.container.renderable = show;
     this.nightLayer.renderable = show;
+    // L3: the 3D view draws the air's effects (heat glow, hot trail, vapor cone) and the canopies itself.
+    this.aeroLayer.renderable = show;
+    this.aeroSharp.renderable = show;
+    this.plasmaLayer.renderable = show;
+    this.plasmaCore.renderable = show;
     for (const sprite of this.sprites.values()) {
       sprite.lit.renderable = show;
       sprite.emission.renderable = show;
       sprite.plumeLayer.renderable = show;
+      sprite.parachute.renderable = show;
     }
   }
 

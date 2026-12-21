@@ -25,7 +25,7 @@ import { viewRadiusM } from '../render/camera';
 import type { FlightFrame, FrameVessel } from '../render/flightView/flightView';
 import { skyOpacity, skyRgb } from '../render/skyColour';
 import { cameraPose, FOV_DEG } from './camera3d';
-import { makePlume, makeStars, plumeColorsFor, tickEffects, type PlumeAir } from './effects';
+import { makeCanopy, makeHeatShell, makePlasmaTrail, makePlume, makeStars, makeVaporCone, plumeColorsFor, setEffectStrength, setHeatFlow, tickEffects, type PlumeAir } from './effects';
 import { stripIndices, stripSpec, stripVertices } from './groundStrip';
 import { buildAssemblyModel, type EngineInfo } from './partModels';
 import { cloudAltitudeM, makeAirShell, makeCloudShell } from './worldLook';
@@ -46,6 +46,12 @@ interface Ship {
   readonly engines: Map<string, { readonly group: Group; readonly info: EngineInfo }>;
   /** Each engine's plume while it burns, and the air it was made for. */
   readonly plumes: Map<string, { readonly plume: Group; readonly air: PlumeAir }>;
+  /** L3: the heat glow over its round parts, made the first time it heats up. */
+  heatShells: Mesh[] | null;
+  /** L3: effects that point along the airflow or the canopy's trail, each in a holder turned to that direction. */
+  trail: { readonly holder: Group; readonly mesh: Mesh } | null;
+  vapor: { readonly holder: Group; readonly mesh: Mesh } | null;
+  canopy: { readonly holder: Group; readonly radiusM: number } | null;
 }
 
 export interface Look3dOptions {
@@ -62,6 +68,8 @@ export class Flight3D {
   private readonly sun = new DirectionalLight(0xffffff, 3);
   private readonly ambient = new HemisphereLight(0xb8d4ff, 0x404040, 0.6);
   private readonly engineLight = new PointLight(0xff9a3c, 0, 0, 2);
+  /** The flown vessel's own lights, when switched on. */
+  private readonly shipLight = new PointLight(0xfff1d0, 0, 0, 2);
   private readonly stars = makeStars(1, 2500);
   private readonly groundMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: DoubleSide });
   private readonly ground = new Mesh(new BufferGeometry(), this.groundMaterial);
@@ -90,7 +98,7 @@ export class Flight3D {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.03;
-    this.scene.add(this.sun, this.sun.target, this.ambient, this.engineLight, this.stars, this.ground, this.pad, this.air.mesh, this.clouds.mesh);
+    this.scene.add(this.sun, this.sun.target, this.ambient, this.engineLight, this.shipLight, this.stars, this.ground, this.pad, this.air.mesh, this.clouds.mesh);
     this.ground.receiveShadow = true;
     this.pad.receiveShadow = true;
     (this.stars.material as PointsMaterial).transparent = true;
@@ -274,6 +282,7 @@ export class Flight3D {
       seen.add(vessel.id);
       const ship = this.shipFor(vessel);
       this.place(ship.group, vessel, frame);
+      this.updateAirEffects(ship, vessel, frame);
       const burning = new Map(vessel.engines.map((e) => [e.id, e.output]));
       const air: PlumeAir = vessel.pressureFraction > 0.2 ? 'sea' : 'vacuum';
       for (const [id, engine] of ship.engines) {
@@ -305,7 +314,7 @@ export class Flight3D {
     if (!lit) this.engineLight.intensity = 0;
     for (const [id, ship] of this.ships) {
       if (seen.has(id)) continue;
-      this.scene.remove(ship.group);
+      this.removeShip(ship);
       this.ships.delete(id);
     }
   }
@@ -313,7 +322,7 @@ export class Flight3D {
   private shipFor(vessel: FrameVessel): Ship {
     const old = this.ships.get(vessel.id);
     if (old && old.assembly === vessel.assembly) return old;
-    if (old) this.scene.remove(old.group);
+    if (old) this.removeShip(old);
     const group = new Group();
     const model = buildAssemblyModel(vessel.assembly, { segments: 32 });
     group.add(model);
@@ -323,9 +332,103 @@ export class Flight3D {
       if (info && child instanceof Group) engines.set(child.userData.instanceId as string, { group: child, info });
     }
     this.scene.add(group);
-    const ship: Ship = { assembly: vessel.assembly, group, engines, plumes: new Map() };
+    const ship: Ship = { assembly: vessel.assembly, group, engines, plumes: new Map(), heatShells: null, trail: null, vapor: null, canopy: null };
     this.ships.set(vessel.id, ship);
     return ship;
+  }
+
+  private removeShip(ship: Ship): void {
+    this.scene.remove(ship.group);
+    for (const extra of [ship.trail?.holder, ship.vapor?.holder, ship.canopy?.holder]) if (extra) this.scene.remove(extra);
+  }
+
+  /**
+   * L3 (2026-12-21): the effects of the air in 3D, in place of the 2D view's plasma and Mach shapes: the heat glow on the faces
+   * turned into the air with a hot trail behind, the vapor cone near Mach 1, and the parachute canopy. Each fades smoothly.
+   */
+  private updateAirEffects(ship: Ship, vessel: FrameVessel, frame: FlightFrame): void {
+    const at = new Vector3(vessel.r.x - frame.camera.focus.x, vessel.r.y - frame.camera.focus.y, 0);
+    const heightM = ship.assembly.heightM;
+    const radiusM = Math.max(0.3, ship.assembly.core.reduce((r, p) => Math.max(r, p.diameterM / 2), 0));
+    const moving = vessel.airflowRad;
+    // Heat: the hottest part against its limit.
+    const heat = Math.min(1, (vessel.heatGlow ?? 0) * 1.2);
+    if (moving !== undefined && heat > 0.02) {
+      const flow = new Vector3(-Math.cos(moving), -Math.sin(moving), 0);
+      if (!ship.heatShells) {
+        const rounds: Mesh[] = [];
+        ship.group.traverse((o) => {
+          if (o instanceof Mesh && o.userData.round) rounds.push(o);
+        });
+        ship.heatShells = rounds.map((mesh) => {
+          const shell = makeHeatShell(mesh, flow, heat);
+          mesh.add(shell);
+          return shell;
+        });
+      }
+      for (const shell of ship.heatShells) {
+        shell.visible = true;
+        setHeatFlow(shell, flow);
+        setEffectStrength(shell, heat);
+      }
+      if (!ship.trail) {
+        const holder = new Group();
+        const mesh = makePlasmaTrail(heightM * 0.3, radiusM, heightM);
+        holder.add(mesh);
+        this.scene.add(holder);
+        ship.trail = { holder, mesh };
+      }
+      ship.trail.holder.visible = true;
+      ship.trail.holder.position.copy(at);
+      // The trail streams away with the air: its +y along the flow.
+      ship.trail.holder.rotation.set(0, 0, Math.atan2(flow.y, flow.x) - Math.PI / 2);
+      setEffectStrength(ship.trail.mesh, 0.65 * heat);
+    } else {
+      for (const shell of ship.heatShells ?? []) shell.visible = false;
+      if (ship.trail) ship.trail.holder.visible = false;
+    }
+    // Vapor cone: near Mach 1 in thick enough air, strongest just below it.
+    const mach = vessel.mach ?? 0;
+    const q = vessel.dynamicPressurePa ?? 0;
+    const near = Math.max(0, 1 - Math.abs(mach - 1.02) / 0.22);
+    const vapor = near * near * Math.min(1, q / 20000) * Math.min(1, vessel.pressureFraction * 3);
+    if (moving !== undefined && vapor > 0.01) {
+      if (!ship.vapor) {
+        const holder = new Group();
+        const mesh = makeVaporCone(heightM * 0.45, radiusM);
+        holder.add(mesh);
+        this.scene.add(holder);
+        ship.vapor = { holder, mesh };
+      }
+      ship.vapor.holder.visible = true;
+      ship.vapor.holder.position.copy(at);
+      ship.vapor.holder.rotation.set(0, 0, moving - Math.PI / 2);
+      setEffectStrength(ship.vapor.mesh, 0.55 * vapor);
+    } else if (ship.vapor) ship.vapor.holder.visible = false;
+    // Parachute: a canopy from the nose, trailing away from the oncoming air, opening out.
+    const chute = vessel.parachute;
+    if (chute && chute.open > 0.01) {
+      const radius = Math.sqrt(chute.dragAreaM2 / Math.PI);
+      if (!ship.canopy || Math.abs(ship.canopy.radiusM - radius) > 1e-6) {
+        if (ship.canopy) this.scene.remove(ship.canopy.holder);
+        const holder = makeCanopy(radius);
+        this.scene.add(holder);
+        ship.canopy = { holder, radiusM: radius };
+      }
+      const nose = ship.group.localToWorld(new Vector3(0, heightM, 0));
+      ship.canopy.holder.visible = true;
+      ship.canopy.holder.position.copy(nose);
+      ship.canopy.holder.rotation.set(0, 0, chute.trailRad - Math.PI / 2);
+      const open = Math.max(0.05, chute.open);
+      ship.canopy.holder.scale.set(open, Math.max(0.3, open), open);
+    } else if (ship.canopy) ship.canopy.holder.visible = false;
+    // The flown vessel's own lights.
+    if (!vessel.label) {
+      const range = vessel.lightRangeM ?? 0;
+      this.shipLight.intensity = range > 0 ? 30 : 0;
+      this.shipLight.distance = range;
+      this.shipLight.position.copy(ship.group.localToWorld(new Vector3(0, heightM * 0.6, radiusM * 3)));
+    }
   }
 
   /**
