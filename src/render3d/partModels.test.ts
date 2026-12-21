@@ -55,4 +55,11 @@ describe('3D part models', () => {
     // Tank bands stand 0.8% proud of the tank.
     expect(box.max.z).toBeLessThanOrEqual((widest / 2) * 1.01);
   });
+
+  it('marks engines with their nozzle, for the plumes', () => {
+    const model = buildAssemblyModel(single('engine-a'), { segments: 8 });
+    const engine = model.children.find((child) => child.userData.engine)!;
+    expect(engine.userData.engine.kind).toBe('standard');
+    expect(engine.userData.engine.exitRadiusM).toBeGreaterThan(0.1);
+  });
 });

@@ -4,7 +4,7 @@ Short on purpose. **Search this file for the area you're working on; don't read 
 
 ## What is built
 
-- **3D look, L0 (2026-12-20):** Three.js 3D part models (`src/render3d/partModels.ts`) and the 3D part gallery `gallery3d.html`, published with the game. Not seen in a browser by Claude. The game itself is still drawn in 2D.
+- **3D look, L0 (2026-12-20):** Three.js 3D part models (`src/render3d/partModels.ts`) and the 3D part gallery `gallery3d.html`, published with the game, with a Scenario menu (2026-12-21: pad, liftoff, Mach 1, re-entry, orbit, vacuum burn, shadow, Lumen). Not seen in a browser by Claude. The game itself is still drawn in 2D.
 - **1–5, 3b:** flight physics (RK4, drag, Isp vs pressure), orbits and rails warp, patched conics, map and maneuver nodes, career (funds, science, tech, launchpads), side boosters, crossfeed, legs, the builder.
 - **SFS:** the free builder (drag anywhere, loose sections, grid, mirror).
 - **7:** rendezvous and docking (ports, RCS, undocking).

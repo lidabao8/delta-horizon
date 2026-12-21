@@ -14,6 +14,7 @@ import { profile } from '../render/partLighting';
 import { leaned, leanOf } from '../render/flightView/lean';
 import { shroudsOf } from '../render/flightView/shrouds';
 import { tankSkin } from '../render/tankSkins';
+import { engineKind, type EngineKind } from '../sim/vessel/engineForm';
 
 /**
  * 3D part models (3D look plan, milestone L0, 2026-12-20): every part as a lit Three.js model, built from the same shapes the 2D
@@ -30,6 +31,13 @@ import { tankSkin } from '../render/tankSkins';
 export interface ModelOptions {
   /** Segments around each round part (default 48). */
   readonly segments?: number;
+}
+
+/** What the gallery's plume needs to know about an engine part (`userData.engine` on its group). */
+export interface EngineInfo {
+  readonly kind: EngineKind;
+  readonly exitRadiusM: number;
+  readonly diameterM: number;
 }
 
 /** The surface look of one part. */
@@ -143,6 +151,8 @@ function roundPart(part: StackPart, segments: number): Group {
   const mesh = new Mesh(new LatheGeometry(lathePoints(part), segments), material(partLook(part)));
   mesh.castShadow = true;
   mesh.receiveShadow = true;
+  // A round body: the gallery's heat glow wraps these.
+  mesh.userData.round = true;
   group.add(mesh);
   if (isTank(part)) addBands(group, part, segments);
   return group;
@@ -198,6 +208,12 @@ export function buildAssemblyModel(assembly: Assembly, options: ModelOptions = {
     }
     group.userData.instanceId = part.instanceId;
     group.userData.partId = part.def.id;
+    if (part.def.engine && !part.strutSpan && !isFlatPart(part)) {
+      // The nozzle's exit is the part's base (the group's origin); its exhaust runs down the group's −y.
+      const engine: EngineInfo = { kind: engineKind(part.def), exitRadiusM: Math.max(profile(part)[0]!.r0, 0.05), diameterM: part.diameterM };
+      group.userData.engine = engine;
+    }
+    if (part.def.light) group.userData.light = true;
     root.add(group);
   }
   // A decoupler's shroud: a round shell over the engine below it, as in the 2D drawing.
