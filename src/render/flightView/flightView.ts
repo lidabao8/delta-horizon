@@ -294,6 +294,10 @@ export class FlightView {
   /** The sky's and the ground's colour on the body flown over, for the ambient's tints. */
   private skyHue = 0xffffff;
   private groundHue = 0xffffff;
+  /** 3D look plan, L1 (2026-12-21): the 3D view draws the sky, stars, ground and hulls; this view keeps the rest over it. */
+  private look3d = false;
+  /** The frame last drawn, for the 3D view to draw the same moment. */
+  lastFrame: FlightFrame | null = null;
 
   constructor(private readonly catalog: Catalog) {
     this.world.addChild(this.sky.mesh, this.compactLayer, this.nightLayer, this.ground.container, this.groundGlow.container, this.clouds.container, this.flagLayer, this.particles.container, this.vesselLayer, this.aeroLayer, this.aeroSharp, this.plasmaLayer, this.plasmaCore, this.lightLayer, this.explosions.container);
@@ -419,6 +423,8 @@ export class FlightView {
       };
     }, { x: view.centreX, y: view.centreY });
     this.applySceneLights(frame, view);
+    this.lastFrame = frame;
+    this.applyLook3d();
   }
 
   /** Where a vessel's drawing is in the world this frame (relative to the camera's focus) and how far it is turned. */
@@ -486,6 +492,33 @@ export class FlightView {
       return { x: view.centreX + groundR * Math.cos(upRad), y: view.centreY + groundR * Math.sin(upRad), upRad, heightM };
     };
     this.groundGlow.update(world, under, dark, flown?.pressureFraction ?? 0);
+  }
+
+  /** 3D look plan, L1: with the 3D look on, the layers the 3D view draws are skipped here (still updated, so turning it off is instant). */
+  setLook3d(on: boolean): void {
+    if (on === this.look3d) return;
+    this.look3d = on;
+    this.applyLook3d();
+  }
+
+  private applyLook3d(): void {
+    const show = !this.look3d;
+    this.stars.container.renderable = show;
+    this.sky.mesh.renderable = show;
+    this.ground.container.renderable = show;
+    this.groundGlow.container.renderable = show;
+    this.clouds.container.renderable = show;
+    this.nightLayer.renderable = show;
+    for (const sprite of this.sprites.values()) {
+      sprite.lit.renderable = show;
+      sprite.emission.renderable = show;
+      sprite.plumeLayer.renderable = show;
+    }
+  }
+
+  /** The look of the body flown around, for the 3D view. */
+  appearanceOf(bodyId: string): BodyAppearance {
+    return this.catalog.bodies[bodyId]!.appearance;
   }
 
   /**

@@ -27,6 +27,12 @@ export interface Settings {
   readonly tutorial: boolean;
   /** Show one-time hints. */
   readonly hints: boolean;
+  /** 3D look plan, L1 (2026-12-21): draw the flight in 3D (lit models, tilted camera) over the same 2D physics. Off: the 2D look. */
+  readonly look3d: boolean;
+  /** How far the 3D camera is tilted from straight on (degrees, 0 to 40). */
+  readonly tilt3dDeg: number;
+  /** Shadows between parts in the 3D look. */
+  readonly shadows3d: boolean;
   /** The hints already shown. */
   readonly hintsSeen: readonly string[];
 }
@@ -62,6 +68,9 @@ export const DEFAULT_SETTINGS: Settings = {
   tutorial: true,
   hints: true,
   hintsSeen: [],
+  look3d: false,
+  tilt3dDeg: 15,
+  shadows3d: true,
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -125,6 +134,9 @@ export function parseSettings(raw: unknown): Settings {
     zoomIntoMap: flag(raw['zoomIntoMap'], DEFAULT_SETTINGS.zoomIntoMap),
     tutorial: flag(raw['tutorial'], DEFAULT_SETTINGS.tutorial),
     hints: flag(raw['hints'], DEFAULT_SETTINGS.hints),
+    look3d: flag(raw['look3d'], DEFAULT_SETTINGS.look3d),
+    tilt3dDeg: numberIn(raw['tilt3dDeg'], 0, 40, DEFAULT_SETTINGS.tilt3dDeg),
+    shadows3d: flag(raw['shadows3d'], DEFAULT_SETTINGS.shadows3d),
     hintsSeen: Array.isArray(raw['hintsSeen'])
       ? raw['hintsSeen'].filter((hint): hint is string => typeof hint === 'string')
       : [],

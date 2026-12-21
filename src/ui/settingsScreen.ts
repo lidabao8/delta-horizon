@@ -164,6 +164,9 @@ export function showSettings(overlay: Overlay, host: SettingsHost): void {
       'Display',
       row('Interface size', slider(MIN_UI_SCALE, MAX_UI_SCALE, 0.05, settings.uiScale, percent, (uiScale) => change({ uiScale })), 'Scales every panel and all text.'),
       row('Graphics quality', quality, 'Star density and effects.'),
+      row('3D look', checkbox(settings.look3d, (look3d) => change({ look3d })), 'Draws the flight in 3D: round lit parts, shadows and a tilted camera. The physics stays 2D. Hold the middle mouse button and drag to turn the camera.'),
+      row('3D camera tilt', slider(0, 40, 1, settings.tilt3dDeg, (v) => `${Math.round(v)}°`, (tilt3dDeg) => change({ tilt3dDeg })), 'How far the 3D camera looks down on the ship.'),
+      row('3D shadows', checkbox(settings.shadows3d, (shadows3d) => change({ shadows3d })), 'Parts cast shadows on each other and on the ground.'),
       row('Fullscreen', fullscreen),
     ),
     section(

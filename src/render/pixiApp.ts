@@ -31,6 +31,9 @@ export async function createPixiApp(container: HTMLElement): Promise<Application
   const app = new Application();
   await app.init({
     background: BACKGROUND_COLOR,
+    // 3D look plan, L1 (2026-12-21): the canvas is made able to be see-through (the context needs it from the start), so the 3D
+    // view can show under it; it is drawn opaque below unless the 3D look is on.
+    backgroundAlpha: 0,
     resizeTo: window,
     resolution: renderResolution(),
     autoDensity: true,
@@ -40,6 +43,7 @@ export async function createPixiApp(container: HTMLElement): Promise<Application
     // The game's own loop decides when to draw.
     autoStart: false,
   });
+  app.renderer.background.alpha = 1;
   container.appendChild(app.canvas);
   followDevicePixelRatio(app);
   return app;

@@ -119,6 +119,7 @@ import { newDesign } from '../sim/vessel/builder';
 import { withStoredPlaces } from '../sim/vessel/placement';
 import { onBooster } from '../sim/vessel/tree';
 import { FlightScene, type EventListener } from './flightScene';
+import { Flight3D } from '../render3d/flight3d';
 import { KeyboardInput } from './input';
 import { startLoop } from './loop';
 import { MapControls } from './mapControls';
@@ -182,6 +183,10 @@ export async function startGame(root: HTMLElement): Promise<void> {
   // The part pictures load once, up front (a few small files); a part whose picture fails keeps its generated drawing.
   await loadSprites(catalog);
   const view = new FlightView(catalog);
+  // 3D look plan, L1 (2026-12-21): the 3D flight view draws in its own canvas, under the PixiJS one.
+  const flight3d = new Flight3D();
+  Object.assign(flight3d.canvas.style, { position: 'absolute', zIndex: '-1' });
+  root.insertBefore(flight3d.canvas, pixi.canvas);
   const builderView = new BuilderView();
   const mapView = new MapView();
   // Milestone LF: the drawn backdrops behind the main menu and the space center.
@@ -610,6 +615,7 @@ export async function startGame(root: HTMLElement): Promise<void> {
     if (settings.colorSafe) document.documentElement.dataset['palette'] = 'safe';
     else delete document.documentElement.dataset['palette'];
     view.setOptions(settings.graphics, settings.reducedFlashing);
+    flight3d.setOptions({ tiltDeg: settings.tilt3dDeg, shadows: settings.shadows3d && settings.graphics !== 'low' });
     setRenderScale(pixi, settings.graphics === 'high' ? 1.5 : settings.graphics === 'medium' ? 1.25 : 1);
     if (settings.reducedFlashing) document.documentElement.dataset['reducedFlashing'] = '';
     else delete document.documentElement.dataset['reducedFlashing'];
@@ -2220,6 +2226,12 @@ export async function startGame(root: HTMLElement): Promise<void> {
       backdrop.update(pixi.screen.width, pixi.screen.height, performance.now() / 1000);
       mapFilters.element.hidden = !(mapOpen && (mode === 'flight' || mode === 'tracking') && !overlay.open);
       const drawStartMs = performance.now();
+      // 3D look plan, L1: with the 3D look on, the 3D view draws the flight under a see-through PixiJS canvas.
+      const look3dFrame = settings.look3d && view.container.visible ? view.lastFrame : null;
+      view.setLook3d(look3dFrame !== null);
+      flight3d.setVisible(look3dFrame !== null);
+      pixi.renderer.background.alpha = look3dFrame ? 0 : 1;
+      if (look3dFrame) flight3d.render(look3dFrame, view.appearanceOf(look3dFrame.body.id));
       pixi.render();
       devMenu?.recordFrame(frameS, { simMs: simMsThisFrame, drawMs: performance.now() - drawStartMs, hudMs: hudMsThisFrame });
       simMsThisFrame = 0;

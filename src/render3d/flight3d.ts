@@ -1,0 +1,319 @@
+import {
+  ACESFilmicToneMapping,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  DoubleSide,
+  Group,
+  HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
+  PCFSoftShadowMap,
+  PerspectiveCamera,
+  PointLight,
+  type PointsMaterial,
+  Scene,
+  SRGBColorSpace,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import type { Assembly } from '../sim/vessel/assemble';
+import { viewRadiusM } from '../render/camera';
+import type { FlightFrame, FrameVessel } from '../render/flightView/flightView';
+import { skyOpacity, skyRgb } from '../render/skyColour';
+import { cameraPose, FOV_DEG } from './camera3d';
+import { makePlume, makeStars, plumeColorsFor, tickEffects, type PlumeAir } from './effects';
+import { stripIndices, stripSpec, stripVertices } from './groundStrip';
+import { buildAssemblyModel, type EngineInfo } from './partModels';
+
+/**
+ * The 3D look's flight view (3D look plan, L1, 2026-12-21). It draws, in its own WebGL canvas under the PixiJS canvas, what the 2D
+ * flight view hides when the 3D look is on: the sky's color and the stars, the ground as a patch of the world's sphere, and every
+ * vessel as lit 3D models with 3D plumes. The 2D view still draws its effects, flags, labels and markers over it. Drawing only:
+ * it reads the same frame the 2D view gets and changes nothing in the sim.
+ */
+
+const hex = (value: string | undefined, fallback: number): number => (value ? Number.parseInt(value.replace('#', ''), 16) : fallback);
+
+interface Ship {
+  assembly: Assembly;
+  readonly group: Group;
+  /** Engine part groups by instance id, with their nozzle info. */
+  readonly engines: Map<string, { readonly group: Group; readonly info: EngineInfo }>;
+  /** Each engine's plume while it burns, and the air it was made for. */
+  readonly plumes: Map<string, { readonly plume: Group; readonly air: PlumeAir }>;
+}
+
+export interface Look3dOptions {
+  /** Camera tilt from straight-on (deg). */
+  readonly tiltDeg: number;
+  readonly shadows: boolean;
+}
+
+export class Flight3D {
+  readonly canvas: HTMLCanvasElement;
+  private readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera(FOV_DEG, 1, 0.1, 1e7);
+  private readonly sun = new DirectionalLight(0xffffff, 3);
+  private readonly ambient = new HemisphereLight(0xb8d4ff, 0x404040, 0.6);
+  private readonly engineLight = new PointLight(0xff9a3c, 0, 0, 2);
+  private readonly stars = makeStars(1, 2500);
+  private readonly groundMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: DoubleSide });
+  private readonly ground = new Mesh(new BufferGeometry(), this.groundMaterial);
+  private readonly pad = new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ color: 0x6c7074, roughness: 0.9 }));
+  private readonly ships = new Map<string, Ship>();
+  private groundKey = '';
+  /** Extra turn and tilt from a middle-button drag, on top of the setting (rad). */
+  private dragTurnRad = 0;
+  private dragTiltRad = 0;
+  private dragFrom: { x: number; y: number } | null = null;
+  private options: Look3dOptions = { tiltDeg: 15, shadows: true };
+
+  constructor() {
+    this.renderer = new WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.outputColorSpace = SRGBColorSpace;
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.canvas = this.renderer.domElement;
+    this.canvas.className = 'look3d-canvas';
+    Object.assign(this.canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', display: 'none' });
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0005;
+    this.sun.shadow.normalBias = 0.03;
+    this.scene.add(this.sun, this.sun.target, this.ambient, this.engineLight, this.stars, this.ground, this.pad);
+    this.ground.receiveShadow = true;
+    this.pad.receiveShadow = true;
+    (this.stars.material as PointsMaterial).transparent = true;
+    this.ground.frustumCulled = false;
+    // A middle-button drag turns the 3D camera around the focus (it does not move the 2D camera).
+    window.addEventListener('pointerdown', (e) => {
+      if (e.button === 1 && this.canvas.style.display !== 'none') {
+        this.dragFrom = { x: e.clientX, y: e.clientY };
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!this.dragFrom) return;
+      this.dragTurnRad = clamp(this.dragTurnRad + ((e.clientX - this.dragFrom.x) / window.innerWidth) * 2, -1.05, 1.05);
+      this.dragTiltRad = clamp(this.dragTiltRad + ((e.clientY - this.dragFrom.y) / window.innerHeight) * 1.5, -0.6, 0.6);
+      this.dragFrom = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (e.button === 1) this.dragFrom = null;
+    });
+  }
+
+  setOptions(options: Look3dOptions): void {
+    this.options = options;
+    this.renderer.shadowMap.enabled = options.shadows;
+  }
+
+  /** Shows or hides the 3D canvas. */
+  setVisible(on: boolean): void {
+    this.canvas.style.display = on ? '' : 'none';
+    if (!on) this.dragFrom = null;
+  }
+
+  render(frame: FlightFrame, catalogAppearance: { readonly groundColor: string; readonly soilColor?: string; readonly skyLowColor?: string; readonly skyHighColor?: string }): void {
+    const { camera, body } = frame;
+    const width = camera.screenWidth;
+    const height = camera.screenHeight;
+    const size = this.renderer.getSize(new Vector2());
+    if (size.x !== width || size.y !== height) this.renderer.setSize(width, height, false);
+
+    // Camera: the 2D camera's picture at the focus, seen from a small tilt.
+    const tilt = clamp((this.options.tiltDeg * Math.PI) / 180 + this.dragTiltRad, -0.2, 1.2);
+    const pose = cameraPose(camera, tilt, this.dragTurnRad);
+    this.camera.aspect = width / height;
+    this.camera.near = Math.max(0.05, pose.distanceM * 0.02);
+    this.camera.far = Math.max(pose.distanceM * 50, body.radiusM * 6);
+    this.camera.position.set(...pose.position);
+    this.camera.up.set(...pose.up);
+    this.camera.lookAt(0, 0, 0);
+    this.camera.updateProjectionMatrix();
+
+    // Sky: the air's color at the focus's height, darker at night; stars show through as the air thins.
+    const focusAltM = Math.hypot(camera.focus.x, camera.focus.y) - body.radiusM;
+    const atmosphere = body.atmosphere;
+    const density = atmosphere ? Math.exp(-Math.max(0, focusAltM) / atmosphere.scaleHeightM) : 0;
+    const opacity = atmosphere ? skyOpacity(density) : 0;
+    const low = hex(catalogAppearance.skyLowColor ?? catalogAppearance.groundColor, 0x000000);
+    const high = hex(catalogAppearance.skyHighColor ?? catalogAppearance.skyLowColor ?? catalogAppearance.groundColor, 0x000000);
+    const rgb = skyRgb(density, low, high);
+    const dark = 1 - 0.85 * (frame.night ?? 0);
+    const sky = new Color(((rgb[0] * opacity * dark) | 0) / 255, ((rgb[1] * opacity * dark) | 0) / 255, ((rgb[2] * opacity * dark) | 0) / 255);
+    this.scene.background = sky;
+    this.stars.position.copy(this.camera.position);
+    this.stars.scale.setScalar(this.camera.far * 0.8);
+    (this.stars.material as PointsMaterial).opacity = 1 - opacity * dark;
+
+    // Sun: from the star's direction in the plane, lifted toward the viewer so the faces turned to the camera catch it.
+    const sunRad = frame.sunFromBodyRad ?? Math.PI / 2;
+    const flown = frame.vessels.find((v) => !v.label) ?? frame.vessels[0];
+    const sunlit = flown?.sunlit !== false;
+    this.sun.position.set(Math.cos(sunRad) * 100, Math.sin(sunRad) * 100, 55);
+    this.sun.target.position.set(0, 0, 0);
+    this.sun.intensity = sunlit ? 3 : 0;
+    this.ambient.color.set(hex(catalogAppearance.skyLowColor, 0x8899bb));
+    this.ambient.groundColor.set(hex(catalogAppearance.groundColor, 0x404040));
+    this.ambient.intensity = 0.25 + 0.45 * opacity * dark;
+    const reach = Math.min(viewRadiusM(camera) * 1.2, 400);
+    const shadowCam = this.sun.shadow.camera;
+    shadowCam.left = -reach;
+    shadowCam.right = reach;
+    shadowCam.top = reach;
+    shadowCam.bottom = -reach;
+    shadowCam.near = 1;
+    shadowCam.far = 400;
+    shadowCam.updateProjectionMatrix();
+    this.sun.castShadow = this.options.shadows && viewRadiusM(camera) < 600;
+
+    this.updateGround(frame, catalogAppearance);
+    this.updateShips(frame);
+    tickEffects(frame.timeS);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private updateGround(frame: FlightFrame, appearance: { readonly groundColor: string; readonly soilColor?: string }): void {
+    const { camera, body } = frame;
+    // The space between the stars has no ground.
+    this.ground.visible = !body.isSpace;
+    if (body.isSpace) {
+      this.pad.visible = false;
+      return;
+    }
+    const spec = stripSpec(viewRadiusM(camera), body.radiusM);
+    const { positions, heights } = stripVertices(body, frame.bodyRotationRad, camera.focus, spec);
+    let geometry = this.ground.geometry;
+    const key = `${spec.along}x${spec.across}`;
+    if (key !== this.groundKey) {
+      geometry.dispose();
+      geometry = new BufferGeometry();
+      geometry.setIndex(new BufferAttribute(stripIndices(spec), 1));
+      geometry.setAttribute('position', new BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new BufferAttribute(new Float32Array(positions.length), 3));
+      this.ground.geometry = geometry;
+      this.groundKey = key;
+    } else {
+      (geometry.getAttribute('position') as BufferAttribute).copyArray(positions);
+      geometry.getAttribute('position').needsUpdate = true;
+    }
+    // Grass low, soil on the high ground, as the 2D ground does with its two colors.
+    const grass = new Color(hex(appearance.groundColor, 0x777777));
+    const soil = new Color(hex(appearance.soilColor ?? appearance.groundColor, 0x555555));
+    const amplitude = Math.max(1, body.terrain?.amplitudeM ?? 1);
+    const colors = geometry.getAttribute('color') as BufferAttribute;
+    const c = new Color();
+    for (let i = 0; i < heights.length; i += 1) {
+      const t = Math.min(1, Math.max(0, heights[i]! / amplitude));
+      c.copy(grass).lerp(soil, t * t);
+      colors.setXYZ(i, c.r, c.g, c.b);
+    }
+    colors.needsUpdate = true;
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    this.groundMaterial.emissive.set(body.isStar ? hex(appearance.groundColor, 0xffcc66) : 0x000000);
+
+    // The launch pad: a concrete slab on the flat ground at the launch site.
+    const site = body.launchSite;
+    if (site && !body.isStar) {
+      const a = site.longitudeRad + frame.bodyRotationRad;
+      const r = body.radiusM;
+      const x = r * Math.cos(a) - camera.focus.x;
+      const y = r * Math.sin(a) - camera.focus.y;
+      const near = Math.hypot(x, y) < viewRadiusM(camera) * 3 + 200;
+      this.pad.visible = near;
+      if (near) {
+        this.pad.scale.set(1.2, 40, 30);
+        // Its top 2 cm above the ground, so the two never flicker against each other.
+        this.pad.position.set(x - Math.cos(a) * 0.58, y - Math.sin(a) * 0.58, 0);
+        this.pad.rotation.set(0, 0, a);
+      }
+    } else this.pad.visible = false;
+  }
+
+  private updateShips(frame: FlightFrame): void {
+    const seen = new Set<string>();
+    let lit = false;
+    for (const vessel of frame.vessels) {
+      seen.add(vessel.id);
+      const ship = this.shipFor(vessel);
+      this.place(ship.group, vessel, frame);
+      const burning = new Map(vessel.engines.map((e) => [e.id, e.output]));
+      const air: PlumeAir = vessel.pressureFraction > 0.2 ? 'sea' : 'vacuum';
+      for (const [id, engine] of ship.engines) {
+        const output = burning.get(id) ?? 0;
+        let entry = ship.plumes.get(id);
+        if (output <= 0) {
+          if (entry) entry.plume.visible = false;
+          continue;
+        }
+        if (!entry || entry.air !== air) {
+          if (entry) engine.group.remove(entry.plume);
+          entry = { plume: makePlume(engine.info.kind, engine.info.exitRadiusM, air), air };
+          engine.group.add(entry.plume);
+          ship.plumes.set(id, entry);
+        }
+        entry.plume.visible = true;
+        entry.plume.scale.set(1, 0.35 + 0.65 * Math.min(1, output), 1);
+        if (!lit && !vessel.label) {
+          // One engine light, on the flown vessel: the parts near its flame catch its color.
+          lit = true;
+          const at = engine.group.localToWorld(new Vector3(0, -engine.info.exitRadiusM * 1.5, 0));
+          this.engineLight.position.copy(at);
+          this.engineLight.color.set(plumeColorsFor(engine.info.kind).outer);
+          this.engineLight.intensity = 40 * engine.info.diameterM * Math.min(1, output);
+          this.engineLight.distance = 12 * engine.info.diameterM;
+        }
+      }
+    }
+    if (!lit) this.engineLight.intensity = 0;
+    for (const [id, ship] of this.ships) {
+      if (seen.has(id)) continue;
+      this.scene.remove(ship.group);
+      this.ships.delete(id);
+    }
+  }
+
+  private shipFor(vessel: FrameVessel): Ship {
+    const old = this.ships.get(vessel.id);
+    if (old && old.assembly === vessel.assembly) return old;
+    if (old) this.scene.remove(old.group);
+    const group = new Group();
+    const model = buildAssemblyModel(vessel.assembly, { segments: 32 });
+    group.add(model);
+    const engines = new Map<string, { group: Group; info: EngineInfo }>();
+    for (const child of model.children) {
+      const info = child.userData.engine as EngineInfo | undefined;
+      if (info && child instanceof Group) engines.set(child.userData.instanceId as string, { group: child, info });
+    }
+    this.scene.add(group);
+    const ship: Ship = { assembly: vessel.assembly, group, engines, plumes: new Map() };
+    this.ships.set(vessel.id, ship);
+    return ship;
+  }
+
+  /**
+   * Puts a vessel's model where the 2D view draws it: the drawing frame's +y along the nose, its origin (the core's base) at
+   * (−comAcrossM, comM) from the centre of mass.
+   */
+  private place(group: Group, vessel: FrameVessel, frame: FlightFrame): void {
+    const angle = vessel.angleRad - Math.PI / 2;
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    // The model origin in the drawing frame sits at (comAcrossM, −comM) from the centre of mass (the 2D view's offset).
+    const ox = vessel.comAcrossM;
+    const oy = -vessel.comM;
+    group.position.set(vessel.r.x - frame.camera.focus.x + c * ox - s * oy, vessel.r.y - frame.camera.focus.y + s * ox + c * oy, 0);
+    group.rotation.set(0, 0, angle);
+  }
+}
+
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
