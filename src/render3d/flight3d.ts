@@ -15,7 +15,8 @@ import {
   PCFSoftShadowMap,
   PerspectiveCamera,
   PointLight,
-  type PointsMaterial,
+  Points,
+  PointsMaterial,
   Scene,
   SphereGeometry,
   SRGBColorSpace,
@@ -29,9 +30,10 @@ import type { FlightFrame, FrameVessel } from '../render/flightView/flightView';
 import type { MapFrame } from '../render/mapView/mapView';
 import { BACKDROP_COLOR, FLOOR_COLOR, GRID_COLOR, GRID_MAJOR_COLOR, type BuilderFrame } from '../render/builderView/builderView';
 import { skyOpacity, skyRgb } from '../render/skyColour';
+import { aberratedAngle, dopplerFactor, skyBrightness } from '../render/flightView/aberration';
 import { cameraPose, FOV_DEG } from './camera3d';
 import { makeCanopy, makeHeatShell, makePlasmaTrail, makePlume, makeStars, makeVaporCone, plumeColorsFor, setEffectStrength, setHeatFlow, tickEffects, type PlumeAir } from './effects';
-import { stripIndices, stripSpec, stripVertices } from './groundStrip';
+import { stripCentreLon, stripIndices, stripSpec, stripVertices } from './groundStrip';
 import { buildAssemblyModel, type EngineInfo } from './partModels';
 import { cloudAltitudeM, makeAirShell, makeCloudShell, type AirShell } from './worldLook';
 
@@ -76,6 +78,11 @@ export class Flight3D {
   /** The flown vessel's own lights, when switched on. */
   private readonly shipLight = new PointLight(0xfff1d0, 0, 0, 2);
   private readonly stars = makeStars(1, 2500);
+  /** The stars as made (unit directions and colors), for the relativistic sky (L6). */
+  private readonly starBase: { readonly positions: Float32Array; readonly colors: Float32Array };
+  private skyMoving = false;
+  /** L6: the other stars of the Neighborhood, as bright points. */
+  private readonly farStarPoints = new Points(new BufferGeometry(), new PointsMaterial({ size: 3.5, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false }));
   private readonly groundMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: DoubleSide });
   private readonly ground = new Mesh(new BufferGeometry(), this.groundMaterial);
   private readonly pad = new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ color: 0x6c7074, roughness: 0.9 }));
@@ -83,6 +90,7 @@ export class Flight3D {
   private readonly air = makeAirShell();
   private readonly clouds = makeCloudShell();
   private groundKey = '';
+  private groundAnchor = { x: 0, y: 0 };
   /** Extra turn and tilt from a middle-button drag, on top of the setting (rad). */
   private dragTurnRad = 0;
   private dragTiltRad = 0;
@@ -130,6 +138,12 @@ export class Flight3D {
     this.benchScene.add(this.benchSun, this.benchSun.target, new HemisphereLight(0xcfe0ff, 0x2a3446, 0.7), this.benchGrid);
     this.benchGrid.frustumCulled = false;
     this.ground.frustumCulled = false;
+    this.starBase = {
+      positions: (this.stars.geometry.getAttribute('position').array as Float32Array).slice(),
+      colors: (this.stars.geometry.getAttribute('color').array as Float32Array).slice(),
+    };
+    this.scene.add(this.farStarPoints);
+    this.farStarPoints.frustumCulled = false;
     // A middle-button drag turns the 3D camera around the focus (it does not move the 2D camera).
     window.addEventListener('pointerdown', (e) => {
       if (e.button === 1 && this.canvas.style.display !== 'none') {
@@ -191,6 +205,8 @@ export class Flight3D {
     this.stars.position.copy(this.camera.position);
     this.stars.scale.setScalar(this.camera.far * 0.8);
     (this.stars.material as PointsMaterial).opacity = 1 - opacity * dark;
+    this.updateRelativisticSky(frame);
+    this.updateFarStars(frame);
 
     // Sun: from the star's direction in the plane, lifted a little toward the viewer (as the 2D part lighting's surfaces bulge
     // toward it), so a world's night side stays dark and a ship's lit side shows.
@@ -230,6 +246,77 @@ export class Flight3D {
     this.updateShips(frame);
     tickEffects(frame.timeS);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /**
+   * L6 (2026-12-21): above the relativity threshold the stars crowd toward the direction of motion and turn bluer ahead and
+   * redder behind, as the 2D sky does (`aberration.ts`). Below it the stars are as made.
+   */
+  private updateRelativisticSky(frame: FlightFrame): void {
+    const motion = frame.skyMotion;
+    const moving = motion !== undefined && motion.beta > 0.001;
+    if (!moving && !this.skyMoving) return;
+    this.skyMoving = moving;
+    const position = this.stars.geometry.getAttribute('position') as BufferAttribute;
+    const color = this.stars.geometry.getAttribute('color') as BufferAttribute;
+    const base = this.starBase;
+    if (!moving || !motion) {
+      (position.array as Float32Array).set(base.positions);
+      (color.array as Float32Array).set(base.colors);
+    } else {
+      const mx = Math.cos(motion.directionRad);
+      const my = Math.sin(motion.directionRad);
+      const n = base.positions.length / 3;
+      for (let i = 0; i < n; i += 1) {
+        const ux = base.positions[i * 3]!;
+        const uy = base.positions[i * 3 + 1]!;
+        const uz = base.positions[i * 3 + 2]!;
+        const along = Math.max(-1, Math.min(1, ux * mx + uy * my));
+        const seen = aberratedAngle(Math.acos(along), motion.beta);
+        // The part of the direction across the motion, kept, with the seen angle from the motion.
+        let px = ux - along * mx;
+        let py = uy - along * my;
+        let pz = uz;
+        const pl = Math.hypot(px, py, pz) || 1;
+        px /= pl;
+        py /= pl;
+        pz /= pl;
+        const c = Math.cos(seen);
+        const sn = Math.sin(seen);
+        position.setXYZ(i, c * mx + sn * px, c * my + sn * py, sn * pz);
+        const doppler = dopplerFactor(seen, motion.beta);
+        const shift = Math.max(-1, Math.min(1, Math.log2(doppler) * 0.5));
+        const bright = skyBrightness(doppler);
+        const r = base.colors[i * 3]! * (1 - 0.5 * Math.max(shift, 0) + 0.3 * Math.max(-shift, 0));
+        const g = base.colors[i * 3 + 1]! * (1 - 0.15 * Math.abs(shift));
+        const b = base.colors[i * 3 + 2]! * (1 + 0.5 * Math.max(shift, 0) - 0.5 * Math.max(-shift, 0));
+        color.setXYZ(i, Math.min(1, r * bright), Math.min(1, g * bright), Math.min(1, b * bright));
+      }
+    }
+    position.needsUpdate = true;
+    color.needsUpdate = true;
+  }
+
+  /** L6: the stars of the Neighborhood other than the vessel's own, where the 2D sky shows them. */
+  private updateFarStars(frame: FlightFrame): void {
+    const stars = frame.farStars ?? [];
+    this.farStarPoints.visible = stars.length > 0;
+    if (stars.length === 0) return;
+    const positions = new Float32Array(stars.length * 3);
+    const colors = new Float32Array(stars.length * 3);
+    const c = new Color();
+    stars.forEach((star, i) => {
+      positions.set([Math.cos(star.directionRad), Math.sin(star.directionRad), 0], i * 3);
+      c.set(star.color).multiplyScalar(Math.min(1, star.alpha * 1.2));
+      colors.set([c.r, c.g, c.b], i * 3);
+    });
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new BufferAttribute(colors, 3));
+    this.farStarPoints.geometry.dispose();
+    this.farStarPoints.geometry = geometry;
+    this.farStarPoints.position.copy(this.camera.position);
+    this.farStarPoints.scale.setScalar(this.camera.far * 0.75);
   }
 
   /**
@@ -393,47 +480,57 @@ export class Flight3D {
       return;
     }
     const spec = stripSpec(viewRadiusM(camera), body.radiusM);
-    const { positions, heights } = stripVertices(body, frame.bodyRotationRad, camera.focus, spec);
-    let geometry = this.ground.geometry;
-    const key = `${spec.along}x${spec.across}`;
+    // The patch turns with the world and is rebuilt only when its span or its snapped centre changes (L6 speed pass).
+    const focusLon = Math.atan2(camera.focus.y, camera.focus.x) - frame.bodyRotationRad;
+    const centreLon = stripCentreLon(spec, focusLon);
+    const key = `${body.id}:${spec.along}x${spec.across}:${spec.halfAlongRad}:${centreLon}:${appearance.groundColor}`;
     if (key !== this.groundKey) {
-      geometry.dispose();
-      geometry = new BufferGeometry();
-      geometry.setIndex(new BufferAttribute(stripIndices(spec), 1));
-      geometry.setAttribute('position', new BufferAttribute(positions, 3));
-      geometry.setAttribute('color', new BufferAttribute(new Float32Array(positions.length), 3));
-      this.ground.geometry = geometry;
-      this.groundKey = key;
-    } else {
-      (geometry.getAttribute('position') as BufferAttribute).copyArray(positions);
-      geometry.getAttribute('position').needsUpdate = true;
-    }
-    // Grass low, soil on the high ground, as the 2D ground does with its two colors.
-    const grass = new Color(hex(appearance.groundColor, 0x777777));
-    const soil = new Color(hex(appearance.soilColor ?? appearance.groundColor, 0x555555));
-    const amplitude = Math.max(1, body.terrain?.amplitudeM ?? 1);
-    const colors = geometry.getAttribute('color') as BufferAttribute;
-    const c = new Color();
-    const banded = body.gasGiant !== null;
-    for (let i = 0; i < heights.length; i += 1) {
-      if (banded) {
-        // A gas giant: soft bands of its two colors by latitude, waving a little along the longitude.
-        const z = positions[i * 3 + 2]!;
-        const lat = Math.asin(Math.max(-1, Math.min(1, z / body.radiusM)));
-        const x = positions[i * 3]! + camera.focus.x;
-        const y = positions[i * 3 + 1]! + camera.focus.y;
-        const lon = Math.atan2(y, x) - frame.bodyRotationRad;
-        const band = 0.5 + 0.5 * Math.sin(lat * 22 + Math.sin(lon * 3) * 0.5);
-        c.copy(grass).lerp(soil, band * band);
+      const { positions, heights, anchor } = stripVertices(body, centreLon, spec);
+      this.groundAnchor = anchor;
+      let geometry = this.ground.geometry;
+      if (!this.groundKey.startsWith(`${body.id}:${spec.along}x${spec.across}:`) || geometry.getAttribute('position') === undefined) {
+        geometry.dispose();
+        geometry = new BufferGeometry();
+        geometry.setIndex(new BufferAttribute(stripIndices(spec), 1));
+        geometry.setAttribute('position', new BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new BufferAttribute(new Float32Array(positions.length), 3));
+        this.ground.geometry = geometry;
       } else {
-        const t = Math.min(1, Math.max(0, heights[i]! / amplitude));
-        c.copy(grass).lerp(soil, t * t);
+        (geometry.getAttribute('position') as BufferAttribute).copyArray(positions);
+        geometry.getAttribute('position').needsUpdate = true;
       }
-      colors.setXYZ(i, c.r, c.g, c.b);
+      this.groundKey = key;
+      // Grass low, soil on the high ground, as the 2D ground does with its two colors.
+      const grass = new Color(hex(appearance.groundColor, 0x777777));
+      const soil = new Color(hex(appearance.soilColor ?? appearance.groundColor, 0x555555));
+      const amplitude = Math.max(1, body.terrain?.amplitudeM ?? 1);
+      const colors = geometry.getAttribute('color') as BufferAttribute;
+      const c = new Color();
+      const banded = body.gasGiant !== null;
+      for (let i = 0; i < heights.length; i += 1) {
+        if (banded) {
+          // A gas giant: soft bands of its two colors by latitude, waving a little along the longitude.
+          const z = positions[i * 3 + 2]!;
+          const lat = Math.asin(Math.max(-1, Math.min(1, z / body.radiusM)));
+          const lon = Math.atan2(positions[i * 3 + 1]! + anchor.y, positions[i * 3]! + anchor.x);
+          const band = 0.5 + 0.5 * Math.sin(lat * 22 + Math.sin(lon * 3) * 0.5);
+          c.copy(grass).lerp(soil, band * band);
+        } else {
+          const t = Math.min(1, Math.max(0, heights[i]! / amplitude));
+          c.copy(grass).lerp(soil, t * t);
+        }
+        colors.setXYZ(i, c.r, c.g, c.b);
+      }
+      colors.needsUpdate = true;
+      geometry.computeVertexNormals();
+      geometry.computeBoundingSphere();
     }
-    colors.needsUpdate = true;
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
+    // Placed each frame: turned with the world about its centre, relative to the focus.
+    const rot = frame.bodyRotationRad;
+    const ax = this.groundAnchor.x * Math.cos(rot) - this.groundAnchor.y * Math.sin(rot);
+    const ay = this.groundAnchor.x * Math.sin(rot) + this.groundAnchor.y * Math.cos(rot);
+    this.ground.position.set(ax - camera.focus.x, ay - camera.focus.y, 0);
+    this.ground.rotation.set(0, 0, rot);
     this.groundMaterial.emissive.set(body.isStar ? hex(appearance.groundColor, 0xffcc66) : 0x000000);
 
     // The launch pad: a concrete slab on the flat ground at the launch site.

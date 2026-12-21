@@ -34,18 +34,30 @@ export interface StripSpec {
   readonly halfAcrossRad: number;
 }
 
-/** How much of the sphere to cover: enough for the view, at most a half-turn along and close to a pole across. */
-export function stripSpec(viewRadiusM: number, bodyRadiusM: number, along = 220, across = 41): StripSpec {
-  const half = Math.min(Math.PI, (viewRadiusM * 2.2) / bodyRadiusM);
+/**
+ * How much of the sphere to cover: enough for the view, at most a half-turn along and close to a pole across. The span is
+ * rounded up to steps of a quarter octave, so it changes only now and then while zooming and the patch can be kept.
+ */
+export function stripSpec(viewRadiusM: number, bodyRadiusM: number, along = 160, across = 25): StripSpec {
+  const raw = Math.max(1e-9, (viewRadiusM * 2.2) / bodyRadiusM);
+  const half = Math.min(Math.PI, 2 ** (Math.ceil(Math.log2(raw) * 4) / 4));
   return { along, across, halfAlongRad: half, halfAcrossRad: Math.min(1.45, half) };
 }
 
+/** The patch's centre longitude (body-fixed): the focus's, snapped to the patch's own step so the patch can be kept while it moves. */
+export function stripCentreLon(spec: StripSpec, focusLonRad: number): number {
+  const step = (2 * spec.halfAlongRad) / (spec.along - 1);
+  return Math.round(focusLonRad / step) * step;
+}
+
 /**
- * Vertex positions (relative to `focus`, in the scene frame: x, y in the plane, z toward the viewer) and the height of each
- * vertex above the radius, for a grid of `spec.along` × `spec.across` vertices centred on the focus's direction.
+ * The patch in the body's own frame (it turns with the body): vertex positions relative to `anchor`, the ground point at the
+ * centre longitude (so every number stays small), and each vertex's height above the radius. x, y in the plane, z toward the
+ * viewer.
  */
-export function stripVertices(body: Body, rotationRad: number, focus: Vec2, spec: StripSpec): { positions: Float32Array; heights: Float32Array } {
-  const centre = Math.atan2(focus.y, focus.x);
+export function stripVertices(body: Body, centreLonRad: number, spec: StripSpec): { positions: Float32Array; heights: Float32Array; anchor: Vec2 } {
+  const anchorR = body.radiusM + terrainHeightM(body, centreLonRad);
+  const anchor = { x: anchorR * Math.cos(centreLonRad), y: anchorR * Math.sin(centreLonRad) };
   const positions = new Float32Array(spec.along * spec.across * 3);
   const heights = new Float32Array(spec.along * spec.across);
   let k = 0;
@@ -54,18 +66,18 @@ export function stripVertices(body: Body, rotationRad: number, focus: Vec2, spec
     // The middle row lies exactly in the plane, so the sim's ground is drawn there.
     const latitude = Math.abs(lat) < 1e-12 ? 0 : lat;
     for (let i = 0; i < spec.along; i += 1) {
-      const a = centre - spec.halfAlongRad + (2 * spec.halfAlongRad * i) / (spec.along - 1);
-      const h = groundHeightM(body, a - rotationRad, latitude);
+      const a = centreLonRad - spec.halfAlongRad + (2 * spec.halfAlongRad * i) / (spec.along - 1);
+      const h = groundHeightM(body, a, latitude);
       const r = body.radiusM + h;
       const c = Math.cos(latitude);
-      positions[k * 3] = r * c * Math.cos(a) - focus.x;
-      positions[k * 3 + 1] = r * c * Math.sin(a) - focus.y;
+      positions[k * 3] = r * c * Math.cos(a) - anchor.x;
+      positions[k * 3 + 1] = r * c * Math.sin(a) - anchor.y;
       positions[k * 3 + 2] = r * Math.sin(latitude);
       heights[k] = h;
       k += 1;
     }
   }
-  return { positions, heights };
+  return { positions, heights, anchor };
 }
 
 /** Triangle indices for the grid. */
