@@ -15,6 +15,7 @@ import {
   PointLight,
   type PointsMaterial,
   Scene,
+  SphereGeometry,
   SRGBColorSpace,
   Vector2,
   Vector3,
@@ -23,12 +24,13 @@ import {
 import type { Assembly } from '../sim/vessel/assemble';
 import { viewRadiusM } from '../render/camera';
 import type { FlightFrame, FrameVessel } from '../render/flightView/flightView';
+import type { MapFrame } from '../render/mapView/mapView';
 import { skyOpacity, skyRgb } from '../render/skyColour';
 import { cameraPose, FOV_DEG } from './camera3d';
 import { makeCanopy, makeHeatShell, makePlasmaTrail, makePlume, makeStars, makeVaporCone, plumeColorsFor, setEffectStrength, setHeatFlow, tickEffects, type PlumeAir } from './effects';
 import { stripIndices, stripSpec, stripVertices } from './groundStrip';
 import { buildAssemblyModel, type EngineInfo } from './partModels';
-import { cloudAltitudeM, makeAirShell, makeCloudShell } from './worldLook';
+import { cloudAltitudeM, makeAirShell, makeCloudShell, type AirShell } from './worldLook';
 
 /**
  * The 3D look's flight view (3D look plan, L1, 2026-12-21). It draws, in its own WebGL canvas under the PixiJS canvas, what the 2D
@@ -83,6 +85,13 @@ export class Flight3D {
   private dragTiltRad = 0;
   private dragFrom: { x: number; y: number } | null = null;
   private options: Look3dOptions = { tiltDeg: 15, shadows: true };
+  /** L4: the map's worlds, in a scene of their own. */
+  private readonly mapScene = new Scene();
+  private readonly mapCamera = new PerspectiveCamera(FOV_DEG, 1, 1, 1e13);
+  private readonly mapStars = makeStars(1, 3000);
+  private readonly mapAmbient = new HemisphereLight(0x223355, 0x000000, 0.12);
+  private readonly mapWorlds = new Map<string, { readonly sphere: Mesh; readonly air: AirShell | null }>();
+  private readonly mapLights: PointLight[] = [];
 
   constructor() {
     this.renderer = new WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -102,6 +111,8 @@ export class Flight3D {
     this.ground.receiveShadow = true;
     this.pad.receiveShadow = true;
     (this.stars.material as PointsMaterial).transparent = true;
+    this.mapScene.background = new Color(0x02030a);
+    this.mapScene.add(this.mapStars, this.mapAmbient);
     this.ground.frustumCulled = false;
     // A middle-button drag turns the 3D camera around the focus (it does not move the 2D camera).
     window.addEventListener('pointerdown', (e) => {
@@ -203,6 +214,72 @@ export class Flight3D {
     this.updateShips(frame);
     tickEffects(frame.timeS);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /**
+   * L4 (2026-12-21): the map's worlds as lit spheres with their air's glow, seen straight on, so the 2D map's orbits, nodes,
+   * handles and labels drawn over them stay exactly where they are. Stars, the Maw and Lantern stay drawn by the 2D map.
+   */
+  renderMap(frame: MapFrame, view: { readonly centre: { x: number; y: number }; readonly zoom: number; readonly width: number; readonly height: number; readonly hiddenBodyId: string | null }): void {
+    const size = this.renderer.getSize(new Vector2());
+    if (size.x !== view.width || size.y !== view.height) this.renderer.setSize(view.width, view.height, false);
+    const pose = cameraPose({ focus: view.centre, zoom: view.zoom, rotationRad: 0, screenWidth: view.width, screenHeight: view.height }, 0, 0);
+    this.mapCamera.aspect = view.width / view.height;
+    this.mapCamera.near = pose.distanceM * 0.01;
+    this.mapCamera.far = pose.distanceM * 100;
+    this.mapCamera.position.set(...pose.position);
+    this.mapCamera.up.set(...pose.up);
+    this.mapCamera.lookAt(0, 0, 0);
+    this.mapCamera.updateProjectionMatrix();
+    this.mapStars.position.copy(this.mapCamera.position);
+    this.mapStars.scale.setScalar(this.mapCamera.far * 0.8);
+
+    // A light at each star.
+    const stars = frame.bodies.filter((b) => b.isStar);
+    while (this.mapLights.length < stars.length) {
+      const light = new PointLight(0xfff4e0, 2.8, 0, 0);
+      this.mapLights.push(light);
+      this.mapScene.add(light);
+    }
+    this.mapLights.forEach((light, i) => {
+      const star = stars[i];
+      light.visible = Boolean(star);
+      if (star) light.position.set(star.position.x - view.centre.x, star.position.y - view.centre.y, 0);
+    });
+
+    const seen = new Set<string>();
+    const minRadiusM = 3 / view.zoom;
+    for (const body of frame.bodies) {
+      const isWorld = body.gasGiant || (!body.isStar && (body.surface || body.orbit));
+      if (!isWorld || body.compact || body.id === view.hiddenBodyId) continue;
+      seen.add(body.id);
+      let world = this.mapWorlds.get(body.id);
+      if (!world) {
+        const sphere = new Mesh(new SphereGeometry(1, 64, 32), new MeshStandardMaterial({ color: body.color, roughness: 1, metalness: 0 }));
+        const air = body.atmosphereM > 0 ? makeAirShell() : null;
+        this.mapScene.add(sphere);
+        if (air) this.mapScene.add(air.mesh);
+        world = { sphere, air };
+        this.mapWorlds.set(body.id, world);
+      }
+      const at = new Vector3(body.position.x - view.centre.x, body.position.y - view.centre.y, 0);
+      world.sphere.visible = true;
+      world.sphere.position.copy(at);
+      world.sphere.scale.setScalar(Math.max(body.radiusM, minRadiusM));
+      if (world.air) {
+        world.air.mesh.visible = body.radiusM > minRadiusM;
+        const sun = body.starPosition ?? { x: 0, y: 0 };
+        const sunDir = new Vector3(sun.x - body.position.x, sun.y - body.position.y, 0);
+        if (sunDir.lengthSq() === 0) sunDir.set(1, 0, 0);
+        world.air.update(at, sunDir, body.radiusM, body.atmosphereM, body.scaleHeightM, body.skyColor, body.skyHighColor);
+      }
+    }
+    for (const [id, world] of this.mapWorlds) {
+      if (seen.has(id)) continue;
+      world.sphere.visible = false;
+      if (world.air) world.air.mesh.visible = false;
+    }
+    this.renderer.render(this.mapScene, this.mapCamera);
   }
 
   private updateGround(frame: FlightFrame, appearance: { readonly groundColor: string; readonly soilColor?: string }): void {

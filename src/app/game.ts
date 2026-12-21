@@ -2228,10 +2228,14 @@ export async function startGame(root: HTMLElement): Promise<void> {
       const drawStartMs = performance.now();
       // 3D look plan, L1: with the 3D look on, the 3D view draws the flight under a see-through PixiJS canvas.
       const look3dFrame = settings.look3d && view.container.visible ? view.lastFrame : null;
+      // L4: the map in 3D when it is open on its own (while it fades in over the flight, it keeps its 2D worlds).
+      const look3dMap = settings.look3d && !look3dFrame && mapView.container.visible ? mapView.lastFrame : null;
       view.setLook3d(look3dFrame !== null);
-      flight3d.setVisible(look3dFrame !== null);
-      pixi.renderer.background.alpha = look3dFrame ? 0 : 1;
+      mapView.setLook3d(look3dMap !== null);
+      flight3d.setVisible(look3dFrame !== null || look3dMap !== null);
+      pixi.renderer.background.alpha = look3dFrame || look3dMap ? 0 : 1;
       if (look3dFrame) flight3d.render(look3dFrame, view.appearanceOf(look3dFrame.body.id));
+      else if (look3dMap) flight3d.renderMap(look3dMap, mapView.view3d);
       pixi.render();
       devMenu?.recordFrame(frameS, { simMs: simMsThisFrame, drawMs: performance.now() - drawStartMs, hudMs: hudMsThisFrame });
       simMsThisFrame = 0;

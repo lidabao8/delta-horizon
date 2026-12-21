@@ -683,7 +683,23 @@ export class MapView {
     return null;
   }
 
+  /** 3D look plan, L4 (2026-12-21): with the 3D look on, the 3D view draws the worlds and the stars under this view. */
+  private look3d = false;
+  /** The frame last drawn, for the 3D view. */
+  lastFrame: MapFrame | null = null;
+
+  setLook3d(on: boolean): void {
+    this.look3d = on;
+    this.skyLens.container.renderable = !on;
+  }
+
+  /** What the 3D view needs to draw the same picture: the map's centre (relative to the root body), its scale and size. */
+  get view3d(): { readonly centre: Vec2; readonly zoom: number; readonly width: number; readonly height: number; readonly hiddenBodyId: string | null } {
+    return { centre: this.centre, zoom: this.zoom, width: this.size.width, height: this.size.height, hiddenBodyId: this.overlayHides };
+  }
+
   update(frame: MapFrame): void {
+    this.lastFrame = frame;
     this.size = { width: frame.screenWidth, height: frame.screenHeight };
     // 2026-12-17: what the view followed is gone (crashed, recovered, switched away): it slides from where it was onto the
     // flown vessel, or the home world, instead of jumping there.
@@ -813,6 +829,12 @@ export class MapView {
       }
       const piece = near?.piece ?? null;
       const isWorld = body.gasGiant || (!body.isStar && (body.surface || body.orbit));
+      if (this.look3d && isWorld && !body.compact) {
+        // L4: the 3D view draws this world as a lit sphere; only its marks and name stay here.
+        if (body.target) this.targetRing(at.x, at.y, radiusPx + 8);
+        this.label(body.name, at.x, at.y + outerPx + 6, 0.5, false, `body:${body.id}`);
+        continue;
+      }
       // The face's slight extra turn, shared with the flight view (called every frame: it keeps the turn going).
       const spinRad = faceSpinRad(body.id, body.rotationRad ?? 0, radiusPx);
       // Milestone N: the night side faces away from the world's own star (Halcyon at the origin, or Cinder).
