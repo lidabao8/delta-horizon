@@ -2230,12 +2230,17 @@ export async function startGame(root: HTMLElement): Promise<void> {
       const look3dFrame = settings.look3d && view.container.visible ? view.lastFrame : null;
       // L4: the map in 3D when it is open on its own (while it fades in over the flight, it keeps its 2D worlds).
       const look3dMap = settings.look3d && !look3dFrame && mapView.container.visible ? mapView.lastFrame : null;
+      // L5: the builder in 3D.
+      const look3dBench = settings.look3d && !look3dFrame && !look3dMap && builderView.container.visible ? builderView.lastFrame : null;
       view.setLook3d(look3dFrame !== null);
       mapView.setLook3d(look3dMap !== null);
-      flight3d.setVisible(look3dFrame !== null || look3dMap !== null);
-      pixi.renderer.background.alpha = look3dFrame || look3dMap ? 0 : 1;
+      builderView.setLook3d(look3dBench !== null);
+      const any3d = look3dFrame !== null || look3dMap !== null || look3dBench !== null;
+      flight3d.setVisible(any3d);
+      pixi.renderer.background.alpha = any3d ? 0 : 1;
       if (look3dFrame) flight3d.render(look3dFrame, view.appearanceOf(look3dFrame.body.id));
       else if (look3dMap) flight3d.renderMap(look3dMap, mapView.view3d);
+      else if (look3dBench) flight3d.renderBuilder(look3dBench, builderView.view3d);
       pixi.render();
       devMenu?.recordFrame(frameS, { simMs: simMsThisFrame, drawMs: performance.now() - drawStartMs, hudMs: hudMsThisFrame });
       simMsThisFrame = 0;

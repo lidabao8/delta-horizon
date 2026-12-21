@@ -8,6 +8,8 @@ import {
   DoubleSide,
   Group,
   HemisphereLight,
+  LineBasicMaterial,
+  LineSegments,
   Mesh,
   MeshStandardMaterial,
   PCFSoftShadowMap,
@@ -25,6 +27,7 @@ import type { Assembly } from '../sim/vessel/assemble';
 import { viewRadiusM } from '../render/camera';
 import type { FlightFrame, FrameVessel } from '../render/flightView/flightView';
 import type { MapFrame } from '../render/mapView/mapView';
+import { BACKDROP_COLOR, FLOOR_COLOR, GRID_COLOR, GRID_MAJOR_COLOR, type BuilderFrame } from '../render/builderView/builderView';
 import { skyOpacity, skyRgb } from '../render/skyColour';
 import { cameraPose, FOV_DEG } from './camera3d';
 import { makeCanopy, makeHeatShell, makePlasmaTrail, makePlume, makeStars, makeVaporCone, plumeColorsFor, setEffectStrength, setHeatFlow, tickEffects, type PlumeAir } from './effects';
@@ -92,6 +95,12 @@ export class Flight3D {
   private readonly mapAmbient = new HemisphereLight(0x223355, 0x000000, 0.12);
   private readonly mapWorlds = new Map<string, { readonly sphere: Mesh; readonly air: AirShell | null }>();
   private readonly mapLights: PointLight[] = [];
+  /** L5: the builder's table, in a scene of its own. */
+  private readonly benchScene = new Scene();
+  private readonly benchCamera = new PerspectiveCamera(FOV_DEG, 1, 0.1, 1e5);
+  private readonly benchSun = new DirectionalLight(0xffffff, 2.6);
+  private readonly benchModels = new Map<Assembly, Group>();
+  private readonly benchGrid = new LineSegments(new BufferGeometry(), new LineBasicMaterial({ vertexColors: true }));
 
   constructor() {
     this.renderer = new WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -113,6 +122,13 @@ export class Flight3D {
     (this.stars.material as PointsMaterial).transparent = true;
     this.mapScene.background = new Color(0x02030a);
     this.mapScene.add(this.mapStars, this.mapAmbient);
+    this.benchScene.background = new Color(BACKDROP_COLOR);
+    this.benchSun.castShadow = true;
+    this.benchSun.shadow.mapSize.set(2048, 2048);
+    this.benchSun.shadow.bias = -0.0005;
+    this.benchSun.shadow.normalBias = 0.03;
+    this.benchScene.add(this.benchSun, this.benchSun.target, new HemisphereLight(0xcfe0ff, 0x2a3446, 0.7), this.benchGrid);
+    this.benchGrid.frustumCulled = false;
     this.ground.frustumCulled = false;
     // A middle-button drag turns the 3D camera around the focus (it does not move the 2D camera).
     window.addEventListener('pointerdown', (e) => {
@@ -280,6 +296,92 @@ export class Flight3D {
       if (world.air) world.air.mesh.visible = false;
     }
     this.renderer.render(this.mapScene, this.mapCamera);
+  }
+
+  /**
+   * L5 (2026-12-21): the builder's rocket and loose sections as lit 3D models with shadows between parts, the backdrop and its
+   * grid, seen straight on so every outline, handle, ghost and click of the 2D builder over them stays where it is.
+   */
+  renderBuilder(frame: BuilderFrame, view: { readonly origin: { x: number; y: number }; readonly zoom: number; readonly gridStepM: number }): void {
+    const width = frame.screenWidth;
+    const height = frame.screenHeight;
+    const size = this.renderer.getSize(new Vector2());
+    if (size.x !== width || size.y !== height) this.renderer.setSize(width, height, false);
+    // The table point at the middle of the screen.
+    const focus = { x: (width / 2 - view.origin.x) / view.zoom, y: (view.origin.y - height / 2) / view.zoom };
+    const pose = cameraPose({ focus, zoom: view.zoom, rotationRad: 0, screenWidth: width, screenHeight: height }, 0, 0);
+    this.benchCamera.aspect = width / height;
+    this.benchCamera.near = Math.max(0.05, pose.distanceM * 0.05);
+    this.benchCamera.far = pose.distanceM * 4;
+    this.benchCamera.position.set(...pose.position);
+    this.benchCamera.up.set(...pose.up);
+    this.benchCamera.lookAt(0, 0, 0);
+    this.benchCamera.updateProjectionMatrix();
+
+    // Models: the rocket at its offset and each loose section at its own, built once per assembly.
+    const pieces = [{ assembly: frame.assembly, offset: frame.rocketOffset }, ...frame.loose];
+    const wanted = new Set(pieces.map((p) => p.assembly));
+    for (const [assembly, group] of this.benchModels) {
+      if (wanted.has(assembly)) continue;
+      this.benchScene.remove(group);
+      this.benchModels.delete(assembly);
+    }
+    for (const piece of pieces) {
+      let group = this.benchModels.get(piece.assembly);
+      if (!group) {
+        group = buildAssemblyModel(piece.assembly, { segments: 48 });
+        this.benchScene.add(group);
+        this.benchModels.set(piece.assembly, group);
+      }
+      group.position.set(piece.offset.x - focus.x, piece.offset.y - focus.y, 0);
+    }
+    // The builder's light: from above and in front, a little to the left, as the 2D builder's fixed light.
+    const reach = Math.max(10, frame.assembly.heightM * 1.5);
+    this.benchSun.position.set(-reach * 0.4, reach * 0.9, reach * 1.6);
+    this.benchSun.target.position.set(0, 0, 0);
+    const cam = this.benchSun.shadow.camera;
+    cam.left = -reach * 2;
+    cam.right = reach * 2;
+    cam.top = reach * 2;
+    cam.bottom = -reach * 2;
+    cam.near = 0.5;
+    cam.far = reach * 6;
+    cam.updateProjectionMatrix();
+    this.benchSun.castShadow = this.options.shadows;
+
+    // The grid in the table's plane: the rocket's round fronts stand in front of it, as on a real backdrop.
+    const halfW = width / 2 / view.zoom + view.gridStepM;
+    const halfH = height / 2 / view.zoom + view.gridStepM;
+    const through = frame.gridOrigin ?? { x: 0, y: 0 };
+    const step = view.gridStepM;
+    const verts: number[] = [];
+    const cols: number[] = [];
+    const minor = new Color(GRID_COLOR);
+    const major = new Color(GRID_MAJOR_COLOR);
+    const floor = new Color(FLOOR_COLOR);
+    const line = (x0: number, y0: number, x1: number, y1: number, c: Color): void => {
+      verts.push(x0, y0, -0.001, x1, y1, -0.001);
+      cols.push(c.r, c.g, c.b, c.r, c.g, c.b);
+    };
+    const i0 = Math.floor((focus.x - halfW - through.x) / step);
+    const i1 = Math.ceil((focus.x + halfW - through.x) / step);
+    for (let i = i0; i <= i1; i += 1) {
+      const x = through.x + i * step - focus.x;
+      line(x, -halfH, x, halfH, i % 5 === 0 ? major : minor);
+    }
+    const j0 = Math.floor((focus.y - halfH - through.y) / step);
+    const j1 = Math.ceil((focus.y + halfH - through.y) / step);
+    for (let j = j0; j <= j1; j += 1) {
+      const y = through.y + j * step - focus.y;
+      line(-halfW, y, halfW, y, j % 5 === 0 ? major : minor);
+    }
+    line(-halfW, -focus.y, halfW, -focus.y, floor);
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(verts), 3));
+    geometry.setAttribute('color', new BufferAttribute(new Float32Array(cols), 3));
+    this.benchGrid.geometry.dispose();
+    this.benchGrid.geometry = geometry;
+    this.renderer.render(this.benchScene, this.benchCamera);
   }
 
   private updateGround(frame: FlightFrame, appearance: { readonly groundColor: string; readonly soilColor?: string }): void {

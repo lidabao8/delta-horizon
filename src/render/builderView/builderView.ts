@@ -13,9 +13,11 @@ export type DropTarget = never;
 const MIN_ZOOM = 8;
 const MAX_ZOOM = 160;
 /** Milestone LF: an SFS-style blueprint-blue build area. */
-const BACKDROP_COLOR = 0x1f4470;
-const GRID_COLOR = 0x2b5585;
-const GRID_MAJOR_COLOR = 0x4677ad;
+export const BACKDROP_COLOR = 0x1f4470;
+export const GRID_COLOR = 0x2b5585;
+export const GRID_MAJOR_COLOR = 0x4677ad;
+/** The floor line under the rocket. */
+export const FLOOR_COLOR = 0x9fc3ea;
 const SELECT_COLOR = 0x7ff0ff;
 /** The staging list's pointer on the rocket. */
 const HIGHLIGHT_COLOR = 0xffc23a;
@@ -191,7 +193,23 @@ export class BuilderView {
     return null;
   }
 
+  /** The frame last drawn, for the 3D view (3D look plan, L5). */
+  lastFrame: BuilderFrame | null = null;
+
+  /** 3D look plan, L5 (2026-12-21): with the 3D look on, the 3D view draws the backdrop, the grid, the rocket and loose sections. */
+  setLook3d(on: boolean): void {
+    this.grid.renderable = !on;
+    this.hull.renderable = !on;
+    this.looseLayer.renderable = !on;
+  }
+
+  /** What the 3D view needs: where table metre (0, 0) is on screen, the scale, and the point the grid lines pass through. */
+  get view3d(): { readonly origin: Vec2; readonly zoom: number; readonly gridStepM: number } {
+    return { origin: this.origin, zoom: this.zoom, gridStepM: this.zoom >= 18 ? 1 : 5 };
+  }
+
   update(frame: BuilderFrame): void {
+    this.lastFrame = frame;
     // Milestone LF: the rocket stands between the parts list (left) and the staging stack (right), a little right of centre.
     this.origin = {
       x: (frame.freeSpan ? (frame.freeSpan.left + frame.freeSpan.right) / 2 : frame.screenWidth * 0.52) + this.pan.x,
@@ -446,7 +464,7 @@ export class BuilderView {
     }
     // The floor the rocket stands on: a bright line. 2026-12-17 (the user): no dark band below it, so the blue grid goes all the way down.
     const floorY = Math.round(this.origin.y);
-    g.rect(0, floorY, width, 3).fill(0x9fc3ea);
+    g.rect(0, floorY, width, 3).fill(FLOOR_COLOR);
   }
 }
 
