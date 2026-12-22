@@ -1,5 +1,7 @@
 # Fusion milestone: the Gemini jobs
 
+> **Done:** the Gemini jobs were wired in (wave 1). Kept because `npm run bundle` reads this file.
+
 Claude built the simplest working version of every step in `docs/milestone-fusion.md` (2026-12-04). These jobs are what is left. Each one is a separate Gemini chat in your Delta Horizon Gem. Use the recipe named for each (in `docs/gemini-gem.md`).
 
 ## What already works (don't redo)

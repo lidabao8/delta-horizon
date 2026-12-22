@@ -155,7 +155,7 @@ If a step doesn't fit the code (a caller the plan missed, or a design that would
   - a laser-sail flyby to Cinder: home time and the array power it needed
   - the magnetic sail's braking time from 0.5c
 - Write the prompt for the next milestone. The next one is Milestone T (the other targets: the Twins, Lantern the neutron star with tidal loads and a pulsar beam, the Maw with its horizon, disk and lensing, gravitational time dilation; outline in `docs/plan-interstellar.md` section 3).
-  - Write it as `docs/milestone-t-prompt.md`, for a cloud session on Opus 5.5, in the same shape as this prompt (`docs/milestone-i-prompt.md`):
+  - Write it as `docs/archive/milestone-t-prompt.md`, for a cloud session on Opus 5.5, in the same shape as this prompt (`docs/archive/milestone-i-prompt.md`):
     - the starting point (branch from main if I is merged by then, otherwise from `claude/milestone-i`)
     - read first
     - phase 1: write `docs/milestone-t.md` and ask the open questions with a recommendation each

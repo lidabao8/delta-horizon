@@ -17,7 +17,7 @@ Milestone N (the Neighborhood) is built and merged: a massless root body holds t
 ## Read first
 1. `CLAUDE.md`, and follow it throughout, above all the **Flight impact** rules.
 2. `docs/plan-interstellar.md`: section 1 (the numbers), section 2 (the open questions) and **milestone R in section 3**. That is the outline for this milestone.
-3. `docs/milestone-n.md` and `docs/milestone-n-prompt.md`, as the model for the detailed plan you will write and for how a milestone is run here.
+3. `docs/milestone-n.md` and `docs/archive/milestone-n-prompt.md`, as the model for the detailed plan you will write and for how a milestone is run here.
 4. `docs/handoff.md`: the Milestone N entry and its known issues (radial escape stops warp as "impact"; boil-off between the stars).
 5. Search `docs/decisions.md` for "relativ", "warp", "flip", "burn warp", "boil-off", "proper time", "save format" and "Milestone N" before changing those systems. Don't read either doc whole.
 6. The code R will touch, starting with:
@@ -45,7 +45,7 @@ Then **ask the user these and wait for answers before building:**
 Present the plan briefly in chat (what gets built, in what order, what you expect `flight-check` to show) and wait for the user's go-ahead. Once they approve, follow the steps in order without asking again. Ask only to depart from the plan.
 
 ## Phase 2: build
-- **Start (R0):** run `npm run flight-check` and write down the starting result. Some career checks already fail; that is known and not yours to fix. `docs/milestone-n-test-failures.txt` lists the 85 tests that failed before Milestone N. Compare any full `npm test` against it: anything not on the list is new.
+- **Start (R0):** run `npm run flight-check` and write down the starting result. Some career checks already fail; that is known and not yours to fix. `docs/archive/milestone-n-test-failures.txt` lists the 85 tests that failed before Milestone N. Compare any full `npm test` against it: anything not on the list is new.
 - After every flight-sensitive step, run `npm run flight-check`. If anything changed, stop and report it to the user in plain words before going on.
 - Never re-record golden records or save a new baseline without the user's yes in this session.
 - **Don't change any existing constant, part stat or tuning value** as a side effect. New tuning values go in `data/tuning.json` with new names.

@@ -82,7 +82,7 @@ Present the plan briefly in chat (what changes, in what order, what you expect f
 
 ## Phase 2: build
 
-- **Start (X0):** run `npm run flight-check` and `npm run bench:fingerprint`, and write down the starting results. Many flight checks already fail (`docs/handoff.md`, "Flight checks"); that is known and not yours to fix. Also run the full `npm test` once and save the list of failing tests (as `docs/milestone-x-test-failures.txt`), so any later full run can be compared with it. Anything not on the list is new.
+- **Start (X0):** run `npm run flight-check` and `npm run bench:fingerprint`, and write down the starting results. Many flight checks already fail (`docs/handoff.md`, "Flight checks"); that is known and not yours to fix. Also run the full `npm test` once and save the list of failing tests (as `docs/archive/milestone-x-test-failures.txt`), so any later full run can be compared with it. Anything not on the list is new.
 - After every balance-sensitive step, run `npm run flight-check` and `npm run science-table`. If a flight check changes, stop and report it to the user in plain words before going on.
 - Never re-record golden records or save a new baseline without the user's yes in this session. Regenerating `docs/balance-table.md` with `UPDATE_BALANCE_TABLE=1` is expected in X; say in the step's commit what changed in it.
 - Don't change any existing constant, part stat, body or tuning value as a side effect.

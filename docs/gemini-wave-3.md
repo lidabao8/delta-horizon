@@ -1,5 +1,7 @@
 # Gemini jobs, wave 3 (2026-12-05)
 
+> **Done 2026-12-05.** Kept because `npm run bundle` reads this file.
+
 Two drawing-only jobs. Everything else from the same list (staging, the right-click menu, the builder, symmetry, the radial
 mount, the scoop's facing rule, constant-thrust planning) is for Claude. How to run a job is in `docs/gemini-waves.md`.
 

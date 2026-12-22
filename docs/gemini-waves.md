@@ -9,7 +9,7 @@ Its file is `gemini-bundle/wave-W/job-W-N.md`, made by `npm run bundle -- --job 
 | 2 | Polish: 2-1 … 2-6b | `docs/polish-gemini-jobs.md` (2-1 is its "Job p1", 2-6a "Job p6", 2-6b "Job p6b") |
 | 3 | Effects and part art: 3-1, 3-2 | `docs/gemini-wave-3.md` |
 
-Waves 1 and 2 are done; their files are kept for reference.
+All three waves are done; their files are kept for reference and because `npm run bundle` reads them. On 2026-12-21 the user asked Claude to finish the 3D look without Gemini, so no Gemini job is open.
 
 ## How to run a job
 1. Make its file: `npm run bundle -- --job 3-1` (every wave's files are already in `gemini-bundle/` after `npm run bundle -- --waves`).

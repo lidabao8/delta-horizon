@@ -1,5 +1,7 @@
 # Polish jobs for Gemini (2026-12-04)
 
+> **Done** (wave 2). Kept because `npm run bundle` reads this file.
+
 Small jobs that change only how the game looks and reads, never how a rocket flies. Each is one Gemini chat with one attached
 file, `gemini-bundle/job-pN.md`. The flight changes from the same list (drag, solid fuel, fusion thrust, rotating parts, tank
 attachment, revert timing) are for Claude.

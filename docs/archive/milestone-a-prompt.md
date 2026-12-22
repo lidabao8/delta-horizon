@@ -171,7 +171,7 @@ If a step doesn't fit the code (a caller the plan missed, or a design that would
   - for a real beam-core ship on a 1 g trip to Cinder: ship time, home time and the mass ratio it needed, compared with plan section 1 (1.26 y, 1.35 y, and about 8.7 at 0.6c or 51 at 0.33c)
   - how long it takes to make enough antimatter for that ship at each production tier
 - Write the prompt for the next milestone. The next one is Milestone I (interstellar drives and hazards: Bussard ramjets and magnetic-sail braking, laser arrays and light sails, forward dust shields, science between the stars; outline in `docs/plan-interstellar.md` section 3).
-  - Write it as `docs/milestone-i-prompt.md`, for a cloud session on Opus 5.5, in the same shape as this prompt (`docs/milestone-a-prompt.md`):
+  - Write it as `docs/archive/milestone-i-prompt.md`, for a cloud session on Opus 5.5, in the same shape as this prompt (`docs/archive/milestone-a-prompt.md`):
     - the starting point (branch from main if A is merged by then, otherwise from `claude/milestone-a`)
     - read first
     - phase 1: write `docs/milestone-i.md` and ask the open questions with a recommendation each

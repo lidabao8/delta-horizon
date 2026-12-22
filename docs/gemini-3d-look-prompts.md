@@ -1,5 +1,7 @@
 # Delta Horizon: Gemini prompts for the 3D look
 
+> **Not needed now:** Claude built the 3D look (L0 to L6, 2026-12-20 and 12-21) at the user's request.
+
 Use one new Gemini chat for each prompt. Ask for changes in that same chat. Paste the final HTML file into the Delta Horizon channel.
 
 ## G1: 3D part models

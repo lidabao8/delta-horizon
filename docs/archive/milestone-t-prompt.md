@@ -151,7 +151,7 @@ If a step doesn't fit the code (a caller the plan missed, or a design that would
   - the reference trips to each target: ship time and home time, and which drive
   - the time-dilation numbers near Lantern and the Maw
 - Write the prompt for the next milestone. The next one is Milestone X (the bigger tech tree: the final pass over the Fusion era, Deep space, Antimatter and Interstellar branches; outline in `docs/plan-interstellar.md` section 3, the X table, and umbrella question 9 on tech costs).
-  - Write it as `docs/milestone-x-prompt.md`, for a cloud session on Opus 5.5, in the same shape as this prompt (`docs/milestone-t-prompt.md`):
+  - Write it as `docs/archive/milestone-x-prompt.md`, for a cloud session on Opus 5.5, in the same shape as this prompt (`docs/archive/milestone-t-prompt.md`):
     - the starting point (branch from main if T is merged by then, otherwise from `claude/milestone-t`)
     - read first
     - phase 1: write `docs/milestone-x.md` and ask the open questions with a recommendation each

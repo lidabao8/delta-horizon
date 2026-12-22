@@ -1,104 +1,106 @@
 # Handoff: where things stand
 
-Short on purpose. **Search this file for the area you're working on; don't read it whole.** The full notes from every milestone (what each holds, its known limits, "not looked at" lists and the 118 hand checks) are in `docs/archive/handoff-milestones.md` and `docs/archive/handoff-history.md`. Each finished milestone's plan is `docs/archive/milestone-N.md`. Every decision is in `docs/decisions.md`. Rewritten 2026-12-03.
+Search this file for your area, or read one section. Rewritten 2026-12-21 against the code and git history. Every decision is in `docs/decisions.md`. The longer notes this file used to hold are in `docs/archive/handoff-2026-12-21.md` (fusion, N to X) and `docs/archive/handoff-milestones.md` (1 to 18).
+
+**All work is merged into `main`.** No branch holds unmerged work (checked 2026-12-21). Formats: save 34, design and blueprint 5, workbench 3.
 
 ## What is built
 
-- **3D look, L1 (2026-12-21):** Settings > Display > 3D look draws the flight view in 3D (`src/render3d/flight3d.ts`) over the same 2D physics; off by default. L2 (same day): air glow, clouds and gas giant bands. L3: heat glow, hot trail, vapor cone, canopy and ship lights in 3D. L4: the map's worlds as lit spheres (camera straight on). L5: the builder's rocket in 3D (camera straight on). L6: relativistic 3D sky, far stars, ground kept between frames; menus stay 2D; 3D stays off by default until the user tries it. Not seen in a browser by Claude.
-- **3D look, L0 (2026-12-20):** Three.js 3D part models (`src/render3d/partModels.ts`) and the 3D part gallery `gallery3d.html`, published with the game, with a Scenario menu (2026-12-21: pad, liftoff, Mach 1, re-entry, orbit, vacuum burn, shadow, Lumen). Not seen in a browser by Claude. The game itself is still drawn in 2D.
-- **1–5, 3b:** flight physics (RK4, drag, Isp vs pressure), orbits and rails warp, patched conics, map and maneuver nodes, career (funds, science, tech, launchpads), side boosters, crossfeed, legs, the builder.
-- **SFS:** the free builder (drag anywhere, loose sections, grid, mirror).
-- **7:** rendezvous and docking (ports, RCS, undocking).
-- **8:** science depth, game rules chosen at creation, Science mode.
-- **10:** atmosphere, heat (shields, ablator), structure (joint loads break parts).
-- **11:** Halcyon is the root star and Cradle the home world (`home: true`); Ember, Vesper, Rust with Flint and Ash, Pip; the system map (N), rails warp to 1,000,000×.
-- **9:** charge (`chargeJ`), batteries, solar, fuel cell, probe cores, antennas and relays with a line-of-sight comm network.
-- **6, S, PA:** lit and shaded parts, engine forms, particles, sky curve. Every part is drawn in code from one kit in `src/render/parts/` with three detail tiers; part sprites exist but no part uses them. Dev gallery at `/gallery.html`.
-- **6b:** landed screen delay, fast path refresh while thrusting, "Center view here".
-- **18, first pass:** balance audit, no value changed. Findings F1–F12 and proposals P1–P8 wait for the user in `docs/balance-audit.md`.
-- **12t:** Heavy, Nuclear and Ion engines, Resistojet, RTG, Large Solar Array, Fission Reactor with Radiators, Reaction Wheel, Inflatable Heat Shield, Adapter, tanks to 5 m. The Gimbal Engine and Thrust vectoring are retired (hidden, kept for old saves).
-- **UX:** part search, subassemblies, design cards, pre-launch checklist, launch clamps, action groups (1–9), camera modes (C), zoom to fit (H), flags, records, lights and night, three autosaves.
-- **LF:** WebGL part lighting, persistent debris (falls in physics out to `tuning.debrisRangeM`, 150 km), real terrain (`bodies/terrain.ts`), tank colors, crew portraits, SFS-style space center.
-- **KS:** science only from experiments, per subject (experiment × body × situation × biome), KSP's payouts and body multipliers, crew report, run then Send.
-- **After KS (2026-12-01):** careers start with a solid motor (`start` node); real propellant densities (save format 20); crashes break up part by part; SFS-style re-entry and aero effects; warp to points on later patches.
+| Area | What there is | Plan |
+|---|---|---|
+| 1–5, 3b, SFS | Flight physics, orbits, rails warp, patched conics, map and nodes, science and tech, side boosters, crossfeed, legs, the free builder (grid snap, no root part, mirror) | `docs/archive/` |
+| 7–11 | Docking and RCS, experiments and game rules, power and comms, heat and structure, the inner system | `docs/archive/` |
+| 6, S, PA, LF, UX, KS | Part art drawn in code, terrain, lights, action groups, camera modes, records, science per subject | `docs/archive/` |
+| 12t, 12p | Nuclear and ion engines and other parts; the transfer planner | `docs/archive/milestone-12t.md`, `docs/milestone-12p.md` |
+| Fusion | D and He-3 with boil-off, burn warp, Tempest, Titanus, Aster and their moons | `docs/milestone-fusion.md` |
+| N | The Neighborhood: stars at fixed places, Cinder and Gloam, warp to 10⁸× between stars, the stellar map | `docs/milestone-n.md` |
+| R | Relativity above 1% of c, a clock for every vessel, trips to other stars | `docs/milestone-r.md` |
+| A | Penning traps, accelerator rings, Fusion Power Plant, catalyzed fusion and beam-core drives | `docs/milestone-a.md` |
+| I | Ramjet, magnetic and light sails, laser array, dust and Whipple Shields, data rate | `docs/milestone-i.md` |
+| T | The Twins, Lantern (pulsar beam), the Maw (horizon), clocks slowed by gravity | `docs/milestone-t.md` |
+| X | 60 tech nodes, 68,543 science, Deep space branch, Droplet Radiator, Deep Space Dish | `docs/milestone-x.md` |
 
-**12p (2026-12-03):** the transfer planner: target any moon or planet on the map; the panel shows the window, Δv, flight time and a capture estimate; Place node aims the node against the real prediction; Warp to window (`docs/milestone-12p.md`).
+**After X (2026-12-15 to 12-21).** Search `docs/decisions.md` by date or word:
 
-**Not built:** the rest of Milestone 12 (porkchop plot, aerocapture prediction), Milestones 13 and later (`docs/roadmap.md`). Every liquid engine gimbals (2–6°; the solid motor, ion engine and resistojet don't), and RCS has an off switch (B key, HUD light, "No RCS" game option).
+- **Flight plans:** plans of steps (burn, coast, brake, program) made on the map with handles; burn programs run by the sim (`world/burnPlan.ts`, `burnProgram.ts`, `flightPlanning.ts`).
+- **Flight:** a blocked engine fires and its exhaust heats the part in the way; revert returns to the pad, with Undo revert; a g-force meter.
+- **Rebalance (12-19):** chemical parts are closer to KSP, with a new starter rocket. The prompt it came from is done.
+- **Parts:** six beam and panel parts placed by two ends, drawn in front of or behind other parts. Smarter auto staging and decoupler shrouds.
+- **Interstellar gaps closed (12-19):** Relativistic navigation gates the trip planner to other stars and the HUD ship clock (Science and Career); planets block laser beams; unflown lit sails are pushed (`world/backgroundSails.ts`); dust cuts parts off unflown vessels (`world/backgroundLoss.ts`); two experiments of their own pay between the stars.
+- **Look:** a flow shader for re-entry and Mach effects, cycling menu scenes, background mountains, a lens shader round the Maw on the map, faster map drawing.
+- **New game** offers Science and Sandbox only (12-20). Career's code, tests and old saves stay.
+- **3D look, L0–L6 (12-20, 12-21):** Settings > Display > 3D look, off by default until the user has tried it. Flight, the map's worlds and the builder's rocket are drawn in 3D over the same 2D physics; particles, labels, markers and the menu backdrops stay 2D. The parts are in `gallery3d.html`, published with the game.
 
-**Fusion (2026-12-04):** the fusion milestone (`docs/milestone-fusion.md`: fusion fuels D and He-3 with boil-off, burn warp, the gas giants Tempest, Titanus and Aster, and their moons from 2026-12-13) is built in its simplest working form. Gemini is doing the polish jobs in `docs/fusion-gemini-jobs.md`; Claude wires them in afterwards.
-
-**N, the Neighborhood (2026-12-13, merged into `main` 2026-12-14):** a massless root body `neighborhood` (`space: true`) holds the stars at fixed positions: Halcyon at the origin (sphere 2×10¹² m) and Cinder, a red dwarf 0.42 ly away, with its tidally locked planet Gloam (air, a hot Sunward Basin, an icy night side). Between the stars a path is a straight line (`propagateKepler` with μ = 0, exact line–sphere entry in `orbit/spaceEvents.ts`); warp adds 10⁷× and 10⁸× there only (`world/deepWarp.ts`), dropping to 1,000,000× on entering a system. Light, heat and boil-off come from the vessel's own star (`starOf`, `bodyStarStateAt`). The map zooms out to the Neighborhood and the galactic disk (`render/mapView/mapScale.ts`, `stellarLayer.ts`, `starfield.ts`); the HUD shows the nearest star, speed and share of c (`world/interstellarReadouts.ts`); other stars are points in the sky (`render/flightView/farStars.ts`). Save format 27. Dev group "Interstellar" (five scenarios). Maneuver nodes, burn programs other than "Burn for Δv" and interstellar flip-and-burn are refused between the stars (Milestone R adds the planner). Plan: `docs/milestone-n.md`; handoff for continuing it: `docs/milestone-n-handoff.md`.
-
-**R, Relativity (2026-12-14, branch `claude/milestone-r`, not merged):** above 1% of c (speed relative to the parent body, `relativity.thresholdFractionOfC` 0.01) a step integrates proper velocity u = γv (`flight/relativisticStep.ts`; below it every step is today's, bit for bit, checked by flight-check and a fingerprint of every scenario, `npm run bench:fingerprint`). Every vessel keeps its own clock, `clockLagS` (`world/shipClock.ts`; save format 28, absent = 0). Warp follows the flown crew's clock (×γ); batteries, boil-off, scoops and spool-up run on ship time; between the stars boil-off uses `boilOffInterstellarFloor` 0.02. Burn warp works between the stars up to 10⁸× (`world/burnWarp.ts`, a step at most one crew day). A flip and burn to a body of another star (`world/relPlanner.ts`, `relFlipBurn.ts`) tracks rapidity on the profile acosh(1 + 0.8·a·d/c²) to an arrival point 0.9 of the target star's sphere out, then hands over to today's flip and burn; the burn program panel takes a push (g) and a cruise (× c) and shows ship time, home time, top speed and propellant. The HUD shows the ship and home clocks, γ, home days per ship day and the distance seen from the ship (length contraction); the map labels the star with both distances; mission time is ship time. Above 1% of c the sky is aberrated and Doppler shifted per star point (`render/flightView/aberration.ts`). Dev group "Relativity" (four scenarios, infinite propellant). Plan: `docs/milestone-r.md`.
-
-**A, Antimatter (2026-12-15, branch `claude/milestone-a` from `claude/milestone-r`, not merged):** antimatter is held only in Penning traps (`penning-trap-1`, `-2`, `-3`; Trap III sized by the player, weighing 5% of what it holds), shown in its own units (ng to t, `math/antimatter.ts`). A trap holding anything draws 100 W, 1 kW or 5 kW; it fails when its power stops, when a load passes its limit (15, 10, 6 g) or when it is destroyed, and its blast reaches 10 km × kg^(1/3), at most 20 km, destroying the holding vessel and everything in reach (`world/annihilation.ts`). Six accelerator rings (`accelerator-ring-1` to `-6`: 1 ng to 1 t a day, 10 kW to 1 GW) run on RTGs, fission reactors and the 250 MW Fusion Power Plant (burns D or He-3 at full rate while on); the Antimatter Reactor (5 MW from antimatter, started on 1 MJ of charge) powers traps, not rings (`world/antimatterUpkeep.ts`). Warp catch-up (`world/antimatterCatchUp.ts`) stops warp before the flown vessel's traps lose power and sets off background blasts at the end of the tick. Two new drives feed from two pools, fusion fuel and a trap (`vessel/feed.ts`): the Catalyzed Fusion Drive (2 MN, Isp 60,000 s on D, 120,000 s on He-3, 10⁻⁸ antimatter) and the Beam-Core Drive (8 MN, exhaust 0.6c, equal masses of D and antimatter); the Δv readout is relativistic for exhaust above 1% of c, and the trip planner counts both pools. Records: antimatter made, the first nanogram, gram and ton, the first trip to another star. Save format 29 (`vessel.machines`, the records). 11 tech nodes, 20,000 science. Part drawings, engine forms, the blast's flash and sound, trap and production lines in the part menu and antimatter units in the pump panel. Dev group "Antimatter" (four scenarios, real propellant). The reference beam-core ship (`world/antimatterShips.ts`, 91 t dry, 779 t full, 344 t of antimatter) flies 1 g from Cradle orbit to Cinder's arrival point in 1.33 years of ship time and 1.41 of home time, top speed 0.55c, mass ratio 7.7. Production: a Ring VI fills that ship in 344 days on four power plants and about 86 t of deuterium; a Ring V would take about 940 years. Plan: `docs/milestone-a.md`; next milestone's prompt: `docs/milestone-i-prompt.md`.
-
-**I, Interstellar drives (2026-12-15, branch `claude/milestone-i` from `claude/milestone-a`, not merged):** the space between the stars holds a thin medium (`tuning.interstellar`, `math/interstellar.ts`): gas at about 0.1 atoms per cm³ and dust. Three field drives work only there (`world/fieldForces.ts`): the Bussard ramjet (`ramjet-scoop` with its fusion core, gathers hydrogen above 3% of c and burns it; its scoop drags), the magnetic sail (`magsail`, brakes against the gas, at most 2 g) and the light sail (`light-sail`, `light-sail-large`) pushed by the Laser Array I (1 GW on four fusion power plants, `world/laserLight.ts`; the beam works anywhere, aims at the target the player sets; since 2026-12-19 a planet, moon or star on the line blocks it). Above 5% of c dust wears the leading part of each column (`world/dust.ts`): Whipple Shields (2.5 m 5.25 t, 5 m 21 t) give up ablator first; above 10% of c rare large hits come from a seeded share per slot of path. Comms stay instant, but the data rate falls with speed (`comms.ts linkRate`, "Data rate" in the power panel). 9 tech nodes (32,700 science), Science mode only; science between the stars pays from the space body (500 low, 900 high, 6× sponsor), since 2026-12-19 only through its own two experiments (Medium Sampler, Deep Field Camera). Records: the first ramjet and first sail trips to another star. Save format 30. Dev group "Interstellar drives" (four scenarios). A's beam-core scenario now carries a Whipple Shield (96 t dry, 784 t full) and its fingerprint was re-recorded with the user's yes. **The Milestone R Gloam stop is fixed** (`world/relFlipBurn.ts`): a trip from another star stops first in a circular orbit of the star 3 × the target's orbit out, waits until the target is within 35° of its own side, then flies today's flip and burn. Plan and "As built": `docs/milestone-i.md`; next milestone's prompt: `docs/milestone-t-prompt.md`.
-
-**T, the other targets (2026-12-15, branch `claude/milestone-t` from `claude/milestone-i`, not merged):** three new places between the stars, all far from the line Halcyon–Cinder. **The Twins** (0.85 ly): Kindle, a white star, with orange Spark orbiting it (a star whose parent is a star; each lights the other's system, `power/starLights.ts`), and the landable planets Tinder (thin air, round Kindle) and Soot (airless, round Spark). **Lantern** (2.1 ly): a 10 km neutron star of 1.4 Halcyons, a pulsar whose two 5°-wide beams turn once a second and heat every part they cross (1×10⁸ W/m² at 1,000 km, falling with the square of the distance, out to 10¹¹ m; `world/pulsarBeam.ts`, exact per physics step, averaged on rails; rails warp stops before the flown vessel loses a part). **The Maw** (106 ly): a black hole of 10⁸ Halcyons whose radius is its horizon (2.95×10⁹ m); a vessel that crosses it is lost (cause `horizon`, the message gives both clocks). Bodies with a `compact` block (Lantern, the Maw) slow a clock by √(1 − r_s/r)/γ (`math/gravDilation.ts`, `world/compactClock.ts`); nowhere else is gravity on the clock. Orbits there stay Newtonian, with the state velocity read as proper velocity (converted at the sphere's edge). Drawn with plain shapes, no shader: the Maw's shadow, photon ring and disk bands, Lantern's beams (`render/flightView/compactLook.ts`, map in `mapView.ts`); info cards say what is and isn't modeled. Science: Lantern (1,500 low, 1,100 high, 15× sponsor) and the Maw (4,000 / 1,800, 20×) pay far more than anything else; the game now offers about 370,000 science against a tree of about 60,000. Records: first visit to the Twins, Lantern and the Maw; closest to the Maw; largest clock gap. Save format 31. The trip program flies to Lantern and the Maw and ends in a circle at the larger of the data arrival orbit and √(10 μ/a). No tides (the user's choice). Dev group "Other targets" (five scenarios). Plan and "As built": `docs/milestone-t.md`; next milestone's prompt: `docs/milestone-x-prompt.md`.
-
-**X, the bigger tech tree (2026-12-15, branch `claude/milestone-x` from `claude/milestone-t`, not merged):** the last milestone of the interstellar plan. The tree has 60 nodes and 68,543 science (was 55 and 60,043). Fusion is split into four nodes (Fusion drives, the old id `fusion`; Fusion reactors with the Fusion Power Plant; Droplet radiators; Zero boil-off cryo with the Cryo-Cooler). A new **Deep space** branch: Deep space network (the **Deep Space Dish**, 3×10¹⁶ m, folds like the Dish Antenna) and **Stellar cartography** (in Science and Career, choosing another star or a body of its system as the target waits for it: the `targetRefused` event and message; Sandbox is unchanged); Magnetic sails and Interstellar probes moved into it. The **Droplet Radiator** rejects 30 MW (ten old radiators) for 200 kg. The station's reach (`tuning.power.stationRangeM`) went from 10¹² m to 3×10¹⁶ m, so a probe with the dish can send science from Cinder, the Twins and Lantern, not the Maw; no older antenna reaches past 8×10¹⁰ m, so no older link changes. Tech nodes have an optional `branch` (`fusion-era`, `deep-space`, `antimatter`, `interstellar`); the research screen colors those nodes and names each branch above its first node. Save format 32: a save that researched `fusion` also gets Fusion reactors, Droplet radiators, Zero boil-off cryo and Stellar cartography. Plan and "As built": `docs/milestone-x.md`.
+**Not built:** the rest of Milestone 12 (porkchop plot, aerocapture prediction), and Milestones 13 to 17 (`docs/roadmap.md`).
 
 ## Waiting for the user
 
-- The balance-audit proposals P1–P8 and five open questions (`docs/balance-audit.md`).
-- The focus is Science and Sandbox; no career work for now.
+- Try the 3D look and say whether it should be on by default.
+- Choose the next work.
+- Decide what to do about the 12 flight checks that fail on the Mac (below).
 
 ## Flight checks
 
-75 of the 107 flight checks fail as of 2026-12-03 (records stopped being re-recorded on 2026-11-30). The user chose not to re-record them, so `npm run flight-check` can show a change only in the other 32. Say so in a Flight impact line when a change touches what only the failing checks cover. On `claude/milestone-t` and `claude/milestone-x` 74 fail: `treePacing` passes since T9 added the new targets' science (the baseline file was not updated, so flight-check reports it as "now passing").
+**77 checks. On 2026-12-21, on the user's Mac: 65 pass, 12 fail. Flight itself has not changed.** The records were redone on 2026-12-20 in a cloud session, where all 77 passed, and the baseline says 0 failing. The Mac rounds the last digits of some sums differently, and those checks compare every digit. Proof: the commit that made the records (`a87e31c`) fails the same 12 on the Mac, and no sim code or data has changed since.
+
+So on the Mac `npm run flight-check` prints "CHANGED BY THIS WORK (12)" with nothing changed:
+
+- `golden.test.ts`: lumen-tilted-touchdown, node-burn, starter-ascent, starter-early-drops, three-tanks
+- `goldenFree.test.ts`: side-engine
+- `goldenMission.test.ts`: the Cradle to Lumen mission
+- `goldenReturn.test.ts`: the Lumen return
+- `goldenSideParts.test.ts`: boosters-ascent, boosters-crossfeed-ascent, legs-stowed-landing
+- `goldenWarp.test.ts`: on the way to the moon at the top level
+
+**How to check a change on the Mac:**
+
+1. `npm run flight-check`: exactly these 12 should fail. Any other is a real change.
+2. `COMPARE_GOLDEN=1 npm run flight-check` allows a difference of one part in 10⁹. Exactly 2 should fail: the Lumen mission and the Lumen return, where rounding grows over a long flight. Any other is a real change.
+3. Those two long flights cannot show a small change on the Mac. When a change touches what only they cover, say so in the Flight impact line, or run flight-check in a cloud session.
 
 ## Known limits worth remembering
 
-- Landed vessels stay upright on slopes; no cast shadows between parts; crew portraits are derived, not saved.
-- Rails warp removes falling debris.
-- A rails vessel whose periapsis lies within an airless world's hills counts as an impact.
+**Flight and vessels**
+- Crew portraits are derived, not saved. The 2D look has no cast shadows between parts; the 3D look does.
+- Rails warp removes falling debris. A rails vessel whose periapsis lies within an airless world's hills counts as an impact.
 - The Δv readout ignores charge; a capsule with no charge keeps its reaction wheel.
-- No separate waste-heat state: radiators set the reactor's output and cool the nuclear engine.
-- Vesper aerocapture has no corridor (F12).
-- Sound has never been heard by a person; most hand checks have never been done by the user.
-- **Milestone N:** an exactly radial escape (zero sideways motion) breaks the orbital elements, so warp stops as "impact"; only a hand-made state can do this. Fast near-radial passes by a star are solved (2026-12-13 fix in `orbit/kepler.ts`). Long times count Cradle years (464 game days, about 116 Earth days): "12 y 140 d".
-- **Milestone R arrival (fixed in I):** the last leg into a star system now waits in a circular orbit of the star 3 × the target planet's orbit out until the planet is on its own side (at most about one planet orbit, 2.7 days for Gloam), then flies today's flip and burn. A trip that arrives closer in than the staging point, or a planet with no stage inside half the star's sphere, still flies straight in as before.
-- **Milestone T has not been seen in a browser:** the Twins' second light, the Maw's shadow, ring and disk, Lantern's beams (map and flight), the info cards, the records rows and the "Other targets" scenarios are checked by tests only.
-- **Milestone X has not been seen in a browser:** the era colors and labels on the research screen, the two new parts' drawings and the star-target message are checked by tests only.
-- **Milestone T limits:** orbits are Newtonian (no precession, no innermost stable orbit); no bent images (lensing is a drawn shadow and ring); a straight-line arrival at Lantern or the Maw ends far out for a weak ship (√(10 μ/a)).
-- **Milestone I has not been seen in a browser:** the new part drawings, the sail and scoop forms, the beam, the dust readout and the "Data rate" line are checked by tests only.
-- **Milestone I limits:** a light sail on rails that is not flown is pushed by burn-warp steps from the tick's start, at most 4,000 steps a tick (past that it coasts for the rest of the tick); ramjet, magnetic sail and dust work only between the stars (light works anywhere); large dust hits come from a seeded share per slot of path, not a true random draw.
-- **Milestone A has not been seen or heard in a browser:** the part drawings, both engine forms and plumes, the blast's flash and its sound, the part-menu lines and the pump panel's units are checked by tests only.
-- **Lopsided ships spin in burn warp:** a ship whose center of mass is off its axis turns under thrust, and in burn warp's long steps SAS cannot hold it, so it spins and loses push (older behavior, found in Milestone A). Build interstellar ships balanced (radiators and side parts in mirrored pairs).
-- **Milestone A's reference ship uses Sphere Tanks** (7% dry) where the plan counted on inflatable spheres (2.5%); the trip still fits, with 9 t to spare.
-- **Milestone R's moving sky has not been seen in a browser;** the engine light shader has still never been compiled either. While moving above 1% of c the galaxy band's faint glow is hidden (its dots stay).
-- **Milestone N boil-off between the stars** (floor 0.25 before Milestone R, now 0.02 between the stars): deuterium about 0.125% a day, helium-3 about 0.25% a day, so a decades-long coast loses nearly all unprotected fusion fuel.
+- Radiators set the reactor's output and cool the nuclear engine; there is no separate waste heat.
+- Vesper aerocapture has no corridor.
+- A ship whose center of mass is off its axis spins in burn warp, because SAS can't hold it in the long steps. Build interstellar ships balanced.
 
-## Most likely to feel wrong to a human
+**Between the stars**
+- An exactly radial escape (no sideways motion) stops warp as "impact"; only a hand-made state can do this.
+- Unprotected fusion fuel boils off at about 0.125% a day (D) or 0.25% (He-3), so a decades-long coast loses nearly all of it.
+- The last leg into a star system waits in a circular orbit of the star, 3 × the target planet's orbit out, until the planet is on its own side. A trip that arrives closer in than that flies straight in.
+- An unflown light sail on rails is pushed for at most 4,000 steps a tick, then coasts for the rest of the tick. Ramjet, magnetic sail and dust work only between the stars. Large dust hits come from a seeded share per slot of path.
+- Orbits at Lantern and the Maw are Newtonian (no precession, no innermost stable orbit). A weak ship's arrival there ends far out (√(10 μ/a)).
+- The Maw bends the stars behind it on the map only; the flight view draws plain shapes.
+- Long times count Cradle years (464 game days, about 116 Earth days).
 
-- Hovering over Lumen (10–17% throttle, and the throttle moves 50% per second).
-- Steering rate (`turnAcceleration` 0.1–1.0 rad/s²): twitchy or sluggish?
-- The parachute opens only below 1 km; SAS switches to retrograde when it opens.
-- Career money stops mattering after first orbit (the funds floor, F3/F4).
-- Warp slowing to 4× by itself about 10 s before a fast impact.
+**Not seen in a browser when built** (tests only; the notes don't say whether anyone has looked since): the new parts, effects and screens of A, I, T and X, the moving sky of R, and the 3D look. Look before building on them.
+
+**Most likely to feel wrong to a human** (written before the 12-19 rebalance): hovering over Lumen; the steering rate (`turnAcceleration`, 0.1–1.0 rad/s²); the parachute opening only below 1 km, with SAS switching to retrograde; warp dropping to 4× about 10 s before a fast impact.
 
 ## How the game is put together
 
-- `src/app/game.ts` is the shell: modes (`menu`, `spaceCentre`, `builder`, `flight`, `tracking`), overlays, saving, settings, audio, hints, tutorial, career screens. Start reading here.
-- `src/app/flightScene.ts` owns the world while flying or tracking (steps it with `tickWorld`, builds the flight and map frames, holds the revert point). `src/app/builderScene.ts` owns the design and its undo history and applies research limits.
-- `src/sim/world/`: `state.ts`, `commands.ts`, `step.ts`, `advanceVessel.ts` (forces, parachute, steering, touchdown, crashes), `warp.ts` (`tickWorld`, which also runs the career update), `fleet.ts` (recovery pays out here), `soi.ts`, `rails.ts`, `readouts.ts`, `scenarios.ts`, `charge.ts`, `comms.ts`.
-- `src/sim/career/`: `state.ts`, `tech.ts`, `costs.ts`, `science.ts`, `milestones.ts`, `update.ts`, `launch.ts` (launch refusal, funds floor, launchpad).
+- `src/app/game.ts` is the shell: modes (`menu`, `spaceCentre`, `builder`, `flight`, `tracking`), overlays, saving, settings, audio, hints, tutorial, career screens. Start here.
+- `src/app/flightScene.ts` owns the world while flying or tracking (steps it with `tickWorld`, builds the flight and map frames, holds the revert points). `src/app/builderScene.ts` owns the design and its undo history and applies research limits.
+- `src/sim/world/`: `state.ts`, `commands.ts`, `step.ts`, `advanceVessel.ts` (forces, parachute, steering, touchdown, crashes), `warp.ts` (`tickWorld`, which also runs the career update), `fleet.ts` (recovery), `soi.ts`, `rails.ts`, `readouts.ts`, `scenarios.ts`, `charge.ts`, `comms.ts`.
+- Interstellar code: `sim/flight/relativisticStep.ts`, `fieldForces.ts`; `sim/world/shipClock.ts`, `relPlanner.ts`, `relFlipBurn.ts`, `deepWarp.ts`, `burnWarp.ts`, `annihilation.ts`, `antimatterUpkeep.ts`, `laserLight.ts`, `dust.ts`, `pulsarBeam.ts`, `compactClock.ts`.
+- `src/sim/career/`: `state.ts`, `tech.ts`, `costs.ts`, `science.ts`, `experiments.ts`, `milestones.ts`, `update.ts`, `launch.ts` (launch limits). Science mode uses these too.
 - Sim events (`src/sim/world/events.ts`) drive messages (`src/ui/eventMessages.ts`), sounds (`src/audio/eventSounds.ts`), hints and the tutorial. Both switches are exhaustive: a new event type must be handled in both.
-- Part drawing: `src/render/parts/` (one kit, three detail tiers). Effects: `src/render/effects/`, `src/render/flightView/flowFx.ts`.
+- Drawing: parts in `src/render/parts/` (one kit, three detail tiers), effects in `src/render/effects/` and `src/render/flightView/flowFx.ts`, 3D in `src/render3d/` (`flight3d.ts`, `partModels.ts`, `worldLook.ts`).
 
 ## Checking the game in the browser
 
-- Start it with the `dev` entry in `.claude/launch.json` (the preview tool), at http://localhost:5173. `dev-alt` starts a second server on 5174 if the port is taken.
-- The dev build exposes `window.__dh`: `world`, `readouts`, `audio`, `dispatch(command)`, `loadScenario(id)` (`pad`, `low-orbit`, `falling`, `transfer`, `career-pad`, `career-late`, `side-parts`, `lumen-legs`, `crowd`, and more in `scenarios.ts`) and `advance(steps, heldActions)`.
+- Start the `dev` entry of `.claude/launch.json` with the preview tool (http://localhost:5173), or `dev-alt` (5174) if the port is taken. The part galleries are `/gallery.html` (2D, dev server only) and `/gallery3d.html`.
+- Every build, the published one too, has the dev panel (the ` key) and `window.__dh`: `world`, `readouts`, `audio`, `scenarios`, `dispatch(command)`, `loadScenario(id)` (`pad`, `low-orbit`, `falling`, `transfer`, `lumen-legs`, `crowd`; the full list is in `__dh.scenarios`) and `advance(steps, heldActions)`.
 - The game steps only when the page animates; a hidden pane runs at about one frame a second. Use `advance` to move time, real key presses for keys, a real click to start audio.
 - Scope DOM button lookups to `.overlay` or the panel in question: the hidden main menu has buttons with the same names.
+- A custom shader needs `#version 300 es` in its source, or PixiJS compiles it as WebGL 1 and it can fail. Check the browser console after changing one.
 
 ## Conventions that are easy to miss
 
 - A change to what is saved needs a new `SAVE_FORMAT_VERSION`, a migration in `src/sim/save/game.ts`, a fixture of the old version and the schema in `src/sim/save/worldSchema.ts`.
-- New tuning constants go in `data/tuning.json` and `src/sim/data/tuningSchema.ts`. Career numbers go in `data/career.json` and `data/tech.json`.
+- New tuning constants go in `data/tuning.json` and `src/sim/data/tuningSchema.ts`. Science and tech numbers go in `data/career.json` and `data/tech.json`.
 - After a data change, regenerate the balance table (command in `CLAUDE.md`).
-- Flight- or balance-sensitive work ends with a Flight impact line (`CLAUDE.md`).
-- **Interstellar plan check fixes (2026-12-19):** Relativistic navigation now gives the trip planner to other stars and the HUD's ship clock in Science and Career; batteries and boil-off near Lantern and the Maw were already on ship time (test added); physics warp and burn warp stop before Lantern's beam burns a part, and burn warp heats other rails vessels; planets block laser beams; lit sails on rails that are not flown are pushed (`world/backgroundSails.ts`); dust cuts parts off vessels not flown at the end of the tick (`world/backgroundLoss.ts`). Not seen in a browser.

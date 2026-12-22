@@ -1,6 +1,8 @@
 # Milestone T: The other targets
 
-**Status:** plan, written 2026-12-15 from `docs/milestone-t-prompt.md` and `docs/plan-interstellar.md` (milestone T). **Approved by the user on 2026-12-15: "dont add tides, add everything else"** (all recommended answers in section 6 except tides, which are left out; the total-science cap is removed). Branch `claude/milestone-t`, **based on `claude/milestone-i` at 6eca53f** (the Whipple Shields on R's two coasting scenarios; R, A and I are not merged into `main`).
+> **Built, and merged into `main` by 2026-12-16.** The status, branch and test figures below are from when it was written.
+
+**Status:** plan, written 2026-12-15 from `docs/archive/milestone-t-prompt.md` and `docs/plan-interstellar.md` (milestone T). **Approved by the user on 2026-12-15: "dont add tides, add everything else"** (all recommended answers in section 6 except tides, which are left out; the total-science cap is removed). Branch `claude/milestone-t`, **based on `claude/milestone-i` at 6eca53f** (the Whipple Shields on R's two coasting scenarios; R, A and I are not merged into `main`).
 
 **What it adds:**
 - **the Twins**, a binary: the star **Kindle** with **Spark** orbiting it (a star whose parent is a star), and one planet round each
@@ -148,7 +150,7 @@ All four sit in the space body at fixed positions, far from the line Halcyon–C
 - **T8** drawing: the Twins and Spark on the map, Lantern's beam, the Maw's disk and lensing filter (`render/.../lensingFilter.ts`), info cards. Not seen in a browser unless one is available.
 - **T9** science, records, trip arrival (`arrivalOrbitM`, Spark staging), save format 31 with fixture; `npm run science-table`.
 - **T10** scenarios, dev group "Other targets": arriving at the Twins; low orbit round Lantern with its clock against home; a ship in the pulsar beam; a tight orbit round the Maw; one crossing the horizon.
-- **T11** full tests, build, docs (handoff, decisions, CLAUDE.md, umbrella plan), `docs/milestone-x-prompt.md`.
+- **T11** full tests, build, docs (handoff, decisions, CLAUDE.md, umbrella plan), `docs/archive/milestone-x-prompt.md`.
 
 Each step commits and pushes once its tests pass and it type-checks, with the flight-check result in the message.
 
@@ -194,7 +196,7 @@ Built on `claude/milestone-t` (from `claude/milestone-i` at 6eca53f) in steps T0
   - Tight orbit round the Maw: 2 r_s, 0.447c as shown (proper velocity c/2), one turn in 248 s of home time, 1 day aboard is 1.58 days at home.
   - Falling into the Maw: from rest at 3 r_s, lost at the horizon after 73 s of home time (51.5 s on the ship).
 
-**Results:** full tests: 85 failing, the same 85 as the T0 list (`docs/milestone-t-test-failures.txt`); one more failed in the first full run (British "centre" in two new scenario texts) and was fixed. `npm run build` and `npm run typecheck` pass. Fingerprint: 0 of the 910 existing runs changed at every step; T10 adds 70 runs for the new scenarios. `npm run flight-check`: no change at T1–T8; from T9, 74 of 107 failing instead of 75: `treePacing` ("the tree outgrows Cradle and Lumen") now passes because the new bodies add science. No new failure. No baseline was saved.
+**Results:** full tests: 85 failing, the same 85 as the T0 list (`docs/archive/milestone-t-test-failures.txt`); one more failed in the first full run (British "centre" in two new scenario texts) and was fixed. `npm run build` and `npm run typecheck` pass. Fingerprint: 0 of the 910 existing runs changed at every step; T10 adds 70 runs for the new scenarios. `npm run flight-check`: no change at T1–T8; from T9, 74 of 107 failing instead of 75: `treePacing` ("the tree outgrows Cradle and Lumen") now passes because the new bodies add science. No new failure. No baseline was saved.
 
 **Limits** (also in `docs/handoff.md`):
 - Nothing of T has been seen in a browser: the Twins' second light, the Maw's look, Lantern's beams on the map and in flight, the info cards, the records screen and the new scenarios.

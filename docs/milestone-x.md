@@ -1,6 +1,8 @@
 # Milestone X: The bigger tech tree
 
-**Status:** plan, written 2026-12-15 from `docs/milestone-x-prompt.md` and `docs/plan-interstellar.md` (milestone X). **Approved 2026-12-15: the user chose all 9 suggested answers (section 9), Stellar cartography kept.** Branch `claude/milestone-x`, **based on `claude/milestone-t` at 705fee5** (T is not merged into `main`: `docs/milestone-t.md` is absent from `main`).
+> **Built, and merged into `main` by 2026-12-16.** The status, branch and test figures below are from when it was written.
+
+**Status:** plan, written 2026-12-15 from `docs/archive/milestone-x-prompt.md` and `docs/plan-interstellar.md` (milestone X). **Approved 2026-12-15: the user chose all 9 suggested answers (section 9), Stellar cartography kept.** Branch `claude/milestone-x`, **based on `claude/milestone-t` at 705fee5** (T is not merged into `main`: `docs/milestone-t.md` is absent from `main`).
 
 **What it adds:**
 - the **Fusion era** branch: today's single Fusion node split into four (Fusion drives, Fusion reactors, Droplet radiators, Zero boil-off cryo)
@@ -89,7 +91,7 @@ The new nodes show in Career at the same costs (as A and I did); the new parts g
 
 ## 7. Steps
 
-- **X0** baselines: `npm run flight-check`, `npm run bench:fingerprint`, full `npm test` saved as `docs/milestone-x-test-failures.txt`.
+- **X0** baselines: `npm run flight-check`, `npm run bench:fingerprint`, full `npm test` saved as `docs/archive/milestone-x-test-failures.txt`.
 - **X1** tech data: schema `branch` field; split Fusion; Deep space nodes; moved requirements. Tests: every part unlocked by exactly one node (known exceptions: Radiator in two, four parts in none), every node reachable from the start, the pacing table of section 3. Run flight-check and science-table.
 - **X2** saves: format 32, migration, fixture, round-trip tests.
 - **X3** Droplet Radiator: part data, drawing, tests (heat rejected, deploy).
@@ -138,4 +140,4 @@ Built on `claude/milestone-x` as planned, with the user's nine answers. Commits 
 - The balance table was regenerated in X1, not X7, so every later flight-check had no stale table.
 - `bench:fingerprint`: only the 15 `career-late` runs changed, because that scenario researches every node outside the antimatter branch and so now holds the five new nodes in `career.researched`. With `researched` left out of the hash, all 15 match `claude/milestone-t` exactly: no flight changed.
 
-**Checks:** `npm test` 85 failing (the same 85 as the baseline in `docs/milestone-x-test-failures.txt`), 2,113 passing; `npm run build` passes; `npm run flight-check` 107 run, 74 failing, no change (tree pacing passes since T). **Not seen in a browser** (no browser in this session that can open the local server).
+**Checks:** `npm test` 85 failing (the same 85 as the baseline in `docs/archive/milestone-x-test-failures.txt`), 2,113 passing; `npm run build` passes; `npm run flight-check` 107 run, 74 failing, no change (tree pacing passes since T). **Not seen in a browser** (no browser in this session that can open the local server).

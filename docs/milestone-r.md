@@ -1,6 +1,8 @@
 # Milestone R: Relativity
 
-**Status:** detailed plan, written 2026-12-14 from the umbrella plan `docs/plan-interstellar.md` (milestone R). **Approved (user, 2026-12-14)** with the answers in section 5: every vessel keeps its own clock (not only the flown one), a lower boil-off floor between the stars, and the other recommendations. **Built 2026-12-14** on branch `claude/milestone-r` (R0 to R10, not merged); what was built and its known limits are in `docs/handoff.md` under "R, Relativity". The build prompt is `docs/milestone-r-prompt.md`.
+> **Built, and merged into `main` by 2026-12-16.** The status, branch and test figures below are from when it was written.
+
+**Status:** detailed plan, written 2026-12-14 from the umbrella plan `docs/plan-interstellar.md` (milestone R). **Approved (user, 2026-12-14)** with the answers in section 5: every vessel keeps its own clock (not only the flown one), a lower boil-off floor between the stars, and the other recommendations. **Built 2026-12-14** on branch `claude/milestone-r` (R0 to R10, not merged); what was built and its known limits are in `docs/handoff.md` under "R, Relativity". The build prompt is `docs/archive/milestone-r-prompt.md`.
 
 **What it adds:**
 - relativistic motion above 1% of the speed of light: thrust changes momentum (p = γmv), so a ship gets ever closer to c but never reaches it
@@ -193,7 +195,7 @@ Each step ends with its tests passing (`VITEST_MAX_WORKERS=3 npx vitest run <fil
   - "Crossing 1% of c": burning at 1 g just below the threshold, between the stars
   - "Coasting at half c": toward Cinder, to see the clocks and the sky
   - "Braking into Cinder": at 0.3c, flipped, braking toward Cinder's sphere
-- Full `npm test` (compared with `docs/milestone-n-test-failures.txt`), `npm run build`, `npm run flight-check`.
+- Full `npm test` (compared with `docs/archive/milestone-n-test-failures.txt`), `npm run build`, `npm run flight-check`.
 - Update `docs/handoff.md`, `docs/decisions.md`, `CLAUDE.md` ("Current state") and `docs/plan-interstellar.md` (R built).
 - Report the ship and home times of the flown 1 g trip to Cinder against the umbrella plan's 1.26 y and 1.35 y, and end with the Flight impact line.
 

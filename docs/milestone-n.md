@@ -1,6 +1,8 @@
 # Milestone N: the Neighborhood (space between the stars)
 
-**Status:** detailed plan, written 2026-12-13 from the umbrella plan `docs/plan-interstellar.md` (milestone N). **Approved (user, 2026-12-13).** Not built. The build prompt is `docs/milestone-n-prompt.md`.
+> **Built, and merged into `main` by 2026-12-14.** The status, branch and test figures below are from when it was written.
+
+**Status:** detailed plan, written 2026-12-13 from the umbrella plan `docs/plan-interstellar.md` (milestone N). **Approved (user, 2026-12-13).** Not built. The build prompt is `docs/archive/milestone-n-prompt.md`.
 
 **What it adds:**
 - space outside Halcyon's system, where there is no gravity and ships move in straight lines

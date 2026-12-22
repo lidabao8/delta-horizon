@@ -7,7 +7,7 @@
 - **Branch:** `claude/milestone-n`, cut from `claude/combined-round4-test` (2eea8b4). Not merged anywhere. Whether to merge, and into what, is the user's call: ask.
 - **Milestone N is built:** steps N1 to N10 of `docs/milestone-n.md`, one commit each, plus one fix to the Kepler solver (commit "Kepler solver: solve very fast hyperbolas near a light star").
 - **Checks at the end:**
-  - `npm test`: 85 failures, the same 85 that failed before the milestone (listed in `docs/milestone-n-test-failures.txt`). No new failures.
+  - `npm test`: 85 failures, the same 85 that failed before the milestone (listed in `docs/archive/milestone-n-test-failures.txt`). No new failures.
   - `npm run build`: passes.
   - `npm run flight-check`: 107 run, 75 failing, no change from the baseline (2026-12-04). The 75 already failed and cannot show a change; see "Flight checks" in `docs/handoff.md`.
   - During the build every flight-sensitive step was also checked by a local, uncommitted comparison of all dev scenarios before and after: nothing changed.
@@ -66,7 +66,7 @@ Each was checked by tests only, or not at all. A session with a browser can look
 All in `CLAUDE.md`. In short:
 
 - **Flight impact.** Anything under `src/sim/flight/`, `orbit/`, `bodies/`, `vessel/`, `power/`, `world/` (except `scenarios.ts` and readout text), `src/sim/save/`, `src/sim/math/`, or the data files can change how rockets fly. Run `npm run flight-check` after such a change and end the task with a "Flight impact" line. Never re-record golden records or save a new baseline without the user's yes.
-- **Tests.** While working, run only the touched test files and `npm run typecheck`. Compare a full `npm test` against `docs/milestone-n-test-failures.txt`.
+- **Tests.** While working, run only the touched test files and `npm run typecheck`. Compare a full `npm test` against `docs/archive/milestone-n-test-failures.txt`.
 - **On the user's Mac** (not in the cloud): run tests with `nice -n 10 env VITEST_MAX_WORKERS=3`, never several heavy suites at once, and give one-off checks a time limit. The user objects to long full-CPU runs.
 - **Docs.** One dated line per decision at the bottom of `docs/decisions.md`; state in `docs/handoff.md`. Commit after each working step; don't push unless the user says so.
 - **Text.** User-facing text in American spelling; ids and saved names don't change.

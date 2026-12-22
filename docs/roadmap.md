@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Read this only when choosing the next milestone** (2026-12-03). It is long; for the current state see `docs/handoff.md`.
+> **Read this only when choosing the next milestone** (2026-12-03). It is long; for the current state see `docs/handoff.md`. Search it or read one part, not the whole. **As of 2026-12-21:** Milestones 1 to 11, S and the first pass of 18 are built, 12 partly; 13 to 17 are not. Fusion, N to X and the 3D look came later and are not in this file.
 
 > **Partly approved on 2026-11-14.** This file was written as a proposal in a planning session that read the documents only (no source code was inspected and no tests or builds were run). The user then approved the parts listed in "Decisions taken" below. Everything else in parts 1–9 is still a proposal.
 >

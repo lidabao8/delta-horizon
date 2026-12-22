@@ -1,6 +1,8 @@
 # Milestone I: Interstellar drives and hazards
 
-**Status:** approved by the user on 2026-12-15 (all ten recommended answers in section 6, and "fix Gloam"). Built on branch `claude/milestone-i`, **based on `claude/milestone-a`** (A and R are not merged into `main` as of 2026-12-15: `docs/milestone-a.md` is absent from `main`). Plan written from `docs/milestone-i-prompt.md` and `docs/plan-interstellar.md` (milestone I).
+> **Built, and merged into `main` by 2026-12-16.** The status, branch and test figures below are from when it was written.
+
+**Status:** approved by the user on 2026-12-15 (all ten recommended answers in section 6, and "fix Gloam"). Built on branch `claude/milestone-i`, **based on `claude/milestone-a`** (A and R are not merged into `main` as of 2026-12-15: `docs/milestone-a.md` is absent from `main`). Plan written from `docs/archive/milestone-i-prompt.md` and `docs/plan-interstellar.md` (milestone I).
 
 **What it adds:**
 - the **interstellar medium**: a gas density used only between the stars (`isSpace` body)
@@ -114,7 +116,7 @@ At η = 0.5 the thrust falls to zero at 0.866c (the waste heat carries off momen
 - **Laser-sail flyby of Cinder (0.42 ly):** 1 kg on Laser Array I (1 GW, four Fusion Power Plants): about 2.3 years at home, at 0.21c. 10 kg on Laser Array II (10 GW, forty plants): 1.7 years.
 
 ## 4. Steps
-- **I0** baselines: full tests (85 failing, `docs/milestone-i-test-failures.txt`), flight-check (no change, 75 failing), fingerprint.
+- **I0** baselines: full tests (85 failing, `docs/archive/milestone-i-test-failures.txt`), flight-check (no change, 75 failing), fingerprint.
 - **I1** tuning `interstellar`, schema, `sim/math/interstellar.ts` (ramjet, magsail, laser and dust formulas) + tests against section 3.
 - **I2** parts and schema blocks (`ramjet`, `magSail`, `lightSail`, `laserArray`, `dustShield`), part art; machines list.
 - **I3** field forces in the flight step (`flight/fieldForces.ts`, `world/fieldParams.ts`), "thrusting" and burn warp with fields; tests: ramjet thrust vs speed, off in a star system, magsail braking time.

@@ -1,6 +1,8 @@
 # Milestone A: Antimatter
 
-**Status:** approved by the user on 2026-12-15 (all recommended answers in section 6); being built. Detailed plan written 2026-12-15 from the umbrella plan `docs/plan-interstellar.md` (milestone A) and the build prompt (`docs/milestone-a-prompt.md`). Built on branch `claude/milestone-a`, **based on `claude/milestone-r`** (Milestone R is not merged into `main` as of 2026-12-15; `docs/milestone-r.md` is absent from `main`). The branch `claude/atmosphere-science` (gas giant flying and orbit science, two commits on top of R) is **not** in this base; section 4.4 says what that changes.
+> **Built, and merged into `main` by 2026-12-16.** The status, branch and test figures below are from when it was written.
+
+**Status:** approved by the user on 2026-12-15 (all recommended answers in section 6); being built. Detailed plan written 2026-12-15 from the umbrella plan `docs/plan-interstellar.md` (milestone A) and the build prompt (`docs/archive/milestone-a-prompt.md`). Built on branch `claude/milestone-a`, **based on `claude/milestone-r`** (Milestone R is not merged into `main` as of 2026-12-15; `docs/milestone-r.md` is absent from `main`). The branch `claude/atmosphere-science` (gas giant flying and orbit science, two commits on top of R) is **not** in this base; section 4.4 says what that changes.
 
 **What it adds:**
 - antimatter, a third fuel family beside chemical propellant and fusion fuel, held only in **Penning traps** (by mass, in kg)
@@ -183,7 +185,7 @@ Each step ends with its tests passing (`nice env VITEST_MAX_WORKERS=3 npx vitest
 
 **A0. Start**
 - Branch `claude/milestone-a` from `origin/claude/milestone-r`; `npm install`.
-- `npm run flight-check`, `npm run bench:fingerprint` and one full `npm test`; write the starting results down and save the failing test list as `docs/milestone-a-test-failures.txt`.
+- `npm run flight-check`, `npm run bench:fingerprint` and one full `npm test`; write the starting results down and save the failing test list as `docs/archive/milestone-a-test-failures.txt`.
 
 **A1. The numbers and the data**
 - `sim/math/antimatter.ts`: blast radius, mass formatting units, closed-form helpers (time until an amount runs out at a rate).
@@ -241,8 +243,8 @@ Each step ends with its tests passing (`nice env VITEST_MAX_WORKERS=3 npx vitest
   - "Beam-core to Cinder": the reference ship of section 3.2 in low Cradle orbit, real propellant, the relativistic flip and burn to Gloam set up (timed so Gloam is on the near side of Cinder at arrival)
   - "Catalyzed fusion to Rust": a catalyzed ship ready for an inner-system flip and burn
   - "Trap losing power": a trap with 1 g and a battery minutes from empty
-- Full `npm test` (against `docs/milestone-a-test-failures.txt`), `npm run build`, `npm run flight-check`, `npm run bench:fingerprint`.
-- Update `docs/handoff.md`, `docs/decisions.md`, `CLAUDE.md` and `docs/plan-interstellar.md`; write `docs/milestone-i-prompt.md`.
+- Full `npm test` (against `docs/archive/milestone-a-test-failures.txt`), `npm run build`, `npm run flight-check`, `npm run bench:fingerprint`.
+- Update `docs/handoff.md`, `docs/decisions.md`, `CLAUDE.md` and `docs/plan-interstellar.md`; write `docs/archive/milestone-i-prompt.md`.
 - Report the flown beam-core trip (ship time, home time, mass ratio) against section 3, the production times per tier, and the Flight impact line.
 
 ## 5. Optional Gemini jobs (after A11, if the user wants them)
