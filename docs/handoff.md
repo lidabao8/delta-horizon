@@ -24,7 +24,7 @@ Search this file for your area, or read one section. Rewritten 2026-12-21 agains
 
 - **Flight plans:** plans of steps (burn, coast, brake, program) made on the map with handles; burn programs run by the sim (`world/burnPlan.ts`, `burnProgram.ts`, `flightPlanning.ts`).
 - **Flight:** a blocked engine fires and its exhaust heats the part in the way; revert returns to the pad, with Undo revert; a g-force meter.
-- **Rebalance (12-19):** chemical parts are closer to KSP, with a new starter rocket. The prompt it came from is done.
+- **Rebalance (12-19):** chemical parts are closer to KSP, with a new starter rocket. Its prompt: `docs/archive/ksp-rebalance-prompt.md`.
 - **Parts:** six beam and panel parts placed by two ends, drawn in front of or behind other parts. Smarter auto staging and decoupler shrouds.
 - **Interstellar gaps closed (12-19):** Relativistic navigation gates the trip planner to other stars and the HUD ship clock (Science and Career); planets block laser beams; unflown lit sails are pushed (`world/backgroundSails.ts`); dust cuts parts off unflown vessels (`world/backgroundLoss.ts`); two experiments of their own pay between the stars.
 - **Look:** a flow shader for re-entry and Mach effects, cycling menu scenes, background mountains, a lens shader round the Maw on the map, faster map drawing.
@@ -37,26 +37,16 @@ Search this file for your area, or read one section. Rewritten 2026-12-21 agains
 
 - Try the 3D look and say whether it should be on by default.
 - Choose the next work.
-- Decide what to do about the 12 flight checks that fail on the Mac (below).
 
 ## Flight checks
 
-**77 checks. On 2026-12-21, on the user's Mac: 65 pass, 12 fail. Flight itself has not changed.** The records were redone on 2026-12-20 in a cloud session, where all 77 passed, and the baseline says 0 failing. The Mac rounds the last digits of some sums differently, and those checks compare every digit. Proof: the commit that made the records (`a87e31c`) fails the same 12 on the Mac, and no sim code or data has changed since.
+**77 checks; no change from the baseline (2026-12-21, on the user's Mac).** The records were redone on 2026-12-20 in a cloud session, where all 77 passed to the last digit. A Mac rounds the last digits of some sums differently: 12 checks differ there with nothing changed (the recording commit `a87e31c` differs the same way). `scripts/flight-check.mjs` sorts them out, on a Mac only:
 
-So on the Mac `npm run flight-check` prints "CHANGED BY THIS WORK (12)" with nothing changed:
+- **Rounding only (10):** lumen-tilted-touchdown, node-burn, starter-ascent, starter-early-drops, three-tanks, side-engine, boosters-ascent, boosters-crossfeed-ascent, legs-stowed-landing, and the rails warp to Lumen. They count as unchanged while they stay within 1e-9.
+- **Can't tell a small change (2):** the Cradle to Lumen mission and the Lumen return, where rounding grows over a long flight. The script looks at their first difference: above 1e-7 it is reported as a change. A smaller change shows only in a cloud session.
+- **Any other difference is reported as a change**, even one under 1e-9 (marked "tiny").
 
-- `golden.test.ts`: lumen-tilted-touchdown, node-burn, starter-ascent, starter-early-drops, three-tanks
-- `goldenFree.test.ts`: side-engine
-- `goldenMission.test.ts`: the Cradle to Lumen mission
-- `goldenReturn.test.ts`: the Lumen return
-- `goldenSideParts.test.ts`: boosters-ascent, boosters-crossfeed-ascent, legs-stowed-landing
-- `goldenWarp.test.ts`: on the way to the moon at the top level
-
-**How to check a change on the Mac:**
-
-1. `npm run flight-check`: exactly these 12 should fail. Any other is a real change.
-2. `COMPARE_GOLDEN=1 npm run flight-check` allows a difference of one part in 10⁹. Exactly 2 should fail: the Lumen mission and the Lumen return, where rounding grows over a long flight. Any other is a real change.
-3. Those two long flights cannot show a small change on the Mac. When a change touches what only they cover, say so in the Flight impact line, or run flight-check in a cloud session.
+`npm run test:golden` has no such sorting and shows all 12 as failing on a Mac. If the records are ever redone on a Mac, empty the two lists in the script.
 
 ## Known limits worth remembering
 

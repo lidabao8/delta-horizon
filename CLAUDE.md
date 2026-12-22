@@ -25,7 +25,7 @@ On the user's Mac, put `nice -n 10 env VITEST_MAX_WORKERS=3` before every test o
 - `npm run science-table`: Science-mode balance spreadsheets. `npm run bundle`: code bundles for Gemini (`docs/gemini-gem.md`)
 - **Only after the user agrees:** `npm run golden:update` (re-record every golden record), `npm run flight-check -- --save-baseline`
 
-**Pushing `main` publishes the live game** (GitHub Pages, https://lidabao8.github.io/delta-horizon/). Push only when the user asks.
+**Pushing `main` publishes the live game** (GitHub Pages, https://lidabao8.github.io/delta-horizon/).
 
 ## How to work
 
@@ -35,7 +35,7 @@ On the user's Mac, put `nice -n 10 env VITEST_MAX_WORKERS=3` before every test o
 - **Finish the change:** callers, tests, fixtures, both event switches, docs. Then check once (see "Testing") and stop.
 - **Stay in scope.** Don't add features nobody asked for.
 - **Explain setup plainly.** The user is not a command-line expert. Run commands yourself where you can, and give exact commands when they must.
-- **Commit after each working feature** with a clear message. Don't commit a build that doesn't type-check.
+- **Commit after each working feature** with a clear message, **then push `main` without asking** (the user, 2026-12-21). First `npm run build` and the tests for the change must pass. Three limits: a flight, balance or save change the user has not agreed to stays unpushed until they do; never force-push; if GitHub has newer commits, bring them in first, and ask if they conflict. Say in the reply that it was pushed.
 - **Notes:** add each decision as one short dated line at the end of `docs/decisions.md` (two or three sentences at most). When something is built, or a known limit changes, update `docs/handoff.md` in one or two lines; the details go in the milestone's plan. Change this file only when a rule or the "Now" line changes.
 - **Plans:** `docs/milestone-*.md` (N to X, 12p, fusion; code comments point there) and `docs/archive/` (older ones, build prompts). All are finished work. Open one only when the task needs it.
 - **Advisor:** only a session running on Sonnet consults the `advisor` subagent, once per question, before changing physics, orbit code, the coordinate system or the save format. An Opus session doesn't, unless the user turns it on in that session.
@@ -63,7 +63,7 @@ Also count shared helpers in `src/sim/math/`, and refactors of the code above, e
 **Rules:**
 1. **Before starting**, say in the plan whether the work is flight- or balance-sensitive, and what you expect to change.
 2. **Never make an unrequested change** to a constant, default, part stat, limit, rounding, integration step or order of calculation as a side effect. If one seems needed, stop and ask.
-3. **After any flight- or balance-sensitive change, run `npm run flight-check`.** It prints which checks changed against the baseline. **On the user's Mac 12 of the 77 fail with no change at all** (the records were made in a cloud session, and the last digits round differently). `docs/handoff.md`, "Flight checks", lists them. Then run `COMPARE_GOLDEN=1 npm run flight-check`, which ignores rounding: only the two long Lumen flights should fail. Any other failure is real until shown otherwise.
+3. **After any flight- or balance-sensitive change, run `npm run flight-check`.** It prints which checks changed against the baseline. On the user's Mac it also names 10 checks that differ by rounding only (not a change) and two long Lumen flights where it can't tell a small change; if the work could affect those two, say so in the Flight impact line. A check marked "tiny" did change: report it.
 4. **End every task with a "Flight impact" line**, in plain words:
    - **None:** nothing flight- or balance-sensitive was touched.
    - **Checked, no change:** sensitive code was touched and `flight-check` showed no change.
