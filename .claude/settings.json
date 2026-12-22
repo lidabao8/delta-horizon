@@ -1,0 +1,12 @@
+{
+  "enabledPlugins": {
+    "hookify@claude-plugins-official": true,
+    "claude-md-management@claude-plugins-official": true,
+    "claude-code-setup@claude-plugins-official": true,
+    "unslop@heydamir": true,
+    "ponytail@ponytail": true
+  },
+  "env": {
+    "PONYTAIL_DEFAULT_MODE": "lite"
+  }
+}

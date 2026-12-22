@@ -108,6 +108,7 @@ Also count shared helpers in `src/sim/math/`, and refactors of the code above, e
 5. **Never re-record golden records** (`npm run golden:update`, `UPDATE_GOLDEN=1`) **or save a new baseline** (`--save-baseline`) unless the user agrees in this session, after seeing the report.
 6. If `flight-check` cannot run, or a change could matter in a way the checks don't cover (a flight path no check flies), say so in the Flight impact line.
 7. The same rules apply to changes that came from Gemini (`docs/gemini-gem.md`) or that you are reviewing.
+8. **Ponytail (the "write less code" plugin) never overrides these rules.** Don't simplify, shorten or reorder flight, orbit or save code unless the user asks.
 
 ## Workflow
 
